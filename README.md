@@ -603,11 +603,10 @@ approval); `trust` refusing garbage; store permissions; and the
 
 ## License
 
-**Undecided — see `LICENSE`.** This package is being prepared for
-public release; the license choice is the author's and is deliberately
-left open in this tree. Do not treat the absence of a license as a
-grant: until a license file replaces the placeholder, all rights are
-reserved by default operation of law.
+**Apache License 2.0 — see `LICENSE`.** Scripture Armor is free and
+open source, for everyone: use it, copy it, modify it, and distribute
+it under the terms of the Apache License, Version 2.0. The armor is
+given away; what you wrap in it stays yours.
 
 ## Origin
 
