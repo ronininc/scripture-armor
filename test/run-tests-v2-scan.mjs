@@ -271,7 +271,7 @@ async function main() {
     // recomputable by the report's holder (who recovers the file key),
     // never by an outsider holding only the artifact.
     check('refused report is anchored by its own frame commitment (commit == HMAC(file key, plaintext))',
-      commitFor(unsealFileKey(loadIdentity(R).sealPriv, badReportFrame), plain) === badReportFrame.commit,
+      commitFor(unsealFileKey(loadIdentity(R), badReportFrame), plain) === badReportFrame.commit,
       `commit=${badReportFrame.commit}`);
     check('report findings match the direct scan', rec.verdict === 'critical' && rec.findings.length === scanBad.findings.length);
     // The §0.3 digest binding on a WRAPPED target: the target frame's

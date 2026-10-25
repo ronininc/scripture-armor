@@ -713,7 +713,7 @@ async function main() {
     const regEntries = [];
     for (const rel of ['prog.mjs', 'data.txt']) {
       const bytes = fs.readFileSync(path.join(srcDir, rel));
-      const sealed = sealPlaintext(bytes, me, { seal_pub: me.seal_pub }, {});
+      const sealed = sealPlaintext(bytes, me, me, {});
       const pkgRel = `files/${rel}.part-0.scripture`;
       fs.writeFileSync(path.join(wrappedDir, pkgRel), sealed.text);
       manifestFiles.push({
@@ -726,7 +726,7 @@ async function main() {
       });
     }
     const manifest = { format: 'scripture-armor-repo/2', created: new Date().toISOString(), files: manifestFiles, fileCount: 2, partCount: 2, totalBytes: manifestFiles.reduce((a, f) => a + f.size, 0) };
-    const sealedManifest = sealPlaintext(Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'), me, { seal_pub: me.seal_pub }, {});
+    const sealedManifest = sealPlaintext(Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'), me, me, {});
     fs.writeFileSync(path.join(wrappedDir, 'MANIFEST.scripture'), sealedManifest.text);
     regEntries.push({
       canary: sealedManifest.frame.canary, digest: frameDigest(sealedManifest.frame), digest_kind: 'commit',

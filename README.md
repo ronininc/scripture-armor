@@ -2,7 +2,7 @@
 
 **Seal any file — or an entire repository — inside a closed loop only its
 own machine can open, and know by hash if it ever comes back wrong.**
-Zero-dependency Node.js ≥ 22. No npm install, no network, no account.
+Zero-dependency Node.js ≥ 24. No npm install, no network, no account.
 `node:crypto`, `node:fs`, `node:net`, and nothing else.
 
 Scripture Armor began as a design for one person's key vault. It is
@@ -122,18 +122,63 @@ SCRIPTURE-ARMOR v1
   | `eph_pub`, `key_nonce`, `key_ct` | The sealed file key: ephemeral X25519 public key, nonce, and the AEAD-sealed file key. **Inside the signed canonical frame** — swapping the key block breaks the signature (proven under attack; see the test suite). |
   | `file_nonce` | The content AEAD nonce. |
   | `sig` | Ed25519 signature over the canonical frame + body hash. |
+  | `sig_pq` | **(v4)** ML-DSA-65 signature over the same data. A v4 frame verifies only when BOTH signatures verify. |
+  | `kem_alg`, `kem_ct` | **(v4)** `ML-KEM-768` and the 1088-byte KEM ciphertext of the hybrid key seal (below). Inside the signed canonical frame — stripping it breaks both signatures and the unseal. |
+  | `sender_mldsa_fp`, `sender_mldsa_pub` | **(v4)** The sender's ML-DSA-65 fingerprint and public key. |
+  | `recipient_kem_fp` | **(v4)** SHA-256 fingerprint of the recipient's ML-KEM-768 public key — the KEM half of the copy this package was sealed to. The daemon refuses a v4 package whose KEM half names a different copy. |
 
-  **Honest framing, again: Ed25519 is classical public-key
-  cryptography** — the same family whose long-term future is in
-  question. It is used here only for sender authentication and
-  tamper-evidence, never to protect content, and it is the designated
-  swappable part: if a post-quantum signature scheme needs to replace
-  it, the frame format is where that swap lands, and nothing else in
-  the design moves. Content confidentiality rests on symmetric AEAD and
-  the X25519-sealed key — and note the seal itself is classical ECDH; a
-  future hybrid (X25519 + ML-KEM) key-seal is the corresponding swap on
-  that side. Both swaps are named here, in the open, rather than
-  discovered later.
+  **The post-quantum closure (v4, shipped).** Earlier versions named
+  two classical parts and called them swappable: the Ed25519 frame
+  signature and the X25519 key seal. Naming a swap is not shipping
+  one, so v4 shipped both. The key seal is now **hybrid**: X25519 ECDH
+  *and* ML-KEM-768 encapsulation, the two shared secrets concatenated
+  into a single HKDF — an attacker must break both, so a future
+  quantum machine that shatters X25519 still faces the ML-KEM secret,
+  and harvest-now/decrypt-later is closed for every v4 package. The
+  frame is **dual-signed**: Ed25519 *and* ML-DSA-65 over the same
+  signed data; a v4 frame whose PQ signature or KEM block is stripped
+  does not verify and does not open — downgrade is a refusal, never a
+  fallback. Sealing to a pre-v4 identity (no ML-KEM key) is refused
+  for the same reason. Pre-v4 identities gain PQ keys automatically,
+  in place, the first time they are loaded — seal/sign fingerprints,
+  trust relationships, and registry entries are untouched. Legacy
+  v1–v3 packages still open, under exactly the cryptography they were
+  honestly sealed with; re-seal them to move them under v4. The
+  runtime requirement moved with the math: **Node ≥ 24** (ML-KEM /
+  ML-DSA in the standard library), and the armor fails closed on a
+  runtime that lacks them rather than sealing classical-only.
+
+## Also shipped with v4 (the register, closing)
+
+- **First contact (M.17).** `trust` now records an *introduction* —
+  who introduced the identity, when, and a pairing SAS (Short
+  Authentication String) computed over the peer's FULL key material,
+  classical and post-quantum — printed at pairing time for the two
+  humans to compare out-of-band. Re-trusting an existing label with
+  different key material is refused outright: an introduction is
+  replaced only by an explicit `untrust` first, never overwritten in
+  silence.
+- **Defenses that can't be fired at the owner (M.19).** The daemon
+  budgets its own surfaces: pendings per origin are capped at 32
+  (excess is shed and *counted* — the owner sees a count in the log,
+  not a flood of approvals) and registrations per sender are capped
+  per hour (registry bloat is a cost, so it is budgeted). Quarantine
+  and beacon decisions continue to require authenticated events;
+  unauthenticated noise dies at the signature gate before any state
+  is touched.
+- **The scanner's verdict is evidence, not a gate (M.11/M.12).** A
+  Ghidra verdict can refuse a wrap and can demand the owner's
+  override, but no verdict — clean or dirty — changes what an
+  activated program *is*: code runs inside cells under the cell
+  tiers' confinement, and content crossing inward arrives as data on
+  a channel that cannot command. A document that scans clean can
+  still be a lie; the armor governs crossings, not meanings, and
+  says so.
+- **No orphan packages (adoption).** `FORMAT.md` specifies the
+  package format (v1–v4) completely, and `open-standalone.mjs` — a
+  single file importing nothing from this codebase — opens every
+  version. If this project died tomorrow, your packages would not
+  die with it.
 
 ## The closed loop in operation
 
@@ -509,12 +554,12 @@ content whose movement you must be able to *testify* about: what left,
 when, under which hash, and what came back. The attacker is assumed to
 hold the `.scripture` packages forever and to throw offline compute at
 them. Against that attacker, confidentiality rests on ChaCha20-Poly1305
-with a random per-package key, sealed by X25519 ECDH — symmetric AEAD
-has the large margin cryptographers point to when they warn about the
-public-key side, which is why the design puts the content there and
-says so plainly (and why the two classical-public-key parts — the
-Ed25519 frame signature and the X25519 seal — are authentication and
-transport only, named as swappable).
+with a random per-package key, sealed by a hybrid X25519 + ML-KEM-768
+key seal (v4) — symmetric AEAD has the large margin cryptographers
+point to when they warn about the public-key side, which is why the
+design puts the content there and says so plainly; the frame's
+signatures (Ed25519, and ML-DSA-65 on v4) are authentication only and
+never carry confidentiality.
 
 **What this is not.**
 - Not protection against compromise of the loop's own machine. Whoever
@@ -523,13 +568,19 @@ transport only, named as swappable).
   issued. Guard both like the crown jewels; the identity needs its own
   cold, sealed backup, and a lost vault identity means every package
   sealed to it is gone forever, by design.
-- The loop's own records are unauthenticated local files — stated
-  plainly. The **issued-hash registry** (`registry.json`), the
-  **registration outbox** (`registry-outbox.jsonl`), and the
-  **testimony logs** (`vaultd.log`, `beacon.log`) carry no signature,
-  MAC, or hash chain: the daemon trusts them as written, and a forged
-  registry or outbox entry would be believed, just as erased log
-  lines would not be missed. Their only protection is the store
+- The loop's own records are local files — stated plainly, with one
+  part now closed. The **issued-hash registry** (`registry.json`) and
+  the **registration outbox** (`registry-outbox.jsonl`) carry no
+  signature or MAC: the daemon trusts them as written, and a forged
+  registry or outbox entry would be believed. The **testimony log**
+  (`vaultd.log`) is no longer in that class: every record is a link
+  in an HMAC-sealed hash chain keyed from the daemon's identity —
+  alter, insert, reorder, or truncate a line and
+  `vaultd.mjs log-verify` names the exact line where the chain
+  breaks — and on daemon start the closed log is rotated into
+  `log-segments/`, sealed as an ordinary v4 package to the same
+  identity, so history at rest is ciphertext. (`beacon.log`, the
+  CLI-side beacon record, remains a plain append-only file.) Their only protection is the store
   itself — identity directory mode 0700, files mode 0600, one owner's
   uid. This is a known limit, not an oversight that snuck in: an
   attacker who can write inside the store already holds the very
@@ -544,12 +595,13 @@ transport only, named as swappable).
   ones recorded at egress. A package from outside the loop is refused
   as never-issued no matter how beautiful its signature is.
 - Not metadata privacy. Frames are cleartext by design
-  (inspect-without-unwrap): canary, dates, plaintext SHA-256, sender
-  and recipient fingerprints are visible. In repo mode the wrapped
+  (inspect-without-unwrap): canary, dates, and sender and recipient
+  fingerprints are visible. (v1/v2 frames also carry the plaintext
+  SHA-256 — a guessing oracle, and the reason v3 replaced it with a
+  keyed commitment that only the recipient can compute; v3/v4 frames
+  expose no content-derived value at all.) In repo mode the wrapped
   tree also preserves the source tree's relative paths. Content is
-  sealed; structure and hashes are visible. If your hashes are
-  themselves sensitive (they can confirm a guessed plaintext), don't
-  publish the packages.
+  sealed; structure is visible.
 - Not a phone-home. The canary is an identifier, not a transmitter.
   Nothing in this tool calls out. The beacon fires when the packet
   *wakes on an observed network*: when it is presented to a daemon of

@@ -55,6 +55,7 @@ import {
 const VERSION = 1;
 const PACKAGE_V2 = 2;
 const PACKAGE_V3 = 3;
+const PACKAGE_V4 = 4;
 const DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB parts in repo mode
 
 // ---------------------------------------------------------------------------
@@ -93,25 +94,72 @@ function privKeyFromXD(crv, x, d) {
   return crypto.createPrivateKey({ key: { kty: 'OKP', crv, x, d }, format: 'jwk' });
 }
 
+// --- Post-quantum key material (v4) ---------------------------------------
+// ML-KEM-768 (key establishment) + ML-DSA-65 (frame signature), stored as
+// DER (SPKI public / PKCS8 private, base64) — Node's stdlib has carried
+// both since Node 24 (OpenSSL 3.5). The armor refuses to create or use a
+// v4 identity on a runtime without them: fail closed, never silently
+// classical (that silent fallback is the exact flaw v4 exists to kill).
+export function pqAvailable() {
+  return typeof crypto.encapsulate === 'function' && typeof crypto.decapsulate === 'function';
+}
+function pqGen(type) {
+  const kp = crypto.generateKeyPairSync(type);
+  return {
+    pub: kp.publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+    priv: kp.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+  };
+}
+function pqPubKey(b64der, wantType) {
+  const k = crypto.createPublicKey({ key: unb64(b64der), format: 'der', type: 'spki' });
+  if (wantType && k.asymmetricKeyType !== wantType) throw new Error(`PQ public key type mismatch: ${k.asymmetricKeyType}`);
+  return k;
+}
+function pqPrivKey(b64der, wantType) {
+  const k = crypto.createPrivateKey({ key: unb64(b64der), format: 'der', type: 'pkcs8' });
+  if (wantType && k.asymmetricKeyType !== wantType) throw new Error(`PQ private key type mismatch: ${k.asymmetricKeyType}`);
+  return k;
+}
+
 export function loadIdentity(dir) {
   const file = path.join(dir, 'identity.json');
   if (!fs.existsSync(file)) return null;
   const id = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // v4 migration: a pre-v4 identity gains PQ keys IN PLACE — the seal and
+  // sign keys (and therefore both fingerprints, every trust relationship,
+  // every registry entry) are untouched; only new fields are added.
+  if (!id.kem_pub || !id.mldsa_pub) {
+    if (!pqAvailable()) throw new Error('PQ migration requires Node >= 24 (ML-KEM unavailable in this runtime) — refusing to load a classical-only identity for v4 work');
+    const kem = pqGen('ml-kem-768');
+    const mldsa = pqGen('ml-dsa-65');
+    id.kem_pub = kem.pub; id.kem_priv = kem.priv;
+    id.mldsa_pub = mldsa.pub; id.mldsa_priv = mldsa.priv;
+    writeSecret(file, JSON.stringify(id, null, 2));
+  }
   return {
     ...id,
     sealPriv: privKeyFromXD('X25519', id.seal_pub, id.seal_priv),
     sealPub: pubKeyFromX('X25519', id.seal_pub),
     signPriv: privKeyFromXD('Ed25519', id.sign_pub, id.sign_priv),
     signPub: pubKeyFromX('Ed25519', id.sign_pub),
+    kemPriv: pqPrivKey(id.kem_priv, 'ml-kem-768'),
+    kemPub: pqPubKey(id.kem_pub, 'ml-kem-768'),
+    mldsaPriv: pqPrivKey(id.mldsa_priv, 'ml-dsa-65'),
+    mldsaPub: pqPubKey(id.mldsa_pub, 'ml-dsa-65'),
     sealFp: fingerprintOfRaw(pubRawFromX(id.seal_pub)),
     signFp: fingerprintOfRaw(pubRawFromX(id.sign_pub)),
+    kemFp: fingerprintOfRaw(unb64(id.kem_pub)),
+    mldsaFp: fingerprintOfRaw(unb64(id.mldsa_pub)),
   };
 }
 
 export function createIdentity(dir, label) {
   ensureDir(dir);
+  if (!pqAvailable()) throw new Error('Scripture Armor v4 requires Node >= 24 (ML-KEM-768 / ML-DSA-65 in the standard library) — refusing to mint a classical-only identity');
   const seal = crypto.generateKeyPairSync('x25519');
   const sign = crypto.generateKeyPairSync('ed25519');
+  const kem = pqGen('ml-kem-768');
+  const mldsa = pqGen('ml-dsa-65');
   const sealJwkPub = seal.publicKey.export({ format: 'jwk' });
   const sealJwkPriv = seal.privateKey.export({ format: 'jwk' });
   const signJwkPub = sign.publicKey.export({ format: 'jwk' });
@@ -124,6 +172,10 @@ export function createIdentity(dir, label) {
     seal_priv: sealJwkPriv.d,
     sign_pub: signJwkPub.x,
     sign_priv: signJwkPriv.d,
+    kem_pub: kem.pub,
+    kem_priv: kem.priv,
+    mldsa_pub: mldsa.pub,
+    mldsa_priv: mldsa.priv,
   };
   writeSecret(path.join(dir, 'identity.json'), JSON.stringify(id, null, 2));
   return loadIdentity(dir);
@@ -131,6 +183,8 @@ export function createIdentity(dir, label) {
 
 export function publicBlock(id) {
   const obj = { v: VERSION, seal_pub: id.seal_pub, sign_pub: id.sign_pub, label: id.label };
+  if (id.kem_pub) obj.kem_pub = id.kem_pub;
+  if (id.mldsa_pub) obj.mldsa_pub = id.mldsa_pub;
   return b64(Buffer.from(JSON.stringify(obj), 'utf8'));
 }
 
@@ -146,6 +200,17 @@ export function parsePublicBlock(block) {
     if (raw.length !== 32) throw new Error(`invalid key material in public identity block (${field})`);
     try { pubKeyFromX(crv, obj[field]); } catch {
       throw new Error(`invalid key material in public identity block (${field})`);
+    }
+  }
+  // PQ material, when present, must be real ML-KEM-768 / ML-DSA-65 keys.
+  if (obj.kem_pub !== undefined) {
+    try { pqPubKey(obj.kem_pub, 'ml-kem-768'); } catch {
+      throw new Error('invalid key material in public identity block (kem_pub)');
+    }
+  }
+  if (obj.mldsa_pub !== undefined) {
+    try { pqPubKey(obj.mldsa_pub, 'ml-dsa-65'); } catch {
+      throw new Error('invalid key material in public identity block (mldsa_pub)');
     }
   }
   return obj;
@@ -179,32 +244,64 @@ function aeadOpen(key, nonce, ct, tag) {
   return Buffer.concat([decipher.update(ct), decipher.final()]);
 }
 
-// Seal a file key to a recipient's X25519 public key (ECDH + HKDF-SHA256).
-function sealKeyToRecipient(fileKey, recipientSealPubX) {
+// Seal a file key to a recipient — HYBRID (v4): X25519 ECDH *and*
+// ML-KEM-768 encapsulation, the two shared secrets concatenated into one
+// HKDF. An attacker must break BOTH: a classical break of X25519 alone
+// yields nothing, and a future quantum machine that shatters X25519
+// still faces the ML-KEM secret — harvest-now/decrypt-later is closed
+// for every v4 package. A peer whose identity block carries no ML-KEM
+// key can never be sealed to at v4: refused here, loudly, rather than
+// silently downgraded to the classical-only seal.
+function sealKeyToRecipient(fileKey, peer) {
+  if (!peer.kem_pub) {
+    throw new Error('wrap refused: this recipient has no ML-KEM-768 key (pre-v4 identity block). v4 never seals classical-only — have them re-share their identity block from an upgraded copy.');
+  }
+  if (!pqAvailable()) throw new Error('ML-KEM unavailable in this runtime (Node >= 24 required) — refusing to seal');
   const eph = crypto.generateKeyPairSync('x25519');
   const ephPubRaw = pubRawFromX(eph.publicKey.export({ format: 'jwk' }).x);
-  const shared = crypto.diffieHellman({
+  const xShared = crypto.diffieHellman({
     privateKey: eph.privateKey,
-    publicKey: pubKeyFromX('X25519', recipientSealPubX),
+    publicKey: pubKeyFromX('X25519', peer.seal_pub),
   });
+  const { sharedKey: kemShared, ciphertext: kemCt } = crypto.encapsulate(pqPubKey(peer.kem_pub, 'ml-kem-768'));
   const wrapKey = Buffer.from(crypto.hkdfSync(
-    'sha256', shared, ephPubRaw, Buffer.from('scripture-wrap/file-key/v1'), 32));
+    'sha256', Buffer.concat([xShared, kemShared]),
+    Buffer.concat([ephPubRaw, kemCt]), Buffer.from('scripture-wrap/file-key/v2'), 32));
   const sealed = aeadSeal(wrapKey, fileKey);
   return {
     eph_pub: ephPubRaw.toString('base64url'),
+    kem_ct: b64(kemCt),
     key_nonce: b64(sealed.nonce),
     key_ct: b64(Buffer.concat([sealed.ct, sealed.tag])),
   };
 }
 
-export function unsealFileKey(sealPriv, frame) {
+// Unseal a file key. `keys` is the recipient identity object (loadIdentity
+// result); a bare X25519 private KeyObject is still accepted for LEGACY
+// (v1–v3) frames only — the format those packages were honestly sealed
+// under. A v4 frame REQUIRES the identity (its ML-KEM half): a v4 frame
+// with the KEM block stripped or presented without the KEM key fails
+// closed — downgrade is a refusal, not a fallback.
+export function unsealFileKey(keys, frame) {
+  const sealPriv = keys && keys.sealPriv ? keys.sealPriv : keys;
+  const kemPriv = keys && keys.kemPriv ? keys.kemPriv : null;
   const ephPubRaw = Buffer.from(frame.eph_pub, 'base64url');
   const ephPub = crypto.createPublicKey({
     key: { kty: 'OKP', crv: 'X25519', x: frame.eph_pub }, format: 'jwk',
   });
-  const shared = crypto.diffieHellman({ privateKey: sealPriv, publicKey: ephPub });
-  const wrapKey = Buffer.from(crypto.hkdfSync(
-    'sha256', shared, ephPubRaw, Buffer.from('scripture-wrap/file-key/v1'), 32));
+  const xShared = crypto.diffieHellman({ privateKey: sealPriv, publicKey: ephPub });
+  let wrapKey;
+  if (frame.v >= 4) {
+    if (!frame.kem_ct) throw new Error('downgrade refused: v4 frame is missing its ML-KEM block');
+    if (!kemPriv) throw new Error('v4 package requires the recipient identity (ML-KEM key) — a bare X25519 key cannot open it');
+    const kemShared = crypto.decapsulate(kemPriv, unb64(frame.kem_ct));
+    wrapKey = Buffer.from(crypto.hkdfSync(
+      'sha256', Buffer.concat([xShared, kemShared]),
+      Buffer.concat([ephPubRaw, unb64(frame.kem_ct)]), Buffer.from('scripture-wrap/file-key/v2'), 32));
+  } else {
+    wrapKey = Buffer.from(crypto.hkdfSync(
+      'sha256', xShared, ephPubRaw, Buffer.from('scripture-wrap/file-key/v1'), 32));
+  }
   const blob = unb64(frame.key_ct);
   const ct = blob.subarray(0, blob.length - 16);
   const tag = blob.subarray(blob.length - 16);
@@ -318,8 +415,23 @@ export const FRAME_FIELDS_V3 = [
   'scan_verdict', 'scan_digest', 'scan_report', 'scan_override', 'armor_tier',
 ];
 
+// v4 frame (the post-quantum closure): the hybrid seal block
+// (kem_alg + kem_ct), the recipient's KEM fingerprint, and the sender's
+// ML-DSA-65 identity ride INSIDE the signed canonical fields, exactly
+// like the v2/v3 extensions — nothing security-bearing sits outside the
+// signature. (sig and sig_pq themselves are, as always, outside the
+// list: a signature cannot sign itself.)
+export const FRAME_FIELDS_V4 = [
+  'v', 'canary', 'created', 'expiry', 'commit',
+  'sender_sign_fp', 'sender_sign_pub', 'sender_mldsa_fp', 'sender_mldsa_pub',
+  'recipient_seal_fp', 'recipient_kem_fp',
+  'armor_seed', 'eph_pub', 'kem_alg', 'kem_ct', 'key_nonce', 'key_ct', 'file_nonce',
+  'scan_verdict', 'scan_digest', 'scan_report', 'scan_override', 'armor_tier',
+];
+
 export function canonicalFrame(frame) {
-  const fields = frame && frame.v >= 3 ? FRAME_FIELDS_V3
+  const fields = frame && frame.v >= 4 ? FRAME_FIELDS_V4
+    : frame && frame.v >= 3 ? FRAME_FIELDS_V3
     : frame && frame.v >= 2 ? FRAME_FIELDS_V2 : FRAME_FIELDS;
   const ordered = {};
   for (const f of fields) ordered[f] = frame[f] ?? null;
@@ -354,8 +466,8 @@ export function frameSignData(frame, bodyText) {
 export function parseScriptureFile(text) {
   const lines = text.split('\n');
   const header = lines[0].trim();
-  if (header !== 'SCRIPTURE-ARMOR v1' && header !== 'SCRIPTURE-ARMOR v2' && header !== 'SCRIPTURE-ARMOR v3') {
-    throw new Error('missing SCRIPTURE-ARMOR v1/v2/v3 header');
+  if (header !== 'SCRIPTURE-ARMOR v1' && header !== 'SCRIPTURE-ARMOR v2' && header !== 'SCRIPTURE-ARMOR v3' && header !== 'SCRIPTURE-ARMOR v4') {
+    throw new Error('missing SCRIPTURE-ARMOR v1/v2/v3/v4 header');
   }
   const frame = JSON.parse(lines[1]);
   const body = lines.slice(2).join('\n').replace(/\n+$/, '');
@@ -364,8 +476,19 @@ export function parseScriptureFile(text) {
 
 export function verifyFrameSignature(frame, body) {
   try {
+    const data = frameSignData(frame, body);
     const pub = pubKeyFromX('Ed25519', frame.sender_sign_pub);
-    return crypto.verify(null, frameSignData(frame, body), pub, unb64(frame.sig));
+    if (!crypto.verify(null, data, pub, unb64(frame.sig))) return false;
+    if (frame.v >= 4) {
+      // v4 frames are DUAL-signed: Ed25519 *and* ML-DSA-65, both over the
+      // same signed data. A v4 frame whose PQ signature is missing or
+      // wrong does not verify — stripping it is a downgrade, and a
+      // downgrade is a refusal.
+      if (!frame.sig_pq || !frame.sender_mldsa_pub) return false;
+      const pqPub = pqPubKey(frame.sender_mldsa_pub, 'ml-dsa-65');
+      if (!crypto.verify(null, data, pqPub, unb64(frame.sig_pq))) return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -466,11 +589,11 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
   const fileKey = crypto.randomBytes(32);
   const sealedFile = aeadSeal(fileKey, plaintext);
   const payload = Buffer.concat([sealedFile.ct, sealedFile.tag]); // armored body
-  const sealedKey = sealKeyToRecipient(fileKey, peer.seal_pub);
+  const sealedKey = sealKeyToRecipient(fileKey, peer);
 
   const armorSeed = crypto.randomBytes(16);
   const frame = {
-    v: PACKAGE_V3,
+    v: PACKAGE_V4,
     canary: crypto.randomUUID(),
     created: new Date().toISOString(),
     expiry: expires ? new Date(expires).toISOString() : null,
@@ -479,9 +602,14 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
     commit: commitFor(fileKey, plaintext),
     sender_sign_fp: me.signFp,
     sender_sign_pub: me.sign_pub,
+    sender_mldsa_fp: me.mldsaFp,
+    sender_mldsa_pub: me.mldsa_pub,
     recipient_seal_fp: fingerprintOfRaw(pubRawFromX(peer.seal_pub)),
+    recipient_kem_fp: fingerprintOfRaw(unb64(peer.kem_pub)),
     armor_seed: b64(armorSeed),
     eph_pub: sealedKey.eph_pub,
+    kem_alg: 'ML-KEM-768',
+    kem_ct: sealedKey.kem_ct,
     key_nonce: sealedKey.key_nonce,
     key_ct: sealedKey.key_ct,
     file_nonce: b64(sealedFile.nonce),
@@ -494,8 +622,10 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
     armor_tier: scan && scan.tier != null ? scan.tier : null,
   };
   const body = armorEncode(payload, armorSeed);
-  frame.sig = b64(crypto.sign(null, frameSignData(frame, body), me.signPriv));
-  const text = `SCRIPTURE-ARMOR v3\n${JSON.stringify(frame)}\n${body}\n`;
+  const signData = frameSignData(frame, body);
+  frame.sig = b64(crypto.sign(null, signData, me.signPriv));
+  frame.sig_pq = b64(crypto.sign(null, signData, me.mldsaPriv));
+  const text = `SCRIPTURE-ARMOR v4\n${JSON.stringify(frame)}\n${body}\n`;
   return { frame, text };
 }
 
@@ -1089,6 +1219,21 @@ function cmdIdentity(flags) {
   console.log(publicBlock(id));
 }
 
+// M.17 — first contact is no longer faith. A trust entry records an
+// INTRODUCTION: who introduced this identity (this copy), when, and a
+// Short Authentication String (SAS) computed over the peer's FULL key
+// material (seal + sign + ML-KEM + ML-DSA) — bound to the device's own
+// keys, so the two humans compare the SAS out-of-band at the pairing
+// moment and a substituted key produces a different string. An existing
+// label whose key material CHANGES is refused outright: an introduction
+// is replaced only by an explicit untrust first, never overwritten in
+// silence — the silent overwrite was the TOFU hole.
+export function sasForBlock(peer) {
+  const material = [peer.seal_pub, peer.sign_pub, peer.kem_pub ?? '', peer.mldsa_pub ?? ''].join('|');
+  const h = crypto.createHash('sha256').update(material, 'utf8').digest('hex').toUpperCase();
+  return h.slice(0, 32).match(/.{4}/g).join(' ');
+}
+
 function cmdTrust(flags, pos) {
   const [label, block] = pos;
   if (!label || !block) throw new Error('usage: trust <label> <public-identity-block> [--mesh <ip:port>]');
@@ -1100,11 +1245,22 @@ function cmdTrust(flags, pos) {
   if (flags['daemon-socket']) peer.daemon_socket = String(flags['daemon-socket']);
   const dir = identityDir(flags);
   const book = loadAddressBook(dir);
+  const prior = book[label];
+  if (prior && (prior.seal_pub !== peer.seal_pub || prior.sign_pub !== peer.sign_pub
+    || (prior.kem_pub ?? null) !== (peer.kem_pub ?? null) || (prior.mldsa_pub ?? null) !== (peer.mldsa_pub ?? null))) {
+    throw new Error(`trust refused: "${label}" is already introduced with DIFFERENT key material (introduced ${prior.introduced_at || 'earlier'}). A key change under an existing label is the pairing-substitution attack — if this replacement is genuine, untrust "${label}" first, then trust the new block in person.`);
+  }
+  const me = loadIdentity(dir);
+  peer.introduced_by = me ? me.signFp : null;
+  peer.introduced_at = new Date().toISOString();
+  peer.sas = sasForBlock(peer);
   book[label] = peer;
   saveAddressBook(dir, book);
   const sealFp = fingerprintOfRaw(pubRawFromX(peer.seal_pub));
   const signFp = fingerprintOfRaw(pubRawFromX(peer.sign_pub));
   console.log(`trusted "${label}"  seal fp ${sealFp.slice(0, 16)}…  sign fp ${signFp.slice(0, 16)}…${peer.mesh ? `  mesh ${peer.mesh}` : ''}`);
+  console.log(`pairing SAS: ${peer.sas}`);
+  console.log('compare this string with the one shown on the other device, out-of-band, before first use — a different string means a substituted key.');
 }
 
 // untrust (SPEC §4.5) — the LOCAL inverse of trust: this endpoint can
@@ -1915,7 +2071,7 @@ async function cmdReseal(flags, pos) {
   // Resolve the recipient as a peer of THIS store (or self).
   let peer = null;
   if (oldFrame.recipient_seal_fp === me.sealFp) {
-    peer = { seal_pub: me.seal_pub, sign_pub: me.sign_pub };
+    peer = { seal_pub: me.seal_pub, sign_pub: me.sign_pub, kem_pub: me.kem_pub, mldsa_pub: me.mldsa_pub };
   } else {
     const book = loadAddressBook(dir);
     for (const p of Object.values(book)) {

@@ -301,7 +301,7 @@ async function main() {
       JSON.stringify(last).slice(0, 200));
 
     // (h) Owner-channel registration provenance.
-    const sealed = sealPlaintext(Buffer.from('owner-registered bytes\n', 'utf8'), idB, { seal_pub: idB.seal_pub }, {});
+    const sealed = sealPlaintext(Buffer.from('owner-registered bytes\n', 'utf8'), idB, idB, {});
     const pkgPath = writePayload('owner-reg.scripture', sealed.text);
     const regRes = await ownerRpc(dB.socket, {
       cmd: 'register',
@@ -613,9 +613,9 @@ async function main2({ A, B, idA, idB, W, writePayload }) {
     const meA = loadIdentity(A);
     const mkCase = async (name, startedIso) => {
       const rec = { ...record, started: startedIso };
-      const repSealed = sealPlaintext(Buffer.from(canonicalScanRecord(rec), 'utf8'), meA, { seal_pub: meA.seal_pub }, {});
+      const repSealed = sealPlaintext(Buffer.from(canonicalScanRecord(rec), 'utf8'), meA, meA, {});
       fs.writeFileSync(path.join(W, `${name}.scan-report.scripture`), repSealed.text, { mode: 0o600 });
-      const sealed = sealPlaintext(evilBytes, meA, { seal_pub: meA.seal_pub }, {
+      const sealed = sealPlaintext(evilBytes, meA, meA, {
         expires: Date.now() + 3600e3,
         scan: {
           verdict: rec.verdict, digest, reportCanary: repSealed.frame.canary,

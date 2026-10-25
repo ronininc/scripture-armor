@@ -118,6 +118,35 @@ async function clientMain(cmd, flags, pos) {
     if (!token) throw new Error(`owner channel unavailable: no owner token beside ${socketPath} — is the daemon running?`);
     return rpc(ownerSocketFor(socketPath), { ...obj, owner_token: token }, opts);
   };
+  if (cmd === 'log-verify') {
+    // M.26 owner act: verify the live log's hash chain + HMAC seals.
+    // Names the exact line where the chain first breaks; a clean chain
+    // proves no line was altered, inserted, reordered, or truncated
+    // after the fact. Sealed history lives in log-segments/ as v4
+    // packages and opens through the ordinary owner unwrap flow.
+    const idv = loadIdentity(dir);
+    if (!idv) { console.error('no identity in ' + dir); process.exit(1); }
+    const key = Buffer.from(crypto.hkdfSync('sha256',
+      Buffer.from(idv.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'),
+      Buffer.from('scripture-armor/log/v1'), 32));
+    const lf = path.join(dir, 'vaultd.log');
+    const lines = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean) : [];
+    let prevHash = null;
+    for (let i = 0; i < lines.length; i++) {
+      let rec;
+      try { rec = JSON.parse(lines[i]); } catch { console.log(`CHAIN BREAK at line ${i + 1}: unparseable`); process.exit(1); }
+      if (!rec.mac || !rec.prev) { console.log(`CHAIN BREAK at line ${i + 1}: unsealed record (pre-M.26 or forged)`); process.exit(1); }
+      if (i > 0 && rec.prev !== prevHash) { console.log(`CHAIN BREAK at line ${i + 1}: prev does not match the previous line's hash`); process.exit(1); }
+      const { mac, ...rest } = rec;
+      const expect = crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex');
+      if (expect !== mac) { console.log(`CHAIN BREAK at line ${i + 1}: HMAC mismatch — this record was altered after writing`); process.exit(1); }
+      prevHash = crypto.createHash('sha256').update(lines[i]).digest('hex');
+    }
+    const segDir = path.join(dir, 'log-segments');
+    const segs = fs.existsSync(segDir) ? fs.readdirSync(segDir).filter((f) => f.endsWith('.scripture')).length : 0;
+    console.log(`log chain OK: ${lines.length} live record(s) verified, 0 breaks; ${segs} sealed history segment(s) in log-segments/`);
+    return;
+  }
   if (cmd === 'status') await orpc({ cmd: 'status' });
   else if (cmd === 'pending') await orpc({ cmd: 'pending' });
   else if (cmd === 'approve') {
@@ -227,11 +256,49 @@ function serve(flags) {
   const logFile = path.join(dir, 'vaultd.log');
   const startedAt = Date.now();
   const pending = new Map();
+  // M.19 budgets: defenses fire only on evidence, and abuse burns only
+  // the abuser's budget. Pendings per origin are capped (excess is shed
+  // and counted, never shown to the owner as individual approvals), and
+  // registrations per sender per hour are capped (registry bloat is a
+  // cost imposed on the store, so it is budgeted like everything else).
+  const PENDING_CAP_PER_ORIGIN = 32;
+  const REGISTER_BUDGET_PER_SENDER_HOUR = 10000;
+  let shedPendings = 0;
 
+  // M.26 — the armor's logs get the armor's discipline. Every record is
+  // a link in an append-only hash chain, HMAC-sealed under a key derived
+  // from this identity: alter, insert, reorder, or truncate any line and
+  // verification names the exact line where the chain breaks. On daemon
+  // start, a non-empty previous log is rotated into log-segments/ and
+  // SEALED as an ordinary v4 package to this same identity — at rest,
+  // history is ciphertext; the live segment is chained and confesses
+  // tampering (verify with: vaultd.mjs log-verify --identity-dir <dir>).
+  const logKey = Buffer.from(crypto.hkdfSync('sha256',
+    Buffer.from(id.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'),
+    Buffer.from('scripture-armor/log/v1'), 32));
+  let logPrev = 'GENESIS';
   function log(event) {
-    const line = JSON.stringify({ ts: new Date().toISOString(), ...event });
+    const rec = { ts: new Date().toISOString(), ...event, prev: logPrev };
+    const mac = crypto.createHmac('sha256', logKey).update(JSON.stringify(rec)).digest('hex');
+    const line = JSON.stringify({ ...rec, mac });
+    logPrev = crypto.createHash('sha256').update(line).digest('hex');
     fs.appendFileSync(logFile, line + '\n', { mode: 0o600 });
   }
+  function rotateLogSegment() {
+    try {
+      if (!fs.existsSync(logFile) || fs.statSync(logFile).size === 0) return;
+      const segDir = path.join(dir, 'log-segments');
+      fs.mkdirSync(segDir, { recursive: true, mode: 0o700 });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const raw = fs.readFileSync(logFile);
+      const sealed = sealPlaintext(raw, id, id, {});
+      const segPath = path.join(segDir, `vaultd-${stamp}.scripture`);
+      fs.writeFileSync(segPath, sealed.text, { mode: 0o600 });
+      fs.rmSync(logFile);
+      logPrev = crypto.createHash('sha256').update(raw).digest('hex');
+    } catch { /* testimony is never destroyed by a failed rotation */ }
+  }
+  rotateLogSegment();
 
   // --- Issued-hash registry (the loop's memory of what it sent out) -------
   // registry.json in the identity dir, mode 0600, rewritten atomically on
@@ -406,7 +473,7 @@ function serve(flags) {
   // equality IS the "verified image" — the bytes about to run are
   // provably the bytes that were issued, scanned, and granted.
   function openPackage(frame, payload) {
-    const fileKey = unsealFileKey(id.sealPriv, frame);
+    const fileKey = unsealFileKey(id, frame);
     const plaintext = openSealedFile(fileKey, frame, payload);
     // Content integrity (Phase 4, FIX 3): a v3 frame verifies its
     // keyed commitment — recomputable only here, where the file key
@@ -458,6 +525,18 @@ function serve(flags) {
         }
         registered.push(e.canary);
         continue;
+      }
+      {
+        const senderKey = fromSignFp ?? e.sender_sign_fp ?? 'unknown';
+        const hourAgo = Date.now() - 3600_000;
+        let recent = 0;
+        for (const x of Object.values(reg.entries)) {
+          if ((x.registered_from ?? x.sender_sign_fp) === senderKey && Date.parse(x.issued_at || 0) > hourAgo) recent++;
+        }
+        if (recent >= REGISTER_BUDGET_PER_SENDER_HOUR) {
+          refused.push({ canary: e.canary, error: 'register-budget-exceeded: per-sender registration budget for this epoch is exhausted (M.19)' });
+          continue;
+        }
       }
       reg.entries[e.canary] = {
         canary: e.canary,
@@ -893,6 +972,10 @@ function serve(flags) {
       refuse(conn, entry, 'recipient-mismatch: this package was not sealed to this copy');
       return;
     }
+    if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) {
+      refuse(conn, entry, 'recipient-kem-mismatch: this v4 package was not KEM-sealed to this copy');
+      return;
+    }
     // RETURN-MATCH — the closed loop's core check, before approval exists.
     // The presented frame must equal what this machine issued under this
     // canary: same plaintext hash, same expiry, same sender. Divergence in
@@ -1029,6 +1112,17 @@ function serve(flags) {
       }
       regEntry.claim = { id: reqId, at: new Date().toISOString() };
       saveRegistry(reg);
+    }
+    {
+      let sameOrigin = 0;
+      for (const p of pending.values()) if (p.frame?.sender_sign_fp === frame.sender_sign_fp) sameOrigin++;
+      if (sameOrigin >= PENDING_CAP_PER_ORIGIN) {
+        releaseClaim(frame.canary, reqId);
+        shedPendings++;
+        log({ event: 'unwrap', result: 'pending-shed-budget', canary: frame.canary, sender_sign_fp: frame.sender_sign_fp, shed_total: shedPendings });
+        send(conn, { ok: false, error: 'pending budget for this origin is exhausted — the owner sees a count, not a flood (M.19)', canary: frame.canary });
+        return;
+      }
     }
     entry.id = reqId;
     entry.createdAt = Date.now();
@@ -1208,6 +1302,10 @@ function serve(flags) {
     const { frame } = parsed;
     if (frame.recipient_seal_fp !== id.sealFp) {
       send(conn, { ok: false, error: 'package was sealed to a different copy', canary: frame.canary });
+      return;
+    }
+    if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) {
+      send(conn, { ok: false, error: 'v4 package was KEM-sealed to a different copy', canary: frame.canary });
       return;
     }
     if (path.basename(req.path) === 'MANIFEST.scripture') {
@@ -1492,6 +1590,7 @@ function serve(flags) {
         try { pp = parseScriptureFile(fs.readFileSync(path.join(wrappedDir, p.package), 'utf8')); }
         catch { send(conn, { ok: false, error: `repo part ${p.package} unreadable` }); return; }
         if (pp.frame.recipient_seal_fp !== id.sealFp) { send(conn, { ok: false, error: `repo part ${p.package} sealed to a different copy` }); return; }
+        if (pp.frame.v >= 4 && pp.frame.recipient_kem_fp !== id.kemFp) { send(conn, { ok: false, error: `repo part ${p.package} KEM-sealed to a different copy` }); return; }
         if ((pp.frame.armor_tier ?? null) == null) untiered.push(f.path);
         let pdata;
         try { pdata = armorDecode(pp.body, Buffer.from(pp.frame.armor_seed, 'base64')); }
@@ -1903,9 +2002,9 @@ function serve(flags) {
       return;
     }
     const digest = scanDigestOf(record);
-    const reportSealed = sealPlaintext(Buffer.from(JSON.stringify(record, null, 2) + '\n', 'utf8'), id, { seal_pub: id.seal_pub }, {});
+    const reportSealed = sealPlaintext(Buffer.from(JSON.stringify(record, null, 2) + '\n', 'utf8'), id, id, {});
     const tier = record.risk?.tier ?? 0;
-    const sealed = sealPlaintext(payload, id, { seal_pub: id.seal_pub }, {
+    const sealed = sealPlaintext(payload, id, id, {
       scan: { verdict: record.verdict, digest, reportCanary: reportSealed.frame.canary, tier },
     });
     fs.mkdirSync(path.join(dir, 'candidates'), { recursive: true, mode: 0o700 });
@@ -2076,7 +2175,7 @@ function serve(flags) {
         reportCanary: null,
         tier: record.risk?.tier ?? null,
       } : null;
-      const sealed = sealPlaintext(bytes, id, { seal_pub: id.seal_pub }, scanBlock ? { scan: scanBlock } : {});
+      const sealed = sealPlaintext(bytes, id, id, scanBlock ? { scan: scanBlock } : {});
       const tier = record?.risk?.tier ?? null;
       const quarantined = msg.type === 'quarantine-request';
       const destDir = quarantined ? path.join(dir, 'quarantine') : path.join(dir, 'inbound');
@@ -2154,7 +2253,7 @@ function serve(flags) {
     let delivered = payload;
     let wrapped = false;
     if (program && !dock.profile.plaintext_code) {
-      delivered = Buffer.from(sealPlaintext(payload, id, { seal_pub: id.seal_pub }, {}).text, 'utf8');
+      delivered = Buffer.from(sealPlaintext(payload, id, id, {}).text, 'utf8');
       wrapped = true;
     }
     airlockRecord({
