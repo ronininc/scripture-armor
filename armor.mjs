@@ -121,10 +121,59 @@ function pqPrivKey(b64der, wantType) {
   return k;
 }
 
+// ---------------------------------------------------------------------------
+// Store integrity (Gemini fix pass; register #1) — tamper-EVIDENCE for
+// the local stores: the M.26 log chain's discipline applied to state.
+// Each store carries an HMAC tag keyed from the identity (HKDF — the
+// log chain's exact pattern, its own salt/info labels), verified on
+// every load. A mismatch is a precise, fail-closed error, never a
+// silent repair. This is DETECTION, not the M.1 countersigned store
+// (still designed, still unbuilt): a same-uid writer who re-derives
+// the tag from the identity file stands inside the local trust
+// boundary (register #4). What the tag ends is SILENT alteration —
+// corruption, partial writes, and edits by anything that does not
+// hold the whole store pass unnoticed no longer.
+// ---------------------------------------------------------------------------
+
+export const STORE_TAG_KEY = '__store_integrity__';
+
+export function storeIntegrityKey(sealPrivB64url) {
+  return Buffer.from(crypto.hkdfSync('sha256',
+    Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/store'),
+    Buffer.from('scripture-armor/store/v1'), 32));
+}
+function storeTag(key, canonical) {
+  return crypto.createHmac('sha256', key).update(canonical, 'utf8').digest('hex');
+}
+// Canonical bytes for a whole-document store: the document with its
+// tag field removed, keys in stored order.
+function docCanonical(doc) {
+  const copy = { ...doc };
+  delete copy.integrity;
+  return JSON.stringify(copy);
+}
+export function identityTag(doc) {
+  return storeTag(storeIntegrityKey(doc.seal_priv), docCanonical(doc));
+}
+// The store key for a directory, read straight from its identity
+// file (no recursive load — verification order is the caller's job).
+function storeKeyForDir(dir) {
+  try {
+    const idDoc = JSON.parse(fs.readFileSync(path.join(dir, 'identity.json'), 'utf8'));
+    if (idDoc && idDoc.seal_priv) return storeIntegrityKey(idDoc.seal_priv);
+  } catch {}
+  return null;
+}
+
 export function loadIdentity(dir) {
   const file = path.join(dir, 'identity.json');
   if (!fs.existsSync(file)) return null;
   const id = JSON.parse(fs.readFileSync(file, 'utf8'));
+  // Store integrity: verified BEFORE anything trusts these keys.
+  if (id.integrity !== undefined && id.integrity !== identityTag(id)) {
+    throw new Error('store-integrity: identity.json failed its integrity check (HMAC mismatch) — the identity store was altered outside the armor; refusing to load it');
+  }
+  let dirty = id.integrity === undefined; // pre-tag store: migrates in place below
   // v4 migration: a pre-v4 identity gains PQ keys IN PLACE — the seal and
   // sign keys (and therefore both fingerprints, every trust relationship,
   // every registry entry) are untouched; only new fields are added.
@@ -134,7 +183,14 @@ export function loadIdentity(dir) {
     const mldsa = pqGen('ml-dsa-65');
     id.kem_pub = kem.pub; id.kem_priv = kem.priv;
     id.mldsa_pub = mldsa.pub; id.mldsa_priv = mldsa.priv;
-    writeSecret(file, JSON.stringify(id, null, 2));
+    dirty = true;
+  }
+  if (dirty) {
+    const doc = { ...id };
+    delete doc.integrity;
+    doc.integrity = identityTag(doc);
+    writeSecret(file, JSON.stringify(doc, null, 2));
+    id.integrity = doc.integrity;
   }
   return {
     ...id,
@@ -177,6 +233,7 @@ export function createIdentity(dir, label) {
     mldsa_pub: mldsa.pub,
     mldsa_priv: mldsa.priv,
   };
+  id.integrity = identityTag(id);
   writeSecret(path.join(dir, 'identity.json'), JSON.stringify(id, null, 2));
   return loadIdentity(dir);
 }
@@ -216,15 +273,51 @@ export function parsePublicBlock(block) {
   return obj;
 }
 
+// The address book's tag covers its TRUST content — each label's key
+// material and introduction record (M.17) — the fields a key-swap
+// attack wants. Routing metadata (daemon_socket, mesh) is
+// configuration, not a trust anchor, and stays outside the tag: the
+// estate's own tooling edits routing in place, and no key decision
+// ever rests on it. A swapped KEY fails the load, loudly.
+const BOOK_TRUST_FIELDS = ['seal_pub', 'sign_pub', 'kem_pub', 'mldsa_pub', 'introduced_by', 'introduced_at'];
+function bookCanonical(book) {
+  const out = {};
+  for (const label of Object.keys(book).filter((l) => l !== STORE_TAG_KEY).sort()) {
+    const peer = book[label] || {};
+    const entry = {};
+    for (const f of BOOK_TRUST_FIELDS) entry[f] = peer[f] ?? null;
+    out[label] = entry;
+  }
+  return JSON.stringify(out);
+}
+
 export function loadAddressBook(dir) {
   const file = path.join(dir, 'addressbook.json');
   if (!fs.existsSync(file)) return {};
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  const book = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const key = storeKeyForDir(dir);
+  if (book[STORE_TAG_KEY] !== undefined) {
+    if (!key || book[STORE_TAG_KEY] !== storeTag(key, bookCanonical(book))) {
+      throw new Error('store-integrity: addressbook.json key material failed its integrity check (HMAC mismatch) — a trusted key was altered outside the armor; refusing to load the address book');
+    }
+  } else if (key) {
+    // Pre-tag store: migrate in place (tag added; entries untouched).
+    try { saveAddressBook(dir, book); } catch {}
+  }
+  // The tag is a store-level fact, never a peer: callers iterate the
+  // book's values AS peers, so the key is stripped on the way out.
+  const out = { ...book };
+  delete out[STORE_TAG_KEY];
+  return out;
 }
 
 function saveAddressBook(dir, book) {
   ensureDir(dir);
-  writeSecret(path.join(dir, 'addressbook.json'), JSON.stringify(book, null, 2));
+  const doc = { ...book };
+  delete doc[STORE_TAG_KEY];
+  const key = storeKeyForDir(dir);
+  if (key) doc[STORE_TAG_KEY] = storeTag(key, bookCanonical(doc));
+  writeSecret(path.join(dir, 'addressbook.json'), JSON.stringify(doc, null, 2));
 }
 
 // ---------------------------------------------------------------------------
@@ -763,6 +856,25 @@ function writeOutbox(dir, entries) {
   try { fs.chmodSync(file, 0o600); } catch {}
 }
 
+// The offline queue, summarized for status surfaces (Gemini fix 1b):
+// queued registrations are a state the owner can SEE — count, age of
+// the oldest entry, and which recipients they belong to — not a file
+// someone has to know to look for.
+export function outboxSummary(dir) {
+  const entries = readOutbox(dir);
+  let oldest = null;
+  for (const e of entries) {
+    const t = Date.parse(e.issued_at || '');
+    if (Number.isFinite(t) && (oldest === null || t < oldest)) oldest = t;
+  }
+  return {
+    count: entries.length,
+    oldest_at: oldest ? new Date(oldest).toISOString() : null,
+    age_s: oldest ? Math.max(0, Math.round((Date.now() - oldest) / 1000)) : 0,
+    recipients: [...new Set(entries.map((e) => e.recipient_seal_fp).filter(Boolean))],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Estate records (Closure 4, SPEC §4.3–§4.5) — files in the identity
 // store, shared by armor.mjs (enroll / wrap-side checks) and vaultd.mjs
@@ -1215,6 +1327,10 @@ function cmdIdentity(flags) {
   console.error(`label:      ${id.label}`);
   console.error(`seal fp:    ${id.sealFp}`);
   console.error(`sign fp:    ${id.signFp}`);
+  const ob = outboxSummary(dir);
+  if (ob.count) {
+    console.error(`outbox:     ${ob.count} issuance(s) UNSYNCED (oldest ${ob.age_s}s) — those packages are refused as never-issued until the queue syncs (next wrap or \`armor register\`)`);
+  }
   // The portable public block — the ONLY thing on stdout:
   console.log(publicBlock(id));
 }
@@ -1237,6 +1353,7 @@ export function sasForBlock(peer) {
 function cmdTrust(flags, pos) {
   const [label, block] = pos;
   if (!label || !block) throw new Error('usage: trust <label> <public-identity-block> [--mesh <ip:port>]');
+  if (label === STORE_TAG_KEY) throw new Error(`trust refused: "${STORE_TAG_KEY}" is reserved for the store integrity tag`);
   const peer = parsePublicBlock(block);
   // Estate reachability (Closure 4): how this copy's registrations and
   // RPCs reach the peer's daemon — a mesh (tailnet) address, or a local
@@ -1424,6 +1541,20 @@ async function cmdWrap(flags, pos) {
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
   const transport = registrationTransport(flags, dir, peer);
+  // Outbox first (Gemini fix 1b): registrations queued while a daemon
+  // was unreachable are LOUD, and they flush BEFORE this wrap proceeds
+  // when the daemon is reachable now — a wrap never silently stacks
+  // new issuances on top of a stale queue.
+  const obBefore = outboxSummary(dir);
+  if (obBefore.count) {
+    console.error(`outbox: ${obBefore.count} queued issuance(s) (oldest ${obBefore.age_s}s) — flushing before wrap`);
+    try {
+      const flushed = await registerIssuances(dir, transport, []);
+      reportRegistration('outbox-flush', flushed);
+    } catch (e) {
+      console.error(`outbox: flush failed (${e.message}) — the queue stays loud, not silent`);
+    }
+  }
   const policy = loadPolicy(dir);
   const abs = path.resolve(file);
 
@@ -1851,6 +1982,37 @@ function rpcOnce(socketPath, obj) {
   });
 }
 
+// Present a package for a VERIFY-ONLY open (Gemini fix 3): the
+// daemon runs the unwrap's full gate sequence and the owner's
+// approval, opens the package and hands back the plaintext — but the
+// registry entry is NOT consumed (returned_at untouched). This is
+// what lets restore checks run against the sealed manifest BEFORE
+// the one-shot return is spent.
+function rpcVerifyOpen(socketPath, pkgAbs, outName, context = null, purpose = null) {
+  return new Promise((resolve, reject) => {
+    const conn = net.createConnection(socketPath);
+    let buf = '';
+    const msgs = [];
+    conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'verify-open', path: pkgAbs, out: outName, context, purpose }) + '\n'));
+    conn.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        msgs.push(msg);
+        if (msg.state === 'pending-approval') {
+          console.error(`pending approval (verify-open): ${msg.canary} — owner runs: node vaultd.mjs approve --id ${msg.id}`);
+        }
+        if (msg.state === 'verified-open' || msg.ok === false) { conn.end(); resolve(msgs); return; }
+      }
+    });
+    conn.on('error', reject);
+    conn.on('close', () => resolve(msgs));
+  });
+}
+
 function rpcUnwrap(socketPath, pkgAbs, outName, context = null, purpose = null) {
   return new Promise((resolve, reject) => {
     const conn = net.createConnection(socketPath);
@@ -1907,6 +2069,20 @@ async function cmdUnwrapRepo(flags, pos) {
     return data;
   };
 
+  // Verify-only open (Gemini fix 3): the daemon's full gates + owner
+  // approval, plaintext handed back, registry entry NOT consumed.
+  const verifyOpenOne = async (pkgAbs, outName, context = null) => {
+    const msgs = await rpcVerifyOpen(socketPath, pkgAbs, outName, context);
+    const last = msgs[msgs.length - 1];
+    if (!last || last.state !== 'verified-open') {
+      throw new Error(`daemon did not verify-open ${path.basename(pkgAbs)}: ${last ? last.error || JSON.stringify(last) : 'no response'}`);
+    }
+    const staged = path.join(daemonOut, outName);
+    const data = fs.readFileSync(staged);
+    fs.unlinkSync(staged);
+    return data;
+  };
+
   // Restore scale, declared by the wrapped tree's cleartext sidecar
   // (advisory only — the sealed manifest is cross-checked against it below,
   // before anything is written). Trees wrapped before RESTORE-INFO existed
@@ -1925,6 +2101,28 @@ async function cmdUnwrapRepo(flags, pos) {
   // 1) the manifest — the index package — through the daemon like everything else
   const manifestPkg = path.join(wrappedAbs, 'MANIFEST.scripture');
   if (!fs.existsSync(manifestPkg)) throw new Error(`no MANIFEST.scripture in ${wrappedArg}`);
+  // 1a) Gemini fix 3 — verify BEFORE the burn. The sidecar cross-check
+  // used to run only AFTER the manifest's one-shot return was spent,
+  // so a tampered (or merely corrupted) RESTORE-INFO.json burned the
+  // manifest for good: refusal was correct and recovery impossible.
+  // Now the manifest is first opened with verify-open (all gates, the
+  // owner's approval, NO consumption) and the sidecar is checked
+  // against the sealed counts while a mismatch can still be answered
+  // by fixing the sidecar and re-running. The consuming unwrap below
+  // and its own cross-check then proceed exactly as before.
+  {
+    const preManifest = JSON.parse((await verifyOpenOne(manifestPkg, 'repo-manifest-verify.json',
+      `manifest verification (verify-open does not consume; this approval also arms the manifest's return): ${manifestContext}`)).toString('utf8'));
+    if (preManifest.format !== 'scripture-armor-repo/1' && preManifest.format !== 'scripture-armor-repo/2') {
+      throw new Error('unrecognized manifest format');
+    }
+    if (restoreInfo && (restoreInfo.fileCount !== preManifest.fileCount ||
+        restoreInfo.partCount !== preManifest.partCount || restoreInfo.totalBytes !== preManifest.totalBytes)) {
+      throw new Error(
+        `restore scale mismatch: approval prompt declared ${restoreInfo.fileCount} files / ${restoreInfo.totalBytes} bytes, ` +
+        `sealed manifest declares ${preManifest.fileCount} files / ${preManifest.totalBytes} bytes — refusing (nothing consumed; fix RESTORE-INFO.json and re-run)`);
+    }
+  }
   const manifestBuf = await unwrapOne(manifestPkg, 'repo-manifest.json', manifestContext);
   const manifest = JSON.parse(manifestBuf.toString('utf8'));
   if (manifest.format !== 'scripture-armor-repo/1' && manifest.format !== 'scripture-armor-repo/2') {
@@ -2247,7 +2445,7 @@ function cmdVerify(flags, pos) {
       if (!me) throw new Error('no identity in --identity-dir');
       const mpkg = parseScriptureFile(fs.readFileSync(manifestPkg, 'utf8'));
       if (mpkg.frame.recipient_seal_fp !== me.sealFp) throw new Error('manifest is sealed to a different copy');
-      const key = unsealFileKey(me.sealPriv, mpkg.frame);
+      const key = unsealFileKey(me, mpkg.frame);
       const manifest = JSON.parse(openSealedFile(key, mpkg.frame, armorDecode(mpkg.body, Buffer.from(mpkg.frame.armor_seed, 'base64'))).toString('utf8'));
       const referenced = new Set();
       for (const f of manifest.files || []) for (const p of f.parts || []) referenced.add(p.package);

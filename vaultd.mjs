@@ -40,7 +40,7 @@
 //
 // Run:    node vaultd.mjs serve [--identity-dir <dir>]
 //                 [--socket <path>] [--out-dir <dir>] [--approval-window-ms <n>]
-// Client: node vaultd.mjs <status|pending|approve|unwrap> …
+// Client: node vaultd.mjs <status|pending|approve|recovery|unwrap> …
 
 import net from 'node:net';
 import fs from 'node:fs';
@@ -52,6 +52,7 @@ import {
   loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature,
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
+  frameDigestKind, storeIntegrityKey, outboxSummary,
   loadRevocations, saveRevocations, signRevocation, revocationFor,
   verifyRevocation, loadEstateState, saveEstateState, appendIssuedLog, loadIssuedLog,
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
@@ -149,6 +150,9 @@ async function clientMain(cmd, flags, pos) {
   }
   if (cmd === 'status') await orpc({ cmd: 'status' });
   else if (cmd === 'pending') await orpc({ cmd: 'pending' });
+  else if (cmd === 'recovery') {
+    await orpc({ cmd: 'recovery' });
+  }
   else if (cmd === 'approve') {
     const lines = await orpc({ cmd: 'approve', id: flags.id || pos[0] || null, confirm: flags.confirm || null });
     const stage1 = lines.find((m) => m.approved_stage === 1);
@@ -265,6 +269,59 @@ function serve(flags) {
   const REGISTER_BUDGET_PER_SENDER_HOUR = 10000;
   let shedPendings = 0;
 
+  // Recovery candidates (Gemini fix 1): a presented package whose
+  // canary this loop never registered beacons never-issued — that
+  // testimony never changes. But when the frame's signature verifies,
+  // the sender is this copy or an enrolled peer, and the store's
+  // integrity stands, the daemon ALSO records a recovery candidate:
+  // the owner may approve it on the owner channel, and only that
+  // approval derives the issuance from the package itself and
+  // registers it (the outbox-desync loop-hole, closed by the owner's
+  // act instead of a dead end). Candidates are bounded, expire with
+  // the approval window's horizon, and vanish the moment their canary
+  // registers or is consumed through any ordinary path.
+  // Verify grants (Gemini fix 3): an owner-approved verify-open arms
+  // the package's one-shot return for the approval window — the
+  // consuming unwrap that follows immediately (unwrap-repo verifying
+  // a manifest against its sidecar before spending the return) runs
+  // every return-match gate again and executes under the SAME owner
+  // decision: digest-bound, single-use, window-bound. The verify
+  // itself never consumes; a grant that is never used just expires.
+  const verifyGrants = new Map(); // canary -> {digest, expiresAt}
+  const recoveryCandidates = new Map(); // id -> {id, canary, filePath, outName, sender_sign_fp, digest, createdAt}
+  const RECOVERY_CANDIDATE_CAP = 32;
+  function dropRecoveryCandidates(canaries) {
+    const set = new Set(canaries);
+    for (const [cid, cand] of recoveryCandidates) {
+      if (set.has(cand.canary)) recoveryCandidates.delete(cid);
+    }
+  }
+  function pruneRecoveryCandidates() {
+    const horizon = Date.now() - Math.max(windowMs, 3600_000);
+    for (const [cid, cand] of recoveryCandidates) {
+      if (cand.createdAt < horizon) recoveryCandidates.delete(cid);
+    }
+  }
+  // The issuance a package testifies about itself — the same
+  // derivation `armor register` performs from a package's frame.
+  function issuanceFromFrame(frame) {
+    return {
+      canary: frame.canary,
+      digest: frameDigest(frame),
+      digest_kind: frameDigestKind(frame),
+      recipient_seal_fp: frame.recipient_seal_fp,
+      sender_sign_fp: frame.sender_sign_fp,
+      expiry: frame.expiry ?? null,
+      issued_at: frame.created || new Date().toISOString(),
+      origin: 'egress',
+      scan: frame.scan_verdict != null
+        ? { verdict: frame.scan_verdict, digest: frame.scan_digest ?? null, report_canary: frame.scan_report ?? null }
+        : null,
+      tier: frame.armor_tier != null ? { tier: frame.armor_tier, params: null } : null,
+      repo: null, report_for: null, report_only: false, estate: null,
+    };
+  }
+
   // M.26 — the armor's logs get the armor's discipline. Every record is
   // a link in an append-only hash chain, HMAC-sealed under a key derived
   // from this identity: alter, insert, reorder, or truncate any line and
@@ -310,19 +367,130 @@ function serve(flags) {
   // pending request holds the entry (claim-at-pend, see handleUnwrap).
   const registryFile = path.join(dir, 'registry.json');
 
-  function loadRegistry() {
-    try {
-      const reg = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
-      if (reg && typeof reg === 'object' && reg.entries) return reg;
-    } catch {}
-    return { v: 1, entries: {} };
+  // Store integrity + read cache (Gemini fixes 2b/5; register #1).
+  // The registry carries an HMAC tag keyed from this identity (the
+  // M.26 pattern, via armor's store key), verified on every load.
+  // Loads are cached on (mtime, size): an untouched file is parsed
+  // once, not once per request — and an external edit invalidates the
+  // cache and is re-verified, never silently trusted (the estate
+  // battery edits this file on disk mid-run and the daemon must SEE
+  // those edits: forged entries surfacing as sync conflicts, deleted
+  // entries beaconing never-issued and being repaired by sync).
+  // A tag mismatch therefore does NOT brick the store: it is logged
+  // loudly, surfaced on the owner status, and fails closed exactly
+  // where the registry would be TRUSTED — a package whose entry sits
+  // in a tampered registry never opens — while registration and the
+  // estate sync/repair machinery keep running, and saveRegistry
+  // re-tags (heals) the store on the next legitimate write. This is
+  // tamper-EVIDENCE, not the M.1 countersigned store (designed,
+  // unbuilt).
+  const registryKey = storeIntegrityKey(id.seal_priv);
+  let registryCache = null; // {mtimeMs, size, doc (integrity field stripped), integrityOk}
+  let registryIntegrityState = 'ok';
+  // Whether a tagged store has been seen or written this run. A file
+  // that arrives UNTAGGED before that is a pre-tag (legacy) store and
+  // migrates; a file that arrives untagged AFTER it was externally
+  // rewritten — the tag was stripped — and that is tamper, not legacy.
+  let registryWasTagged = false;
+  function registryCanonical(doc) {
+    const copy = { ...doc };
+    delete copy.integrity;
+    return JSON.stringify(copy);
   }
-
-  function saveRegistry(reg) {
+  function noteRegistryIntegrity(ok, why) {
+    const state = ok ? 'ok' : 'failed';
+    if (state === registryIntegrityState) return;
+    registryIntegrityState = state;
+    if (!ok) {
+      console.error(`store-integrity: registry.json failed its integrity check (${why}) — entries will not be trusted for opening until the store is repaired`);
+      log({ event: 'store-integrity', result: 'failed: registry.json HMAC mismatch', detail: why });
+    } else {
+      log({ event: 'store-integrity', result: 'ok: registry.json integrity restored' });
+    }
+  }
+  function writeRegistryFile(doc) {
+    const out = { ...doc };
+    delete out.integrity;
+    out.integrity = crypto.createHmac('sha256', registryKey).update(registryCanonical(out), 'utf8').digest('hex');
     const tmp = `${registryFile}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(reg, null, 2), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, registryFile);
     try { fs.chmodSync(registryFile, 0o600); } catch {}
+    registryWasTagged = true;
+    try {
+      const st = fs.statSync(registryFile);
+      const cachedDoc = { ...out };
+      delete cachedDoc.integrity;
+      registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: cachedDoc, integrityOk: true };
+    } catch { registryCache = null; }
+    noteRegistryIntegrity(true);
+  }
+  function loadRegistry() {
+    let st = null;
+    try { st = fs.statSync(registryFile); } catch {}
+    if (st && registryCache && registryCache.mtimeMs === st.mtimeMs && registryCache.size === st.size) {
+      return structuredClone(registryCache.doc);
+    }
+    if (!st) {
+      // No store file. Fresh installs live here; a store that existed
+      // tagged and then vanished was removed outside the daemon.
+      registryCache = null;
+      if (registryWasTagged) noteRegistryIntegrity(false, 'registry.json disappeared — the store was removed outside the daemon');
+      return { v: 1, entries: {} };
+    }
+    let doc = null;
+    for (let attempt = 0; attempt < 2 && !doc; attempt++) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+        if (parsed && typeof parsed === 'object' && parsed.entries) doc = parsed;
+      } catch {}
+    }
+    if (!doc) {
+      registryCache = null;
+      if (registryWasTagged) noteRegistryIntegrity(false, 'registry.json is unparseable — the store was altered outside the daemon');
+      return { v: 1, entries: {} };
+    }
+    if (doc.integrity === undefined) {
+      if (registryWasTagged) {
+        // The tag was stripped by an external rewrite: tamper, not
+        // legacy. Entries still load (sync/repair must see them);
+        // trust decisions fail closed via registryIntegrityOk().
+        const clean = { ...doc };
+        registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk: false };
+        noteRegistryIntegrity(false, 'integrity tag missing — the registry was rewritten outside the daemon');
+        return structuredClone(clean);
+      }
+      // Pre-tag store: migrate in place (tag added; entries untouched).
+      const clean = { ...doc };
+      try { writeRegistryFile(clean); } catch { return clean; }
+      return structuredClone(clean);
+    }
+    registryWasTagged = true;
+    const expect = crypto.createHmac('sha256', registryKey).update(registryCanonical(doc), 'utf8').digest('hex');
+    const integrityOk = expect === doc.integrity;
+    const clean = { ...doc };
+    delete clean.integrity;
+    registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk };
+    noteRegistryIntegrity(integrityOk, 'HMAC mismatch — the registry was altered outside the daemon');
+    return structuredClone(clean);
+  }
+  // Fail-closed read for trust decisions: false whenever the store's
+  // integrity state stands failed — tag mismatch, stripped tag,
+  // unparseable, or vanished-after-tagged. (A store that never
+  // existed is an empty store, not a tampered one.)
+  function registryIntegrityOk() {
+    loadRegistry();
+    if (registryIntegrityState !== 'ok') return false;
+    return registryCache ? registryCache.integrityOk !== false : true;
+  }
+  function saveRegistry(reg) {
+    writeRegistryFile(reg);
+  }
+  // Verify once at startup so a tampered store is loud from boot,
+  // not discovered at the first presentation.
+  loadRegistry();
+  if (registryIntegrityState !== 'ok') {
+    console.error('store-integrity: registry.json FAILED its integrity check at startup — entries will not be trusted for opening until the store is repaired (see vaultd.log)');
   }
 
   // Release a pending request's claim on a registry entry. Only the claim
@@ -730,7 +898,66 @@ function serve(flags) {
       count: res.registered.length, canaries: res.registered,
       refused: [...refused, ...res.refused].length ? [...refused, ...res.refused] : undefined,
     });
+    if (res.registered.length) dropRecoveryCandidates(res.registered);
     return { registered: res.registered, refused: [...refused, ...res.refused] };
+  }
+
+  // Owner-approved recovery (Gemini fix 1): re-read the package as it
+  // stands NOW, re-verify everything the candidate was recorded on,
+  // derive the issuance from the package itself, register it, and
+  // open the package in the same act. Any divergence since the
+  // presentation refuses closed; a registration conflict refuses
+  // without overwriting anything; a successful registration whose
+  // open fails leaves the package registered and presentable through
+  // the ordinary flow (reported, not hidden).
+  function executeRecoveryApproval(conn, cand) {
+    recoveryCandidates.delete(cand.id);
+    let parsed;
+    try {
+      parsed = parseScriptureFile(fs.readFileSync(cand.filePath, 'utf8'));
+    } catch (err) {
+      log({ event: 'recovery', result: `refused: package unreadable (${err.message})`, canary: cand.canary, candidate: cand.id });
+      send(conn, { ok: false, error: `recovery-refused: the package at ${cand.filePath} can no longer be read (${err.message})`, canary: cand.canary });
+      return;
+    }
+    const { frame, body } = parsed;
+    const refuseRec = (why) => {
+      log({ event: 'recovery', result: `refused: ${why}`, canary: cand.canary, candidate: cand.id });
+      send(conn, { ok: false, error: `recovery-refused: ${why}`, canary: cand.canary });
+    };
+    if (frame.canary !== cand.canary) return refuseRec('the package at the recorded path carries a different canary now');
+    if (frame.recipient_seal_fp !== id.sealFp) return refuseRec('the package is not sealed to this copy');
+    if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) return refuseRec('recipient-kem-mismatch: this v4 package was not KEM-sealed to this copy');
+    if (!verifyFrameSignature(frame, body)) return refuseRec('the frame signature no longer verifies');
+    if (frame.expiry && Date.parse(frame.expiry) < Date.now()) return refuseRec('the package has expired');
+    if (revocationInForce(frame.sender_sign_fp)) return refuseRec('the sender stands revoked');
+    if (loadRegistry().entries[frame.canary]) return refuseRec('the canary registered through an ordinary path meanwhile — recovery is moot');
+    const res = registerEntries([issuanceFromFrame(frame)], 'owner-recovery', id.signFp);
+    if (!res.registered.length) {
+      log({ event: 'recovery', result: 'refused: registration-conflict', canary: frame.canary, candidate: cand.id, refused: res.refused });
+      send(conn, { ok: false, error: 'recovery-registration-refused: the derived issuance conflicts with the registry as it now stands', canary: frame.canary });
+      return;
+    }
+    log({ event: 'register', result: 'recovered-issuance', canary: frame.canary, candidate: cand.id });
+    try {
+      const payload = armorDecode(body, Buffer.from(frame.armor_seed, 'base64'));
+      const plaintext = openPackage(frame, payload);
+      const outName = path.basename(cand.outName || `recovered-${frame.canary.slice(0, 8)}.bin`);
+      const dest = path.join(outDir, outName);
+      fs.writeFileSync(dest, plaintext, { mode: 0o600 });
+      try { fs.chmodSync(dest, 0o600); } catch {}
+      const reg = loadRegistry();
+      if (reg.entries[frame.canary]) {
+        reg.entries[frame.canary].returned_at = new Date().toISOString();
+        delete reg.entries[frame.canary].claim;
+        saveRegistry(reg);
+      }
+      log({ event: 'unwrap', result: 'unwrapped', canary: frame.canary, digest: frameDigest(frame), out: dest, registry: 'returned', via: 'owner-recovery' });
+      send(conn, { ok: true, approved: cand.id, recovered: frame.canary, state: 'unwrapped', out: dest, digest: frameDigest(frame), canary: frame.canary });
+    } catch (err) {
+      log({ event: 'recovery', result: `registered-open-failed: ${err.message}`, canary: frame.canary, candidate: cand.id });
+      send(conn, { ok: true, approved: cand.id, recovered: frame.canary, state: 'registered', canary: frame.canary, note: `issuance recovered and registered; the open failed (${err.message}) — the package now presents through the ordinary unwrap flow` });
+    }
   }
 
   // OWNER-channel registration: unsigned — the channel itself (0700
@@ -932,6 +1159,36 @@ function serve(flags) {
     }
   }
 
+  // Verify-only open (Gemini fix 3): the package opens and the
+  // plaintext is handed back, but the return is NOT consumed —
+  // returned_at stays null and the claim is simply released, so the
+  // package can still be presented for its real unwrap afterwards.
+  function executeVerifyOpen(entry) {
+    const { frame, conn } = entry;
+    try {
+      const plaintext = openPackage(frame, entry.payload);
+      const digest = frameDigest(frame);
+      const outName = path.basename(entry.outName || `verified-${frame.canary.slice(0, 8)}.bin`);
+      const dest = path.join(outDir, outName);
+      fs.writeFileSync(dest, plaintext, { mode: 0o600 });
+      try { fs.chmodSync(dest, 0o600); } catch {}
+      if (entry.id) releaseClaim(frame.canary, entry.id);
+      // Arm the return under this same owner decision (see
+      // verifyGrants): the consuming unwrap re-runs every gate and
+      // needs no second approval for the same package.
+      verifyGrants.set(frame.canary, { digest, expiresAt: Date.now() + windowMs });
+      log({ event: 'verify-open', result: 'verified-open', canary: frame.canary, digest, out: dest, registry: 'not-consumed' });
+      send(conn, { ok: true, state: 'verified-open', out: dest, digest, canary: frame.canary, digest_verified: true });
+    } catch (err) {
+      if (entry.id) releaseClaim(frame.canary, entry.id);
+      log({
+        event: 'verify-open', result: `failed: ${err.message}`,
+        canary: frame.canary, sha256: frame.sha256, file: entry.filePath,
+      });
+      send(conn, { ok: false, error: `verify-open-failed: ${err.message}` });
+    }
+  }
+
   // The approval window, (re)armable: Tier-2 dual approval restarts it
   // after stage 1 so the second decision gets its own full window.
   function armApprovalWindow(entry) {
@@ -950,7 +1207,12 @@ function serve(flags) {
     }, windowMs);
   }
 
-  function handleUnwrap(conn, req) {
+  // handleUnwrap serves two requester commands: `unwrap` (the
+  // consuming one-shot return) and `verify-open` (Gemini fix 3: the
+  // same gate sequence and owner approval, plaintext handed back,
+  // but the registry entry is NOT consumed — restore flows verify a
+  // manifest against its sidecar before spending the return).
+  function handleUnwrap(conn, req, verifyOnly = false) {
     const filePath = req.path;
     let parsed;
     try {
@@ -962,7 +1224,7 @@ function serve(flags) {
     }
     const { frame, body } = parsed;
     const entry = {
-      kind: 'unwrap', claimCanary: frame.canary,
+      kind: verifyOnly ? 'verify-open' : 'unwrap', claimCanary: frame.canary,
       frame, filePath, outName: req.out, conn, payload: null,
       context: typeof req.context === 'string' ? req.context.slice(0, 300) : null,
       purpose: typeof req.purpose === 'string' ? req.purpose : null,
@@ -983,7 +1245,56 @@ function serve(flags) {
     // by a successful return — is a beacon event, never a routine approval.
     const issued = loadRegistry().entries[frame.canary];
     if (!issued) {
+      // The beacon is the testimony and it never changes: this loop
+      // never issued this canary.
       beacon(conn, { frame, filePath, reason_class: 'never-issued' });
+      // RECOVERY CANDIDATE (Gemini fix 1) — the beacon used to be a
+      // dead end, and that dead end is where an honest package lands
+      // when its issuance sat in the sender's offline outbox and the
+      // queue never synced (register #27: the recipient locked out of
+      // a package addressed to them). The owner is the loop's court
+      // of last resort: when the frame's signature VERIFIES, the
+      // sender is this copy or an enrolled peer, the frame is
+      // unexpired and unrevoked, and the registry's own integrity
+      // stands, the daemon records a recovery candidate. NOTHING is
+      // registered by the presentation itself — only the owner's
+      // explicit approval on the owner channel derives the issuance
+      // from the package and records it (handleApprove). An
+      // unenrolled sender, a bad signature, a tampered store, or a
+      // verify-open leaves the beacon as the whole story, exactly as
+      // before.
+      if (!verifyOnly
+        && registryIntegrityOk()
+        && (frame.sender_sign_fp === id.signFp || peerBySignFp(frame.sender_sign_fp))
+        && verifyFrameSignature(frame, body)
+        && !(frame.expiry && Date.parse(frame.expiry) < Date.now())
+        && !revocationInForce(frame.sender_sign_fp)) {
+        pruneRecoveryCandidates();
+        let already = null;
+        for (const cand of recoveryCandidates.values()) if (cand.canary === frame.canary) already = cand;
+        if (!already && recoveryCandidates.size < RECOVERY_CANDIDATE_CAP) {
+          const cand = {
+            id: crypto.randomUUID(), canary: frame.canary, filePath,
+            outName: req.out || null, sender_sign_fp: frame.sender_sign_fp,
+            digest: frameDigest(frame), createdAt: Date.now(),
+          };
+          recoveryCandidates.set(cand.id, cand);
+          log({
+            event: 'recovery', result: 'candidate-recorded', canary: frame.canary,
+            candidate: cand.id, sender_sign_fp: frame.sender_sign_fp, file: filePath,
+            note: 'owner may approve on the owner channel: vaultd.mjs approve --id <candidate> (see vaultd.mjs recovery)',
+          });
+        }
+      }
+      return;
+    }
+    // STORE INTEGRITY GATE (Gemini fix 5): an entry that exists is
+    // only worth trusting if the store holding it verified. When the
+    // registry's tag has failed, NO presentation opens — the refusal
+    // is precise and the tamper record is already in the log.
+    if (!registryIntegrityOk()) {
+      log({ event: 'unwrap', result: 'refused: store-integrity (registry.json HMAC mismatch)', canary: frame.canary, file: filePath });
+      refuse(conn, entry, 'store-integrity: registry.json failed its integrity check — refusing to trust its entries until the store is repaired');
       return;
     }
     if (issued.returned_at) {
@@ -1113,6 +1424,28 @@ function serve(flags) {
       regEntry.claim = { id: reqId, at: new Date().toISOString() };
       saveRegistry(reg);
     }
+    // VERIFY GRANT (Gemini fix 3): a verify-open the owner approved
+    // within the window arms this package's return. Every gate above
+    // has re-run for THIS presentation (return-match, scan/tier,
+    // signature, expiry, claim); the grant only waives the second
+    // interactive approval for the same package under the same owner
+    // decision. Digest-bound and single-use; a stale or mismatched
+    // grant is dropped, never honored.
+    if (!verifyOnly) {
+      const grant = verifyGrants.get(frame.canary);
+      if (grant) {
+        verifyGrants.delete(frame.canary);
+        if (grant.digest === frameDigest(frame) && grant.expiresAt > Date.now()) {
+          entry.id = reqId;
+          log({
+            event: 'unwrap', result: 'verify-grant: executing under the verify-open approval', canary: frame.canary,
+            digest: frameDigest(frame), file: filePath, claim: reqId,
+          });
+          executeUnwrap(entry);
+          return;
+        }
+      }
+    }
     {
       let sameOrigin = 0;
       for (const p of pending.values()) if (p.frame?.sender_sign_fp === frame.sender_sign_fp) sameOrigin++;
@@ -1152,6 +1485,12 @@ function serve(flags) {
   }
 
   function handleApprove(conn, req) {
+    // Recovery candidates are approved by id on this same channel
+    // (Gemini fix 1) — checked before pendings; ids never collide.
+    if (req.id && recoveryCandidates.has(req.id)) {
+      executeRecoveryApproval(conn, recoveryCandidates.get(req.id));
+      return;
+    }
     let entry = null;
     if (req.id) entry = pending.get(req.id) || null;
     else if (pending.size === 1) entry = [...pending.values()][0];
@@ -1249,6 +1588,8 @@ function serve(flags) {
       launchActivation(entry);
     } else if (entry.kind === 'dock') {
       openAirlockSession(entry);
+    } else if (entry.kind === 'verify-open') {
+      executeVerifyOpen(entry);
     } else {
       executeUnwrap(entry);
     }
@@ -2763,8 +3104,40 @@ function serve(flags) {
     return true;
   }
 
+  // Socket budgets (Gemini fix 2a) — M.19's discipline at the socket
+  // layer: concurrent connections and per-connection frames are
+  // capped PER CHANNEL, so a malformed flood on the requester socket
+  // cannot starve the owner channel (the owner budget is separate).
+  // Excess is shed and counted, and the count rides the owner status.
+  // Legitimate clients — one connection, a handful of frames — never
+  // come near these ceilings. (The mesh listener carries its own
+  // frame discipline and signed frames; it is untouched.)
+  const SOCKET_BUDGETS = {
+    requester: { maxConns: 64, maxFrames: 512, live: 0, shed: 0 },
+    owner: { maxConns: 16, maxFrames: 512, live: 0, shed: 0 },
+  };
+  function shedSocket(channel, why) {
+    const b = SOCKET_BUDGETS[channel];
+    b.shed++;
+    if (b.shed === 1 || b.shed % 100 === 0) {
+      log({ event: 'connection', result: `socket-budget-shed: ${why}`, channel, shed_total: b.shed });
+    }
+  }
+  function admitSocket(conn, channel) {
+    const b = SOCKET_BUDGETS[channel];
+    if (b.live >= b.maxConns) {
+      shedSocket(channel, 'connection budget exhausted');
+      conn.destroy();
+      return false;
+    }
+    b.live++;
+    conn.on('close', () => { b.live--; });
+    return true;
+  }
+
   function attachHandlers(conn, channel) {
     let buf = '';
+    let frames = 0;
     conn.on('data', (chunk) => {
       buf += chunk.toString('utf8');
       if (buf.length > MAX_FRAME_BYTES && !buf.includes('\n')) {
@@ -2777,16 +3150,28 @@ function serve(flags) {
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
         if (!line.trim()) continue;
+        frames++;
+        if (frames > SOCKET_BUDGETS[channel].maxFrames) {
+          shedSocket(channel, 'per-connection frame budget exhausted');
+          conn.destroy();
+          return;
+        }
         let req;
         try { req = JSON.parse(line); } catch { send(conn, { ok: false, error: 'bad-json' }); continue; }
         if (req.cmd === 'status') {
           const regEntries = Object.values(loadRegistry().entries);
           if (channel === 'owner') {
+            const ob = outboxSummary(dir);
             send(conn, {
               ok: true, label: id.label, seal_fp: id.sealFp, sign_fp: id.signFp,
               uptime_s: Math.round((Date.now() - startedAt) / 1000), pending: pending.size,
               registry_issued: regEntries.filter((e) => !e.returned_at).length,
               registry_returned: regEntries.filter((e) => e.returned_at).length,
+              registry_integrity: registryIntegrityState,
+              recovery_candidates: recoveryCandidates.size,
+              outbox_pending: ob.count,
+              outbox_oldest_age_s: ob.count ? ob.age_s : null,
+              socket_shed: { requester: SOCKET_BUDGETS.requester.shed, owner: SOCKET_BUDGETS.owner.shed },
               anomalies: regEntries.filter((e) => e.anomaly).length,
               activations_running: activations.size,
               airlock_sessions: docks.size,
@@ -2850,12 +3235,25 @@ function serve(flags) {
           });
         } else if (req.cmd === 'approve') {
           if (ownerGate(conn, req, channel)) handleApprove(conn, req);
+        } else if (req.cmd === 'recovery') {
+          if (ownerGate(conn, req, channel)) {
+            pruneRecoveryCandidates();
+            send(conn, {
+              ok: true,
+              recovery_candidates: [...recoveryCandidates.values()].map((c) => ({
+                id: c.id, canary: c.canary, file: c.filePath, out: c.outName,
+                sender_sign_fp: c.sender_sign_fp, digest: c.digest,
+                age_s: Math.round((Date.now() - c.createdAt) / 1000),
+              })),
+            });
+          }
         }
         else if (req.cmd === 'register') {
           if (channel === 'owner') { if (ownerGate(conn, req, channel)) handleRegister(conn, req); }
           else handleRegisterSigned(conn, req);
         }
         else if (req.cmd === 'unwrap') handleUnwrap(conn, req);
+        else if (req.cmd === 'verify-open') handleUnwrap(conn, req, true);
         else if (req.cmd === 'activate') {
           handleActivate(conn, req).catch((e) => {
             log({ event: 'activate', result: `error: ${e.message}` });
@@ -2907,8 +3305,8 @@ function serve(flags) {
     conn.on('error', () => {});
   }
 
-  const server = net.createServer((conn) => attachHandlers(conn, 'requester'));
-  const ownerServer = net.createServer((conn) => attachHandlers(conn, 'owner'));
+  const server = net.createServer((conn) => { if (admitSocket(conn, 'requester')) attachHandlers(conn, 'requester'); });
+  const ownerServer = net.createServer((conn) => { if (admitSocket(conn, 'owner')) attachHandlers(conn, 'owner'); });
   try { fs.unlinkSync(socketPath); } catch {}
   try { fs.unlinkSync(ownerSocketPath); } catch {}
   server.listen(socketPath, () => {

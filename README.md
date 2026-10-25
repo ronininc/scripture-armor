@@ -190,8 +190,12 @@ sealed for: `{canary, sha256, recipient_seal_fp, sender_sign_fp,
 expiry, issued_at}` per package (repo mode registers every part and the
 manifest). The daemon records it in its **issued-hash registry**
 (`registry.json` in its identity dir, mode 0600, rewritten atomically
-on every change and re-read on every operation, so registrations
-survive daemon restarts). Registration is bound to the daemon's own
+on every change and held in memory — re-read whenever the file
+changes on disk — so registrations survive daemon restarts). The
+registry, the address book's key material, and the identity itself
+carry HMAC integrity tags keyed from the identity: an outside edit
+to any of the three stores is detected on load and fails closed
+rather than passing in silence. Registration is bound to the daemon's own
 identity: an entry whose recipient is a different copy is refused, and
 re-registering a canary with a different hash or expiry is refused as a
 conflict.
@@ -208,6 +212,19 @@ node armor.mjs register somefile.scripture --socket <daemon-socket>
 Until an issuance syncs, the daemon refuses that package as
 *never-issued*. That is the doctrine working as designed: the loop only
 opens what it knows it sent out.
+
+The queue is not invisible while it waits: `armor.mjs identity` and
+the daemon's owner status report how many issuances sit unsynced and
+how old the oldest is, and a new wrap flushes the queue before it
+proceeds whenever the daemon is reachable. If the queue itself is
+ever lost, the refusal is no longer a dead end either: the package
+still beacons *never-issued* — the testimony never changes — but when
+its frame signature verifies and its sender is this copy or a trusted
+peer, the daemon also records a **recovery candidate**. Only the
+owner's explicit approval on the owner channel (`vaultd.mjs
+recovery`, then `vaultd.mjs approve --id …`) derives the issuance
+from the package itself, registers it, and opens it. A presentation
+alone never registers anything.
 
 ### Transit — containment
 
@@ -359,9 +376,14 @@ that, the restore path is hardened, in this order:
   presented, that scale travels with the request and appears in the
   pending entry the owner approves — a manifest that would restore
   20,000 files says so *before* the owner approves it. The sidecar is
-  **advisory and untrusted**: after the manifest is opened, its
-  declared counts are cross-checked against the sealed manifest, and
-  any divergence aborts the restore before anything is written. Trees
+  **advisory and untrusted**: before the manifest's one-shot return is
+  spent, the manifest is opened verify-only — every gate and the
+  owner's approval, but no consumption — and the sidecar's declared
+  counts are cross-checked against the sealed manifest. Any
+  divergence aborts the restore with the manifest's return unburned:
+  fix the sidecar and re-run. (The cross-check once ran only after
+  the consuming open, so a corrupted sidecar burned the manifest
+  permanently; the verify-first order is the fix.) Trees
   wrapped before the sidecar existed declare nothing in the prompt —
   their counts are still validated against themselves (next point) —
   and the prompt says exactly that.
@@ -652,6 +674,14 @@ containment, manifest count validation, restore scale in the approval
 prompt, a 20,000-zero-byte-file flood restored only under an informed
 approval); `trust` refusing garbage; store permissions; and the
 `dns-profiles/` templates parsing with their placeholders intact.
+
+The full battery across every suite — `run-tests.mjs`,
+`run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
+`run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
+`run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
+`run-tests-gemini-fix.mjs` — totals **431 checks** (53 + 83 + 94 +
+61 + 27 + 68 + 22 + 23; the scan suite additionally defers 4 checks
+to the cell suite).
 
 ## License
 

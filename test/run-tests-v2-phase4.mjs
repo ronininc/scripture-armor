@@ -369,15 +369,15 @@ async function main() {
   }
 
   // ================= S4: plaintext-hash oracle + legacy ==============
-  console.log('\n[S4] FIX 3 — no offline oracle on v3; legacy frames stay coherent');
+  console.log('\n[S4] FIX 3 — no offline oracle on the sealed frame; legacy frames stay coherent');
   {
     dA = await startDaemon(A);
     const pin = writePayload('pin.txt', '4821');
     const w = armor(['wrap', pin, '--to', 'bravo', '--identity-dir', A, '--register-socket', dB.socket]);
     check('PIN wraps', w.code === 0, w.err.slice(0, 150));
     const { frame } = parseScriptureFile(fs.readFileSync(`${pin}.scripture`, 'utf8'));
-    check('the frame is v3 and carries no sha256 field',
-      frame.v === 3 && frame.sha256 === undefined && typeof frame.commit === 'string');
+    check('the frame is v4 and carries no sha256 field',
+      frame.v === 4 && frame.sha256 === undefined && typeof frame.commit === 'string');
     check('the commitment is not the plaintext hash',
       frame.commit !== sha256Hex(Buffer.from('4821')));
     const fieldValues = new Set(Object.values(frame).filter((v) => typeof v === 'string'));
@@ -393,7 +393,7 @@ async function main() {
     check('two wraps of the same low-entropy plaintext share no digest (unlinkable)',
       w2.code === 0 && frame2.commit !== frame.commit);
     const back = await presentAndApprove(dB.socket, `${pin}.scripture`, 'pin-back.txt');
-    check('the v3 PIN package still return-matches and unwraps for its owner',
+    check('the v4 PIN package still return-matches and unwraps for its owner',
       back.last?.state === 'unwrapped' && fs.readFileSync(path.join(B, 'out', 'pin-back.txt'), 'utf8') === '4821');
 
     // Legacy: a v1-wrapped package (the standalone tool) still opens
