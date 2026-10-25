@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // armor.mjs — Scripture Armor, standalone (Robbie Glover / Ronin Inc)
-// Zero-dependency Node >= 22 (node:crypto / node:fs / node:net only).
+// Zero-dependency Node >= 24 (node:crypto / node:fs / node:net only).
 //
 // Closed-loop doctrine: Scripture Armor forms a closed loop within whatever
 // system it is applied to. A hash is generated when information LEAVES: every
