@@ -411,6 +411,51 @@ node vaultd.mjs serve                     # socket: ~/.scripture-armor/vaultd.so
 node vaultd.mjs serve --out-dir ~/vault-out --approval-window-ms 120000
 ```
 
+### Default install posture — always-on vaultd
+
+**The vault daemon is always on by default.** A daemon that only runs
+when somebody remembers to start it is not a boundary keeper, so the
+standard install registers `vaultd` as a boot-level service wherever
+the tree ships a service path:
+
+| Platform | Default service registration |
+|---|---|
+| **macOS** | **Implemented — the default.** `mac/install-armor.sh` installs vaultd as a system **LaunchDaemon** (`org.ronininc.scripture-vaultd`, `RunAtLoad` + `KeepAlive`): started by launchd at boot, **before any login**, running as the owner user, surviving logout. A pre-existing per-user LaunchAgent install is booted out and its plist is moved aside as a backup, never deleted. |
+| **Linux** | **NOT IMPLEMENTED in this tree.** No systemd unit or Linux installer ships here; run `vaultd.mjs serve` under your own supervisor (or let Kingmaker's `launch.mjs` bring it up). The `dns-profiles/` files are resolver configuration, not service registration. |
+| **Windows** | **NOT IMPLEMENTED in this tree.** No Windows service wrapper ships here; run `vaultd.mjs serve` under your own service host. The `dns-profiles/` files are resolver configuration, not service registration. |
+
+**Designated hosts (macOS).** On a host designated as an always-on
+armor node, the standard install also sets the system sleep policy so
+sleep and lid-close cannot take the daemon down:
+
+```sh
+bash mac/install-armor.sh --designated-host
+# (or: SCRIPTURE_ARMOR_DESIGNATED_HOST=1 bash mac/install-armor.sh)
+```
+
+That runs `pmset -a disablesleep 1` — and the installer **prints**
+that it did, with the revert (`sudo pmset -a disablesleep 0`). No
+system change is made silently: the daemon install, the agent
+migration, and the sleep-policy change are each printed as they
+happen, and a non-designated install leaves sleep untouched and says
+so.
+
+**Opting out (macOS).** The always-on daemon is the default, not a
+trap:
+
+- Lighter fallback (starts at login, can be stopped by logout/sleep):
+  `bash mac/install-armor.sh --user-agent` — a per-user LaunchAgent.
+- No service at all: `bash mac/install-armor.sh --no-daemon`
+  (or `SCRIPTURE_ARMOR_DAEMON=off`). vaultd then runs only when
+  started manually: `node vaultd.mjs serve`.
+- Removing the default daemon later:
+  `sudo launchctl bootout system /Library/LaunchDaemons/org.ronininc.scripture-vaultd.plist`
+  and delete that plist; restore sleep with
+  `sudo pmset -a disablesleep 0` if the designated-host policy was set.
+
+The manual `serve` commands above remain the way to run the daemon in
+the foreground (development, or under Kingmaker's launcher).
+
 Request an unwrap (from the same host), then approve it as the owner:
 
 ```sh
@@ -502,6 +547,10 @@ recipient, signature validity — **without** unwrapping, and beacons
 | `<file>.scripture` | a wrapped package — inert anywhere else |
 | `<dir>.scripture-repo/` | a wrapped repo: `MANIFEST.scripture` + `RESTORE-INFO.json` + `files/…` |
 | `dns-profiles/` | DNS configuration profiles for phones and computers (below) |
+| `mac/install-armor.sh` | the standard Mac install — identity + the default always-on daemon (below, *Default install posture*) |
+| `mac/install-daemon.sh` | renders + installs the vaultd service (system LaunchDaemon by default; LaunchAgent only as explicit fallback) |
+| `mac/org.ronininc.scripture-vaultd.plist` | the launchd template the daemon installer renders with the owner's paths |
+| `/Library/LaunchDaemons/org.ronininc.scripture-vaultd.plist` | the installed default daemon (macOS, after install) |
 
 ## DNS: the agnostic-tracks surface for traffic
 
