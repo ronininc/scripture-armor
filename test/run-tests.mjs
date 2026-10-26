@@ -349,21 +349,19 @@ async function main() {
       a1Beacon.includes('"surface"') && !fs.existsSync(path.join(daemonOut, 'old-stolen.txt')),
       a1.stdout.trim().split('\n').pop() || '');
 
-    // ---- hash-mismatch: content-digest field edited + re-signed ------------
-    // (Phase 4: v3 frames carry the keyed `commit`, not a cleartext
-    // sha256 — the attack edits whichever digest field the frame has.)
+    // ---- hash-mismatch: sha256 field edited + re-signed ---------------------
     const victimPath = path.join(tmp, 'victim.txt');
     fs.writeFileSync(victimPath, 'hash-mismatch victim\n');
     const wVictim = await armor(['wrap', victimPath, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sock]);
     const victimCanary = (wVictim.stderr.match(/canary:\s+(\S+)/) || [])[1];
     const victimTampered = path.join(tmp, 'victim-tampered.scripture');
     craftResigned(`${victimPath}.scripture`, victimTampered,
-      (f) => { if (f.commit != null) f.commit = sha(Buffer.from('forged plaintext')); else f.sha256 = sha(Buffer.from('forged plaintext')); }, idCJson);
+      (f) => { f.sha256 = sha(Buffer.from('forged plaintext')); }, idCJson);
     const hm = await vaultd(['unwrap', victimTampered, 'victim-stolen.txt', ...sockArgs]);
-    check('edited content digest + re-signed frame is a beacon refusal (hash-mismatch)',
+    check('edited sha256 + re-signed frame is a beacon refusal (hash-mismatch)',
       hm.stdout.includes('beacon') && hm.stdout.includes('hash-mismatch') &&
       beaconLines(idB, victimCanary).some((l) => l.includes('hash-mismatch')) &&
-      hm.stdout.includes('expected_digest'),
+      hm.stdout.includes('expected_sha256'),
       hm.stdout.trim().split('\n').pop() || '');
 
     // ---- inspect emits a beacon record on signature invalid -----------------
