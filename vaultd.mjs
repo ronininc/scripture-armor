@@ -247,14 +247,19 @@ function serve(flags) {
       console.error(`error: refusing to serve: the daemon socket directory ${socketDir} is not private (mode ${mode.toString(8)}).`);
       console.error('  A daemon socket outside a private (0700) directory exposes the API to other local users.');
       console.error('  Serve from the identity store (the default) or another 0700 directory.');
-      process.exit(1);
+      // Exit 78 (EX_CONFIG): a configuration-class refusal that
+      // restarting cannot fix — the systemd units carry
+      // RestartPreventExitStatus=78 for exactly this exit and the
+      // no-identity exit below.
+      process.exit(78);
     }
   }
 
   const id = loadIdentity(dir);
   if (!id) {
     console.error(`error: no identity in ${dir} — run armor.mjs identity first`);
-    process.exit(1);
+    // Exit 78 (EX_CONFIG): see the socket-directory refusal above.
+    process.exit(78);
   }
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const logFile = path.join(dir, 'vaultd.log');
@@ -2073,6 +2078,7 @@ function serve(flags) {
       id: activationId, canary: frame.canary, staging, record, conn: entry.conn,
       tierSnapshot: entry.tierSnapshot, cell: null, egressServer: null,
       heartbeat: null, emissionCount: 0, finished: false,
+      egressInFlight: new Set(), egressConns: new Set(),
     };
     activations.set(activationId, run);
     {
@@ -2165,6 +2171,15 @@ function serve(flags) {
         cell_class: entry.cellClass, downgraded: !!entry.downgraded, pid: cell.pid,
       });
       const res = await cell.done;
+      // The cell is dead; its emissions may not be. Egress frames are
+      // handled asynchronously (a promotion scans, seals, registers),
+      // and a fast-exiting cell otherwise outruns its own emissions:
+      // the record would close over work that lands afterwards,
+      // unrecorded (the case-11 defect — a clean promotion existed in
+      // the store but the activation record showed no artifact). An
+      // activation is not finished until every frame it sent has
+      // been fully handled and every egress connection has closed.
+      await drainEgress(run);
       finish({
         exit: res.exit, signal: res.signal, killed: res.killedBy,
         stdout_tail: res.stdout.toString('utf8').slice(-2000) || null,
@@ -2180,6 +2195,8 @@ function serve(flags) {
   function startEgressServer(run) {
     return new Promise((resolve) => {
       const srv = net.createServer((c) => {
+        run.egressConns.add(c);
+        c.on('close', () => run.egressConns.delete(c));
         let buf = Buffer.alloc(0);
         c.on('data', (d) => {
           buf = Buffer.concat([buf, d]);
@@ -2193,9 +2210,15 @@ function serve(flags) {
             if (buf.length < total) return;
             const payload = buf.subarray(4 + hlen, total);
             buf = buf.subarray(total);
-            handleEgressFrame(run, header, Buffer.from(payload)).catch((e) => {
+            // Track every frame's handling so launchActivation can
+            // drain egress before finalizing the activation record
+            // (see drainEgress). The .catch keeps this promise from
+            // ever rejecting, so the Set holds only live work.
+            const handled = handleEgressFrame(run, header, Buffer.from(payload)).catch((e) => {
               log({ event: 'egress-error', activation: run.id, error: e.message });
             });
+            run.egressInFlight.add(handled);
+            handled.finally(() => run.egressInFlight.delete(handled));
           }
         });
         c.on('error', () => {});
@@ -2204,6 +2227,31 @@ function serve(flags) {
       run.egressServer = srv;
       srv.listen(run.staging.egressSock, () => resolve());
     });
+  }
+
+  // Wait until every egress frame the cell sent has been fully
+  // handled and every egress connection has closed. The empty
+  // condition must hold across 3 consecutive polls (~25 ms apart) so
+  // socket events already queued — a final frame, a close — land
+  // before the drain is called done. The cap is generous on purpose:
+  // promoting a binary emission runs a full Ghidra scan (measured
+  // ~28 s on a small VM, slower under load). If the cap ever expires,
+  // the timeout is testified in the log and the activation still
+  // finishes — testimony, never a silent hang or a silent drop.
+  async function drainEgress(run) {
+    const CAP_MS = 600000;
+    const started = Date.now();
+    let quietPolls = 0;
+    while (Date.now() - started < CAP_MS) {
+      if (run.egressInFlight.size === 0 && run.egressConns.size === 0) {
+        quietPolls += 1;
+        if (quietPolls >= 3) return;
+      } else {
+        quietPolls = 0;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    log({ event: 'egress-drain-timeout', activation: run.id, canary: run.canary, in_flight: run.egressInFlight.size, open_conns: run.egressConns.size });
   }
 
   function queueOutbox(issuance) {
