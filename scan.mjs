@@ -119,11 +119,113 @@ function mergePolicy(base, over) {
   return out;
 }
 
+// POLICY VALIDATION (Codex gap 6): the merged policy's KNOWN fields
+// are checked for type and range. Unknown keys are allowed — policy
+// is an extensible owner surface (lane 1's cell.egress_drain_cap_ms
+// rides exactly that way) — but a known key carrying the wrong type
+// or an out-of-range value is a configuration ERROR, never silently
+// reinterpreted: JSON `1e999` parses to Infinity, a string where a
+// limit belongs disables the limit in some consumers and breaks it
+// in others, and an unknown enum value quietly selects whatever the
+// consumer's default branch happens to be.
+const POLICY_NUM_POSITIVE = [
+  ['scan', 'timeout_s'], ['cell', 'scratch_mb'], ['cell', 'max_seconds'],
+  ['cell', 'cpu_seconds'], ['cell', 'max_emission_bytes'], ['cell', 'max_emissions'],
+  ['cell', 'lease_s'], ['cell', 'egress_drain_cap_ms'],
+  ['airlock', 'max_message_bytes'], ['airlock', 'max_session_bytes'],
+  ['airlock', 'max_messages'], ['airlock', 'idle_s'], ['airlock', 'max_violations'],
+];
+const POLICY_NUM_NONNEG = [['scan', 'max_age_days'], ['estate', 'revocation_max_stale']];
+const POLICY_ENUMS = {
+  'scan.repo_critical': ['refuse-all', 'refuse-file'],
+  'cell.min_class': ['hard', 'soft'],
+};
+const POLICY_NULLABLE_STRINGS = [
+  ['scan', 'ghidra_home'], ['scan', 'jdk_home'], ['cell', 'repo_entry'],
+  ['estate', 'mesh_listen'], ['estate', 'mesh_host'],
+];
+const POLICY_BOOLS = [['cell', 'soft_for_source']];
+const POLICY_SECTIONS = ['scan', 'cell', 'estate', 'airlock'];
+function validatePolicy(policy, source) {
+  const bad = (what) => new Error(`policy-invalid: ${what} in ${source} — failing closed; fix or remove policy.json (an ABSENT policy file is the only way to get the built-in defaults)`);
+  for (const sec of POLICY_SECTIONS) {
+    if (policy[sec] !== undefined && (typeof policy[sec] !== 'object' || policy[sec] === null || Array.isArray(policy[sec]))) {
+      throw bad(`"${sec}" must be an object`);
+    }
+  }
+  for (const [sec, key] of POLICY_NUM_POSITIVE) {
+    const v = policy[sec]?.[key];
+    if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)) throw bad(`"${sec}.${key}" must be a finite number > 0 (got ${String(v)})`);
+  }
+  for (const [sec, key] of POLICY_NUM_NONNEG) {
+    const v = policy[sec]?.[key];
+    if (v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw bad(`"${sec}.${key}" must be null or a finite number >= 0 (got ${String(v)})`);
+  }
+  for (const [pathKey, allowed] of Object.entries(POLICY_ENUMS)) {
+    const [sec, key] = pathKey.split('.');
+    const v = policy[sec]?.[key];
+    if (v !== undefined && !allowed.includes(v)) throw bad(`"${pathKey}" must be one of ${allowed.join(' | ')} (got ${String(v)})`);
+  }
+  for (const [sec, key] of POLICY_NULLABLE_STRINGS) {
+    const v = policy[sec]?.[key];
+    if (v !== undefined && v !== null && typeof v !== 'string') throw bad(`"${sec}.${key}" must be a string or null`);
+  }
+  for (const [sec, key] of POLICY_BOOLS) {
+    const v = policy[sec]?.[key];
+    if (v !== undefined && typeof v !== 'boolean') throw bad(`"${sec}.${key}" must be a boolean`);
+  }
+  const rf = policy.scan?.required_for;
+  if (rf !== undefined && (!Array.isArray(rf) || rf.some((x) => !['binary', 'source', 'data'].includes(x)))) {
+    throw bad('"scan.required_for" must be an array drawn from binary | source | data');
+  }
+  const tiers = policy.scan?.tiers;
+  if (tiers !== undefined) {
+    if (typeof tiers !== 'object' || tiers === null || Array.isArray(tiers)) throw bad('"scan.tiers" must be an object');
+    for (const [tier, tp] of Object.entries(tiers)) {
+      if (typeof tp !== 'object' || tp === null || Array.isArray(tp)) throw bad(`"scan.tiers.${tier}" must be an object`);
+      for (const k of ['expiry_cap_hours', 'reseal_hours', 'scan_max_age_hours']) {
+        const v = tp[k];
+        // >= 0, not > 0: zero is a real setting here — reseal_hours: 0
+        // means "overdue immediately" and the scan battery uses it.
+        if (v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw bad(`"scan.tiers.${tier}.${k}" must be null or a finite number >= 0`);
+      }
+    }
+  }
+  const profiles = policy.airlock?.profiles;
+  if (profiles !== undefined && (typeof profiles !== 'object' || profiles === null || Array.isArray(profiles))) {
+    throw bad('"airlock.profiles" must be an object');
+  }
+  const tier3 = policy.estate?.tier3;
+  if (tier3 !== undefined && !Array.isArray(tier3)) throw bad('"estate.tier3" must be an array');
+  return policy;
+}
+
+// Fail closed (Codex gap 6): the defaults apply ONLY when the file
+// does not exist. A policy that exists but cannot be read (other than
+// ENOENT), cannot be parsed, is not a JSON object, or carries invalid
+// values is a named, fatal configuration error at every surface that
+// loads it — silently falling back to defaults once meant a typo
+// disabled the owner's ghidra path, revocation staleness window, and
+// hard-cell floor while the daemon reported itself healthy.
 export function loadPolicy(storeDir) {
+  const p = path.join(storeDir, 'policy.json');
+  let text;
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(storeDir, 'policy.json'), 'utf8'));
-    return mergePolicy(DEFAULT_POLICY, raw);
-  } catch { return mergePolicy(DEFAULT_POLICY, null); }
+    text = fs.readFileSync(p, 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return mergePolicy(DEFAULT_POLICY, null);
+    throw new Error(`policy-unreadable: cannot read ${p} (${e.code || e.message}) — failing closed; fix the file or remove it to use the built-in defaults`);
+  }
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`policy-malformed: ${p} is not valid JSON (${e.message}) — failing closed; fix the file or remove it to use the built-in defaults`);
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error(`policy-invalid: ${p} must contain a JSON object — failing closed`);
+  }
+  return validatePolicy(mergePolicy(DEFAULT_POLICY, raw), p);
 }
 
 // Tier parameters — the concrete "heavier" of SPEC §1.7.2, snapshotted

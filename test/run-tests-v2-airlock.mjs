@@ -538,6 +538,109 @@ async function main() {
     await rpcOnce(dA.socket, { cmd: 'dock-close', session: SX.session });
   }
 
+  // ================= Case 13 (F4): custody testimony is durable ========
+  console.log('\n[13] F4 (Codex 2026-10-26): unsettled-custody testimony persisted BEFORE wipe, replayed at start, harvested by the daemon');
+  {
+    const AIRLOCK = path.join(ROOT, 'airlock.mjs');
+    const mkSessDir = (name) => {
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), `sa2a-${name}-`));
+      fs.mkdirSync(path.join(d, 'chamber'), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(path.join(d, 'config.json'), JSON.stringify({
+        session: name, profile: { classes: ['text', 'data', 'source'] }, limits: {},
+      }), { mode: 0o600 });
+      fs.writeFileSync(path.join(d, 'policy.json'), JSON.stringify({ scan: {} }), { mode: 0o600 });
+      return d;
+    };
+    const connectCtrl = async (sdir) => {
+      const sockPath = path.join(sdir, 'ctrl.sock');
+      const msgs = [];
+      let conn = null;
+      // A previous life's socket FILE may outlive its listener: retry
+      // the connect itself, not just the file's existence.
+      for (let i = 0; i < 100 && !conn; i++) {
+        conn = await new Promise((resolve) => {
+          if (!fs.existsSync(sockPath)) return resolve(null);
+          const c = net.connect(sockPath);
+          c.on('connect', () => resolve(c));
+          c.on('error', () => { try { c.destroy(); } catch {} resolve(null); });
+        });
+        if (!conn) await sleep(100);
+      }
+      if (!conn) throw new Error(`no ctrl listener at ${sockPath}`);
+      let buf = '';
+      conn.on('data', (d) => {
+        buf += d.toString('utf8'); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1);
+          if (line.trim()) msgs.push(JSON.parse(line));
+        }
+      });
+      conn.on('error', () => {});
+      return { conn, msgs };
+    };
+    const waitMsg = async (msgs, pred, ms = 30000) => {
+      const t0 = Date.now();
+      for (;;) {
+        const hit = msgs.find(pred);
+        if (hit) return hit;
+        if (Date.now() - t0 > ms) return null;
+        await sleep(100);
+      }
+    };
+    // --- part 1: SIGTERM over unsettled custody ----------------------
+    const SD = mkSessDir('f4-custody');
+    const payload = Buffer.from('custody bytes whose disposition will never land', 'utf8');
+    const wantSha = sha256Hex(payload);
+    const proc1 = spawn(NODE, [AIRLOCK, 'serve', '--session-dir', SD], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const c1 = await connectCtrl(SD);
+    check('fake-daemon ctrl: airlock ready', !!(await waitMsg(c1.msgs, (m) => m.type === 'ready')), JSON.stringify(c1.msgs).slice(0, 200));
+    const peer = net.connect(path.join(SD, 'peer.sock'));
+    await new Promise((r) => peer.on('connect', r));
+    const fr = Buffer.alloc(4); fr.writeUInt32BE(payload.length, 0);
+    peer.write(Buffer.concat([fr, payload]));
+    const staged = await waitMsg(c1.msgs, (m) => m.type === 'in-staged');
+    check('payload staged into custody (in-staged, never answered)', !!staged && staged.sha256 === wantSha,
+      JSON.stringify(c1.msgs).slice(0, 250));
+    // The supervisor's hammer falls with the disposition outstanding.
+    proc1.kill('SIGTERM');
+    await new Promise((r) => proc1.on('exit', r));
+    const tFile = path.join(SD, 'unsettled-testimony.jsonl');
+    let trecs = [];
+    try { trecs = fs.readFileSync(tFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch {}
+    check('durable testimony persisted BEFORE the wipe', trecs.length === 1 && trecs[0].sha256 === wantSha && trecs[0].bytes === payload.length,
+      JSON.stringify(trecs).slice(0, 250));
+    check('chamber wiped after testimony', fs.readdirSync(path.join(SD, 'chamber')).length === 0,
+      fs.readdirSync(path.join(SD, 'chamber')).join(','));
+    try { peer.destroy(); } catch {}
+    try { c1.conn.destroy(); } catch {}
+    // --- part 2: replay at next start --------------------------------
+    const proc2 = spawn(NODE, [AIRLOCK, 'serve', '--session-dir', SD], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const c2 = await connectCtrl(SD);
+    const replay = await waitMsg(c2.msgs, (m) => m.type === 'violation' && /durable testimony replayed/.test(m.detail || ''));
+    check('persisted testimony replayed to the daemon at next start', !!replay && replay.sha256 === wantSha,
+      JSON.stringify(c2.msgs).slice(0, 300));
+    check('testimony file marked reconciled after replay', !fs.existsSync(tFile) && fs.existsSync(`${tFile}.reconciled`));
+    proc2.kill('SIGTERM');
+    await new Promise((r) => proc2.on('exit', r));
+    try { c2.conn.destroy(); } catch {}
+    // --- part 3: daemon harvests a dead predecessor's leftovers ------
+    const D = mkStore('f4-harvest');
+    writePolicy(D, { airlock: { profiles: {} } });
+    const leftDir = path.join(os.tmpdir(), 'sa-airlocks', crypto.randomUUID());
+    fs.mkdirSync(leftDir, { recursive: true, mode: 0o700 });
+    const leftSha = sha256Hex(Buffer.from('stranded in a dead daemon’s session'));
+    fs.writeFileSync(path.join(leftDir, 'unsettled-testimony.jsonl'),
+      JSON.stringify({ ts: new Date().toISOString(), session: 'dead-session', reason: 'peer-gone', sha256: leftSha, bytes: 34, detail: 'stranded' }) + '\n',
+      { mode: 0o600 });
+    const dD = await startDaemon(D);
+    const harvested = await waitAirlock(D, (r) => r.event === 'unsettled-testimony' && r.sha256 === leftSha, 20000);
+    check('daemon startup harvests leftover testimony into the durable airlock record', !!harvested,
+      JSON.stringify(airlockRecords(D)).slice(0, 250));
+    check('harvested file marked reconciled (not testified twice)', fs.existsSync(path.join(leftDir, 'unsettled-testimony.jsonl.reconciled')));
+    try { dD.proc.kill('SIGTERM'); } catch {}
+    fs.rmSync(leftDir, { recursive: true, force: true });
+  }
+
   try { dA.proc.kill('SIGTERM'); } catch {}
   console.log(`\n${passed}/${passed + failed} checks passed`);
   if (failures.length) {

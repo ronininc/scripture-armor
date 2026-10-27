@@ -1,0 +1,10 @@
+# Aggregate-runner allowlist (Codex gap 10): one substring per line.
+# A FAIL or SKIP line from any suite fails the aggregate UNLESS it
+# contains one of these substrings. Entries are for ENVIRONMENT-bound
+# lines only (a capability this machine cannot provide), each naming
+# the suite and the reason — a regression never belongs here.
+#
+# Currently empty: every suite either passes outright on this
+# machine or fails the aggregate. The scan battery's "deferred
+# (phase2)" cases are counted in its own summary line, are not
+# FAIL/SKIP lines, and the suite exits 0 for them by design.

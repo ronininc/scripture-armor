@@ -131,5 +131,6 @@ if (frame.v >= 3) {
   if (h !== frame.sha256) { console.error('SHA-256 MISMATCH'); process.exit(1); }
 }
 
-if (outPath) { fs.writeFileSync(outPath, plaintext); console.error(`opened ${plaintext.length} bytes -> ${outPath} (signatures verified, integrity verified)`); }
-else process.stdout.write(plaintext);
+const OPEN_NOTE = 'standalone open: the frame signature verifies against the key EMBEDDED in the package and the content integrity checks out — that proves the package is SELF-CONSISTENT, not that the sender is anyone you know (no identity or address-book check is performed here), and this open bypasses the daemon registry and its one-shot return rule, so the same package can be opened here any number of times.';
+if (outPath) { fs.writeFileSync(outPath, plaintext); console.error(`opened ${plaintext.length} bytes -> ${outPath}`); console.error(OPEN_NOTE); }
+else { process.stdout.write(plaintext); console.error(OPEN_NOTE); }

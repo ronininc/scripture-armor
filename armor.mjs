@@ -71,9 +71,32 @@ function ensureDir(dir) {
   try { fs.chmodSync(dir, 0o700); } catch {}
 }
 
+// Atomic secret write (Codex gap 7): a direct truncate+write left a
+// crash window in which identity.json — the root of every trust
+// relationship in the store — was empty or torn. Every secret store
+// now lands via a same-directory temp file, fsync, chmod, atomic
+// rename, and a directory fsync: a reader (or a post-crash restart)
+// sees the old complete file or the new complete file, never a
+// partial one.
+function writeSecretAtomic(file, data) {
+  const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try {
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  try { fs.chmodSync(tmp, 0o600); } catch {}
+  fs.renameSync(tmp, file);
+  try {
+    const dfd = fs.openSync(path.dirname(file), 'r');
+    try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+  } catch {}
+}
+
 function writeSecret(file, data) {
-  fs.writeFileSync(file, data, { mode: 0o600 });
-  try { fs.chmodSync(file, 0o600); } catch {}
+  writeSecretAtomic(file, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -189,7 +212,31 @@ export function loadIdentity(dir) {
     const doc = { ...id };
     delete doc.integrity;
     doc.integrity = identityTag(doc);
+    // MIGRATION DISCIPLINE (Codex gap 7): before the in-place rewrite,
+    // a verified copy of the pre-migration bytes is retained
+    // (identity.json.pre-migration-backup, never overwritten — the
+    // FIRST migration's backup is the pristine one); the new file is
+    // re-read from disk and integrity-verified before anything trusts
+    // it, and any failure restores the backup bytes atomically and
+    // throws. The backup stays after success: it is the recovery path
+    // if the migrated file is damaged later.
+    const backupFile = `${file}.pre-migration-backup`;
+    if (!fs.existsSync(backupFile)) {
+      writeSecretAtomic(backupFile, fs.readFileSync(file));
+    }
     writeSecret(file, JSON.stringify(doc, null, 2));
+    try {
+      const re = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (re.integrity === undefined || re.integrity !== identityTag(re)) {
+        throw new Error('integrity check failed on re-read');
+      }
+      for (const k of ['seal_pub', 'seal_priv', 'sign_pub', 'sign_priv', 'kem_pub', 'kem_priv', 'mldsa_pub', 'mldsa_priv']) {
+        if (re[k] !== doc[k]) throw new Error(`field ${k} did not survive the write`);
+      }
+    } catch (e) {
+      try { writeSecretAtomic(file, fs.readFileSync(backupFile)); } catch {}
+      throw new Error(`identity-migration: the migrated identity did not verify on re-read (${e.message}) — the pre-migration identity was restored from ${path.basename(backupFile)}`);
+    }
     id.integrity = doc.integrity;
   }
   return {
@@ -572,12 +619,22 @@ export function verifyFrameSignature(frame, body) {
     const data = frameSignData(frame, body);
     const pub = pubKeyFromX('Ed25519', frame.sender_sign_pub);
     if (!crypto.verify(null, data, pub, unb64(frame.sig))) return false;
+    // KEY/FINGERPRINT BINDING (Codex gap 1): the signature proves the
+    // holder of the EMBEDDED key signed; attribution rests on the
+    // fingerprint being THAT key's fingerprint. Before this check, a
+    // frame signed by key B while claiming key A's fingerprint
+    // verified — self-consistent, and attributed to A wherever a
+    // caller trusted sender_sign_fp (recovery eligibility did). The
+    // claimed fingerprint must be the embedded key's fingerprint,
+    // derived here, never asserted by the frame.
+    if (fingerprintOfRaw(pubRawFromX(frame.sender_sign_pub)) !== frame.sender_sign_fp) return false;
     if (frame.v >= 4) {
       // v4 frames are DUAL-signed: Ed25519 *and* ML-DSA-65, both over the
       // same signed data. A v4 frame whose PQ signature is missing or
       // wrong does not verify — stripping it is a downgrade, and a
       // downgrade is a refusal.
       if (!frame.sig_pq || !frame.sender_mldsa_pub) return false;
+      if (fingerprintOfRaw(unb64(frame.sender_mldsa_pub)) !== frame.sender_mldsa_fp) return false;
       const pqPub = pqPubKey(frame.sender_mldsa_pub, 'ml-dsa-65');
       if (!crypto.verify(null, data, pqPub, unb64(frame.sig_pq))) return false;
     }
@@ -585,6 +642,19 @@ export function verifyFrameSignature(frame, body) {
   } catch {
     return false;
   }
+}
+
+// The sender a frame is bound to, DERIVED from its embedded keys
+// (never from its claimed fingerprint strings): the classical and —
+// on v4 — post-quantum fingerprints of the keys the frame carries.
+// Callers binding a frame to an address-book entry compare these
+// against the entry's keys; verifyFrameSignature has already proven
+// claimed == derived for any frame that verifies.
+export function frameSenderKeys(frame) {
+  const out = { sign_fp: null, sign_pub: frame?.sender_sign_pub ?? null, mldsa_fp: null, mldsa_pub: frame?.sender_mldsa_pub ?? null };
+  try { out.sign_fp = fingerprintOfRaw(pubRawFromX(frame.sender_sign_pub)); } catch {}
+  try { if (frame.sender_mldsa_pub) out.mldsa_fp = fingerprintOfRaw(unb64(frame.sender_mldsa_pub)); } catch {}
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -841,19 +911,65 @@ export function verifyLocalRegister(doc) {
 
 function outboxPath(dir) { return path.join(dir, 'registry-outbox.jsonl'); }
 
-function readOutbox(dir) {
+// OUTBOX CORRUPTION (Codex gap 8): the outbox is parsed LINE-WISE.
+// One unparseable line used to fail the whole read, the catch
+// returned [], and the next registerIssuances rewrite silently
+// DELETED every queued registration — the exact queue whose loss the
+// recovery path exists to heal. Now: valid entries are kept, bad
+// lines are quarantined verbatim with their reason, a forensic copy
+// of the original file is preserved, the live file is rewritten with
+// only the valid entries (so the damage is reported once, not on
+// every read), and the corruption is LOUD — on stderr, and counted
+// in outboxSummary / daemon status — never silent.
+const outboxCorruptByRead = new Map(); // dir -> bad lines found by the MOST RECENT read
+const outboxCorruptLastEvent = new Map(); // dir -> ISO time of the most recent quarantine event
+function quarantineOutboxLines(dir, badLines, wholeText) {
+  const at = new Date().toISOString();
+  let copyName = null;
   try {
-    return fs.readFileSync(outboxPath(dir), 'utf8')
-      .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
-  } catch { return []; }
+    copyName = `registry-outbox.jsonl.corrupt-${Date.now()}`;
+    writeSecretAtomic(path.join(dir, copyName), wholeText);
+  } catch { copyName = null; }
+  try {
+    const q = path.join(dir, 'registry-outbox.quarantine.jsonl');
+    fs.appendFileSync(q, badLines.map((b) => JSON.stringify({ at, reason: b.reason, line: b.line })).join('\n') + '\n', { mode: 0o600 });
+    try { fs.chmodSync(q, 0o600); } catch {}
+  } catch {}
+  outboxCorruptLastEvent.set(dir, at);
+  console.error(`scripture-armor: registry-outbox corruption in ${dir}: ${badLines.length} bad line(s) quarantined to registry-outbox.quarantine.jsonl (valid entries preserved; original file preserved as ${copyName || 'unavailable'})`);
+}
+
+function readOutbox(dir) {
+  const file = outboxPath(dir);
+  if (!fs.existsSync(file)) { outboxCorruptByRead.set(dir, 0); return []; }
+  const text = fs.readFileSync(file, 'utf8');
+  const entries = [];
+  const bad = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const v = JSON.parse(line);
+      if (typeof v !== 'object' || v === null || Array.isArray(v)) { bad.push({ line, reason: 'not-an-entry-object' }); continue; }
+      entries.push(v);
+    } catch (e) {
+      bad.push({ line, reason: `json-parse: ${e.message}` });
+    }
+  }
+  outboxCorruptByRead.set(dir, bad.length);
+  if (bad.length) {
+    quarantineOutboxLines(dir, bad, text);
+    writeOutbox(dir, entries);
+  }
+  return entries;
 }
 
 function writeOutbox(dir, entries) {
   const file = outboxPath(dir);
   if (!entries.length) { try { fs.unlinkSync(file); } catch {} return; }
   ensureDir(dir);
-  fs.writeFileSync(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 });
-  try { fs.chmodSync(file, 0o600); } catch {}
+  // Atomic (gap 8): the previous file survives intact until the new
+  // content is complete on disk and renamed over it.
+  writeSecretAtomic(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
 }
 
 // The offline queue, summarized for status surfaces (Gemini fix 1b):
@@ -867,11 +983,22 @@ export function outboxSummary(dir) {
     const t = Date.parse(e.issued_at || '');
     if (Number.isFinite(t) && (oldest === null || t < oldest)) oldest = t;
   }
+  // Corruption visibility (gap 8): bad lines found by the most recent
+  // read of THIS store, plus the lifetime quarantine count on disk
+  // (which survives restarts — the quarantine file is the record).
+  let quarantinedTotal = 0;
+  try {
+    quarantinedTotal = fs.readFileSync(path.join(dir, 'registry-outbox.quarantine.jsonl'), 'utf8')
+      .split('\n').filter((l) => l.trim()).length;
+  } catch {}
   return {
     count: entries.length,
     oldest_at: oldest ? new Date(oldest).toISOString() : null,
     age_s: oldest ? Math.max(0, Math.round((Date.now() - oldest) / 1000)) : 0,
     recipients: [...new Set(entries.map((e) => e.recipient_seal_fp).filter(Boolean))],
+    corrupt_lines: outboxCorruptByRead.get(dir) ?? 0,
+    corrupt_at: outboxCorruptLastEvent.get(dir) ?? null,
+    quarantined_total: quarantinedTotal,
   };
 }
 

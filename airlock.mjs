@@ -96,6 +96,49 @@ function ctrlSend(obj) {
   try { ctrl?.write(JSON.stringify(obj) + '\n'); } catch {}
 }
 
+// F4 (Codex review 2026-10-26): custody testimony was best-effort —
+// ctrlSend swallows write failures, so a close over unsettled custody
+// could wipe the chamber with the testimony never recorded anywhere.
+// Now the final disposition of every stranded item is persisted to a
+// durable local record (unsettled-testimony.jsonl in the session dir,
+// fsynced) BEFORE the wipe; the daemon harvests that file into its
+// own durable airlock record at close/fault/startup. If this process
+// starts over a session dir that already carries the file, the
+// records are replayed to the daemon on control connect and the file
+// is marked reconciled.
+const TESTIMONY_FILE = path.join(SDIR, 'unsettled-testimony.jsonl');
+function persistTestimony(items, reason) {
+  if (!items.length) return;
+  let fd;
+  try {
+    fd = fs.openSync(TESTIMONY_FILE, 'a', 0o600);
+    for (const item of items) {
+      fs.writeSync(fd, JSON.stringify({
+        ts: new Date().toISOString(), session: config.session, reason,
+        sha256: item.sha256, bytes: item.bytes,
+        detail: `session closed (${reason}) with a custody disposition unsettled; staged bytes destroyed unsealed`,
+      }) + '\n');
+    }
+    fs.fsyncSync(fd);
+  } catch {}
+  try { if (fd !== undefined) fs.closeSync(fd); } catch {}
+}
+function replayTestimony() {
+  let lines;
+  try { lines = fs.readFileSync(TESTIMONY_FILE, 'utf8').split('\n').filter((l) => l.trim()); }
+  catch { return; }
+  if (!lines.length) return;
+  for (const line of lines) {
+    let rec; try { rec = JSON.parse(line); } catch { continue; }
+    ctrlSend({
+      type: 'violation', reason_class: 'airlock-protocol',
+      sha256: rec.sha256, bytes: rec.bytes,
+      detail: `${rec.detail || 'unsettled custody'} (durable testimony replayed at session start; originally closed: ${rec.reason || 'unknown'})`,
+    });
+  }
+  try { fs.renameSync(TESTIMONY_FILE, `${TESTIMONY_FILE}.reconciled`); } catch {}
+}
+
 function wipeChamber() {
   try {
     for (const f of fs.readdirSync(CHAMBER_DIR)) {
@@ -112,7 +155,10 @@ function finalizeClose(reason) {
   // wipe: the daemon records a violation and a beacon per stranded
   // item, naming its digest. The bytes are destroyed unsealed (this
   // process holds no keys and cannot seal them itself) — but the
-  // loss is on the record, never silent.
+  // loss is on the record, never silent. F4: the testimony is first
+  // persisted durably (persistTestimony) — the control channel is
+  // best-effort and its failure no longer takes the record with it.
+  persistTestimony([...unsettled.values()], reason);
   for (const item of unsettled.values()) {
     ctrlSend({
       type: 'violation', reason_class: 'airlock-protocol',
@@ -350,6 +396,10 @@ const ctrlServer = net.createServer((c) => {
   });
   c.on('error', () => {});
   ctrlSend({ type: 'ready', session: config.session, peer_socket: PEER_SOCK, chamber: CHAMBER_KIND });
+  // F4: if a previous life of this session dir left durable unsettled
+  // testimony behind, replay it to the daemon now that a control
+  // channel exists, and mark it reconciled.
+  replayTestimony();
 });
 
 function handleCtrl(msg) {
@@ -394,6 +444,10 @@ function handleCtrl(msg) {
   }
 }
 
+// A previous life of this session dir may have left its socket files
+// behind (the F4 restart/replay path reuses the dir): a stale socket
+// file makes listen() fail with EADDRINUSE, so clear them first.
+for (const s of [PEER_SOCK, CTRL_SOCK]) { try { fs.unlinkSync(s); } catch {} }
 peerServer.listen(PEER_SOCK, () => {
   try { fs.chmodSync(PEER_SOCK, 0o600); } catch {}
 });

@@ -639,11 +639,20 @@ never carry confidentiality.
   issued. Guard both like the crown jewels; the identity needs its own
   cold, sealed backup, and a lost vault identity means every package
   sealed to it is gone forever, by design.
-- The loop's own records are local files — stated plainly, with one
-  part now closed. The **issued-hash registry** (`registry.json`) and
-  the **registration outbox** (`registry-outbox.jsonl`) carry no
-  signature or MAC: the daemon trusts them as written, and a forged
-  registry or outbox entry would be believed. The **testimony log**
+- The loop's own records are local files — stated plainly. The
+  **issued-hash registry** (`registry.json`) carries an HMAC
+  integrity tag keyed from the daemon's identity (HKDF from the
+  seal key): it is verified on every load, and a mismatch fails
+  closed — entries are not trusted for opening until the store is
+  repaired. (That is tamper-EVIDENCE, not countersignature: a
+  writer who holds the whole store, identity included, stands
+  inside the local trust boundary and can re-derive the tag.) The
+  **registration outbox** (`registry-outbox.jsonl`) still carries
+  no MAC: the daemon trusts its well-formed entries as written,
+  and a forged outbox entry would be believed — but a corrupt
+  LINE is no longer silently dropped with the whole queue: bad
+  lines are quarantined verbatim and the corruption is counted
+  in daemon status. The **testimony log**
   (`vaultd.log`) is no longer in that class: every record is a link
   in an HMAC-sealed hash chain keyed from the daemon's identity —
   alter, insert, reorder, or truncate a line and
@@ -685,11 +694,12 @@ never carry confidentiality.
 
 ## Format compatibility
 
-Packages are `SCRIPTURE-ARMOR v1` — the same format as the original
-internal tools; this fix changes daemon behavior, not the package
-format. Identities are interchangeable via `--identity-dir`; an
-identity created by either tool works in both, and packages wrapped by
-either open in both. One operational consequence of the closed loop:
+Packages are written as `SCRIPTURE-ARMOR v4` — hybrid-sealed
+(X25519 + ML-KEM-768) and dual-signed (Ed25519 + ML-DSA-65);
+v1–v3 packages still open, under exactly the cryptography they
+were sealed with (see FORMAT.md). Identities are interchangeable
+via `--identity-dir`; an identity created by either tool works
+in both, and packages wrapped by either open in both. One operational consequence of the closed loop:
 packages wrapped by an older tool that never registered issuances are
 refused by this daemon as never-issued until their issuances are
 recorded — `node armor.mjs register <file.scripture>` does exactly
@@ -698,7 +708,11 @@ that, deliberately, in the open.
 ## Tests
 
 ```sh
-node test/run-tests.mjs        # or: npm test
+node test/run-all-tests.mjs    # or: npm test — every suite, in order;
+                               # any non-allowlisted FAIL/SKIP line
+                               # fails the run (see
+                               # test/aggregate-allowlist.txt)
+node test/run-tests.mjs        # the default suite alone
 ```
 
 Builds identities and a fixture repo (nested dirs, a 10 MiB file, a

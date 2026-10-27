@@ -49,7 +49,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
-  loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature,
+  loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature, frameSenderKeys,
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
   frameDigestKind, storeIntegrityKey, outboxSummary,
@@ -413,13 +413,24 @@ function serve(flags) {
       log({ event: 'store-integrity', result: 'ok: registry.json integrity restored' });
     }
   }
+  // Durability primitives for the return transaction (Codex gap 3):
+  // write + fsync, and a quiet directory fsync so a rename is as
+  // durable as the file it lands.
+  function fsyncDirQuiet(d) {
+    try { const fd = fs.openSync(d, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch {}
+  }
+  function writeDurableSync(file, data, mode = 0o600) {
+    const fd = fs.openSync(file, 'w', mode);
+    try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  }
   function writeRegistryFile(doc) {
     const out = { ...doc };
     delete out.integrity;
     out.integrity = crypto.createHmac('sha256', registryKey).update(registryCanonical(out), 'utf8').digest('hex');
     const tmp = `${registryFile}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 });
+    writeDurableSync(tmp, JSON.stringify(out, null, 2));
     fs.renameSync(tmp, registryFile);
+    fsyncDirQuiet(path.dirname(registryFile));
     try { fs.chmodSync(registryFile, 0o600); } catch {}
     registryWasTagged = true;
     try {
@@ -549,6 +560,43 @@ function serve(flags) {
     }
     return null;
   }
+  // RECOVERY SENDER BINDING (Codex gap 1): a recovery candidate is
+  // recorded for — and an approval executed for — only a frame whose
+  // EMBEDDED keys are exactly the keys trusted under the fingerprint
+  // DERIVED from those keys: this copy's own keys, or the address-book
+  // entry the derived fingerprint selects. verifyFrameSignature binds
+  // claimed fp == derived fp (a B-signed frame claiming A's fp no
+  // longer verifies at all); this binds the survivor to the book: the
+  // embedded public keys must EQUAL the recorded keys, classical and
+  // (on v4) post-quantum, byte for byte. A book entry without the
+  // peer's ML-DSA key cannot vouch for a v4 frame — fail closed.
+  function recoverySenderBinding(frame) {
+    const keys = frameSenderKeys(frame);
+    if (!keys.sign_fp || keys.sign_fp !== frame.sender_sign_fp) {
+      return { ok: false, reason: 'sender-binding: the claimed sign fingerprint is not the embedded sign key\'s fingerprint' };
+    }
+    if (frame.v >= 4 && (!keys.mldsa_fp || keys.mldsa_fp !== frame.sender_mldsa_fp)) {
+      return { ok: false, reason: 'sender-binding: the claimed ML-DSA fingerprint is not the embedded ML-DSA key\'s fingerprint' };
+    }
+    if (keys.sign_fp === id.signFp) {
+      if (frame.sender_sign_pub !== id.sign_pub) {
+        return { ok: false, reason: 'sender-binding: the embedded sign key is not this copy\'s sign key' };
+      }
+      if (frame.v >= 4 && frame.sender_mldsa_pub !== id.mldsa_pub) {
+        return { ok: false, reason: 'sender-binding: the embedded ML-DSA key is not this copy\'s ML-DSA key' };
+      }
+      return { ok: true, label: id.label, self: true, sign_fp: keys.sign_fp, mldsa_fp: keys.mldsa_fp };
+    }
+    const found = peerBySignFp(keys.sign_fp);
+    if (!found) return { ok: false, reason: 'sender-binding: the derived sign fingerprint is neither this copy nor an address-book entry' };
+    if (frame.sender_sign_pub !== found.peer.sign_pub) {
+      return { ok: false, reason: `sender-binding: the embedded sign key does not equal the address-book key for "${found.label}"` };
+    }
+    if (frame.v >= 4 && frame.sender_mldsa_pub !== (found.peer.mldsa_pub ?? null)) {
+      return { ok: false, reason: `sender-binding: the embedded ML-DSA key does not equal the address-book key for "${found.label}"` };
+    }
+    return { ok: true, label: found.label, self: false, sign_fp: keys.sign_fp, mldsa_fp: keys.mldsa_fp };
+  }
   function estateConfigured() {
     return !!(pol().estate?.mesh_listen
       || fs.existsSync(path.join(dir, 'estate.json'))
@@ -617,6 +665,31 @@ function serve(flags) {
     const line = JSON.stringify({ ts: new Date().toISOString(), ...rec });
     try { fs.appendFileSync(airlockLogFile, line + '\n', { mode: 0o600 }); } catch {}
   }
+  // F4 (Codex review 2026-10-26): an airlock whose custody testimony
+  // could not reach the daemon persists it to unsettled-testimony.jsonl
+  // in its session dir BEFORE wiping the chamber. The daemon harvests
+  // that file into the durable airlock record (airlock.jsonl) — at
+  // session close, at child fault, and at daemon startup for session
+  // dirs a dead daemon left behind — so stranded custody is reconciled
+  // into the record even when the control channel was already gone.
+  function harvestUnsettledTestimony(sessionDir, sessionId) {
+    const f = path.join(sessionDir, 'unsettled-testimony.jsonl');
+    try {
+      if (!fs.existsSync(f)) return 0;
+      let n = 0;
+      for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        let rec; try { rec = JSON.parse(line); } catch { continue; }
+        airlockRecord({
+          event: 'unsettled-testimony', session: sessionId ?? rec.session ?? null,
+          sha256: rec.sha256 ?? null, bytes: rec.bytes ?? null,
+          reason: rec.reason ?? null, detail: rec.detail ?? null, at: rec.ts ?? null,
+        });
+        n += 1;
+      }
+      return n;
+    } catch { return 0; }
+  }
   // Orphan reaper (SPEC §2.4 step 8): a cell whose daemon died keeps its
   // staging + marker. On start, any marker whose heartbeat is older than
   // the lease window is reaped — child killed, staging destroyed — and
@@ -639,6 +712,26 @@ function serve(flags) {
         });
       }
     }
+  }
+  // F4 startup reconciliation: airlock session dirs a previous daemon
+  // left in the tmp root may carry persisted unsettled-custody
+  // testimony (see harvestUnsettledTestimony). Record it, then mark
+  // the file reconciled so a later start does not testify it twice.
+  {
+    const root = path.join(os.tmpdir(), 'sa-airlocks');
+    try {
+      for (const name of fs.readdirSync(root)) {
+        const sdir = path.join(root, name);
+        const f = path.join(sdir, 'unsettled-testimony.jsonl');
+        if (fs.existsSync(f)) {
+          const n = harvestUnsettledTestimony(sdir, name);
+          if (n > 0) {
+            log({ event: 'airlock-testimony-reconciled', session: name, items: n });
+            try { fs.renameSync(f, `${f}.reconciled`); } catch {}
+          }
+        }
+      }
+    } catch {}
   }
 
   // The one open operation, shared by unwrap and by cell materialization
@@ -934,6 +1027,14 @@ function serve(flags) {
     if (frame.recipient_seal_fp !== id.sealFp) return refuseRec('the package is not sealed to this copy');
     if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) return refuseRec('recipient-kem-mismatch: this v4 package was not KEM-sealed to this copy');
     if (!verifyFrameSignature(frame, body)) return refuseRec('the frame signature no longer verifies');
+    // Sender binding is re-derived at approval from the package AS IT
+    // STANDS NOW (Codex gap 1): a file swapped after presentation —
+    // another key claiming the recorded sender, or keys that no
+    // longer equal the address-book entry — refuses here even though
+    // a candidate was honestly recorded for the earlier bytes.
+    const bindingNow = recoverySenderBinding(frame);
+    if (!bindingNow.ok) return refuseRec(bindingNow.reason);
+    if (bindingNow.sign_fp !== cand.sender_sign_fp) return refuseRec('sender-binding: the package at the recorded path names a different sender now');
     if (frame.expiry && Date.parse(frame.expiry) < Date.now()) return refuseRec('the package has expired');
     if (revocationInForce(frame.sender_sign_fp)) return refuseRec('the sender stands revoked');
     if (loadRegistry().entries[frame.canary]) return refuseRec('the canary registered through an ordinary path meanwhile — recovery is moot');
@@ -948,17 +1049,18 @@ function serve(flags) {
       const payload = armorDecode(body, Buffer.from(frame.armor_seed, 'base64'));
       const plaintext = openPackage(frame, payload);
       const outName = path.basename(cand.outName || `recovered-${frame.canary.slice(0, 8)}.bin`);
-      const dest = path.join(outDir, outName);
-      fs.writeFileSync(dest, plaintext, { mode: 0o600 });
-      try { fs.chmodSync(dest, 0o600); } catch {}
-      const reg = loadRegistry();
-      if (reg.entries[frame.canary]) {
-        reg.entries[frame.canary].returned_at = new Date().toISOString();
-        delete reg.entries[frame.canary].claim;
-        saveRegistry(reg);
-      }
-      log({ event: 'unwrap', result: 'unwrapped', canary: frame.canary, digest: frameDigest(frame), out: dest, registry: 'returned', via: 'owner-recovery' });
-      send(conn, { ok: true, approved: cand.id, recovered: frame.canary, state: 'unwrapped', out: dest, digest: frameDigest(frame), canary: frame.canary });
+      // Same return transaction as the ordinary unwrap (gap 3): the
+      // recovered issuance registered above is consumed durably
+      // BEFORE the plaintext is published.
+      const { dest, digest, published } = publishReturnedPlaintext({
+        frame, plaintext, via: 'recovery', outName,
+        mutateEntry: (e) => {
+          e.returned_at = new Date().toISOString();
+          delete e.claim;
+        },
+      });
+      log({ event: 'unwrap', result: 'unwrapped', canary: frame.canary, digest, out: dest, registry: 'returned', via: 'owner-recovery', published });
+      send(conn, { ok: true, approved: cand.id, recovered: frame.canary, state: 'unwrapped', out: dest, digest, canary: frame.canary, ...(published ? {} : { publish_deferred: true }) });
     } catch (err) {
       log({ event: 'recovery', result: `registered-open-failed: ${err.message}`, canary: frame.canary, candidate: cand.id });
       send(conn, { ok: true, approved: cand.id, recovered: frame.canary, state: 'registered', canary: frame.canary, note: `issuance recovered and registered; the open failed (${err.message}) — the package now presents through the ordinary unwrap flow` });
@@ -1114,44 +1216,177 @@ function serve(flags) {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // RETURN TRANSACTION (Codex gap 3): an approved unwrapping crosses
+  // two durable facts — the plaintext at its destination, and the
+  // registry's one-shot consumption. Before this, the plaintext was
+  // written FIRST and the registry second, so a crash between them
+  // left reusable plaintext at the destination while the registry
+  // still considered the package unreturned (and a crash the other
+  // way, on stores without fsync, could strand a consumed return
+  // with no plaintext). The transaction makes the pair atomic in
+  // effect:
+  //   1. plaintext → private staging file in the out dir (fsync);
+  //   2. durable record in <store>/returning/<canary>.json naming
+  //      canary, destination, staging file, plaintext digest, state
+  //      'prepared' (atomic write + fsync);
+  //   3. the registry consumption commits (returned_at + claim
+  //      release + any reseal token, via the caller's mutateEntry)
+  //      and the record flips to 'consumed';
+  //   4. the staging file is renamed onto the destination (atomic);
+  //   5. the record is deleted.
+  // A failure before the commit removes the staged plaintext and the
+  // record — the return simply did not happen and the caller's claim
+  // release lets the package pend again. A crash anywhere is resolved
+  // at startup by recoverReturningTransactions(): the registry is
+  // the authority on whether the consumption committed.
+  // ---------------------------------------------------------------------
+  const returningDir = path.join(dir, 'returning');
+  function writeReturnRecord(recFile, rec) {
+    const tmp = `${recFile}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    writeDurableSync(tmp, JSON.stringify(rec, null, 2));
+    fs.renameSync(tmp, recFile);
+    fsyncDirQuiet(returningDir);
+  }
+  function publishReturnedPlaintext({ frame, plaintext, via, outName, mutateEntry }) {
+    const digest = frameDigest(frame);
+    const dest = path.join(outDir, outName);
+    fs.mkdirSync(returningDir, { recursive: true, mode: 0o700 });
+    const tmpName = `.returning-${frame.canary.slice(0, 12)}-${crypto.randomBytes(6).toString('hex')}.tmp`;
+    const tmpPath = path.join(outDir, tmpName);
+    const recFile = path.join(returningDir, `${frame.canary}.json`);
+    const rec = {
+      v: 1, canary: frame.canary, via, dest: outName, tmp: tmpName,
+      sha256: crypto.createHash('sha256').update(plaintext).digest('hex'),
+      digest, at: new Date().toISOString(), state: 'prepared',
+    };
+    let committed = false;
+    try {
+      writeDurableSync(tmpPath, plaintext);
+      try { fs.chmodSync(tmpPath, 0o600); } catch {}
+      writeReturnRecord(recFile, rec);
+      const reg = loadRegistry();
+      if (reg.entries[frame.canary]) {
+        mutateEntry(reg.entries[frame.canary]);
+        saveRegistry(reg);
+      }
+      committed = true;
+      rec.state = 'consumed';
+      writeReturnRecord(recFile, rec);
+    } catch (e) {
+      if (!committed) {
+        try { fs.unlinkSync(tmpPath); } catch {}
+        try { fs.unlinkSync(recFile); } catch {}
+        throw e;
+      }
+      // The consumption committed but the record flip failed: leave
+      // record + staging in place — startup recovery resolves the
+      // pair from the registry, which is the authority.
+      log({ event: 'return-transaction', result: `commit-state-uncertain: ${e.message}`, canary: frame.canary, via });
+    }
+    let published = true;
+    try {
+      fs.renameSync(tmpPath, dest);
+      fsyncDirQuiet(outDir);
+    } catch (e) {
+      published = false;
+      log({ event: 'return-transaction', result: `publish-deferred: ${e.message}`, canary: frame.canary, via, dest, tmp: tmpName });
+    }
+    if (published) { try { fs.unlinkSync(recFile); } catch {} }
+    return { dest, digest, published };
+  }
+  function recoverReturningTransactions() {
+    let files = [];
+    try { files = fs.readdirSync(returningDir).filter((f) => f.endsWith('.json')); } catch { return; }
+    if (!files.length) return;
+    const reg = loadRegistry();
+    for (const f of files) {
+      const recFile = path.join(returningDir, f);
+      let rec = null;
+      try { rec = JSON.parse(fs.readFileSync(recFile, 'utf8')); } catch {}
+      if (!rec || !rec.canary || !rec.tmp || !rec.dest) {
+        log({ event: 'return-recovery', result: 'record-unreadable-kept', file: f });
+        continue;
+      }
+      const tmpPath = path.join(outDir, rec.tmp);
+      const destPath = path.join(outDir, path.basename(rec.dest));
+      const consumed = rec.state === 'consumed'
+        || !!(reg.entries[rec.canary] && reg.entries[rec.canary].returned_at);
+      if (!consumed) {
+        // The consumption never committed: this plaintext was never
+        // published and must not linger as a reusable copy of an
+        // unreturned package. The package may be presented again.
+        try { fs.unlinkSync(tmpPath); } catch {}
+        try { fs.unlinkSync(recFile); } catch {}
+        log({ event: 'return-recovery', result: 'discarded-uncommitted', canary: rec.canary, via: rec.via ?? null });
+        continue;
+      }
+      if (fs.existsSync(tmpPath) && !fs.existsSync(destPath)) {
+        try {
+          fs.renameSync(tmpPath, destPath);
+          fsyncDirQuiet(outDir);
+          log({ event: 'return-recovery', result: 'published-after-restart', canary: rec.canary, out: destPath });
+        } catch (e) {
+          log({ event: 'return-recovery', result: `publish-failed-kept: ${e.message}`, canary: rec.canary });
+          continue;
+        }
+      } else if (fs.existsSync(tmpPath) && fs.existsSync(destPath)) {
+        const destHash = crypto.createHash('sha256').update(fs.readFileSync(destPath)).digest('hex');
+        if (destHash === rec.sha256) {
+          try { fs.unlinkSync(tmpPath); } catch {}
+          log({ event: 'return-recovery', result: 'already-published', canary: rec.canary });
+        } else {
+          // The destination is occupied by OTHER content (the publish
+          // never landed there): never overwrite it in recovery —
+          // land the consumed return beside it, loudly.
+          const alt = `${destPath}.recovered-${Date.now()}`;
+          try { fs.renameSync(tmpPath, alt); } catch {}
+          log({ event: 'return-recovery', result: 'dest-occupied-published-beside', canary: rec.canary, out: alt });
+        }
+      } else {
+        log({ event: 'return-recovery', result: 'consumed-staging-absent', canary: rec.canary });
+      }
+      try { fs.unlinkSync(recFile); } catch {}
+    }
+  }
+  // Startup: resolve any interrupted return BEFORE serving.
+  recoverReturningTransactions();
+
   function executeUnwrap(entry) {
     const { frame, conn } = entry;
     try {
       const plaintext = openPackage(frame, entry.payload);
-      const digest = frameDigest(frame);
       const outName = path.basename(entry.outName || `unwrapped-${frame.canary.slice(0, 8)}.bin`);
-      const dest = path.join(outDir, outName);
-      fs.writeFileSync(dest, plaintext, { mode: 0o600 });
-      try { fs.chmodSync(dest, 0o600); } catch {}
-      // One-shot return: a successful unwrap consumes the registry entry
-      // and clears the claim in the same registry write. The same packet
-      // presented again is a replay — a beacon event.
-      const reg = loadRegistry();
+      // One-shot return, committed under the return transaction
+      // (gap 3): consumption is durable BEFORE the plaintext is
+      // published; the same packet presented again is a replay.
       let resealToken = null;
-      if (reg.entries[frame.canary]) {
-        reg.entries[frame.canary].returned_at = new Date().toISOString();
-        delete reg.entries[frame.canary].claim;
-        // A governed RESEAL opening mints the lineage token the later
-        // supersede must present (FIX 3 fallout): two v3 packages of the
-        // same bytes carry different keyed commitments by design, so
-        // content-identity across a re-seal is proven by this one-time
-        // token — issued only when THIS daemon opened the old package
-        // for re-seal — never by comparing digests. Only its hash is
-        // kept, on the consumed entry.
-        if (entry.purpose === 'reseal') {
-          resealToken = crypto.randomBytes(24).toString('hex');
-          reg.entries[frame.canary].reseal_token_hash = crypto.createHash('sha256').update(resealToken).digest('hex');
-          reg.entries[frame.canary].reseal_opened_at = new Date().toISOString();
-        }
-        saveRegistry(reg);
-      }
+      const { dest, digest, published } = publishReturnedPlaintext({
+        frame, plaintext, via: 'unwrap', outName,
+        mutateEntry: (e) => {
+          e.returned_at = new Date().toISOString();
+          delete e.claim;
+          // A governed RESEAL opening mints the lineage token the
+          // later supersede must present (FIX 3 fallout): two v3
+          // packages of the same bytes carry different keyed
+          // commitments by design, so content-identity across a
+          // re-seal is proven by this one-time token — issued only
+          // when THIS daemon opened the old package for re-seal —
+          // never by comparing digests. Only its hash is kept.
+          if (entry.purpose === 'reseal') {
+            resealToken = crypto.randomBytes(24).toString('hex');
+            e.reseal_token_hash = crypto.createHash('sha256').update(resealToken).digest('hex');
+            e.reseal_opened_at = new Date().toISOString();
+          }
+        },
+      });
       // Estate openings (enrollment descriptor / probe) act here, on
       // the verified plaintext, as part of the same governed opening.
       try { onEnrollmentOpened(frame, plaintext); } catch (e) {
         log({ event: 'enrolled', result: `error: ${e.message}`, canary: frame.canary });
       }
-      log({ event: 'unwrap', result: 'unwrapped', canary: frame.canary, digest, out: dest, registry: 'returned' });
-      send(conn, { ok: true, state: 'unwrapped', out: dest, digest, canary: frame.canary, digest_verified: true, ...(resealToken ? { reseal_token: resealToken } : {}) });
+      log({ event: 'unwrap', result: 'unwrapped', canary: frame.canary, digest, out: dest, registry: 'returned', published });
+      send(conn, { ok: true, state: 'unwrapped', out: dest, digest, canary: frame.canary, digest_verified: true, ...(published ? {} : { publish_deferred: true, note: 'consumption committed; the plaintext publish is staged and completes at daemon restart (see returning/)' }), ...(resealToken ? { reseal_token: resealToken } : {}) });
     } catch (err) {
       // The unwrap failed, so the package has NOT returned: release the
       // claim (not a consumption) so a later presentation can pend again.
@@ -1268,10 +1503,11 @@ function serve(flags) {
       // unenrolled sender, a bad signature, a tampered store, or a
       // verify-open leaves the beacon as the whole story, exactly as
       // before.
+      const binding = (!verifyOnly && verifyFrameSignature(frame, body))
+        ? recoverySenderBinding(frame) : { ok: false };
       if (!verifyOnly
         && registryIntegrityOk()
-        && (frame.sender_sign_fp === id.signFp || peerBySignFp(frame.sender_sign_fp))
-        && verifyFrameSignature(frame, body)
+        && binding.ok
         && !(frame.expiry && Date.parse(frame.expiry) < Date.now())
         && !revocationInForce(frame.sender_sign_fp)) {
         pruneRecoveryCandidates();
@@ -1281,12 +1517,16 @@ function serve(flags) {
           const cand = {
             id: crypto.randomUUID(), canary: frame.canary, filePath,
             outName: req.out || null, sender_sign_fp: frame.sender_sign_fp,
+            sender_label: binding.label, sender_sign_fp_derived: binding.sign_fp,
+            sender_mldsa_fp_derived: binding.mldsa_fp,
             digest: frameDigest(frame), createdAt: Date.now(),
           };
           recoveryCandidates.set(cand.id, cand);
           log({
             event: 'recovery', result: 'candidate-recorded', canary: frame.canary,
-            candidate: cand.id, sender_sign_fp: frame.sender_sign_fp, file: filePath,
+            candidate: cand.id, sender_sign_fp: frame.sender_sign_fp, sender_label: binding.label,
+            sender_sign_fp_derived: binding.sign_fp, sender_mldsa_fp_derived: binding.mldsa_fp,
+            file: filePath,
             note: 'owner may approve on the owner channel: vaultd.mjs approve --id <candidate> (see vaultd.mjs recovery)',
           });
         }
@@ -2078,7 +2318,7 @@ function serve(flags) {
       id: activationId, canary: frame.canary, staging, record, conn: entry.conn,
       tierSnapshot: entry.tierSnapshot, cell: null, egressServer: null,
       heartbeat: null, emissionCount: 0, finished: false,
-      egressInFlight: new Set(), egressConns: new Set(),
+      egressInFlight: new Set(), egressConns: new Set(), egressFrameInfo: new Map(),
     };
     activations.set(activationId, run);
     {
@@ -2179,9 +2419,20 @@ function serve(flags) {
       // the store but the activation record showed no artifact). An
       // activation is not finished until every frame it sent has
       // been fully handled and every egress connection has closed.
-      await drainEgress(run);
+      const drain = await drainEgress(run);
       finish({
         exit: res.exit, signal: res.signal, killed: res.killedBy,
+        // F5 (Codex review 2026-10-26): a drain that hit its cap is an
+        // explicit failure state on the record — never a normal finish
+        // over unfinished work. The unresolved frames are named, and
+        // any handler still running past this point is refused at the
+        // promotion gate (see handleEgressFrame / promoteCandidate).
+        ...(drain.drained ? {} : {
+          egress_drain_timeout: true,
+          unresolved_egress: drain.unresolved,
+          egress_in_flight_at_timeout: drain.in_flight,
+          egress_open_conns_at_timeout: drain.open_conns,
+        }),
         stdout_tail: res.stdout.toString('utf8').slice(-2000) || null,
         stderr_tail: res.stderr.toString('utf8').slice(-2000) || null,
       });
@@ -2192,34 +2443,81 @@ function serve(flags) {
 
   // --- egress: the only way a byte leaves a cell (§2.5) ---------------------
 
+  // Egress framing bounds (F1, Codex review 2026-10-26): a cell may be
+  // compromised, so the frame layer — not the handler — carries the
+  // resource limits, enforced BEFORE bytes are buffered or parsed:
+  // a header is small JSON (EGRESS_MAX_HEADER_BYTES); a payload may
+  // not exceed the emission cap the handler enforces (policy
+  // max_emission_bytes), validated from the DECLARED length before a
+  // single payload byte is awaited; the declared length must be a
+  // non-negative safe integer (the old `header.bytes | 0` coercion
+  // silently wrapped negatives and overflow); a connection may not
+  // accumulate more than one maximum frame, may not send more than
+  // EGRESS_MAX_FRAMES frames, and may not sit idle past the cell
+  // wall-clock policy. Every refusal is testified and destroys the
+  // connection — the cell loses its only way out, nothing else.
+  const EGRESS_MAX_HEADER_BYTES = 64 * 1024;
+  const EGRESS_MAX_FRAMES = 10000;
+
   function startEgressServer(run) {
     return new Promise((resolve) => {
+      const policy = pol();
+      const maxPayload = policy.cell?.max_emission_bytes ?? 16 * 1024 * 1024;
+      const maxBuffer = 4 + EGRESS_MAX_HEADER_BYTES + maxPayload;
+      const idleMs = (policy.cell?.egress_idle_s ?? policy.cell?.max_seconds ?? 300) * 1000;
       const srv = net.createServer((c) => {
         run.egressConns.add(c);
         c.on('close', () => run.egressConns.delete(c));
         let buf = Buffer.alloc(0);
+        let frames = 0;
+        let idleTimer = null;
+        const refuse = (reason, detail = {}) => {
+          log({ event: 'egress-frame-refused', activation: run.id, canary: run.canary, reason, ...detail });
+          try { c.destroy(); } catch {}
+        };
+        const bumpIdle = () => {
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => refuse('idle-timeout', { idle_ms: idleMs }), idleMs);
+        };
+        bumpIdle();
+        c.on('close', () => { if (idleTimer) clearTimeout(idleTimer); });
         c.on('data', (d) => {
+          bumpIdle();
           buf = Buffer.concat([buf, d]);
           for (;;) {
-            if (buf.length < 4) return;
+            if (buf.length < 4) break;
             const hlen = buf.readUInt32BE(0);
-            if (buf.length < 4 + hlen) return;
+            if (hlen > EGRESS_MAX_HEADER_BYTES) { refuse('header-too-large', { header_bytes: hlen }); return; }
+            if (buf.length < 4 + hlen) break;
             let header;
-            try { header = JSON.parse(buf.subarray(4, 4 + hlen).toString('utf8')); } catch { c.destroy(); return; }
-            const total = 4 + hlen + (header.bytes | 0);
-            if (buf.length < total) return;
+            try { header = JSON.parse(buf.subarray(4, 4 + hlen).toString('utf8')); } catch { refuse('header-unparseable'); return; }
+            const declared = header?.bytes;
+            if (!Number.isSafeInteger(declared) || declared < 0) { refuse('payload-length-invalid', { declared: String(declared) }); return; }
+            if (declared > maxPayload) { refuse('payload-too-large', { declared, max: maxPayload }); return; }
+            const total = 4 + hlen + declared;
+            if (buf.length < total) break;
             const payload = buf.subarray(4 + hlen, total);
             buf = buf.subarray(total);
+            frames += 1;
+            if (frames > EGRESS_MAX_FRAMES) { refuse('frame-flood', { frames }); return; }
             // Track every frame's handling so launchActivation can
             // drain egress before finalizing the activation record
             // (see drainEgress). The .catch keeps this promise from
-            // ever rejecting, so the Set holds only live work.
+            // ever rejecting, so the Set holds only live work. The
+            // frame's identity rides along (egressFrameInfo) so a
+            // drain timeout can NAME what was left unresolved (F5).
             const handled = handleEgressFrame(run, header, Buffer.from(payload)).catch((e) => {
               log({ event: 'egress-error', activation: run.id, error: e.message });
             });
             run.egressInFlight.add(handled);
-            handled.finally(() => run.egressInFlight.delete(handled));
+            run.egressFrameInfo.set(handled, {
+              seq: frames, kind: header.kind ?? null,
+              to: typeof header.to === 'string' ? header.to : null,
+              bytes: declared, at: new Date().toISOString(),
+            });
+            handled.finally(() => { run.egressInFlight.delete(handled); run.egressFrameInfo.delete(handled); });
           }
+          if (buf.length > maxBuffer) { refuse('buffer-overflow', { buffered: buf.length, max: maxBuffer }); return; }
         });
         c.on('error', () => {});
       });
@@ -2235,23 +2533,31 @@ function serve(flags) {
   // socket events already queued — a final frame, a close — land
   // before the drain is called done. The cap is generous on purpose:
   // promoting a binary emission runs a full Ghidra scan (measured
-  // ~28 s on a small VM, slower under load). If the cap ever expires,
-  // the timeout is testified in the log and the activation still
-  // finishes — testimony, never a silent hang or a silent drop.
+  // ~28 s on a small VM, slower under load). If the cap ever expires
+  // the drain returns an explicit FAILURE (F5, Codex review
+  // 2026-10-26): the activation record is finalized with
+  // egress_drain_timeout and the unresolved frames NAMED, and work
+  // still running past the finish is refused at the promotion gate —
+  // never a normal finish over unfinished work, and never a silent
+  // hang or a silent drop either. The cap is policy-tunable
+  // (cell.egress_drain_cap_ms) so batteries can exercise the timeout
+  // path without waiting out the production cap.
   async function drainEgress(run) {
-    const CAP_MS = 600000;
+    const CAP_MS = pol().cell?.egress_drain_cap_ms ?? 600000;
     const started = Date.now();
     let quietPolls = 0;
     while (Date.now() - started < CAP_MS) {
       if (run.egressInFlight.size === 0 && run.egressConns.size === 0) {
         quietPolls += 1;
-        if (quietPolls >= 3) return;
+        if (quietPolls >= 3) return { drained: true };
       } else {
         quietPolls = 0;
       }
       await new Promise((r) => setTimeout(r, 25));
     }
-    log({ event: 'egress-drain-timeout', activation: run.id, canary: run.canary, in_flight: run.egressInFlight.size, open_conns: run.egressConns.size });
+    const unresolved = [...run.egressFrameInfo.values()];
+    log({ event: 'egress-drain-timeout', activation: run.id, canary: run.canary, in_flight: run.egressInFlight.size, open_conns: run.egressConns.size, unresolved });
+    return { drained: false, unresolved, in_flight: run.egressInFlight.size, open_conns: run.egressConns.size };
   }
 
   function queueOutbox(issuance) {
@@ -2278,6 +2584,14 @@ function serve(flags) {
 
   async function handleEgressFrame(run, header, payload) {
     const policy = pol();
+    // F5: a frame whose handling only STARTS after the activation
+    // record was finalized (drain timeout) is refused outright —
+    // nothing it carries may be promoted, registered, or delivered
+    // into a record that no longer exists.
+    if (run.finished) {
+      log({ event: 'egress-late-refused', activation: run.id, canary: run.canary, kind: header.kind ?? null, bytes: payload.length });
+      return;
+    }
     if (header.kind === 'log') {
       log({ event: 'cell-log', activation: run.id, canary: run.canary, text: payload.toString('utf8').slice(0, 2000) });
       return;
@@ -2359,6 +2673,13 @@ function serve(flags) {
   }
 
   async function promoteCandidate(run, payload) {
+    // F5: a promotion that would land after the activation record was
+    // finalized (drain timeout) is refused — checked at entry and
+    // again after the scan, just before anything is written.
+    if (run.finished) {
+      log({ event: 'egress-late-promotion-refused', activation: run.id, canary: run.canary, bytes: payload.length, at: 'entry' });
+      return;
+    }
     const policy = pol();
     const tmpDir = fs.mkdtempSync(path.join(cellsRoot, 'promote-'));
     // The scan lane is chosen by classification + name: a text payload
@@ -2396,6 +2717,10 @@ function serve(flags) {
     const sealed = sealPlaintext(payload, id, id, {
       scan: { verdict: record.verdict, digest, reportCanary: reportSealed.frame.canary, tier },
     });
+    if (run.finished) {
+      log({ event: 'egress-late-promotion-refused', activation: run.id, canary: run.canary, bytes: payload.length, at: 'post-scan' });
+      return;
+    }
     fs.mkdirSync(path.join(dir, 'candidates'), { recursive: true, mode: 0o700 });
     // The report rides BESIDE the candidate under the name the
     // activation-time re-verification looks for (<pkg>.scan-report).
@@ -2502,6 +2827,7 @@ function serve(flags) {
       if (!dock.closed) {
         dock.closed = true;
         docks.delete(sessionId);
+        harvestUnsettledTestimony(sdir, sessionId);
         airlockRecord({ event: 'close', session: sessionId, profile: dock.profileName, reason: 'airlock-fault', peer: dock.peerDesc });
         log({ event: 'incident', kind: 'airlock-fault', session: sessionId, code, signal });
         fs.rmSync(sdir, { recursive: true, force: true });
@@ -2613,6 +2939,7 @@ function serve(flags) {
     if (msg.type === 'closed') {
       dock.closed = true;
       docks.delete(dock.id);
+      harvestUnsettledTestimony(dock.dir, dock.id);
       airlockRecord({ event: 'close', session: dock.id, profile: dock.profileName, reason: msg.reason, peer: dock.peerDesc });
       log({ event: 'dock', result: `closed: ${msg.reason}`, session: dock.id });
       try { dock.proc.kill('SIGTERM'); } catch {}
@@ -3123,6 +3450,7 @@ function serve(flags) {
   }
 
   const MAX_FRAME_BYTES = 1024 * 1024; // one request line; packages travel by path, not by socket
+  const MESH_MAX_FRAMES = 512; // the mesh listener's own per-connection frame budget (gap 5)
 
   // OWNER CHANNEL (Phase 4, FIX 1) — set up before any server listens.
   // Owner acts are served ONLY here: a second socket in a 0700 owner/
@@ -3188,15 +3516,17 @@ function serve(flags) {
     let frames = 0;
     conn.on('data', (chunk) => {
       buf += chunk.toString('utf8');
-      if (buf.length > MAX_FRAME_BYTES && !buf.includes('\n')) {
-        // Unterminated oversized frame: refuse, testify, drop the connection.
-        log({ event: 'connection', result: 'refused: oversized-frame', bytes: buf.length });
-        conn.destroy();
-        return;
-      }
       let idx;
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+        if (line.length > MAX_FRAME_BYTES) {
+          // Oversized COMPLETE line (Codex gap 5): the cap binds every
+          // extracted line BEFORE it is parsed — a terminating newline
+          // no longer launders an over-cap frame into JSON.parse.
+          log({ event: 'connection', result: 'refused: oversized-frame', channel, bytes: line.length });
+          conn.destroy();
+          return;
+        }
         if (!line.trim()) continue;
         frames++;
         if (frames > SOCKET_BUDGETS[channel].maxFrames) {
@@ -3206,6 +3536,12 @@ function serve(flags) {
         }
         let req;
         try { req = JSON.parse(line); } catch { send(conn, { ok: false, error: 'bad-json' }); continue; }
+        // Fail-closed containment (Codex gap 6): a handler that throws
+        // — above all pol() refusing a policy that BECAME malformed
+        // while the daemon runs — refuses THIS request with the named
+        // error instead of crashing the connection handler (an
+        // uncaught throw here once took the whole daemon with it).
+        try {
         if (req.cmd === 'status') {
           const regEntries = Object.values(loadRegistry().entries);
           if (channel === 'owner') {
@@ -3219,6 +3555,8 @@ function serve(flags) {
               recovery_candidates: recoveryCandidates.size,
               outbox_pending: ob.count,
               outbox_oldest_age_s: ob.count ? ob.age_s : null,
+              outbox_corrupt_lines: ob.corrupt_lines,
+              outbox_quarantined_total: ob.quarantined_total,
               socket_shed: { requester: SOCKET_BUDGETS.requester.shed, owner: SOCKET_BUDGETS.owner.shed },
               anomalies: regEntries.filter((e) => e.anomaly).length,
               activations_running: activations.size,
@@ -3291,6 +3629,14 @@ function serve(flags) {
               recovery_candidates: [...recoveryCandidates.values()].map((c) => ({
                 id: c.id, canary: c.canary, file: c.filePath, out: c.outName,
                 sender_sign_fp: c.sender_sign_fp, digest: c.digest,
+                // The approval surface (Codex gap 1): WHO the daemon
+                // bound this candidate to at presentation — the
+                // address-book label (or this copy's own label) and
+                // the fingerprints DERIVED from the package's embedded
+                // keys, not merely the frame's claimed strings.
+                sender_label: c.sender_label ?? null,
+                sender_sign_fp_derived: c.sender_sign_fp_derived ?? null,
+                sender_mldsa_fp_derived: c.sender_mldsa_fp_derived ?? null,
                 age_s: Math.round((Date.now() - c.createdAt) / 1000),
               })),
             });
@@ -3333,6 +3679,19 @@ function serve(flags) {
           }
         }
         else send(conn, { ok: false, error: `unknown command: ${req.cmd}` });
+        } catch (e) {
+          log({ event: 'connection', result: `refused: handler-error (${e.message})`, channel });
+          try { send(conn, { ok: false, error: `request-refused: ${e.message}` }); } catch {}
+        }
+      }
+      if (buf.length > MAX_FRAME_BYTES) {
+        // Unterminated residual over the cap (Codex gap 5): the
+        // aggregate buffer is capped UNCONDITIONALLY — an earlier
+        // newline on this connection no longer exempts the tail, so
+        // small legal frames cannot grow an unbounded residue.
+        log({ event: 'connection', result: 'refused: oversized-frame', channel, bytes: buf.length });
+        conn.destroy();
+        return;
       }
     });
     conn.on('close', () => {
@@ -3380,20 +3739,35 @@ function serve(flags) {
       const port = Number(String(listen).slice(i + 1));
       meshServer = net.createServer((conn) => {
         let buf = '';
+        let frames = 0;
         conn.on('data', (chunk) => {
           buf += chunk.toString('utf8');
-          if (buf.length > MAX_FRAME_BYTES && !buf.includes('\n')) {
-            log({ event: 'mesh', result: 'refused: oversized-frame', bytes: buf.length });
-            conn.destroy();
-            return;
-          }
           let idx;
           while ((idx = buf.indexOf('\n')) >= 0) {
             const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+            if (line.length > MAX_FRAME_BYTES) {
+              // Same discipline as the local channels (Codex gap 5):
+              // every extracted line is capped BEFORE it is parsed,
+              // and the mesh carries its own frame budget.
+              log({ event: 'mesh', result: 'refused: oversized-frame', bytes: line.length });
+              conn.destroy();
+              return;
+            }
             if (!line.trim()) continue;
+            frames++;
+            if (frames > MESH_MAX_FRAMES) {
+              log({ event: 'mesh', result: 'refused: frame-budget-exhausted', frames });
+              conn.destroy();
+              return;
+            }
             handleMeshLine(conn, line).catch((e) => {
               log({ event: 'mesh', result: `error: ${e.message}` });
             });
+          }
+          if (buf.length > MAX_FRAME_BYTES) {
+            log({ event: 'mesh', result: 'refused: oversized-frame', bytes: buf.length });
+            conn.destroy();
+            return;
           }
         });
         conn.on('error', () => {});
