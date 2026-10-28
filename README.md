@@ -756,10 +756,34 @@ to the cell suite).
 source available. You may read, use, copy and modify it for personal,
 research, educational and other noncommercial purposes, free of charge.
 
-**Companies and any commercial use require a paid commercial license from
-Ronin Inc.** Contact us at <https://ronininc.org/contact>.
+**Companies and any commercial use require a paid seat from Ronin Inc —
+USD $1,500 per seat.** Buy a seat in the **Ronin Inc Discord**, paid in
+crypto via **K-Pay**; the seat key is issued after payment. (Discord invite
+link not published here yet — until then, start at
+<https://ronininc.org/contact>.)
 
-Versions published before this change were released under the Apache
+### Commercial enforcement (daemon)
+
+`license.mjs` is a contained module the vault daemon calls (holes only).
+
+1. **TOTP 2FA first** — enroll once; vault keeps an encrypted secret + fingerprint
+   hash only. Individuals and commercial users both pass 2FA.
+2. **Individuals** (no commercial signals) use free after 2FA.
+3. **Commercial** without a seat hash in the vault allowlist enters
+   **pending-payment** (not a ban): buy a $1,500 seat in the Ronin Inc Discord,
+   pay in crypto via K-Pay; seat key issued after payment. Protected ops wait.
+4. **Ban only on circumvention** — TOTP failures ≥ 5, forged/unregistered seat
+   key, license/registry integrity mismatch, or unpaid protected-ops ≥ 5.
+   Banned installs are blocked and ignored except `status`.
+5. **Seat allowlist** — `seat-registry.json` stores SHA-256 of issued keys
+   (never the key). Optional Discord webhook: `SCRIPTURE_DISCORD_WEBHOOK`
+   (hash prefix + result + timestamp only).
+
+See `docs/seat-keys.md`. Fallback contact: <https://ronininc.org/contact>.
+
+**Limit:** source-available honesty gate, not DRM.
+
+Versions published before the PolyForm change were released under the Apache
 License 2.0 and remain available under those terms.
 
 ## Origin
