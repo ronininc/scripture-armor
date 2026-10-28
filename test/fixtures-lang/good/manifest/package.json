@@ -1,0 +1,1 @@
+{"name":"site","version":"1.0.0","scripts":{"build":"vite build","test":"node --test"},"dependencies":{"express":"^4.19.0","lodash":"^4.17.21"}}

