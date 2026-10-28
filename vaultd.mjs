@@ -68,7 +68,7 @@ import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
 import {
-  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT,
+  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT, JOIN_LIBRARY_HINT,
   enrollTotp, verifyTotp, isTotpEnrolled,
 } from './license.mjs';
 
@@ -400,7 +400,8 @@ function serve(flags) {
   rotateLogSegment();
 
   // License gate (license.mjs) — holes only. Flow: TOTP 2FA → then
-  // individuals free / commercial needs a seat hash in the vault
+  // individuals free ONLY with a Discord-library membership hash in the
+  // vault (else pending-library) / commercial needs a seat hash in the vault
   // allowlist. Unpaid commercial is pending-payment (not a ban). Ban
   // only on circumvention (2FA failures, forged/unregistered seat,
   // integrity tamper, unpaid protected-ops).
@@ -420,6 +421,8 @@ function serve(flags) {
     console.error(`  ${BUY_SEAT_HINT}`);
   } else if (licenseStatus.pending_payment) {
     console.error(`LICENSE: pending payment — ${BUY_SEAT_HINT}`);
+  } else if (licenseStatus.pending_library) {
+    console.error(`LICENSE: pending Discord-library admission — ${JOIN_LIBRARY_HINT}`);
   } else if (licenseStatus.state === 'needs-2fa' || licenseStatus.state === 'needs-2fa-enroll') {
     console.error(`LICENSE: ${licenseStatus.note}`);
   }
@@ -3701,7 +3704,9 @@ function serve(flags) {
               error: blocked,
               license_banned: !!licenseStatus.banned,
               license_pending_payment: !!licenseStatus.pending_payment,
+              license_pending_library: !!licenseStatus.pending_library,
               license_state: licenseStatus.state,
+              join_library_hint: JOIN_LIBRARY_HINT,
               contact: CONTACT_URL,
               seat_price_usd: SEAT_PRICE_USD,
               buy_seat_hint: BUY_SEAT_HINT,
@@ -3738,6 +3743,8 @@ function serve(flags) {
               license_state: licenseStatus.state,
               license_banned: !!licenseStatus.banned,
               license_pending_payment: !!licenseStatus.pending_payment,
+              license_pending_library: !!licenseStatus.pending_library,
+              license_library_member: !!licenseStatus.library_member,
               license_totp_enrolled: !!licenseStatus.totp_enrolled,
               license_totp_authed: !!licenseStatus.totp_authed,
               license_commercial: !!licenseStatus.commercial_detected,

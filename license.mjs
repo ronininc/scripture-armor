@@ -5,12 +5,16 @@
 // Flow (owner, Oct 27 2026):
 //   1) TOTP 2FA first (secret enrolled per install; only an encrypted copy
 //      lives in the vault — never plaintext).
-//   2) After 2FA: individuals (no commercial signals) use free.
+//   2) After 2FA: individuals (no commercial signals) use free ONLY if they
+//      present a Ronin Inc Discord-library membership token whose SHA-256 is
+//      in library-registry.json (Oct 27 2026 owner change). No / unknown
+//      token → pending-library (NOT a ban).
 //      Commercial without a registered seat hash → pending-payment
 //      (Discord / K-Pay $1,500; key issued after payment) — NOT a ban.
 //   3) Ban only on circumvention: repeated 2FA failures (≥5), forged or
 //      unregistered seat key, license/registry integrity mismatch, or
-//      repeated protected-ops while unpaid (≥5).
+//      repeated protected-ops while unpaid (≥5), or repeated attempts to
+//      claim free individual access without a valid library membership (≥5).
 //
 // Seat allowlist: seat-registry.json stores SHA-256 of issued seat keys
 // (never the key). Optional Discord stream: SCRIPTURE_DISCORD_WEBHOOK.
@@ -25,18 +29,23 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const LICENSE_MODULE_VERSION = 'license/2';
+export const LICENSE_MODULE_VERSION = 'license/3';
 export const SEAT_PRICE_USD = 1500;
 export const CONTACT_URL = 'https://ronininc.org/contact';
 export const BUY_SEAT_HINT = `Buy a $${SEAT_PRICE_USD} seat in the Ronin Inc Discord (paid in crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
+// TODO(Robbie): replace placeholders with the real Discord invite.
+export const DISCORD_LIBRARY_INVITE = 'https://discord.gg/REPLACE_WITH_RONIN_INC_INVITE';
+export const JOIN_LIBRARY_HINT = `Free individual use is only for members admitted to the Ronin Inc Discord library (${DISCORD_LIBRARY_INVITE}). Once admitted you receive a library membership token. Fallback: ${CONTACT_URL}`;
 export const LICENSE_AUTHORITY_PUB_X = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9yOzU';
 
 export const TOTP_FAIL_BAN_THRESHOLD = 5;
 export const UNPAID_OP_BAN_THRESHOLD = 5;
+export const LIBRARY_CLAIM_BAN_THRESHOLD = 5;
 
 const BAN_FILE = 'license-ban.json';
 const AUTH_FILE = 'license-auth.json';
 const REGISTRY_FILE = 'seat-registry.json';
+const LIBRARY_REGISTRY_FILE = 'library-registry.json';
 const WRAP_KEY_FILE = 'license-wrap.key';
 const MODULE_PATH = fileURLToPath(import.meta.url);
 
@@ -105,6 +114,7 @@ function loadLicensePolicy(storeDir) {
     email: (lic.email || '').toString().trim().toLowerCase(),
     seats: Number(lic.seats) > 0 ? Number(lic.seats) : 1,
     seat_key: (lic.seat_key || lic.seatKey || '').toString().trim(),
+    library_token: (lic.library_token || lic.libraryToken || '').toString().trim(),
   };
 }
 
@@ -122,7 +132,7 @@ export function detectCommercialUse({ storeDir, identityLabel = '', env = proces
   const hard = [];
   const soft = [];
   const lic = storeDir ? loadLicensePolicy(storeDir) : {
-    commercial: false, org: '', company: '', email: '', seats: 1, seat_key: '',
+    commercial: false, org: '', company: '', email: '', seats: 1, seat_key: '', library_token: '',
   };
 
   if (lic.commercial) hard.push('explicit-commercial-declaration');
@@ -223,6 +233,27 @@ function resolveSeatKeyString(storeDir, policy, env = process.env) {
   return '';
 }
 
+function resolveLibraryTokenString(storeDir, policy, env = process.env) {
+  const fromFileish = (v, base) => {
+    if (v.startsWith('/') || v.startsWith('.')) {
+      const p = path.isAbsolute(v) ? v : path.join(base || '.', v);
+      try { return fs.readFileSync(p, 'utf8').trim(); } catch { return v; }
+    }
+    return v;
+  };
+  if (env.SCRIPTURE_LIBRARY_TOKEN && String(env.SCRIPTURE_LIBRARY_TOKEN).trim()) {
+    return fromFileish(String(env.SCRIPTURE_LIBRARY_TOKEN).trim(), storeDir);
+  }
+  if (policy?.library_token) return fromFileish(policy.library_token, storeDir);
+  if (storeDir) {
+    const def = path.join(storeDir, 'library.token');
+    if (fs.existsSync(def)) {
+      try { return fs.readFileSync(def, 'utf8').trim(); } catch { /* ignore */ }
+    }
+  }
+  return '';
+}
+
 // ---------------------------------------------------------------------------
 // Ban / auth / seat-registry files
 // ---------------------------------------------------------------------------
@@ -230,6 +261,7 @@ function resolveSeatKeyString(storeDir, policy, env = process.env) {
 export function banPath(storeDir) { return path.join(storeDir, BAN_FILE); }
 export function authPath(storeDir) { return path.join(storeDir, AUTH_FILE); }
 export function registryPath(storeDir) { return path.join(storeDir, REGISTRY_FILE); }
+export function libraryRegistryPath(storeDir) { return path.join(storeDir, LIBRARY_REGISTRY_FILE); }
 
 export function readBan(storeDir) {
   return readJsonSafe(banPath(storeDir));
@@ -381,6 +413,7 @@ export function enrollTotp(storeDir, { label = 'scripture-armor', issuer = 'Roni
       period: 30,
     },
     unpaid_protected_attempts: 0,
+    library_claim_attempts: 0,
     module: LICENSE_MODULE_VERSION,
   };
   writeAuth(storeDir, doc);
@@ -536,6 +569,29 @@ export function checkLicenseIntegrity(storeDir) {
   return { ok: true, license_sha256: licenseSha };
 }
 
+/** Verify license.mjs + library-registry integrity (absent = ok, empty). */
+export function checkLibraryIntegrity(storeDir) {
+  if (!storeDir) return { ok: true };
+  if (!fs.existsSync(libraryRegistryPath(storeDir))) return { ok: true, registry: 'absent' };
+  let licenseSha;
+  try { licenseSha = sha256Hex(fs.readFileSync(MODULE_PATH)); } catch {
+    return { ok: false, error: 'integrity:license-unreadable' };
+  }
+  const doc = loadLibraryRegistry(storeDir);
+  if (!doc.integrity || !doc.integrity.registry_hmac || !doc.integrity.license_sha256) {
+    return { ok: false, error: 'integrity:library-registry-unsealed' };
+  }
+  if (doc.integrity.license_sha256 !== licenseSha) {
+    return { ok: false, error: 'integrity:license-module-mismatch' };
+  }
+  const expect = crypto.createHmac('sha256', libraryHmacKey(storeDir))
+    .update(libraryCanonical(doc)).update(licenseSha).digest('hex');
+  if (expect !== doc.integrity.registry_hmac) {
+    return { ok: false, error: 'integrity:library-registry-hmac-mismatch' };
+  }
+  return { ok: true, license_sha256: licenseSha };
+}
+
 /** Register a seat key's hash (Ronin Inc after K-Pay). Never stores the key. */
 export function registerSeatHash(storeDir, seatKeyString, meta = {}) {
   if (!storeDir) throw new Error('registerSeatHash: storeDir required');
@@ -570,6 +626,103 @@ export function seatHashRegistered(storeDir, seatKeyString) {
 }
 
 // ---------------------------------------------------------------------------
+// Discord-library membership registry (free individual tier) — hashes only
+// ---------------------------------------------------------------------------
+
+export function hashLibraryToken(tokenString) {
+  return sha256Hex(Buffer.from(String(tokenString).trim(), 'utf8'));
+}
+
+export function loadLibraryRegistry(storeDir) {
+  const empty = { v: 1, members: {}, integrity: null, module: LICENSE_MODULE_VERSION };
+  if (!storeDir) return empty;
+  const doc = readJsonSafe(libraryRegistryPath(storeDir));
+  if (!doc || typeof doc !== 'object') return empty;
+  if (!doc.members || typeof doc.members !== 'object') doc.members = {};
+  return doc;
+}
+
+function libraryCanonical(doc) {
+  const members = {};
+  for (const h of Object.keys(doc.members || {}).sort()) {
+    const e = doc.members[h] || {};
+    members[h] = { added_at: e.added_at || null, member_id: e.member_id || null };
+  }
+  return JSON.stringify({ v: doc.v || 1, members });
+}
+
+function libraryHmacKey(storeDir) {
+  return crypto.createHmac('sha256', ensureWrapKey(storeDir)).update('library-registry-v1').digest();
+}
+
+export function sealLibraryRegistry(storeDir, doc) {
+  const licenseSha = sha256Hex(fs.readFileSync(MODULE_PATH));
+  const tag = crypto.createHmac('sha256', libraryHmacKey(storeDir))
+    .update(libraryCanonical(doc)).update(licenseSha).digest('hex');
+  const out = {
+    ...doc,
+    v: 1,
+    integrity: { license_sha256: licenseSha, registry_hmac: tag, sealed_at: new Date().toISOString() },
+    module: LICENSE_MODULE_VERSION,
+  };
+  writeJsonAtomic(libraryRegistryPath(storeDir), out);
+  return out;
+}
+
+/**
+ * Register a Discord-library membership token's hash (Ronin Inc admits the
+ * member in Discord, issues the token, registers its hash). Never stores the token.
+ * member_id should be an opaque id (e.g. Discord user id), not a real name.
+ */
+export function registerLibraryMember(storeDir, tokenString, meta = {}) {
+  if (!storeDir) throw new Error('registerLibraryMember: storeDir required');
+  if (!tokenString) throw new Error('registerLibraryMember: membership token required');
+  ensureWrapKey(storeDir);
+  const hash = hashLibraryToken(tokenString);
+  const doc = loadLibraryRegistry(storeDir);
+  doc.members[hash] = { added_at: new Date().toISOString(), member_id: meta.member_id || null };
+  sealLibraryRegistry(storeDir, doc);
+  return { hash, prefix: seatHashPrefix(hash), entry: doc.members[hash] };
+}
+
+/** Revoke a member (removed from the Discord library). */
+export function revokeLibraryMember(storeDir, tokenOrHash) {
+  const doc = loadLibraryRegistry(storeDir);
+  const h = /^[0-9a-f]{64}$/.test(String(tokenOrHash)) && doc.members[tokenOrHash]
+    ? tokenOrHash : hashLibraryToken(tokenOrHash);
+  const had = Object.prototype.hasOwnProperty.call(doc.members, h);
+  delete doc.members[h];
+  sealLibraryRegistry(storeDir, doc);
+  return { revoked: had, prefix: seatHashPrefix(h) };
+}
+
+export function libraryMemberRegistered(storeDir, tokenString) {
+  if (!storeDir || !tokenString) return false;
+  const doc = loadLibraryRegistry(storeDir);
+  return Object.prototype.hasOwnProperty.call(doc.members || {}, hashLibraryToken(tokenString));
+}
+
+/**
+ * Count a free-tier claim without valid library membership. Bans at threshold.
+ */
+export function noteLibraryClaimAttempt(storeDir, detail = 'no-membership') {
+  if (!storeDir) return { banned: false, attempts: 0 };
+  const auth = readAuth(storeDir) || { v: 1, library_claim_attempts: 0 };
+  auth.library_claim_attempts = (auth.library_claim_attempts || 0) + 1;
+  writeAuth(storeDir, auth);
+  if (auth.library_claim_attempts >= LIBRARY_CLAIM_BAN_THRESHOLD) {
+    const ban = writeBan(storeDir, {
+      reason: `circumvention:free-claim-without-library-membership:${auth.library_claim_attempts}`,
+      kind: 'library-claim',
+      attempts: auth.library_claim_attempts,
+      last: detail,
+    });
+    return { banned: true, attempts: auth.library_claim_attempts, ban };
+  }
+  return { banned: false, attempts: auth.library_claim_attempts };
+}
+
+// ---------------------------------------------------------------------------
 // Optional Discord webhook stream (no secrets)
 // ---------------------------------------------------------------------------
 
@@ -581,7 +734,7 @@ export function postDiscordLicenseEvent(event, { env = process.env, fetchImpl } 
     embeds: [{
       title: 'Scripture Armor — seat login check',
       color: event.result === 'allowed' ? 0x2ecc71
-        : event.result === 'pending-payment' ? 0xf1c40f
+        : (event.result === 'pending-payment' || event.result === 'pending-library') ? 0xf1c40f
           : event.result === 'banned' ? 0xe74c3c : 0x95a5a6,
       fields: [
         { name: 'result', value: String(event.result || 'unknown'), inline: true },
@@ -645,11 +798,15 @@ function baseStatus(detection) {
     seat: null,
     seat_hash_prefix: null,
     pending_payment: false,
+    pending_library: false,
+    library_member: false,
+    library_hash_prefix: null,
     banned: false,
     ban: null,
     contact: CONTACT_URL,
     seat_price_usd: SEAT_PRICE_USD,
     buy_seat_hint: BUY_SEAT_HINT,
+    join_library_hint: JOIN_LIBRARY_HINT,
     note: null,
   };
 }
@@ -703,7 +860,8 @@ export function evaluateLicense({
 
   // Integrity (tamper → ban).
   if (storeDir) {
-    const integ = checkLicenseIntegrity(storeDir);
+    let integ = checkLicenseIntegrity(storeDir);
+    if (integ.ok) integ = checkLibraryIntegrity(storeDir);
     if (!integ.ok) {
       const ban = writeBan(storeDir, { reason: `circumvention:${integ.error}`, kind: 'integrity' });
       status.banned = true;
@@ -730,10 +888,41 @@ export function evaluateLicense({
   // --- Authenticated ---
 
   if (!detection.commercial) {
-    if (storeDir && readBan(storeDir)) clearBan(storeDir);
-    status.state = 'noncommercial-free';
-    status.note = 'noncommercial-use: free under PolyForm Noncommercial — no seat required';
-    return emit('allowed');
+    // Free individual tier is LOCKED to admitted Discord-library members.
+    const tok = resolveLibraryTokenString(storeDir, detection.policy, env);
+    if (tok) {
+      const h = hashLibraryToken(tok);
+      status.library_hash_prefix = seatHashPrefix(h);
+      if (libraryMemberRegistered(storeDir, tok)) {
+        if (storeDir && readBan(storeDir)) clearBan(storeDir);
+        const auth = readAuth(storeDir);
+        if (auth && auth.library_claim_attempts) {
+          auth.library_claim_attempts = 0;
+          writeAuth(storeDir, auth);
+        }
+        status.library_member = true;
+        status.state = 'noncommercial-free';
+        status.note = 'noncommercial-use: free for admitted Ronin Inc Discord-library member — no seat required';
+        return emit('allowed');
+      }
+      // Token presented but not in the library allowlist → counts toward ban.
+      const hit = noteLibraryClaimAttempt(storeDir, 'unregistered-library-token');
+      if (hit.banned) {
+        status.banned = true;
+        status.ban = hit.ban;
+        status.state = 'banned';
+        status.note = `BANNED — ${hit.ban.reason}. ${JOIN_LIBRARY_HINT}`;
+        return emit('banned');
+      }
+      status.pending_library = true;
+      status.state = 'pending-library';
+      status.note = `PENDING LIBRARY ADMISSION — membership token not recognized (attempt ${hit.attempts}/${LIBRARY_CLAIM_BAN_THRESHOLD}). ${JOIN_LIBRARY_HINT}`;
+      return emit('pending-library');
+    }
+    status.pending_library = true;
+    status.state = 'pending-library';
+    status.note = `PENDING LIBRARY ADMISSION — ${JOIN_LIBRARY_HINT} Companies: ${BUY_SEAT_HINT}`;
+    return emit('pending-library');
   }
 
   // Commercial path: seat key → signature + allowlist hash.
@@ -865,6 +1054,23 @@ export function licenseGate(cmd, licenseStatus, { storeDir } = {}) {
     return `license-pending-payment: ${BUY_SEAT_HINT}`;
   }
 
+  if (licenseStatus.pending_library || licenseStatus.state === 'pending-library') {
+    if (LICENSE_ALLOWED_WHEN_WAITING.has(cmd)) return null;
+    if (storeDir) {
+      const hit = noteLibraryClaimAttempt(storeDir, `protected-op:${cmd}`);
+      if (hit.banned) {
+        licenseStatus.banned = true;
+        licenseStatus.ban = hit.ban;
+        licenseStatus.state = 'banned';
+        licenseStatus.pending_library = false;
+        licenseStatus.note = `BANNED — ${hit.ban.reason}. ${JOIN_LIBRARY_HINT}`;
+        return `license-banned: ${hit.ban.reason}. Fallback: ${CONTACT_URL}`;
+      }
+      return `license-pending-library: ${JOIN_LIBRARY_HINT} (protected op blocked; attempt ${hit.attempts}/${LIBRARY_CLAIM_BAN_THRESHOLD} before circumvention ban)`;
+    }
+    return `license-pending-library: ${JOIN_LIBRARY_HINT}`;
+  }
+
   return null;
 }
 
@@ -927,7 +1133,20 @@ function cliMain() {
     console.log(JSON.stringify({ ok: true, ...res }, null, 2));
     process.exit(0);
   }
-  console.error('usage: license.mjs <verify|detect|evaluate|enroll-2fa|verify-2fa|register-seat-hash> …');
+  if (cmd === 'register-library-member') {
+    if (!dir) { console.error('usage: license.mjs register-library-member --identity-dir <dir> --token <membership-token> [--member-id <discord-id>]'); process.exit(2); }
+    const tok = flags.token || pos[0] || process.env.SCRIPTURE_LIBRARY_TOKEN;
+    const res = registerLibraryMember(dir, tok, { member_id: flags['member-id'] || null });
+    console.log(JSON.stringify({ ok: true, ...res }, null, 2));
+    process.exit(0);
+  }
+  if (cmd === 'revoke-library-member') {
+    if (!dir) { console.error('usage: license.mjs revoke-library-member --identity-dir <dir> --token <token|sha256>'); process.exit(2); }
+    const res = revokeLibraryMember(dir, flags.token || pos[0]);
+    console.log(JSON.stringify({ ok: true, ...res }, null, 2));
+    process.exit(0);
+  }
+  console.error('usage: license.mjs <verify|detect|evaluate|enroll-2fa|verify-2fa|register-seat-hash|register-library-member|revoke-library-member> …');
   process.exit(2);
 }
 

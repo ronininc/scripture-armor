@@ -1,15 +1,21 @@
 # Commercial seat keys + login gate (Ronin Inc)
 
 Scripture Armor is source-available under **PolyForm Noncommercial 1.0.0**.
-Individuals and other noncommercial use are free after **TOTP 2FA**.
-**Companies need a paid seat: USD $1,500 per seat.**
+**Individuals get free access ONLY if they have been admitted to the Ronin
+Inc Discord library** (after **TOTP 2FA**). Being an individual is no longer
+enough on its own.
+**Companies need a paid seat: USD $1,500 per seat** (unchanged — library
+membership does not exempt a company).
 
 ## Login flow
 
 1. **2FA first** — enroll TOTP (`license-enroll-2fa` / `license.mjs enroll-2fa`).
    The vault stores only an **AES-GCM encrypted** copy of the secret plus a
    SHA-256 fingerprint — never plaintext. Verify with `license-verify-2fa`.
-2. **Individuals** (no commercial signals) — after 2FA, use free.
+2. **Individuals** (no commercial signals) — after 2FA, free **only** with a
+   Discord-library membership token whose SHA-256 is in
+   `library-registry.json`. No token / unknown token → **pending-library**
+   (not a ban). See [library-membership.md](library-membership.md).
 3. **Commercial** without a registered seat hash — **pending-payment**
    (not a ban). Protected ops wait; buy a seat in the **Ronin Inc Discord**,
    pay in **crypto via K-Pay**; the seat key is issued after payment.
@@ -18,6 +24,10 @@ Individuals and other noncommercial use are free after **TOTP 2FA**.
    - Forged seat key (bad signature) or **unregistered** seat hash
    - Tampering with `license.mjs` or `seat-registry.json` (integrity mismatch)
    - Protected ops while unpaid ≥ 5 times
+   - Claiming free individual access without valid library membership ≥ 5
+     times (unrecognized library tokens and/or protected ops while
+     pending-library) — kind `library-claim`
+   - Tampering with `library-registry.json`
 
 While banned the daemon **blocks and ignores** that identity apart from
 `status`.
@@ -31,8 +41,9 @@ While banned the daemon **blocks and ignores** that identity apart from
    SHA-256 in the vault allowlist (`seat-registry.json` — hash only, never
    the key).
 
-Discord invite is not published here yet. Fallback:
-<https://ronininc.org/contact>.
+Discord invite: `DISCORD_INVITE_TBD` (placeholder — also
+`DISCORD_LIBRARY_INVITE` in `license.mjs`). K-Pay wallet: `KPAY_WALLET_TBD`
+(placeholder; given in Discord). Fallback: <https://ronininc.org/contact>.
 
 ## Seat hash allowlist
 
@@ -96,6 +107,8 @@ deliver the key for `policy.json` / `seat.key` / `SCRIPTURE_SEAT_KEY`.
 | --- | --- |
 | TOTP enrollment | `license-enroll-2fa` once per identity store |
 | Seat key (after K-Pay) | `policy.json` `license.seat_key`, or `seat.key`, or `SCRIPTURE_SEAT_KEY` |
+| Library membership token (individuals) | `policy.json` `license.library_token`, or `library.token`, or `SCRIPTURE_LIBRARY_TOKEN` |
+| Library allowlist | `license.mjs register-library-member` / `revoke-library-member` |
 | Seat hash allowlist | `license.mjs register-seat-hash` (Ronin after payment) |
 | Discord stream (optional) | env `SCRIPTURE_DISCORD_WEBHOOK` |
 | Force commercial (test) | env `SCRIPTURE_COMMERCIAL=1` or `policy.json` `license.commercial` |

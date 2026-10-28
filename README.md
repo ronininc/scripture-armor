@@ -768,7 +768,10 @@ link not published here yet — until then, start at
 
 1. **TOTP 2FA first** — enroll once; vault keeps an encrypted secret + fingerprint
    hash only. Individuals and commercial users both pass 2FA.
-2. **Individuals** (no commercial signals) use free after 2FA.
+2. **Individuals** (no commercial signals) use free after 2FA **only if admitted
+   to the Ronin Inc Discord library** (membership-token hash in
+   `library-registry.json`); otherwise **pending-library**. See
+   [docs/library-membership.md](docs/library-membership.md).
 3. **Commercial** without a seat hash in the vault allowlist enters
    **pending-payment** (not a ban): buy a $1,500 seat in the Ronin Inc Discord,
    pay in crypto via K-Pay; seat key issued after payment. Protected ops wait.
