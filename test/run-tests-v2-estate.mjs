@@ -25,6 +25,7 @@ import {
   ownerSocketFor, ownerTokenPathFor,
 } from '../armor.mjs';
 
+import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -93,6 +94,7 @@ function estateStatus(storeDir, socket) {
   return ownerRpc(socket, { cmd: 'estate-status' });
 }
 async function startDaemon(storeDir, { mesh = false } = {}) {
+  licenseTestStore(storeDir); // test-only: throwaway TOTP + library membership
   const socket = path.join(storeDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -108,6 +110,7 @@ async function startDaemon(storeDir, { mesh = false } = {}) {
     });
     proc.on('exit', (c) => { clearTimeout(to); reject(new Error(`daemon exited ${c}: ${out}`)); });
   });
+  await licenseTestDaemon(socket, storeDir);
   return { proc, socket, storeDir };
 }
 async function stopDaemon(d) {

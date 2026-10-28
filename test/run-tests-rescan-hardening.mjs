@@ -11,6 +11,7 @@ import path from 'node:path';
 import { parseScriptureFile } from '../armor.mjs';
 
 const exec = promisify(execFile);
+import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -36,6 +37,7 @@ const armor = (args) => run(NODE, [ARMOR, ...args]);
 const vaultd = (args) => run(NODE, [VAULTD, ...args]);
 
 async function startDaemon(sockPath, outDir, idDir) {
+  licenseTestStore(idDir); // test-only: throwaway TOTP + library membership
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', '30000'], { stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
@@ -49,6 +51,7 @@ async function startDaemon(sockPath, outDir, idDir) {
       up = st.code === 0 && st.stdout.includes('"ok":true');
     }
   }
+  if (up) await licenseTestDaemon(sockPath, idDir);
   return { proc, args, up, stderr: () => stderr };
 }
 async function stopDaemon(handle) {

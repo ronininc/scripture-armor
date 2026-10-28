@@ -8,3 +8,6 @@
 # machine or fails the aggregate. The scan battery's "deferred
 # (phase2)" cases are counted in its own summary line, are not
 # FAIL/SKIP lines, and the suite exits 0 for them by design.
+# run-tests-v2-scan.mjs case 6 needs the `upx` packer to build its packed
+# fixture; machines without UPX skip that one case (environment-bound).
+SKIP  case 6 packed-binary: upx not installed on this machine

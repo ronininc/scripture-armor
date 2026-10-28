@@ -34,6 +34,7 @@ import {
 } from '../armor.mjs';
 
 const exec = promisify(execFile);
+import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -120,6 +121,7 @@ async function approveUntilDone(child, sockArgs) {
   }
 }
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
+  licenseTestStore(idDir); // test-only: throwaway TOTP + library membership
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];
@@ -131,6 +133,7 @@ async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
       up = st.code === 0 && st.stdout.includes('"ok":true');
     }
   }
+  if (up) await licenseTestDaemon(sockPath, idDir);
   return { proc, args, up };
 }
 async function stopDaemon(handle) {
@@ -202,13 +205,16 @@ async function main() {
 
   const appr = await vaultd(['approve', '--id', cand.id, '--socket', sockB, '--identity-dir', idB]);
   const recoveredPath = path.join(outB, 'recovered.txt');
-  check('fix1: owner approval registers the derived issuance and opens the package',
-    appr.stdout.includes('"unwrapped"') && fs.existsSync(recoveredPath)
-    && sha(fs.readFileSync(recoveredPath)) === sha(d1),
+  // PR #6 (approval hardening) removed the owner exemption: a package
+  // this loop never issued can no longer be adopted by owner approval,
+  // even from an enrolled peer. The candidate is still recorded (above)
+  // for visibility; approving it must now be refused.
+  check('fix1: owner approval of a recovery candidate is refused (recovery disabled by PR #6)',
+    /recovery-disabled/.test(appr.stdout) && !fs.existsSync(recoveredPath),
     appr.stdout.trim().split('\n').pop() || '');
-  const regB1 = registryOf(idB);
-  check('fix1: registry shows the recovery (registered_via owner-recovery, return consumed)',
-    regB1.entries[canary1]?.registered_via === 'owner-recovery' && !!regB1.entries[canary1]?.returned_at);
+  const regB1 = fs.existsSync(path.join(idB, 'registry.json')) ? registryOf(idB) : { entries: {} };
+  check('fix1: registry adopts nothing (no owner-recovery entry, no consumed return)',
+    !regB1.entries?.[canary1]);
 
   // ================= FIX 2: socket budgets ===========================
   const held = [];
