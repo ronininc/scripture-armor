@@ -1,50 +1,68 @@
-# Commercial seat keys (Ronin Inc)
+# Commercial seat keys + login gate (Ronin Inc)
 
 Scripture Armor is source-available under **PolyForm Noncommercial 1.0.0**.
-Individuals and other noncommercial use are free. **Companies and any
-commercial use need a paid seat: USD $1,500 per seat**, issued by Ronin Inc
-(Hoid Dismas).
+Individuals and other noncommercial use are free after **TOTP 2FA**.
+**Companies need a paid seat: USD $1,500 per seat.**
+
+## Login flow
+
+1. **2FA first** — enroll TOTP (`license-enroll-2fa` / `license.mjs enroll-2fa`).
+   The vault stores only an **AES-GCM encrypted** copy of the secret plus a
+   SHA-256 fingerprint — never plaintext. Verify with `license-verify-2fa`.
+2. **Individuals** (no commercial signals) — after 2FA, use free.
+3. **Commercial** without a registered seat hash — **pending-payment**
+   (not a ban). Protected ops wait; buy a seat in the **Ronin Inc Discord**,
+   pay in **crypto via K-Pay**; the seat key is issued after payment.
+4. **Ban only on circumvention**
+   - TOTP failures ≥ 5
+   - Forged seat key (bad signature) or **unregistered** seat hash
+   - Tampering with `license.mjs` or `seat-registry.json` (integrity mismatch)
+   - Protected ops while unpaid ≥ 5 times
+
+While banned the daemon **blocks and ignores** that identity apart from
+`status`.
 
 ## How to buy a seat
 
-1. Buy a seat in the **Ronin Inc Discord**.
-2. Pay in **crypto via K-Pay** to the owner's wallet (the Discord flow
-   shows the payment path; no wallet address is published in this repo).
-3. After payment clears, Ronin Inc **issues the seat key**.
+1. Buy in the **Ronin Inc Discord**.
+2. Pay in **crypto via K-Pay** (Discord shows the path; no wallet address
+   is published in this repo).
+3. After payment, Ronin Inc issues the seat key **and** registers its
+   SHA-256 in the vault allowlist (`seat-registry.json` — hash only, never
+   the key).
 
-Discord invite link is not published in this repository yet. Until it is,
-start at <https://ronininc.org/contact> and ask for the Ronin Inc Discord.
+Discord invite is not published here yet. Fallback:
+<https://ronininc.org/contact>.
 
-## What a seat key is
+## Seat hash allowlist
 
-An offline-verifiable Ed25519 signature over a small JSON seat record.
-Only the **public** authority key ships in this repository
-(`LICENSE_AUTHORITY_PUB_X` in `license.mjs`). The matching private key is
-held offline by Ronin Inc and is **never** committed.
+File: `<identity-dir>/seat-registry.json`
 
-Seat record fields:
+- Maps `sha256(seat_key_utf8) → { added_at, org, seat_id }`
+- HMAC-sealed with a local wrap key; also pins `license.mjs` SHA-256
+- Ronin registers after payment:
 
-| field | meaning |
-| --- | --- |
-| `v` | schema version (`1`) |
-| `seat_id` | unique id (hex) |
-| `seats` | number of seats covered |
-| `org` | organization name |
-| `issued_at` | ISO timestamp |
-| `expires_at` | ISO timestamp or `null` |
-| `price_usd_per_seat` | `1500` |
-| `issuer` | `"Ronin Inc"` |
+```bash
+node license.mjs register-seat-hash --identity-dir <dir> --key '<seat-key>'
+```
 
-Wire format: base64url(`{"seat":{…},"sig":"<base64url Ed25519 sig over UTF-8 JSON.stringify(seat)>"}`).
+On every login/start the daemon hashes the presented seat key and looks it
+up. Missing hash → ban (unregistered). No key while commercial →
+pending-payment.
+
+## Optional Discord stream
+
+Set `SCRIPTURE_DISCORD_WEBHOOK` to a Discord webhook URL. On each login
+check the daemon POSTs an embed with: result, seat hash **prefix** (12 hex
+chars), state, commercial flag, host, timestamp. **No seat keys, no TOTP
+secrets.** Unset = off.
 
 ## How Ronin Inc mints a seat (after payment)
 
-After K-Pay payment clears in Discord, an operator with the authority
-private key mints the seat key on a private machine (JWK `d`):
+On a private machine that holds the authority private key (JWK `d`):
 
 ```bash
 export RONIN_LICENSE_PRIV_D='<authority-private-d-base64url>'
-# Public x is the one published in license.mjs — keep them paired.
 node --input-type=module <<'JS'
 import crypto from 'node:crypto';
 const x = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9yOzU';
@@ -69,53 +87,21 @@ JS
 "Acme Corp" 1
 ```
 
-Deliver the printed string to the buyer (Discord). They install it as one of:
+Then register the hash into the buyer's vault allowlist (see above) and
+deliver the key for `policy.json` / `seat.key` / `SCRIPTURE_SEAT_KEY`.
 
-- `policy.json` → `"license": { "seat_key": "<string>" }`
-- file `seat.key` inside the identity store
-- env `SCRIPTURE_SEAT_KEY=<string-or-path>`
+## Owner config checklist
 
-## How the daemon enforces
-
-`vaultd` imports `license.mjs` (no architecture change — a contained call):
-
-1. On serve start it runs `evaluateLicense`.
-2. Hard commercial signals without a valid seat → writes `license-ban.json`
-   in the identity store, logs `license-ban`, and refuses protected RPCs
-   (`unwrap`, `activate`, `register`, docks, mesh, …).
-3. `status` / `terms` / `license-status` / `pending` still answer so the
-   operator can see why and that seats are sold in the Ronin Inc Discord
-   (crypto via K-Pay; key after payment; fallback https://ronininc.org/contact).
-4. A later-valid seat clears the ban automatically.
-
-### Hard signals (any one → commercial)
-
-- `license.commercial: true` or `license.use: "commercial"` in `policy.json`
-- `license.org` / `license.company` set
-- `license.email` on a non-free-mail domain
-- `license.seats > 1`
-- env `SCRIPTURE_COMMERCIAL=1`
-- identity label that looks like an org (`Inc`, `LLC`, `Corp`, …)
-
-### Soft signals (reported, do not ban alone)
-
-- CI environments (`CI`, `GITHUB_ACTIONS`, …)
-- Server/systemd (`SCRIPTURE_SERVER=1`, `INVOCATION_ID`)
-
-Soft signals alone stay free so an individual's personal CI does not get
-banned. Combine with a hard signal, or set `SCRIPTURE_COMMERCIAL=1`, to
-force commercial.
-
-## Verify a key
-
-```bash
-node license.mjs verify --key '<seat-key-string>'
-node vaultd.mjs license-status --identity-dir ~/.scripture-armor
-```
+| What | Where |
+| --- | --- |
+| TOTP enrollment | `license-enroll-2fa` once per identity store |
+| Seat key (after K-Pay) | `policy.json` `license.seat_key`, or `seat.key`, or `SCRIPTURE_SEAT_KEY` |
+| Seat hash allowlist | `license.mjs register-seat-hash` (Ronin after payment) |
+| Discord stream (optional) | env `SCRIPTURE_DISCORD_WEBHOOK` |
+| Force commercial (test) | env `SCRIPTURE_COMMERCIAL=1` or `policy.json` `license.commercial` |
+| Authority private key | Offline only — never in this repo (`RONIN_LICENSE_PRIV_D` when minting) |
 
 ## Limits (source-available)
 
-This is an honesty gate and a paper trail, not DRM. Anyone who can edit
-`license.mjs` or `vaultd.mjs` can remove the check. The signed seat still
-proves purchase; the ban record still testifies. Companies that want to
-hack around it can — and still owe Ronin Inc the seat.
+Honesty gate + paper trail, not DRM. Editing the module out is possible;
+integrity checks ban tampering when the sealed registry is present.

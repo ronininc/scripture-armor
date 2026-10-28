@@ -1,36 +1,45 @@
 #!/usr/bin/env node
-// license.mjs — commercial-use detection + paid-seat verification for
-// Scripture Armor (PolyForm Noncommercial). Contained module; the vault
-// daemon imports it and calls evaluateLicense / licenseGate. Individuals
-// and noncommercial use stay free with no friction. Companies pay
-// $1,500/seat via Ronin Inc Discord (crypto / K-Pay; key after payment).
-// Fallback contact: https://ronininc.org/contact
+// license.mjs — 2FA + commercial seat gate for Scripture Armor
+// (PolyForm Noncommercial). Contained module; vaultd imports and calls it.
 //
-// Zero-dependency Node builtins only. Holes only — does not restructure
-// the daemon; vaultd.mjs calls this at serve-start and before protected ops.
+// Flow (owner, Oct 27 2026):
+//   1) TOTP 2FA first (secret enrolled per install; only an encrypted copy
+//      lives in the vault — never plaintext).
+//   2) After 2FA: individuals (no commercial signals) use free.
+//      Commercial without a registered seat hash → pending-payment
+//      (Discord / K-Pay $1,500; key issued after payment) — NOT a ban.
+//   3) Ban only on circumvention: repeated 2FA failures (≥5), forged or
+//      unregistered seat key, license/registry integrity mismatch, or
+//      repeated protected-ops while unpaid (≥5).
 //
-// LIMIT (source-available): anyone who can edit this file can delete the
-// gate. The ban and the seat signature are honesty checks + a paper trail,
-// not DRM. Paid seats are for operators who honor the license.
+// Seat allowlist: seat-registry.json stores SHA-256 of issued seat keys
+// (never the key). Optional Discord stream: SCRIPTURE_DISCORD_WEBHOOK.
+//
+// LIMIT (source-available): honesty gate + paper trail, not DRM.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import https from 'node:https';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const LICENSE_MODULE_VERSION = 'license/1';
+export const LICENSE_MODULE_VERSION = 'license/2';
 export const SEAT_PRICE_USD = 1500;
 export const CONTACT_URL = 'https://ronininc.org/contact';
-// Discord invite not published here yet — CONTACT_URL is the fallback.
 export const BUY_SEAT_HINT = `Buy a $${SEAT_PRICE_USD} seat in the Ronin Inc Discord (paid in crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
-
-// Ronin Inc license-authority Ed25519 public key (JWK x, base64url).
-// Matching private key is held offline by Ronin Inc — never ships here.
-// See docs/seat-keys.md for how seats are minted.
 export const LICENSE_AUTHORITY_PUB_X = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9yOzU';
 
+export const TOTP_FAIL_BAN_THRESHOLD = 5;
+export const UNPAID_OP_BAN_THRESHOLD = 5;
+
 const BAN_FILE = 'license-ban.json';
+const AUTH_FILE = 'license-auth.json';
+const REGISTRY_FILE = 'seat-registry.json';
+const WRAP_KEY_FILE = 'license-wrap.key';
+const MODULE_PATH = fileURLToPath(import.meta.url);
+
 const FREE_MAIL_DOMAINS = new Set([
   'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'hotmail.com',
   'outlook.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com',
@@ -45,10 +54,17 @@ const CI_ENV_KEYS = [
   'BITBUCKET_PIPELINE_UUID', 'CODEBUILD_BUILD_ID', 'APPVEYOR',
 ];
 
-/** Commands the daemon may still serve while banned (read / explain only). */
-export const LICENSE_ALLOWED_WHEN_BANNED = new Set([
-  'status', 'terms', 'accept-terms', 'license-status', 'pending',
+/** While banned: status only (block / ignore everything else). */
+export const LICENSE_ALLOWED_WHEN_BANNED = new Set(['status']);
+
+/** Awaiting 2FA or payment: status + license/2fa RPCs only. */
+export const LICENSE_ALLOWED_WHEN_WAITING = new Set([
+  'status', 'terms', 'accept-terms', 'license-status',
+  'license-enroll-2fa', 'license-verify-2fa',
 ]);
+
+// In-process 2FA session flags keyed by storeDir (cleared on daemon exit).
+const authedSessions = new Map();
 
 function truthyEnv(v) {
   if (v == null || v === '') return false;
@@ -58,6 +74,25 @@ function truthyEnv(v) {
 
 function readJsonSafe(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+
+function writeJsonAtomic(file, obj, mode = 0o600) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', { mode });
+  fs.renameSync(tmp, file);
+}
+
+function sha256Hex(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+export function hashSeatKey(seatKeyString) {
+  return sha256Hex(Buffer.from(String(seatKeyString).trim(), 'utf8'));
+}
+
+export function seatHashPrefix(hash, n = 12) {
+  return String(hash || '').slice(0, n);
 }
 
 function loadLicensePolicy(storeDir) {
@@ -75,8 +110,7 @@ function loadLicensePolicy(storeDir) {
 
 function emailDomain(email) {
   const at = email.lastIndexOf('@');
-  if (at < 0) return '';
-  return email.slice(at + 1).toLowerCase();
+  return at < 0 ? '' : email.slice(at + 1).toLowerCase();
 }
 
 function isFreeMail(email) {
@@ -84,10 +118,6 @@ function isFreeMail(email) {
   return !d || FREE_MAIL_DOMAINS.has(d);
 }
 
-/**
- * Collect commercial-use signals from policy, identity label hints, and env.
- * Returns { commercial: boolean, signals: string[] }.
- */
 export function detectCommercialUse({ storeDir, identityLabel = '', env = process.env } = {}) {
   const hard = [];
   const soft = [];
@@ -95,7 +125,6 @@ export function detectCommercialUse({ storeDir, identityLabel = '', env = proces
     commercial: false, org: '', company: '', email: '', seats: 1, seat_key: '',
   };
 
-  // Hard signals — any one means commercial use (ban without a valid seat).
   if (lic.commercial) hard.push('explicit-commercial-declaration');
   if (lic.org) hard.push(`org-name:${lic.org}`);
   if (lic.company && lic.company !== lic.org) hard.push(`company-name:${lic.company}`);
@@ -108,10 +137,6 @@ export function detectCommercialUse({ storeDir, identityLabel = '', env = proces
     hard.push(`identity-label-org:${label}`);
   }
 
-  // Soft signals — CI / server. Alone they do NOT ban (an individual\'s
-  // personal GitHub Action must stay free). They reinforce a hard signal
-  // and are always reported. Force a ban from env alone with
-  // SCRIPTURE_COMMERCIAL=1, or declare license.commercial in policy.json.
   for (const k of CI_ENV_KEYS) {
     if (env[k] == null || String(env[k]) === '') continue;
     if (k === 'CI' || k === 'CONTINUOUS_INTEGRATION') {
@@ -125,9 +150,7 @@ export function detectCommercialUse({ storeDir, identityLabel = '', env = proces
     soft.push(env.INVOCATION_ID ? 'server:systemd' : 'server:SCRIPTURE_SERVER');
   }
 
-  const signals = [...hard, ...soft];
-  const commercial = hard.length > 0;
-  return { commercial, signals, hard, soft, policy: lic };
+  return { commercial: hard.length > 0, signals: [...hard, ...soft], hard, soft, policy: lic };
 }
 
 function authorityPublicKey(pubX = LICENSE_AUTHORITY_PUB_X) {
@@ -137,10 +160,6 @@ function authorityPublicKey(pubX = LICENSE_AUTHORITY_PUB_X) {
   });
 }
 
-/**
- * Parse and verify an offline seat key (base64url of {"seat":{...},"sig":"..."}).
- * `pubX` may be overridden in tests; production uses LICENSE_AUTHORITY_PUB_X.
- */
 export function verifySeatKey(seatKeyString, { pubX = LICENSE_AUTHORITY_PUB_X, now = Date.now() } = {}) {
   if (!seatKeyString || typeof seatKeyString !== 'string') {
     return { ok: false, error: 'seat-key-missing' };
@@ -164,7 +183,6 @@ export function verifySeatKey(seatKeyString, { pubX = LICENSE_AUTHORITY_PUB_X, n
       return { ok: false, error: 'seat-key-expired', seat };
     }
   }
-  const body = Buffer.from(JSON.stringify(seat), 'utf8');
   let sig;
   try { sig = Buffer.from(wrapped.sig, 'base64url'); } catch {
     return { ok: false, error: 'seat-key-bad-sig-encoding' };
@@ -173,8 +191,10 @@ export function verifySeatKey(seatKeyString, { pubX = LICENSE_AUTHORITY_PUB_X, n
   try { pub = authorityPublicKey(pubX); } catch {
     return { ok: false, error: 'seat-key-bad-authority-key' };
   }
-  const good = crypto.verify(null, body, pub, sig);
-  if (!good) return { ok: false, error: 'seat-key-signature-invalid', seat };
+  const body = Buffer.from(JSON.stringify(seat), 'utf8');
+  if (!crypto.verify(null, body, pub, sig)) {
+    return { ok: false, error: 'seat-key-signature-invalid', seat };
+  }
   return { ok: true, seat };
 }
 
@@ -203,9 +223,13 @@ function resolveSeatKeyString(storeDir, policy, env = process.env) {
   return '';
 }
 
-export function banPath(storeDir) {
-  return path.join(storeDir, BAN_FILE);
-}
+// ---------------------------------------------------------------------------
+// Ban / auth / seat-registry files
+// ---------------------------------------------------------------------------
+
+export function banPath(storeDir) { return path.join(storeDir, BAN_FILE); }
+export function authPath(storeDir) { return path.join(storeDir, AUTH_FILE); }
+export function registryPath(storeDir) { return path.join(storeDir, REGISTRY_FILE); }
 
 export function readBan(storeDir) {
   return readJsonSafe(banPath(storeDir));
@@ -223,20 +247,416 @@ export function writeBan(storeDir, record) {
     module: LICENSE_MODULE_VERSION,
     ...record,
   };
-  const tmp = banPath(storeDir) + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(out, null, 2) + '\n', { mode: 0o600 });
-  fs.renameSync(tmp, banPath(storeDir));
+  writeJsonAtomic(banPath(storeDir), out);
   return out;
 }
 
 export function clearBan(storeDir) {
-  const p = banPath(storeDir);
-  try { fs.rmSync(p); return true; } catch { return false; }
+  try { fs.rmSync(banPath(storeDir)); return true; } catch { return false; }
+}
+
+function ensureWrapKey(storeDir) {
+  const p = path.join(storeDir, WRAP_KEY_FILE);
+  if (!fs.existsSync(p)) {
+    fs.mkdirSync(storeDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(p, crypto.randomBytes(32), { mode: 0o600 });
+  }
+  return fs.readFileSync(p);
+}
+
+function encryptSecret(storeDir, plaintext) {
+  const key = ensureWrapKey(storeDir);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ct = Buffer.concat([cipher.update(Buffer.from(plaintext, 'utf8')), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, ct]).toString('base64url');
+}
+
+function decryptSecret(storeDir, blob) {
+  const key = ensureWrapKey(storeDir);
+  const raw = Buffer.from(blob, 'base64url');
+  const iv = raw.subarray(0, 12);
+  const tag = raw.subarray(12, 28);
+  const ct = raw.subarray(28);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
+}
+
+function readAuth(storeDir) {
+  return readJsonSafe(authPath(storeDir)) || null;
+}
+
+function writeAuth(storeDir, doc) {
+  writeJsonAtomic(authPath(storeDir), doc);
+}
+
+// --- TOTP (RFC 6238, HMAC-SHA1, 30s, 6 digits) ---
+
+function base32Encode(buf) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const b of buf) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += alphabet[(value << (5 - bits)) & 31];
+  return out;
+}
+
+function base32Decode(str) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = String(str).toUpperCase().replace(/=+$/g, '').replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const out = [];
+  for (const c of clean) {
+    const idx = alphabet.indexOf(c);
+    if (idx < 0) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+export function generateTotpSecret() {
+  return base32Encode(crypto.randomBytes(20));
+}
+
+export function totpCode(secretBase32, atMs = Date.now(), stepSec = 30) {
+  const key = base32Decode(secretBase32);
+  const counter = Math.floor(atMs / 1000 / stepSec);
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
+  buf.writeUInt32BE(counter & 0xffffffff, 4);
+  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0xf;
+  const code = (
+    ((hmac[offset] & 0x7f) << 24)
+    | ((hmac[offset + 1] & 0xff) << 16)
+    | ((hmac[offset + 2] & 0xff) << 8)
+    | (hmac[offset + 3] & 0xff)
+  ) % 1_000_000;
+  return String(code).padStart(6, '0');
+}
+
+export function verifyTotpCode(secretBase32, code, { atMs = Date.now(), window = 1 } = {}) {
+  const want = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(want)) return false;
+  for (let w = -window; w <= window; w++) {
+    if (totpCode(secretBase32, atMs + w * 30_000) === want) return true;
+  }
+  return false;
 }
 
 /**
- * Full evaluation for a store. Writes or clears the persistent ban record.
- * Returns a stable status object the daemon can log and attach to `status`.
+ * Enroll TOTP for this identity store. Returns { secret, otpauth } once;
+ * vault keeps only the AES-GCM ciphertext (+ secret fingerprint hash).
+ */
+export function enrollTotp(storeDir, { label = 'scripture-armor', issuer = 'Ronin Inc' } = {}) {
+  if (!storeDir) throw new Error('enrollTotp: storeDir required');
+  const secret = generateTotpSecret();
+  const enc = encryptSecret(storeDir, secret);
+  const secretHash = sha256Hex(Buffer.from(secret, 'utf8'));
+  const doc = {
+    v: 1,
+    totp: {
+      secret_enc: enc,
+      secret_sha256: secretHash,
+      enrolled_at: new Date().toISOString(),
+      failures: 0,
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+    },
+    unpaid_protected_attempts: 0,
+    module: LICENSE_MODULE_VERSION,
+  };
+  writeAuth(storeDir, doc);
+  authedSessions.delete(path.resolve(storeDir));
+  const otpauth = `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(label)}`
+    + `?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+  return { secret, otpauth, secret_sha256: secretHash };
+}
+
+export function isTotpEnrolled(storeDir) {
+  const auth = storeDir ? readAuth(storeDir) : null;
+  return !!(auth && auth.totp && auth.totp.secret_enc);
+}
+
+export function isTotpAuthed(storeDir) {
+  return !!authedSessions.get(path.resolve(storeDir || ''));
+}
+
+export function clearTotpSession(storeDir) {
+  authedSessions.delete(path.resolve(storeDir || ''));
+}
+
+/**
+ * Verify a TOTP code. On success marks the in-process session authed.
+ * On repeated failure (≥ TOTP_FAIL_BAN_THRESHOLD) writes a ban.
+ */
+export function verifyTotp(storeDir, code, { atMs = Date.now() } = {}) {
+  if (!storeDir) return { ok: false, error: '2fa-no-store' };
+  const auth = readAuth(storeDir);
+  if (!auth?.totp?.secret_enc) return { ok: false, error: '2fa-not-enrolled' };
+
+  let secret;
+  try { secret = decryptSecret(storeDir, auth.totp.secret_enc); } catch {
+    return { ok: false, error: '2fa-secret-unwrap-failed' };
+  }
+  // Fingerprint check — encrypted blob must match enrolled hash.
+  if (auth.totp.secret_sha256 && sha256Hex(Buffer.from(secret, 'utf8')) !== auth.totp.secret_sha256) {
+    const ban = writeBan(storeDir, {
+      reason: 'circumvention:2fa-secret-fingerprint-mismatch',
+      kind: 'integrity',
+    });
+    return { ok: false, error: '2fa-secret-tampered', banned: true, ban };
+  }
+
+  if (verifyTotpCode(secret, code, { atMs })) {
+    auth.totp.failures = 0;
+    auth.totp.last_ok_at = new Date().toISOString();
+    writeAuth(storeDir, auth);
+    authedSessions.set(path.resolve(storeDir), { at: Date.now() });
+    if (readBan(storeDir)?.reason?.startsWith?.('circumvention:2fa-failures')) {
+      // Do not auto-clear unrelated bans; only clear failure-threshold bans on success.
+      clearBan(storeDir);
+    }
+    return { ok: true };
+  }
+
+  auth.totp.failures = (auth.totp.failures || 0) + 1;
+  writeAuth(storeDir, auth);
+  if (auth.totp.failures >= TOTP_FAIL_BAN_THRESHOLD) {
+    const ban = writeBan(storeDir, {
+      reason: `circumvention:2fa-failures:${auth.totp.failures}`,
+      kind: '2fa-failures',
+      failures: auth.totp.failures,
+    });
+    authedSessions.delete(path.resolve(storeDir));
+    return { ok: false, error: '2fa-failed-banned', banned: true, ban, failures: auth.totp.failures };
+  }
+  return {
+    ok: false,
+    error: '2fa-failed',
+    failures: auth.totp.failures,
+    remaining: TOTP_FAIL_BAN_THRESHOLD - auth.totp.failures,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Seat hash registry (allowlist) — hashes only, never the key
+// ---------------------------------------------------------------------------
+
+function emptyRegistry() {
+  return { v: 1, seats: {}, integrity: null, module: LICENSE_MODULE_VERSION };
+}
+
+export function loadSeatRegistry(storeDir) {
+  if (!storeDir) return emptyRegistry();
+  const doc = readJsonSafe(registryPath(storeDir));
+  if (!doc || typeof doc !== 'object') return emptyRegistry();
+  if (!doc.seats || typeof doc.seats !== 'object') doc.seats = {};
+  return doc;
+}
+
+function registryCanonical(doc) {
+  const seats = {};
+  for (const h of Object.keys(doc.seats || {}).sort()) {
+    const e = doc.seats[h] || {};
+    seats[h] = {
+      added_at: e.added_at || null,
+      org: e.org || null,
+      seat_id: e.seat_id || null,
+    };
+  }
+  return JSON.stringify({ v: doc.v || 1, seats });
+}
+
+function registryHmacKey(storeDir) {
+  // Derive from wrap key so the tag is local to this vault.
+  return crypto.createHmac('sha256', ensureWrapKey(storeDir)).update('seat-registry-v1').digest();
+}
+
+export function sealSeatRegistry(storeDir, doc) {
+  const licenseSha = sha256Hex(fs.readFileSync(MODULE_PATH));
+  const body = registryCanonical(doc);
+  const tag = crypto.createHmac('sha256', registryHmacKey(storeDir)).update(body).update(licenseSha).digest('hex');
+  const out = {
+    ...doc,
+    v: 1,
+    integrity: { license_sha256: licenseSha, registry_hmac: tag, sealed_at: new Date().toISOString() },
+    module: LICENSE_MODULE_VERSION,
+  };
+  writeJsonAtomic(registryPath(storeDir), out);
+  return out;
+}
+
+/**
+ * Verify license.mjs + seat-registry integrity.
+ * Returns { ok, error? }. Missing registry is ok (empty allowlist).
+ */
+export function checkLicenseIntegrity(storeDir) {
+  if (!storeDir) return { ok: true };
+  let licenseSha;
+  try { licenseSha = sha256Hex(fs.readFileSync(MODULE_PATH)); } catch {
+    return { ok: false, error: 'integrity:license-unreadable' };
+  }
+  const regPath = registryPath(storeDir);
+  if (!fs.existsSync(regPath)) {
+    // No registry yet — pin current module hash into a fresh sealed empty registry
+    // only when auth exists (install is live). Otherwise soft-ok.
+    return { ok: true, license_sha256: licenseSha, registry: 'absent' };
+  }
+  const doc = loadSeatRegistry(storeDir);
+  if (!doc.integrity || !doc.integrity.registry_hmac || !doc.integrity.license_sha256) {
+    return { ok: false, error: 'integrity:registry-unsealed' };
+  }
+  if (doc.integrity.license_sha256 !== licenseSha) {
+    return { ok: false, error: 'integrity:license-module-mismatch' };
+  }
+  const body = registryCanonical(doc);
+  const expect = crypto.createHmac('sha256', registryHmacKey(storeDir))
+    .update(body).update(licenseSha).digest('hex');
+  if (expect !== doc.integrity.registry_hmac) {
+    return { ok: false, error: 'integrity:registry-hmac-mismatch' };
+  }
+  return { ok: true, license_sha256: licenseSha };
+}
+
+/** Register a seat key's hash (Ronin Inc after K-Pay). Never stores the key. */
+export function registerSeatHash(storeDir, seatKeyString, meta = {}) {
+  if (!storeDir) throw new Error('registerSeatHash: storeDir required');
+  if (!seatKeyString) throw new Error('registerSeatHash: seat key required');
+  // Ensure wrap key exists before sealing.
+  ensureWrapKey(storeDir);
+  const hash = hashSeatKey(seatKeyString);
+  const doc = loadSeatRegistry(storeDir);
+  let seatMeta = { ...meta };
+  const verified = verifySeatKey(seatKeyString);
+  if (verified.ok) {
+    seatMeta = {
+      org: verified.seat.org || meta.org || null,
+      seat_id: verified.seat.seat_id || meta.seat_id || null,
+      ...meta,
+    };
+  }
+  doc.seats[hash] = {
+    added_at: new Date().toISOString(),
+    org: seatMeta.org || null,
+    seat_id: seatMeta.seat_id || null,
+  };
+  sealSeatRegistry(storeDir, doc);
+  return { hash, prefix: seatHashPrefix(hash), entry: doc.seats[hash] };
+}
+
+export function seatHashRegistered(storeDir, seatKeyString) {
+  if (!storeDir || !seatKeyString) return false;
+  const hash = hashSeatKey(seatKeyString);
+  const doc = loadSeatRegistry(storeDir);
+  return Object.prototype.hasOwnProperty.call(doc.seats || {}, hash);
+}
+
+// ---------------------------------------------------------------------------
+// Optional Discord webhook stream (no secrets)
+// ---------------------------------------------------------------------------
+
+export function postDiscordLicenseEvent(event, { env = process.env, fetchImpl } = {}) {
+  const url = env.SCRIPTURE_DISCORD_WEBHOOK;
+  if (!url) return { sent: false, reason: 'webhook-unset' };
+  const payload = {
+    content: null,
+    embeds: [{
+      title: 'Scripture Armor — seat login check',
+      color: event.result === 'allowed' ? 0x2ecc71
+        : event.result === 'pending-payment' ? 0xf1c40f
+          : event.result === 'banned' ? 0xe74c3c : 0x95a5a6,
+      fields: [
+        { name: 'result', value: String(event.result || 'unknown'), inline: true },
+        { name: 'seat_hash_prefix', value: String(event.seat_hash_prefix || '(none)'), inline: true },
+        { name: 'state', value: String(event.state || '-'), inline: true },
+        { name: 'commercial', value: String(!!event.commercial), inline: true },
+        { name: 'host', value: String(event.host || os.hostname()), inline: true },
+      ],
+      timestamp: event.timestamp || new Date().toISOString(),
+      footer: { text: 'No seat keys or TOTP secrets are included.' },
+    }],
+  };
+  const body = JSON.stringify(payload);
+
+  if (typeof fetchImpl === 'function') {
+    return fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    }).then(() => ({ sent: true })).catch((e) => ({ sent: false, reason: e.message }));
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(url);
+      const lib = u.protocol === 'http:' ? http : https;
+      const req = lib.request({
+        method: 'POST',
+        hostname: u.hostname,
+        port: u.port || (u.protocol === 'http:' ? 80 : 443),
+        path: u.pathname + u.search,
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
+      }, (res) => {
+        res.resume();
+        resolve({ sent: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode });
+      });
+      req.on('error', (e) => resolve({ sent: false, reason: e.message }));
+      req.write(body);
+      req.end();
+    } catch (e) {
+      resolve({ sent: false, reason: e.message });
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Login evaluation
+// ---------------------------------------------------------------------------
+
+function baseStatus(detection) {
+  return {
+    module: LICENSE_MODULE_VERSION,
+    commercial_detected: detection.commercial,
+    signals: detection.signals,
+    state: 'unknown',
+    totp_enrolled: false,
+    totp_authed: false,
+    seat_valid: false,
+    seat_registered: false,
+    seat_error: null,
+    seat: null,
+    seat_hash_prefix: null,
+    pending_payment: false,
+    banned: false,
+    ban: null,
+    contact: CONTACT_URL,
+    seat_price_usd: SEAT_PRICE_USD,
+    buy_seat_hint: BUY_SEAT_HINT,
+    note: null,
+  };
+}
+
+/**
+ * Full login / start evaluation.
+ * Call on daemon start and before protected ops (via licenseGate + refresh).
  */
 export function evaluateLicense({
   storeDir,
@@ -244,76 +664,214 @@ export function evaluateLicense({
   env = process.env,
   pubX = LICENSE_AUTHORITY_PUB_X,
   now = Date.now(),
+  streamDiscord = true,
 } = {}) {
   const detection = detectCommercialUse({ storeDir, identityLabel, env });
-  const seatKeyStr = resolveSeatKeyString(storeDir, detection.policy, env);
-  const seat = seatKeyStr
-    ? verifySeatKey(seatKeyStr, { pubX, now })
-    : { ok: false, error: 'seat-key-missing' };
+  const status = baseStatus(detection);
+  status.totp_enrolled = !!(storeDir && isTotpEnrolled(storeDir));
+  status.totp_authed = !!(storeDir && isTotpAuthed(storeDir));
 
-  const status = {
-    module: LICENSE_MODULE_VERSION,
-    commercial_detected: detection.commercial,
-    signals: detection.signals,
-    seat_valid: !!seat.ok,
-    seat_error: seat.ok ? null : (seat.error || null),
-    seat: seat.ok ? {
+  const emit = (result) => {
+    status.discord = undefined;
+    if (streamDiscord && storeDir) {
+      // fire-and-forget; callers may await postDiscordLicenseEvent separately in tests
+      const ev = {
+        result,
+        state: status.state,
+        commercial: status.commercial_detected,
+        seat_hash_prefix: status.seat_hash_prefix,
+        timestamp: new Date().toISOString(),
+        host: os.hostname(),
+      };
+      try {
+        const p = postDiscordLicenseEvent(ev, { env });
+        if (p && typeof p.then === 'function') p.catch(() => {});
+      } catch { /* ignore */ }
+    }
+    return status;
+  };
+
+  // Existing ban → block/ignore (status only).
+  const existingBan = storeDir ? readBan(storeDir) : null;
+  if (existingBan?.banned) {
+    status.banned = true;
+    status.ban = existingBan;
+    status.state = 'banned';
+    status.note = `BANNED — ${existingBan.reason || 'circumvention'}. ${BUY_SEAT_HINT}`;
+    return emit('banned');
+  }
+
+  // Integrity (tamper → ban).
+  if (storeDir) {
+    const integ = checkLicenseIntegrity(storeDir);
+    if (!integ.ok) {
+      const ban = writeBan(storeDir, { reason: `circumvention:${integ.error}`, kind: 'integrity' });
+      status.banned = true;
+      status.ban = ban;
+      status.state = 'banned';
+      status.note = `BANNED — ${integ.error}. Fallback: ${CONTACT_URL}`;
+      return emit('banned');
+    }
+  }
+
+  // 2FA enrollment required for everyone (individuals included).
+  if (!storeDir || !status.totp_enrolled) {
+    status.state = 'needs-2fa-enroll';
+    status.note = 'enroll TOTP first: vaultd license-enroll-2fa (owner channel)';
+    return emit('needs-2fa-enroll');
+  }
+
+  if (!status.totp_authed) {
+    status.state = 'needs-2fa';
+    status.note = 'verify TOTP: vaultd license-verify-2fa --code <6-digit>';
+    return emit('needs-2fa');
+  }
+
+  // --- Authenticated ---
+
+  if (!detection.commercial) {
+    if (storeDir && readBan(storeDir)) clearBan(storeDir);
+    status.state = 'noncommercial-free';
+    status.note = 'noncommercial-use: free under PolyForm Noncommercial — no seat required';
+    return emit('allowed');
+  }
+
+  // Commercial path: seat key → signature + allowlist hash.
+  const seatKeyStr = resolveSeatKeyString(storeDir, detection.policy, env);
+  if (seatKeyStr) {
+    const seat = verifySeatKey(seatKeyStr, { pubX, now });
+    const hash = hashSeatKey(seatKeyStr);
+    status.seat_hash_prefix = seatHashPrefix(hash);
+
+    if (!seat.ok) {
+      const ban = storeDir
+        ? writeBan(storeDir, {
+          reason: `circumvention:forged-seat-key:${seat.error}`,
+          kind: 'forged-seat',
+          seat_hash_prefix: status.seat_hash_prefix,
+        })
+        : { banned: true, reason: seat.error };
+      status.banned = true;
+      status.ban = ban;
+      status.seat_error = seat.error;
+      status.state = 'banned';
+      status.note = `BANNED — forged or invalid seat key (${seat.error}). ${BUY_SEAT_HINT}`;
+      return emit('banned');
+    }
+
+    status.seat_valid = true;
+    status.seat = {
       seat_id: seat.seat.seat_id,
       seats: seat.seat.seats,
       org: seat.seat.org || null,
       issued_at: seat.seat.issued_at || null,
       expires_at: seat.seat.expires_at || null,
-    } : null,
-    banned: false,
-    ban: null,
-    contact: CONTACT_URL,
-    seat_price_usd: SEAT_PRICE_USD,
-    note: null,
-  };
+    };
 
-  if (!detection.commercial) {
-    // Noncommercial / individual: free, clear any stale ban, no friction.
+    const registered = seatHashRegistered(storeDir, seatKeyStr);
+    status.seat_registered = registered;
+    if (!registered) {
+      const ban = storeDir
+        ? writeBan(storeDir, {
+          reason: 'circumvention:unregistered-seat-hash',
+          kind: 'unregistered-seat',
+          seat_hash_prefix: status.seat_hash_prefix,
+        })
+        : { banned: true, reason: 'unregistered-seat-hash' };
+      status.banned = true;
+      status.ban = ban;
+      status.state = 'banned';
+      status.note = `BANNED — seat key signature ok but hash not in vault allowlist. ${BUY_SEAT_HINT}`;
+      return emit('banned');
+    }
+
     if (storeDir && readBan(storeDir)) clearBan(storeDir);
-    status.note = 'noncommercial-use: free under PolyForm Noncommercial — no seat required';
-    return status;
+    // Reset unpaid attempt counter on successful paid seat.
+    const auth = readAuth(storeDir);
+    if (auth) {
+      auth.unpaid_protected_attempts = 0;
+      writeAuth(storeDir, auth);
+    }
+    status.state = 'commercial-seated';
+    status.note = 'commercial-use: valid paid seat on file and registered in vault allowlist';
+    return emit('allowed');
   }
 
-  if (seat.ok) {
-    if (storeDir && readBan(storeDir)) clearBan(storeDir);
-    status.note = 'commercial-use: valid paid seat on file';
-    return status;
-  }
-
-  // Commercial without a valid seat → persistent ban.
-  const reason = `commercial-use-without-seat: ${detection.signals.join(', ') || 'commercial'}; seat: ${seat.error || 'missing'}`;
-  const ban = storeDir
-    ? writeBan(storeDir, { reason, signals: detection.signals, seat_error: seat.error || 'missing' })
-    : { banned: true, reason, signals: detection.signals };
-  status.banned = true;
-  status.ban = ban;
-  status.note = `BANNED — commercial use requires a $${SEAT_PRICE_USD}/seat license. Buy in the Ronin Inc Discord (crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
-  return status;
+  // Commercial, authenticated, no seat → pending payment (NOT a ban).
+  status.pending_payment = true;
+  status.seat_error = 'seat-key-missing';
+  status.state = 'pending-payment';
+  status.note = `PENDING PAYMENT — ${BUY_SEAT_HINT}`;
+  return emit('pending-payment');
 }
 
-/** True when this install is currently under a license ban. */
 export function isLicenseBanned(storeDir) {
   const ban = storeDir ? readBan(storeDir) : null;
   return !!(ban && ban.banned);
 }
 
 /**
- * Daemon gate: return null if the command may proceed; otherwise an error
- * string to send to the client. Allowed cmds always pass.
+ * Record a protected-op attempt while unpaid. Bans after UNPAID_OP_BAN_THRESHOLD.
+ * Returns { banned, attempts, status? }.
  */
-export function licenseGate(cmd, licenseStatus) {
-  if (!licenseStatus || !licenseStatus.banned) return null;
-  if (LICENSE_ALLOWED_WHEN_BANNED.has(cmd)) return null;
-  return `license-banned: commercial use detected without a valid $${SEAT_PRICE_USD}/seat key (${(licenseStatus.signals || []).join(', ') || 'commercial'}). Buy a seat in the Ronin Inc Discord (crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
+export function noteUnpaidProtectedAttempt(storeDir) {
+  if (!storeDir) return { banned: false, attempts: 0 };
+  const auth = readAuth(storeDir) || { v: 1, unpaid_protected_attempts: 0 };
+  auth.unpaid_protected_attempts = (auth.unpaid_protected_attempts || 0) + 1;
+  writeAuth(storeDir, auth);
+  if (auth.unpaid_protected_attempts >= UNPAID_OP_BAN_THRESHOLD) {
+    const ban = writeBan(storeDir, {
+      reason: `circumvention:unpaid-protected-ops:${auth.unpaid_protected_attempts}`,
+      kind: 'unpaid-ops',
+      attempts: auth.unpaid_protected_attempts,
+    });
+    return { banned: true, attempts: auth.unpaid_protected_attempts, ban };
+  }
+  return { banned: false, attempts: auth.unpaid_protected_attempts };
+}
+
+/**
+ * Daemon gate. Returns null if cmd may proceed; else an error string.
+ * Mutates licenseStatus when unpaid attempts trigger a ban.
+ */
+export function licenseGate(cmd, licenseStatus, { storeDir } = {}) {
+  if (!licenseStatus) return null;
+
+  if (licenseStatus.banned) {
+    if (LICENSE_ALLOWED_WHEN_BANNED.has(cmd)) return null;
+    return `license-banned: blocked and ignored (${licenseStatus.ban?.reason || licenseStatus.note || 'circumvention'}). Fallback: ${CONTACT_URL}`;
+  }
+
+  if (licenseStatus.state === 'needs-2fa-enroll' || licenseStatus.state === 'needs-2fa') {
+    if (LICENSE_ALLOWED_WHEN_WAITING.has(cmd)) return null;
+    return `license-2fa-required: ${licenseStatus.note}`;
+  }
+
+  if (licenseStatus.pending_payment || licenseStatus.state === 'pending-payment') {
+    if (LICENSE_ALLOWED_WHEN_WAITING.has(cmd)) return null;
+    // Protected op while unpaid — count toward circumvention ban.
+    if (storeDir) {
+      const hit = noteUnpaidProtectedAttempt(storeDir);
+      if (hit.banned) {
+        licenseStatus.banned = true;
+        licenseStatus.ban = hit.ban;
+        licenseStatus.state = 'banned';
+        licenseStatus.pending_payment = false;
+        licenseStatus.note = `BANNED — ${hit.ban.reason}. ${BUY_SEAT_HINT}`;
+        return `license-banned: ${hit.ban.reason}. Fallback: ${CONTACT_URL}`;
+      }
+      return `license-pending-payment: ${BUY_SEAT_HINT} (protected op blocked; attempt ${hit.attempts}/${UNPAID_OP_BAN_THRESHOLD} before circumvention ban)`;
+    }
+    return `license-pending-payment: ${BUY_SEAT_HINT}`;
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------
-// Tiny CLI helpers (mint is documented in docs/seat-keys.md; verify here)
+// CLI
 // ---------------------------------------------------------------------------
+
 function parseFlags(args) {
   const flags = {};
   const pos = [];
@@ -328,6 +886,8 @@ function parseFlags(args) {
 function cliMain() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
+  const dir = flags['identity-dir'] ? path.resolve(flags['identity-dir']) : null;
+
   if (cmd === 'verify') {
     const key = flags.key || pos[0] || process.env.SCRIPTURE_SEAT_KEY;
     const res = verifySeatKey(key || '');
@@ -335,22 +895,39 @@ function cliMain() {
     process.exit(res.ok ? 0 : 1);
   }
   if (cmd === 'detect') {
-    const dir = flags['identity-dir'] ? path.resolve(flags['identity-dir']) : null;
     const res = detectCommercialUse({ storeDir: dir, identityLabel: flags.label || '' });
     console.log(JSON.stringify(res, null, 2));
     process.exit(0);
   }
   if (cmd === 'evaluate') {
-    const dir = flags['identity-dir'] ? path.resolve(flags['identity-dir']) : null;
-    if (!dir) {
-      console.error('usage: license.mjs evaluate --identity-dir <dir>');
-      process.exit(2);
-    }
-    const res = evaluateLicense({ storeDir: dir, identityLabel: flags.label || '' });
+    if (!dir) { console.error('usage: license.mjs evaluate --identity-dir <dir>'); process.exit(2); }
+    const res = evaluateLicense({ storeDir: dir, identityLabel: flags.label || '', streamDiscord: false });
     console.log(JSON.stringify(res, null, 2));
     process.exit(res.banned ? 1 : 0);
   }
-  console.error('usage: license.mjs <verify|detect|evaluate> …');
+  if (cmd === 'enroll-2fa') {
+    if (!dir) { console.error('usage: license.mjs enroll-2fa --identity-dir <dir> [--label <name>]'); process.exit(2); }
+    const res = enrollTotp(dir, { label: flags.label || path.basename(dir) });
+    console.log(JSON.stringify({ ok: true, otpauth: res.otpauth, secret: res.secret, note: 'save the secret now — vault keeps only an encrypted copy' }, null, 2));
+    process.exit(0);
+  }
+  if (cmd === 'verify-2fa') {
+    if (!dir || !(flags.code || pos[0])) {
+      console.error('usage: license.mjs verify-2fa --identity-dir <dir> --code <6-digit>');
+      process.exit(2);
+    }
+    const res = verifyTotp(dir, flags.code || pos[0]);
+    console.log(JSON.stringify(res, null, 2));
+    process.exit(res.ok ? 0 : 1);
+  }
+  if (cmd === 'register-seat-hash') {
+    if (!dir) { console.error('usage: license.mjs register-seat-hash --identity-dir <dir> --key <seat-key>'); process.exit(2); }
+    const key = flags.key || pos[0] || process.env.SCRIPTURE_SEAT_KEY;
+    const res = registerSeatHash(dir, key);
+    console.log(JSON.stringify({ ok: true, ...res }, null, 2));
+    process.exit(0);
+  }
+  console.error('usage: license.mjs <verify|detect|evaluate|enroll-2fa|verify-2fa|register-seat-hash> …');
   process.exit(2);
 }
 

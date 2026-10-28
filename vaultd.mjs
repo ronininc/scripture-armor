@@ -69,6 +69,7 @@ import {
 } from './terms.mjs';
 import {
   evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT,
+  enrollTotp, verifyTotp, isTotpEnrolled,
 } from './license.mjs';
 
 function parseFlags(args) {
@@ -149,6 +150,8 @@ async function clientMain(cmd, flags, pos) {
   }
   if (cmd === 'status') await orpc({ cmd: 'status' });
   else if (cmd === 'license-status') await orpc({ cmd: 'license-status' });
+  else if (cmd === 'license-enroll-2fa') await orpc({ cmd: 'license-enroll-2fa' });
+  else if (cmd === 'license-verify-2fa') await orpc({ cmd: 'license-verify-2fa', code: flags.code || pos[0] || null });
   else if (cmd === 'pending') await orpc({ cmd: 'pending' });
   else if (cmd === 'recovery') {
     await orpc({ cmd: 'recovery' });
@@ -396,37 +399,29 @@ function serve(flags) {
   }
   rotateLogSegment();
 
-  // Commercial-license gate (license.mjs) — holes only. Individuals and
-  // noncommercial use stay free. Companies need a $1,500/seat key from
-  // Ronin Inc; without one the install is banned from protected ops.
+  // License gate (license.mjs) — holes only. Flow: TOTP 2FA → then
+  // individuals free / commercial needs a seat hash in the vault
+  // allowlist. Unpaid commercial is pending-payment (not a ban). Ban
+  // only on circumvention (2FA failures, forged/unregistered seat,
+  // integrity tamper, unpaid protected-ops).
   let licenseStatus = evaluateLicense({ storeDir: dir, identityLabel: id.label });
+  log({
+    event: 'license',
+    result: licenseStatus.state,
+    banned: !!licenseStatus.banned,
+    pending_payment: !!licenseStatus.pending_payment,
+    commercial: !!licenseStatus.commercial_detected,
+    seat_hash_prefix: licenseStatus.seat_hash_prefix || null,
+    signals: licenseStatus.signals,
+    module: LICENSE_MODULE_VERSION,
+  });
   if (licenseStatus.banned) {
-    log({
-      event: 'license-ban',
-      result: 'banned',
-      reason: licenseStatus.ban?.reason || licenseStatus.note,
-      signals: licenseStatus.signals,
-      contact: CONTACT_URL,
-      seat_price_usd: SEAT_PRICE_USD,
-      module: LICENSE_MODULE_VERSION,
-    });
-    console.error(`LICENSE BAN: commercial use without a valid seat key.`);
-    console.error(`  signals: ${(licenseStatus.signals || []).join(', ') || '(none)'}`);
+    console.error(`LICENSE BAN: ${licenseStatus.ban?.reason || licenseStatus.note}`);
     console.error(`  ${BUY_SEAT_HINT}`);
-  } else if (licenseStatus.commercial_detected) {
-    log({
-      event: 'license',
-      result: 'commercial-seat-ok',
-      seat_id: licenseStatus.seat?.seat_id || null,
-      signals: licenseStatus.signals,
-      module: LICENSE_MODULE_VERSION,
-    });
-  } else {
-    log({
-      event: 'license',
-      result: 'noncommercial-free',
-      module: LICENSE_MODULE_VERSION,
-    });
+  } else if (licenseStatus.pending_payment) {
+    console.error(`LICENSE: pending payment — ${BUY_SEAT_HINT}`);
+  } else if (licenseStatus.state === 'needs-2fa' || licenseStatus.state === 'needs-2fa-enroll') {
+    console.error(`LICENSE: ${licenseStatus.note}`);
   }
   function refreshLicenseStatus() {
     licenseStatus = evaluateLicense({ storeDir: dir, identityLabel: id.label });
@@ -3688,18 +3683,31 @@ function serve(flags) {
         // error instead of crashing the connection handler (an
         // uncaught throw here once took the whole daemon with it).
         try {
-        // License ban gate — refuse protected operations; status/terms/license-status still work.
+        // License gate — 2FA / pending-payment / ban (status[+2fa RPCs] only when waiting/banned).
         {
-          const blocked = licenseGate(req.cmd, licenseStatus);
+          // Re-read ban/payment state cheaply when a session may have changed.
+          if (req.cmd === 'license-verify-2fa' || req.cmd === 'license-enroll-2fa' || req.cmd === 'license-status') {
+            refreshLicenseStatus();
+          }
+          const blocked = licenseGate(req.cmd, licenseStatus, { storeDir: dir });
           if (blocked) {
-            log({ event: 'license-ban', result: 'refused-op', cmd: req.cmd, reason: blocked });
+            log({
+              event: licenseStatus.banned ? 'license-ban' : 'license',
+              result: 'refused-op', cmd: req.cmd, reason: blocked,
+              state: licenseStatus.state,
+            });
             send(conn, {
               ok: false,
               error: blocked,
-              license_banned: true,
+              license_banned: !!licenseStatus.banned,
+              license_pending_payment: !!licenseStatus.pending_payment,
+              license_state: licenseStatus.state,
               contact: CONTACT_URL,
               seat_price_usd: SEAT_PRICE_USD,
+              buy_seat_hint: BUY_SEAT_HINT,
             });
+            // If unpaid attempts just flipped to banned, refresh.
+            if (licenseStatus.banned) refreshLicenseStatus();
             continue;
           }
         }
@@ -3727,12 +3735,19 @@ function serve(flags) {
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
               license_module: LICENSE_MODULE_VERSION,
+              license_state: licenseStatus.state,
               license_banned: !!licenseStatus.banned,
+              license_pending_payment: !!licenseStatus.pending_payment,
+              license_totp_enrolled: !!licenseStatus.totp_enrolled,
+              license_totp_authed: !!licenseStatus.totp_authed,
               license_commercial: !!licenseStatus.commercial_detected,
               license_seat_valid: !!licenseStatus.seat_valid,
+              license_seat_registered: !!licenseStatus.seat_registered,
+              license_seat_hash_prefix: licenseStatus.seat_hash_prefix || null,
               license_signals: licenseStatus.signals,
               license_contact: CONTACT_URL,
               license_seat_price_usd: SEAT_PRICE_USD,
+              license_buy_hint: BUY_SEAT_HINT,
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
               // byte-identical to v1 here (JSON drops undefined).
@@ -3754,12 +3769,47 @@ function serve(flags) {
               cells: substrates,
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
+              license_state: licenseStatus.state,
               license_banned: !!licenseStatus.banned,
+              license_pending_payment: !!licenseStatus.pending_payment,
               license_contact: CONTACT_URL,
             });
           }
         } else if (req.cmd === 'license-status') {
           send(conn, { ok: true, ...refreshLicenseStatus() });
+        } else if (req.cmd === 'license-enroll-2fa') {
+          if (!ownerGate(conn, req, channel)) { /* refused */ }
+          else {
+            try {
+              const enrolled = enrollTotp(dir, { label: id.label });
+              refreshLicenseStatus();
+              log({ event: 'license-2fa', result: 'enrolled', secret_sha256: enrolled.secret_sha256 });
+              // Secret returned ONCE on the owner channel; vault keeps ciphertext only.
+              send(conn, {
+                ok: true, enrolled: true, otpauth: enrolled.otpauth, secret: enrolled.secret,
+                note: 'scan/save the secret now — the vault stores only an encrypted copy + fingerprint hash',
+              });
+            } catch (e) {
+              send(conn, { ok: false, error: `license-enroll-2fa: ${e.message}` });
+            }
+          }
+        } else if (req.cmd === 'license-verify-2fa') {
+          // Allowed on owner channel (token) — the code itself is the second factor.
+          if (channel !== 'owner') {
+            send(conn, { ok: false, error: 'owner-channel-required: 2FA verify is an owner act' });
+          } else if (req.owner_token !== ownerToken) {
+            send(conn, { ok: false, error: 'owner-auth-required: missing or wrong owner token' });
+          } else {
+            const res = verifyTotp(dir, req.code || req.totp || '');
+            refreshLicenseStatus();
+            log({
+              event: 'license-2fa',
+              result: res.ok ? 'verified' : (res.error || 'failed'),
+              banned: !!res.banned,
+              failures: res.failures ?? null,
+            });
+            send(conn, { ok: !!res.ok, ...res, license_state: licenseStatus.state });
+          }
         } else if (req.cmd === 'estate-status') {
           if (ownerGate(conn, req, channel)) send(conn, { ok: true, ...estateView(), pending: pending.size });
         } else if (req.cmd === 'revoke') {
@@ -3983,7 +4033,7 @@ function main() {
   const { flags, pos } = parseFlags(rest);
   const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
-    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'license-status'];
+    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'license-status', 'license-enroll-2fa', 'license-verify-2fa'];
   try {
     if (!cmd || cmd === 'serve') serve(flags);
     else if (clientCmds.includes(cmd)) {
@@ -3992,7 +4042,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|license-status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
+      console.error('usage: vaultd.mjs <serve|status|license-status|license-enroll-2fa|license-verify-2fa|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
       process.exit(2);
     }
   } catch (err) {

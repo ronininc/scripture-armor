@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// run-tests-license.mjs — commercial license gate (license.mjs + vaultd hook).
-// Cases: free individual (no friction), commercial blocked (ban + refuse),
-// commercial with valid seat key (allowed). Zero-dependency.
+// run-tests-license.mjs — 2FA + seat-hash allowlist + pending-payment + circumvention bans.
 
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -10,11 +8,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import http from 'node:http';
 import {
   detectCommercialUse, verifySeatKey, evaluateLicense, licenseGate,
   LICENSE_AUTHORITY_PUB_X, SEAT_PRICE_USD, clearBan, readBan,
+  enrollTotp, verifyTotp, totpCode,
+  registerSeatHash, hashSeatKey, seatHashPrefix, checkLicenseIntegrity,
+  loadSeatRegistry, noteUnpaidProtectedAttempt, TOTP_FAIL_BAN_THRESHOLD,
+  UNPAID_OP_BAN_THRESHOLD, postDiscordLicenseEvent, clearTotpSession,
+  BUY_SEAT_HINT, authPath,
 } from '../license.mjs';
 
+// decryptSecret is not exported — use verify path instead. Remove bad import.
 const exec = promisify(execFile);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
@@ -28,7 +33,7 @@ function check(name, cond, detail = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
-function mintSeat({ privD, pubX, org = 'Acme Corp', seats = 1, expires_at = null } = {}) {
+function mintSeat({ privD, pubX, org = 'Acme Corp', seats = 1 } = {}) {
   const priv = crypto.createPrivateKey({
     key: { kty: 'OKP', crv: 'Ed25519', x: pubX, d: privD },
     format: 'jwk',
@@ -39,13 +44,23 @@ function mintSeat({ privD, pubX, org = 'Acme Corp', seats = 1, expires_at = null
     seats,
     org,
     issued_at: new Date().toISOString(),
-    expires_at,
+    expires_at: null,
     price_usd_per_seat: SEAT_PRICE_USD,
     issuer: 'Ronin Inc',
   };
   const body = Buffer.from(JSON.stringify(seat), 'utf8');
   const sig = crypto.sign(null, body, priv).toString('base64url');
   return Buffer.from(JSON.stringify({ seat, sig }), 'utf8').toString('base64url');
+}
+
+function tmpDir(prefix) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  fs.chmodSync(d, 0o700);
+  return d;
+}
+
+function readAuthFile(dir) {
+  try { return JSON.parse(fs.readFileSync(authPath(dir), 'utf8')); } catch { return null; }
 }
 
 async function rpc(socketPath, obj) {
@@ -66,18 +81,53 @@ async function rpc(socketPath, obj) {
   });
 }
 
+function ownerToken(idDir) {
+  // vaultd writes owner token beside owner socket under identity dir
+  const candidates = [
+    path.join(idDir, 'owner', 'owner.token'),
+    path.join(idDir, 'owner.token'),
+  ];
+  // discover
+  const walk = (d, depth = 0) => {
+    if (depth > 3) return null;
+    let ents;
+    try { ents = fs.readdirSync(d); } catch { return null; }
+    for (const e of ents) {
+      const p = path.join(d, e);
+      if (e.includes('token') && fs.statSync(p).isFile()) return fs.readFileSync(p, 'utf8').trim();
+      if (fs.statSync(p).isDirectory()) {
+        const f = walk(p, depth + 1);
+        if (f) return f;
+      }
+    }
+    return null;
+  };
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return fs.readFileSync(c, 'utf8').trim();
+  }
+  return walk(idDir);
+}
+
+
+function ownerChannel(idDir, requesterSock) {
+  const ownerSock = path.join(path.dirname(requesterSock), 'owner', `${path.basename(requesterSock)}.owner`);
+  const tokenFile = path.join(path.dirname(requesterSock), 'owner', `${path.basename(requesterSock)}.owner.token`);
+  let token = null;
+  try { token = fs.readFileSync(tokenFile, 'utf8').trim(); } catch {}
+  return { ownerSock, token };
+}
+
 async function startDaemon(idDir) {
   const sock = path.join(idDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sock], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, SCRIPTURE_COMMERCIAL: '', CI: '', GITHUB_ACTIONS: '' },
+    env: { ...process.env, SCRIPTURE_COMMERCIAL: '', CI: '', GITHUB_ACTIONS: '', SCRIPTURE_DISCORD_WEBHOOK: '' },
   });
   let err = '';
   proc.stderr.on('data', (d) => { err += d.toString('utf8'); });
-  // wait for socket
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 80; i++) {
     if (fs.existsSync(sock)) {
-      await new Promise((r) => setTimeout(r, 80));
+      await new Promise((r) => setTimeout(r, 100));
       return { proc, sock, err: () => err };
     }
     await new Promise((r) => setTimeout(r, 50));
@@ -92,118 +142,215 @@ async function makeIdentity(dir, label = 'personal-copy') {
 }
 
 async function main() {
-  // --- Unit: free individual
+  // --- Unit: detection ---
   {
     const d = detectCommercialUse({
-      storeDir: null,
-      identityLabel: 'home-laptop',
+      storeDir: null, identityLabel: 'home-laptop',
       env: { CI: '', GITHUB_ACTIONS: '', SCRIPTURE_COMMERCIAL: '' },
     });
-    check('free-individual: not commercial', d.commercial === false, JSON.stringify(d.signals));
-    check('free-individual: licenseGate allows unwrap', licenseGate('unwrap', { banned: false }) === null);
+    check('detect free individual', d.commercial === false);
   }
-
-  // --- Unit: hard signals
   {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-pol-'));
+    const tmp = tmpDir('sa-lic-pol-');
     fs.writeFileSync(path.join(tmp, 'policy.json'), JSON.stringify({
       license: { commercial: true, org: 'Evil Corp', email: 'sec@evilcorp.example' },
     }));
     const d = detectCommercialUse({ storeDir: tmp, identityLabel: 'x', env: {} });
-    check('commercial-signals: detected', d.commercial === true);
-    check('commercial-signals: has explicit', d.signals.some((s) => s.includes('explicit')));
-    check('commercial-signals: has org', d.signals.some((s) => s.startsWith('org-name:')));
-    check('commercial-signals: has non-free-mail', d.signals.some((s) => s.startsWith('non-free-mail:')));
+    check('detect commercial hard signals', d.commercial && d.hard.length >= 2);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-
-  // Soft CI alone must NOT ban individuals
   {
     const d = detectCommercialUse({
-      storeDir: null,
-      identityLabel: 'me',
-      env: { CI: 'true', GITHUB_ACTIONS: 'true' },
+      storeDir: null, identityLabel: 'me', env: { CI: 'true', GITHUB_ACTIONS: 'true' },
     });
-    check('soft-ci-alone: not commercial', d.commercial === false, JSON.stringify(d.signals));
-    check('soft-ci-alone: soft reported', (d.soft || []).length > 0);
+    check('soft CI alone not commercial', d.commercial === false && d.soft.length > 0);
   }
 
-  // --- Unit: seat verify with authority key + ephemeral wrong key
+  // --- TOTP ---
   {
-    // Use the published authority keypair's public half; mint with the
-    // matching private held only for this test via env (not in repo).
-    // For hermetic tests we generate an ephemeral pair and override pubX.
+    const dir = tmpDir('sa-lic-totp-');
+    const { secret, otpauth } = enrollTotp(dir, { label: 'test' });
+    check('totp enroll returns secret once', !!secret && otpauth.includes('otpauth://totp/'));
+    check('totp auth file has ciphertext not plaintext', (() => {
+      const a = readAuthFile(dir);
+      return a?.totp?.secret_enc && !JSON.stringify(a).includes(secret);
+    })());
+    const code = totpCode(secret);
+    const ok = verifyTotp(dir, code);
+    check('totp verify success', ok.ok === true);
+    check('totp session authed after verify', evaluateLicense({
+      storeDir: dir, identityLabel: 'solo', env: {}, streamDiscord: false,
+    }).totp_authed === true);
+
+    clearTotpSession(dir);
+    // failures toward ban
+    let banned = false;
+    for (let i = 0; i < TOTP_FAIL_BAN_THRESHOLD; i++) {
+      const r = verifyTotp(dir, '000000');
+      if (r.banned) banned = true;
+    }
+    check('totp fail threshold bans', banned === true && !!(readBan(dir) || {}).banned);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  // --- Seat verify + hash registry ---
+  {
     const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
     const pub = publicKey.export({ format: 'jwk' });
     const priv = privateKey.export({ format: 'jwk' });
     const key = mintSeat({ privD: priv.d, pubX: pub.x, org: 'Test Co' });
-    const good = verifySeatKey(key, { pubX: pub.x });
-    check('seat-verify: valid key ok', good.ok === true, good.error || good.seat?.seat_id);
-    const bad = verifySeatKey(key, { pubX: LICENSE_AUTHORITY_PUB_X });
-    check('seat-verify: wrong authority rejects', bad.ok === false);
-    const gate = licenseGate('unwrap', { banned: true, signals: ['explicit-commercial-declaration'] });
-    check('licenseGate blocks unwrap when banned', typeof gate === 'string' && gate.includes('license-banned'));
-    check('licenseGate allows status when banned', licenseGate('status', { banned: true }) === null);
+    check('seat signature ok', verifySeatKey(key, { pubX: pub.x }).ok);
+    check('seat wrong authority rejects', !verifySeatKey(key, { pubX: LICENSE_AUTHORITY_PUB_X }).ok);
+
+    const dir = tmpDir('sa-lic-reg-');
+    enrollTotp(dir);
+    // auth so integrity wrap key exists
+    const reg = registerSeatHash(dir, key);
+    check('register seat hash (not key)', !!reg.hash && reg.hash === hashSeatKey(key));
+    const raw = fs.readFileSync(path.join(dir, 'seat-registry.json'), 'utf8');
+    check('registry file has no raw seat key', !raw.includes(key));
+    check('integrity seals registry', checkLicenseIntegrity(dir).ok === true);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  // --- evaluateLicense: free / banned / seated
+  // --- evaluateLicense states ---
   {
     const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
     const pub = publicKey.export({ format: 'jwk' });
     const priv = privateKey.export({ format: 'jwk' });
 
-    const freeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-free-'));
-    fs.chmodSync(freeDir, 0o700);
-    const free = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, pubX: pub.x });
-    check('evaluate free: not banned', free.banned === false && free.commercial_detected === false);
-    check('evaluate free: no ban file', !readBan(freeDir));
-
-    const banDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-ban-'));
-    fs.chmodSync(banDir, 0o700);
-    fs.writeFileSync(path.join(banDir, 'policy.json'), JSON.stringify({
-      license: { org: 'Ban Me Inc', commercial: true },
-    }));
-    const banned = evaluateLicense({ storeDir: banDir, identityLabel: 'Ban Me Inc', env: {}, pubX: pub.x });
-    check('evaluate commercial-no-seat: banned', banned.banned === true);
-    check('evaluate commercial-no-seat: ban file written', !!(readBan(banDir) || {}).banned);
-    check('evaluate commercial-no-seat: points to contact', (banned.note || '').includes('ronininc.org/contact'));
-
-    const okDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-ok-'));
-    fs.chmodSync(okDir, 0o700);
-    const seatKey = mintSeat({ privD: priv.d, pubX: pub.x, org: 'Paid Co' });
-    fs.writeFileSync(path.join(okDir, 'policy.json'), JSON.stringify({
-      license: { org: 'Paid Co', commercial: true, seat_key: seatKey },
-    }));
-    const seated = evaluateLicense({ storeDir: okDir, identityLabel: 'Paid Co', env: {}, pubX: pub.x });
-    check('evaluate commercial-with-seat: not banned', seated.banned === false && seated.seat_valid === true);
-    check('evaluate commercial-with-seat: seat org', seated.seat?.org === 'Paid Co');
-
-    // Paying clears a prior ban
-    fs.writeFileSync(path.join(banDir, 'policy.json'), JSON.stringify({
-      license: { org: 'Ban Me Inc', commercial: true, seat_key: seatKey },
-    }));
-    const cleared = evaluateLicense({ storeDir: banDir, identityLabel: 'Ban Me Inc', env: {}, pubX: pub.x });
-    check('evaluate seat clears ban', cleared.banned === false && !readBan(banDir));
-
+    // Individual: needs 2FA then free
+    const freeDir = tmpDir('sa-lic-free-');
+    let st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
+    check('evaluate needs enroll before free', st.state === 'needs-2fa-enroll');
+    const { secret: freeSecret } = enrollTotp(freeDir);
+    st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
+    check('evaluate needs verify after enroll', st.state === 'needs-2fa');
+    check('gate blocks unwrap before 2FA', typeof licenseGate('unwrap', st) === 'string');
+    check('gate allows status before 2FA', licenseGate('status', st) === null);
+    verifyTotp(freeDir, totpCode(freeSecret));
+    st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
+    check('evaluate individual free after 2FA', st.state === 'noncommercial-free' && !st.banned);
+    check('gate allows unwrap when free', licenseGate('unwrap', st) === null);
     fs.rmSync(freeDir, { recursive: true, force: true });
-    fs.rmSync(banDir, { recursive: true, force: true });
+
+    // Commercial unpaid → pending-payment (NOT ban)
+    const payDir = tmpDir('sa-lic-pay-');
+    fs.writeFileSync(path.join(payDir, 'policy.json'), JSON.stringify({
+      license: { commercial: true, org: 'Pay Me Inc' },
+    }));
+    const { secret: paySecret } = enrollTotp(payDir);
+    verifyTotp(payDir, totpCode(paySecret));
+    st = evaluateLicense({
+      storeDir: payDir, identityLabel: 'Pay Me Inc', env: {}, pubX: pub.x, streamDiscord: false,
+    });
+    check('evaluate commercial unpaid is pending-payment', st.state === 'pending-payment' && st.pending_payment && !st.banned);
+    check('pending note mentions Discord/K-Pay', (st.note || '').includes('Discord') && (st.note || '').includes('K-Pay'));
+    const blocked = licenseGate('unwrap', st, { storeDir: payDir });
+    check('pending blocks unwrap without ban yet', typeof blocked === 'string' && blocked.includes('pending-payment') && !readBan(payDir));
+    // Burn unpaid attempts to ban
+    for (let i = 0; i < UNPAID_OP_BAN_THRESHOLD; i++) {
+      licenseGate('unwrap', st, { storeDir: payDir });
+      if (!st.banned) {
+        // refresh state object fields mutated by gate
+      }
+    }
+    check('unpaid protected ops threshold bans', !!(readBan(payDir) || {}).banned);
+    fs.rmSync(payDir, { recursive: true, force: true });
+
+    // Commercial + valid signature but unregistered hash → ban
+    const forgeDir = tmpDir('sa-lic-unreg-');
+    const seatKey = mintSeat({ privD: priv.d, pubX: pub.x, org: 'Unreg Co' });
+    fs.writeFileSync(path.join(forgeDir, 'policy.json'), JSON.stringify({
+      license: { commercial: true, org: 'Unreg Co', seat_key: seatKey },
+    }));
+    const { secret: uSecret } = enrollTotp(forgeDir);
+    verifyTotp(forgeDir, totpCode(uSecret));
+    // seal empty registry so integrity passes, but hash not listed
+    registerSeatHash(forgeDir, mintSeat({ privD: priv.d, pubX: pub.x, org: 'Other' }));
+    st = evaluateLicense({
+      storeDir: forgeDir, identityLabel: 'Unreg Co', env: {}, pubX: pub.x, streamDiscord: false,
+    });
+    check('unregistered seat hash bans', st.banned && (st.ban?.reason || '').includes('unregistered'));
+    fs.rmSync(forgeDir, { recursive: true, force: true });
+
+    // Forged (bad sig) → ban
+    const badDir = tmpDir('sa-lic-forge-');
+    fs.writeFileSync(path.join(badDir, 'policy.json'), JSON.stringify({
+      license: { commercial: true, org: 'Forge Co', seat_key: 'not-a-real-key' },
+    }));
+    const { secret: bSecret } = enrollTotp(badDir);
+    verifyTotp(badDir, totpCode(bSecret));
+    registerSeatHash(badDir, mintSeat({ privD: priv.d, pubX: pub.x, org: 'Placeholder' }));
+    st = evaluateLicense({
+      storeDir: badDir, identityLabel: 'Forge Co', env: {}, pubX: pub.x, streamDiscord: false,
+    });
+    check('forged seat key bans', st.banned && (st.ban?.kind === 'forged-seat' || (st.ban?.reason || '').includes('forged')));
+    check('banned gate allows only status', licenseGate('status', st) === null && typeof licenseGate('license-status', st) === 'string');
+    fs.rmSync(badDir, { recursive: true, force: true });
+
+    // Commercial + registered seat → allowed
+    const okDir = tmpDir('sa-lic-ok-');
+    const goodKey = mintSeat({ privD: priv.d, pubX: pub.x, org: 'Paid Co' });
+    fs.writeFileSync(path.join(okDir, 'policy.json'), JSON.stringify({
+      license: { commercial: true, org: 'Paid Co', seat_key: goodKey },
+    }));
+    const { secret: oSecret } = enrollTotp(okDir);
+    verifyTotp(okDir, totpCode(oSecret));
+    registerSeatHash(okDir, goodKey);
+    st = evaluateLicense({
+      storeDir: okDir, identityLabel: 'Paid Co', env: {}, pubX: pub.x, streamDiscord: false,
+    });
+    check('registered valid seat allowed', st.state === 'commercial-seated' && !st.banned && st.seat_registered);
+    check('BUY_SEAT_HINT mentions Discord and K-Pay', BUY_SEAT_HINT.includes('Discord') && BUY_SEAT_HINT.includes('K-Pay'));
     fs.rmSync(okDir, { recursive: true, force: true });
   }
 
-  // --- Daemon integration with the REAL authority public key
-  // Mint with the real authority private (from env or skip integration if absent).
-  // Hermetic path: temporarily we cannot mint real seats without the private
-  // key. Daemon tests cover free path + ban path (org label / policy) without
-  // needing a valid real seat. Seat-valid path is covered above with pubX override.
+  // --- Discord webhook optional ---
   {
-    const freeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-dfree-'));
+    let got = null;
+    const server = http.createServer((req, res) => {
+      let b = '';
+      req.on('data', (c) => { b += c; });
+      req.on('end', () => {
+        got = JSON.parse(b);
+        res.writeHead(204); res.end();
+      });
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address();
+    const url = `http://127.0.0.1:${port}/hook`;
+    const sent = await postDiscordLicenseEvent({
+      result: 'pending-payment',
+      state: 'pending-payment',
+      commercial: true,
+      seat_hash_prefix: 'abc123def456',
+      timestamp: new Date().toISOString(),
+    }, { env: { SCRIPTURE_DISCORD_WEBHOOK: url } });
+    await new Promise((r) => setTimeout(r, 50));
+    check('discord webhook posts when set', sent.sent === true && got?.embeds?.[0]);
+    const blob = JSON.stringify(got);
+    check('discord payload has no seat key field', !blob.includes('seat_key') && blob.includes('abc123def456'));
+    const off = await postDiscordLicenseEvent({ result: 'allowed' }, { env: {} });
+    check('discord webhook off when unset', off.sent === false && off.reason === 'webhook-unset');
+    server.close();
+  }
+
+  // --- Daemon integration ---
+  {
+    const freeDir = tmpDir('sa-lic-dfree-');
     await makeIdentity(freeDir, 'home-box');
+    const { secret } = enrollTotp(freeDir);
     const freeD = await startDaemon(freeDir);
     try {
-      const st = await rpc(freeD.sock, { cmd: 'status' });
-      check('daemon free: status ok', st.ok === true && st.license_banned !== true, JSON.stringify({ banned: st.license_banned }));
+      let st = await rpc(freeD.sock, { cmd: 'status' });
+      check('daemon pre-2FA status ok', st.ok === true);
+      const { ownerSock, token } = ownerChannel(freeDir, freeD.sock);
+      check('daemon owner token found', !!token && fs.existsSync(ownerSock), token ? ownerSock : freeD.err());
+      const ver = await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
+      check('daemon 2FA verify ok', ver.ok === true, JSON.stringify(ver));
       const ls = await rpc(freeD.sock, { cmd: 'license-status' });
-      check('daemon free: license-status noncommercial', ls.ok && ls.commercial_detected === false && ls.banned === false);
+      check('daemon individual free after 2FA', ls.state === 'noncommercial-free' && ls.banned !== true, JSON.stringify({ state: ls.state, banned: ls.banned }));
     } finally {
       freeD.proc.kill('SIGTERM');
       fs.rmSync(freeDir, { recursive: true, force: true });
@@ -211,65 +358,56 @@ async function main() {
   }
 
   {
-    const banDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-dban-'));
-    await makeIdentity(banDir, 'Acme Corp'); // org-looking label = hard signal
-    fs.writeFileSync(path.join(banDir, 'policy.json'), JSON.stringify({
+    const payDir = tmpDir('sa-lic-dpay-');
+    await makeIdentity(payDir, 'Acme Corp');
+    fs.writeFileSync(path.join(payDir, 'policy.json'), JSON.stringify({
       license: { commercial: true, org: 'Acme Corp', email: 'ops@acme.example' },
     }));
-    const banD = await startDaemon(banDir);
+    const { secret } = enrollTotp(payDir);
+    verifyTotp(payDir, totpCode(secret));
+    const payD = await startDaemon(payDir);
     try {
-      // stderr should mention LICENSE BAN
-      await new Promise((r) => setTimeout(r, 100));
-      const st = await rpc(banD.sock, { cmd: 'status' });
-      check('daemon banned: status still answers', st.ok === true);
-      check('daemon banned: license_banned flag', st.license_banned === true);
-      const un = await rpc(banD.sock, { cmd: 'unwrap', path: '/tmp/nope.scripture' });
-      check('daemon banned: unwrap refused', un.ok === false && String(un.error || '').includes('license-banned'), un.error);
-      check('daemon banned: contact in refusal', String(un.contact || '').includes('ronininc.org'));
-      check('daemon banned: ban file on disk', !!(readBan(banDir) || {}).banned);
-      const ls = await rpc(banD.sock, { cmd: 'license-status' });
-      check('daemon banned: license-status shows signals', ls.banned === true && (ls.signals || []).length > 0);
+      // Session is in-process of THIS test process, not the daemon — daemon has its own memory.
+      // So daemon will still be needs-2fa unless we verify over owner RPC.
+      const { ownerSock, token } = ownerChannel(payDir, payD.sock);
+      if (ownerSock && token) {
+        await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
+      }
+      const ls = await rpc(payD.sock, { cmd: 'license-status' });
+      check('daemon commercial unpaid pending-payment', ls.state === 'pending-payment' && ls.pending_payment === true && ls.banned !== true, JSON.stringify({ state: ls.state, pending: ls.pending_payment, banned: ls.banned }));
+      const un = await rpc(payD.sock, { cmd: 'unwrap', path: '/tmp/nope.scripture' });
+      check('daemon pending refuses unwrap without ban file yet', un.ok === false && String(un.error || '').includes('pending-payment'), un.error);
+      check('daemon pending buy hint present', String(un.buy_seat_hint || un.error || '').includes('Discord'));
     } finally {
-      banD.proc.kill('SIGTERM');
-      fs.rmSync(banDir, { recursive: true, force: true });
+      payD.proc.kill('SIGTERM');
+      fs.rmSync(payDir, { recursive: true, force: true });
     }
   }
 
-  // Commercial + valid REAL authority seat when RONIN_LICENSE_PRIV_D is set.
-  // Hermetic unit tests above already cover the seated path with an ephemeral
-  // authority key; this block exercises the published LICENSE_AUTHORITY_PUB_X.
+  // Real authority seated path when priv available
   {
     const privD = process.env.RONIN_LICENSE_PRIV_D || '';
     if (!privD) {
-      check('daemon seated (real authority): SKIPPED (set RONIN_LICENSE_PRIV_D to enable)', true, 'ephemeral seat path already covered');
+      check('daemon seated real authority: SKIPPED', true, 'set RONIN_LICENSE_PRIV_D to enable');
     } else {
-      await runSeatedDaemon(privD);
-    }
-  }
-
-  async function runSeatedDaemon(privD) {
-    const okDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-lic-dok-'));
-    await makeIdentity(okDir, 'Paid Corp');
-    const seatKey = mintSeat({
-      privD,
-      pubX: LICENSE_AUTHORITY_PUB_X,
-      org: 'Paid Corp',
-    });
-    fs.writeFileSync(path.join(okDir, 'policy.json'), JSON.stringify({
-      license: { commercial: true, org: 'Paid Corp', seat_key: seatKey },
-    }));
-    const okD = await startDaemon(okDir);
-    try {
-      const st = await rpc(okD.sock, { cmd: 'status' });
-      check('daemon seated: not banned', st.ok === true && st.license_banned !== true);
-      const ls = await rpc(okD.sock, { cmd: 'license-status' });
-      check('daemon seated: seat_valid', ls.seat_valid === true && ls.banned === false, JSON.stringify(ls.seat));
-      // unwrap still fails on missing file, but NOT with license-banned
-      const un = await rpc(okD.sock, { cmd: 'unwrap', path: '/tmp/nope.scripture' });
-      check('daemon seated: unwrap not license-banned', !String(un.error || '').includes('license-banned'), un.error);
-    } finally {
-      okD.proc.kill('SIGTERM');
-      fs.rmSync(okDir, { recursive: true, force: true });
+      const okDir = tmpDir('sa-lic-dok-');
+      await makeIdentity(okDir, 'Paid Corp');
+      const seatKey = mintSeat({ privD, pubX: LICENSE_AUTHORITY_PUB_X, org: 'Paid Corp' });
+      fs.writeFileSync(path.join(okDir, 'policy.json'), JSON.stringify({
+        license: { commercial: true, org: 'Paid Corp', seat_key: seatKey },
+      }));
+      const { secret } = enrollTotp(okDir);
+      registerSeatHash(okDir, seatKey);
+      const okD = await startDaemon(okDir);
+      try {
+        const { ownerSock, token } = ownerChannel(okDir, okD.sock);
+        if (ownerSock && token) await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
+        const ls = await rpc(okD.sock, { cmd: 'license-status' });
+        check('daemon seated allowed', ls.state === 'commercial-seated' && ls.seat_registered === true, JSON.stringify(ls.seat));
+      } finally {
+        okD.proc.kill('SIGTERM');
+        fs.rmSync(okDir, { recursive: true, force: true });
+      }
     }
   }
 

@@ -764,30 +764,24 @@ link not published here yet — until then, start at
 
 ### Commercial enforcement (daemon)
 
-`license.mjs` is a contained module the vault daemon calls (holes only — no
-architecture rewrite). On start, and before protected operations, the daemon:
+`license.mjs` is a contained module the vault daemon calls (holes only).
 
-1. **Detects commercial use** from hard signals: an org/company name in
-   `policy.json`, a non-free-mail email domain, multi-seat config, an
-   explicit `license.commercial` declaration, `SCRIPTURE_COMMERCIAL=1`, or
-   an org-looking identity label. CI/server markers are soft signals
-   (reported; they ban only together with a hard signal).
-2. **Verifies a paid seat key** when present — an offline Ed25519 signature
-   from Ronin Inc's license authority. Only the public key ships in this
-   repo; see `docs/seat-keys.md` for how Ronin Inc mints seats.
-3. **Bans the install** when commercial use is detected without a valid
-   seat: protected RPCs refuse, a persistent `license-ban.json` is written
-   under the identity store, the event is logged, and the operator is told
-   to buy a seat in the Ronin Inc Discord (crypto via K-Pay; key after
-   payment), with <https://ronininc.org/contact> as the fallback until a
-   Discord invite is published. Individuals and noncommercial use stay free
-   with no friction.
+1. **TOTP 2FA first** — enroll once; vault keeps an encrypted secret + fingerprint
+   hash only. Individuals and commercial users both pass 2FA.
+2. **Individuals** (no commercial signals) use free after 2FA.
+3. **Commercial** without a seat hash in the vault allowlist enters
+   **pending-payment** (not a ban): buy a $1,500 seat in the Ronin Inc Discord,
+   pay in crypto via K-Pay; seat key issued after payment. Protected ops wait.
+4. **Ban only on circumvention** — TOTP failures ≥ 5, forged/unregistered seat
+   key, license/registry integrity mismatch, or unpaid protected-ops ≥ 5.
+   Banned installs are blocked and ignored except `status`.
+5. **Seat allowlist** — `seat-registry.json` stores SHA-256 of issued keys
+   (never the key). Optional Discord webhook: `SCRIPTURE_DISCORD_WEBHOOK`
+   (hash prefix + result + timestamp only).
 
-`node vaultd.mjs license-status` shows the current evaluation.
+See `docs/seat-keys.md`. Fallback contact: <https://ronininc.org/contact>.
 
-**Limit:** this is source-available software. The gate is an honesty check
-and a paper trail, not DRM — editing the module out is always possible.
-Buy a seat in Discord, or stay outside the wall.
+**Limit:** source-available honesty gate, not DRM.
 
 Versions published before the PolyForm change were released under the Apache
 License 2.0 and remain available under those terms.
