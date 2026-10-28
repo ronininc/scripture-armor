@@ -752,10 +752,15 @@ to the cell suite).
 
 ## License
 
-**Apache License 2.0 — see `LICENSE`.** Scripture Armor is free and
-open source, for everyone: use it, copy it, modify it, and distribute
-it under the terms of the Apache License, Version 2.0. The armor is
-given away; what you wrap in it stays yours.
+**PolyForm Noncommercial License 1.0.0 — see `LICENSE`.** Scripture Armor is
+source available. You may read, use, copy and modify it for personal,
+research, educational and other noncommercial purposes, free of charge.
+
+**Companies and any commercial use require a paid commercial license from
+Ronin Inc.** Contact us at <https://ronininc.org/contact>.
+
+Versions published before this change were released under the Apache
+License 2.0 and remain available under those terms.
 
 ## Origin
 
