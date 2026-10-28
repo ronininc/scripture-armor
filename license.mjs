@@ -3,7 +3,8 @@
 // Scripture Armor (PolyForm Noncommercial). Contained module; the vault
 // daemon imports it and calls evaluateLicense / licenseGate. Individuals
 // and noncommercial use stay free with no friction. Companies pay
-// $1,500/seat (Ronin Inc / Hoid Dismas). Contact: https://ronininc.org/contact
+// $1,500/seat via Ronin Inc Discord (crypto / K-Pay; key after payment).
+// Fallback contact: https://ronininc.org/contact
 //
 // Zero-dependency Node builtins only. Holes only — does not restructure
 // the daemon; vaultd.mjs calls this at serve-start and before protected ops.
@@ -21,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 export const LICENSE_MODULE_VERSION = 'license/1';
 export const SEAT_PRICE_USD = 1500;
 export const CONTACT_URL = 'https://ronininc.org/contact';
+// Discord invite not published here yet — CONTACT_URL is the fallback.
+export const BUY_SEAT_HINT = `Buy a $${SEAT_PRICE_USD} seat in the Ronin Inc Discord (paid in crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
 
 // Ronin Inc license-authority Ed25519 public key (JWK x, base64url).
 // Matching private key is held offline by Ronin Inc — never ships here.
@@ -288,7 +291,7 @@ export function evaluateLicense({
     : { banned: true, reason, signals: detection.signals };
   status.banned = true;
   status.ban = ban;
-  status.note = `BANNED — commercial use requires a $${SEAT_PRICE_USD}/seat license from Ronin Inc. ${CONTACT_URL}`;
+  status.note = `BANNED — commercial use requires a $${SEAT_PRICE_USD}/seat license. Buy in the Ronin Inc Discord (crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
   return status;
 }
 
@@ -305,7 +308,7 @@ export function isLicenseBanned(storeDir) {
 export function licenseGate(cmd, licenseStatus) {
   if (!licenseStatus || !licenseStatus.banned) return null;
   if (LICENSE_ALLOWED_WHEN_BANNED.has(cmd)) return null;
-  return `license-banned: commercial use detected without a valid $${SEAT_PRICE_USD}/seat key (${(licenseStatus.signals || []).join(', ') || 'commercial'}). Buy a seat from Ronin Inc — ${CONTACT_URL}`;
+  return `license-banned: commercial use detected without a valid $${SEAT_PRICE_USD}/seat key (${(licenseStatus.signals || []).join(', ') || 'commercial'}). Buy a seat in the Ronin Inc Discord (crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
 }
 
 // ---------------------------------------------------------------------------

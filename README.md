@@ -756,8 +756,11 @@ to the cell suite).
 source available. You may read, use, copy and modify it for personal,
 research, educational and other noncommercial purposes, free of charge.
 
-**Companies and any commercial use require a paid commercial license from
-Ronin Inc — USD $1,500 per seat.** Contact us at <https://ronininc.org/contact>.
+**Companies and any commercial use require a paid seat from Ronin Inc —
+USD $1,500 per seat.** Buy a seat in the **Ronin Inc Discord**, paid in
+crypto via **K-Pay**; the seat key is issued after payment. (Discord invite
+link not published here yet — until then, start at
+<https://ronininc.org/contact>.)
 
 ### Commercial enforcement (daemon)
 
@@ -774,15 +777,17 @@ architecture rewrite). On start, and before protected operations, the daemon:
    repo; see `docs/seat-keys.md` for how Ronin Inc mints seats.
 3. **Bans the install** when commercial use is detected without a valid
    seat: protected RPCs refuse, a persistent `license-ban.json` is written
-   under the identity store, the event is logged, and the operator is
-   pointed at <https://ronininc.org/contact>. Individuals and noncommercial
-   use stay free with no friction.
+   under the identity store, the event is logged, and the operator is told
+   to buy a seat in the Ronin Inc Discord (crypto via K-Pay; key after
+   payment), with <https://ronininc.org/contact> as the fallback until a
+   Discord invite is published. Individuals and noncommercial use stay free
+   with no friction.
 
 `node vaultd.mjs license-status` shows the current evaluation.
 
 **Limit:** this is source-available software. The gate is an honesty check
 and a paper trail, not DRM — editing the module out is always possible.
-Buy a seat, or stay outside the wall.
+Buy a seat in Discord, or stay outside the wall.
 
 Versions published before the PolyForm change were released under the Apache
 License 2.0 and remain available under those terms.

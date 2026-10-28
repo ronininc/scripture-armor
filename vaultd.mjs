@@ -68,7 +68,7 @@ import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
 import {
-  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL,
+  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT,
 } from './license.mjs';
 
 function parseFlags(args) {
@@ -412,7 +412,7 @@ function serve(flags) {
     });
     console.error(`LICENSE BAN: commercial use without a valid seat key.`);
     console.error(`  signals: ${(licenseStatus.signals || []).join(', ') || '(none)'}`);
-    console.error(`  Buy a seat ($${SEAT_PRICE_USD}) from Ronin Inc — ${CONTACT_URL}`);
+    console.error(`  ${BUY_SEAT_HINT}`);
   } else if (licenseStatus.commercial_detected) {
     log({
       event: 'license',

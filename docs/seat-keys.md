@@ -3,7 +3,17 @@
 Scripture Armor is source-available under **PolyForm Noncommercial 1.0.0**.
 Individuals and other noncommercial use are free. **Companies and any
 commercial use need a paid seat: USD $1,500 per seat**, issued by Ronin Inc
-(Hoid Dismas). Contact: <https://ronininc.org/contact>.
+(Hoid Dismas).
+
+## How to buy a seat
+
+1. Buy a seat in the **Ronin Inc Discord**.
+2. Pay in **crypto via K-Pay** to the owner's wallet (the Discord flow
+   shows the payment path; no wallet address is published in this repo).
+3. After payment clears, Ronin Inc **issues the seat key**.
+
+Discord invite link is not published in this repository yet. Until it is,
+start at <https://ronininc.org/contact> and ask for the Ronin Inc Discord.
 
 ## What a seat key is
 
@@ -27,9 +37,10 @@ Seat record fields:
 
 Wire format: base64url(`{"seat":{…},"sig":"<base64url Ed25519 sig over UTF-8 JSON.stringify(seat)>"}`).
 
-## How Ronin Inc mints a seat
+## How Ronin Inc mints a seat (after payment)
 
-On a private machine that holds the authority private key (JWK `d`):
+After K-Pay payment clears in Discord, an operator with the authority
+private key mints the seat key on a private machine (JWK `d`):
 
 ```bash
 export RONIN_LICENSE_PRIV_D='<authority-private-d-base64url>'
@@ -58,7 +69,7 @@ JS
 "Acme Corp" 1
 ```
 
-Deliver the printed string to the customer. They install it as one of:
+Deliver the printed string to the buyer (Discord). They install it as one of:
 
 - `policy.json` → `"license": { "seat_key": "<string>" }`
 - file `seat.key` inside the identity store
@@ -73,7 +84,8 @@ Deliver the printed string to the customer. They install it as one of:
    in the identity store, logs `license-ban`, and refuses protected RPCs
    (`unwrap`, `activate`, `register`, docks, mesh, …).
 3. `status` / `terms` / `license-status` / `pending` still answer so the
-   operator can see why and where to buy a seat.
+   operator can see why and that seats are sold in the Ronin Inc Discord
+   (crypto via K-Pay; key after payment; fallback https://ronininc.org/contact).
 4. A later-valid seat clears the ban automatically.
 
 ### Hard signals (any one → commercial)
