@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Scripture Armor DNS Shield — iOS/iPadOS/macOS encrypted-DNS fallback profile.
+
+  PURPOSE: when the OpenHead (Headscale) tunnel is OFF, the phone still
+  sends every DNS lookup encrypted (DNS-over-HTTPS) to a filtering
+  resolver instead of whatever the Wi-Fi or carrier hands out. When the
+  tunnel is ON, Tailscale's DNS (pointed at the Mac's DNS Shield by
+  Headscale) is used instead.
+
+  DEFAULT: Quad9 (dns.quad9.net) — public, blocks known malware/phishing
+  domains, no logging of client IPs. This is NOT the Mac's blocklist; it
+  is Quad9's own threat feed.
+
+  TO SWAP IN A SELF-HOSTED ENDPOINT LATER: replace ServerURL with your
+  own DoH URL (e.g. https://dns.example.org/dns-query — it must present a
+  publicly trusted TLS certificate), and replace or delete
+  ServerAddresses (they only bootstrap the connection; if omitted, iOS
+  resolves the ServerURL host first). Change PayloadIdentifier/UUIDs if
+  you want it installed alongside this one instead of replacing it.
+
+  UNSIGNED on purpose: iOS will show "Not Signed" / "Unverified" at
+  install. That is expected. Sign it later with an Apple-trusted cert if
+  you want the green "Verified" badge; the behavior is identical.
+
+  This is DNS filtering, not file encryption.
+-->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>DNSSettings</key>
+      <dict>
+        <key>DNSProtocol</key>
+        <string>HTTPS</string>
+        <key>ServerURL</key>
+        <string>https://dns.quad9.net/dns-query</string>
+        <key>ServerAddresses</key>
+        <array>
+          <string>9.9.9.9</string>
+          <string>149.112.112.112</string>
+          <string>2620:fe::fe</string>
+          <string>2620:fe::9</string>
+        </array>
+      </dict>
+      <key>ProhibitDisablement</key>
+      <false/>
+      <key>PayloadDisplayName</key>
+      <string>Scripture Armor DNS Shield (Quad9 DoH)</string>
+      <key>PayloadIdentifier</key>
+      <string>org.ronininc.scripture-armor.dns-shield.doh</string>
+      <key>PayloadType</key>
+      <string>com.apple.dnsSettings.managed</string>
+      <key>PayloadUUID</key>
+      <string>B1013A59-B7A0-4997-82AC-238B975E2223</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>Encrypted, filtering DNS (DNS-over-HTTPS to Quad9) for when the OpenHead tunnel is off. DNS filtering only — not file encryption.</string>
+  <key>PayloadDisplayName</key>
+  <string>Scripture Armor DNS Shield</string>
+  <key>PayloadIdentifier</key>
+  <string>org.ronininc.scripture-armor.dns-shield</string>
+  <key>PayloadOrganization</key>
+  <string>Ronin Inc</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>9D40C22A-1C36-4A50-BE24-0D229DCE44FB</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>
