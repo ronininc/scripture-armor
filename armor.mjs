@@ -938,12 +938,10 @@ export function readOwnerConfirm(socketPath, id) {
 // (this CLI, the batteries): reads the token the daemon left beside
 // the owner socket and presents it with the request.
 export function ownerRpc(socketPath, obj, timeoutMs = 5000) {
-  let token = null;
-  try { token = fs.readFileSync(ownerTokenPathFor(socketPath), 'utf8').trim(); } catch {}
-  if (!token) {
-    return Promise.reject(new Error('owner channel unavailable: no owner token beside the daemon socket (is the daemon running?)'));
-  }
-  return daemonRpc(ownerSocketFor(socketPath), { ...obj, owner_token: token }, timeoutMs);
+  // Approval hardening: no owner token file exists any more. Owner ACTS
+  // need a fresh approver code (SCRIPTURE_APPROVER_CODE or obj.approver_code).
+  const code = obj.approver_code ?? process.env.SCRIPTURE_APPROVER_CODE;
+  return daemonRpc(ownerSocketFor(socketPath), { ...obj, ...(code ? { approver_code: String(code) } : {}) }, timeoutMs);
 }
 
 // Signed local registration (FIX 1): a registration arriving on the

@@ -12,6 +12,7 @@
     "vaultd.mjs",
     "cell.mjs",
     "airlock.mjs",
+    "approverd.mjs",
     "scan.mjs",
     "launch.mjs",
     "terms.mjs",

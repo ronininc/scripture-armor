@@ -426,7 +426,7 @@ async function main() {
       let st = await rpc(freeD.sock, { cmd: 'status' });
       check('daemon pre-2FA status ok', st.ok === true);
       const { ownerSock, token } = ownerChannel(freeDir, freeD.sock);
-      check('daemon owner token found', !!token && fs.existsSync(ownerSock), token ? ownerSock : freeD.err());
+      check('daemon owner socket present and NO owner token file written', !token && fs.existsSync(ownerSock), token ? 'token file still written' : ownerSock);
       const ver = await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
       check('daemon 2FA verify ok', ver.ok === true, JSON.stringify(ver));
       const ls = await rpc(freeD.sock, { cmd: 'license-status' });
@@ -450,7 +450,7 @@ async function main() {
       // Session is in-process of THIS test process, not the daemon — daemon has its own memory.
       // So daemon will still be needs-2fa unless we verify over owner RPC.
       const { ownerSock, token } = ownerChannel(payDir, payD.sock);
-      if (ownerSock && token) {
+      if (ownerSock) {
         await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
       }
       const ls = await rpc(payD.sock, { cmd: 'license-status' });
@@ -481,7 +481,7 @@ async function main() {
       const okD = await startDaemon(okDir);
       try {
         const { ownerSock, token } = ownerChannel(okDir, okD.sock);
-        if (ownerSock && token) await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
+        if (ownerSock) await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
         const ls = await rpc(okD.sock, { cmd: 'license-status' });
         check('daemon seated allowed', ls.state === 'commercial-seated' && ls.seat_registered === true, JSON.stringify(ls.seat));
       } finally {
