@@ -17,6 +17,8 @@ import {
   loadSeatRegistry, noteUnpaidProtectedAttempt, TOTP_FAIL_BAN_THRESHOLD,
   UNPAID_OP_BAN_THRESHOLD, postDiscordLicenseEvent, clearTotpSession,
   BUY_SEAT_HINT, authPath,
+  registerLibraryMember, revokeLibraryMember, libraryMemberRegistered, hashLibraryToken,
+  checkLibraryIntegrity, LIBRARY_CLAIM_BAN_THRESHOLD, JOIN_LIBRARY_HINT, libraryRegistryPath,
 } from '../license.mjs';
 
 // decryptSecret is not exported — use verify path instead. Remove bad import.
@@ -229,10 +231,85 @@ async function main() {
     check('gate blocks unwrap before 2FA', typeof licenseGate('unwrap', st) === 'string');
     check('gate allows status before 2FA', licenseGate('status', st) === null);
     verifyTotp(freeDir, totpCode(freeSecret));
+    // No library membership → pending-library, NOT free, NOT banned
     st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
-    check('evaluate individual free after 2FA', st.state === 'noncommercial-free' && !st.banned);
+    check('individual without library membership is pending-library', st.state === 'pending-library' && st.pending_library && !st.banned);
+    check('pending-library note points to Discord library', (st.note || '').includes('Discord library') && JOIN_LIBRARY_HINT.includes('ronininc.org/contact'));
+    check('pending-library gate blocks unwrap', typeof licenseGate('unwrap', st) === 'string' && licenseGate('unwrap', st).includes('pending-library'));
+    check('pending-library gate allows status', licenseGate('status', st) === null);
+    // Admit to library → free
+    const libTok = 'lib-' + crypto.randomBytes(16).toString('hex');
+    const lreg = registerLibraryMember(freeDir, libTok, { member_id: 'discord:123' });
+    check('library registry stores hash not token', lreg.hash === hashLibraryToken(libTok)
+      && !fs.readFileSync(libraryRegistryPath(freeDir), 'utf8').includes(libTok));
+    check('library registry sealed', checkLibraryIntegrity(freeDir).ok === true && libraryMemberRegistered(freeDir, libTok));
+    fs.writeFileSync(path.join(freeDir, 'library.token'), libTok, { mode: 0o600 });
+    st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
+    check('evaluate individual free after 2FA + library membership', st.state === 'noncommercial-free' && st.library_member && !st.banned);
     check('gate allows unwrap when free', licenseGate('unwrap', st) === null);
+    st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: { SCRIPTURE_LIBRARY_TOKEN: libTok }, streamDiscord: false });
+    check('library token via env accepted', st.state === 'noncommercial-free');
+    // Revoke → back to pending
+    revokeLibraryMember(freeDir, libTok);
+    fs.rmSync(path.join(freeDir, 'library.token'));
+    st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
+    check('revoked member falls back to pending-library', st.state === 'pending-library' && !st.banned);
     fs.rmSync(freeDir, { recursive: true, force: true });
+
+    // Library tamper → ban
+    {
+      const tdir = tmpDir('sa-lic-libtamper-');
+      const { secret: ts } = enrollTotp(tdir);
+      verifyTotp(tdir, totpCode(ts));
+      registerLibraryMember(tdir, 'real-member-token');
+      const doc = JSON.parse(fs.readFileSync(libraryRegistryPath(tdir), 'utf8'));
+      doc.members[hashLibraryToken('self-added-token')] = { added_at: null, member_id: null };
+      fs.writeFileSync(libraryRegistryPath(tdir), JSON.stringify(doc));
+      const t = evaluateLicense({ storeDir: tdir, identityLabel: 'solo', env: { SCRIPTURE_LIBRARY_TOKEN: 'self-added-token' }, streamDiscord: false });
+      check('self-edited library registry bans (integrity)', t.banned && (t.ban?.reason || '').includes('library-registry'));
+      fs.rmSync(tdir, { recursive: true, force: true });
+    }
+
+    // Repeated bogus library tokens → circumvention ban
+    {
+      const bdir = tmpDir('sa-lic-libbogus-');
+      const { secret: bs } = enrollTotp(bdir);
+      verifyTotp(bdir, totpCode(bs));
+      registerLibraryMember(bdir, 'someone-else');
+      let t;
+      for (let i = 1; i < LIBRARY_CLAIM_BAN_THRESHOLD; i++) {
+        t = evaluateLicense({ storeDir: bdir, identityLabel: 'solo', env: { SCRIPTURE_LIBRARY_TOKEN: 'bogus-' + i }, streamDiscord: false });
+      }
+      check('bogus library token below threshold is pending, not ban', t.state === 'pending-library' && !t.banned && !readBan(bdir));
+      t = evaluateLicense({ storeDir: bdir, identityLabel: 'solo', env: { SCRIPTURE_LIBRARY_TOKEN: 'bogus-final' }, streamDiscord: false });
+      check('repeated bogus library tokens ban', t.banned && t.ban?.kind === 'library-claim');
+      fs.rmSync(bdir, { recursive: true, force: true });
+    }
+
+    // Repeated protected ops without membership → circumvention ban
+    {
+      const pdir = tmpDir('sa-lic-libops-');
+      const { secret: ps } = enrollTotp(pdir);
+      verifyTotp(pdir, totpCode(ps));
+      const t = evaluateLicense({ storeDir: pdir, identityLabel: 'solo', env: {}, streamDiscord: false });
+      const first = licenseGate('unwrap', t, { storeDir: pdir });
+      check('first free-claim op blocked without ban', typeof first === 'string' && first.includes('attempt 1/') && !readBan(pdir));
+      for (let i = 1; i < LIBRARY_CLAIM_BAN_THRESHOLD; i++) licenseGate('unwrap', t, { storeDir: pdir });
+      check('repeated free-claim ops without membership ban', t.banned && !!(readBan(pdir) || {}).banned && readBan(pdir).kind === 'library-claim');
+      fs.rmSync(pdir, { recursive: true, force: true });
+    }
+
+    // Commercial with a library token still needs a seat
+    {
+      const cdir = tmpDir('sa-lic-libcorp-');
+      fs.writeFileSync(path.join(cdir, 'policy.json'), JSON.stringify({ license: { commercial: true, org: 'Lib Corp', library_token: 'corp-lib' } }));
+      const { secret: cs } = enrollTotp(cdir);
+      verifyTotp(cdir, totpCode(cs));
+      registerLibraryMember(cdir, 'corp-lib');
+      const t = evaluateLicense({ storeDir: cdir, identityLabel: 'Lib Corp', env: {}, pubX: pub.x, streamDiscord: false });
+      check('library membership does not exempt companies ($1,500 seat)', t.state === 'pending-payment' && SEAT_PRICE_USD === 1500);
+      fs.rmSync(cdir, { recursive: true, force: true });
+    }
 
     // Commercial unpaid → pending-payment (NOT ban)
     const payDir = tmpDir('sa-lic-pay-');
@@ -341,6 +418,9 @@ async function main() {
     const freeDir = tmpDir('sa-lic-dfree-');
     await makeIdentity(freeDir, 'home-box');
     const { secret } = enrollTotp(freeDir);
+    const dTok = 'lib-' + crypto.randomBytes(16).toString('hex');
+    registerLibraryMember(freeDir, dTok);
+    fs.writeFileSync(path.join(freeDir, 'library.token'), dTok, { mode: 0o600 });
     const freeD = await startDaemon(freeDir);
     try {
       let st = await rpc(freeD.sock, { cmd: 'status' });
@@ -350,7 +430,7 @@ async function main() {
       const ver = await rpc(ownerSock, { cmd: 'license-verify-2fa', code: totpCode(secret), owner_token: token });
       check('daemon 2FA verify ok', ver.ok === true, JSON.stringify(ver));
       const ls = await rpc(freeD.sock, { cmd: 'license-status' });
-      check('daemon individual free after 2FA', ls.state === 'noncommercial-free' && ls.banned !== true, JSON.stringify({ state: ls.state, banned: ls.banned }));
+      check('daemon library member free after 2FA', ls.state === 'noncommercial-free' && ls.banned !== true, JSON.stringify({ state: ls.state, banned: ls.banned }));
     } finally {
       freeD.proc.kill('SIGTERM');
       fs.rmSync(freeDir, { recursive: true, force: true });
