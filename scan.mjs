@@ -449,6 +449,46 @@ export function selfAllowlistHashes() {
   return selfHashes;
 }
 
+// Fixture allowlist — PATH + CONTENT HASH, both required. The planted-
+// malware fixtures (test/fixtures-lang/**) and the suite that embeds
+// payload strings are exempt ONLY when the caller names them by their
+// exact repo-relative path (as the PR scanner does) AND the bytes match
+// the copy shipped beside this scanner. A fixture copied elsewhere, a
+// renamed one, or an edited one is scanned normally; tests that scan the
+// fixtures by absolute path still get their criticals.
+const FIXTURE_ROOT = 'test/fixtures-lang';
+const FIXTURE_EXTRA = ['test/run-tests-scan-languages.mjs'];
+let fixtureHashes = null;
+export function fixtureAllowlist() {
+  if (fixtureHashes) return fixtureHashes;
+  fixtureHashes = new Map();
+  const add = (rel) => {
+    try { fixtureHashes.set(rel, crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, rel))).digest('hex')); } catch {}
+  };
+  const walk = (rel) => {
+    let ents = [];
+    try { ents = fs.readdirSync(path.join(HERE, rel), { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const r = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(r); else if (e.isFile()) add(r);
+    }
+  };
+  walk(FIXTURE_ROOT);
+  FIXTURE_EXTRA.forEach(add);
+  return fixtureHashes;
+}
+function isAllowlistedFixture(name, sha) {
+  if (!name || typeof name !== 'string' || name.startsWith('/') || name.includes('..') || name.includes('\\')) return false;
+  const want = fixtureAllowlist().get(name);
+  return !!want && want === sha;
+}
+function fixtureRecord(name, targetSha, started, t0) {
+  return finishRecord([{
+    rule: 'fixture-allowlisted', severity: 'info', basis: 'path+exact-hash', location: name,
+    detail: 'repo-relative path and content hash match a planted-malware test fixture shipped with this scanner; not scanned',
+  }], name, targetSha, started, t0);
+}
+
 // Size policy: files up to INLINE_MAX_BYTES are scanned in memory (all
 // lanes: markup extraction, manifests, multiline rules). Larger files
 // are STREAMED line by line with bounded memory — the line packs and
@@ -482,6 +522,7 @@ export function scanSourceText(text, name, targetSha) {
   const t0 = Date.now();
   const sha = targetSha || crypto.createHash('sha256').update(text, 'utf8').digest('hex');
   if (selfAllowlistHashes().has(sha)) return selfRecord(name, targetSha, started, t0);
+  if (isAllowlistedFixture(name, sha)) return fixtureRecord(name, targetSha, started, t0);
   const langs = detectLangs(name, text.slice(0, 65536));
   const sc = createLineScanner(name, langs);
   sc.addFinding({ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)',
@@ -512,6 +553,7 @@ export async function scanSourceStream(absPath, name, targetSha) {
   const started = new Date().toISOString();
   const t0 = Date.now();
   if (selfAllowlistHashes().has(targetSha)) return selfRecord(name, targetSha, started, t0);
+  if (isAllowlistedFixture(name, targetSha)) return fixtureRecord(name, targetSha, started, t0);
   const fd = fs.openSync(absPath, 'r');
   const hb = Buffer.alloc(65536);
   const hn = fs.readSync(fd, hb, 0, hb.length, 0);

@@ -57,6 +57,20 @@ console.log('\n[L2] language scoping (finding 1): JS RegExp.exec is not Python e
   check('keyword-less Python in .txt composes critical', r4.verdict === 'critical', rules(r4).join(','));
 }
 
+console.log('\n[L2b] fixture allowlist: path + exact hash, both required');
+{
+  const rel = 'test/fixtures-lang/bad/py/dropper.py';
+  const body = fs.readFileSync(path.join(FIX, 'bad', 'py', 'dropper.py'), 'utf8');
+  const a = scanSourceText(body, rel, '');
+  check('planted fixture at its exact repo path is allowlisted (PR scan of this repo)', a.verdict === 'pass' && a.findings.some((f) => f.rule === 'fixture-allowlisted'), rules(a).join(','));
+  const b = scanSourceText(body, 'src/dropper.py', '');
+  check('same bytes at another path are still critical', b.verdict === 'critical', rules(b).join(','));
+  const c = scanSourceText(body + '\n# edited\n', rel, '');
+  check('edited bytes at the fixture path are still critical', c.verdict === 'critical', rules(c).join(','));
+  const d = scanSourceText(body, '/' + rel, '');
+  check('absolute-style name is not allowlisted', d.verdict === 'critical', rules(d).join(','));
+}
+
 console.log('\n[L3] HTML lane (finding 2)');
 {
   const { record } = await scanFile(path.join(FIX, 'bad', 'html', 'index.html'), { policy, storeDir });
