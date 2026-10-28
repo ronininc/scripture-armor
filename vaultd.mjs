@@ -64,6 +64,7 @@ import {
   probeCells, createStaging, stagePayload, writeMarker, readMarker,
   listCellMarkers, destroyStaging, runSoftCell, runHardCell,
 } from './cell.mjs';
+import { approverVerify, approverWitness, DEFAULT_APPROVER_SOCKET } from './approverd.mjs';
 import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
@@ -119,10 +120,10 @@ async function clientMain(cmd, flags, pos) {
   // per-daemon owner token from beside the owner socket and presents
   // it there. The requester socket refuses every one of these.
   const orpc = (obj, opts) => {
-    let token = null;
-    try { token = fs.readFileSync(ownerTokenPathFor(socketPath), 'utf8').trim(); } catch {}
-    if (!token) throw new Error(`owner channel unavailable: no owner token beside ${socketPath} — is the daemon running?`);
-    return rpc(ownerSocketFor(socketPath), { ...obj, owner_token: token }, opts);
+    // No token file any more: owner ACTS carry a fresh approver code typed
+    // by the human (--code <6 digits> or SCRIPTURE_APPROVER_CODE).
+    const code = flags.code || process.env.SCRIPTURE_APPROVER_CODE || undefined;
+    return rpc(ownerSocketFor(socketPath), { ...obj, ...(code ? { approver_code: String(code) } : {}) }, opts);
   };
   if (cmd === 'log-verify') {
     // M.26 owner act: verify the live log's hash chain + HMAC seals.
@@ -157,17 +158,10 @@ async function clientMain(cmd, flags, pos) {
     await orpc({ cmd: 'recovery' });
   }
   else if (cmd === 'approve') {
-    const lines = await orpc({ cmd: 'approve', id: flags.id || pos[0] || null, confirm: flags.confirm || null });
-    const stage1 = lines.find((m) => m.approved_stage === 1);
-    if (stage1) {
-      // The code never travels a socket: the owner's own CLI reads it
-      // from the owner channel state and shows it on the owner's
-      // terminal; the owner enters it for stage 2.
-      const rec = readOwnerConfirm(socketPath, stage1.id);
-      if (rec?.code) {
-        console.log(`dual approval: stage 1 recorded. One-time confirmation code (from the owner channel): ${rec.code}`);
-        console.log(`  stage 2: vaultd.mjs approve --id ${stage1.id} --confirm ${rec.code}`);
-      }
+    const lines = await orpc({ cmd: 'approve', id: flags.id || pos[0] || null });
+    if (lines.find((m) => m.approved_stage === 1)) {
+      console.log('dual approval: stage 1 recorded. Wait for the NEXT code in your authenticator, then:');
+      console.log(`  vaultd.mjs approve --id ${flags.id || pos[0] || '<id>'} --code <next code>`);
     }
   }
   else if (cmd === 'clear-anomaly') await orpc({ cmd: 'clear-anomaly', canary: flags.canary || pos[0] || null });
@@ -1094,6 +1088,13 @@ function serve(flags) {
         }
       } catch {}
     }
+    // Canary hardening: an independent, hash-chained copy of every beacon
+    // goes to the approver's witness log (separate OS account), so wiping
+    // this user's beacon.log cannot erase the record.
+    approverWitness(process.env.SCRIPTURE_APPROVER_SOCKET || DEFAULT_APPROVER_SOCKET, {
+      event: 'beacon', reason_class, canary: frame?.canary ?? null, sha256: frame?.sha256 ?? null,
+      presented_path: filePath ?? null, daemon_label: id.label, seal_fp: id.sealFp,
+    }).catch(() => {});
     log({
       event: 'beacon',
       canary: frame?.canary ?? null,
@@ -1879,7 +1880,12 @@ function serve(flags) {
     // Recovery candidates are approved by id on this same channel
     // (Gemini fix 1) — checked before pendings; ids never collide.
     if (req.id && recoveryCandidates.has(req.id)) {
-      executeRecoveryApproval(conn, recoveryCandidates.get(req.id));
+      // NO OWNER EXEMPTION (Oct 2026): recovery used to let the owner
+      // register a package this loop never issued, skipping the
+      // issued-by-this-machine docking check. The owner now docks like
+      // everyone else — re-seal from the source instead.
+      log({ event: 'recovery', result: 'refused: recovery-disabled (no owner exemption)', candidate: req.id });
+      send(conn, { ok: false, error: 'recovery-disabled: the owner passes the same docking checks as everyone; a package this loop never issued cannot be adopted — re-seal it from its source' });
       return;
     }
     let entry = null;
@@ -1921,38 +1927,20 @@ function serve(flags) {
     // decision, not two-person integrity — stated, not dressed up.)
     if ((entry.requiredApprovals || 1) > 1 && entry.approvalStage === 0) {
       entry.approvalStage = 1;
-      entry.confirmCode = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      entry.stage1Counter = req._approverCounter ?? null;
       armApprovalWindow(entry);
-      // FIX 1: the confirmation code is NEVER returned over any
-      // socket — the red team approved stage 1 and stage 2 from one
-      // unauthenticated connection because the code rode the stage-1
-      // response. The code is written to the owner channel's state
-      // (0600, beside the owner socket); the owner reads it there and
-      // enters it out-of-band for stage 2. The approving connection
-      // learns only that a code exists and where the OWNER finds it.
-      try {
-        fs.writeFileSync(ownerConfirmPathFor(socketPath, entry.id), JSON.stringify({
-          id: entry.id, canary: entry.frame.canary, kind: entry.kind || 'unwrap',
-          code: entry.confirmCode, notices: entry.notices,
-          created: new Date().toISOString(),
-        }, null, 2), { mode: 0o600 });
-        try { fs.chmodSync(ownerConfirmPathFor(socketPath, entry.id), 0o600); } catch {}
-      } catch (e) {
-        log({ event: 'approve', result: `confirm-state-write-failed: ${e.message}`, id: entry.id });
-      }
       log({ event: 'approve', result: 'stage-1 (dual approval)', id: entry.id, canary: entry.frame.canary, digest: frameDigest(entry.frame) });
       send(conn, {
         ok: true, approved_stage: 1, id: entry.id, canary: entry.frame.canary,
         notices: entry.notices,
-        confirm_delivery: 'owner-channel-state (0600 file beside the owner socket; never transmitted over a socket)',
-        note: 'Tier-2 dual approval: stage 1 recorded — the owner reads the one-time code from the owner channel state and approves again with it',
+        note: 'Tier-2 dual approval: stage 1 recorded — approve again with the NEXT authenticator code (a code is single-use)',
       });
       return;
     }
     if ((entry.requiredApprovals || 1) > 1 && entry.approvalStage === 1) {
-      if (!req.confirm || String(req.confirm) !== entry.confirmCode) {
+      if (req._approverCounter == null || entry.stage1Counter == null || req._approverCounter <= entry.stage1Counter) {
         log({ event: 'approve', result: 'refused: dual-confirm-mismatch', id: entry.id, canary: entry.frame.canary });
-        send(conn, { ok: false, error: 'dual-confirm-mismatch: the second approval needs the stage-1 confirmation code (--confirm <code>)', canary: entry.frame.canary });
+        send(conn, { ok: false, error: 'dual-confirm-mismatch: the second approval needs a NEW approver code from a later time step', canary: entry.frame.canary });
         return;
       }
       log({ event: 'approve', result: 'stage-2 confirmed (dual approval)', id: entry.id, canary: entry.frame.canary });
@@ -3608,17 +3596,35 @@ function serve(flags) {
   fs.mkdirSync(ownerDir, { recursive: true, mode: 0o700 });
   try { fs.chmodSync(ownerDir, 0o700); } catch {}
   const ownerSocketPath = ownerSocketFor(socketPath);
-  const ownerToken = crypto.randomBytes(24).toString('hex');
-  fs.writeFileSync(ownerTokenPathFor(socketPath), `${ownerToken}\n`, { mode: 0o600 });
-  try { fs.chmodSync(ownerTokenPathFor(socketPath), 0o600); } catch {}
+  // APPROVAL HARDENING (Oct 2026): no owner token and no confirmation
+  // code is ever written to disk any more. Those 0600 files were readable
+  // by every process of the daemon's own OS user — an AI agent with a
+  // shell could read them and approve its own unwraps. Every owner ACT
+  // now needs a fresh, single-use TOTP code verified by the approver
+  // (approverd.mjs), which runs under a separate OS account whose secret
+  // this user cannot read. There is no bypass flag and no owner
+  // exemption. Any stale token/confirm files from older builds are
+  // removed at start so nothing readable lingers.
+  try {
+    for (const f of fs.readdirSync(ownerDir)) {
+      if (f.endsWith('.owner.token') || /\.confirm-.*\.json$/.test(f)) fs.rmSync(path.join(ownerDir, f), { force: true });
+    }
+  } catch {}
+  const approverSocket = process.env.SCRIPTURE_APPROVER_SOCKET || DEFAULT_APPROVER_SOCKET;
+  const approvedReqs = new WeakSet();
+  // Owner ACTS — each needs an approver code bound to the act.
+  const APPROVER_ACTS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync']);
+  function approverBind(req) {
+    return `${req.cmd}|${req.id ?? ''}|${req.canary ?? req.old_canary ?? ''}|${req.agent ?? ''}`;
+  }
   const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status']);
   function ownerGate(conn, req, channel) {
     if (channel !== 'owner') {
       send(conn, { ok: false, error: 'owner-channel-required: this is an owner act — it is served only on the owner socket (the owner/ directory beside the requester socket), never on the requester channel' });
       return false;
     }
-    if (req.owner_token !== ownerToken) {
-      send(conn, { ok: false, error: 'owner-auth-required: missing or wrong owner token' });
+    if (APPROVER_ACTS.has(req.cmd) && !approvedReqs.has(req)) {
+      send(conn, { ok: false, error: 'approver-code-required: owner acts need a fresh code from the approver authenticator (--code <6 digits>)' });
       return false;
     }
     return true;
@@ -3685,6 +3691,7 @@ function serve(flags) {
         // while the daemon runs — refuses THIS request with the named
         // error instead of crashing the connection handler (an
         // uncaught throw here once took the whole daemon with it).
+        const dispatch = (req) => {
         try {
         // License gate — 2FA / pending-payment / ban (status[+2fa RPCs] only when waiting/banned).
         {
@@ -3713,7 +3720,7 @@ function serve(flags) {
             });
             // If unpaid attempts just flipped to banned, refresh.
             if (licenseStatus.banned) refreshLicenseStatus();
-            continue;
+            return;
           }
         }
         if (req.cmd === 'status') {
@@ -3804,8 +3811,6 @@ function serve(flags) {
           // Allowed on owner channel (token) — the code itself is the second factor.
           if (channel !== 'owner') {
             send(conn, { ok: false, error: 'owner-channel-required: 2FA verify is an owner act' });
-          } else if (req.owner_token !== ownerToken) {
-            send(conn, { ok: false, error: 'owner-auth-required: missing or wrong owner token' });
           } else {
             const res = verifyTotp(dir, req.code || req.totp || '');
             refreshLicenseStatus();
@@ -3912,6 +3917,24 @@ function serve(flags) {
           log({ event: 'connection', result: `refused: handler-error (${e.message})`, channel });
           try { send(conn, { ok: false, error: `request-refused: ${e.message}` }); } catch {}
         }
+        };
+        if (APPROVER_ACTS.has(req.cmd) && channel === 'owner') {
+          const code = req.approver_code ?? req.code ?? null;
+          approverVerify(approverSocket, code, approverBind(req)).then((v) => {
+            if (!v || !v.ok) {
+              log({ event: 'approver', result: `refused: ${v?.error || 'unknown'}`, cmd: req.cmd, id: req.id ?? null });
+              send(conn, { ok: false, error: v?.error || 'approver-refused' });
+              return;
+            }
+            log({ event: 'approver', result: 'code-accepted', cmd: req.cmd, id: req.id ?? null, counter: v.counter });
+            approverWitness(approverSocket, { event: 'owner-act', cmd: req.cmd, id: req.id ?? null, canary: req.canary ?? null, counter: v.counter }).catch(() => {});
+            approvedReqs.add(req);
+            req._approverCounter = v.counter;
+            dispatch(req);
+          });
+          continue;
+        }
+        dispatch(req);
       }
       if (buf.length > MAX_FRAME_BYTES) {
         // Unterminated residual over the cap (Codex gap 5): the

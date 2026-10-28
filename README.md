@@ -23,6 +23,18 @@ hashes that machine issued, and an owner who approves every opening.
   computer's DNS lookups at a resolver inside your own loop (see
   *DNS: the agnostic-tracks surface for traffic*).
 
+> **Prerequisite: scan and clean the system before installing.**
+> Scripture Armor protects what is inside its closed loop (sealed
+> packets, their docking, and owner approvals). By design, it does not
+> clean a machine that's already compromised, and it doesn't cover
+> secrets, sessions, or processes outside the loop. Run a full
+> malware/breach scan first (on macOS, `mac/breach-scan.sh` plus your
+> AV of choice), remove anything it finds, and only then install. Run AI
+> agents under a different OS user from the vault owner. Owner approvals
+> need a code from the separate approver (see
+> `docs/approval-hardening.md`). The owner docks under the same checks as
+> everyone, with no bypass.
+
 ---
 
 ## The doctrine
