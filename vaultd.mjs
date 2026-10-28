@@ -67,6 +67,9 @@ import {
 import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
+import {
+  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL,
+} from './license.mjs';
 
 function parseFlags(args) {
   const flags = {};
@@ -145,6 +148,7 @@ async function clientMain(cmd, flags, pos) {
     return;
   }
   if (cmd === 'status') await orpc({ cmd: 'status' });
+  else if (cmd === 'license-status') await orpc({ cmd: 'license-status' });
   else if (cmd === 'pending') await orpc({ cmd: 'pending' });
   else if (cmd === 'recovery') {
     await orpc({ cmd: 'recovery' });
@@ -391,6 +395,43 @@ function serve(flags) {
     }
   }
   rotateLogSegment();
+
+  // Commercial-license gate (license.mjs) — holes only. Individuals and
+  // noncommercial use stay free. Companies need a $1,500/seat key from
+  // Ronin Inc; without one the install is banned from protected ops.
+  let licenseStatus = evaluateLicense({ storeDir: dir, identityLabel: id.label });
+  if (licenseStatus.banned) {
+    log({
+      event: 'license-ban',
+      result: 'banned',
+      reason: licenseStatus.ban?.reason || licenseStatus.note,
+      signals: licenseStatus.signals,
+      contact: CONTACT_URL,
+      seat_price_usd: SEAT_PRICE_USD,
+      module: LICENSE_MODULE_VERSION,
+    });
+    console.error(`LICENSE BAN: commercial use without a valid seat key.`);
+    console.error(`  signals: ${(licenseStatus.signals || []).join(', ') || '(none)'}`);
+    console.error(`  Buy a seat ($${SEAT_PRICE_USD}) from Ronin Inc — ${CONTACT_URL}`);
+  } else if (licenseStatus.commercial_detected) {
+    log({
+      event: 'license',
+      result: 'commercial-seat-ok',
+      seat_id: licenseStatus.seat?.seat_id || null,
+      signals: licenseStatus.signals,
+      module: LICENSE_MODULE_VERSION,
+    });
+  } else {
+    log({
+      event: 'license',
+      result: 'noncommercial-free',
+      module: LICENSE_MODULE_VERSION,
+    });
+  }
+  function refreshLicenseStatus() {
+    licenseStatus = evaluateLicense({ storeDir: dir, identityLabel: id.label });
+    return licenseStatus;
+  }
 
   // --- Issued-hash registry (the loop's memory of what it sent out) -------
   // registry.json in the identity dir, mode 0600, rewritten atomically on
@@ -3647,6 +3688,21 @@ function serve(flags) {
         // error instead of crashing the connection handler (an
         // uncaught throw here once took the whole daemon with it).
         try {
+        // License ban gate — refuse protected operations; status/terms/license-status still work.
+        {
+          const blocked = licenseGate(req.cmd, licenseStatus);
+          if (blocked) {
+            log({ event: 'license-ban', result: 'refused-op', cmd: req.cmd, reason: blocked });
+            send(conn, {
+              ok: false,
+              error: blocked,
+              license_banned: true,
+              contact: CONTACT_URL,
+              seat_price_usd: SEAT_PRICE_USD,
+            });
+            continue;
+          }
+        }
         if (req.cmd === 'status') {
           const regEntries = Object.values(loadRegistry().entries);
           if (channel === 'owner') {
@@ -3670,6 +3726,13 @@ function serve(flags) {
               reseal_overdue: regEntries.filter((e) => resealOverdue(e)).map((e) => e.canary),
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
+              license_module: LICENSE_MODULE_VERSION,
+              license_banned: !!licenseStatus.banned,
+              license_commercial: !!licenseStatus.commercial_detected,
+              license_seat_valid: !!licenseStatus.seat_valid,
+              license_signals: licenseStatus.signals,
+              license_contact: CONTACT_URL,
+              license_seat_price_usd: SEAT_PRICE_USD,
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
               // byte-identical to v1 here (JSON drops undefined).
@@ -3691,8 +3754,12 @@ function serve(flags) {
               cells: substrates,
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
+              license_banned: !!licenseStatus.banned,
+              license_contact: CONTACT_URL,
             });
           }
+        } else if (req.cmd === 'license-status') {
+          send(conn, { ok: true, ...refreshLicenseStatus() });
         } else if (req.cmd === 'estate-status') {
           if (ownerGate(conn, req, channel)) send(conn, { ok: true, ...estateView(), pending: pending.size });
         } else if (req.cmd === 'revoke') {
@@ -3916,7 +3983,7 @@ function main() {
   const { flags, pos } = parseFlags(rest);
   const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
-    'revoke', 'mesh-sync', 'estate-status', 'log-verify'];
+    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'license-status'];
   try {
     if (!cmd || cmd === 'serve') serve(flags);
     else if (clientCmds.includes(cmd)) {
@@ -3925,7 +3992,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
+      console.error('usage: vaultd.mjs <serve|status|license-status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
       process.exit(2);
     }
   } catch (err) {

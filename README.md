@@ -757,9 +757,34 @@ source available. You may read, use, copy and modify it for personal,
 research, educational and other noncommercial purposes, free of charge.
 
 **Companies and any commercial use require a paid commercial license from
-Ronin Inc.** Contact us at <https://ronininc.org/contact>.
+Ronin Inc — USD $1,500 per seat.** Contact us at <https://ronininc.org/contact>.
 
-Versions published before this change were released under the Apache
+### Commercial enforcement (daemon)
+
+`license.mjs` is a contained module the vault daemon calls (holes only — no
+architecture rewrite). On start, and before protected operations, the daemon:
+
+1. **Detects commercial use** from hard signals: an org/company name in
+   `policy.json`, a non-free-mail email domain, multi-seat config, an
+   explicit `license.commercial` declaration, `SCRIPTURE_COMMERCIAL=1`, or
+   an org-looking identity label. CI/server markers are soft signals
+   (reported; they ban only together with a hard signal).
+2. **Verifies a paid seat key** when present — an offline Ed25519 signature
+   from Ronin Inc's license authority. Only the public key ships in this
+   repo; see `docs/seat-keys.md` for how Ronin Inc mints seats.
+3. **Bans the install** when commercial use is detected without a valid
+   seat: protected RPCs refuse, a persistent `license-ban.json` is written
+   under the identity store, the event is logged, and the operator is
+   pointed at <https://ronininc.org/contact>. Individuals and noncommercial
+   use stay free with no friction.
+
+`node vaultd.mjs license-status` shows the current evaluation.
+
+**Limit:** this is source-available software. The gate is an honesty check
+and a paper trail, not DRM — editing the module out is always possible.
+Buy a seat, or stay outside the wall.
+
+Versions published before the PolyForm change were released under the Apache
 License 2.0 and remain available under those terms.
 
 ## Origin
