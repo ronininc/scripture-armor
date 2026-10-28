@@ -125,14 +125,21 @@ await t('installer --render-only: valid plist, service account, RunAtLoad+KeepAl
   assert.equal(j.UserName, '_scripturearmor'); assert.equal(j.RunAtLoad, true); assert.equal(j.KeepAlive, true);
   assert.ok(j.ProgramArguments.includes('serve')); assert.equal(j.ProgramArguments.at(-1), '53');
 });
-await t('mobileconfig: valid plist, DoH to Quad9, unsigned, unique UUIDs', () => {
-  const f = path.join(ROOT, 'dns-profiles/dns-shield.mobileconfig');
+await t('mobileconfig template: valid plist, DoH to Cloudflare Worker w/ token placeholder, unsigned, unique UUIDs', () => {
+  const f = path.join(ROOT, 'dns-profiles/dns-shield.mobileconfig.template');
   const j = JSON.parse(execFileSync('python3', ['-c', 'import plistlib,json,sys;print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', f], { encoding: 'utf8' }));
   const p = j.PayloadContent[0];
   assert.equal(j.PayloadType, 'Configuration'); assert.equal(p.PayloadType, 'com.apple.dnsSettings.managed');
-  assert.equal(p.DNSSettings.DNSProtocol, 'HTTPS'); assert.equal(p.DNSSettings.ServerURL, 'https://dns.quad9.net/dns-query');
+  assert.equal(p.DNSSettings.DNSProtocol, 'HTTPS'); assert.equal(p.DNSSettings.ServerURL, 'https://scripture-dns-shield.robbiebrown2026.workers.dev/dns-query/__DOH_TOKEN__');
   assert.notEqual(p.PayloadUUID, j.PayloadUUID);
   assert.ok(!fs.readFileSync(f, 'utf8').includes('PKCS7'));
+});
+await t('worker: allowlist beats blocklist, subdomain blocking, compact set', async () => {
+  const W = await import(path.join(ROOT, 'cloudflare/dns-shield/src/worker.js'));
+  const set = W.buildSet(['# c\nevil.example\n*.track.example\n']);
+  assert.equal(set.length, 2);
+  assert.equal(W.decide('a.b.evil.example', set), 'block'); assert.equal(W.decide('x.track.example.', set), 'block');
+  assert.equal(W.decide('good.example', set), 'pass'); assert.equal(W.decide('headscale.ronininc.org', W.buildSet(['ronininc.org'])), 'allow');
 });
 if (process.env.DNS_SHIELD_LIVE === '1') {
   await t('LIVE: Quad9 DoH answers example.com via pinned bootstrap IP', async () => {
