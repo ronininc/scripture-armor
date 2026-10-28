@@ -647,20 +647,24 @@ never carry confidentiality.
   repaired. (That is tamper-EVIDENCE, not countersignature: a
   writer who holds the whole store, identity included, stands
   inside the local trust boundary and can re-derive the tag.) The
-  **registration outbox** (`registry-outbox.jsonl`) still carries
-  no MAC: the daemon trusts its well-formed entries as written,
-  and a forged outbox entry would be believed — but a corrupt
-  LINE is no longer silently dropped with the whole queue: bad
-  lines are quarantined verbatim and the corruption is counted
-  in daemon status. The **testimony log**
-  (`vaultd.log`) is no longer in that class: every record is a link
-  in an HMAC-sealed hash chain keyed from the daemon's identity —
-  alter, insert, reorder, or truncate a line and
-  `vaultd.mjs log-verify` names the exact line where the chain
-  breaks — and on daemon start the closed log is rotated into
-  `log-segments/`, sealed as an ordinary v4 package to the same
-  identity, so history at rest is ciphertext. (`beacon.log`, the
-  CLI-side beacon record, remains a plain append-only file.) Their only protection is the store
+  **registration outbox** (`registry-outbox.jsonl`) lines carry an
+  HMAC under the same store key. A line with a missing or wrong
+  MAC is quarantined and is not synced; a corrupt line is no
+  longer silently dropped with the whole queue, and the
+  corruption is counted in daemon status. A holder of the
+  identity can still produce a valid MAC — that is the
+  store-compromise void, not a gap in the check. The **testimony log**
+  (`vaultd.log`) is an HMAC-sealed hash chain keyed from the
+  daemon's identity — alter, insert, reorder, or truncate a line
+  and `vaultd.mjs log-verify` names where the chain breaks. A
+  truncate or outside edit while the daemon is running is recorded
+  on the next line (`chain_break`) and fails verification. On
+  daemon start the closed log is rotated into `log-segments/`,
+  sealed as an ordinary v4 package to the same identity, so
+  history at rest is ciphertext. `beacon.log` (inspect) uses the
+  same chain; `log-verify` checks it too. A file wiped to empty
+  before any process is watching is indistinguishable from a new
+  log. Their only protection is the store
   itself — identity directory mode 0700, files mode 0600, one owner's
   uid. This is a known limit, not an oversight that snuck in: an
   attacker who can write inside the store already holds the very

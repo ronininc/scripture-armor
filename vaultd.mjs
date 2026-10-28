@@ -53,6 +53,7 @@ import {
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
   frameDigestKind, storeIntegrityKey, outboxSummary,
+  testimonyMacKey, verifyTestimonyText, appendOutboxEntry,
   loadRevocations, saveRevocations, signRevocation, revocationFor,
   verifyRevocation, loadEstateState, saveEstateState, appendIssuedLog, loadIssuedLog,
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
@@ -127,25 +128,20 @@ async function clientMain(cmd, flags, pos) {
     // packages and opens through the ordinary owner unwrap flow.
     const idv = loadIdentity(dir);
     if (!idv) { console.error('no identity in ' + dir); process.exit(1); }
-    const key = Buffer.from(crypto.hkdfSync('sha256',
-      Buffer.from(idv.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'),
-      Buffer.from('scripture-armor/log/v1'), 32));
+    const key = testimonyMacKey(idv.seal_priv);
     const lf = path.join(dir, 'vaultd.log');
-    const lines = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean) : [];
-    let prevHash = null;
-    for (let i = 0; i < lines.length; i++) {
-      let rec;
-      try { rec = JSON.parse(lines[i]); } catch { console.log(`CHAIN BREAK at line ${i + 1}: unparseable`); process.exit(1); }
-      if (!rec.mac || !rec.prev) { console.log(`CHAIN BREAK at line ${i + 1}: unsealed record (pre-M.26 or forged)`); process.exit(1); }
-      if (i > 0 && rec.prev !== prevHash) { console.log(`CHAIN BREAK at line ${i + 1}: prev does not match the previous line's hash`); process.exit(1); }
-      const { mac, ...rest } = rec;
-      const expect = crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex');
-      if (expect !== mac) { console.log(`CHAIN BREAK at line ${i + 1}: HMAC mismatch — this record was altered after writing`); process.exit(1); }
-      prevHash = crypto.createHash('sha256').update(lines[i]).digest('hex');
+    const live = fs.existsSync(lf) ? fs.readFileSync(lf, 'utf8') : '';
+    const breaks = verifyTestimonyText(live, key);
+    if (breaks.length) { console.log(`CHAIN BREAK: ${breaks[0]}`); process.exit(1); }
+    const bf = path.join(dir, 'beacon.log');
+    if (fs.existsSync(bf)) {
+      const beaconBreaks = verifyTestimonyText(fs.readFileSync(bf, 'utf8'), key);
+      if (beaconBreaks.length) { console.log(`CHAIN BREAK in beacon.log: ${beaconBreaks[0]}`); process.exit(1); }
     }
+    const liveCount = live.split('\n').filter(Boolean).length;
     const segDir = path.join(dir, 'log-segments');
     const segs = fs.existsSync(segDir) ? fs.readdirSync(segDir).filter((f) => f.endsWith('.scripture')).length : 0;
-    console.log(`log chain OK: ${lines.length} live record(s) verified, 0 breaks; ${segs} sealed history segment(s) in log-segments/`);
+    console.log(`log chain OK: ${liveCount} live record(s) verified, 0 breaks; ${segs} sealed history segment(s) in log-segments/`);
     return;
   }
   if (cmd === 'status') await orpc({ cmd: 'status' });
@@ -335,30 +331,64 @@ function serve(flags) {
   // SEALED as an ordinary v4 package to this same identity — at rest,
   // history is ciphertext; the live segment is chained and confesses
   // tampering (verify with: vaultd.mjs log-verify --identity-dir <dir>).
-  const logKey = Buffer.from(crypto.hkdfSync('sha256',
-    Buffer.from(id.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'),
-    Buffer.from('scripture-armor/log/v1'), 32));
+  const logKey = testimonyMacKey(id.seal_priv);
   let logPrev = 'GENESIS';
+  let logPrevKind = null; // 'segment' on the first record after a rotation
+  let logBytes = 0;
+  function currentLogSize() {
+    try { return fs.statSync(logFile).size; } catch { return 0; }
+  }
   function log(event) {
-    const rec = { ts: new Date().toISOString(), ...event, prev: logPrev };
+    let chainBreak = null;
+    const size = currentLogSize();
+    if (logBytes > 0 && size < logBytes) {
+      chainBreak = 'truncated';
+      console.error(`WARNING: vaultd.log was truncated (${logBytes} bytes -> ${size}) — testimony chain break`);
+    } else if (logBytes > 0 && size !== logBytes) {
+      chainBreak = 'external-modification';
+      console.error(`WARNING: vaultd.log changed outside the daemon (${logBytes} -> ${size} bytes) — testimony chain break`);
+    }
+    const rec = {
+      ts: new Date().toISOString(), ...event,
+      prev: chainBreak ? 'GENESIS' : logPrev,
+    };
+    if (!chainBreak && logPrevKind) rec.prev_kind = logPrevKind;
+    if (chainBreak) {
+      rec.chain_break = chainBreak;
+      rec.prev_expected = logPrev;
+    }
+    logPrevKind = null;
     const mac = crypto.createHmac('sha256', logKey).update(JSON.stringify(rec)).digest('hex');
     const line = JSON.stringify({ ...rec, mac });
     logPrev = crypto.createHash('sha256').update(line).digest('hex');
     fs.appendFileSync(logFile, line + '\n', { mode: 0o600 });
+    logBytes = currentLogSize();
   }
   function rotateLogSegment() {
     try {
-      if (!fs.existsSync(logFile) || fs.statSync(logFile).size === 0) return;
+      if (!fs.existsSync(logFile) || fs.statSync(logFile).size === 0) {
+        logBytes = 0;
+        return;
+      }
       const segDir = path.join(dir, 'log-segments');
       fs.mkdirSync(segDir, { recursive: true, mode: 0o700 });
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const raw = fs.readFileSync(logFile);
+      const breaks = verifyTestimonyText(raw.toString('utf8'), logKey);
+      if (breaks.length) {
+        console.error(`WARNING: vaultd.log chain broke before rotation (${breaks[0]}) — sealing the bytes as they stand`);
+      }
       const sealed = sealPlaintext(raw, id, id, {});
       const segPath = path.join(segDir, `vaultd-${stamp}.scripture`);
       fs.writeFileSync(segPath, sealed.text, { mode: 0o600 });
       fs.rmSync(logFile);
       logPrev = crypto.createHash('sha256').update(raw).digest('hex');
-    } catch { /* testimony is never destroyed by a failed rotation */ }
+      logPrevKind = 'segment';
+      logBytes = 0;
+    } catch {
+      // testimony is never destroyed by a failed rotation
+      logBytes = currentLogSize();
+    }
   }
   rotateLogSegment();
 
@@ -392,6 +422,15 @@ function serve(flags) {
   const registryKey = storeIntegrityKey(id.seal_priv);
   let registryCache = null; // {mtimeMs, size, doc (integrity field stripped), integrityOk}
   let registryIntegrityState = 'ok';
+  // Last registry body whose HMAC verified (or that this daemon wrote).
+  // A later save while the on-disk tag is bad rebuilds from this snapshot
+  // and refuses canaries that appeared only in the bad file — a forged
+  // entry must not be re-tagged into a trusted store (F2 heal laundering).
+  let lastGoodEntries = null;
+  let untrustedCanaries = new Set();
+  // Set when the on-disk file is unreadable JSON. The next write warns
+  // and keeps the unreadable bytes aside instead of replacing them silently.
+  let registryCorrupt = false;
   // Whether a tagged store has been seen or written this run. A file
   // that arrives UNTAGGED before that is a pre-tag (legacy) store and
   // migrates; a file that arrives untagged AFTER it was externally
@@ -408,7 +447,7 @@ function serve(flags) {
     registryIntegrityState = state;
     if (!ok) {
       console.error(`store-integrity: registry.json failed its integrity check (${why}) — entries will not be trusted for opening until the store is repaired`);
-      log({ event: 'store-integrity', result: 'failed: registry.json HMAC mismatch', detail: why });
+      log({ event: 'store-integrity', result: `failed: ${why}`, detail: why });
     } else {
       log({ event: 'store-integrity', result: 'ok: registry.json integrity restored' });
     }
@@ -423,7 +462,53 @@ function serve(flags) {
     const fd = fs.openSync(file, 'w', mode);
     try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   }
+  function salvageEntries(incoming) {
+    const entries = {};
+    let dropped = 0;
+    if (lastGoodEntries) {
+      for (const [c, e] of Object.entries(lastGoodEntries)) {
+        const copy = structuredClone(e);
+        // A claim whose pending is gone must not stick across a repair
+        // write — the in-memory pending map is the liveness authority.
+        if (copy.claim && !pending.has(copy.claim.id)) delete copy.claim;
+        entries[c] = copy;
+      }
+    }
+    for (const [c, e] of Object.entries(incoming || {})) {
+      if (entries[c]) continue;
+      if (untrustedCanaries.has(c)) { dropped++; continue; }
+      entries[c] = e;
+    }
+    if (dropped) {
+      console.error(`store-integrity: ${dropped} untrusted registry entr${dropped === 1 ? 'y was' : 'ies were'} not adopted`);
+    }
+    return entries;
+  }
+  function noteUntrusted(entries) {
+    const keys = Object.keys(entries || {});
+    if (lastGoodEntries) {
+      untrustedCanaries = new Set(keys.filter((c) => !Object.prototype.hasOwnProperty.call(lastGoodEntries, c)));
+    } else {
+      untrustedCanaries = new Set(keys);
+    }
+  }
   function writeRegistryFile(doc) {
+    delete doc.integrity;
+    if (registryCorrupt && fs.existsSync(registryFile)) {
+      const why = lastGoodEntries
+        ? 'corrupt registry.json is being replaced with the last intact in-memory registry; the unreadable file was kept aside'
+        : 'corrupt registry.json is being replaced; prior issuance history in that file was not loaded';
+      console.error(`WARNING: ${why}`);
+      try {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const aside = `${registryFile}.corrupt-${stamp}`;
+        fs.copyFileSync(registryFile, aside);
+        try { fs.chmodSync(aside, 0o600); } catch {}
+      } catch {}
+      try { log({ event: 'store-integrity', result: 'replaced: corrupt registry.json', detail: why }); } catch {}
+      registryCorrupt = false;
+    }
+    if (registryIntegrityState !== 'ok') doc.entries = salvageEntries(doc.entries);
     const out = { ...doc };
     delete out.integrity;
     out.integrity = crypto.createHmac('sha256', registryKey).update(registryCanonical(out), 'utf8').digest('hex');
@@ -439,6 +524,8 @@ function serve(flags) {
       delete cachedDoc.integrity;
       registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: cachedDoc, integrityOk: true };
     } catch { registryCache = null; }
+    lastGoodEntries = structuredClone(doc.entries || {});
+    untrustedCanaries = new Set();
     noteRegistryIntegrity(true);
   }
   function loadRegistry() {
@@ -463,7 +550,12 @@ function serve(flags) {
     }
     if (!doc) {
       registryCache = null;
-      if (registryWasTagged) noteRegistryIntegrity(false, 'registry.json is unparseable — the store was altered outside the daemon');
+      const why = 'corrupt registry.json is unparseable — issuance history in that file is not trusted';
+      if (!registryCorrupt) {
+        registryCorrupt = true;
+        console.error(`WARNING: ${why}`);
+        noteRegistryIntegrity(false, why);
+      }
       return { v: 1, entries: {} };
     }
     if (doc.integrity === undefined) {
@@ -473,6 +565,7 @@ function serve(flags) {
         // trust decisions fail closed via registryIntegrityOk().
         const clean = { ...doc };
         registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk: false };
+        noteUntrusted(clean.entries);
         noteRegistryIntegrity(false, 'integrity tag missing — the registry was rewritten outside the daemon');
         return structuredClone(clean);
       }
@@ -487,6 +580,12 @@ function serve(flags) {
     const clean = { ...doc };
     delete clean.integrity;
     registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk };
+    if (integrityOk) {
+      lastGoodEntries = structuredClone(clean.entries || {});
+      untrustedCanaries = new Set();
+    } else {
+      noteUntrusted(clean.entries);
+    }
     noteRegistryIntegrity(integrityOk, 'HMAC mismatch — the registry was altered outside the daemon');
     return structuredClone(clean);
   }
@@ -1248,7 +1347,7 @@ function serve(flags) {
     fs.renameSync(tmp, recFile);
     fsyncDirQuiet(returningDir);
   }
-  function publishReturnedPlaintext({ frame, plaintext, via, outName, mutateEntry }) {
+  function publishReturnedPlaintext({ frame, plaintext, via, outName, mutateEntry, claimId = null }) {
     const digest = frameDigest(frame);
     const dest = path.join(outDir, outName);
     fs.mkdirSync(returningDir, { recursive: true, mode: 0o700 });
@@ -1266,10 +1365,18 @@ function serve(flags) {
       try { fs.chmodSync(tmpPath, 0o600); } catch {}
       writeReturnRecord(recFile, rec);
       const reg = loadRegistry();
-      if (reg.entries[frame.canary]) {
-        mutateEntry(reg.entries[frame.canary]);
-        saveRegistry(reg);
-      }
+      const cur = reg.entries[frame.canary];
+      // Commit-time one-shot check. Presentation claims the canary;
+      // approval re-checks the claim; this is the last gate before the
+      // plaintext is published. A second commit sees returned_at or a
+      // claim it does not hold and writes nothing.
+      if (!cur) throw new Error('return-refused: registry entry missing at commit');
+      if (cur.returned_at) throw new Error('replay-consumed: registry entry already returned');
+      if (claimId && (!cur.claim || cur.claim.id !== claimId)) throw new Error('claim-not-held: this unwrap does not hold the registry claim');
+      mutateEntry(cur);
+      saveRegistry(reg);
+      const saved = loadRegistry().entries[frame.canary];
+      if (!saved?.returned_at) throw new Error('return-refused: consumption did not commit');
       committed = true;
       rec.state = 'consumed';
       writeReturnRecord(recFile, rec);
@@ -1362,7 +1469,7 @@ function serve(flags) {
       // published; the same packet presented again is a replay.
       let resealToken = null;
       const { dest, digest, published } = publishReturnedPlaintext({
-        frame, plaintext, via: 'unwrap', outName,
+        frame, plaintext, via: 'unwrap', outName, claimId: entry.id || null,
         mutateEntry: (e) => {
           e.returned_at = new Date().toISOString();
           delete e.claim;
@@ -2561,9 +2668,7 @@ function serve(flags) {
   }
 
   function queueOutbox(issuance) {
-    try {
-      fs.appendFileSync(path.join(dir, 'registry-outbox.jsonl'), JSON.stringify(issuance) + '\n', { mode: 0o600 });
-    } catch {}
+    try { appendOutboxEntry(dir, issuance); } catch {}
   }
 
   function rpcToDaemon(socketPath, obj) {
@@ -3811,7 +3916,7 @@ function main() {
   const { flags, pos } = parseFlags(rest);
   const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
-    'revoke', 'mesh-sync', 'estate-status'];
+    'revoke', 'mesh-sync', 'estate-status', 'log-verify'];
   try {
     if (!cmd || cmd === 'serve') serve(flags);
     else if (clientCmds.includes(cmd)) {
@@ -3820,7 +3925,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
+      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
       process.exit(2);
     }
   } catch (err) {

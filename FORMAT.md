@@ -98,8 +98,12 @@ base64). A public identity block is base64 of JSON
 
 `vaultd.log` lines are JSON records `{ts, ...event, prev, mac}`:
 `mac = HMAC-SHA256(logKey, JSON.stringify(record without mac))`,
-`prev` = SHA-256 hex of the previous line's full text (or `GENESIS`, or
-the SHA-256 of the rotated segment's raw bytes), and
+`prev` = SHA-256 hex of the previous line's full text (or `GENESIS`).
+The first line of a segment that continues a rotated log also carries
+`prev_kind: "segment"` and `prev` = SHA-256 of that segment's raw bytes.
+A line written after the daemon notices truncation or an outside edit
+carries `chain_break` and fails `vaultd.mjs log-verify`. `beacon.log`
+uses the same chain and the same key.
 `logKey = HKDF-SHA256(ikm = seal_priv raw, salt="scripture-armor/log",
 info="scripture-armor/log/v1", 32)`. Closed segments are rotated into
 `log-segments/` sealed as ordinary v4 packages to the same identity.

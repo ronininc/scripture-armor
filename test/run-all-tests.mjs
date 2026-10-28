@@ -17,6 +17,7 @@ import path from 'node:path';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const SUITES = [
+  'run-tests-rescan-hardening.mjs',
   'run-tests.mjs',
   'run-tests-v2-scan.mjs',
   'run-tests-v2-cell.mjs',
