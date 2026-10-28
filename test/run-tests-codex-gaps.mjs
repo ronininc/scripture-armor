@@ -26,6 +26,7 @@ import {
 import { loadPolicy, DEFAULT_POLICY } from '../scan.mjs';
 
 const exec = promisify(execFile);
+import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -94,6 +95,7 @@ function present(socket, pkgPath, outName = null) {
   });
 }
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
+  licenseTestStore(idDir); // test-only: throwaway TOTP + library membership
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];
@@ -105,6 +107,7 @@ async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
       up = st.code === 0 && st.stdout.includes('"ok":true');
     }
   }
+  if (up) await licenseTestDaemon(sockPath, idDir);
   return { proc, args, up };
 }
 async function stopDaemon(handle) {
@@ -236,14 +239,14 @@ async function main() {
     && candA?.sender_mldsa_fp_derived === idALoaded.mldsaFp,
     JSON.stringify(candA || {}).slice(0, 220));
   const apprA = await vaultd(['approve', '--id', candA.id, '--socket', sockB, '--identity-dir', idB]);
-  check('G1: honest recovery approval opens the package byte-for-byte',
-    apprA.stdout.includes('"unwrapped"')
-    && sha(fs.readFileSync(path.join(outB, 'a-back.txt'))) === sha(dA),
+  // PR #6 removed owner-recovery adoption (no owner exemption): the
+  // candidate is still surfaced above, but approving it is refused.
+  check('G1: recovery approval is refused (recovery disabled by PR #6), nothing opened',
+    /recovery-disabled/.test(apprA.stdout) && !fs.existsSync(path.join(outB, 'a-back.txt')),
     apprA.stdout.trim().split('\n').pop() || '');
-  const regAfterA = registryOf(idB);
-  check('G1+G3: recovery consumed the return (owner-recovery, returned_at set)',
-    regAfterA.entries[frameOf(pkgA).canary]?.registered_via === 'owner-recovery'
-    && !!regAfterA.entries[frameOf(pkgA).canary]?.returned_at);
+  const regAfterA = fs.existsSync(path.join(idB, 'registry.json')) ? registryOf(idB) : { entries: {} };
+  check('G1+G3: refused recovery adopts nothing into the registry',
+    !regAfterA.entries?.[frameOf(pkgA).canary]);
   check('G3: a completed return leaves NO transaction record or staging file behind',
     !fs.existsSync(path.join(idB, 'returning', `${frameOf(pkgA).canary}.json`))
     && !fs.readdirSync(outB).some((f) => f.startsWith('.returning-')));
@@ -252,19 +255,19 @@ async function main() {
   await present(sockB, pkgC, 'c-back.txt');
   const candC = (await candidates(sockB)).find((c) => c.canary === frameOf(pkgC).canary);
   const apprC = candC && await vaultd(['approve', '--id', candC.id, '--socket', sockB, '--identity-dir', idB]);
-  check('G1: honest enrolled C recovers (label vault-c)',
-    candC?.sender_label === 'vault-c' && !!apprC && apprC.stdout.includes('"unwrapped"')
-    && sha(fs.readFileSync(path.join(outB, 'c-back.txt'))) === sha(dC));
+  check('G1: honest enrolled C is a candidate (label vault-c) but its approval is refused',
+    candC?.sender_label === 'vault-c' && !!apprC && /recovery-disabled/.test(apprC.stdout)
+    && !fs.existsSync(path.join(outB, 'c-back.txt')));
 
   // Self recovery.
   await present(sockB, pkgSelf, 'self-back.txt');
   const candSelf = (await candidates(sockB)).find((c) => c.canary === selfPkg.frame.canary);
   const apprSelf = candSelf && await vaultd(['approve', '--id', candSelf.id, '--socket', sockB, '--identity-dir', idB]);
-  check('G1: self-sealed lost-queue package recovers (label = own label, derived fps = own)',
+  check('G1: self-sealed lost-queue candidate binds own label + fps; approval refused (no owner exemption)',
     candSelf?.sender_label === 'vault-b'
     && candSelf?.sender_sign_fp_derived === idBLoaded.signFp
-    && !!apprSelf && apprSelf.stdout.includes('"unwrapped"')
-    && sha(fs.readFileSync(path.join(outB, 'self-back.txt'))) === sha(dSelf));
+    && !!apprSelf && /recovery-disabled/.test(apprSelf.stdout)
+    && !fs.existsSync(path.join(outB, 'self-back.txt')));
 
   // The classical forgery at the daemon: C signs, A is claimed, and
   // the canary was never registered — refused pre-candidate.
@@ -298,17 +301,17 @@ async function main() {
   fs.copyFileSync(swap, pkgA3);
   const apprSwap = await vaultd(['approve', '--id', candA3.id, '--socket', sockB, '--identity-dir', idB]);
   check('G1: approval REFUSES a package swapped after presentation (keys no longer the book entry\'s)',
-    apprSwap.stdout.includes('recovery-refused')
-    && !registryOf(idB).entries[frameOf(pkgA3).canary]
+    /recovery-(refused|disabled)/.test(apprSwap.stdout)
+    && !(fs.existsSync(path.join(idB, 'registry.json')) && registryOf(idB).entries[frameOf(pkgA3).canary])
     && !fs.existsSync(path.join(outB, 'a3-back.txt')),
     apprSwap.stdout.trim().split('\n').pop() || '');
   fs.writeFileSync(pkgA3, honestA3Text, { mode: 0o600 });
   await present(sockB, pkgA3, 'a3-back.txt');
   const candA3b = (await candidates(sockB)).find((c) => c.canary === frameOf(pkgA3).canary);
   const apprA3 = candA3b && await vaultd(['approve', '--id', candA3b.id, '--socket', sockB, '--identity-dir', idB]);
-  check('G1: honest bytes restored, re-presented and approved — recovery still succeeds',
-    !!apprA3 && apprA3.stdout.includes('"unwrapped"')
-    && sha(fs.readFileSync(path.join(outB, 'a3-back.txt'))) === sha(dA3));
+  check('G1: honest bytes restored and re-presented — approval still refused (recovery disabled)',
+    !!apprA3 && /recovery-disabled/.test(apprA3.stdout)
+    && !fs.existsSync(path.join(outB, 'a3-back.txt')));
 
   // Revoked sender: A's remaining package presented after revocation.
   const rv = await vaultd(['revoke', 'vault-a', '--socket', sockB, '--identity-dir', idB]);
@@ -461,7 +464,24 @@ async function main() {
     stB8?.outbox_quarantined_total === 0);
 
   // ============ G3: staged-state recovery at restart =================
-  const canaryDone = frameOf(pkgA).canary;
+  // PR #6 disabled recovery adoption, so pkgA is no longer a committed
+  // return. Make a genuinely committed one: C seals to B (registered),
+  // B's owner approves it, and that canary's return is consumed.
+  const pG3 = path.join(tmp, 'g3-committed.txt');
+  fs.writeFileSync(pG3, 'g3 committed return\n');
+  await armor(['wrap', pG3, '--to', 'vault-b', '--identity-dir', idC, '--register-socket', sockB]);
+  const g3Present = present(sockB, `${pG3}.scripture`, 'g3-back.txt');
+  let g3Pend = null;
+  for (let i = 0; i < 60 && !g3Pend; i++) {
+    await sleep(150);
+    const pl = await ownerRpc(sockB, { cmd: 'pending' });
+    g3Pend = (pl?.pending || []).find((e) => e.canary === frameOf(`${pG3}.scripture`).canary) || null;
+  }
+  if (g3Pend) await ownerRpc(sockB, { cmd: 'approve', id: g3Pend.id });
+  const g3Msgs = await g3Present;
+  check('G3 setup: a registered package returns normally (committed return)',
+    g3Msgs[g3Msgs.length - 1]?.state === 'unwrapped', JSON.stringify(g3Msgs[g3Msgs.length - 1] || {}).slice(0, 200));
+  const canaryDone = frameOf(`${pG3}.scripture`).canary;
   const returningDirB = path.join(idB, 'returning');
   fs.mkdirSync(returningDirB, { recursive: true });
   // Committed-but-unpublished: registry says returned, staging holds

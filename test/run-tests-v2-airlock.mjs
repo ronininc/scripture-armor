@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadIdentity, parseScriptureFile, ownerSocketFor, ownerTokenPathFor } from '../armor.mjs';
 
+import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -90,6 +91,7 @@ async function waitAirlock(storeDir, pred, timeoutMs = 60000) {
 }
 
 async function startDaemon(storeDir) {
+  licenseTestStore(storeDir); // test-only: throwaway TOTP + library membership
   const socket = path.join(storeDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -100,6 +102,7 @@ async function startDaemon(storeDir) {
     proc.stdout.on('data', (d) => { out += d; if (out.includes('listening')) { clearTimeout(to); resolve(); } });
     proc.on('exit', (c) => { clearTimeout(to); reject(new Error(`daemon exited ${c}: ${out}`)); });
   });
+  await licenseTestDaemon(socket, storeDir);
   return { proc, socket, storeDir };
 }
 function rpcOnce(socket, obj, timeoutMs = 15000) {
