@@ -165,6 +165,82 @@ export function storeIntegrityKey(sealPrivB64url) {
     Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/store'),
     Buffer.from('scripture-armor/store/v1'), 32));
 }
+
+// Testimony MAC key (vaultd.log and beacon.log). Same HKDF inputs the
+// daemon has always used for vaultd.log, so existing chains still verify.
+export function testimonyMacKey(sealPrivB64url) {
+  return Buffer.from(crypto.hkdfSync('sha256',
+    Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/log'),
+    Buffer.from('scripture-armor/log/v1'), 32));
+}
+
+// Verify one hash-chained HMAC testimony file. Returns a list of break
+// descriptions (empty means the bytes that are present chain from an
+// anchor). A wiped-to-empty file has no lines and is not itself a break —
+// there is nothing left to anchor against.
+export function verifyTestimonyText(text, key) {
+  const lines = String(text || '').split('\n').filter(Boolean);
+  const breaks = [];
+  let prevHash = null;
+  for (let i = 0; i < lines.length; i++) {
+    let rec;
+    try { rec = JSON.parse(lines[i]); }
+    catch { breaks.push(`line ${i + 1}: unparseable`); break; }
+    if (!rec || !rec.mac || rec.prev == null) {
+      breaks.push(`line ${i + 1}: unsealed record`);
+      break;
+    }
+    const { mac, ...rest } = rec;
+    const expect = crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex');
+    if (expect !== mac) {
+      breaks.push(`line ${i + 1}: HMAC mismatch — this record was altered after writing`);
+      break;
+    }
+    if (i === 0 && rec.prev !== 'GENESIS' && rec.prev_kind !== 'segment') {
+      breaks.push('line 1: prefix missing — testimony does not start at GENESIS');
+      break;
+    }
+    if (rec.chain_break) {
+      breaks.push(`line ${i + 1}: recorded chain break (${rec.chain_break})`);
+      break;
+    }
+    if (i > 0 && rec.prev !== prevHash) {
+      breaks.push(`line ${i + 1}: prev does not match the previous line's hash`);
+      break;
+    }
+    prevHash = crypto.createHash('sha256').update(lines[i]).digest('hex');
+  }
+  return breaks;
+}
+
+// Append one beacon.log record as a testimony link. A broken chain already
+// on disk is recorded on the new line (chain_break) so the next audit sees
+// it; the record is still appended — sight, not a silent drop.
+export function appendBeaconRecord(dir, record) {
+  let id;
+  try { id = loadIdentity(dir); } catch { id = null; }
+  if (!id?.seal_priv) return false;
+  const key = testimonyMacKey(id.seal_priv);
+  const file = path.join(dir, 'beacon.log');
+  let prev = 'GENESIS';
+  let chainBreak = null;
+  if (fs.existsSync(file)) {
+    const text = fs.readFileSync(file, 'utf8');
+    const lines = text.split('\n').filter(Boolean);
+    if (lines.length) {
+      const breaks = verifyTestimonyText(text, key);
+      if (breaks.length) chainBreak = breaks[0];
+      else prev = crypto.createHash('sha256').update(lines[lines.length - 1]).digest('hex');
+    }
+  }
+  const rec = { ...record, prev };
+  if (chainBreak) rec.chain_break = chainBreak;
+  const mac = crypto.createHmac('sha256', key).update(JSON.stringify(rec)).digest('hex');
+  fs.appendFileSync(file, JSON.stringify({ ...rec, mac }) + '\n', { mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch {}
+  if (chainBreak) console.error(`WARNING: beacon.log testimony chain break (${chainBreak})`);
+  return true;
+}
 function storeTag(key, canonical) {
   return crypto.createHmac('sha256', key).update(canonical, 'utf8').digest('hex');
 }
@@ -911,6 +987,55 @@ export function verifyLocalRegister(doc) {
 
 function outboxPath(dir) { return path.join(dir, 'registry-outbox.jsonl'); }
 
+// Outbox lines are HMAC'd with the store key (F3). The MAC is over a
+// canonical JSON form of the entry with the mac field removed, so a
+// hand-written line cannot be synced unless it was sealed by a holder
+// of this identity. The mac stays in the queue file; it is stripped
+// before a registration is signed onto the wire.
+function canonicalOutboxJson(value) {
+  if (Array.isArray(value)) return `[${value.map((v) => canonicalOutboxJson(v)).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalOutboxJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+function outboxMac(key, entry) {
+  const copy = { ...entry };
+  delete copy.mac;
+  return crypto.createHmac('sha256', key).update(canonicalOutboxJson(copy), 'utf8').digest('hex');
+}
+function outboxMacEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+function sealOutboxEntry(dir, entry) {
+  const key = storeKeyForDir(dir);
+  if (!key) return null;
+  const sealed = { ...entry };
+  delete sealed.mac;
+  sealed.mac = outboxMac(key, sealed);
+  return sealed;
+}
+export function outboxEntryAuthentic(dir, entry) {
+  const key = storeKeyForDir(dir);
+  if (!key || !entry || typeof entry !== 'object') return false;
+  return outboxMacEqual(entry.mac, outboxMac(key, entry));
+}
+function stripOutboxMac(entry) {
+  if (!entry || entry.mac == null) return entry;
+  const copy = { ...entry };
+  delete copy.mac;
+  return copy;
+}
+export function appendOutboxEntry(dir, entry) {
+  const sealed = sealOutboxEntry(dir, entry);
+  if (!sealed) throw new Error('outbox: no identity to seal the queue entry');
+  const file = outboxPath(dir);
+  fs.appendFileSync(file, JSON.stringify(sealed) + '\n', { mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch {}
+}
+
 // OUTBOX CORRUPTION (Codex gap 8): the outbox is parsed LINE-WISE.
 // One unparseable line used to fail the whole read, the catch
 // returned [], and the next registerIssuances rewrite silently
@@ -950,7 +1075,8 @@ function readOutbox(dir) {
     try {
       const v = JSON.parse(line);
       if (typeof v !== 'object' || v === null || Array.isArray(v)) { bad.push({ line, reason: 'not-an-entry-object' }); continue; }
-      entries.push(v);
+      if (!outboxEntryAuthentic(dir, v)) { bad.push({ line, reason: 'outbox-mac-invalid' }); continue; }
+      entries.push(stripOutboxMac(v));
     } catch (e) {
       bad.push({ line, reason: `json-parse: ${e.message}` });
     }
@@ -969,7 +1095,13 @@ function writeOutbox(dir, entries) {
   ensureDir(dir);
   // Atomic (gap 8): the previous file survives intact until the new
   // content is complete on disk and renamed over it.
-  writeSecretAtomic(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
+  const sealed = [];
+  for (const e of entries) {
+    const s = sealOutboxEntry(dir, e);
+    if (!s) throw new Error('outbox: no identity to seal the queue entry');
+    sealed.push(s);
+  }
+  writeSecretAtomic(file, sealed.map((e) => JSON.stringify(e)).join('\n') + '\n');
 }
 
 // The offline queue, summarized for status surfaces (Gemini fix 1b):
@@ -1198,7 +1330,7 @@ export async function registerIssuances(dir, transport, frames, extrasByCanary =
     } else relevant.push(e);
   }
   const byCanary = new Map();
-  for (const e of [...relevant, ...fresh]) if (!byCanary.has(e.canary)) byCanary.set(e.canary, e);
+  for (const e of [...relevant, ...fresh]) if (!byCanary.has(e.canary)) byCanary.set(e.canary, stripOutboxMac(e));
   const all = [...byCanary.values()];
   if (!all.length) return { synced: 0, queued: others.length, refused: [] };
   let resp = null;
@@ -1803,7 +1935,7 @@ function cmdInspect(flags, pos) {
     };
     console.error(`BEACON ${JSON.stringify(record)}`);
     if (fs.existsSync(dir)) {
-      try { fs.appendFileSync(path.join(dir, 'beacon.log'), JSON.stringify(record) + '\n', { mode: 0o600 }); } catch {}
+      try { appendBeaconRecord(dir, record); } catch {}
     }
   }
   console.log(`canary:        ${frame.canary}`);
