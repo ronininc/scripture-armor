@@ -11,7 +11,7 @@ import net from 'node:net';
 import http from 'node:http';
 import {
   detectCommercialUse, verifySeatKey, evaluateLicense, licenseGate,
-  LICENSE_AUTHORITY_PUB_X, SEAT_PRICE_USD, clearBan, readBan,
+  LICENSE_AUTHORITY_PUB_X, clearBan, readBan,
   enrollTotp, verifyTotp, totpCode,
   registerSeatHash, hashSeatKey, seatHashPrefix, checkLicenseIntegrity,
   loadSeatRegistry, noteUnpaidProtectedAttempt, TOTP_FAIL_BAN_THRESHOLD,
@@ -47,7 +47,6 @@ function mintSeat({ privD, pubX, org = 'Acme Corp', seats = 1 } = {}) {
     org,
     issued_at: new Date().toISOString(),
     expires_at: null,
-    price_usd_per_seat: SEAT_PRICE_USD,
     issuer: 'Ronin Inc',
   };
   const body = Buffer.from(JSON.stringify(seat), 'utf8');
@@ -308,7 +307,7 @@ async function main() {
       verifyTotp(cdir, totpCode(cs));
       registerLibraryMember(cdir, 'corp-lib');
       const t = evaluateLicense({ storeDir: cdir, identityLabel: 'Lib Corp', env: {}, pubX: pub.x, streamDiscord: false });
-      check('library membership does not exempt companies ($1,500 seat)', t.state === 'pending-payment' && SEAT_PRICE_USD === 1500);
+      check('library membership does not exempt companies (paid seat)', t.state === 'pending-payment');
       fs.rmSync(cdir, { recursive: true, force: true });
     }
 

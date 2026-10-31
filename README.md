@@ -12,7 +12,7 @@ Scripture Armor seals what matters into packages that stay unreadable to everyon
 
 The [Ronin Skill Library](https://github.com/ronininc/ronin-skill-library) is a separate, free resource. Its access does not change Scripture Armor membership or activation.
 
-**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month after 30 days free: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
+**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership details are shared after review: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
 
 *How it works — the mechanism, for the technical reader — is documented below.*
 
@@ -856,7 +856,7 @@ The full battery runs every suite — `run-tests.mjs`,
 Scripture Armor is private and commercial. The download is public at
 <https://ronininc.org/scripture-armor>; access and licensing run
 through the application on that page: you apply, you're screened, and
-membership is **$99/month after 30 days free**. No seat is sold
+membership details are shared after review. No seat is sold
 anywhere else.
 
 When a membership lapses, improvements lock — the service does not.

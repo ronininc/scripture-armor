@@ -70,7 +70,7 @@ import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
 import {
-  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT, JOIN_LIBRARY_HINT,
+  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, CONTACT_URL, BUY_SEAT_HINT, JOIN_LIBRARY_HINT,
   enrollTotp, verifyTotp, isTotpEnrolled,
 } from './license.mjs';
 
@@ -3725,7 +3725,6 @@ function serve(flags) {
               license_state: licenseStatus.state,
               join_library_hint: JOIN_LIBRARY_HINT,
               contact: CONTACT_URL,
-              seat_price_usd: SEAT_PRICE_USD,
               buy_seat_hint: BUY_SEAT_HINT,
             });
             // If unpaid attempts just flipped to banned, refresh.
@@ -3771,7 +3770,6 @@ function serve(flags) {
               license_seat_hash_prefix: licenseStatus.seat_hash_prefix || null,
               license_signals: licenseStatus.signals,
               license_contact: CONTACT_URL,
-              license_seat_price_usd: SEAT_PRICE_USD,
               license_buy_hint: BUY_SEAT_HINT,
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
