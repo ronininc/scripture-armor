@@ -1,39 +1,12 @@
-# Scripture Armor — standalone
+# Scripture Armor
 
-**Seal any file — or an entire repository — inside a closed loop only its
-own machine can open, and know by hash if it ever comes back wrong.**
-Zero-dependency Node.js ≥ 24. No npm install, no network, no account.
-`node:crypto`, `node:fs`, `node:net`, and nothing else.
+**A sealed vault for your keys, your data, and your software — where nothing gets in or out without the owner's approval.**
 
-Scripture Armor began as a design for one person's key vault. It is
-released on its own because the problem it answers is everyone's:
-public-key cryptography is under a closing window (see *Threat model*),
-recorded ciphertext is a time capsule for whoever breaks the math later,
-and most "encrypted file" tools still reduce to a password somebody can
-phish, reuse, or brute-force offline. Scripture Armor has no password.
-There is a *machine* instead: the copy you sealed to, a registry of the
-hashes that machine issued, and an owner who approves every opening.
+Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
 
-- `armor.mjs` — the client: identity, address book, wrap, register,
-  inspect, and whole-repo wrap / unwrap / verify.
-- `vaultd.mjs` — the vault daemon: the loop's boundary keeper. It alone
-  can open what was sealed to its copy, it checks every returning package
-  against the hashes it issued, and it acts only after the owner approves.
-- `dns-profiles/` — configuration profiles that point a phone's or a
-  computer's DNS lookups at a resolver inside your own loop (see
-  *DNS: the agnostic-tracks surface for traffic*).
+**Status:** Scripture Armor is private and commercial. There is no public download. Access is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
 
-> **Prerequisite: scan and clean the system before installing.**
-> Scripture Armor protects what is inside its closed loop (sealed
-> packets, their docking, and owner approvals). By design, it does not
-> clean a machine that's already compromised, and it doesn't cover
-> secrets, sessions, or processes outside the loop. Run a full
-> malware/breach scan first (on macOS, `mac/breach-scan.sh` plus your
-> AV of choice), remove anything it finds, and only then install. Run AI
-> agents under a different OS user from the vault owner. Owner approvals
-> need a code from the separate approver (see
-> `docs/approval-hardening.md`). The owner docks under the same checks as
-> everyone, with no bypass.
+*How it works — the mechanism, for the technical reader — is documented below.*
 
 ---
 
@@ -761,45 +734,18 @@ The full battery across every suite — `run-tests.mjs`,
 `run-tests-gemini-fix.mjs` — totals **431 checks** (53 + 83 + 94 +
 61 + 27 + 68 + 22 + 23; the scan suite additionally defers 4 checks
 to the cell suite).
-
 ## License
 
-**PolyForm Noncommercial License 1.0.0 — see `LICENSE`.** Scripture Armor is
-source available. You may read, use, copy and modify it for personal,
-research, educational and other noncommercial purposes, free of charge.
+Scripture Armor is private and commercial. Access and licensing run
+through the application at <https://ronininc.org/scripture-armor>:
+you apply, you're screened, and membership is **$99/month**. There is
+no free tier, and no seat is sold anywhere else.
 
-**Companies and any commercial use require a paid seat from Ronin Inc —
-USD $1,500 per seat.** Buy a seat in the **Ronin Inc Discord**, paid in
-crypto via **K-Pay**; the seat key is issued after payment. (Discord invite
-link not published here yet — until then, start at
-<https://ronininc.org/contact>.)
+When a membership lapses, improvements lock — the service does not.
+What you already run keeps running; what is new waits for renewal.
 
-### Commercial enforcement (daemon)
-
-`license.mjs` is a contained module the vault daemon calls (holes only).
-
-1. **TOTP 2FA first** — enroll once; vault keeps an encrypted secret + fingerprint
-   hash only. Individuals and commercial users both pass 2FA.
-2. **Individuals** (no commercial signals) use free after 2FA **only if admitted
-   to the Ronin Inc Discord library** (membership-token hash in
-   `library-registry.json`); otherwise **pending-library**. See
-   [docs/library-membership.md](docs/library-membership.md).
-3. **Commercial** without a seat hash in the vault allowlist enters
-   **pending-payment** (not a ban): buy a $1,500 seat in the Ronin Inc Discord,
-   pay in crypto via K-Pay; seat key issued after payment. Protected ops wait.
-4. **Ban only on circumvention** — TOTP failures ≥ 5, forged/unregistered seat
-   key, license/registry integrity mismatch, or unpaid protected-ops ≥ 5.
-   Banned installs are blocked and ignored except `status`.
-5. **Seat allowlist** — `seat-registry.json` stores SHA-256 of issued keys
-   (never the key). Optional Discord webhook: `SCRIPTURE_DISCORD_WEBHOOK`
-   (hash prefix + result + timestamp only).
-
-See `docs/seat-keys.md`. Fallback contact: <https://ronininc.org/contact>.
-
-**Limit:** source-available honesty gate, not DRM.
-
-Versions published before the PolyForm change were released under the Apache
-License 2.0 and remain available under those terms.
+Versions published before the licence change were released under the
+Apache License 2.0 and remain available under those terms.
 
 ## Origin
 
