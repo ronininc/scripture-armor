@@ -197,7 +197,9 @@ console.log('\n[L9] npm package identity keeps scopes security-significant');
   }
 
   const canonical = fs.readFileSync(path.join(FIX, 'regression', 'mcp-canonical', 'package.json'), 'utf8');
+  const canonicalPackage = JSON.parse(canonical);
   const canonicalFindings = manifestFindings(canonical, 'package.json');
+  check('canonical MCP fixture uses the verified CRM lockfile version', canonicalPackage.dependencies?.['@modelcontextprotocol/server'] === '2.0.0');
   check('canonical MCP manifest fixture has no typosquat finding', !canonicalFindings.some((f) => f.rule === 'manifest-typosquat'));
 
   const definitelyTyped = fs.readFileSync(path.join(FIX, 'regression', 'definitelytyped-canonical', 'package.json'), 'utf8');
