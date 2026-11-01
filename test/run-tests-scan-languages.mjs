@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scanFile, scanSourceText, classifyBuffer, loadPolicy, INLINE_MAX_BYTES, findGhidra } from '../scan.mjs';
-import { manifestFindings, typosquatOf } from '../scan-langs.mjs';
+import { manifestFindings, namespaceShadowOf, POPULAR_NPM, typosquatOf, VERIFIED_SCOPED_NPM, VERIFIED_SCOPED_NPM_PROVENANCE } from '../scan-langs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -168,18 +168,29 @@ console.log('\n[L8] ronin-secret-* rules (folded in from the CRM armor daemon)')
 
 console.log('\n[L9] npm package identity keeps scopes security-significant');
 {
-  const popular = ['react', 'express', 'lodash', 'jest', 'semver', '@modelcontextprotocol/server', '@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest'];
+  const popular = POPULAR_NPM;
   check('known MCP package matches its full canonical identity', typosquatOf('@modelcontextprotocol/server', popular) === null);
-  for (const name of ['@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest']) {
+  for (const name of VERIFIED_SCOPED_NPM) {
     check(`${name} matches its verified full canonical identity`, typosquatOf(name, popular) === null);
   }
+  check('scoped provenance corpus has no duplicate identities', new Set(VERIFIED_SCOPED_NPM).size === VERIFIED_SCOPED_NPM.length);
+  check('every scoped provenance group records registry, date, publisher, and repository evidence', Object.values(VERIFIED_SCOPED_NPM_PROVENANCE).every((group) => group.checkedAt && group.registry === 'https://registry.npmjs.org/' && group.publisher && group.repository && group.packages.length));
   check('lookalike MCP scope is denied', typosquatOf('@modelcontextprotoco1/server', popular) === '@modelcontextprotocol/server');
   check('lookalike MCP basename is denied', typosquatOf('@modelcontextprotocol/servre', popular) === '@modelcontextprotocol/server');
   check('transposed unscoped package is denied', typosquatOf('exprses', popular) === 'express');
-  check('foreign namespace cannot impersonate an unscoped package', typosquatOf('@evil/express', popular) === 'express');
-  check('foreign namespace cannot impersonate React', typosquatOf('@evil/react', popular) === 'react');
+  check('foreign namespace is not mislabeled a one-edit typosquat', typosquatOf('@evil/express', popular) === null);
+  check('foreign namespace shadow remains visible', namespaceShadowOf('@evil/express', popular) === 'express');
+  check('foreign React namespace shadow remains visible', namespaceShadowOf('@evil/react', popular) === 'react');
   check('lookalike DefinitelyTyped scope is denied', typosquatOf('@typez/react', popular) === '@types/react');
   check('lookalike DefinitelyTyped basename is denied', typosquatOf('@types/recat', popular) === '@types/react');
+  check('lookalike Babel scope is denied', typosquatOf('@babe1/core', popular) === '@babel/core');
+  check('lookalike Babel basename is denied', typosquatOf('@babel/croe', popular) === '@babel/core');
+  check('lookalike ESLint scope is denied', typosquatOf('@es1int/js', popular) === '@eslint/js');
+  check('lookalike Cloudflare scope is denied', typosquatOf('@cloudf1are/workers-types', popular) === '@cloudflare/workers-types');
+  for (const base of popular.filter((name) => !name.startsWith('@'))) {
+    const counterpart = `@types/${base}`;
+    check(`${counterpart} is never a high typosquat solely for sharing a basename`, typosquatOf(counterpart, popular) === null);
+  }
 
   const canonical = fs.readFileSync(path.join(FIX, 'regression', 'mcp-canonical', 'package.json'), 'utf8');
   const canonicalFindings = manifestFindings(canonical, 'package.json');
@@ -192,9 +203,10 @@ console.log('\n[L9] npm package identity keeps scopes security-significant');
   const malicious = fs.readFileSync(path.join(FIX, 'regression', 'npm-lookalikes', 'package.json'), 'utf8');
   const maliciousFindings = manifestFindings(malicious, 'package.json');
   const typoDetails = maliciousFindings.filter((f) => f.rule === 'manifest-typosquat').map((f) => f.detail).join('\n');
-  for (const name of ['@modelcontextprotoco1/server', '@modelcontextprotocol/servre', 'exprses', '@evil/express']) {
+  for (const name of ['@modelcontextprotoco1/server', '@modelcontextprotocol/servre', 'exprses']) {
     check(`${name} fixture is denied as a typosquat`, typoDetails.includes(`"${name}"`), typoDetails);
   }
+  check('@evil/express fixture remains visible as namespace shadowing', maliciousFindings.some((f) => f.rule === 'manifest-namespace-shadow' && f.severity === 'medium' && f.detail.includes('"@evil/express"')));
   check('unsafe install-hook fixture remains high severity', maliciousFindings.some((f) => f.rule === 'manifest-install-hook-exec' && f.severity === 'high' && f._promote));
 }
 

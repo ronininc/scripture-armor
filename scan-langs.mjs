@@ -406,11 +406,34 @@ export function htmlFindings(text, name, scanner) {
 // Package manifests: install hooks and typosquats.
 // ---------------------------------------------------------------------------
 
-const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs',
-  // Exact verified scoped identities. This is deliberately not a trusted-scope
-  // rule: every canonical package is named in full, and nearby scope/basename
-  // spellings still enter the typo checks below.
-  '@modelcontextprotocol/server', '@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest'];
+// Registry metadata checked 2026-11-01. These are exact identities grouped by
+// independently reviewable provenance, not trusted-scope wildcards. Registry
+// existence alone is insufficient: every group records its publisher/source.
+export const VERIFIED_SCOPED_NPM_PROVENANCE = Object.freeze({
+  definitelyTyped: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'types <ts-npm-types@microsoft.com>',
+    repository: 'https://github.com/DefinitelyTyped/DefinitelyTyped',
+    packages: Object.freeze(['@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/debug', '@types/request', '@types/webpack', '@types/jquery', '@types/eslint', '@types/jest', '@types/mocha', '@types/yargs', '@types/body-parser', '@types/cors', '@types/nodemailer', '@types/bcrypt', '@types/jsonwebtoken', '@types/ws', '@types/node-fetch', '@types/event-stream', '@types/ua-parser-js', '@types/rc', '@types/better-sqlite3', '@types/pg', '@types/mysql', '@types/semver', '@types/minimist', '@types/qs', '@types/node']),
+  }),
+  microsoftTypesStubs: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'types <ts-npm-types@microsoft.com> / types <ryan.cavanaugh@microsoft.com>',
+    repository: 'npm metadata identifies Microsoft types publisher; packages are exact legacy/stub identities and may point at their owning upstream',
+    packages: Object.freeze(['@types/axios', '@types/chalk', '@types/commander', '@types/moment', '@types/typescript', '@types/vue', '@types/next', '@types/dotenv', '@types/prettier', '@types/uuid', '@types/mongoose', '@types/socket.io', '@types/rollup', '@types/tailwindcss', '@types/stripe', '@types/puppeteer', '@types/electron', '@types/colors', '@types/eslint-scope', '@types/fsevents', '@types/sqlite3', '@types/redis', '@types/sharp', '@types/glob']),
+  }),
+  officialOrganizations: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'organization maintainers corroborated by each upstream repository',
+    repository: 'modelcontextprotocol/typescript-sdk; babel/babel; eslint/eslint; cloudflare/workerd',
+    packages: Object.freeze(['@modelcontextprotocol/server', '@babel/core', '@eslint/js', '@cloudflare/workers-types']),
+  }),
+});
+export const VERIFIED_SCOPED_NPM = Object.freeze(Object.values(VERIFIED_SCOPED_NPM_PROVENANCE).flatMap((group) => group.packages));
+export const POPULAR_NPM = Object.freeze(['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs', ...VERIFIED_SCOPED_NPM]);
 const POPULAR_PY = ['requests', 'urllib3', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'setuptools', 'pyyaml', 'cryptography', 'pillow', 'matplotlib', 'scipy', 'tensorflow', 'torch', 'beautifulsoup4', 'selenium', 'colorama', 'python-dateutil', 'openai', 'fastapi', 'pydantic', 'jinja2', 'click', 'pytest', 'six', 'certifi', 'idna', 'aiohttp', 'httpx', 'discord.py', 'web3', 'paramiko'];
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -422,19 +445,19 @@ function lev(a, b) {
   }
   return d[a.length][b.length];
 }
+function npmIdentity(value) {
+  const full = String(value).toLowerCase();
+  const m = full.match(/^@([^/]+)\/(.+)$/);
+  return m ? { full, scope: m[1], base: m[2] } : { full, scope: null, base: full };
+}
+function npmNameTypo(candidate, reference) {
+  const norm = (s) => s.replace(/[-_.]/g, '');
+  return (norm(candidate) === norm(reference) && candidate !== reference)
+    || (reference.length >= 4 && lev(candidate, reference) === 1);
+}
 export function typosquatOf(dep, popular) {
-  const parse = (value) => {
-    const full = String(value).toLowerCase();
-    const m = full.match(/^@([^/]+)\/(.+)$/);
-    return m ? { full, scope: m[1], base: m[2] } : { full, scope: null, base: full };
-  };
-  const typo = (candidate, reference) => {
-    const norm = (s) => s.replace(/[-_.]/g, '');
-    return (norm(candidate) === norm(reference) && candidate !== reference)
-      || (reference.length >= 4 && lev(candidate, reference) === 1);
-  };
-  const candidate = parse(dep);
-  const references = popular.map(parse);
+  const candidate = npmIdentity(dep);
+  const references = popular.map(npmIdentity);
   if (references.some((reference) => candidate.full === reference.full)) return null;
   // Resolve an explicitly-known scoped family before considering whether its
   // basename impersonates an unscoped package (for example server/semver).
@@ -446,16 +469,25 @@ export function typosquatOf(dep, popular) {
       // A scoped identity is canonical as a whole. Only compare its components
       // with another explicitly-known scoped identity; never compare its
       // basename with unrelated unscoped names.
-      if ((candidate.scope === reference.scope && typo(candidate.base, reference.base))
-        || (candidate.base === reference.base && typo(candidate.scope, reference.scope))) return reference.full;
+      if ((candidate.scope === reference.scope && npmNameTypo(candidate.base, reference.base))
+        || (candidate.base === reference.base && npmNameTypo(candidate.scope, reference.scope))) return reference.full;
       continue;
     }
-    if (candidate.scope && !reference.scope) {
-      // A foreign namespace does not make a popular unscoped name safe.
-      if (candidate.base === reference.base || typo(candidate.base, reference.base)) return reference.full;
-      continue;
-    }
-    if (!candidate.scope && !reference.scope && typo(candidate.base, reference.base)) return reference.full;
+    // Scoped and unscoped npm identities occupy different namespaces. Sharing
+    // a basename is not itself a one-edit typosquat; namespace shadowing is
+    // reported separately below without claiming equivalence.
+    if (candidate.scope && !reference.scope) continue;
+    if (!candidate.scope && !reference.scope && npmNameTypo(candidate.base, reference.base)) return reference.full;
+  }
+  return null;
+}
+export function namespaceShadowOf(dep, popular) {
+  const candidate = npmIdentity(dep);
+  if (!candidate.scope) return null;
+  const references = popular.map(npmIdentity);
+  if (references.some((reference) => candidate.full === reference.full)) return null;
+  for (const reference of references) {
+    if (!reference.scope && (candidate.base === reference.base || npmNameTypo(candidate.base, reference.base))) return reference.full;
   }
   return null;
 }
@@ -482,6 +514,10 @@ export function manifestFindings(text, name) {
     for (const d of names) {
       const t = typosquatOf(d, POPULAR_NPM);
       if (t) F('manifest-typosquat', 'high', `dependency "${d}" is one edit from popular package "${t}" — possible typosquat`);
+      else {
+        const shadow = namespaceShadowOf(d, POPULAR_NPM);
+        if (shadow) F('manifest-namespace-shadow', 'medium', `scoped dependency "${d}" resembles unscoped package "${shadow}" but is a distinct npm identity — verify namespace/publisher provenance`);
+      }
       const spec = String(deps[d]);
       if (/^(?:https?:|git\+|git:|github:|[\w-]+\/[\w.-]+(?:#.*)?$)/.test(spec) && !/^workspace:|^file:|^link:|^npm:/.test(spec)) F('src-manifest-git-dep', 'low', `dependency "${d}" resolves from ${spec.slice(0, 100)}, not the registry`);
     }
