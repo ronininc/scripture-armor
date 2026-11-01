@@ -428,8 +428,8 @@ export const VERIFIED_SCOPED_NPM_PROVENANCE = Object.freeze({
     checkedAt: '2026-11-01',
     registry: 'https://registry.npmjs.org/',
     publisher: 'organization maintainers corroborated by each upstream repository',
-    repository: 'modelcontextprotocol/typescript-sdk; babel/babel; eslint/eslint; cloudflare/workerd',
-    packages: Object.freeze(['@modelcontextprotocol/server', '@babel/core', '@eslint/js', '@cloudflare/workers-types']),
+    repository: 'modelcontextprotocol/typescript-sdk; babel/babel; eslint/eslint; cloudflare/workerd; cloudflare/puppeteer',
+    packages: Object.freeze(['@modelcontextprotocol/server', '@babel/core', '@eslint/js', '@cloudflare/workers-types', '@cloudflare/puppeteer']),
   }),
 });
 export const VERIFIED_SCOPED_NPM = Object.freeze(Object.values(VERIFIED_SCOPED_NPM_PROVENANCE).flatMap((group) => group.packages));

@@ -187,6 +187,10 @@ console.log('\n[L9] npm package identity keeps scopes security-significant');
   check('lookalike Babel basename is denied', typosquatOf('@babel/croe', popular) === '@babel/core');
   check('lookalike ESLint scope is denied', typosquatOf('@es1int/js', popular) === '@eslint/js');
   check('lookalike Cloudflare scope is denied', typosquatOf('@cloudf1are/workers-types', popular) === '@cloudflare/workers-types');
+  check('official Cloudflare Puppeteer identity is canonical', typosquatOf('@cloudflare/puppeteer', popular) === null && namespaceShadowOf('@cloudflare/puppeteer', popular) === null);
+  check('lookalike Cloudflare Puppeteer scope is denied', typosquatOf('@cloudf1are/puppeteer', popular) === '@cloudflare/puppeteer');
+  check('lookalike Cloudflare Puppeteer basename is denied', typosquatOf('@cloudflare/puppeter', popular) === '@cloudflare/puppeteer');
+  check('foreign Puppeteer namespace remains blocking', namespaceShadowOf('@evil/puppeteer', popular) === 'puppeteer');
   for (const base of popular.filter((name) => !name.startsWith('@'))) {
     const counterpart = `@types/${base}`;
     check(`${counterpart} is never a high typosquat solely for sharing a basename`, typosquatOf(counterpart, popular) === null);
