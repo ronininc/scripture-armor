@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scanFile, scanSourceText, classifyBuffer, loadPolicy, INLINE_MAX_BYTES, findGhidra } from '../scan.mjs';
-import { detectLangs } from '../scan-langs.mjs';
+import { detectLangs, manifestFindings, typosquatOf } from '../scan-langs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -214,6 +214,28 @@ console.log('\n[L8] ronin-secret-* rules (folded in from the CRM armor daemon)')
     const r = scanSourceText(`const k = "${val}";\n`, 'cfg.unknownext', '');
     check(`${rule} fires`, r.findings.some((f) => f.rule === rule && f.severity === 'high'), rules(r).join(','));
   }
+}
+
+console.log('\n[L9] npm package identity keeps scopes security-significant');
+{
+  const popular = ['express', 'semver', '@modelcontextprotocol/server'];
+  check('known MCP package matches its full canonical identity', typosquatOf('@modelcontextprotocol/server', popular) === null);
+  check('lookalike MCP scope is denied', typosquatOf('@modelcontextprotoco1/server', popular) === '@modelcontextprotocol/server');
+  check('lookalike MCP basename is denied', typosquatOf('@modelcontextprotocol/servre', popular) === '@modelcontextprotocol/server');
+  check('transposed unscoped package is denied', typosquatOf('exprses', popular) === 'express');
+  check('foreign namespace cannot impersonate an unscoped package', typosquatOf('@evil/express', popular) === 'express');
+
+  const canonical = fs.readFileSync(path.join(FIX, 'regression', 'mcp-canonical', 'package.json'), 'utf8');
+  const canonicalFindings = manifestFindings(canonical, 'package.json');
+  check('canonical MCP manifest fixture has no typosquat finding', !canonicalFindings.some((f) => f.rule === 'manifest-typosquat'));
+
+  const malicious = fs.readFileSync(path.join(FIX, 'regression', 'npm-lookalikes', 'package.json'), 'utf8');
+  const maliciousFindings = manifestFindings(malicious, 'package.json');
+  const typoDetails = maliciousFindings.filter((f) => f.rule === 'manifest-typosquat').map((f) => f.detail).join('\n');
+  for (const name of ['@modelcontextprotoco1/server', '@modelcontextprotocol/servre', 'exprses', '@evil/express']) {
+    check(`${name} fixture is denied as a typosquat`, typoDetails.includes(`"${name}"`), typoDetails);
+  }
+  check('unsafe install-hook fixture remains high severity', maliciousFindings.some((f) => f.rule === 'manifest-install-hook-exec' && f.severity === 'high' && f._promote));
 }
 
 fs.rmSync(T, { recursive: true, force: true });

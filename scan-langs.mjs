@@ -426,7 +426,7 @@ export function htmlFindings(text, name, scanner) {
 // Package manifests: install hooks and typosquats.
 // ---------------------------------------------------------------------------
 
-const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs'];
+const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs', '@modelcontextprotocol/server'];
 const POPULAR_PY = ['requests', 'urllib3', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'setuptools', 'pyyaml', 'cryptography', 'pillow', 'matplotlib', 'scipy', 'tensorflow', 'torch', 'beautifulsoup4', 'selenium', 'colorama', 'python-dateutil', 'openai', 'fastapi', 'pydantic', 'jinja2', 'click', 'pytest', 'six', 'certifi', 'idna', 'aiohttp', 'httpx', 'discord.py', 'web3', 'paramiko'];
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -439,13 +439,39 @@ function lev(a, b) {
   return d[a.length][b.length];
 }
 export function typosquatOf(dep, popular) {
-  const n = dep.toLowerCase().replace(/^@[^/]+\//, '');
-  if (popular.includes(dep.toLowerCase()) || popular.includes(n)) return null;
-  for (const p of popular) {
-    if (n === p) return null;
+  const parse = (value) => {
+    const full = String(value).toLowerCase();
+    const m = full.match(/^@([^/]+)\/(.+)$/);
+    return m ? { full, scope: m[1], base: m[2] } : { full, scope: null, base: full };
+  };
+  const typo = (candidate, reference) => {
     const norm = (s) => s.replace(/[-_.]/g, '');
-    if (norm(n) === norm(p) && n !== p) return p;
-    if (p.length >= 4 && lev(n, p) === 1) return p;
+    return (norm(candidate) === norm(reference) && candidate !== reference)
+      || (reference.length >= 4 && lev(candidate, reference) === 1);
+  };
+  const candidate = parse(dep);
+  const references = popular.map(parse);
+  if (references.some((reference) => candidate.full === reference.full)) return null;
+  // Resolve an explicitly-known scoped family before considering whether its
+  // basename impersonates an unscoped package (for example server/semver).
+  const ordered = candidate.scope
+    ? [...references.filter((reference) => reference.scope), ...references.filter((reference) => !reference.scope)]
+    : references;
+  for (const reference of ordered) {
+    if (candidate.scope && reference.scope) {
+      // A scoped identity is canonical as a whole. Only compare its components
+      // with another explicitly-known scoped identity; never compare its
+      // basename with unrelated unscoped names.
+      if ((candidate.scope === reference.scope && typo(candidate.base, reference.base))
+        || (candidate.base === reference.base && typo(candidate.scope, reference.scope))) return reference.full;
+      continue;
+    }
+    if (candidate.scope && !reference.scope) {
+      // A foreign namespace does not make a popular unscoped name safe.
+      if (candidate.base === reference.base || typo(candidate.base, reference.base)) return reference.full;
+      continue;
+    }
+    if (!candidate.scope && !reference.scope && typo(candidate.base, reference.base)) return reference.full;
   }
   return null;
 }

