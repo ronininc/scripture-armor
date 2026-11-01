@@ -516,7 +516,7 @@ export function manifestFindings(text, name) {
       if (t) F('manifest-typosquat', 'high', `dependency "${d}" is one edit from popular package "${t}" — possible typosquat`);
       else {
         const shadow = namespaceShadowOf(d, POPULAR_NPM);
-        if (shadow) F('manifest-namespace-shadow', 'medium', `scoped dependency "${d}" resembles unscoped package "${shadow}" but is a distinct npm identity — verify namespace/publisher provenance`);
+        if (shadow) F('manifest-namespace-shadow', 'high', `scoped dependency "${d}" resembles unscoped package "${shadow}" but is a distinct npm identity — verify namespace/publisher provenance`);
       }
       const spec = String(deps[d]);
       if (/^(?:https?:|git\+|git:|github:|[\w-]+\/[\w.-]+(?:#.*)?$)/.test(spec) && !/^workspace:|^file:|^link:|^npm:/.test(spec)) F('src-manifest-git-dep', 'low', `dependency "${d}" resolves from ${spec.slice(0, 100)}, not the registry`);

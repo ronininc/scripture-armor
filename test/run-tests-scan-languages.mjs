@@ -206,7 +206,7 @@ console.log('\n[L9] npm package identity keeps scopes security-significant');
   for (const name of ['@modelcontextprotoco1/server', '@modelcontextprotocol/servre', 'exprses']) {
     check(`${name} fixture is denied as a typosquat`, typoDetails.includes(`"${name}"`), typoDetails);
   }
-  check('@evil/express fixture remains visible as namespace shadowing', maliciousFindings.some((f) => f.rule === 'manifest-namespace-shadow' && f.severity === 'medium' && f.detail.includes('"@evil/express"')));
+  check('@evil/express fixture remains blocking namespace shadowing', maliciousFindings.some((f) => f.rule === 'manifest-namespace-shadow' && f.severity === 'high' && !f._promote && f.detail.includes('"@evil/express"')));
   check('unsafe install-hook fixture remains high severity', maliciousFindings.some((f) => f.rule === 'manifest-install-hook-exec' && f.severity === 'high' && f._promote));
 }
 
