@@ -426,7 +426,11 @@ export function htmlFindings(text, name, scanner) {
 // Package manifests: install hooks and typosquats.
 // ---------------------------------------------------------------------------
 
-const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs', '@modelcontextprotocol/server'];
+const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs',
+  // Exact verified scoped identities. This is deliberately not a trusted-scope
+  // rule: every canonical package is named in full, and nearby scope/basename
+  // spellings still enter the typo checks below.
+  '@modelcontextprotocol/server', '@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest'];
 const POPULAR_PY = ['requests', 'urllib3', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'setuptools', 'pyyaml', 'cryptography', 'pillow', 'matplotlib', 'scipy', 'tensorflow', 'torch', 'beautifulsoup4', 'selenium', 'colorama', 'python-dateutil', 'openai', 'fastapi', 'pydantic', 'jinja2', 'click', 'pytest', 'six', 'certifi', 'idna', 'aiohttp', 'httpx', 'discord.py', 'web3', 'paramiko'];
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
