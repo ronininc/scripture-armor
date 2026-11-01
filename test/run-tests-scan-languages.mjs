@@ -168,16 +168,26 @@ console.log('\n[L8] ronin-secret-* rules (folded in from the CRM armor daemon)')
 
 console.log('\n[L9] npm package identity keeps scopes security-significant');
 {
-  const popular = ['express', 'semver', '@modelcontextprotocol/server'];
+  const popular = ['react', 'express', 'lodash', 'jest', 'semver', '@modelcontextprotocol/server', '@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest'];
   check('known MCP package matches its full canonical identity', typosquatOf('@modelcontextprotocol/server', popular) === null);
+  for (const name of ['@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/node', '@types/jest']) {
+    check(`${name} matches its verified full canonical identity`, typosquatOf(name, popular) === null);
+  }
   check('lookalike MCP scope is denied', typosquatOf('@modelcontextprotoco1/server', popular) === '@modelcontextprotocol/server');
   check('lookalike MCP basename is denied', typosquatOf('@modelcontextprotocol/servre', popular) === '@modelcontextprotocol/server');
   check('transposed unscoped package is denied', typosquatOf('exprses', popular) === 'express');
   check('foreign namespace cannot impersonate an unscoped package', typosquatOf('@evil/express', popular) === 'express');
+  check('foreign namespace cannot impersonate React', typosquatOf('@evil/react', popular) === 'react');
+  check('lookalike DefinitelyTyped scope is denied', typosquatOf('@typez/react', popular) === '@types/react');
+  check('lookalike DefinitelyTyped basename is denied', typosquatOf('@types/recat', popular) === '@types/react');
 
   const canonical = fs.readFileSync(path.join(FIX, 'regression', 'mcp-canonical', 'package.json'), 'utf8');
   const canonicalFindings = manifestFindings(canonical, 'package.json');
   check('canonical MCP manifest fixture has no typosquat finding', !canonicalFindings.some((f) => f.rule === 'manifest-typosquat'));
+
+  const definitelyTyped = fs.readFileSync(path.join(FIX, 'regression', 'definitelytyped-canonical', 'package.json'), 'utf8');
+  const definitelyTypedFindings = manifestFindings(definitelyTyped, 'package.json');
+  check('ordinary DefinitelyTyped devDependencies have no typosquat finding', !definitelyTypedFindings.some((f) => f.rule === 'manifest-typosquat'));
 
   const malicious = fs.readFileSync(path.join(FIX, 'regression', 'npm-lookalikes', 'package.json'), 'utf8');
   const maliciousFindings = manifestFindings(malicious, 'package.json');
