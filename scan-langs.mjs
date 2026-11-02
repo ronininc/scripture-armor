@@ -121,7 +121,7 @@ export const RULES = [
   // `getUserMedia` function or assign a fake implementation to the browser
   // object. Match invocation/binding of the native API (including optional
   // chaining and destructuring), while leaving those inert mocks alone.
-  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices(?:\?\.|\.)getUserMedia(?=\s*(?:\(|\?\.\s*\(|(?:\?\.|\.)bind\s*\())|\{\s*getUserMedia\s*\}\s*=\s*navigator\.mediaDevices|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
+  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices(?:\?\.|\.)getUserMedia(?=\s*(?:\(|\?\.\s*\(|(?:\?\.|\.)bind\s*\())|\{\s*getUserMedia\s*\}\s*=\s*navigator\.mediaDevices|\b(?:options|deps|provider|mediaDevices)\.getUserMedia\s*\(|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
   // ---------------- Python ----------------
   R('src-py-eval-exec', 'high', ['py'], /(?<![\w.])(?:eval|exec)\s*\(/, 'eval/exec of a string as code', { promote: true, fam: 'eval-exec' }),
   R('src-py-os-system', 'high', ['py'], /\bos\.(?:system|popen|exec[lv]p?e?)\s*\(/, 'os.system/os.popen/os.exec* shell execution', { promote: true, fam: 'shell-exec' }),
