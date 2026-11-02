@@ -35,7 +35,9 @@ $witnessFile = Join-Path $state 'witness.log'
 $powerShell = Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $fixtureId = [Guid]::NewGuid().ToString('N')
 $username = 'SAWinTest-' + $fixtureId.Substring(0,8)
-$description = 'ScriptureArmor disposable CI fixture ' + $fixtureId
+# New-LocalUser descriptions allow 48 characters: this prefix + full GUID = 38.
+# https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.localaccounts/new-localuser?view=powershell-5.1#-description
+$description = 'SA-CI ' + $fixtureId
 $staging = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) ('ScriptureArmorCI-' + $fixtureId)
 $ownerSid = $null; $password = $null; $enrollment = $null; $secret = $null
 $accountCreated = $false; $stagingCreated = $false; $deploymentAttempted = $false

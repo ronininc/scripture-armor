@@ -69,6 +69,10 @@ test('actual native source/build and runtime fixture are mandatory, not mocked r
 });
 
 test('fixture requires actual separate standard-user logon, not administrator impersonation by label', () => {
+  const descriptionPrefix = fixture.match(/^\$description = '([^']*)' \+ \$fixtureId$/m)?.[1];
+  assert.equal(descriptionPrefix, 'SA-CI ');
+  assert.ok(descriptionPrefix.length + 32 <= 48, 'New-LocalUser description must fit its native 48-character limit');
+  assert.match(fixture, /\$fixtureId = \[Guid\]::NewGuid\(\)\.ToString\('N'\)/);
   assert.match(fixture, /New-LocalUser -Name \$username -Password \$password/);
   assert.match(fixture, /\$psi\.UserName=\$username/);
   assert.match(fixture, /\$psi\.Password=\$password/);
