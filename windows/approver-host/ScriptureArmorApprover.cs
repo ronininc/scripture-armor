@@ -65,6 +65,52 @@ namespace ScriptureArmor.WindowsApprover
         }
     }
 
+    // BEGIN PURE STARTUP DIAGNOSTICS: no paths, messages, data or OS calls.
+    internal enum StartupStage
+    {
+        StartContract = 1, Configuration = 2, ServiceIdentity = 3,
+        StateAcl = 4, ProcessDacl = 5, OwnerPipe = 6, AdminPipe = 7,
+        WorkerLaunch = 8, WorkerHandshake = 9, ListenerLaunch = 10
+    }
+
+    internal static class StartupFailure
+    {
+        // Bit 29 marks an application-defined Win32 error. Stage occupies
+        // bits 24..27, category bits 20..23, native Win32 error bits 0..15.
+        // Bits 16..19, 28, 30 and 31 remain zero. Never truncate an arbitrary
+        // HRESULT into a plausible native error or export exception text.
+        internal static int Encode(StartupStage stage, Exception exception)
+        {
+            for (int i = 0; i < 8 && exception != null && exception.InnerException != null &&
+                (exception is TypeInitializationException || exception is System.Reflection.TargetInvocationException); i++)
+                exception = exception.InnerException;
+
+            int category;
+            if (exception is UnauthorizedAccessException) category = 1;
+            else if (exception is InvalidDataException) category = 4;
+            else if (exception is IOException) category = 2;
+            else if (exception is Win32Exception) category = 3;
+            else if (exception is TimeoutException) category = 5;
+            else if (exception is OperationCanceledException) category = 6;
+            else if (exception is ArgumentException) category = 7;
+            else if (exception is InvalidOperationException) category = 8;
+            else if (exception is IdentityNotMappedException) category = 9;
+            else if (exception is System.Security.SecurityException) category = 10;
+            else category = 11;
+
+            int native = 0;
+            var win32 = exception as Win32Exception;
+            if (win32 != null) native = win32.NativeErrorCode;
+            else if (exception != null && (unchecked((uint)exception.HResult) & 0xffff0000U) == 0x80070000U)
+                native = exception.HResult & 0xffff;
+            if (native < 0 || native > 0xffff) native = 0;
+            int number = (int)stage;
+            if (number < 1 || number > 10) number = 0;
+            return 0x20000000 | (number << 24) | (category << 20) | native;
+        }
+    }
+    // END PURE STARTUP DIAGNOSTICS.
+
     internal sealed class Configuration
     {
         internal string OwnerSid;
@@ -396,24 +442,43 @@ namespace ScriptureArmor.WindowsApprover
         internal BrokerService() { ServiceName = Contract.ServiceName; CanStop = true; CanShutdown = true; AutoLog = false; }
         protected override void OnStart(string[] args)
         {
-            if (args.Length != 0) throw new InvalidOperationException("Service arguments are unsupported.");
-            RequestAdditionalTime(60000);
-            config = Configuration.Load();
-            if (Security.CurrentSid() != config.ServiceSid) throw new UnauthorizedAccessException("Dedicated virtual service identity required.");
-            Security.ValidateState(config);
-            Security.GrantOwnerProcessWait(config);
+            StartupStage stage = StartupStage.StartContract;
             try
             {
+                if (args.Length != 0) throw new InvalidOperationException("Service arguments are unsupported.");
+                RequestAdditionalTime(60000);
+                stage = StartupStage.Configuration;
+                config = Configuration.Load();
+                stage = StartupStage.ServiceIdentity;
+                if (Security.CurrentSid() != config.ServiceSid) throw new UnauthorizedAccessException("Dedicated virtual service identity required.");
+                stage = StartupStage.StateAcl;
+                Security.ValidateState(config);
+                stage = StartupStage.ProcessDacl;
+                Security.GrantOwnerProcessWait(config);
                 // Create and retain both names before making worker operations available.
+                stage = StartupStage.OwnerPipe;
                 ownerPipe = Native.ServerPipe(Contract.PipePath(config.OwnerSid, false), config, false);
+                stage = StartupStage.AdminPipe;
                 adminPipe = Native.ServerPipe(Contract.PipePath(config.OwnerSid, true), config, true);
+                stage = StartupStage.WorkerLaunch;
                 worker = new Worker();
+                stage = StartupStage.WorkerHandshake;
                 var ping = worker.Request(new Dictionary<string, object> { { "cmd", "ping" } }, Contract.StartupMs, stopping.Token).GetAwaiter().GetResult();
                 if (!Convert.ToBoolean(ping["ok"])) throw new IOException("Worker startup was refused.");
+                stage = StartupStage.ListenerLaunch;
                 ownerLoop = Task.Run(() => Serve(ownerPipe, false));
                 adminLoop = Task.Run(() => Serve(adminPipe, true));
+                ExitCode = 0;
             }
-            catch { Cleanup(); throw new InvalidOperationException("Approver service startup failed closed."); }
+            catch (Exception error)
+            {
+                // ServiceBase preserves a nonzero ExitCode when OnStart fails.
+                // The SCM receives only constant categories and numeric codes;
+                // never an exception message, request, path or private state.
+                ExitCode = StartupFailure.Encode(stage, error);
+                try { Cleanup(); } catch { }
+                throw new InvalidOperationException("Approver service startup failed closed.");
+            }
         }
         private async Task Serve(NamedPipeServerStream pipe, bool bootstrap)
         {
@@ -422,7 +487,16 @@ namespace ScriptureArmor.WindowsApprover
                 try
                 {
                     await pipe.WaitForConnectionAsync(stopping.Token).ConfigureAwait(false);
-                    string line = await Framing.ReadLine(pipe, Contract.FrameLimit, Contract.OperationMs, stopping.Token).ConfigureAwait(false);
+                    string line;
+                    try { line = await Framing.ReadLine(pipe, Contract.FrameLimit, Contract.OperationMs, stopping.Token).ConfigureAwait(false); }
+                    catch (InvalidDataException)
+                    {
+                        // InvalidDataException is not an IOException. Reject only
+                        // this client's oversized/extra frame before dispatch.
+                        // ReadLine has completed its I/O; finally disconnects the
+                        // client without releasing the retained server instance.
+                        continue;
+                    }
                     Dictionary<string, object> request;
                     try
                     {

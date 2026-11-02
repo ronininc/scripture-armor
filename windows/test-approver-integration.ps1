@@ -192,8 +192,9 @@ try {
     }
     $sentinel=Join-Path $staging 'unrelated-sentinel.txt'; [IO.File]::WriteAllText($sentinel,$fixtureId); Set-FixtureAcl $sentinel $false
     $probePath=Join-Path $staging 'BoundaryProbe.exe'
-    # The standard-user token opens handles only; it never reads secret bytes,
-    # writes code, deletes directories, stops services or changes process memory.
+    # The standard-user token opens boundary handles and sends only fixed,
+    # invalid pipe frames before enrollment. It never reads secret bytes, writes
+    # code, deletes directories, stops services or changes process memory.
     Add-Type -OutputAssembly $probePath -OutputType ConsoleApplication -TypeDefinition @'
 using System;
 using System.IO;
@@ -207,6 +208,8 @@ public static class BoundaryProbe {
   [DllImport("advapi32.dll")] static extern bool CloseServiceHandle(IntPtr h);
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateFile(string path,uint access,uint share,IntPtr sa,uint creation,uint flags,IntPtr template);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern bool WriteFile(IntPtr h,byte[] bytes,uint count,out uint written,IntPtr overlapped);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern bool ReadFile(IntPtr h,byte[] bytes,uint count,out uint read,IntPtr overlapped);
   [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool WaitNamedPipe(string name,uint timeout);
   static bool FileDenied(string path,FileAccess access) { try { using(File.Open(path,FileMode.Open,access,FileShare.ReadWrite)){} return false; } catch(UnauthorizedAccessException) { return true; } }
@@ -214,11 +217,48 @@ public static class BoundaryProbe {
   static bool StopDenied() { IntPtr scm=OpenSCManager(null,null,1);if(scm==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error());try {IntPtr h=OpenService(scm,"ScriptureArmorApprover",0x20);if(h!=IntPtr.Zero){CloseServiceHandle(h);return false;}int e=Marshal.GetLastWin32Error();if(e!=5)throw new Win32Exception(e);return true;}finally{CloseServiceHandle(scm);} }
   static bool PipeDenied(string path,uint access) { if(!WaitNamedPipe(path,5000))throw new Win32Exception(Marshal.GetLastWin32Error());IntPtr h=CreateFile(path,access,0,IntPtr.Zero,3,0x110000,IntPtr.Zero);if(h!=new IntPtr(-1)){CloseHandle(h);return false;}int e=Marshal.GetLastWin32Error();if(e!=5)throw new Win32Exception(e);return true; }
   static bool ProcessWaitOnly(uint pid) { IntPtr h=OpenProcess(0x100000,false,pid);if(h==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error());CloseHandle(h);h=OpenProcess(0x10,false,pid);if(h!=IntPtr.Zero){CloseHandle(h);return false;}int e=Marshal.GetLastWin32Error();if(e!=5)throw new Win32Exception(e);return true; }
+  // BEGIN FIXED INVALID FRAME PROBE: never an approval request or secret.
+  static bool InvalidFrameRejected(string ownerSid,string mode) {
+    string payload;
+    if(mode=="oversized")payload=new string('x',4097)+"\n";
+    else if(mode=="extra")payload="{\"cmd\":\"ci-invalid-one\"}\n{\"cmd\":\"ci-invalid-two\"}\n";
+    else throw new ArgumentException("Unknown fixed frame probe.");
+    string pipe=@"\\.\pipe\ScriptureArmorApprover-v1-"+ownerSid;
+    if(!WaitNamedPipe(pipe,5000))throw new Win32Exception(Marshal.GetLastWin32Error());
+    IntPtr h=CreateFile(pipe,0x120183,0,IntPtr.Zero,3,0x110000,IntPtr.Zero);
+    if(h==new IntPtr(-1))throw new Win32Exception(Marshal.GetLastWin32Error());
+    try {
+      byte[] request=System.Text.Encoding.ASCII.GetBytes(payload);uint written;
+      // A single complete write is required; a failed write is not a test pass.
+      if(!WriteFile(h,request,(uint)request.Length,out written,IntPtr.Zero))throw new Win32Exception(Marshal.GetLastWin32Error());
+      if(written!=request.Length)throw new IOException("Incomplete fixed probe write.");
+      using(var reply=new MemoryStream()) {
+        byte[] part=new byte[256];
+        while(true) {
+          uint read;
+          if(!ReadFile(h,part,(uint)part.Length,out read,IntPtr.Zero)) {
+            int error=Marshal.GetLastWin32Error();
+            if(error==109||error==232||error==233)break;
+            throw new Win32Exception(error);
+          }
+          if(read==0)break;
+          if(reply.Length+read>4096)throw new InvalidDataException("Oversized fixed probe reply.");
+          reply.Write(part,0,(int)read);
+        }
+        // A byte stream may split the first invalid command from the second.
+        // It may drop the exchange or refuse one command, never reply twice.
+        string response=System.Text.Encoding.ASCII.GetString(reply.ToArray());
+        return response.Length==0||response=="{\"ok\":false,\"error\":\"bad-request\"}\n";
+      }
+    } finally {CloseHandle(h);}
+  }
+  // END FIXED INVALID FRAME PROBE.
   static string B(bool b){return b?"true":"false";}
   public static int Main(string[] a) { try { WindowsIdentity me=WindowsIdentity.GetCurrent(); bool admin=new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator);
     if(a.Length==0){Console.WriteLine("{\"sid\":\""+me.User.Value+"\",\"admin\":"+B(admin)+"}");return 0;}
     if(a.Length==3&&a[0]=="pipe-gates"){string prefix=@"\\.\pipe\ScriptureArmorApprover";Console.WriteLine("{\"pipeCreateGrantDenied\":"+B(PipeDenied(prefix+"-v1-"+a[1],4))+",\"adminPipeDenied\":"+B(PipeDenied(prefix+"-enroll-v1-"+a[1],0x120183))+",\"processWaitOnly\":"+B(ProcessWaitOnly(UInt32.Parse(a[2])))+"}");return 0;}
     if(a.Length==2&&a[0]=="idle"){string pipe=@"\\.\pipe\ScriptureArmorApprover-v1-"+a[1];if(!WaitNamedPipe(pipe,5000))throw new Win32Exception(Marshal.GetLastWin32Error());IntPtr h=CreateFile(pipe,0x120183,0,IntPtr.Zero,3,0x110000,IntPtr.Zero);if(h==new IntPtr(-1))throw new Win32Exception(Marshal.GetLastWin32Error());try{Thread.Sleep(7000);}finally{CloseHandle(h);}Console.WriteLine("{\"idleCompleted\":true}");return 0;}
+    if(a.Length==3&&a[0]=="invalid-frame"){bool rejected=InvalidFrameRejected(a[1],a[2]);Console.WriteLine("{\"invalidFrameRejected\":"+B(rejected)+"}");return rejected?0:1;}
     if(a.Length!=5)return 2;
     Console.WriteLine("{\"sid\":\""+me.User.Value+"\",\"admin\":"+B(admin)+",\"stateReadDenied\":"+B(FileDenied(a[0],FileAccess.Read))+",\"codeWriteDenied\":"+B(FileDenied(a[1],FileAccess.Write))+",\"witnessReadDenied\":"+B(FileDenied(a[2],FileAccess.Read))+",\"parentDeleteDenied\":"+B(ParentDenied(a[3])&&ParentDenied(a[4]))+",\"serviceStopDenied\":"+B(StopDenied())+"}");return 0;
   }catch{Console.Error.WriteLine("Fixture boundary probe failed without exporting data.");return 1;} }
@@ -238,7 +278,7 @@ public static class BoundaryProbe {
     Assert-True ($null -eq (Get-FixtureService) -and -not (Test-Path -LiteralPath $stateFile)) 'Failed start left a live service or enrollment state.'
     Remove-OwnedDeployment
     [IO.File]::Copy((Join-Path $repo 'windows-approver-worker.mjs'),$stagedWorker,$true); Set-FixtureAcl $stagedWorker $false
-    Write-Host 'PASS: real worker startup failure rolls back only newly created SCM registration'
+    Write-Host 'PASS: failed service-start attempt rolls back newly created SCM registration; failure origin is not inferred'
 
     $phase='real service installation'
     $install=Invoke-Manager 'Install'
@@ -264,6 +304,19 @@ public static class BoundaryProbe {
     $wrongSid=Invoke-FixtureProcess (Join-Path $runtime 'ScriptureArmorApprover.exe') @('client','--owner-sid',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value) '{"cmd":"ping"}' $true
     Assert-True ($wrongSid.ExitCode -ne 0) 'Owner client accepted a spoofed owner SID.'
     Write-Host 'PASS: owner denied pipe creation/bootstrap and process memory; idle pipe times out without losing broker; spoofed SID refused'
+    $phase='unenrolled malformed-frame rejection and retained broker availability'
+    foreach($frameMode in @('oversized','extra')) {
+        Assert-True (-not (Test-Path -LiteralPath $stateFile)) 'Malformed-frame probe must precede enrollment.'
+        $frameResult=Invoke-FixtureProcess $probePath @('invalid-frame',$ownerSid,$frameMode) '' $true 20000
+        $frameReply=Read-Reply $frameResult
+        Assert-True ($frameResult.ExitCode -eq 0 -and $frameReply.invalidFrameRejected -eq $true) 'Invalid owner frame was not dropped or refused exactly once.'
+        $afterFrame=Invoke-Owner @{cmd='ping'}
+        $retainedService=Get-FixtureService
+        Assert-True ($afterFrame.ok -eq $true -and $afterFrame.approver -ceq 'scripture-armor-approver/1' -and $afterFrame.enrolled -eq $false) 'Invalid owner frame killed or confused authenticated unenrolled readiness.'
+        Assert-True ($null -ne $retainedService -and $retainedService.ProcessId -eq $service.ProcessId -and $retainedService.State -eq 'Running' -and $retainedService.StartName -ieq 'NT SERVICE\ScriptureArmorApprover') 'Invalid owner frame killed or replaced the dedicated broker instance.'
+        Assert-True (-not (Test-Path -LiteralPath $stateFile)) 'Invalid owner frame created enrollment state.'
+    }
+    Write-Host 'PASS: oversized and extra invalid frames rejected; authenticated unenrolled ping and same dedicated broker remain healthy'
     $phase='unenrolled approval refusal'
     $notEnrolled=Invoke-Owner @{cmd='verify';code='000000';bind='ci-unenrolled'}
     Assert-True ($notEnrolled.ok -eq $false -and $notEnrolled.error -ceq 'approver-not-enrolled') 'Unenrolled service unexpectedly approved.'

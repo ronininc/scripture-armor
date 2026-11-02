@@ -151,6 +151,37 @@ test('actual adapter and malformed-schema availability are tested without inject
   assert.match(fixture, /Malformed object schema killed broker worker/);
 });
 
+test('fixed invalid owner frames are bounded, unenrolled and cannot hide a broker restart', () => {
+  for (const newline of ['\n', '\r\n']) {
+    const source = fixture.replace(/\r?\n/g, newline);
+    const probe = source.match(/\/\/ BEGIN FIXED INVALID FRAME PROBE[^\r\n]*\r?\n([\s\S]*?)\s*\/\/ END FIXED INVALID FRAME PROBE\./)?.[1];
+    assert.ok(probe, 'Actual raw probe must exist in LF and CRLF checkouts');
+    assert.match(probe, /mode=="oversized"\)payload=new string\('x',4097\)\+"\\n"/);
+    assert.match(probe, /mode=="extra"\)payload="\{\\"cmd\\":\\"ci-invalid-one\\"\}\\n\{\\"cmd\\":\\"ci-invalid-two\\"\}\\n"/);
+    assert.equal([...probe.matchAll(/WriteFile\(h,request,/g)].length, 1, 'One native write per fixed invalid exchange');
+    assert.match(probe, /written!=request\.Length/);
+    assert.match(probe, /reply\.Length\+read>4096/);
+    assert.match(probe, /error==109\|\|error==232\|\|error==233/);
+    assert.match(probe, /return response\.Length==0\|\|response=="\{\\"ok\\":false,\\"error\\":\\"bad-request\\"\}\\n"/);
+    assert.match(probe, /finally \{CloseHandle\(h\);\}/);
+    assert.doesNotMatch(probe, /Console\.|secret|code=|cmd\\":\\"(?:verify|enroll|witness)|\.Trim\(/);
+    const start = source.indexOf("$phase='unenrolled malformed-frame rejection");
+    const end = source.indexOf("$phase='unenrolled approval refusal'", start);
+    const exercise = source.slice(start, end);
+    assert.ok(start > 0 && end > start && end < source.indexOf("$phase='separate administrator enrollment gate'"));
+    assert.match(exercise, /@\('oversized','extra'\)/);
+    assert.match(exercise, /@\('invalid-frame',\$ownerSid,\$frameMode\) '' \$true 20000/);
+    assert.match(exercise, /\$frameResult\.ExitCode -eq 0 -and \$frameReply\.invalidFrameRejected -eq \$true/);
+    assert.match(exercise, /\$afterFrame=Invoke-Owner @\{cmd='ping'\}/);
+    assert.match(exercise, /\$afterFrame\.enrolled -eq \$false/);
+    assert.match(exercise, /\$retainedService\.ProcessId -eq \$service\.ProcessId/);
+    assert.match(exercise, /\$retainedService\.State -eq 'Running'/);
+    assert.match(exercise, /\$retainedService\.StartName -ieq 'NT SERVICE\\ScriptureArmorApprover'/);
+    assert.equal([...exercise.matchAll(/-not \(Test-Path -LiteralPath \$stateFile\)/g)].length, 2);
+    assert.doesNotMatch(exercise, /Start-Service|Restart-Service|Stop-Service|Write-Host[^\r\n]*\$frame/);
+  }
+});
+
 test('ACL evidence requires real handle denial, witness verification and guarded cleanup', () => {
   assert.match(fixture, /File\.Open\(path,FileMode\.Open,access,FileShare\.ReadWrite\)/);
   assert.match(fixture, /catch\(UnauthorizedAccessException\)/);

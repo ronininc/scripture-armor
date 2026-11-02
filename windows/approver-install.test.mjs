@@ -142,6 +142,44 @@ test('static: no download, unrelated account, network, firewall, power or automa
   assert.doesNotMatch(source, /Invoke-WebRequest|DownloadFile|New-NetFirewallRule|Set-DnsClient|powercfg|Set-Net|New-LocalUser|New-ScheduledTask|npm\s+(install|publish)|winget|choco\s/i);
   assert.match(source, /native_integration_verified=\$false/);
 });
+test('static: startup status decoding is bounded metadata and preserves start/rollback behavior', () => {
+  for (const newline of ['\n', '\r\n']) {
+    const normalized = source.replace(/\r?\n/g, newline);
+    const pure = normalized.match(/\/\/ BEGIN PURE STARTUP STATUS DECODER\r?\n([\s\S]*?)\/\/ END PURE STARTUP STATUS DECODER/)?.[1];
+    assert.ok(pure, 'LF and CRLF checkouts must contain the pure decoder');
+    assert.match(pure, /exitCode==1066 \? serviceExit : exitCode/);
+    assert.match(pure, /\(code&0xF00F0000\)!=0x20000000/);
+    assert.match(pure, /stage<1 \|\| stage>10 \|\| category<1 \|\| category>11/);
+    assert.match(pure, /stage=unknown; type=unknown/);
+    assert.match(pure, /\(code&65535\)\.ToString\(System\.Globalization\.CultureInfo\.InvariantCulture\)/);
+    assert.doesNotMatch(pure, /Exception|\.Message|StackTrace|Console\.|File\.|Directory\.|Process\.|DllImport|Reflection/);
+  }
+  assert.match(source, /int error=Marshal\.GetLastWin32Error\(\); Status stopped=Read\(\);/);
+  assert.match(source, /ScriptureApproverStartupStatus\.Describe\(stopped\.exitCode,stopped\.serviceExit\)/);
+  assert.match(source, /ScriptureApproverStartupStatus\.Describe\(s\.exitCode,s\.serviceExit\)/);
+  assert.match(source, /Broker start request failed; win32=/);
+  assert.match(source, /DateTime\.UtcNow\.AddSeconds\(60\)/);
+  assert.match(source, /Thread\.Sleep\(200\)/);
+});
+test('actual pure startup decoder executes fixed status vectors for LF and CRLF', {
+  skip: process.platform !== 'win32' && 'Windows PowerShell unavailable; native decoder compilation not claimed',
+}, () => {
+  const powershell = path.join(process.env.SystemRoot || 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+  const code = (stage, category, native = 0) => (0x20000000 | (stage << 24) | (category << 20) | native) >>> 0;
+  const vectors = [[code(1,1,5),0,'start-contract','access-denied',5], [code(10,11,65535),0,'listener-launch','other',65535], [1066,code(8,3,1314),'worker-launch','win32',1314]];
+  for (const exitCode of [1067,0,code(0,1),code(11,1),code(1,0),code(1,12),code(1,1)|0x10000,code(1,1)|0x10000000,code(1,1)|0x40000000,(code(1,1)|0x80000000)>>>0,0x01000000,0xffffffff]) vectors.push([exitCode,code(2,1,5),'unknown','unknown',null]);
+  assert.equal(vectors.length, 15);
+  const expected = vectors.map(([exitCode,serviceExit,stage,type,native]) => `Broker stopped during startup; stage=${stage}; type=${type}${native === null ? '' : `; win32=${native}`}; scm_exit=${exitCode}; service_exit=${serviceExit}.`);
+  const command = "$ErrorActionPreference='Stop';$p=[Console]::In.ReadToEnd()|ConvertFrom-Json;Add-Type -TypeDefinition $p.source -ErrorAction Stop;$result=@();foreach($v in $p.vectors){$result+=[ScriptureApproverStartupStatus]::Describe([uint32]$v[0],[uint32]$v[1])};[Console]::WriteLine((ConvertTo-Json -InputObject $result -Compress))";
+  for (const newline of ['\n', '\r\n']) {
+    const normalized = source.replace(/\r?\n/g, newline);
+    const pure = normalized.match(/\/\/ BEGIN PURE STARTUP STATUS DECODER\r?\n([\s\S]*?)\/\/ END PURE STARTUP STATUS DECODER/)?.[1];
+    assert.ok(pure);
+    const result=spawnSync(powershell,['-NoLogo','-NoProfile','-NonInteractive','-Command',command],{input:JSON.stringify({source:pure,vectors:vectors.map(v=>v.slice(0,2))}),encoding:'utf8',timeout:30000,windowsHide:true,shell:false});
+    assert.equal(result.error,undefined); assert.equal(result.status,0,result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout.trim().replace(/^\uFEFF/,'')),expected);
+  }
+});
 test('native Windows PowerShell parser accepts source only (no installer execution)', {
   skip: process.platform !== 'win32' && 'Windows parser unavailable; native syntax and installation remain unverified',
 }, () => {

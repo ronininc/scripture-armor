@@ -176,6 +176,21 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Security.Principal;
 using System.Security.AccessControl;
+// BEGIN PURE STARTUP STATUS DECODER
+public static class ScriptureApproverStartupStatus {
+  public static string Describe(uint exitCode,uint serviceExit) {
+    uint code=exitCode==1066 ? serviceExit : exitCode;
+    uint stage=(code>>24)&15, category=(code>>20)&15;
+    string tail="; scm_exit="+exitCode.ToString(System.Globalization.CultureInfo.InvariantCulture)
+      +"; service_exit="+serviceExit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    if((code&0xF00F0000)!=0x20000000 || stage<1 || stage>10 || category<1 || category>11)
+      return "Broker stopped during startup; stage=unknown; type=unknown"+tail+".";
+    string[] stages={"unknown","start-contract","configuration","service-identity","state-acl","process-dacl","owner-pipe","admin-pipe","worker-launch","worker-handshake","listener-launch"};
+    string[] types={"unknown","access-denied","io","win32","invalid-data","timeout","canceled","argument","invalid-operation","identity-unmapped","security","other"};
+    return "Broker stopped during startup; stage="+stages[stage]+"; type="+types[category]+"; win32="+(code&65535).ToString(System.Globalization.CultureInfo.InvariantCulture)+tail+".";
+  }
+}
+// END PURE STARTUP STATUS DECODER
 public sealed class ScriptureApproverServiceLease : IDisposable {
   IntPtr handle;
   const uint ALL=0xF01FF;
@@ -253,9 +268,13 @@ public sealed class ScriptureApproverServiceLease : IDisposable {
   Status Read() { Status s; uint n; Check(QueryServiceStatusEx(handle,0,out s,(uint)Marshal.SizeOf(typeof(Status)),out n)); return s; }
   public void StartAndWait() {
     Check(ChangeServiceConfig(handle,0xFFFFFFFF,2,0xFFFFFFFF,null,null,IntPtr.Zero,null,null,null,null));
-    if(Read().state!=4) Check(StartService(handle,0,IntPtr.Zero));
+    if(Read().state!=4 && !StartService(handle,0,IntPtr.Zero)) {
+      int error=Marshal.GetLastWin32Error(); Status stopped=Read();
+      if(stopped.state==1) throw new InvalidOperationException(ScriptureApproverStartupStatus.Describe(stopped.exitCode,stopped.serviceExit)+" start_win32="+error.ToString(System.Globalization.CultureInfo.InvariantCulture)+".");
+      throw new InvalidOperationException("Broker start request failed; win32="+error.ToString(System.Globalization.CultureInfo.InvariantCulture)+".");
+    }
     // Broker startup permits 45s for protected worker/ACL validation.
-    DateTime until=DateTime.UtcNow.AddSeconds(60); while(DateTime.UtcNow<until) { Status s=Read(); if(s.state==4&&s.pid!=0) return; if(s.state==1) throw new InvalidOperationException("Broker stopped during startup."); Thread.Sleep(200); }
+    DateTime until=DateTime.UtcNow.AddSeconds(60); while(DateTime.UtcNow<until) { Status s=Read(); if(s.state==4&&s.pid!=0) return; if(s.state==1) throw new InvalidOperationException(ScriptureApproverStartupStatus.Describe(s.exitCode,s.serviceExit)); Thread.Sleep(200); }
     throw new TimeoutException("Broker did not reach Running within 60 seconds.");
   }
   public void StopAndDelete() {

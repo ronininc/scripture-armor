@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 
 // Filled only after the reviewed deterministic native source build. An absent
 // pin refuses all requests; there is no environment/CLI override.
-export const NATIVE_BROKER_SHA256 = '3d8ec3783d2b8fa7e95e65a9391674ac06b04b5cf1fc0dcb9e1fc20a9180f1da';
+export const NATIVE_BROKER_SHA256 = '67b51585fa42e9df88bfea93f9f2abaa519d88641b3a029eb63e8ae28e537d96';
 
 export function systemDirectoryFromModules(modules, arch = process.arch) {
   if (arch !== 'x64' || !Array.isArray(modules)) throw new Error('windows-native-runtime-unsupported');

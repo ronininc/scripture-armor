@@ -40,7 +40,7 @@
     "test:windows": "node --test test/platform-windows.test.mjs windows/service.test.mjs test/windows-vault.test.mjs",
     "test:approver-protocol": "node --test test/approver-protocol.test.mjs",
     "test:approver-readiness": "node --test test/approver-protocol.test.mjs windows/approver-contract.test.mjs",
-    "test:windows-native-source": "node --test test/approver-protocol.test.mjs windows/approver-worker.test.mjs windows/approver-client.test.mjs windows/approver-install.test.mjs windows/approver-contract.test.mjs windows/native-ci-contract.test.mjs"
+    "test:windows-native-source": "node --test test/approver-protocol.test.mjs windows/approver-worker.test.mjs windows/approver-client.test.mjs windows/approver-install.test.mjs windows/approver-contract.test.mjs windows/native-ci-contract.test.mjs windows/approver-host/startup-diagnostics.test.mjs windows/approver-host/framing.test.mjs"
   },
   "type": "module",
   "version": "1.1.1-windows-preview.2",
