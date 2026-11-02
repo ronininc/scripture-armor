@@ -92,6 +92,16 @@ test('synthetic enrollment/code/password material is memory/stdin-only with supp
   assert.doesNotMatch(fixture, /(?:Start-Transcript|Export-Clixml|ConvertFrom-SecureString|ConvertTo-SecureString\s+.*-AsPlainText)/);
   assert.match(fixture, /potentially sensitive child diagnostics suppressed/);
   assert.match(fixture, /\$password\.Dispose\(\)/);
+  assert.match(fixture, /\$script:lastAssertion=\$Label\.Substring\(0,\[Math\]::Min\(256,\$Label\.Length\)\)/);
+  assert.match(fixture, /if \(\$install\.ExitCode -ne 0\) \{ Show-UnenrolledInstallFailure \$install \}/);
+  const diagnostic = fixture.match(/function Show-UnenrolledInstallFailure\(\$Result\) \{([\s\S]*?)\n\}\nfunction Invoke-Owner/)[1];
+  assert.equal([...diagnostic.matchAll(/Test-Path -LiteralPath \$stateFile -ErrorAction Stop/g)].length, 2);
+  assert.match(diagnostic, /\$failure\.error -isnot \[string\]/);
+  assert.match(diagnostic, /\$failure\.rollback -isnot \[string\]/);
+  assert.match(diagnostic, /\$failure\.mutation_started -isnot \[bool\]/);
+  assert.match(diagnostic, /\[Math\]::Min\(512,\$errorText\.Length\)/);
+  assert.match(diagnostic, /\[Math\]::Min\(256,\$rollbackText\.Length\)/);
+  assert.doesNotMatch(diagnostic, /Write-Host[^\n]*(?:\$failure|\$Result|\.Stdout|\.Stderr|\.secret)/);
 });
 
 test('real rollback, successful install/status and retention/idempotent uninstall are exercised', () => {
@@ -157,7 +167,7 @@ test('ACL evidence requires real handle denial, witness verification and guarded
 
 test('Windows PowerShell parses the native fixture (runtime boundary execution is separate)', { skip: process.platform !== 'win32' ? 'Native Windows PowerShell unavailable on this platform; no native pass claimed' : false }, () => {
   const literal = "'" + fixturePath.replaceAll("'", "''") + "'";
-  const parser = `$tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile(${literal},[ref]$tokens,[ref]$errors);if($errors.Count){$errors | ForEach-Object {[Console]::Error.WriteLine($_.Message)};exit 1}`;
+  const parser = `$tokens=$null;$errors=$null;$tree=[System.Management.Automation.Language.Parser]::ParseFile(${literal},[ref]$tokens,[ref]$errors);if($errors.Count){$errors | ForEach-Object {[Console]::Error.WriteLine($_.Message)};exit 1};$calls=$tree.FindAll({param($n)$n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -ceq 'Assert-True'},$true);foreach($call in $calls){$label=$call.CommandElements[-1];if($label -isnot [System.Management.Automation.Language.StringConstantExpressionAst] -or $label.StringConstantType -ne 'SingleQuoted'){[Console]::Error.WriteLine('Assertion label must be a source-constant string, never secret-bearing data.');exit 1}}`;
   const result = spawnSync(path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', parser], { encoding: 'utf8', timeout: 30000 });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stderr);

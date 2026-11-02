@@ -42,10 +42,15 @@ $staging = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) ('ScriptureA
 $ownerSid = $null; $password = $null; $enrollment = $null; $secret = $null
 $accountCreated = $false; $stagingCreated = $false; $deploymentAttempted = $false
 $phase = 'preflight'; $failed = $false; $cleanupFailed = $false
+$script:lastAssertion = ''
 $adminSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
 
-function Assert-True([bool]$Condition,[string]$Label) { if (-not $Condition) { throw $Label } }
+function Assert-True([bool]$Condition,[string]$Label) {
+    # Every call supplies a source-constant label, enforced by the AST contract.
+    # Do not record a caught exception message or interpolate request contents.
+    if (-not $Condition) { $script:lastAssertion=$Label.Substring(0,[Math]::Min(256,$Label.Length)); throw $Label }
+}
 function Get-FixtureService { return Get-CimInstance Win32_Service -Filter "Name='ScriptureArmorApprover'" -ErrorAction Stop }
 function Quote-Argument([string]$Value) {
     if ($Value.IndexOfAny([char[]]@([char]0,[char]10,[char]13)) -ge 0) { throw 'Invalid child argument.' }
@@ -84,6 +89,26 @@ function Read-Reply($Result) {
 }
 function Invoke-Manager([string]$Action) {
     return Invoke-FixtureProcess $powerShell @('-NoLogo','-NoProfile','-NonInteractive','-File',$manager,'-Action',$Action,'-OwnerSid',$ownerSid,'-BuildDir',$staging,'-NodePath',(Join-Path $staging 'node.exe'))
+}
+function Show-UnenrolledInstallFailure($Result) {
+    # Called only for the real Install failure, before ANY enrollment attempt.
+    # Never log captured stdout/stderr or state, and suppress if a seed file exists.
+    try {
+        if (Test-Path -LiteralPath $stateFile -ErrorAction Stop) { Write-Host 'Install diagnostics suppressed: approval state exists.'; return }
+        $failure=Read-Reply $Result
+        if ($failure.error -isnot [string] -or $failure.rollback -isnot [string] -or $failure.mutation_started -isnot [bool]) {
+            Write-Host 'Install diagnostics unavailable: structured fields invalid.'; return
+        }
+        $errorText=[regex]::Replace($failure.error,'[\x00-\x1f\x7f]',' ')
+        $rollbackText=[regex]::Replace($failure.rollback,'[\x00-\x1f\x7f]',' ')
+        $safe=[ordered]@{
+            error=$errorText.Substring(0,[Math]::Min(512,$errorText.Length))
+            rollback=$rollbackText.Substring(0,[Math]::Min(256,$rollbackText.Length))
+            mutation_started=$failure.mutation_started
+        }
+        if (Test-Path -LiteralPath $stateFile -ErrorAction Stop) { Write-Host 'Install diagnostics suppressed: approval state exists.'; return }
+        Write-Host ('UNENROLLED INSTALL FAILURE: '+($safe | ConvertTo-Json -Compress))
+    } catch { Write-Host 'Install diagnostics unavailable; captured output remains suppressed.' }
 }
 function Invoke-Owner($Request) {
     $result=Invoke-FixtureProcess (Join-Path $runtime 'ScriptureArmorApprover.exe') @('client','--owner-sid',$ownerSid) ($Request | ConvertTo-Json -Depth 8 -Compress) $true
@@ -215,14 +240,20 @@ public static class BoundaryProbe {
     [IO.File]::Copy((Join-Path $repo 'windows-approver-worker.mjs'),$stagedWorker,$true); Set-FixtureAcl $stagedWorker $false
     Write-Host 'PASS: real worker startup failure rolls back only newly created SCM registration'
 
-    $phase='real service installation and readiness'
-    $install=Invoke-Manager 'Install'; Assert-True ($install.ExitCode -eq 0) 'Actual separate-account broker installation failed.'
+    $phase='real service installation'
+    $install=Invoke-Manager 'Install'
+    if ($install.ExitCode -ne 0) { Show-UnenrolledInstallFailure $install }
+    Assert-True ($install.ExitCode -eq 0) 'Actual separate-account broker installation failed.'
+    $phase='real service SCM identity'
     $service=Get-FixtureService
     Assert-True ($null -ne $service -and $service.State -eq 'Running' -and $service.StartName -ieq 'NT SERVICE\ScriptureArmorApprover' -and $service.ServiceType -eq 'Own Process') 'SCM service identity was not the real running virtual account.'
+    $phase='real service protected runtime status'
     $statusResult=Invoke-Manager 'Status'; $status=Read-Reply $statusResult
     Assert-True ($statusResult.ExitCode -eq 0 -and $status.service_present -and $status.runtime_verified -and $status.vault_owner_sid -ceq $ownerSid) 'Installed status did not verify protected runtime.'
+    $phase='real service owner-client authentication and unenrolled readiness'
     $ping=Invoke-Owner @{cmd='ping'}
     Assert-True ($ping.ok -eq $true -and $ping.approver -ceq 'scripture-armor-approver/1' -and $ping.enrolled -eq $false) 'Owner could not authenticate actual unenrolled service.'
+    $phase='owner pipe/process access boundary and idle reuse'
     $gateResult=Invoke-FixtureProcess $probePath @('pipe-gates',$ownerSid,[string]$service.ProcessId) '' $true
     $gates=Read-Reply $gateResult
     Assert-True ($gateResult.ExitCode -eq 0 -and $gates.pipeCreateGrantDenied -and $gates.adminPipeDenied -and $gates.processWaitOnly) 'Pipe bootstrap/create-instance or process SYNCHRONIZE-only grant failed.'
@@ -233,6 +264,7 @@ public static class BoundaryProbe {
     $wrongSid=Invoke-FixtureProcess (Join-Path $runtime 'ScriptureArmorApprover.exe') @('client','--owner-sid',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value) '{"cmd":"ping"}' $true
     Assert-True ($wrongSid.ExitCode -ne 0) 'Owner client accepted a spoofed owner SID.'
     Write-Host 'PASS: owner denied pipe creation/bootstrap and process memory; idle pipe times out without losing broker; spoofed SID refused'
+    $phase='unenrolled approval refusal'
     $notEnrolled=Invoke-Owner @{cmd='verify';code='000000';bind='ci-unenrolled'}
     Assert-True ($notEnrolled.ok -eq $false -and $notEnrolled.error -ceq 'approver-not-enrolled') 'Unenrolled service unexpectedly approved.'
 
@@ -388,10 +420,11 @@ process.exitCode=result.ok===true?0:2;
     $failed=$true
     # Exception text may include a failed JSON parse of enrollment material.
     # Do not emit it, stack traces, captured child output, or a transcript.
-    Write-Host ('FAIL: '+$phase+'; script line '+$_.InvocationInfo.ScriptLineNumber+'; exception type '+$_.Exception.GetType().FullName+'; potentially sensitive child diagnostics suppressed.')
+    Write-Host ('FAIL: '+$phase+'; assertion '+$script:lastAssertion+'; script line '+$_.InvocationInfo.ScriptLineNumber+'; exception type '+$_.Exception.GetType().FullName+'; potentially sensitive child diagnostics suppressed.')
 } finally {
     $enrollment=$null; $secret=$null; $enrollResult=$null; $enrollRequest=$null; $valid=$null; $fresh=$null; $window=$null; $resetCode=$null
     try {
+        $script:lastAssertion=''
         if($deploymentAttempted){Remove-OwnedDeployment}
         if($stagingCreated){Assert-True ($staging -ceq (Join-Path ([Environment]::GetFolderPath('ProgramFiles')) ('ScriptureArmorCI-'+$fixtureId))) 'Staging cleanup path mismatch.'; Assert-NoReparseTree $staging; Remove-Item -LiteralPath $staging -Recurse -Force}
         if($accountCreated){
@@ -402,7 +435,7 @@ process.exitCode=result.ok===true?0:2;
             foreach($profile in $profiles){Assert-True (-not $profile.Special -and -not $profile.Loaded -and $profile.SID -ceq $ownerSid) 'Fixture profile remains in use; refusing deletion.'; $profile | Remove-CimInstance -ErrorAction Stop}
             Remove-LocalUser -SID $existingUser.SID -ErrorAction Stop
         }
-    } catch { $cleanupFailed=$true; Write-Host 'FAIL: safe fixture cleanup could not be proven; discard this disposable VM. No unverified path/account was removed.' }
+    } catch { $cleanupFailed=$true; Write-Host ('FAIL: safe fixture cleanup could not be proven; assertion '+$script:lastAssertion+'; discard this disposable VM. No unverified path/account was removed.') }
     if($null -ne $password){$password.Dispose();$password=$null}
 }
 if($failed -or $cleanupFailed){exit 1}
