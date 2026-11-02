@@ -12,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const workflow = fs.readFileSync(path.join(here, '../.github/workflows/windows-approver.yml'), 'utf8');
 const fixturePath = path.join(here, 'test-approver-integration.ps1');
 const fixture = fs.readFileSync(fixturePath, 'utf8');
+const sdkSelection = JSON.parse(fs.readFileSync(path.join(here, '../global.json'), 'utf8'));
 
 test('native CI permits only the exact approved branch push or acknowledged manual run', () => {
   assert.match(workflow, /on:\s*\n  push:\s*\n    branches:\s*\n      - 'cloud\/windows-native-approver-ci'\s*\n  workflow_dispatch:/);
@@ -33,11 +34,14 @@ test('official actions use verified immutable pins and checkout retains no crede
   assert.deepEqual(pins, [
     'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
     'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
-    'actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9',
   ]);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /node-version: '24\.22\.1'/);
-  assert.match(workflow, /dotnet-version: '10\.0\.403'/);
+  assert.deepEqual(sdkSelection, { sdk: { version: '10.0.403', rollForward: 'disable', allowPrerelease: false } });
+  assert.match(workflow, /\$sdk = \(& dotnet --version/);
+  assert.match(workflow, /\$sdk -cne '10\.0\.403'/);
+  assert.doesNotMatch(workflow, /actions\/setup-dotnet|dotnet-install/);
+  assert.match(workflow, /compiledSha256:actual,reviewedPin:pin/);
 });
 
 test('CI has read-only repository permission and no secret/artifact/publication step', () => {

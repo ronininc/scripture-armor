@@ -46,20 +46,30 @@ jobs:
         with:
           node-version: '24.22.1'
           check-latest: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        with:
-          dotnet-version: '10.0.403'
       - name: Fail if native source or fixture is absent; compile actual broker
         shell: powershell
         run: |
+          # Use only the runner's already-installed exact SDK. global.json
+          # disables roll-forward; no installer or execution-policy override.
+          dotnet --list-sdks
+          if ($LASTEXITCODE -ne 0) { throw 'Installed SDK inventory failed.' }
+          $sdk = (& dotnet --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $sdk -cne '10.0.403') { throw 'Required installed SDK 10.0.403 was not selected; no build or provisioning is permitted.' }
+          Write-Host ('Selected SDK: ' + $sdk)
+          $autoCrlf = (& git config --get core.autocrlf | Out-String).Trim()
+          Write-Host ('Git core.autocrlf: ' + $(if ($autoCrlf) { $autoCrlf } else { '(unset)' }))
           $required = @('windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows/manage-approver.ps1','windows-approver-worker.mjs','windows/test-approver-integration.ps1')
           foreach ($file in $required) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing required source: $file" } }
+          foreach ($file in @('global.json','windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows-approver-client.mjs')) {
+            Write-Host ('Source SHA256 ' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() + ' ' + $file)
+          }
           $output = Join-Path $env:RUNNER_TEMP 'scripture-approver-compiled'
           dotnet build windows/approver-host/ScriptureArmorApprover.csproj --configuration Release --output $output /p:ContinuousIntegrationBuild=true /p:Deterministic=true
           if ($LASTEXITCODE -ne 0) { throw 'Native broker build failed.' }
           if (-not (Test-Path -LiteralPath (Join-Path $output 'ScriptureArmorApprover.exe') -PathType Leaf)) { throw 'Compiler did not produce the required broker.' }
           $env:SA_BUILT_BROKER = Join-Path $output 'ScriptureArmorApprover.exe'
-          node --input-type=module -e "import fs from 'node:fs';import crypto from 'node:crypto';import {NATIVE_BROKER_SHA256 as pin} from './windows-approver-client.mjs';const actual=crypto.createHash('sha256').update(fs.readFileSync(process.env.SA_BUILT_BROKER)).digest('hex');if(!/^[a-f0-9]{64}$/.test(pin)||pin!==actual)throw new Error('Native build does not match reviewed adapter pin; no provisioning is permitted');"
+          Write-Host ('Compiled broker bytes: ' + (Get-Item -LiteralPath $env:SA_BUILT_BROKER).Length)
+          node --input-type=module -e "import fs from 'node:fs';import crypto from 'node:crypto';import {NATIVE_BROKER_SHA256 as pin} from './windows-approver-client.mjs';const actual=crypto.createHash('sha256').update(fs.readFileSync(process.env.SA_BUILT_BROKER)).digest('hex');console.log(JSON.stringify({compiledSha256:actual,reviewedPin:pin}));if(!/^[a-f0-9]{64}$/.test(pin)||pin!==actual)throw new Error('Native build does not match reviewed adapter pin; no provisioning is permitted');"
           if ($LASTEXITCODE -ne 0) { throw 'Native binary pin/reproducibility check failed before provisioning.' }
       - name: Run protocol and source-contract tests (not a native substitute)
         shell: powershell

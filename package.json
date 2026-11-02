@@ -30,7 +30,8 @@
     "windows-service.mjs",
     "windows",
     "windows-approver-client.mjs",
-    "windows-approver-worker.mjs"
+    "windows-approver-worker.mjs",
+    "global.json"
   ],
   "name": "scripture-armor",
   "scripts": {

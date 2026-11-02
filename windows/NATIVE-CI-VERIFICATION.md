@@ -1,10 +1,16 @@
 # Windows approver verification checkpoint — 2026-11-02
 
-**Native Windows execution has not run at this source checkpoint.** The owner
+**Native isolation/provisioning has not run at this checkpoint.** The owner
 authorized private-branch publication and finite Windows CI on 2026-11-02. The
 exact auto-run branch is `cloud/windows-native-approver-ci`; the parent task owns
 publication/monitoring. Nothing here is a Windows-native pass, full vault-unwrap
 certification, or device-protection claim.
+
+The [first authorized Windows run](https://github.com/ronininc/scripture-armor/actions/runs/41464322932)
+compiled the actual broker with zero warnings/errors, then correctly stopped on
+binary-pin mismatch **before any fixture provisioning**. A runner SDK-selection
+diagnostic is being prepared; the reviewed binary pin is not weakened or replaced
+to make the test pass.
 
 ## Checks actually completed in the Linux workspace
 
@@ -49,7 +55,12 @@ paths identify this cloud workspace only, not files on anyone's Windows computer
 `cloud/windows-native-approver-ci` push or an acknowledged manual dispatch, and
 only in a private repository. It is 25-minute bounded, `contents: read`, with
 immutable verified official action pins. It uses Node 24.22.1 and .NET SDK
-10.0.403. It refuses missing source/build
+10.0.403. `global.json` disables SDK roll-forward; the workflow checks the exact
+already-installed SDK and fails if absent. No SDK installation action or
+execution-policy override is used. The earlier `setup-dotnet` action was removed
+after its implementation was observed to invoke an execution-policy override.
+Source/compiled hashes and selected SDK are logged, never enrollment material.
+It refuses missing source/build
 or a compiled broker whose hash differs from the reviewed adapter pin **before
 provisioning**. It uploads no artifacts and has no secrets, publish or release
 step. Private Windows minutes may consume included usage or incur account costs.

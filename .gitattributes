@@ -1,0 +1,5 @@
+# Native broker pins are hashes of deterministic, byte-identical build inputs.
+# Do not let Windows checkout preferences rewrite these source/project files.
+windows/approver-host/*.cs text eol=lf
+windows/approver-host/*.csproj text eol=lf
+global.json text eol=lf
