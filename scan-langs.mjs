@@ -124,7 +124,11 @@ export const RULES = [
   R('src-js-string-timer', 'medium', ['js'], /\bset(?:Timeout|Interval)\s*\(\s*['"`]/, 'setTimeout/setInterval with a string body executes code'),
   R('src-js-document-write-decoded', 'high', ['js', 'html'], /document\.write\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(/, 'document.write of decoded content — classic injected-loader shape', { promote: true }),
   R('behavior-remote-activation', 'medium', ['js'], /\b(?:createServer|WebSocketServer)\s*\(|(?:server|app|srv|http|net)\.listen\s*\(/, 'opens a listening socket / server — remotely activatable surface [behavior: remote-activation]'),
-  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices\.getUserMedia|\bgetUserMedia\s*\(|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
+  // JS names alone are not capabilities: tests commonly inject a local
+  // `getUserMedia` function or assign a fake implementation to the browser
+  // object. Match invocation/binding of the native API (including optional
+  // chaining and destructuring), while leaving those inert mocks alone.
+  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices(?:\?\.|\.)getUserMedia(?=\s*(?:\(|\?\.\s*\(|(?:\?\.|\.)bind\s*\())|\{\s*getUserMedia\s*\}\s*=\s*navigator\.mediaDevices|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
   // ---------------- Python ----------------
   R('src-py-eval-exec', 'high', ['py'], /(?<![\w.])(?:eval|exec)\s*\(/, 'eval/exec of a string as code', { promote: true, fam: 'eval-exec' }),
   R('src-py-os-system', 'high', ['py'], /\bos\.(?:system|popen|exec[lv]p?e?)\s*\(/, 'os.system/os.popen/os.exec* shell execution', { promote: true, fam: 'shell-exec' }),

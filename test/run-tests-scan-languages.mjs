@@ -122,6 +122,22 @@ console.log('\n[L2b] fixture allowlist: path + exact hash, both required');
   check('absolute-style name is not allowlisted', d.verdict === 'critical', rules(d).join(','));
 }
 
+console.log('\n[L2c] sensor access distinguishes native capability use from inert mocks');
+{
+  const direct = scanSourceText('await navigator.mediaDevices.getUserMedia({ audio: true });\n', 'capture.js', '');
+  check('direct native getUserMedia call remains high', direct.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(direct).join(','));
+  const optional = scanSourceText('const gum = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);\nawait gum({ audio: true });\n', 'capture.js', '');
+  check('optional-chain native getUserMedia binding remains high', optional.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(optional).join(','));
+  const destructured = scanSourceText('const { getUserMedia } = navigator.mediaDevices;\nawait getUserMedia({ audio: true });\n', 'capture.js', '');
+  check('destructured native getUserMedia binding remains high', destructured.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(destructured).join(','));
+  const assignment = scanSourceText('navigator.mediaDevices.getUserMedia = async () => fakeAudio();\n', 'mock.js', '');
+  check('assignment of a fake media implementation is not classified as sensor access', !assignment.findings.some((f) => f.rule === 'behavior-sensor-access'), rules(assignment).join(','));
+  const injected = scanSourceText('let getUserMedia;\nconst mock = { getUserMedia: (...args) => getUserMedia(...args) };\n', 'lifecycle.test.mjs', '');
+  check('call to an injected local media mock is not classified as native sensor access', !injected.findings.some((f) => f.rule === 'behavior-sensor-access'), rules(injected).join(','));
+  const nativeOther = scanSourceText('const camera = new AVCaptureDevice();\n', 'capture.swift', '');
+  check('non-JS native sensor APIs remain high', nativeOther.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(nativeOther).join(','));
+}
+
 console.log('\n[L3] HTML lane (finding 2)');
 {
   const { record } = await scanFile(path.join(FIX, 'bad', 'html', 'index.html'), { policy, storeDir });
