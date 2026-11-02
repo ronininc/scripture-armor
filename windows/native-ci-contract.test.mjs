@@ -94,14 +94,21 @@ test('synthetic enrollment/code/password material is memory/stdin-only with supp
   assert.match(fixture, /\$password\.Dispose\(\)/);
   assert.match(fixture, /\$script:lastAssertion=\$Label\.Substring\(0,\[Math\]::Min\(256,\$Label\.Length\)\)/);
   assert.match(fixture, /if \(\$install\.ExitCode -ne 0\) \{ Show-UnenrolledInstallFailure \$install \}/);
-  const diagnostic = fixture.match(/function Show-UnenrolledInstallFailure\(\$Result\) \{([\s\S]*?)\n\}\nfunction Invoke-Owner/)[1];
-  assert.equal([...diagnostic.matchAll(/Test-Path -LiteralPath \$stateFile -ErrorAction Stop/g)].length, 2);
-  assert.match(diagnostic, /\$failure\.error -isnot \[string\]/);
-  assert.match(diagnostic, /\$failure\.rollback -isnot \[string\]/);
-  assert.match(diagnostic, /\$failure\.mutation_started -isnot \[bool\]/);
-  assert.match(diagnostic, /\[Math\]::Min\(512,\$errorText\.Length\)/);
-  assert.match(diagnostic, /\[Math\]::Min\(256,\$rollbackText\.Length\)/);
-  assert.doesNotMatch(diagnostic, /Write-Host[^\n]*(?:\$failure|\$Result|\.Stdout|\.Stderr|\.secret)/);
+  // GitHub's Windows checkout can use CRLF. Exercise BOTH representations on
+  // every platform without changing the executable fixture or its safeguards.
+  for (const newline of ['\n', '\r\n']) {
+    const source = fixture.replace(/\r?\n/g, newline);
+    const match = source.match(/function Show-UnenrolledInstallFailure\(\$Result\) \{([\s\S]*?)\r?\n\}\r?\nfunction Invoke-Owner/);
+    assert.ok(match, 'Bounded pre-enrollment diagnostic function must exist with LF or CRLF');
+    const diagnostic = match[1];
+    assert.equal([...diagnostic.matchAll(/Test-Path -LiteralPath \$stateFile -ErrorAction Stop/g)].length, 2);
+    assert.match(diagnostic, /\$failure\.error -isnot \[string\]/);
+    assert.match(diagnostic, /\$failure\.rollback -isnot \[string\]/);
+    assert.match(diagnostic, /\$failure\.mutation_started -isnot \[bool\]/);
+    assert.match(diagnostic, /\[Math\]::Min\(512,\$errorText\.Length\)/);
+    assert.match(diagnostic, /\[Math\]::Min\(256,\$rollbackText\.Length\)/);
+    assert.doesNotMatch(diagnostic, /Write-Host[^\r\n]*(?:\$failure|\$Result|\.Stdout|\.Stderr|\.secret)/);
+  }
 });
 
 test('real rollback, successful install/status and retention/idempotent uninstall are exercised', () => {
