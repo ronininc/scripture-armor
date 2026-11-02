@@ -407,7 +407,7 @@ the tree ships a service path:
 |---|---|
 | **macOS** | **Implemented — the default.** `mac/install-armor.sh` installs vaultd as a system **LaunchDaemon** (`org.ronininc.scripture-vaultd`, `RunAtLoad` + `KeepAlive`): started by launchd at boot, **before any login**, running as the owner user, surviving logout. A pre-existing per-user LaunchAgent install is booted out and its plist is moved aside as a backup, never deleted. |
 | **Linux** | **NOT IMPLEMENTED in this tree.** No systemd unit or Linux installer ships here; run `vaultd.mjs serve` under your own supervisor (or let Kingmaker's `launch.mjs` bring it up). The `dns-profiles/` files are resolver configuration, not service registration. |
-| **Windows** | **NOT IMPLEMENTED in this tree.** No Windows service wrapper ships here; run `vaultd.mjs serve` under your own service host. The `dns-profiles/` files are resolver configuration, not service registration. |
+| **Windows** | **Preview: per-user logon task installer implemented.** See [Windows setup and verification limits](docs/windows-install.md). Authenticated local pipes and NTFS ACL checks replace Unix socket assumptions. Not a boot-time SCM service. A separate native SCM approver, admin provisioner and guarded client are now source-implemented and cross-compiled, but not Windows-runtime verified; see [native approval gate](docs/windows-approver-gap.md). Protected operations refuse without the authenticated separate service and enrollment. |
 
 **Designated hosts (macOS).** On a host designated as an always-on
 armor node, the standard install also sets the system sleep policy so

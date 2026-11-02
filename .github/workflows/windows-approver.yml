@@ -1,0 +1,77 @@
+# Owner approved private branch + finite Windows CI on 2026-11-02.
+# Only the exact branch below auto-runs; no default-branch merge is authorized.
+# Private GitHub Windows minutes may consume included usage or incur charges.
+name: Windows approver native boundary (approved branch, private)
+on:
+  push:
+    branches:
+      - 'cloud/windows-native-approver-ci'
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: 'Type RUN EPHEMERAL WINDOWS TESTS to authorize this disposable VM fixture (not a user PC)'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: scripture-windows-approver-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native-boundary:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+      SA_CI_AUTHORIZATION: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/cloud/windows-native-approver-ci') && 'RUN EPHEMERAL WINDOWS TESTS' || inputs.authorization }}
+      SA_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+    steps:
+      - name: Require private repository and explicit fixture authorization
+        shell: powershell
+        run: |
+          if ($env:SA_REPOSITORY_PRIVATE -ne 'true') { throw 'This test is restricted to the private repository.' }
+          $approvedPush = $env:GITHUB_EVENT_NAME -ceq 'push' -and $env:GITHUB_REF -ceq 'refs/heads/cloud/windows-native-approver-ci'
+          $approvedManual = $env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch' -and $env:SA_CI_AUTHORIZATION -ceq 'RUN EPHEMERAL WINDOWS TESTS'
+          if (-not ($approvedPush -or $approvedManual)) { throw 'Only the exact owner-approved branch push or explicitly acknowledged manual dispatch is authorized.' }
+          if ($env:SA_CI_AUTHORIZATION -cne 'RUN EPHEMERAL WINDOWS TESTS') { throw 'Explicit ephemeral-admin-fixture authorization is required.' }
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'A disposable GitHub-hosted Windows runner is required.' }
+      # Official refs verified through GitHub API on 2026-11-02; immutable SHA pins.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.1'
+          check-latest: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.403'
+      - name: Fail if native source or fixture is absent; compile actual broker
+        shell: powershell
+        run: |
+          $required = @('windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows/manage-approver.ps1','windows-approver-worker.mjs','windows/test-approver-integration.ps1')
+          foreach ($file in $required) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing required source: $file" } }
+          $output = Join-Path $env:RUNNER_TEMP 'scripture-approver-compiled'
+          dotnet build windows/approver-host/ScriptureArmorApprover.csproj --configuration Release --output $output /p:ContinuousIntegrationBuild=true /p:Deterministic=true
+          if ($LASTEXITCODE -ne 0) { throw 'Native broker build failed.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $output 'ScriptureArmorApprover.exe') -PathType Leaf)) { throw 'Compiler did not produce the required broker.' }
+          $env:SA_BUILT_BROKER = Join-Path $output 'ScriptureArmorApprover.exe'
+          node --input-type=module -e "import fs from 'node:fs';import crypto from 'node:crypto';import {NATIVE_BROKER_SHA256 as pin} from './windows-approver-client.mjs';const actual=crypto.createHash('sha256').update(fs.readFileSync(process.env.SA_BUILT_BROKER)).digest('hex');if(!/^[a-f0-9]{64}$/.test(pin)||pin!==actual)throw new Error('Native build does not match reviewed adapter pin; no provisioning is permitted');"
+          if ($LASTEXITCODE -ne 0) { throw 'Native binary pin/reproducibility check failed before provisioning.' }
+      - name: Run protocol and source-contract tests (not a native substitute)
+        shell: powershell
+        run: |
+          npm.cmd run test:windows-native-source
+          if ($LASTEXITCODE -ne 0) { throw 'Protocol/source-contract tests failed.' }
+      - name: Test actual separate standard-user and service-account boundaries
+        shell: powershell
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'scripture-approver-compiled'
+          $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+          & .\windows\test-approver-integration.ps1 -BuiltBroker (Join-Path $build 'ScriptureArmorApprover.exe') -NodePath $node -AllowEphemeralAdminFixture
+          if ($LASTEXITCODE -ne 0) { throw 'Native isolation/integration fixture failed; no release is produced.' }
+      # No artifacts are uploaded: fixture enrollment material/state never leaves
+      # the disposable VM. No publish, release, deployment or secret access step.

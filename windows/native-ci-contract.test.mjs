@@ -1,0 +1,152 @@
+// Source-contract checks are not evidence that native Windows isolation passed.
+// The authorized manual workflow must run test-approver-integration.ps1 on a
+// real Windows VM. Missing source/build/token tests fail instead of skip/pass.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const workflow = fs.readFileSync(path.join(here, '../.github/workflows/windows-approver.yml'), 'utf8');
+const fixturePath = path.join(here, 'test-approver-integration.ps1');
+const fixture = fs.readFileSync(fixturePath, 'utf8');
+
+test('native CI permits only the exact approved branch push or acknowledged manual run', () => {
+  assert.match(workflow, /on:\s*\n  push:\s*\n    branches:\s*\n      - 'cloud\/windows-native-approver-ci'\s*\n  workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s+(?:pull_request|pull_request_target|schedule|workflow_run|tags):/m);
+  assert.match(workflow, /\$env:GITHUB_EVENT_NAME -ceq 'push' -and \$env:GITHUB_REF -ceq 'refs\/heads\/cloud\/windows-native-approver-ci'/);
+  assert.match(workflow, /\$env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch' -and \$env:SA_CI_AUTHORIZATION -ceq 'RUN EPHEMERAL WINDOWS TESTS'/);
+  assert.match(workflow, /if \(-not \(\$approvedPush -or \$approvedManual\)\)/);
+  assert.match(workflow, /runs-on: windows-2022/);
+  assert.match(workflow, /timeout-minutes: 25/);
+  assert.match(workflow, /DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'/);
+  assert.match(workflow, /SA_REPOSITORY_PRIVATE -ne 'true'/);
+  assert.match(workflow, /SA_CI_AUTHORIZATION -cne 'RUN EPHEMERAL WINDOWS TESTS'/);
+  assert.match(workflow, /RUNNER_ENVIRONMENT -ne 'github-hosted'/);
+  assert.match(workflow, /cancel-in-progress: false/);
+});
+
+test('official actions use verified immutable pins and checkout retains no credential', () => {
+  const pins = [...workflow.matchAll(/uses: ([^\s]+)\s/g)].map(match => match[1]);
+  assert.deepEqual(pins, [
+    'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+    'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+    'actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9',
+  ]);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.match(workflow, /node-version: '24\.22\.1'/);
+  assert.match(workflow, /dotnet-version: '10\.0\.403'/);
+});
+
+test('CI has read-only repository permission and no secret/artifact/publication step', () => {
+  assert.match(workflow, /permissions:\s*\n  contents: read/);
+  assert.doesNotMatch(workflow, /secrets\.|id-token:|write-all|contents:\s*write|upload-artifact|npm publish|gh release|git push/);
+  assert.doesNotMatch(workflow + fixture, /-ExecutionPolicy\s+(?:Bypass|Unrestricted)|Set-ExecutionPolicy|Set-MpPreference|netsh|New-NetFirewallRule|Disable-WindowsOptionalFeature/i);
+});
+
+test('actual native source/build and runtime fixture are mandatory, not mocked readiness', () => {
+  for (const name of ['ScriptureArmorApprover.csproj', 'ScriptureArmorApprover.cs', 'manage-approver.ps1', 'windows-approver-worker.mjs', 'test-approver-integration.ps1']) {
+    assert.ok(workflow.includes(name));
+  }
+  assert.match(workflow, /dotnet build windows\/approver-host\/ScriptureArmorApprover\.csproj/);
+  assert.match(workflow, /throw 'Compiler did not produce the required broker\.'/);
+  assert.match(workflow, /-AllowEphemeralAdminFixture/);
+  assert.match(workflow, /Native binary pin\/reproducibility check failed before provisioning/);
+  assert.match(workflow, /npm\.cmd run test:windows-native-source/);
+  assert.match(fixture, /required real build\/source file is absent; native testing cannot be skipped/);
+  assert.match(fixture, /Assert-True \(\$null -eq \(Get-FixtureService\)\)/);
+  assert.match(fixture, /Pre-existing runtime\/state prevents disposable fixture execution/);
+});
+
+test('fixture requires actual separate standard-user logon, not administrator impersonation by label', () => {
+  assert.match(fixture, /New-LocalUser -Name \$username -Password \$password/);
+  assert.match(fixture, /\$psi\.UserName=\$username/);
+  assert.match(fixture, /\$psi\.Password=\$password/);
+  assert.match(fixture, /\$psi\.LoadUserProfile=\$true/);
+  assert.match(fixture, /\$psi\.UseShellExecute=\$false/);
+  assert.match(fixture, /\$identity\.sid -ceq \$ownerSid -and \$identity\.admin -eq \$false/);
+  assert.match(fixture, /WindowsIdentity\.GetCurrent\(\)/);
+  assert.match(fixture, /\$service\.StartName -ieq 'NT SERVICE\\ScriptureArmorApprover'/);
+});
+
+test('synthetic enrollment/code/password material is memory/stdin-only with suppressed diagnostics', () => {
+  assert.match(fixture, /\$password=\[Security\.SecureString\]::new\(\)/);
+  assert.match(fixture, /RandomNumberGenerator\]::Create/);
+  assert.match(fixture, /\$process\.StandardInput\.WriteLine\(\$InputText\)/);
+  assert.match(fixture, /\$psi\.EnvironmentVariables\.Clear\(\)/);
+  assert.doesNotMatch(fixture, /(?:Write-Host|Write-Output|Write-Error|Out-File|Set-Content)\s+[^\r\n]*(?:\$secret|\$password|\$enrollment|\$enrollResult|\.Stdout|\.Stderr)/);
+  assert.doesNotMatch(fixture, /(?:Start-Transcript|Export-Clixml|ConvertFrom-SecureString|ConvertTo-SecureString\s+.*-AsPlainText)/);
+  assert.match(fixture, /potentially sensitive child diagnostics suppressed/);
+  assert.match(fixture, /\$password\.Dispose\(\)/);
+});
+
+test('real rollback, successful install/status and retention/idempotent uninstall are exercised', () => {
+  assert.match(fixture, /WriteAllText\(\$stagedWorker,'process\.exit\(78\);'/);
+  assert.match(fixture, /\$badInstall=Invoke-Manager 'Install'/);
+  assert.match(fixture, /just-created-service-removed; runtime-and-state-retained/);
+  assert.match(fixture, /\$install=Invoke-Manager 'Install'/);
+  assert.match(fixture, /\$statusResult=Invoke-Manager 'Status'/);
+  assert.match(fixture, /\$uninstall=Invoke-Manager 'Uninstall'/);
+  assert.match(fixture, /\$again=Invoke-Manager 'Uninstall'/);
+  assert.match(fixture, /Uninstall changed retained state or unrelated files/);
+});
+
+test('native fixture covers separate enrollment, correct code once, replay and persisted lockout', () => {
+  assert.match(fixture, /Standard user crossed administrator enrollment gate/);
+  assert.match(fixture, /Normal client accepted enrollment command/);
+  assert.match(fixture, /already-enrolled/);
+  assert.match(fixture, /HMACSHA1\]::new\(\$key\)/);
+  assert.match(fixture, /\$missing\.error -ceq 'bad-request'/);
+  assert.match(fixture, /Empty string approval code accepted/);
+  assert.match(fixture, /Wrong six-digit code accepted/);
+  assert.match(fixture, /\$approved\.counter -eq \$counter/);
+  assert.match(fixture, /Previously consumed code replayed/);
+  assert.match(fixture, /for\(\$i=0;\$i -lt 5;\$i\+\+\)/);
+  assert.match(fixture, /\$bad\.locked -eq \(\$i -eq 4\)/);
+  assert.match(fixture, /zero-failure lockout baseline/);
+  assert.match(fixture, /Restart-Service -Name \$serviceName/);
+  assert.match(fixture, /Lockout did not survive real SCM service restart/);
+  assert.match(fixture, /Service restart changed persisted replay-counter state/);
+});
+
+test('actual adapter and malformed-schema availability are tested without injected transport dependencies', () => {
+  assert.match(fixture, /import \{ requestWindowsApprover \} from '\.\/windows-approver-client\.mjs'/);
+  assert.match(fixture, /requestWindowsApprover\(\{cmd:'ping'\}\)/);
+  assert.match(fixture, /\['ProgramFiles','SystemRoot','WINDIR','PATH'\]/);
+  assert.match(fixture, /-Filter 'executed\.marker'/);
+  assert.match(fixture, /remaining integration gap, not a pass/);
+  assert.match(fixture, /code=@\{toString=\$null\}/);
+  assert.match(fixture, /bind=@\{toString=\$null\}/);
+  assert.match(fixture, /Malformed object schema killed broker worker/);
+});
+
+test('ACL evidence requires real handle denial, witness verification and guarded cleanup', () => {
+  assert.match(fixture, /File\.Open\(path,FileMode\.Open,access,FileShare\.ReadWrite\)/);
+  assert.match(fixture, /catch\(UnauthorizedAccessException\)/);
+  assert.match(fixture, /OpenService\(scm,"ScriptureArmorApprover",0x20\)/);
+  assert.match(fixture, /CreateFile\(path,0x40,7/);
+  assert.match(fixture, /pipeCreateGrantDenied/);
+  assert.match(fixture, /adminPipeDenied/);
+  assert.match(fixture, /Thread\.Sleep\(7000\)/);
+  assert.match(fixture, /Idle connection killed or replaced retained broker instance/);
+  assert.match(fixture, /Owner client accepted a spoofed owner SID/);
+  assert.match(fixture, /\[void\]\$workerProcess\.Handle/);
+  assert.match(fixture, /Broker remained Running after detecting worker death/);
+  assert.match(fixture, /\$record\.h -ceq \$digest/);
+  assert.match(fixture, /\$manifest\.vaultOwnerSid -ceq \$ownerSid/);
+  assert.match(fixture, /\$marker\.vaultOwnerSid -ceq \$ownerSid/);
+  assert.match(fixture, /\$existingUser\.SID\.Value -ceq \$ownerSid -and \$existingUser\.Description -ceq \$description/);
+  assert.match(fixture, /Assert-NoReparseTree \$runtime/);
+  assert.match(fixture, /Remove-LocalUser -SID \$existingUser\.SID/);
+  assert.match(fixture, /if\(\$failed -or \$cleanupFailed\)\{exit 1\}/);
+});
+
+test('Windows PowerShell parses the native fixture (runtime boundary execution is separate)', { skip: process.platform !== 'win32' ? 'Native Windows PowerShell unavailable on this platform; no native pass claimed' : false }, () => {
+  const literal = "'" + fixturePath.replaceAll("'", "''") + "'";
+  const parser = `$tokens=$null;$errors=$null;[void][System.Management.Automation.Language.Parser]::ParseFile(${literal},[ref]$tokens,[ref]$errors);if($errors.Count){$errors | ForEach-Object {[Console]::Error.WriteLine($_.Message)};exit 1}`;
+  const result = spawnSync(path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', parser], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0, result.stderr);
+});

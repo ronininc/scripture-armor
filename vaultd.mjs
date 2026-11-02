@@ -48,6 +48,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { connectLocal, createLocalServer, ensurePrivateDirectory, assertPrivateDirectory } from './platform.mjs';
 import {
   loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature, frameSenderKeys,
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
@@ -64,7 +65,7 @@ import {
   probeCells, createStaging, stagePayload, writeMarker, readMarker,
   listCellMarkers, destroyStaging, runSoftCell, runHardCell,
 } from './cell.mjs';
-import { approverVerify, approverWitness, DEFAULT_APPROVER_SOCKET } from './approverd.mjs';
+import { approverVerify, approverWitness, windowsApproverStatus, DEFAULT_APPROVER_SOCKET } from './approverd.mjs';
 import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
@@ -88,11 +89,12 @@ function parseFlags(args) {
 // Client modes (status / pending / approve / unwrap)
 // ---------------------------------------------------------------------------
 
-function rpc(socketPath, obj, { stream = false } = {}) {
+function rpc(socketPath, obj, { stream = false, quiet = false, timeoutMs = 0 } = {}) {
   return new Promise((resolve, reject) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     const lines = [];
+    if (timeoutMs) conn.setTimeout(timeoutMs, () => conn.destroy(new Error('daemon health check timed out')));
     conn.on('connect', () => conn.write(JSON.stringify(obj) + '\n'));
     conn.on('data', (chunk) => {
       buf += chunk.toString('utf8');
@@ -100,9 +102,10 @@ function rpc(socketPath, obj, { stream = false } = {}) {
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
         if (!line.trim()) continue;
-        const msg = JSON.parse(line);
+        let msg;
+        try { msg = JSON.parse(line); } catch { conn.destroy(new Error('invalid daemon response')); return; }
         lines.push(msg);
-        console.log(JSON.stringify(msg));
+        if (!quiet) console.log(JSON.stringify(msg));
         if (!stream) { conn.end(); resolve(lines); return; }
         if (msg.state === 'unwrapped' || msg.state === 'activation-complete'
           || msg.state === 'session-open' || msg.ok === false) { conn.end(); resolve(lines); return; }
@@ -149,7 +152,20 @@ async function clientMain(cmd, flags, pos) {
     console.log(`log chain OK: ${liveCount} live record(s) verified, 0 breaks; ${segs} sealed history segment(s) in log-segments/`);
     return;
   }
-  if (cmd === 'status') await orpc({ cmd: 'status' });
+  if (cmd === 'health') {
+    const lines = await orpc({ cmd: 'status' }, { quiet: true, timeoutMs: 5000 });
+    const status = lines.find((line) => line.ok === true && typeof line.uptime_s === 'number');
+    if (!status) throw new Error('daemon did not return a healthy status response');
+    const approver = process.platform === 'win32' ? await windowsApproverStatus() : null;
+    console.log(JSON.stringify({ ok: true, platform: status.platform, seal_fp: status.seal_fp, uptime_s: status.uptime_s, license_state: status.license_state,
+      ...(approver ? { protected_operations_supported: approver.ok === true && approver.enrolled === true,
+        approver_integration: approver.ok === true ? (approver.enrolled ? 'native-service-enrolled' : 'native-service-not-enrolled') : 'unavailable',
+        approver_error: approver.ok === false ? approver.error : undefined,
+        native_release_validation: 'pending',
+      } : {}),
+    }));
+  }
+  else if (cmd === 'status') await orpc({ cmd: 'status' });
   else if (cmd === 'license-status') await orpc({ cmd: 'license-status' });
   else if (cmd === 'license-enroll-2fa') await orpc({ cmd: 'license-enroll-2fa' });
   else if (cmd === 'license-verify-2fa') await orpc({ cmd: 'license-verify-2fa', code: flags.code || pos[0] || null });
@@ -232,24 +248,20 @@ function serve(flags) {
   const outDir = flags['out-dir'] ? path.resolve(flags['out-dir']) : path.join(dir, 'out');
   const windowMs = flags['approval-window-ms'] ? Number(flags['approval-window-ms']) : 120000;
 
-  // Socket placement (FIX 1 rider): the default socket lives inside
-  // the 0700 identity store. A socket path whose parent directory is
-  // group/world-accessible exposes the requester API to every local
-  // user who can guess the path — the daemon refuses to serve there.
-  {
-    const socketDir = path.dirname(socketPath);
-    fs.mkdirSync(socketDir, { recursive: true, mode: 0o700 });
-    const mode = fs.statSync(socketDir).mode & 0o777;
-    if ((mode & 0o077) !== 0) {
-      console.error(`error: refusing to serve: the daemon socket directory ${socketDir} is not private (mode ${mode.toString(8)}).`);
-      console.error('  A daemon socket outside a private (0700) directory exposes the API to other local users.');
-      console.error('  Serve from the identity store (the default) or another 0700 directory.');
-      // Exit 78 (EX_CONFIG): a configuration-class refusal that
-      // restarting cannot fix — the systemd units carry
-      // RestartPreventExitStatus=78 for exactly this exit and the
-      // no-identity exit below.
-      process.exit(78);
+  // Unix mode bits do not enforce Windows privacy. On Windows the store must
+  // carry an owner-only NTFS DACL; IPC is mutually authenticated TLS over pipes.
+  // Existing broad ACLs are refused, not silently rewritten by service startup.
+  try {
+    if (process.platform === 'win32') {
+      assertPrivateDirectory(dir);
+      assertPrivateDirectory(path.dirname(socketPath));
+    } else {
+      fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
+      assertPrivateDirectory(path.dirname(socketPath));
     }
+  } catch (error) {
+    console.error(`error: refusing to serve: ${error.message}`);
+    process.exit(78);
   }
 
   const id = loadIdentity(dir);
@@ -258,7 +270,8 @@ function serve(flags) {
     // Exit 78 (EX_CONFIG): see the socket-directory refusal above.
     process.exit(78);
   }
-  fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
+  if (process.platform === 'win32') ensurePrivateDirectory(outDir);
+  else fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const logFile = path.join(dir, 'vaultd.log');
   const startedAt = Date.now();
   const pending = new Map();
@@ -2700,7 +2713,7 @@ function serve(flags) {
 
   function rpcToDaemon(socketPath, obj) {
     return new Promise((resolve) => {
-      const c = net.connect(socketPath);
+      const c = connectLocal(socketPath);
       let buf = '';
       const done = (v) => { try { c.end(); } catch {} resolve(v); };
       c.on('connect', () => c.write(JSON.stringify(obj) + '\n'));
@@ -3593,8 +3606,7 @@ function serve(flags) {
   // it cannot approve, register unsigned, revoke, clear, supersede,
   // or accept terms. The token rotates every serve.
   const ownerDir = ownerDirFor(socketPath);
-  fs.mkdirSync(ownerDir, { recursive: true, mode: 0o700 });
-  try { fs.chmodSync(ownerDir, 0o700); } catch {}
+  ensurePrivateDirectory(ownerDir);
   const ownerSocketPath = ownerSocketFor(socketPath);
   // APPROVAL HARDENING (Oct 2026): no owner token and no confirmation
   // code is ever written to disk any more. Those 0600 files were readable
@@ -3728,7 +3740,7 @@ function serve(flags) {
           if (channel === 'owner') {
             const ob = outboxSummary(dir);
             send(conn, {
-              ok: true, label: id.label, seal_fp: id.sealFp, sign_fp: id.signFp,
+              ok: true, platform: process.platform, label: id.label, seal_fp: id.sealFp, sign_fp: id.signFp,
               uptime_s: Math.round((Date.now() - startedAt) / 1000), pending: pending.size,
               registry_issued: regEntries.filter((e) => !e.returned_at).length,
               registry_returned: regEntries.filter((e) => e.returned_at).length,
@@ -3964,19 +3976,20 @@ function serve(flags) {
     conn.on('error', () => {});
   }
 
-  const server = net.createServer((conn) => { if (admitSocket(conn, 'requester')) attachHandlers(conn, 'requester'); });
-  const ownerServer = net.createServer((conn) => { if (admitSocket(conn, 'owner')) attachHandlers(conn, 'owner'); });
-  try { fs.unlinkSync(socketPath); } catch {}
-  try { fs.unlinkSync(ownerSocketPath); } catch {}
+  const server = createLocalServer(socketPath, (conn) => { if (admitSocket(conn, 'requester')) attachHandlers(conn, 'requester'); });
+  const ownerServer = createLocalServer(ownerSocketPath, (conn) => { if (admitSocket(conn, 'owner')) attachHandlers(conn, 'owner'); });
+  if (process.platform !== 'win32') { try { fs.unlinkSync(socketPath); } catch {} }
+  if (process.platform !== 'win32') { try { fs.unlinkSync(ownerSocketPath); } catch {} }
   server.listen(socketPath, () => {
-    try { fs.chmodSync(socketPath, 0o600); } catch {}
+    if (process.platform !== 'win32') fs.chmodSync(socketPath, 0o600);
     log({ event: 'daemon', result: 'started', seal_fp: id.sealFp, socket: socketPath });
     console.log(`vaultd listening on ${socketPath}`);
+    if (process.platform === 'win32') console.warn('Windows preview: separate-account approver is not implemented. Approval-dependent operations remain disabled; health means vault liveness only.');
     console.log(`identity: ${id.label}  seal fp ${id.sealFp}`);
     console.log(`out dir: ${outDir}  approval window: ${Math.round(windowMs / 1000)}s`);
   });
   ownerServer.listen(ownerSocketPath, () => {
-    try { fs.chmodSync(ownerSocketPath, 0o600); } catch {}
+    if (process.platform !== 'win32') fs.chmodSync(ownerSocketPath, 0o600);
     log({ event: 'daemon', result: 'owner-channel-started', socket: ownerSocketPath });
     console.log(`vaultd owner channel on ${ownerSocketPath} (owner acts only; per-daemon token required)`);
   });
@@ -4047,8 +4060,8 @@ function serve(flags) {
     for (const dock of docks.values()) { try { dock.proc.kill('SIGTERM'); } catch {} }
     try { meshServer?.close(); } catch {}
     try { ownerServer?.close(); } catch {}
-    try { fs.unlinkSync(socketPath); } catch {}
-    try { fs.unlinkSync(ownerSocketPath); } catch {}
+    if (process.platform !== 'win32') { try { fs.unlinkSync(socketPath); } catch {} }
+    if (process.platform !== 'win32') { try { fs.unlinkSync(ownerSocketPath); } catch {} }
     try { fs.unlinkSync(ownerTokenPathFor(socketPath)); } catch {}
     process.exit(0);
   };
@@ -4061,7 +4074,7 @@ function serve(flags) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
-  const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
+  const clientCmds = ['health', 'status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'license-status', 'license-enroll-2fa', 'license-verify-2fa'];
   try {
@@ -4072,7 +4085,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|license-status|license-enroll-2fa|license-verify-2fa|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
+      console.error('usage: vaultd.mjs <serve|health|status|license-status|license-enroll-2fa|license-verify-2fa|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify> …');
       process.exit(2);
     }
   } catch (err) {

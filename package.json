@@ -1,7 +1,8 @@
 {
   "bin": {
     "scripture-armor": "./armor.mjs",
-    "scripture-vaultd": "./vaultd.mjs"
+    "scripture-vaultd": "./vaultd.mjs",
+    "scripture-armor-service": "./windows-service.mjs"
   },
   "description": "Seal any file \u2014 or an entire repository \u2014 so only its matching copy can open it. Symmetric AEAD underneath, a Rosetta-keyed ancient-script skin over it, a signed frame around it, and a vault daemon that answers only to its owner.",
   "engines": {
@@ -24,14 +25,23 @@
     "dns-profiles",
     "mac",
     "license.mjs",
-    "docs"
+    "docs",
+    "platform.mjs",
+    "windows-service.mjs",
+    "windows",
+    "windows-approver-client.mjs",
+    "windows-approver-worker.mjs"
   ],
   "name": "scripture-armor",
   "scripts": {
     "test": "node test/run-all-tests.mjs",
-    "test:default": "node test/run-tests.mjs"
+    "test:default": "node test/run-tests.mjs",
+    "test:windows": "node --test test/platform-windows.test.mjs windows/service.test.mjs test/windows-vault.test.mjs",
+    "test:approver-protocol": "node --test test/approver-protocol.test.mjs",
+    "test:approver-readiness": "node --test test/approver-protocol.test.mjs windows/approver-contract.test.mjs",
+    "test:windows-native-source": "node --test test/approver-protocol.test.mjs windows/approver-worker.test.mjs windows/approver-client.test.mjs windows/approver-install.test.mjs windows/approver-contract.test.mjs windows/native-ci-contract.test.mjs"
   },
   "type": "module",
-  "version": "1.1.1",
+  "version": "1.1.1-windows-preview.2",
   "license": "PolyForm-Noncommercial-1.0.0"
 }

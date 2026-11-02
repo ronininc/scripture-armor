@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import net from 'node:net';
+import { connectLocal } from './platform.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadIdentity, createIdentity, publicBlock, defaultIdentityDir } from './armor.mjs';
@@ -48,7 +48,7 @@ function readStdinLine() {
 
 function daemonAnswers(socketPath) {
   return new Promise((resolve) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     conn.setTimeout(1500, () => { conn.destroy(); resolve(null); });
     conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'status' }) + '\n'));
@@ -66,7 +66,7 @@ async function main() {
   const dir = flags['identity-dir'] ? path.resolve(flags['identity-dir']) : defaultIdentityDir();
   const socketPath = flags.socket ? path.resolve(flags.socket) : path.join(dir, 'vaultd.sock');
 
-  const running = await daemonAnswers(socketPath);
+  const running = await daemonAnswers(socketPath).catch(() => null);
   if (running && running.ok) {
     console.log(`scripture-armor: already running — ${running.label}, ${running.registry_issued} issued, ${running.pending} pending`);
     return;

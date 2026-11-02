@@ -47,7 +47,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import net from 'node:net';
+import { connectLocal, ensurePrivateDirectory, assertPrivateDirectory, assertPrivateFile } from './platform.mjs';
 import {
   loadPolicy, tierParams, classifyBuffer, scanFile, canonicalScanRecord, scanDigestOf,
 } from './scan.mjs';
@@ -67,8 +69,7 @@ export function defaultIdentityDir() {
 }
 
 function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  try { fs.chmodSync(dir, 0o700); } catch {}
+  ensurePrivateDirectory(dir);
 }
 
 // Atomic secret write (Codex gap 7): a direct truncate+write left a
@@ -267,6 +268,10 @@ function storeKeyForDir(dir) {
 export function loadIdentity(dir) {
   const file = path.join(dir, 'identity.json');
   if (!fs.existsSync(file)) return null;
+  if (process.platform === 'win32') {
+    assertPrivateDirectory(dir);
+    assertPrivateFile(file);
+  }
   const id = JSON.parse(fs.readFileSync(file, 'utf8'));
   // Store integrity: verified BEFORE anything trusts these keys.
   if (id.integrity !== undefined && id.integrity !== identityTag(id)) {
@@ -885,7 +890,7 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
 
 function daemonRpc(socketPath, obj, timeoutMs = 2000) {
   return new Promise((resolve, reject) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     let settled = false;
     const fail = (e) => { if (!settled) { settled = true; try { conn.destroy(); } catch {} reject(e); } };
@@ -2227,7 +2232,7 @@ async function cmdWrapRepo(flags, pos) {
 
 function rpcOnce(socketPath, obj) {
   return new Promise((resolve, reject) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     conn.on('connect', () => conn.write(JSON.stringify(obj) + '\n'));
     conn.on('data', (chunk) => {
@@ -2247,7 +2252,7 @@ function rpcOnce(socketPath, obj) {
 // the one-shot return is spent.
 function rpcVerifyOpen(socketPath, pkgAbs, outName, context = null, purpose = null) {
   return new Promise((resolve, reject) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     const msgs = [];
     conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'verify-open', path: pkgAbs, out: outName, context, purpose }) + '\n'));
@@ -2272,7 +2277,7 @@ function rpcVerifyOpen(socketPath, pkgAbs, outName, context = null, purpose = nu
 
 function rpcUnwrap(socketPath, pkgAbs, outName, context = null, purpose = null) {
   return new Promise((resolve, reject) => {
-    const conn = net.createConnection(socketPath);
+    const conn = connectLocal(socketPath);
     let buf = '';
     const msgs = [];
     conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'unwrap', path: pkgAbs, out: outName, context, purpose }) + '\n'));
@@ -2763,4 +2768,8 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1]) {
+  let entry;
+  try { entry = fs.realpathSync(process.argv[1]); } catch {}
+  if (entry === fileURLToPath(import.meta.url)) main();
+}
