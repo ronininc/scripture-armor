@@ -80,6 +80,29 @@ export function assertWorkerBoundary(stateDirectory, { platform = process.platfo
   }
 }
 
+// Enrollment health requires valid private state, not just a file name. Never
+// return the state/seed; corruption is a worker integrity failure, not a healthy
+// enrolled ping or a reason to silently generate a replacement authenticator.
+export function hasValidEnrollment(dir) {
+  const file = path.join(dir, 'approver.json');
+  let info;
+  try { info = fs.lstatSync(file); }
+  catch (error) { if (error.code === 'ENOENT') return false; throw new Error('invalid-private-approver-state'); }
+  if (!info.isFile() || info.isSymbolicLink() || info.size > 8192) throw new Error('invalid-private-approver-state');
+  let state;
+  try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error('invalid-private-approver-state'); }
+  const fields = ['v', 'secret', 'last_counter', 'failures', 'locked_until', 'enrolled_at'];
+  if (!state || typeof state !== 'object' || Array.isArray(state) ||
+      Object.keys(state).length !== fields.length || fields.some(key => !Object.hasOwn(state, key)) ||
+      state.v !== 1 || typeof state.secret !== 'string' || !/^[A-Z2-7]{32}$/.test(state.secret) ||
+      !Number.isSafeInteger(state.last_counter) || state.last_counter < 0 ||
+      !Number.isInteger(state.failures) || state.failures < 0 || state.failures >= 5 ||
+      !Number.isSafeInteger(state.locked_until) || state.locked_until < 0 ||
+      typeof state.enrolled_at !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(state.enrolled_at) ||
+      !Number.isFinite(Date.parse(state.enrolled_at)) || new Date(state.enrolled_at).toISOString() !== state.enrolled_at) throw new Error('invalid-private-approver-state');
+  return true;
+}
+
 export function processWorkerEnvelope(dir, envelope) {
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
       typeof envelope.id !== 'string' || !/^[a-f0-9]{32}$/.test(envelope.id) ||
@@ -98,16 +121,17 @@ export function processWorkerEnvelope(dir, envelope) {
         (req.bind != null && (typeof req.bind !== 'string' || req.bind.length > 512))))) {
     return { id: envelope.id, response: { ok: false, error: 'bad-request' } };
   }
+  const enrolled = hasValidEnrollment(dir);
   let response;
   if (req.cmd === 'enroll') {
     // The native broker accepts this command ONLY on its admin-only bootstrap
     // pipe. Stdio is private to its one service-account child, not an RPC socket.
-    if (fs.existsSync(path.join(dir, 'approver.json'))) response = { ok: false, error: 'already-enrolled' };
+    if (enrolled) response = { ok: false, error: 'already-enrolled' };
     else if (req.label != null && (typeof req.label !== 'string' || req.label.length > 128 || /[\x00-\x1f]/.test(req.label))) response = { ok: false, error: 'invalid-label' };
     else response = { ok: true, ...enroll(dir, req.label || 'scripture-armor') };
   } else if (req.cmd === 'ping') {
-    response = { ok: true, approver: 'scripture-armor-approver/1', enrolled: fs.existsSync(path.join(dir, 'approver.json')) };
-  } else if (!fs.existsSync(path.join(dir, 'approver.json'))) response = { ok: false, error: 'approver-not-enrolled' };
+    response = { ok: true, approver: 'scripture-armor-approver/1', enrolled };
+  } else if (!enrolled) response = { ok: false, error: 'approver-not-enrolled' };
   else response = dispatchApproverRequest(dir, req);
   return { id: envelope.id, response };
 }

@@ -60,7 +60,22 @@ sha256sum windows/approver-host/bin/Release/net48/ScriptureArmorApprover.exe
 Compilation: **0 warnings, 0 errors**. A separate build from copied source and
 project files under `/tmp/scripture-dotnet-build/repro` produced identical bytes
 despite the different source path. Project pins deterministic compilation,
-no debug symbols, fixed assembly versions, and no revision-derived metadata.
+no debug symbols, fixed assembly versions, and no revision/repository-derived
+metadata. Root `global.json` requires SDK 10.0.403 with roll-forward disabled.
+The explicit `app.manifest` is the exact 479-byte manifest from the original
+cross-build: `asInvoker`, `uiAccess="false"`, no requested elevation. Its SHA-256
+is `11895b49ad26b76f03b72c0a1bc7dfbc587655e34cb4d6d5137729ff8e177f51`.
+This prevents Windows MSBuild from selecting an OS-installed default manifest
+while Linux selects Roslyn's built-in default. Git pins the manifest's LF bytes.
+After making the manifest explicit, workspace and independent Git-checkout
+builds (including an injected RepositoryUrl property) still match the pin below.
+
+Two initial Windows CI attempts compiled with **0 warnings, 0 errors**, but their
+executable hash differed; the strict pin gate stopped both before provisioning.
+The second confirmed SDK 10.0.403 and matching source bytes. LF/CRLF source and
+Git-remote-only experiments did not change the Linux binary. Windows verification
+of the explicit-manifest correction is pending; the original executable pin was
+not widened or replaced to accept an unexplained artifact.
 
 Final executable: **42,496 bytes**, PE32+ x86-64 managed assembly, target
 **.NET Framework 4.8**. SHA-256 for this source revision:

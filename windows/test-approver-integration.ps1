@@ -386,7 +386,7 @@ process.exitCode=result.ok===true?0:2;
     $failed=$true
     # Exception text may include a failed JSON parse of enrollment material.
     # Do not emit it, stack traces, captured child output, or a transcript.
-    Write-Host ('FAIL: '+$phase+'; potentially sensitive child diagnostics suppressed.')
+    Write-Host ('FAIL: '+$phase+'; script line '+$_.InvocationInfo.ScriptLineNumber+'; exception type '+$_.Exception.GetType().FullName+'; potentially sensitive child diagnostics suppressed.')
 } finally {
     $enrollment=$null; $secret=$null; $enrollResult=$null; $enrollRequest=$null; $valid=$null; $fresh=$null; $window=$null; $resetCode=$null
     try {

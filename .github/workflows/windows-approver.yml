@@ -56,16 +56,38 @@ jobs:
           $sdk = (& dotnet --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $sdk -cne '10.0.403') { throw 'Required installed SDK 10.0.403 was not selected; no build or provisioning is permitted.' }
           Write-Host ('Selected SDK: ' + $sdk)
+          $sdkRoot = Split-Path -Parent (Get-Command dotnet -CommandType Application -ErrorAction Stop).Source
+          $compiler = Join-Path $sdkRoot 'sdk\10.0.403\Roslyn\bincore\csc.dll'
+          if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'Selected SDK compiler path was not established.' }
+          Write-Host ('Compiler SHA256 ' + (Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash.ToLowerInvariant())
           $autoCrlf = (& git config --get core.autocrlf | Out-String).Trim()
           Write-Host ('Git core.autocrlf: ' + $(if ($autoCrlf) { $autoCrlf } else { '(unset)' }))
           $required = @('windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows/manage-approver.ps1','windows-approver-worker.mjs','windows/test-approver-integration.ps1')
           foreach ($file in $required) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing required source: $file" } }
-          foreach ($file in @('global.json','windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows-approver-client.mjs')) {
+          foreach ($file in @('global.json','windows/approver-host/ScriptureArmorApprover.csproj','windows/approver-host/ScriptureArmorApprover.cs','windows/approver-host/app.manifest','windows-approver-client.mjs')) {
             Write-Host ('Source SHA256 ' + (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() + ' ' + $file)
           }
           $output = Join-Path $env:RUNNER_TEMP 'scripture-approver-compiled'
           dotnet build windows/approver-host/ScriptureArmorApprover.csproj --configuration Release --output $output /p:ContinuousIntegrationBuild=true /p:Deterministic=true
           if ($LASTEXITCODE -ne 0) { throw 'Native broker build failed.' }
+          dotnet msbuild windows/approver-host/ScriptureArmorApprover.csproj '-getProperty:TargetFrameworkRootPath,TargetFrameworkDirectory,FrameworkPathOverride,NoStdLib'
+          if ($LASTEXITCODE -ne 0) { throw 'Reference-assembly provenance check failed.' }
+          $generatedRoot = Join-Path (Resolve-Path 'windows/approver-host').Path 'obj\Release\net48'
+          foreach ($name in @('ScriptureArmorApprover.AssemblyInfo.cs','.NETFramework,Version=v4.8.AssemblyAttributes.cs')) {
+            $generated = Join-Path $generatedRoot $name
+            if (-not (Test-Path -LiteralPath $generated -PathType Leaf)) { throw 'Required generated assembly metadata is absent.' }
+            Write-Host ('Generated SHA256 ' + (Get-FileHash -LiteralPath $generated -Algorithm SHA256).Hash.ToLowerInvariant() + ' ' + $name)
+            $metadata = [IO.File]::ReadAllText($generated)
+            # Compiler-generated assembly attributes only, before any fixture
+            # exists. Strip URL user-info/query/fragment defensively; the hash
+            # above still covers exact original generated input bytes.
+            $metadata = [regex]::Replace($metadata, 'https?://[^\s"<>]+', {
+              param($match)
+              try { $url = [UriBuilder]::new($match.Value); $url.UserName = ''; $url.Password = ''; $url.Query = ''; $url.Fragment = ''; return $url.Uri.AbsoluteUri }
+              catch { return '[unparseable URL redacted]' }
+            })
+            Write-Host $metadata
+          }
           if (-not (Test-Path -LiteralPath (Join-Path $output 'ScriptureArmorApprover.exe') -PathType Leaf)) { throw 'Compiler did not produce the required broker.' }
           $env:SA_BUILT_BROKER = Join-Path $output 'ScriptureArmorApprover.exe'
           Write-Host ('Compiled broker bytes: ' + (Get-Item -LiteralPath $env:SA_BUILT_BROKER).Length)

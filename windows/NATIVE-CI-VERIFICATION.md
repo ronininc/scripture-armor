@@ -8,14 +8,19 @@ certification, or device-protection claim.
 
 The [first authorized Windows run](https://github.com/ronininc/scripture-armor/actions/runs/41464322932)
 compiled the actual broker with zero warnings/errors, then correctly stopped on
-binary-pin mismatch **before any fixture provisioning**. A runner SDK-selection
-diagnostic is being prepared; the reviewed binary pin is not weakened or replaced
-to make the test pass.
+binary-pin mismatch **before any fixture provisioning**. The
+[second authorized run](https://github.com/ronininc/scripture-armor/actions/runs/41465244331)
+selected exact SDK 10.0.403 and matched the reviewed source hash, but still
+stopped at that gate. Its 42,496-byte executable had SHA-256
+`9d94279087462992d2e887bccf8a295462db72c4104e4f722e0023b60156da76`.
+Generated assembly metadata/compiler/reference inputs are being compared to
+explain the difference; the reviewed binary pin is not weakened or blindly
+replaced to make the test pass.
 
 ## Checks actually completed in the Linux workspace
 
-- `npm run test:windows-native-source`: **89 passed, 0 failed, 3 skipped**
-  (92 tests). The skips are explicitly native Windows PowerShell parser checks.
+- `npm run test:windows-native-source`: **92 passed, 0 failed, 3 skipped**
+  (93 tests). The skips are explicitly native Windows PowerShell parser checks.
 - Official Microsoft PowerShell **7.6.9** parsed all four source `.ps1` files:
   `manage-task`, `manage-approver`, `inspect-approver`, and
   `test-approver-integration`. It also parsed the actual exported
@@ -97,5 +102,12 @@ Required assertions include:
 This fixture is **not** an installer command for a roommate's computer. Product
 uninstall retains runtime and all approval state. Only separately authorized
 disposable-test teardown deletes fixture-owned state after retention is checked.
+It covers the **approver SCM lifecycle**, not yet the per-user vault's actual
+Scheduled Task install/status/uninstall lifecycle. That task deliberately uses
+`Interactive` logon and `Limited` run level; a standard-user process created by
+`CreateProcessWithLogonW` does not establish that a genuine interactive desktop
+logon is present for Task Scheduler. No successful vault task launch, logon
+restart, or vault unwrap is inferred from these approver checks. Production task
+logon type must not be changed or a password stored merely to make CI pass.
 The CI-source subtask has not pushed or dispatched a workflow. Check the parent
 task's actual run evidence for any subsequent publication or Windows results.
