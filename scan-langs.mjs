@@ -117,11 +117,11 @@ export const RULES = [
   R('src-js-string-timer', 'medium', ['js'], /\bset(?:Timeout|Interval)\s*\(\s*['"`]/, 'setTimeout/setInterval with a string body executes code'),
   R('src-js-document-write-decoded', 'high', ['js', 'html'], /document\.write\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(/, 'document.write of decoded content — classic injected-loader shape', { promote: true }),
   R('behavior-remote-activation', 'medium', ['js'], /\b(?:createServer|WebSocketServer)\s*\(|(?:server|app|srv|http|net)\.listen\s*\(/, 'opens a listening socket / server — remotely activatable surface [behavior: remote-activation]'),
-  // JS names alone are not capabilities: tests commonly inject a local
-  // `getUserMedia` function or assign a fake implementation to the browser
-  // object. Match invocation/binding of the native API (including optional
-  // chaining and destructuring), while leaving those inert mocks alone.
-  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices(?:\?\.|\.)getUserMedia(?=\s*(?:\(|\?\.\s*\(|(?:\?\.|\.)bind\s*\())|\{\s*getUserMedia\s*\}\s*=\s*navigator\.mediaDevices|\b(?:options|deps|provider|mediaDevices)\.getUserMedia\s*\(|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
+  // Member calls are capability-shaped regardless of the receiver's name.
+  // createLineScanner only excludes receivers that it can trace to an
+  // explicitly imported local fake/mock harness; arbitrary aliases remain
+  // blocking. Native binding/destructuring is also capability access.
+  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /(?:navigator(?:\?\.|\.)mediaDevices(?:\?\.|\.)getUserMedia(?=\s*(?:\(|\?\.\s*\(|(?:\?\.|\.)bind\s*\())|\b[A-Za-z_$][\w$]*(?:\?\.|\.)getUserMedia\s*(?:\?\.\s*)?\(|\{[^\n]*\bgetUserMedia\b[^\n]*\}\s*=\s*navigator(?:\?\.|\.)mediaDevices|\{[^\n]*\bmediaDevices\b[^\n]*\bgetUserMedia\b[^\n]*\}\s*=\s*navigator\b)|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
   // ---------------- Python ----------------
   R('src-py-eval-exec', 'high', ['py'], /(?<![\w.])(?:eval|exec)\s*\(/, 'eval/exec of a string as code', { promote: true, fam: 'eval-exec' }),
   R('src-py-os-system', 'high', ['py'], /\bos\.(?:system|popen|exec[lv]p?e?)\s*\(/, 'os.system/os.popen/os.exec* shell execution', { promote: true, fam: 'shell-exec' }),
@@ -259,6 +259,8 @@ export function createLineScanner(name, langs) {
   const active = RULES.filter((r) => !r.multiline && (r.langs.includes('*') || r.langs.some((l) => L.has(l))));
   const commentRes = [...L].map((l) => COMMENT_RE[l]).filter(Boolean);
   const flags = { net: false, envDump: false, sensitiveRead: false, bulkRead: false };
+  const mockFactories = new Set();
+  const provenMockReceivers = new Set();
   const add = (r, lineNo, line, override = {}) => {
     const n = perRule.get(r.rule) || 0;
     perRule.set(r.rule, n + 1);
@@ -276,12 +278,27 @@ export function createLineScanner(name, langs) {
     findings,
     perRule,
     line(text, lineNo, ctxLangs = null) {
+      // This is deliberately dataflow-bound, not a test-path exemption. A
+      // receiver is a proven mock only when its factory was explicitly
+      // imported from a local fake/mock/fixture/harness module in this file.
+      const mockImport = text.match(/\bimport\s*\{([^}]+)\}\s*from\s*['"](\.{1,2}\/[^'"]*(?:fake|mock|fixture|harness)[^'"]*)['"]/i);
+      if (mockImport) for (const item of mockImport[1].split(',')) {
+        const parts = item.trim().split(/\s+as\s+/i);
+        const local = parts[1] || parts[0];
+        if (/^(?:create|make|build)?(?:fake|mock)/i.test(parts[0].trim())) mockFactories.add(local.trim());
+      }
+      const madeMock = text.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*\(/);
+      if (madeMock && mockFactories.has(madeMock[2])) provenMockReceivers.add(madeMock[1]);
       const isComment = commentRes.some((re) => re.test(text));
       const rules = ctxLangs ? RULES.filter((r) => !r.multiline && (r.langs.includes('*') || r.langs.some((l) => ctxLangs.has(l)))) : active;
       for (const w of windows(text)) {
         for (const r of rules) {
           if (isComment && !r.langs.includes('*')) continue;
           if (r.skipLine && r.skipLine.test(w)) continue;
+          if (r.rule === 'behavior-sensor-access') {
+            const call = w.match(/\b([A-Za-z_$][\w$]*)(?:\?\.|\.)getUserMedia\s*(?:\?\.\s*)?\(/);
+            if (call && provenMockReceivers.has(call[1])) continue;
+          }
           if (r.re.test(w)) add(r, lineNo, w);
         }
         if (/\bfetch\s*\(|\baxios\b|\bhttps?\.request\s*\(|\brequests\.(?:post|put)\s*\(|\burllib\.request\b|\bsocket\.connect\b|\bcurl\s|\bwget\s|Invoke-WebRequest|\bnet\/http\b|\bhttp\.(?:Post|NewRequest)\b|\bNet::HTTP\b|\bHttpClient\b|\bURLSession\b|\bnc\s/.test(w)) flags.net = true;
