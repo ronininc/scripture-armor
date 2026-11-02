@@ -132,10 +132,22 @@ console.log('\n[L2c] sensor access distinguishes native capability use from iner
   check('destructured native getUserMedia binding remains high', destructured.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(destructured).join(','));
   const injectedCapability = scanSourceText('export async function record(options) { return options.getUserMedia({ audio: true }); }\n', 'capture.js', '');
   check('dependency-injected media capability remains high', injectedCapability.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(injectedCapability).join(','));
+  const arbitraryInjected = scanSourceText('export async function record(ctx) { return ctx.getUserMedia({ audio: true }); }\n', 'capture.js', '');
+  check('arbitrarily named injected media capability remains high', arbitraryInjected.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(arbitraryInjected).join(','));
+  const receiverAlias = scanSourceText('const sensors = navigator.mediaDevices;\nawait sensors.getUserMedia({ audio: true });\n', 'capture.js', '');
+  check('aliased mediaDevices receiver remains high', receiverAlias.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(receiverAlias).join(','));
+  const optionalNavigator = scanSourceText('await navigator?.mediaDevices?.getUserMedia?.({ audio: true });\n', 'capture.js', '');
+  check('fully optional navigator chain remains high', optionalNavigator.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(optionalNavigator).join(','));
+  const nestedDestructure = scanSourceText('const { mediaDevices: { getUserMedia: gum } } = navigator;\nawait gum({ audio: true });\n', 'capture.js', '');
+  check('nested native getUserMedia destructuring remains high', nestedDestructure.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(nestedDestructure).join(','));
   const assignment = scanSourceText('navigator.mediaDevices.getUserMedia = async () => fakeAudio();\n', 'mock.js', '');
   check('assignment of a fake media implementation is not classified as sensor access', !assignment.findings.some((f) => f.rule === 'behavior-sensor-access'), rules(assignment).join(','));
   const injected = scanSourceText('let getUserMedia;\nconst mock = { getUserMedia: (...args) => getUserMedia(...args) };\n', 'lifecycle.test.mjs', '');
   check('call to an injected local media mock is not classified as native sensor access', !injected.findings.some((f) => f.rule === 'behavior-sensor-access'), rules(injected).join(','));
+  const provenHarness = scanSourceText("import { createFakeMedia } from './fake-media-harness.mjs';\nconst fake = createFakeMedia({});\nawait fake.getUserMedia({ audio: true });\n", 'lifecycle.test.mjs', '');
+  check('receiver traced to an explicit local fake harness is not native sensor access', !provenHarness.findings.some((f) => f.rule === 'behavior-sensor-access'), rules(provenHarness).join(','));
+  const deceptiveFactory = scanSourceText("import { createMedia } from './media.mjs';\nconst fake = createMedia({});\nawait fake.getUserMedia({ audio: true });\n", 'capture.js', '');
+  check('an unproven fake-named receiver remains high', deceptiveFactory.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(deceptiveFactory).join(','));
   const nativeOther = scanSourceText('const camera = new AVCaptureDevice();\n', 'capture.swift', '');
   check('non-JS native sensor APIs remain high', nativeOther.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(nativeOther).join(','));
 }
