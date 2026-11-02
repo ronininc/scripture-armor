@@ -144,6 +144,15 @@ console.log('\n[L2c] sensor access distinguishes native capability use from iner
   check('optional unbound native getUserMedia alias remains high', optionalAlias.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(optionalAlias).join(','));
   const computedNative = scanSourceText('await navigator["mediaDevices"]["getUserMedia"]({ audio: true });\n', 'capture.js', '');
   check('literal computed native getUserMedia access remains high', computedNative.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(computedNative).join(','));
+  const optionalComputed = scanSourceText('await navigator?.["mediaDevices"]?.["getUserMedia"]?.({ audio: true });\n', 'capture.js', '');
+  check('fully optional computed native getUserMedia access remains high', optionalComputed.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(optionalComputed).join(','));
+  const mediaForms = ['.mediaDevices', '?.mediaDevices', '["mediaDevices"]', '?.["mediaDevices"]'];
+  const gumForms = ['.getUserMedia', '?.getUserMedia', '["getUserMedia"]', '?.["getUserMedia"]'];
+  for (const mediaForm of mediaForms) for (const gumForm of gumForms) for (const callForm of ['(', '?.(']) {
+    const source = `await navigator${mediaForm}${gumForm}${callForm}{ audio: true });\n`;
+    const result = scanSourceText(source, 'capture.js', '');
+    check(`native sensor syntax matrix ${mediaForm}${gumForm}${callForm}`, result.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(result).join(','));
+  }
   const nestedDestructure = scanSourceText('const { mediaDevices: { getUserMedia: gum } } = navigator;\nawait gum({ audio: true });\n', 'capture.js', '');
   check('nested native getUserMedia destructuring remains high', nestedDestructure.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(nestedDestructure).join(','));
   const assignment = scanSourceText('navigator.mediaDevices.getUserMedia = async () => fakeAudio();\n', 'mock.js', '');
