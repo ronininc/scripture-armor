@@ -37,6 +37,10 @@ test('official actions use verified immutable pins and checkout retains no crede
   ]);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /node-version: '24\.22\.1'/);
+  assert.match(workflow, /\$nodePaths = @\(& node\.exe -p 'process\.execPath'\)/);
+  assert.match(workflow, /\$nodePaths\.Count -ne 1/);
+  assert.match(workflow, /\$nodeVersions\[0\] -cne 'v24\.22\.1'/);
+  assert.doesNotMatch(workflow, /\$node = \(Get-Command node\.exe[^\n]+\)\.Source/);
   assert.deepEqual(sdkSelection, { sdk: { version: '10.0.403', rollForward: 'disable', allowPrerelease: false } });
   assert.match(workflow, /\$sdk = \(& dotnet --version/);
   assert.match(workflow, /\$sdk -cne '10\.0\.403'/);

@@ -102,7 +102,14 @@ jobs:
         shell: powershell
         run: |
           $build = Join-Path $env:RUNNER_TEMP 'scripture-approver-compiled'
-          $node = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+          # Get-Command can return multiple matching applications on hosted
+          # Windows PATHs. Ask the selected real Node process for its one path.
+          $nodePaths = @(& node.exe -p 'process.execPath')
+          if ($LASTEXITCODE -ne 0 -or $nodePaths.Count -ne 1 -or $nodePaths[0] -isnot [string]) { throw 'Exactly one actual Node executable path is required.' }
+          $node = [IO.Path]::GetFullPath($nodePaths[0])
+          if ($node -notmatch '^[A-Za-z]:\\' -or $node.Substring(2).Contains(':') -or -not (Test-Path -LiteralPath $node -PathType Leaf)) { throw 'Actual Node executable must be an existing absolute local file.' }
+          $nodeVersions = @(& $node -p 'process.version')
+          if ($LASTEXITCODE -ne 0 -or $nodeVersions.Count -ne 1 -or $nodeVersions[0] -cne 'v24.22.1') { throw 'Actual fixture Node must be the reviewed version 24.22.1.' }
           & .\windows\test-approver-integration.ps1 -BuiltBroker (Join-Path $build 'ScriptureArmorApprover.exe') -NodePath $node -AllowEphemeralAdminFixture
           if ($LASTEXITCODE -ne 0) { throw 'Native isolation/integration fixture failed; no release is produced.' }
       # No artifacts are uploaded: fixture enrollment material/state never leaves
