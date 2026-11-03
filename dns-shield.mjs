@@ -28,6 +28,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------- config
 export const DEFAULT_UPSTREAMS = [
@@ -200,16 +201,58 @@ export function dohQuery(query, upstreams = DEFAULT_UPSTREAMS, timeoutMs = 4000)
 // -------------------------------------------------------------------- log
 // JSONL, one decision per line, hash-chained: h = sha256(prev_h + body).
 // Each line carries id "dns-<12 hex>" so a beacon.log entry can cite it.
+const LOG_TAIL_BYTES = 64 * 1024;
+// Recover only the final record. This verifies that record, not the whole
+// history; verifyLog remains the full-chain verifier. Never silently reset a
+// damaged chain or truncate evidence after an interrupted write.
+function readLogTailHash(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    if (size === 0) return '0'.repeat(64);
+    const start = Math.max(0, size - LOG_TAIL_BYTES);
+    const tail = Buffer.alloc(size - start);
+    let count = 0;
+    while (count < tail.length) {
+      const n = fs.readSync(fd, tail, count, tail.length - count, start + count);
+      if (n === 0) throw new Error('DNS log changed while reading its tail');
+      count += n;
+    }
+    if (tail.at(-1) !== 10) throw new Error('DNS log has an incomplete final record; preserve and repair it before restarting');
+    let end = tail.length;
+    while (end > 0 && (tail[end - 1] === 10 || tail[end - 1] === 13)) end--;
+    if (end === 0) {
+      if (start === 0) return '0'.repeat(64);
+      throw new Error('DNS log has no final record inside the bounded tail');
+    }
+    const boundary = tail.lastIndexOf(10, end - 1);
+    if (boundary < 0 && start > 0) throw new Error('DNS log final record exceeds the bounded tail');
+    let record;
+    try { record = JSON.parse(tail.subarray(boundary + 1, end).toString('utf8')); }
+    catch { throw new Error('DNS log has an invalid final record'); }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) throw new Error('DNS log has an invalid final record');
+    const { prev, h, ...body } = record;
+    if (typeof prev !== 'string' || typeof h !== 'string' || !/^[0-9a-f]{64}$/.test(prev) || !/^[0-9a-f]{64}$/.test(h)) {
+      throw new Error('DNS log has an invalid final record hash');
+    }
+    const expected = crypto.createHash('sha256').update(prev + JSON.stringify(body)).digest('hex');
+    if (h !== expected) throw new Error('DNS log final record hash does not match');
+    return h;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export class QueryLog {
   constructor(file, { logPass = true } = {}) {
     this.file = file; this.logPass = logPass; this.prev = '0'.repeat(64);
     if (file) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      if (fs.existsSync(file)) { const lines = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean); if (lines.length) { try { this.prev = JSON.parse(lines.at(-1)).h; } catch {} } }
+      if (fs.existsSync(file)) this.prev = readLogTailHash(file);
     }
   }
   write(rec) {
-    if (rec.action === 'pass' && !this.logPass) return null;
+    if (!this.logPass && (rec.action === 'pass' || rec.action === 'allow')) return null;
     const body = { ts: new Date().toISOString(), id: 'dns-' + crypto.randomBytes(6).toString('hex'), ...rec };
     const h = crypto.createHash('sha256').update(this.prev + JSON.stringify(body)).digest('hex');
     const line = JSON.stringify({ ...body, prev: this.prev, h });
@@ -260,24 +303,36 @@ export class DnsShield {
     if (!isAllowedBind(addr)) throw new Error(`refusing to bind non-loopback/non-tailnet address ${addr}`);
     const type = addr.includes(':') ? 'udp6' : 'udp4';
     const udp = dgram.createSocket({ type, reuseAddr: false });
-    udp.on('message', async (m, r) => { const out = await this.resolve(m, r.address); if (out) udp.send(out, r.port, r.address); });
-    await new Promise((res, rej) => { udp.once('error', rej); udp.bind(this.port, addr, () => { udp.off('error', rej); res(); }); });
-    udp.on('error', (e) => this.say(`udp ${addr}: ${e.message}`));
-    if (this.port === 0) this.port = udp.address().port; // tests: TCP shares UDP's random port
-    const tcp = net.createServer((sock) => {
-      let buf = Buffer.alloc(0);
-      sock.setTimeout(10000, () => sock.destroy());
-      sock.on('data', async (d) => {
-        buf = Buffer.concat([buf, d]);
-        while (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
-          const len = buf.readUInt16BE(0); const m = buf.subarray(2, 2 + len); buf = buf.subarray(2 + len);
-          const out = await this.resolve(m, sock.remoteAddress);
-          if (out && !sock.destroyed) { const l = Buffer.alloc(2); l.writeUInt16BE(out.length); sock.write(Buffer.concat([l, out])); }
-        }
+    let tcp;
+    try {
+      udp.on('message', async (m, r) => { const out = await this.resolve(m, r.address); if (out) udp.send(out, r.port, r.address); });
+      await new Promise((res, rej) => { udp.once('error', rej); udp.bind(this.port, addr, () => { udp.off('error', rej); res(); }); });
+      udp.on('error', (e) => this.say(`udp ${addr}: ${e.message}`));
+      const port = this.port || udp.address().port; // tests: TCP shares UDP's random port
+      tcp = net.createServer((sock) => {
+        let buf = Buffer.alloc(0);
+        sock.setTimeout(10000, () => sock.destroy());
+        sock.on('data', async (d) => {
+          buf = Buffer.concat([buf, d]);
+          while (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
+            const len = buf.readUInt16BE(0); const m = buf.subarray(2, 2 + len); buf = buf.subarray(2 + len);
+            const out = await this.resolve(m, sock.remoteAddress);
+            if (out && !sock.destroyed) { const l = Buffer.alloc(2); l.writeUInt16BE(out.length); sock.write(Buffer.concat([l, out])); }
+          }
+        });
+        sock.on('error', () => {});
       });
-      sock.on('error', () => {});
-    });
-    await new Promise((res, rej) => { tcp.once('error', rej); tcp.listen(this.port, addr, () => { tcp.off('error', rej); res(); }); });
+      await new Promise((res, rej) => { tcp.once('error', rej); tcp.listen(port, addr, () => { tcp.off('error', rej); res(); }); });
+      tcp.on('error', (e) => this.say(`tcp ${addr}: ${e.message}`));
+      this.port = port;
+    } catch (err) {
+      // A failed TCP bind must not leave an untracked UDP listener behind.
+      // Await closure so the caller can retry the same port immediately.
+      await Promise.all([udp, tcp].filter(Boolean).map((listener) => new Promise((done) => {
+        try { listener.close(() => done()); } catch { done(); }
+      })));
+      throw err;
+    }
     this.bound.set(addr, { udp, tcp });
     this.say(`listening ${addr}:${this.port} (udp+tcp)`);
   }
@@ -295,7 +350,7 @@ function argv(name, dflt) { const i = process.argv.indexOf(`--${name}`); return 
 async function main() {
   const stateDir = argv('state-dir', '/var/db/scripture-armor/dns-shield');
   const logFile = argv('log', '/var/log/scripture-armor/dns-shield.jsonl');
-  const allowlistFile = argv('allowlist', path.join(path.dirname(new URL(import.meta.url).pathname), 'dns-shield', 'allowlist.txt'));
+  const allowlistFile = argv('allowlist', path.join(path.dirname(fileURLToPath(import.meta.url)), 'dns-shield', 'allowlist.txt'));
   const port = Number(argv('port', '53'));
   const logPass = !process.argv.includes('--blocks-only');
   const say = (m) => console.log(`[dns-shield ${new Date().toISOString()}] ${m}`);
@@ -308,4 +363,9 @@ async function main() {
   setInterval(async () => { try { ref.filter = await loadFilter({ cacheDir: path.join(stateDir, 'lists'), allowlistFile, log: say }); say(`lists refreshed: ${ref.filter.size}`); } catch (e) { say(`refresh failed: ${e.message}`); } }, REFRESH_MS);
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { shield.stop(); process.exit(0); });
 }
-if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'serve') main().catch((e) => { console.error(e); process.exit(1); });
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); }
+  catch { return false; }
+}
+if (isMainModule() && process.argv[2] === 'serve') main().catch((e) => { console.error(e); process.exit(1); });
