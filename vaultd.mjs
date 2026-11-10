@@ -58,6 +58,7 @@ import {
   verifyRevocation, loadEstateState, saveEstateState, appendIssuedLog, loadIssuedLog,
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
   ownerDirFor, ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor, readOwnerConfirm,
+  identityAtRest,
 } from './armor.mjs';
 import { loadPolicy, classifyBuffer, scanDigestOf, scanFile, tierParams } from './scan.mjs';
 import {
@@ -252,11 +253,20 @@ function serve(flags) {
     }
   }
 
-  const id = loadIdentity(dir);
+  let id;
+  try { id = loadIdentity(dir); } catch (e) {
+    // A sealed identity with no (or the wrong) unlock passphrase is a
+    // configuration fault, not a crash: say it and exit EX_CONFIG.
+    if (/^identity-seal:/.test(e.message)) { console.error(`error: ${e.message}`); process.exit(78); }
+    throw e;
+  }
   if (!id) {
     console.error(`error: no identity in ${dir} — run armor.mjs identity first`);
     // Exit 78 (EX_CONFIG): see the socket-directory refusal above.
     process.exit(78);
+  }
+  if (identityAtRest(dir) === 'plaintext') {
+    console.error(`warning: the identity in ${dir} is PLAINTEXT at rest — its private keys are readable by anything that can read identity.json. Seal it: armor.mjs seal-identity`);
   }
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
   const logFile = path.join(dir, 'vaultd.log');
@@ -3730,6 +3740,7 @@ function serve(flags) {
             send(conn, {
               ok: true, label: id.label, seal_fp: id.sealFp, sign_fp: id.signFp,
               uptime_s: Math.round((Date.now() - startedAt) / 1000), pending: pending.size,
+              identity_at_rest: identityAtRest(dir),
               registry_issued: regEntries.filter((e) => !e.returned_at).length,
               registry_returned: regEntries.filter((e) => e.returned_at).length,
               registry_integrity: registryIntegrityState,

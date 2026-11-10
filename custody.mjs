@@ -39,7 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   sealPlaintext, parseScriptureFile, unsealFileKey, openSealedFile,
-  armorDecode, signPayload, sha256Hex, fingerprintOfRaw, pqAvailable,
+  armorDecode, signPayload, sha256Hex, fingerprintOfRaw, pqAvailable, identityAtRest,
 } from './armor.mjs';
 import { evaluateLicense, licenseGate } from './license.mjs';
 
@@ -394,15 +394,22 @@ export function retireIdentity(vaultDir, releases) {
 
 // What this store holds: whether the whole key is still on disk.
 export function custodyStatus(vaultDir) {
-  const present = IDENTITY_FILES.filter((name) => fs.existsSync(path.join(vaultDir, name)));
+  // A sealed identity.json (armor.mjs seal-identity) is ciphertext, not a
+  // plaintext key on disk; the pre-migration backup is always plaintext.
+  const atRest = identityAtRest(vaultDir);
+  const present = IDENTITY_FILES.filter((name) => fs.existsSync(path.join(vaultDir, name))
+    && !(name === 'identity.json' && atRest === 'sealed'));
   let record = null;
   try { record = readRecord(vaultDir); } catch { /* not split */ }
   return {
     split: !!record,
+    identity_at_rest: atRest,
     k: record?.k ?? null, n: record?.n ?? null,
     plaintext_identity_on_disk: present.length > 0,
     plaintext_files: present,
-    closed: !!record && present.length === 0,
+    // Closed: no whole key in the clear — the identity is retired to its
+    // custodians, or what remains on disk is sealed.
+    closed: present.length === 0 && (!!record || atRest === 'sealed'),
   };
 }
 

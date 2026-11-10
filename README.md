@@ -521,7 +521,7 @@ recipient, signature validity — **without** unwrapping, and beacons
 
 | Path | What |
 |---|---|
-| `~/.scripture-armor/identity.json` | this copy's private identity (0600) |
+| `~/.scripture-armor/identity.json` | this copy's private identity (0600) — sealed under the unlock passphrase after `seal-identity` |
 | `~/.scripture-armor/custody.json` | the record of a split identity: threshold, custodians, public keys — never key material (0600) |
 | `~/.scripture-armor/addressbook.json` | trusted peers' public blocks |
 | `~/.scripture-armor/registry.json` | the daemon's issued-hash registry (0600) |
@@ -602,6 +602,49 @@ an encrypted channel, and your machine's resolver logs are the
 testimony of what was asked. The loop gained ears at its edge; the
 keys stayed home.
 
+## Identity sealed at rest
+
+`identity.json` used to carry the four private keys in the clear, with
+file mode 0600 as the only defence. A sealed store keeps the whole
+identity as one ChaCha20-Poly1305 ciphertext under a key derived (scrypt)
+from an unlock passphrase that is **not in the store**. The public keys
+stay readable beside it and are bound into the ciphertext, so they
+cannot be swapped.
+
+```
+export SCRIPTURE_IDENTITY_PASSPHRASE='…at least 12 characters…'
+node armor.mjs seal-identity            # seal an existing store in place
+node armor.mjs identity                 # "at rest: sealed"
+node vaultd.mjs serve                   # the daemon unlocks with the same variable
+```
+
+- The passphrase is read from `SCRIPTURE_IDENTITY_PASSPHRASE`, or from
+  the file named by `SCRIPTURE_IDENTITY_PASSPHRASE_FILE` (a mounted
+  secret or service credential). It is never taken as an argument. A
+  passphrase file inside the identity store is refused.
+- With either variable set, a **new** identity is born sealed; its
+  private keys never reach the disk in the clear.
+- Sealing re-reads and opens the new file before it removes
+  `identity.json.pre-migration-backup`, which holds the same keys in the
+  clear.
+- Without the passphrase the daemon exits 78 and says why. With a
+  plaintext store it still starts, warns on stderr, and its owner
+  `status` reports `identity_at_rest: "plaintext"`.
+- Any edit to a sealed file — a swapped public key, a changed label, a
+  flipped byte, weakened derivation parameters — refuses to open.
+- Sandboxed cells are spawned with a constructed environment and do not
+  inherit the passphrase.
+
+**Lose the passphrase and the identity is gone**, along with every
+package sealed to it. Keep it somewhere that is not this machine's disk.
+
+**What this does not close.** A process running as the owner while the
+daemon is unlocked can read the daemon's memory, and on some systems its
+environment. An existing plaintext store stays plaintext until
+`seal-identity` is run on it. The overwrite of the old backup is best
+effort on SSDs and copy-on-write filesystems. `license-wrap.key` is
+still a plain file in the store.
+
 ## Threshold identity custody
 
 `identity.json` holds the vault identity's four private keys whole and in
@@ -634,9 +677,11 @@ Splitting, reconstructing, threshold-signing, retiring and building a
 recovery leg are protected operations: they run only on a store the
 license gate (`license.mjs`) clears, like the daemon's own commands.
 
-**Limits, stated plainly.** `vaultd` still starts from `identity.json`;
-it does not run the ceremony itself yet, so a store whose identity was
-retired cannot serve as a daemon store until that wiring exists. The
+**Limits, stated plainly.** Custody is for an estate that must survive
+one whole machine being taken; sealing at rest (above) is what protects
+a single machine's store. `vaultd` starts from `identity.json` — sealed
+or not — and does not run the ceremony itself, so a store whose identity
+was retired cannot serve as a daemon store. The
 overwrite before removal is best effort — on SSDs and copy-on-write
 filesystems old blocks can survive, so a disk that ever held the whole
 key should be treated as having held it. A reconstructed key lives in
