@@ -24,6 +24,7 @@
     "dns-profiles",
     "mac",
     "license.mjs",
+    "custody.mjs",
     "docs"
   ],
   "name": "scripture-armor",

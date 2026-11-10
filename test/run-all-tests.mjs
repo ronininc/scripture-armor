@@ -30,6 +30,7 @@ const SUITES = [
   'run-tests-codex-gaps.mjs',
   'run-tests-license.mjs',
   'run-tests-approval-hardening.mjs',
+  'run-tests-custody.mjs',
 ];
 const allowlist = fs.existsSync(path.join(HERE, 'aggregate-allowlist.txt'))
   ? fs.readFileSync(path.join(HERE, 'aggregate-allowlist.txt'), 'utf8')

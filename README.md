@@ -522,6 +522,7 @@ recipient, signature validity — **without** unwrapping, and beacons
 | Path | What |
 |---|---|
 | `~/.scripture-armor/identity.json` | this copy's private identity (0600) |
+| `~/.scripture-armor/custody.json` | the record of a split identity: threshold, custodians, public keys — never key material (0600) |
 | `~/.scripture-armor/addressbook.json` | trusted peers' public blocks |
 | `~/.scripture-armor/registry.json` | the daemon's issued-hash registry (0600) |
 | `~/.scripture-armor/registry-outbox.jsonl` | issuances queued while the daemon was unreachable (0600) |
@@ -600,6 +601,47 @@ not let it open packages. It means one thing — when that device asks
 an encrypted channel, and your machine's resolver logs are the
 testimony of what was asked. The loop gained ears at its edge; the
 keys stayed home.
+
+## Threshold identity custody
+
+`identity.json` holds the vault identity's four private keys whole and in
+the clear. File mode 0600 is all that stands between them and anyone who
+can read the store — a backup, a disk image, another process under the
+same uid. `custody.mjs` removes that condition for a store that opts in:
+
+- **Split.** `splitIdentity` cuts each private key — X25519, Ed25519,
+  ML-KEM-768 and ML-DSA-65, all four — into k-of-n Shamir shares
+  (default 2-of-3). Each share is sealed as an ordinary v4 package to
+  one custodian and written into that custodian's store. `custody.json`
+  records the split and holds public data only. Nothing is deleted.
+- **Ceremony.** `reconstructIdentity` takes shares released by k
+  custodians, rebuilds the keys in memory, and checks every rebuilt key
+  against the recorded public key before returning it. Below the
+  threshold, or with a wrong, foreign or tampered share, it refuses.
+  Call `zero()` on the result when done.
+- **Retire.** `retireIdentity` is the step that takes the whole key off
+  the machine. It first proves the shares it is handed reconstruct the
+  identity on disk, then overwrites and removes `identity.json` and
+  `identity.json.pre-migration-backup`. It is irreversible: lose the
+  custodians' shares below the threshold and every package sealed to
+  that identity is gone.
+- **Recovery legs.** `buildRecoveryLeg` bundles one custodian's sealed
+  shares into a package sealed to the vault identity; the floor is three
+  legs in three places, and recovery also needs a custodian-signed
+  recovery act.
+
+Splitting, reconstructing, threshold-signing, retiring and building a
+recovery leg are protected operations: they run only on a store the
+license gate (`license.mjs`) clears, like the daemon's own commands.
+
+**Limits, stated plainly.** `vaultd` still starts from `identity.json`;
+it does not run the ceremony itself yet, so a store whose identity was
+retired cannot serve as a daemon store until that wiring exists. The
+overwrite before removal is best effort — on SSDs and copy-on-write
+filesystems old blocks can survive, so a disk that ever held the whole
+key should be treated as having held it. A reconstructed key lives in
+process memory while it is used. `license-wrap.key` is still a plain
+file in the store.
 
 ## Threat model
 
