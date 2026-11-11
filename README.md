@@ -618,6 +618,23 @@ node armor.mjs identity                 # "at rest: sealed"
 node vaultd.mjs serve                   # the daemon unlocks with the same variable
 ```
 
+**If the identity may have been copied, rotate it.** Sealing protects the
+file from now on; it cannot un-copy a key that was already readable.
+
+```bash
+node armor.mjs rotate-identity --new-identity-dir ~/.scripture-armor-new
+```
+
+This mints a new identity in the new folder (sealed, so a passphrase must be
+set), has the old identity sign a succession record naming it, and marks the
+old store as rotated. The rotated store still opens what was sealed to it,
+but refuses to seal anything new. Afterwards: have each peer `trust` the new
+public block (compare the printed SAS out of band — a thief holding the old
+key could sign a succession record too), re-seal what the old store holds
+from the new one, then delete the old store. Anyone who already holds both a
+copy of the old key and a copy of a package can still open that copy.
+
+
 - The passphrase is read from `SCRIPTURE_IDENTITY_PASSPHRASE`, or from
   the file named by `SCRIPTURE_IDENTITY_PASSPHRASE_FILE` (a mounted
   secret or service credential). It is never taken as an argument. A

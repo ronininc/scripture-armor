@@ -26,6 +26,9 @@
 //       the passphrase in SCRIPTURE_IDENTITY_PASSPHRASE (or the file named by
 //       SCRIPTURE_IDENTITY_PASSPHRASE_FILE); the same variable unlocks it later
 //   unseal-identity [--identity-dir <dir>]  put the identity back in plaintext
+//   rotate-identity --new-identity-dir <dir> [--label <name>] [--identity-dir <dir>]
+//       mint a replacement identity in a new store, signed for by the old one;
+//       the old store keeps opening its packages but seals nothing new
 //   trust <label> <public-identity-block> [--identity-dir <dir>]
 //   wrap <file> --to <label> [--expires <ISO date>] [--identity-dir <dir>]
 //             [--register-socket <path>] [--no-scan] [--override-scan <reason>]
@@ -591,6 +594,70 @@ export function createIdentity(dir, label) {
   if (passphrase) checkPassphrase(passphrase);
   writeSecret(path.join(dir, 'identity.json'), passphrase ? sealIdentityText(text, passphrase) : text);
   return loadIdentity(dir);
+}
+
+// --- identity rotation ------------------------------------------------------
+// A copied identity.json cannot be un-copied: the only remedy is a NEW
+// identity. rotateIdentity mints one in a separate store, has the old
+// identity sign a succession record naming it, and marks the old store as
+// rotated. A rotated store still OPENS what was sealed to it (so its
+// packages can be re-sealed to the successor), but it refuses to seal or
+// sign anything new. The succession record proves only that the holder of
+// the old signing key named the successor — if the old key was stolen the
+// thief can sign one too, so peers still compare the SAS out of band.
+export const ROTATION_FILE = 'rotated.json';
+export const SUCCESSION_FILE = 'succession.json';
+
+export function verifySuccession(rec) {
+  if (!rec || rec.type !== 'identity-succession' || !verifyPayload(rec)) return false;
+  const b = rec.body || {};
+  return typeof b.successor_block === 'string' && !!b.successor_seal_fp && !!b.successor_sign_fp;
+}
+
+/** The verified rotation record of a store, or null when it was never rotated. A marker that does not verify refuses. */
+export function identityRotation(dir) {
+  const file = path.join(dir, ROTATION_FILE);
+  if (!fs.existsSync(file)) return null;
+  let rec;
+  try { rec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { rec = null; }
+  if (!verifySuccession(rec)) throw new Error(`identity-rotation: ${ROTATION_FILE} is present but does not verify — refusing to use this store until it is repaired or removed by its owner`);
+  return rec;
+}
+
+export function assertNotRotated(dir, act = 'seal') {
+  const rec = identityRotation(dir);
+  if (rec) throw new Error(`identity-rotated: this identity was rotated on ${rec.at} to sign fp ${rec.body.successor_sign_fp} — it can still open what was sealed to it, but it will not ${act} anything new. Use the successor store.`);
+}
+
+export function rotateIdentity(oldDir, newDir, { label, allowPlaintext = false } = {}) {
+  const oldAbs = path.resolve(oldDir);
+  const newAbs = path.resolve(newDir);
+  if (oldAbs === newAbs) throw new Error('rotate-identity: the new store must be a different directory from the old one');
+  if (insideDir(newAbs, oldAbs) || insideDir(oldAbs, newAbs)) throw new Error('rotate-identity: the new store must not sit inside the old one (or the reverse)');
+  const old = loadIdentity(oldAbs);
+  if (!old) throw new Error('rotate-identity: no identity in the old store');
+  assertNotRotated(oldAbs, 'be rotated again from here; rotate the successor instead, and it will not seal');
+  if (fs.existsSync(path.join(newAbs, 'identity.json'))) throw new Error('rotate-identity: the new store already holds an identity — choose an empty directory');
+  if (!identityPassphrase(newAbs) && !allowPlaintext) {
+    throw new Error(`rotate-identity: no unlock passphrase is configured (${IDENTITY_PASSPHRASE_ENV} or ${IDENTITY_PASSPHRASE_FILE_ENV}), so the new private keys would be written in plaintext — the same exposure this rotation is meant to end. Set a passphrase, or pass --allow-plaintext to accept that.`);
+  }
+  const next = createIdentity(newAbs, label || old.label);
+  const record = signPayload(old, {
+    type: 'identity-succession',
+    to_seal_fp: next.sealFp,
+    body: {
+      successor_block: publicBlock(next),
+      successor_seal_fp: next.sealFp,
+      successor_sign_fp: next.signFp,
+      successor_sas: sasForBlock(next),
+      previous_seal_fp: old.sealFp,
+      previous_sign_fp: old.signFp,
+    },
+  });
+  const text = JSON.stringify(record, null, 2) + '\n';
+  writeSecret(path.join(newAbs, SUCCESSION_FILE), text);
+  writeSecret(path.join(oldAbs, ROTATION_FILE), text);
+  return { record, successor: next, at_rest: identityAtRest(newAbs) };
 }
 
 export function publicBlock(id) {
@@ -2029,6 +2096,7 @@ function assertPeerNotRevoked(dir, peer, label) {
 async function cmdWrap(flags, pos) {
   const [file] = pos;
   if (!file) throw new Error('usage: wrap <file> --to <label>');
+  assertNotRotated(identityDir(flags));
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
   const transport = registrationTransport(flags, dir, peer);
@@ -2258,6 +2326,7 @@ function partName(index) {
 async function cmdWrapRepo(flags, pos) {
   const [srcArg] = pos;
   if (!srcArg) throw new Error('usage: wrap-repo <dir> --to <label> [--out <dir>]');
+  assertNotRotated(identityDir(flags));
   const srcAbs = path.resolve(srcArg);
   if (!fs.statSync(srcAbs).isDirectory()) throw new Error(`${srcArg} is not a directory`);
   const { me, peer, dir } = loadSenderAndPeer(flags);
@@ -2742,6 +2811,7 @@ async function cmdReseal(flags, pos) {
   const [pkg] = pos;
   if (!pkg) throw new Error('usage: reseal <file.scripture> [--socket <path>] [--daemon-out-dir <dir>] [--out <new-package>]');
   const dir = identityDir(flags);
+  assertNotRotated(dir, 're-seal to itself; open the package and seal it from the successor store, and it will not seal');
   const me = loadIdentity(dir);
   if (!me) throw new Error('no identity in this copy — run `identity` first');
   const pkgAbs = path.resolve(pkg);
@@ -2984,6 +3054,17 @@ function main() {
       unsealIdentityAtRest(identityDir(flags));
       console.error('identity is now PLAINTEXT at rest.');
     }
+    else if (cmd === 'rotate-identity') {
+      const to = flags['new-identity-dir'];
+      if (!to) throw new Error('usage: rotate-identity --new-identity-dir <empty dir> [--label <name>] [--identity-dir <old dir>] [--allow-plaintext]');
+      const r = rotateIdentity(identityDir(flags), to, { label: flags.label, allowPlaintext: !!flags['allow-plaintext'] });
+      console.error(`identity rotated. New store: ${path.resolve(to)} (${r.at_rest} at rest)`);
+      console.error(`new seal fp: ${r.successor.sealFp}`);
+      console.error(`new sign fp: ${r.successor.signFp}`);
+      console.error(`SAS to read to each peer: ${r.record.body.successor_sas}`);
+      console.error('The old store still opens its packages but will not seal anything new. Re-seal what it holds from the new store, have each peer trust the new block below, then delete the old store.');
+      console.log(r.record.body.successor_block);
+    }
     else if (cmd === 'trust') cmdTrust(flags, pos);
     else if (cmd === 'untrust') cmdUntrust(flags, pos);
     else if (cmd === 'enroll') done(cmdEnroll(flags, pos));
@@ -2995,7 +3076,7 @@ function main() {
     else if (cmd === 'verify') cmdVerify(flags, pos);
     else if (cmd === 'reseal') done(cmdReseal(flags, pos));
     else {
-      console.error('usage: armor.mjs <identity|trust|untrust|enroll|wrap|register|inspect|wrap-repo|unwrap-repo|verify|reseal> …');
+      console.error('usage: armor.mjs <identity|seal-identity|unseal-identity|rotate-identity|trust|untrust|enroll|wrap|register|inspect|wrap-repo|unwrap-repo|verify|reseal> …');
       process.exit(2);
     }
   } catch (err) {
