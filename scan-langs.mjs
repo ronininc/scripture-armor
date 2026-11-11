@@ -62,7 +62,7 @@ const SHEBANG = [
 // Content sniffs: strong, language-specific tokens. A file gains a
 // language's pack when its content carries that language's code.
 const SNIFFS = {
-  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b)/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
+  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b(?=[ \t]*(?:$|[,;#]|as\b)))/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
   sh: [/^#!.*\b(?:ba|z)?sh\b/, /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, /base64\s+(?:-d|--decode)[^|\n]*\|\s*(?:ba|z)?sh\b/, /^\s*(?:sudo\s+)?(?:chmod\s+\+x|nohup)\s/m],
   ps: [/\b(?:Invoke-Expression|IEX|Invoke-WebRequest|New-Object\s+Net\.WebClient|Set-ExecutionPolicy|-EncodedCommand)\b/i],
   js: [/\brequire\s*\(\s*['"]child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/, /\bmodule\.exports\b/, /\bnew\s+Function\s*\(/],
@@ -90,9 +90,16 @@ export function detectLangs(name, head = '') {
   // generic pack only (secrets, exfil endpoints, prompt injection...).
   const isDoc = ['.md', '.markdown', '.rst', '.adoc', '.txt.md'].includes(ext);
   if (!isDoc) for (const [l, res] of Object.entries(SNIFFS)) if (res.some((re) => re.test(head))) langs.add(l);
-  // A Python content sniff on JS: `import os` style lines never appear in
-  // honest JS, but `import x from 'y'` does; the regex above requires a
-  // Python-shaped import, so JS keeps its own pack only.
+  // A Python content sniff on JS: a Python import ENDS after the module
+  // name (`import os`, `import os, sys`, `import os as o`, `import os  # c`).
+  // An ES module import goes on — `import os from 'node:os'` — and is not
+  // Python. The sniff once matched on `import os` alone, so any JS module
+  // that imported a default binding called os/sys/… was handed the Python
+  // pack, and its ordinary `exec(…)` helper calls were rated as Python
+  // eval/exec (src-py-eval-exec, high). The lookahead in SNIFFS.py requires
+  // the Python ending. Real Python inside a .mjs still gets the pack: by a
+  // Python-shaped import, or by any other Python sniff (os.system(,
+  // subprocess.x(, __import__(, def f():, …).
   return langs;
 }
 
