@@ -234,7 +234,8 @@ async function main() {
     // No library membership → pending-library, NOT free, NOT banned
     st = evaluateLicense({ storeDir: freeDir, identityLabel: 'solo', env: {}, streamDiscord: false });
     check('individual without library membership is pending-library', st.state === 'pending-library' && st.pending_library && !st.banned);
-    check('pending-library note points to Discord library', (st.note || '').includes('Discord library') && JOIN_LIBRARY_HINT.includes('ronininc.org/contact'));
+    check('an unactivated individual is told to sign up, with the activation note', (st.note || '').includes('Sign up (make an account to activate)') && JOIN_LIBRARY_HINT.includes('ronininc.org/contact'));
+    check('status carries the button label, its note and the address separately', st.sign_up.label === 'Sign up' && st.sign_up.note === '(make an account to activate)' && st.sign_up.url === 'https://ronininc.org');
     check('pending-library gate blocks unwrap', typeof licenseGate('unwrap', st) === 'string' && licenseGate('unwrap', st).includes('pending-library'));
     check('pending-library gate allows status', licenseGate('status', st) === null);
     // Admit to library → free
@@ -322,7 +323,7 @@ async function main() {
       storeDir: payDir, identityLabel: 'Pay Me Inc', env: {}, pubX: pub.x, streamDiscord: false,
     });
     check('evaluate commercial unpaid is pending-payment', st.state === 'pending-payment' && st.pending_payment && !st.banned);
-    check('pending note mentions Discord/K-Pay', (st.note || '').includes('Discord') && (st.note || '').includes('K-Pay'));
+    check('an unactivated company is told to sign up, with the activation note', (st.note || '').includes('Sign up (make an account to activate)') && !/discord|k-pay/i.test(st.note || ''));
     const blocked = licenseGate('unwrap', st, { storeDir: payDir });
     check('pending blocks unwrap without ban yet', typeof blocked === 'string' && blocked.includes('pending-payment') && !readBan(payDir));
     // Burn unpaid attempts to ban
@@ -379,7 +380,7 @@ async function main() {
       storeDir: okDir, identityLabel: 'Paid Co', env: {}, pubX: pub.x, streamDiscord: false,
     });
     check('registered valid seat allowed', st.state === 'commercial-seated' && !st.banned && st.seat_registered);
-    check('BUY_SEAT_HINT mentions Discord and K-Pay', BUY_SEAT_HINT.includes('Discord') && BUY_SEAT_HINT.includes('K-Pay'));
+    check('the hint says Sign up (make an account to activate) and names no Discord, K-Pay or price', BUY_SEAT_HINT.includes('Sign up (make an account to activate)') && !/discord|k-pay|\$\d/i.test(BUY_SEAT_HINT));
     fs.rmSync(okDir, { recursive: true, force: true });
   }
 
@@ -457,7 +458,7 @@ async function main() {
       check('daemon commercial unpaid pending-payment', ls.state === 'pending-payment' && ls.pending_payment === true && ls.banned !== true, JSON.stringify({ state: ls.state, pending: ls.pending_payment, banned: ls.banned }));
       const un = await rpc(payD.sock, { cmd: 'unwrap', path: '/tmp/nope.scripture' });
       check('daemon pending refuses unwrap without ban file yet', un.ok === false && String(un.error || '').includes('pending-payment'), un.error);
-      check('daemon pending buy hint present', String(un.buy_seat_hint || un.error || '').includes('Discord'));
+      check('the daemon tells an unactivated copy to sign up', String(un.buy_seat_hint || un.error || '').includes('Sign up (make an account to activate)'));
     } finally {
       payD.proc.kill('SIGTERM');
       fs.rmSync(payDir, { recursive: true, force: true });

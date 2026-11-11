@@ -414,9 +414,9 @@ function serve(flags) {
     console.error(`LICENSE BAN: ${licenseStatus.ban?.reason || licenseStatus.note}`);
     console.error(`  ${BUY_SEAT_HINT}`);
   } else if (licenseStatus.pending_payment) {
-    console.error(`LICENSE: pending payment — ${BUY_SEAT_HINT}`);
+    console.error(`LICENSE: not activated — ${BUY_SEAT_HINT}`);
   } else if (licenseStatus.pending_library) {
-    console.error(`LICENSE: pending Discord-library admission — ${JOIN_LIBRARY_HINT}`);
+    console.error(`LICENSE: not activated — ${JOIN_LIBRARY_HINT}`);
   } else if (licenseStatus.state === 'needs-2fa' || licenseStatus.state === 'needs-2fa-enroll') {
     console.error(`LICENSE: ${licenseStatus.note}`);
   }
