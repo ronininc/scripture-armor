@@ -25,7 +25,7 @@ import {
 } from '../armor.mjs';
 import { loadPolicy, DEFAULT_POLICY } from '../scan.mjs';
 
-const exec = promisify(execFile);
+const execFileAsync = promisify(execFile);
 import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
@@ -44,7 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run(file, args, opts = {}) {
   try {
-    const { stdout, stderr } = await exec(file, args, { maxBuffer: 64 * 1024 * 1024, ...opts });
+    const { stdout, stderr } = await execFileAsync(file, args, { maxBuffer: 64 * 1024 * 1024, ...opts });
     return { code: 0, stdout, stderr };
   } catch (e) {
     return { code: e.code ?? 1, stdout: e.stdout || '', stderr: e.stderr || String(e.message) };

@@ -22,7 +22,7 @@ import {
 } from '../license.mjs';
 
 // decryptSecret is not exported — use verify path instead. Remove bad import.
-const exec = promisify(execFile);
+const execFileAsync = promisify(execFile);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const VAULTD = path.join(ROOT, 'vaultd.mjs');
@@ -140,7 +140,7 @@ async function startDaemon(idDir) {
 
 async function makeIdentity(dir, label = 'personal-copy') {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  await exec(NODE, [ARMOR, 'identity', '--identity-dir', dir, '--label', label]);
+  await execFileAsync(NODE, [ARMOR, 'identity', '--identity-dir', dir, '--label', label]);
 }
 
 async function main() {
