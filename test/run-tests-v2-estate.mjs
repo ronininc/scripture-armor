@@ -25,7 +25,7 @@ import {
   ownerSocketFor, ownerTokenPathFor,
 } from '../armor.mjs';
 
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -59,6 +59,7 @@ const BLOCKS = new Map();
 function publicBlockOf(dir) {
   if (BLOCKS.has(dir)) return BLOCKS.get(dir);
   const r = armor(['identity', '--identity-dir', dir]);
+  if ((r.status ?? r.code) === 0) licenseTestSealPermit(dir); // a licensed copy holds a seal permit
   const block = r.out.trim();
   if (block.length > 40) { BLOCKS.set(dir, block); return block; }
   return null;
@@ -66,6 +67,7 @@ function publicBlockOf(dir) {
 function mkStore(label) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `sa2e-${label}-`));
   const r = armor(['identity', '--label', label, '--identity-dir', dir]);
+  if ((r.status ?? r.code) === 0) licenseTestSealPermit(dir); // a licensed copy holds a seal permit
   if (r.code !== 0) throw new Error(`identity ${label}: ${r.err}`);
   const block = r.out.trim();
   if (block.length > 40) BLOCKS.set(dir, block);

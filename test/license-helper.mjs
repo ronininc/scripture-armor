@@ -19,8 +19,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { enrollTotp, totpCode, registerLibraryMember, authPath } from '../license.mjs';
-import { ownerSocketFor } from '../armor.mjs';
+import { enrollTotp, totpCode, registerLibraryMember, authPath, verifyTotp, evaluateLicense } from '../license.mjs';
+import { ownerSocketFor, loadIdentity, writeSealPermit } from '../armor.mjs';
 
 const secrets = new Map();
 
@@ -59,6 +59,23 @@ export function licenseTestStore(storeDir, { approver = false } = {}) {
   const rec = { secret, token: tok, approver };
   secrets.set(key, rec);
   return rec;
+}
+
+/**
+ * A seal permit for a temp store that seals without ever running a daemon
+ * (a sender-only copy). It is earned the way the daemon earns it: the
+ * store is licensed, its TOTP is verified, the license evaluates as
+ * allowed — only then is the permit written.
+ */
+export function licenseTestSealPermit(storeDir) {
+  const rec = licenseTestStore(storeDir);
+  const v = verifyTotp(storeDir, totpCode(rec.secret));
+  if (!v.ok) throw new Error(`license-helper: TOTP verify failed for ${storeDir}`);
+  const st = evaluateLicense({ storeDir, env: { SCRIPTURE_LIBRARY_TOKEN: rec.token }, streamDiscord: false });
+  if (st.state !== 'noncommercial-free') throw new Error(`license-helper: ${storeDir} is not licensed (${st.state})`);
+  const me = loadIdentity(storeDir);
+  if (!me) throw new Error(`license-helper: no identity in ${storeDir}`);
+  return writeSealPermit(storeDir, me, { licenseState: st.state });
 }
 
 function rpc(sock, obj, timeoutMs = 8000) {

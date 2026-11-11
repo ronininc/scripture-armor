@@ -1376,6 +1376,59 @@ function reportRegistration(what, res) {
   }
 }
 
+// License gate for sealing. The sign-in (2FA) and the seat / membership check
+// live in the running daemon. Each time the daemon finds this copy licensed
+// it writes a SEAL PERMIT into the store: signed by this copy's identity,
+// good for SEAL_PERMIT_DAYS. The CLI seals while a valid permit is on file,
+// so sealing keeps working offline and with the daemon down; a copy that
+// has never signed in, or whose permit ran out, seals nothing until its
+// daemon is up and signed in again. Opening is not gated here.
+export const SEAL_PERMIT_FILE = 'seal-permit.json';
+export const SEAL_PERMIT_DAYS = 30;
+
+export function writeSealPermit(dir, me, { licenseState = null, days = SEAL_PERMIT_DAYS, now = Date.now() } = {}) {
+  const doc = signPayload(me, {
+    type: 'seal-permit',
+    to_seal_fp: me.sealFp,
+    at: new Date(now).toISOString(),
+    body: { expires_at: new Date(now + days * 86400000).toISOString(), license_state: licenseState },
+  });
+  writeSecret(path.join(dir, SEAL_PERMIT_FILE), JSON.stringify(doc, null, 2) + '\n');
+  return doc;
+}
+
+export function removeSealPermit(dir) {
+  try { fs.unlinkSync(path.join(dir, SEAL_PERMIT_FILE)); } catch { /* none */ }
+}
+
+/** { ok, expires_at, days_left } for a permit this copy's own identity signed and that has not run out; else { ok:false, reason }. */
+export function checkSealPermit(dir, me, { now = Date.now() } = {}) {
+  let doc;
+  try { doc = JSON.parse(fs.readFileSync(path.join(dir, SEAL_PERMIT_FILE), 'utf8')); } catch { return { ok: false, reason: 'no permit on file' }; }
+  if (!doc || doc.type !== 'seal-permit' || !verifyPayload(doc)) return { ok: false, reason: 'the permit on file does not verify' };
+  if (doc.from_sign_pub !== me.sign_pub || doc.from_seal_fp !== me.sealFp || doc.to_seal_fp !== me.sealFp) {
+    return { ok: false, reason: 'the permit on file belongs to a different copy' };
+  }
+  const exp = Date.parse(doc.body?.expires_at);
+  const issued = Date.parse(doc.at);
+  if (!Number.isFinite(exp) || !Number.isFinite(issued)) return { ok: false, reason: 'the permit on file is malformed' };
+  if (exp - issued > SEAL_PERMIT_DAYS * 86400000 + 60000) return { ok: false, reason: 'the permit on file claims a longer life than a permit can have' };
+  if (exp < now) return { ok: false, reason: `the permit ran out on ${doc.body.expires_at}`, expired: true };
+  return { ok: true, expires_at: doc.body.expires_at, days_left: Math.ceil((exp - now) / 86400000) };
+}
+
+async function requireSealPermit(flags, dir, me, act) {
+  if (checkSealPermit(dir, me).ok) return;
+  // No valid permit on file: ask this copy's own daemon, which writes a fresh one if the copy is licensed.
+  const socketPath = flags['license-socket'] ? path.resolve(flags['license-socket']) : path.join(dir, 'vaultd.sock');
+  let res;
+  try { res = await ownerRpc(socketPath, { cmd: 'seal-permit', act }); } catch (e) { res = { ok: false, unreachable: true, error: e.message }; }
+  const why = checkSealPermit(dir, me);
+  if (why.ok) return;
+  if (res && !res.unreachable && !res.ok) throw new Error(`license: ${act} refused — ${res.error || 'the daemon did not grant a permit'}`);
+  throw new Error(`license: ${act} refused — ${why.reason}. Sealing needs a permit, which this copy's daemon writes when it is running and signed in (good for ${SEAL_PERMIT_DAYS} days). Start vaultd, verify your 2FA code, then try again.`);
+}
+
 function registrationSocket(flags, dir) {
   if (flags['register-socket']) return path.resolve(flags['register-socket']);
   if (flags.socket) return path.resolve(flags.socket);
@@ -1797,6 +1850,7 @@ async function cmdWrap(flags, pos) {
   if (!file) throw new Error('usage: wrap <file> --to <label>');
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
+  await requireSealPermit(flags, dir, me, 'wrap');
   const transport = registrationTransport(flags, dir, peer);
   // Outbox first (Gemini fix 1b): registrations queued while a daemon
   // was unreachable are LOUD, and they flush BEFORE this wrap proceeds
@@ -2028,6 +2082,7 @@ async function cmdWrapRepo(flags, pos) {
   if (!fs.statSync(srcAbs).isDirectory()) throw new Error(`${srcArg} is not a directory`);
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
+  await requireSealPermit(flags, dir, me, 'wrap-repo');
   const transport = registrationTransport(flags, dir, peer);
   const chunkSize = flags['chunk-size'] ? Number(flags['chunk-size']) : DEFAULT_CHUNK_SIZE;
   if (!Number.isFinite(chunkSize) || chunkSize < 1024) throw new Error('bad --chunk-size');

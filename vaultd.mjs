@@ -58,6 +58,7 @@ import {
   verifyRevocation, loadEstateState, saveEstateState, appendIssuedLog, loadIssuedLog,
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
   ownerDirFor, ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor, readOwnerConfirm,
+  writeSealPermit, removeSealPermit, SEAL_PERMIT_DAYS,
 } from './armor.mjs';
 import { loadPolicy, classifyBuffer, scanDigestOf, scanFile, tierParams } from './scan.mjs';
 import {
@@ -420,10 +421,20 @@ function serve(flags) {
   } else if (licenseStatus.state === 'needs-2fa' || licenseStatus.state === 'needs-2fa-enroll') {
     console.error(`LICENSE: ${licenseStatus.note}`);
   }
+  // Seal permit (armor.mjs): written whenever this copy is found licensed, removed when it is banned.
+  const licensedNow = (s) => !!s && !s.banned && !s.pending_payment && !s.pending_library && s.state !== 'unknown' && !/^needs-2fa/.test(s.state);
+  function syncSealPermit() {
+    try {
+      if (licensedNow(licenseStatus)) writeSealPermit(dir, id, { licenseState: licenseStatus.state });
+      else if (licenseStatus?.banned) removeSealPermit(dir);
+    } catch (e) { log({ event: 'seal-permit', result: `not written: ${e.message}` }); }
+  }
   function refreshLicenseStatus() {
     licenseStatus = evaluateLicense({ storeDir: dir, identityLabel: id.label });
+    syncSealPermit();
     return licenseStatus;
   }
+  syncSealPermit();
 
   // --- Issued-hash registry (the loop's memory of what it sent out) -------
   // registry.json in the identity dir, mode 0600, rewritten atomically on
@@ -3893,6 +3904,13 @@ function serve(flags) {
         else if (req.cmd === 'dock-send') handleDockSend(conn, req);
         else if (req.cmd === 'dock-close') handleDockClose(conn, req);
         else if (req.cmd === 'supersede') { if (ownerGate(conn, req, channel)) handleSupersede(conn, req); }
+        else if (req.cmd === 'seal-permit') {
+          // Reached only past the license gate above: an unlicensed, un-signed-in or banned store was already refused.
+          if (ownerGate(conn, req, channel)) {
+            syncSealPermit();
+            send(conn, { ok: true, permit: 'seal', seal_fp: id.sealFp, license_state: licenseStatus.state, days: SEAL_PERMIT_DAYS });
+          }
+        }
         else if (req.cmd === 'clear-anomaly') { if (ownerGate(conn, req, channel)) handleClearAnomaly(conn, req); }
         else if (req.cmd === 'terms') {
           send(conn, {
