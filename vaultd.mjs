@@ -3893,6 +3893,10 @@ function serve(flags) {
         else if (req.cmd === 'dock-send') handleDockSend(conn, req);
         else if (req.cmd === 'dock-close') handleDockClose(conn, req);
         else if (req.cmd === 'supersede') { if (ownerGate(conn, req, channel)) handleSupersede(conn, req); }
+        else if (req.cmd === 'seal-permit') {
+          // Reached only past the license gate above: an unlicensed, un-signed-in or banned store was already refused.
+          if (ownerGate(conn, req, channel)) send(conn, { ok: true, permit: 'seal', seal_fp: id.sealFp, license_state: licenseStatus.state });
+        }
         else if (req.cmd === 'clear-anomaly') { if (ownerGate(conn, req, channel)) handleClearAnomaly(conn, req); }
         else if (req.cmd === 'terms') {
           send(conn, {

@@ -1376,6 +1376,24 @@ function reportRegistration(what, res) {
   }
 }
 
+// License gate for sealing. The sign-in (2FA) and the seat / membership check
+// live in the running daemon, so the CLI asks THIS copy's own daemon for a
+// permit before it seals anything. No daemon, not signed in, unpaid or
+// banned: nothing is sealed. Opening is not gated here.
+async function requireSealPermit(flags, dir, me, act) {
+  const socketPath = flags['license-socket'] ? path.resolve(flags['license-socket'])
+    : flags.socket ? path.resolve(flags.socket) : path.join(dir, 'vaultd.sock');
+  let res;
+  try { res = await ownerRpc(socketPath, { cmd: 'seal-permit', act }); } catch (e) { res = { ok: false, unreachable: true, error: e.message }; }
+  if (!res || res.unreachable) {
+    throw new Error(`license: ${act} needs this copy's daemon running and signed in (no daemon answered at ${socketPath}${res?.error ? ` — ${res.error}` : ''}). Start vaultd, verify your 2FA code, then try again.`);
+  }
+  if (!res.ok) throw new Error(`license: ${act} refused — ${res.error || 'the daemon did not grant a permit'}`);
+  if (res.seal_fp !== me.sealFp) {
+    throw new Error(`license: ${act} refused — the daemon at ${socketPath} belongs to a different copy; the permit must come from this copy's own daemon (--license-socket <path>)`);
+  }
+}
+
 function registrationSocket(flags, dir) {
   if (flags['register-socket']) return path.resolve(flags['register-socket']);
   if (flags.socket) return path.resolve(flags.socket);
@@ -1797,6 +1815,7 @@ async function cmdWrap(flags, pos) {
   if (!file) throw new Error('usage: wrap <file> --to <label>');
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
+  await requireSealPermit(flags, dir, me, 'wrap');
   const transport = registrationTransport(flags, dir, peer);
   // Outbox first (Gemini fix 1b): registrations queued while a daemon
   // was unreachable are LOUD, and they flush BEFORE this wrap proceeds
@@ -2028,6 +2047,7 @@ async function cmdWrapRepo(flags, pos) {
   if (!fs.statSync(srcAbs).isDirectory()) throw new Error(`${srcArg} is not a directory`);
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
+  await requireSealPermit(flags, dir, me, 'wrap-repo');
   const transport = registrationTransport(flags, dir, peer);
   const chunkSize = flags['chunk-size'] ? Number(flags['chunk-size']) : DEFAULT_CHUNK_SIZE;
   if (!Number.isFinite(chunkSize) || chunkSize < 1024) throw new Error('bad --chunk-size');
