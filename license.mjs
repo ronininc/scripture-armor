@@ -44,6 +44,16 @@ export const SIGN_UP_HINT = `${SIGN_UP_LABEL} ${SIGN_UP_NOTE}: ${ACCOUNT_URL} �
 export const BUY_SEAT_HINT = SIGN_UP_HINT;
 export const JOIN_LIBRARY_HINT = SIGN_UP_HINT;
 export const LICENSE_AUTHORITY_PUB_X = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9yOzU';
+// Account passes (issued by the Ronin site to a signed-in account): the
+// free start, the monthly membership and the owner. Signed by any key in
+// this list; verified here offline.
+export const ACCOUNT_PASS_AUTHORITY_PUB_XS = [LICENSE_AUTHORITY_PUB_X];
+export const ACCOUNT_PASS_KINDS = ['owner', 'lifetime', 'trial', 'member'];
+// Kinds that never expire unless the issuer chose to set an expiry.
+export const ACCOUNT_PASS_OPEN_ENDED = ['owner', 'lifetime'];
+export const TRIAL_DAYS = 30;
+export const MEMBERSHIP_PRICE_USD_MONTH = 99;
+export const MEMBERSHIP_HINT = `Sign in at https://ronininc.org to renew: ${TRIAL_DAYS} days free, then $${MEMBERSHIP_PRICE_USD_MONTH}/month.`;
 
 export const TOTP_FAIL_BAN_THRESHOLD = 5;
 export const UNPAID_OP_BAN_THRESHOLD = 5;
@@ -213,6 +223,76 @@ export function verifySeatKey(seatKeyString, { pubX = LICENSE_AUTHORITY_PUB_X, n
     return { ok: false, error: 'seat-key-signature-invalid', seat };
   }
   return { ok: true, seat };
+}
+
+/**
+ * An account pass: base64url JSON { pass: { v:1, kind, account, issued_at,
+ * expires_at }, sig } — Ed25519 over JSON.stringify(pass). `trial` and
+ * `member` passes must carry an expiry; `owner` and `lifetime` may omit it.
+ */
+export function verifyAccountPass(passString, { pubXs = ACCOUNT_PASS_AUTHORITY_PUB_XS, now = Date.now() } = {}) {
+  if (!passString || typeof passString !== 'string') return { ok: false, error: 'account-pass-missing' };
+  let wrapped;
+  try { wrapped = JSON.parse(Buffer.from(passString.trim(), 'base64url').toString('utf8')); } catch {
+    return { ok: false, error: 'account-pass-unparseable' };
+  }
+  const pass = wrapped && typeof wrapped === 'object' ? wrapped.pass : null;
+  if (!pass || typeof pass !== 'object' || typeof wrapped.sig !== 'string') return { ok: false, error: 'account-pass-malformed' };
+  if (pass.v !== 1 || !ACCOUNT_PASS_KINDS.includes(pass.kind) || !pass.account || typeof pass.account !== 'string') {
+    return { ok: false, error: 'account-pass-invalid-fields' };
+  }
+  if (!ACCOUNT_PASS_OPEN_ENDED.includes(pass.kind) && !pass.expires_at) return { ok: false, error: 'account-pass-needs-expiry' };
+  let sig;
+  try { sig = Buffer.from(wrapped.sig, 'base64url'); } catch { return { ok: false, error: 'account-pass-bad-sig-encoding' }; }
+  const body = Buffer.from(JSON.stringify(pass), 'utf8');
+  const signed = (Array.isArray(pubXs) ? pubXs : [pubXs]).some((x) => {
+    try { return crypto.verify(null, body, authorityPublicKey(x), sig); } catch { return false; }
+  });
+  if (!signed) return { ok: false, error: 'account-pass-signature-invalid' };
+  // Expiry is judged only on a pass that is genuinely ours: an expired pass is a lapsed account, not a forgery.
+  if (pass.expires_at) {
+    const exp = Date.parse(pass.expires_at);
+    if (!Number.isFinite(exp)) return { ok: false, error: 'account-pass-invalid-fields' };
+    if (exp < now) return { ok: false, expired: true, error: 'account-pass-expired', pass };
+  }
+  return { ok: true, pass };
+}
+
+/**
+ * Mint an account pass. Needs the authority PRIVATE key, which never lives
+ * in this repo or in a shipped install — see scripts/issue-pass.mjs.
+ */
+export function mintAccountPass({ kind, account, days = null, note = null }, privateKey, { now = Date.now() } = {}) {
+  if (!ACCOUNT_PASS_KINDS.includes(kind)) throw new Error(`issue-pass: kind must be one of ${ACCOUNT_PASS_KINDS.join(', ')}`);
+  if (!account || typeof account !== 'string') throw new Error('issue-pass: an account name or email is required');
+  if (days !== null && !(Number(days) > 0)) throw new Error('issue-pass: days must be a positive number');
+  const span = days !== null ? Number(days) : kind === 'trial' ? TRIAL_DAYS : null;
+  if (span === null && !ACCOUNT_PASS_OPEN_ENDED.includes(kind)) throw new Error(`issue-pass: a ${kind} pass needs --days`);
+  const pass = {
+    v: 1, kind, account,
+    pass_id: crypto.randomBytes(12).toString('hex'),
+    issued_at: new Date(now).toISOString(),
+    expires_at: span === null ? null : new Date(now + span * 86400000).toISOString(),
+    ...(note ? { note: String(note).slice(0, 200) } : {}),
+  };
+  const sig = crypto.sign(null, Buffer.from(JSON.stringify(pass), 'utf8'), privateKey).toString('base64url');
+  return { pass, string: Buffer.from(JSON.stringify({ pass, sig }), 'utf8').toString('base64url') };
+}
+
+function resolveAccountPassString(storeDir, policy, env = process.env) {
+  const read = (v) => {
+    if ((v.startsWith('/') || v.startsWith('.')) && (path.isAbsolute(v) || storeDir)) {
+      try { return fs.readFileSync(path.isAbsolute(v) ? v : path.join(storeDir, v), 'utf8').trim(); } catch { return v; }
+    }
+    return v;
+  };
+  if (env.SCRIPTURE_ACCOUNT_PASS && String(env.SCRIPTURE_ACCOUNT_PASS).trim()) return read(String(env.SCRIPTURE_ACCOUNT_PASS).trim());
+  if (policy?.account_pass) return read(String(policy.account_pass));
+  if (storeDir) {
+    const def = path.join(storeDir, 'account.pass');
+    if (fs.existsSync(def)) { try { return fs.readFileSync(def, 'utf8').trim(); } catch { /* ignore */ } }
+  }
+  return '';
 }
 
 function resolveSeatKeyString(storeDir, policy, env = process.env) {
@@ -804,6 +884,7 @@ function baseStatus(detection) {
     seat_error: null,
     seat: null,
     seat_hash_prefix: null,
+    account_pass: null,
     pending_payment: false,
     pending_library: false,
     library_member: false,
@@ -828,6 +909,7 @@ export function evaluateLicense({
   identityLabel = '',
   env = process.env,
   pubX = LICENSE_AUTHORITY_PUB_X,
+  passPubXs = ACCOUNT_PASS_AUTHORITY_PUB_XS,
   now = Date.now(),
   streamDiscord = true,
 } = {}) {
@@ -894,6 +976,45 @@ export function evaluateLicense({
   }
 
   // --- Authenticated ---
+
+  // Account pass from the Ronin site: owner, the free start, or a paid month.
+  const passStr = resolveAccountPassString(storeDir, detection.policy, env);
+  if (passStr) {
+    const res = verifyAccountPass(passStr, { pubXs: passPubXs, now });
+    if (res.ok || res.expired) {
+      const p = res.pass;
+      const exp = p.expires_at ? Date.parse(p.expires_at) : null;
+      status.account_pass = {
+        kind: p.kind, account: p.account, issued_at: p.issued_at || null, expires_at: p.expires_at || null,
+        days_left: exp === null ? null : Math.max(0, Math.ceil((exp - now) / 86400000)),
+      };
+    }
+    if (res.ok) {
+      if (storeDir && readBan(storeDir)) clearBan(storeDir);
+      const auth = readAuth(storeDir);
+      if (auth && auth.unpaid_protected_attempts) { auth.unpaid_protected_attempts = 0; writeAuth(storeDir, auth); }
+      status.state = `account-${res.pass.kind}`;
+      status.note = res.pass.kind === 'owner' ? 'owner account — no payment required'
+        : res.pass.kind === 'lifetime' ? 'lifetime free — granted by Ronin Inc, no payment required'
+        : res.pass.kind === 'trial' ? `free start — ${status.account_pass.days_left} day(s) left, then $${MEMBERSHIP_PRICE_USD_MONTH}/month`
+          : `membership active — ${status.account_pass.days_left} day(s) until renewal`;
+      return emit('allowed');
+    }
+    if (res.expired) {
+      status.pending_payment = true;
+      status.state = 'pending-payment';
+      status.note = `${res.pass.kind === 'trial' ? 'FREE START ENDED' : 'MEMBERSHIP LAPSED'} — ${MEMBERSHIP_HINT}`;
+      return emit('pending-payment');
+    }
+    const ban = storeDir
+      ? writeBan(storeDir, { reason: `circumvention:forged-account-pass:${res.error}`, kind: 'forged-pass' })
+      : { banned: true, reason: res.error };
+    status.banned = true;
+    status.ban = ban;
+    status.state = 'banned';
+    status.note = `BANNED — forged or invalid account pass (${res.error}). Fallback: ${CONTACT_URL}`;
+    return emit('banned');
+  }
 
   if (!detection.commercial) {
     // Free individual tier is LOCKED to admitted Discord-library members.

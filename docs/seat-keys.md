@@ -118,3 +118,41 @@ deliver the key for `policy.json` / `seat.key` / `SCRIPTURE_SEAT_KEY`.
 
 Honesty gate + paper trail, not DRM. Editing the module out is possible;
 integrity checks ban tampering when the sealed registry is present.
+
+## Account passes (owner, free start, monthly membership)
+
+An account pass is issued by the Ronin site to a signed-in account and
+verified by the app offline. It is checked after 2FA and before the seat /
+library flow above, which is unchanged when no pass is present.
+
+| Kind | Meaning | Expiry |
+| --- | --- | --- |
+| `owner` | The owner's account — no payment | optional |
+| `lifetime` | Free for life, granted by Ronin Inc at will | optional |
+| `trial` | The 30-day free start | required |
+| `member` | A paid month ($99/month) | required; reissued at each renewal |
+
+Format: base64url of `{ pass: { v: 1, kind, account, issued_at, expires_at }, sig }`,
+Ed25519 over `JSON.stringify(pass)`, signed by a key in
+`ACCOUNT_PASS_AUTHORITY_PUB_XS` (`license.mjs`).
+
+Where the app reads it: `SCRIPTURE_ACCOUNT_PASS`, `policy.json`
+`account_pass`, or `account.pass` in the store.
+
+- Valid pass: allowed (`account-owner`, `account-trial`, `account-member`).
+- Expired pass: `pending-payment` — protected work stops; not a ban.
+- Unsigned, edited or wrong-key pass: ban, as for a forged seat key.
+
+Not built yet: the site endpoint that issues a pass to a signed-in account,
+and the app fetching it at sign-in. A pass is not bound to one machine.
+
+### Issuing a pass (owner, on the private machine)
+
+```bash
+RONIN_LICENSE_PRIV_D='<authority-private-d-base64url>' node scripts/issue-pass.mjs --kind lifetime --account someone@example.com --note "why"
+```
+
+`--kind` is `owner`, `lifetime`, `trial` (30 days unless `--days`) or `member`
+(needs `--days`). The pass is printed; the recipient saves it as
+`account.pass` in their store. There is no revocation list yet: a lifetime
+pass, once issued, keeps working.
