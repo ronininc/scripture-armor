@@ -128,6 +128,7 @@ library flow above, which is unchanged when no pass is present.
 | Kind | Meaning | Expiry |
 | --- | --- | --- |
 | `owner` | The owner's account — no payment | optional |
+| `lifetime` | Free for life, granted by Ronin Inc at will | optional |
 | `trial` | The 30-day free start | required |
 | `member` | A paid month ($99/month) | required; reissued at each renewal |
 
@@ -144,3 +145,14 @@ Where the app reads it: `SCRIPTURE_ACCOUNT_PASS`, `policy.json`
 
 Not built yet: the site endpoint that issues a pass to a signed-in account,
 and the app fetching it at sign-in. A pass is not bound to one machine.
+
+### Issuing a pass (owner, on the private machine)
+
+```bash
+RONIN_LICENSE_PRIV_D='<authority-private-d-base64url>' node scripts/issue-pass.mjs --kind lifetime --account someone@example.com --note "why"
+```
+
+`--kind` is `owner`, `lifetime`, `trial` (30 days unless `--days`) or `member`
+(needs `--days`). The pass is printed; the recipient saves it as
+`account.pass` in their store. There is no revocation list yet: a lifetime
+pass, once issued, keeps working.

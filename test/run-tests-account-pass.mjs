@@ -8,8 +8,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
-  evaluateLicense, licenseGate, verifyAccountPass, enrollTotp, verifyTotp, totpCode, readBan,
+  mintAccountPass, evaluateLicense, licenseGate, verifyAccountPass, enrollTotp, verifyTotp, totpCode, readBan,
   ACCOUNT_PASS_AUTHORITY_PUB_XS, LICENSE_AUTHORITY_PUB_X, TRIAL_DAYS, MEMBERSHIP_PRICE_USD_MONTH,
 } from '../license.mjs';
 
@@ -79,6 +80,27 @@ st = evaluateLicense({ storeDir: dFile, env: {}, passPubXs: [A.x], streamDiscord
 check('[P8] the pass is read from account.pass in the store', st.state === 'account-member');
 st = evaluateLicense({ storeDir: store('none'), env: {}, passPubXs: [A.x], streamDiscord: false });
 check('[P9] with no pass, the existing seat / library flow is unchanged', st.state === 'pending-library' || st.state === 'pending-payment', st.state);
+
+const life = mint({ kind: 'lifetime', expires_at: null });
+st = evalWith(store('lifetime'), life);
+check('[P10] lifetime: allowed with no expiry and no payment', st.state === 'account-lifetime' && !st.pending_payment && st.account_pass.days_left === null && licenseGate('unwrap', st, {}) === null, st.note);
+st = evalWith(store('lifetime-later'), life, { now: Date.now() + 3650 * DAY });
+check('[P10] lifetime: still allowed ten years on', st.state === 'account-lifetime');
+const m = mintAccountPass({ kind: 'lifetime', account: 'friend@example.com', note: 'gift' }, A.priv);
+check('[P11] mintAccountPass makes a lifetime pass that verifies', verifyAccountPass(m.string, { pubXs: [A.x] }).ok && m.pass.expires_at === null && m.pass.note === 'gift');
+check('[P11] a minted trial defaults to 30 days', Math.round((Date.parse(mintAccountPass({ kind: 'trial', account: 'a' }, A.priv).pass.expires_at) - Date.now()) / DAY) === 30);
+let threw = null; try { mintAccountPass({ kind: 'member', account: 'a' }, A.priv); } catch (e) { threw = e.message; }
+check('[P11] a member pass without days is refused at minting', /needs --days/.test(threw || ''));
+const jwk = A.priv.export({ format: 'jwk' });
+const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const run = (env, ...a) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'issue-pass.mjs'), ...a], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+let r = run({ RONIN_LICENSE_PRIV_D: jwk.d, RONIN_LICENSE_PUB_X: A.x }, '--kind', 'lifetime', '--account', 'friend@example.com');
+check('[P12] scripts/issue-pass.mjs prints a lifetime pass that verifies', r.status === 0 && verifyAccountPass(r.stdout.trim(), { pubXs: [A.x] }).ok, r.stderr.trim().slice(0, 90));
+check('[P12] and never prints the private key', !r.stdout.includes(jwk.d) && !r.stderr.includes(jwk.d));
+r = run({}, '--kind', 'lifetime', '--account', 'x');
+check('[P12] without the authority key it refuses', r.status !== 0 && /RONIN_LICENSE_PRIV_D/.test(r.stderr));
+r = run({ RONIN_LICENSE_PRIV_D: jwk.d }, '--kind', 'lifetime', '--account', 'x');
+check('[P12] a private key that does not match the public key is refused', r.status !== 0);
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);

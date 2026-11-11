@@ -41,7 +41,9 @@ export const LICENSE_AUTHORITY_PUB_X = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9y
 // free start, the monthly membership and the owner. Signed by any key in
 // this list; verified here offline.
 export const ACCOUNT_PASS_AUTHORITY_PUB_XS = [LICENSE_AUTHORITY_PUB_X];
-export const ACCOUNT_PASS_KINDS = ['owner', 'trial', 'member'];
+export const ACCOUNT_PASS_KINDS = ['owner', 'lifetime', 'trial', 'member'];
+// Kinds that never expire unless the issuer chose to set an expiry.
+export const ACCOUNT_PASS_OPEN_ENDED = ['owner', 'lifetime'];
 export const TRIAL_DAYS = 30;
 export const MEMBERSHIP_PRICE_USD_MONTH = 99;
 export const MEMBERSHIP_HINT = `Sign in at https://ronininc.org to renew: ${TRIAL_DAYS} days free, then $${MEMBERSHIP_PRICE_USD_MONTH}/month.`;
@@ -219,7 +221,7 @@ export function verifySeatKey(seatKeyString, { pubX = LICENSE_AUTHORITY_PUB_X, n
 /**
  * An account pass: base64url JSON { pass: { v:1, kind, account, issued_at,
  * expires_at }, sig } — Ed25519 over JSON.stringify(pass). `trial` and
- * `member` passes must carry an expiry; an `owner` pass may omit it.
+ * `member` passes must carry an expiry; `owner` and `lifetime` may omit it.
  */
 export function verifyAccountPass(passString, { pubXs = ACCOUNT_PASS_AUTHORITY_PUB_XS, now = Date.now() } = {}) {
   if (!passString || typeof passString !== 'string') return { ok: false, error: 'account-pass-missing' };
@@ -232,7 +234,7 @@ export function verifyAccountPass(passString, { pubXs = ACCOUNT_PASS_AUTHORITY_P
   if (pass.v !== 1 || !ACCOUNT_PASS_KINDS.includes(pass.kind) || !pass.account || typeof pass.account !== 'string') {
     return { ok: false, error: 'account-pass-invalid-fields' };
   }
-  if (pass.kind !== 'owner' && !pass.expires_at) return { ok: false, error: 'account-pass-needs-expiry' };
+  if (!ACCOUNT_PASS_OPEN_ENDED.includes(pass.kind) && !pass.expires_at) return { ok: false, error: 'account-pass-needs-expiry' };
   let sig;
   try { sig = Buffer.from(wrapped.sig, 'base64url'); } catch { return { ok: false, error: 'account-pass-bad-sig-encoding' }; }
   const body = Buffer.from(JSON.stringify(pass), 'utf8');
@@ -247,6 +249,27 @@ export function verifyAccountPass(passString, { pubXs = ACCOUNT_PASS_AUTHORITY_P
     if (exp < now) return { ok: false, expired: true, error: 'account-pass-expired', pass };
   }
   return { ok: true, pass };
+}
+
+/**
+ * Mint an account pass. Needs the authority PRIVATE key, which never lives
+ * in this repo or in a shipped install — see scripts/issue-pass.mjs.
+ */
+export function mintAccountPass({ kind, account, days = null, note = null }, privateKey, { now = Date.now() } = {}) {
+  if (!ACCOUNT_PASS_KINDS.includes(kind)) throw new Error(`issue-pass: kind must be one of ${ACCOUNT_PASS_KINDS.join(', ')}`);
+  if (!account || typeof account !== 'string') throw new Error('issue-pass: an account name or email is required');
+  if (days !== null && !(Number(days) > 0)) throw new Error('issue-pass: days must be a positive number');
+  const span = days !== null ? Number(days) : kind === 'trial' ? TRIAL_DAYS : null;
+  if (span === null && !ACCOUNT_PASS_OPEN_ENDED.includes(kind)) throw new Error(`issue-pass: a ${kind} pass needs --days`);
+  const pass = {
+    v: 1, kind, account,
+    pass_id: crypto.randomBytes(12).toString('hex'),
+    issued_at: new Date(now).toISOString(),
+    expires_at: span === null ? null : new Date(now + span * 86400000).toISOString(),
+    ...(note ? { note: String(note).slice(0, 200) } : {}),
+  };
+  const sig = crypto.sign(null, Buffer.from(JSON.stringify(pass), 'utf8'), privateKey).toString('base64url');
+  return { pass, string: Buffer.from(JSON.stringify({ pass, sig }), 'utf8').toString('base64url') };
 }
 
 function resolveAccountPassString(storeDir, policy, env = process.env) {
@@ -964,6 +987,7 @@ export function evaluateLicense({
       if (auth && auth.unpaid_protected_attempts) { auth.unpaid_protected_attempts = 0; writeAuth(storeDir, auth); }
       status.state = `account-${res.pass.kind}`;
       status.note = res.pass.kind === 'owner' ? 'owner account — no payment required'
+        : res.pass.kind === 'lifetime' ? 'lifetime free — granted by Ronin Inc, no payment required'
         : res.pass.kind === 'trial' ? `free start — ${status.account_pass.days_left} day(s) left, then $${MEMBERSHIP_PRICE_USD_MONTH}/month`
           : `membership active — ${status.account_pass.days_left} day(s) until renewal`;
       return emit('allowed');
