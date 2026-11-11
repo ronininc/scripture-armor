@@ -34,7 +34,7 @@ import {
 } from '../armor.mjs';
 
 const exec = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -155,7 +155,9 @@ async function main() {
 
   // ---- pairing: A and B, mutual trust --------------------------------
   const blkA = (await armor(['identity', '--label', 'vault-a', '--identity-dir', idA])).stdout.trim();
+  licenseTestSealPermit(idA); // a licensed copy holds a seal permit
   const blkB = (await armor(['identity', '--label', 'vault-b', '--identity-dir', idB])).stdout.trim();
+  licenseTestSealPermit(idB); // a licensed copy holds a seal permit
   await armor(['trust', 'vault-b', blkB, '--identity-dir', idA, '--daemon-socket', sockB]);
   await armor(['trust', 'vault-a', blkA, '--identity-dir', idB, '--daemon-socket', path.join(tmp, 'a.sock')]);
   check('setup: paired identities created and trusted', blkA.length > 40 && blkB.length > 40);
@@ -354,6 +356,7 @@ async function main() {
   // ================= FIX 6: migration preserves ======================
   const idM = path.join(tmp, 'idM');
   const blkM = (await armor(['identity', '--label', 'vault-m', '--identity-dir', idM])).stdout.trim();
+  licenseTestSealPermit(idM); // a licensed copy holds a seal permit
   await armor(['trust', 'vault-b', blkB, '--identity-dir', idM]);
   const before = loadIdentity(idM);
   const bookBefore = JSON.parse(fs.readFileSync(path.join(idM, 'addressbook.json'), 'utf8'));

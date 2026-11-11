@@ -26,7 +26,7 @@ import {
   ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor,
 } from '../armor.mjs';
 
-import { licenseTestStore, licenseTestDaemon, nextApproverCode } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, nextApproverCode, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const V1 = path.join(ROOT, 'test', 'fixtures-v1'); // in-repo v1.0.0 fixture
@@ -61,6 +61,7 @@ const BLOCKS = new Map();
 function publicBlockOf(dir) {
   if (BLOCKS.has(dir)) return BLOCKS.get(dir);
   const r = armor(['identity', '--identity-dir', dir]);
+  if ((r.status ?? r.code) === 0) licenseTestSealPermit(dir); // a licensed copy holds a seal permit
   const block = r.out.trim();
   if (block.length > 40) { BLOCKS.set(dir, block); return block; }
   return null;
@@ -68,6 +69,7 @@ function publicBlockOf(dir) {
 function mkStore(label, policy = SCAN_POLICY) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `sa2c-${label}-`));
   const r = armor(['identity', '--label', label, '--identity-dir', dir]);
+  if ((r.status ?? r.code) === 0) licenseTestSealPermit(dir); // a licensed copy holds a seal permit
   if (r.code !== 0) throw new Error(`identity ${label}: ${r.err}`);
   const block = r.out.trim();
   if (block.length > 40) BLOCKS.set(dir, block);

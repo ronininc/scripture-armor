@@ -26,7 +26,7 @@ import {
 import { loadPolicy, DEFAULT_POLICY } from '../scan.mjs';
 
 const exec = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -154,9 +154,13 @@ async function main() {
 
   // ---- pairing: A<->B, C<->B (enrolled), D->B only (stranger) -------
   const blkA = (await armor(['identity', '--label', 'vault-a', '--identity-dir', idA])).stdout.trim();
+  licenseTestSealPermit(idA); // a licensed copy holds a seal permit
   const blkB = (await armor(['identity', '--label', 'vault-b', '--identity-dir', idB])).stdout.trim();
+  licenseTestSealPermit(idB); // a licensed copy holds a seal permit
   const blkC = (await armor(['identity', '--label', 'vault-c', '--identity-dir', idC])).stdout.trim();
+  licenseTestSealPermit(idC); // a licensed copy holds a seal permit
   const blkD = (await armor(['identity', '--label', 'vault-d', '--identity-dir', idD])).stdout.trim();
+  licenseTestSealPermit(idD); // a licensed copy holds a seal permit
   await armor(['trust', 'vault-b', blkB, '--identity-dir', idA, '--daemon-socket', sockB]);
   await armor(['trust', 'vault-a', blkA, '--identity-dir', idB, '--daemon-socket', path.join(tmp, 'a.sock')]);
   await armor(['trust', 'vault-b', blkB, '--identity-dir', idC, '--daemon-socket', sockB]);
@@ -411,6 +415,7 @@ async function main() {
     stGoodPol?.ok === true);
   const idF = path.join(tmp, 'idF');
   await armor(['identity', '--label', 'vault-f', '--identity-dir', idF]);
+  licenseTestSealPermit(idF); // a licensed copy holds a seal permit
   fs.writeFileSync(path.join(idF, 'policy.json'), '{broken from birth');
   const daemonF = await startDaemon(path.join(tmp, 'f.sock'), path.join(tmp, 'outF'), idF);
   check('G6: a daemon born with a malformed policy never reports healthy',
@@ -420,6 +425,7 @@ async function main() {
   // ================= G7: identity migration atomicity ================
   const idG = path.join(tmp, 'idG');
   await armor(['identity', '--label', 'vault-g', '--identity-dir', idG]);
+  licenseTestSealPermit(idG); // a licensed copy holds a seal permit
   const gFile = path.join(idG, 'identity.json');
   const gDoc = JSON.parse(fs.readFileSync(gFile, 'utf8'));
   const gSealFp = crypto.createHash('sha256').update(Buffer.from(gDoc.seal_pub, 'base64url')).digest('hex');

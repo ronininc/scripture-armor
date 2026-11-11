@@ -27,7 +27,7 @@ import {
 } from '../armor.mjs';
 import { scanFile, scanDigestOf, tierParams, loadPolicy, canonicalScanRecord } from '../scan.mjs';
 
-import { licenseTestStore, licenseTestDaemon, nextApproverCode } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, nextApproverCode, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -58,6 +58,7 @@ const BLOCKS = new Map();
 function mkStore(label) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `sa2p4-${label}-`));
   const r = armor(['identity', '--label', label, '--identity-dir', dir]);
+  if ((r.status ?? r.code) === 0) licenseTestSealPermit(dir); // a licensed copy holds a seal permit
   if (r.code !== 0) throw new Error(`identity ${label}: ${r.err}`);
   BLOCKS.set(dir, r.out.trim().split('\n').pop());
   return dir;

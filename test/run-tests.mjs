@@ -31,7 +31,7 @@ import {
 } from '../armor.mjs';
 
 const exec = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -166,8 +166,11 @@ async function main() {
   try {
     // ---- identities & trust ---------------------------------------------
     const a = await armor(['identity', '--label', 'sender-a', '--identity-dir', idA]);
+    licenseTestSealPermit(idA); // a licensed copy holds a seal permit
     const b = await armor(['identity', '--label', 'vault-b', '--identity-dir', idB]);
+    licenseTestSealPermit(idB); // a licensed copy holds a seal permit
     const c = await armor(['identity', '--label', 'other-c', '--identity-dir', idC]);
+    licenseTestSealPermit(idC); // a licensed copy holds a seal permit
     check('identities created (A, B, C)', a.code === 0 && b.code === 0 && c.code === 0);
     const blockA = a.stdout.trim(), blockB = b.stdout.trim(), blockC = c.stdout.trim();
     const t1 = await armor(['trust', 'vault-b', blockB, '--identity-dir', idA]);

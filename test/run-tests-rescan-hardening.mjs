@@ -11,7 +11,7 @@ import path from 'node:path';
 import { parseScriptureFile } from '../armor.mjs';
 
 const exec = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { licenseTestStore, licenseTestDaemon, licenseTestSealPermit } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -78,7 +78,9 @@ async function main() {
 
   try {
     const a = await armor(['identity', '--label', 'sender-a', '--identity-dir', idA]);
+    licenseTestSealPermit(idA); // a licensed copy holds a seal permit
     const b = await armor(['identity', '--label', 'vault-b', '--identity-dir', idB]);
+    licenseTestSealPermit(idB); // a licensed copy holds a seal permit
     check('identities created', a.code === 0 && b.code === 0);
     await armor(['trust', 'vault-b', b.stdout.trim(), '--identity-dir', idA]);
     await armor(['trust', 'sender-a', a.stdout.trim(), '--identity-dir', idB]);

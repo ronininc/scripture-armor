@@ -29,6 +29,7 @@ const SUITES = [
   'run-tests-gemini-fix.mjs',
   'run-tests-codex-gaps.mjs',
   'run-tests-license.mjs',
+  'run-tests-seal-permit.mjs',
   'run-tests-approval-hardening.mjs',
 ];
 const allowlist = fs.existsSync(path.join(HERE, 'aggregate-allowlist.txt'))

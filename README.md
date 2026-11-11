@@ -753,3 +753,14 @@ Designed by Robbie Glover (Ronin Inc) — Scripture Armor: a closed loop
 that generates a hash as information leaves, wraps it in unreadable,
 untranslatable glyphs under symmetric math, and waits for the return
 hash to match.
+
+## Sealing needs a permit
+
+Sealing (`wrap`, `wrap-repo`) is licensed; opening is not. Each time this
+copy's daemon is running, signed in (2FA) and licensed, it writes
+`seal-permit.json` into the store — signed by this copy's identity and good
+for 30 days. While a valid permit is on file the CLI seals, including
+offline and with the daemon down. A copy that has never signed in, or whose
+permit has run out, seals nothing until its daemon is up and signed in
+again. `verify`, `inspect`, unwrapping and `open-standalone.mjs` are not
+behind this gate.
