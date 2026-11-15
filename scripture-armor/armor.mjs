@@ -152,6 +152,15 @@ function pqPrivKey(b64der, wantType) {
 
 export const STORE_TAG_KEY = '__store_integrity__';
 
+// Fixed-size canonical SHA-256 hex only. Buffer.from(hex) silently accepts
+// truncated/invalid input, so validate before decoding. Tag contents are then
+// compared by the native constant-time primitive (not JS string equality).
+export function macEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(a) || !/^[0-9a-f]{64}$/.test(b)) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+
 export function storeIntegrityKey(sealPrivB64url) {
   return Buffer.from(crypto.hkdfSync('sha256',
     Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/store'),
@@ -188,7 +197,7 @@ export function loadIdentity(dir) {
   if (!identityStat.isFile() || identityStat.isSymbolicLink() || identityStat.nlink !== 1) throw new Error('identity must be a private single-link file, not an alias');
   const id = JSON.parse(fs.readFileSync(file, 'utf8'));
   // Store integrity: verified BEFORE anything trusts these keys.
-  if (id.integrity !== undefined && id.integrity !== identityTag(id)) {
+  if (id.integrity !== undefined && !macEqualHex(id.integrity, identityTag(id))) {
     throw new Error('store-integrity: identity.json failed its integrity check (HMAC mismatch) — the identity store was altered outside the armor; refusing to load it');
   }
   let dirty = id.integrity === undefined; // pre-tag store: migrates in place below
@@ -271,7 +280,7 @@ function hydrateProtectedRecord(id) {
   if (!id || Object.getPrototypeOf(id) !== Object.prototype || Object.keys(id).length !== fields.length ||
       fields.some(k=>!Object.hasOwn(id,k)) || id.v !== VERSION ||
       fields.filter(k=>k!=='v').some(k=>typeof id[k] !== 'string') ||
-      Buffer.byteLength(JSON.stringify(id)) > 24000 || id.integrity !== identityTag(id)) throw Error('protected identity record invalid');
+      Buffer.byteLength(JSON.stringify(id)) > 24000 || !macEqualHex(id.integrity, identityTag(id))) throw Error('protected identity record invalid');
   const sealPriv = privKeyFromXD('X25519',id.seal_pub,id.seal_priv);
   const signPriv = privKeyFromXD('Ed25519',id.sign_pub,id.sign_priv);
   const kemPriv = pqPrivKey(id.kem_priv,'ml-kem-768');
@@ -350,7 +359,7 @@ export function loadAddressBook(dir) {
   const book = JSON.parse(fs.readFileSync(file, 'utf8'));
   const key = storeKeyForDir(dir);
   if (book[STORE_TAG_KEY] !== undefined) {
-    if (!key || book[STORE_TAG_KEY] !== storeTag(key, bookCanonical(book))) {
+    if (!key || !macEqualHex(book[STORE_TAG_KEY], storeTag(key, bookCanonical(book)))) {
       throw new Error('store-integrity: addressbook.json key material failed its integrity check (HMAC mismatch) — a trusted key was altered outside the armor; refusing to load the address book');
     }
   } else if (key) {
@@ -413,13 +422,18 @@ function sealKeyToRecipient(fileKey, peer) {
   const wrapKey = Buffer.from(crypto.hkdfSync(
     'sha256', Buffer.concat([xShared, kemShared]),
     Buffer.concat([ephPubRaw, kemCt]), Buffer.from('scripture-wrap/file-key/v2'), 32));
-  const sealed = aeadSeal(wrapKey, fileKey);
-  return {
-    eph_pub: ephPubRaw.toString('base64url'),
-    kem_ct: b64(kemCt),
-    key_nonce: b64(sealed.nonce),
-    key_ct: b64(Buffer.concat([sealed.ct, sealed.tag])),
-  };
+  try {
+    const sealed = aeadSeal(wrapKey, fileKey);
+    return {
+      eph_pub: ephPubRaw.toString('base64url'),
+      kem_ct: b64(kemCt),
+      key_nonce: b64(sealed.nonce),
+      key_ct: b64(Buffer.concat([sealed.ct, sealed.tag])),
+    };
+  } finally {
+    // Best effort only: JavaScript/GC may retain other copies.
+    wrapKey.fill(0);
+  }
 }
 
 // Unseal a file key. `keys` is the recipient identity object (loadIdentity
@@ -448,10 +462,14 @@ export function unsealFileKey(keys, frame) {
     wrapKey = Buffer.from(crypto.hkdfSync(
       'sha256', xShared, ephPubRaw, Buffer.from('scripture-wrap/file-key/v1'), 32));
   }
-  const blob = unb64(frame.key_ct);
-  const ct = blob.subarray(0, blob.length - 16);
-  const tag = blob.subarray(blob.length - 16);
-  return aeadOpen(wrapKey, unb64(frame.key_nonce), ct, tag);
+  try {
+    const blob = unb64(frame.key_ct);
+    const ct = blob.subarray(0, blob.length - 16);
+    const tag = blob.subarray(blob.length - 16);
+    return aeadOpen(wrapKey, unb64(frame.key_nonce), ct, tag);
+  } finally {
+    wrapKey.fill(0);
+  }
 }
 
 // Open the armored payload (ct||tag) with the recovered file key.
