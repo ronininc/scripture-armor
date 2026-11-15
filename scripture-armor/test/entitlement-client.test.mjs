@@ -52,3 +52,27 @@ test('the abort deadline covers a body that stalls after response headers', asyn
   await assert.rejects(() => verifyArmorEntitlement({ seat_key: 'RSA-ABCDE' }, { now: () => NOW, fetchImpl, timeoutMs: 25 }), /unavailable/);
   assert.ok(Date.now() - started < 1000);
 });
+
+test('production default rejects missing or malformed account sessions before network access', async () => {
+  let fetched = false;
+  const fetchImpl = async () => { fetched = true; return response(receipt()); };
+  for (const requestCookie of [undefined, '', 'ronin_armor=bad', 'ronin_armor=' + 'a'.repeat(64) + '; other=value']) {
+    await assert.rejects(verifyStrictArmorEntitlement({ seat_key: 'RSA-FIXTURE' }, { requestCookie, fetchImpl }), /Sign in|Invalid account session/);
+  }
+  assert.equal(fetched, false);
+});
+
+test('production account verification sends only the validated session and never caller credentials', async () => {
+  const requestCookie = 'ronin_armor=' + 'a'.repeat(64);
+  let seen;
+  const result = await verifyStrictArmorEntitlement({ email: 'ignored@example.test', code: 'IGNORE', seat_key: 'RSA-FIXTURE' }, {
+    requestCookie, now: () => NOW, fetchImpl: async (url, init) => { seen = { url, init }; return response(receipt()); },
+  });
+  assert.equal(seen.url, 'https://www.ronininc.org/api/armor/entitlement');
+  assert.equal(seen.init.headers.cookie, requestCookie);
+  assert.equal(seen.init.body, '{}');
+  assert.equal(seen.init.redirect, 'manual');
+  assert.equal(Object.isFrozen(result), true);
+  assert.equal(Object.isFrozen(result.term), true);
+  assert.doesNotMatch(JSON.stringify(result), /RSA-FIXTURE|ronin_armor|ignored@example/);
+});
