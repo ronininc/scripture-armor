@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createBoundedLines } from './bounded-lines.mjs';
 // vaultd.mjs — the Scripture Armor vault daemon (the matching copy).
 // Zero-dependency Node >= 22 (node:crypto only).
 //
@@ -3310,19 +3311,17 @@ function serve(flags) {
   }
 
   function attachHandlers(conn, channel) {
-    let buf = '';
+    const lines = createBoundedLines(MAX_FRAME_BYTES);
     let frames = 0;
     conn.on('data', (chunk) => {
-      buf += chunk.toString('utf8');
-      if (buf.length > MAX_FRAME_BYTES && !buf.includes('\n')) {
-        // Unterminated oversized frame: refuse, testify, drop the connection.
-        log({ event: 'connection', result: 'refused: oversized-frame', bytes: buf.length });
+      let received;
+      try { received = lines.push(chunk); }
+      catch (error) {
+        log({ event: 'connection', result: 'refused: invalid-frame', reason: error.code });
         conn.destroy();
         return;
       }
-      let idx;
-      while ((idx = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+      for (const line of received) {
         if (!line.trim()) continue;
         frames++;
         if (frames > SOCKET_BUDGETS[channel].maxFrames) {
@@ -3514,17 +3513,16 @@ function serve(flags) {
       const host = String(listen).slice(0, i);
       const port = Number(String(listen).slice(i + 1));
       meshServer = net.createServer((conn) => {
-        let buf = '';
+        const lines = createBoundedLines(MAX_FRAME_BYTES);
         conn.on('data', (chunk) => {
-          buf += chunk.toString('utf8');
-          if (buf.length > MAX_FRAME_BYTES && !buf.includes('\n')) {
-            log({ event: 'mesh', result: 'refused: oversized-frame', bytes: buf.length });
+          let received;
+          try { received = lines.push(chunk); }
+          catch (error) {
+            log({ event: 'mesh', result: 'refused: invalid-frame', reason: error.code });
             conn.destroy();
             return;
           }
-          let idx;
-          while ((idx = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+          for (const line of received) {
             if (!line.trim()) continue;
             handleMeshLine(conn, line).catch((e) => {
               log({ event: 'mesh', result: `error: ${e.message}` });
