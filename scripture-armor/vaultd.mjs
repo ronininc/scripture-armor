@@ -55,7 +55,7 @@ import {
   loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature,
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
-  frameDigestKind, storeIntegrityKey, outboxSummary,
+  frameDigestKind, storeIntegrityKey, outboxSummary, macEqualHex,
   loadRevocations, saveRevocations, signRevocation, revocationFor,
   verifyRevocation, loadEstateState, saveEstateState, appendIssuedLog, loadIssuedLog,
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
@@ -143,7 +143,7 @@ async function clientMain(cmd, flags, pos) {
       if (i > 0 && rec.prev !== prevHash) { console.log(`CHAIN BREAK at line ${i + 1}: prev does not match the previous line's hash`); process.exit(1); }
       const { mac, ...rest } = rec;
       const expect = crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex');
-      if (expect !== mac) { console.log(`CHAIN BREAK at line ${i + 1}: HMAC mismatch — this record was altered after writing`); process.exit(1); }
+      if (!macEqualHex(expect, mac)) { console.log(`CHAIN BREAK at line ${i + 1}: HMAC mismatch — this record was altered after writing`); process.exit(1); }
       prevHash = crypto.createHash('sha256').update(lines[i]).digest('hex');
     }
     const segDir = path.join(dir, 'log-segments');
@@ -508,7 +508,7 @@ function serve(flags) {
     }
     registryWasTagged = true;
     const expect = crypto.createHmac('sha256', registryKey).update(registryCanonical(doc), 'utf8').digest('hex');
-    const integrityOk = expect === doc.integrity;
+    const integrityOk = macEqualHex(expect, doc.integrity);
     const clean = { ...doc };
     delete clean.integrity;
     registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk };
@@ -688,7 +688,7 @@ function serve(flags) {
     // keyed commitment — recomputable only here, where the file key
     // exists; a v1/v2 frame verifies its legacy cleartext hash.
     if (frame.commit != null) {
-      if (commitFor(fileKey, plaintext) !== frame.commit) throw new Error('plaintext-commit-mismatch');
+      if (!macEqualHex(commitFor(fileKey, plaintext), frame.commit)) throw new Error('plaintext-commit-mismatch');
     } else {
       const digest = crypto.createHash('sha256').update(plaintext).digest('hex');
       if (digest !== frame.sha256) throw new Error('plaintext-hash-mismatch');
