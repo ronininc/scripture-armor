@@ -54,6 +54,24 @@ export function dashboardContentSecurityPolicy(html) {
 // email submitted in the request), plus a coarser install+address bucket so
 // rotating emails cannot bypass it. Sliding window; 429 + Retry-After.
 export const AUTH_RATE_LIMIT = Object.freeze({ windowMs: 5 * 60_000, perEmail: 10, perAddress: 30 });
+// General API limiter (pen-test F07: floods of /api/* drew zero 429s). Applies to
+// every /api/* request and every ?launch= redeem attempt before dispatch, keyed by
+// install id + client address + caller class. "anon" = no valid session cookie or
+// header and no native-review header; "session"/"native" = a caller presenting one.
+// The UI polls /api/status every 3 s (20/min), so `authed` leaves wide headroom.
+// This bounds exhaustion only; it does not close the same-uid cookie replay (F02).
+export const API_RATE_LIMIT = Object.freeze({ windowMs: 60_000, anon: 30, authed: 600 });
+function slidingWindowTake(buckets, entries, windowMs, now = Date.now()) {
+  let retryAfterMs = 0;
+  for (const [key, max] of entries) {
+    const hits = (buckets.get(key) || []).filter(t => now - t < windowMs);
+    if (hits.length >= max) retryAfterMs = Math.max(retryAfterMs, windowMs - (now - hits[0]));
+    buckets.set(key, hits);
+  }
+  if (!retryAfterMs) for (const [key] of entries) buckets.get(key).push(now);
+  if (buckets.size > 4096) for (const [k, v] of buckets) if (!v.length || now - v[v.length - 1] >= windowMs) buckets.delete(k);
+  return retryAfterMs ? Math.ceil(retryAfterMs / 1000) : 0;
+}
 export async function analyzeDashboardFile(target, analyze = scanFile) {
   // Ghidra refuses project locations with dot-prefixed path components.
   // Keep transient projects separate from the hidden identity/vault directory.
@@ -114,16 +132,16 @@ function throttle(req, submittedEmail) {
   let bound = null; try { bound = account.state().email || null; } catch {}
   const email = String(bound || submittedEmail || '').trim().toLowerCase();
   const keyOf = (...parts) => crypto.createHash('sha256').update(['scripture-armor.auth-rate/1', ...parts].join('\0')).digest('hex').slice(0, 32);
-  let retryAfterMs = 0;
-  for (const [key, max] of [[keyOf(install, address, email), rateLimit.perEmail], [keyOf(install, address), rateLimit.perAddress]]) {
-    const hits = (rateBuckets.get(key) || []).filter(t => now - t < rateLimit.windowMs);
-    if (hits.length >= max) retryAfterMs = Math.max(retryAfterMs, rateLimit.windowMs - (now - hits[0]));
-    rateBuckets.set(key, hits);
-  }
-  if (retryAfterMs) return Math.ceil(retryAfterMs / 1000);
-  for (const key of [keyOf(install, address, email), keyOf(install, address)]) rateBuckets.get(key).push(now);
-  if (rateBuckets.size > 4096) for (const [k, v] of rateBuckets) if (!v.length || now - v[v.length - 1] >= rateLimit.windowMs) rateBuckets.delete(k);
-  return 0;
+  return slidingWindowTake(rateBuckets, [[keyOf(install, address, email), rateLimit.perEmail], [keyOf(install, address), rateLimit.perAddress]], rateLimit.windowMs, now);
+}
+const apiLimit = { ...API_RATE_LIMIT, ...(options.apiRateLimit || {}) };
+const apiBuckets = new Map();
+function apiThrottle(req) {
+  const address = String(req.socket?.remoteAddress || 'unknown'), install = installationIdOrNull() || 'unbound';
+  const nativeOk = /^[a-f0-9]{64}$/.test(nativeReviewToken || '') && equalSecret(String(req.headers['x-armor-native-review-token'] || ''), nativeReviewToken);
+  const caller = hasDashboardSession(req) ? 'session' : nativeOk ? 'native' : 'anon';
+  const key = crypto.createHash('sha256').update(['scripture-armor.api-rate/1', install, address, caller].join('\0')).digest('hex').slice(0, 32);
+  return slidingWindowTake(apiBuckets, [[key, caller === 'anon' ? apiLimit.anon : apiLimit.authed]], apiLimit.windowMs);
 }
 const feedFile = path.join(identityDir, 'dashboard-feed.jsonl');
 // Little Brother enrichment (INTEGRATION-NOTE-item-09-10.md Part A):
@@ -503,6 +521,10 @@ const server = http.createServer(async (req, res) => {
   try {
     const localOrigin = `http://127.0.0.1:${server.address()?.port}`;
     if (req.headers.host !== new URL(localOrigin).host) return json(res, 403, { ok: false, error: 'invalid local host' });
+    if (url.pathname.startsWith('/api/') || url.searchParams.has('launch')) {
+      const retryAfter = apiThrottle(req);
+      if (retryAfter) return json(res, 429, { ok: false, error: 'Too many requests. Try again later.', retryAfterSeconds: retryAfter }, { 'retry-after': String(retryAfter) });
+    }
     if (req.method === 'POST') {
       if (req.headers.origin !== localOrigin || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return json(res, 403, { ok: false, error: 'local origin required' });
       if (mutationBusy) return json(res, 409, { ok: false, error: 'Wait for the current request to finish.' });
