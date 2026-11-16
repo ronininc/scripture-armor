@@ -83,6 +83,11 @@ export async function analyzeDashboardFile(target, analyze = scanFile) {
     fs.rmSync(work, { recursive: true, force: true });
   }
 }
+/** Pure: why a dashboard launch must be refused (packaged + no valid native proof), or null. */
+export function packagedLaunchRefusal({ bundled, nativeProof }) {
+  if (!bundled) return null;
+  return /^[a-f0-9]{64}$/.test(nativeProof || '') ? null : 'Scripture Armor: the dashboard runs only inside the Scripture Armor app (no native launch proof was supplied). Refusing to start.';
+}
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
@@ -581,6 +586,11 @@ if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLT
       process.stdin.on('data', (d) => { buf += d; const i = buf.indexOf('\n'); if (i >= 0) { process.stdin.pause(); try { resolve(JSON.parse(buf.slice(0, i))); } catch { resolve({}); } } });
       process.stdin.on('end', () => { try { resolve(JSON.parse(buf)); } catch { resolve({}); } }); });
   }
+  // F02 residual: a PACKAGED Armor (BUNDLE.json beside this file) only serves its dashboard to the native app, which
+  // supplies a per-launch proof. Started any other way (a browser, another process) it refuses to run rather than serve
+  // a cookie-only session a same-user process could replay.
+  const refusal = packagedLaunchRefusal({ bundled: fs.existsSync(path.join(HERE,'BUNDLE.json')), nativeProof: secrets.nativeProof });
+  if (refusal) { console.error(refusal); process.exit(78); }
   const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:secrets.nativeReviewToken||process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, nativeProof:secrets.nativeProof||null, sessionStore:createAccountSessionStore(), identityDir: option('--identity-dir', defaultIdentityDir()), migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
   server.listen(port, '127.0.0.1', () => {
     const launch = server.armorLaunchNonce;
