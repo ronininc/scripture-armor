@@ -21,7 +21,7 @@ let browser;
 try{
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1320,height:1000}});
  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
- await page.goto(origin);if(process.env.ARMOR_UI_PROOF_SCREENSHOT)await page.screenshot({path:process.env.ARMOR_UI_PROOF_SCREENSHOT.replace(/\.png$/, '-login.png'),fullPage:true});
+ await page.goto(origin+'/?launch='+server.armorLaunchNonce);if(process.env.ARMOR_UI_PROOF_SCREENSHOT)await page.screenshot({path:process.env.ARMOR_UI_PROOF_SCREENSHOT.replace(/\.png$/, '-login.png'),fullPage:true});
  const modifier=process.platform==='darwin'?'Meta':'Control';const name=page.locator('#accountName');await name.fill('CROSS-PLATFORM-COPY-PASTE');await name.press(`${modifier}+A`);await name.press(`${modifier}+C`);await name.fill('');await name.press(`${modifier}+V`);assert.equal(await name.inputValue(),'CROSS-PLATFORM-COPY-PASTE');await name.fill('');
  await page.locator('#accountEmail').fill(email);await page.locator('#accountPassword').fill('synthetic-only-password');await page.locator('#accountLogin').click();
  await page.locator('#codePanel').waitFor({state:'visible'});assert.equal(await page.locator('#accountPassword').inputValue(),'');assert.equal(await page.locator('#installer').isVisible(),false);

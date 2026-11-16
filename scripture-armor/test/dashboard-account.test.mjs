@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createArmorDashboard } from '../dashboard.mjs';
+import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
 
 const PASSWORD = 'synthetic-password', EMAIL = 'member@example.test', OTP = '12345678', COOKIE = `ronin_armor=${'b'.repeat(64)}`;
 test('loopback HTTP requires origin + process token, completes password/OTP transport, and never accepts body cookie/seat-key bypass', async () => {
@@ -25,11 +26,12 @@ test('loopback HTTP requires origin + process token, completes password/OTP tran
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const html = await (await fetch(base)).text();
-    const token = /const TOKEN=("[^"]+")/.exec(html); assert.ok(token);
-    const headers = { 'content-type': 'application/json', 'x-scripture-armor-token': JSON.parse(token[1]), origin: base };
+    assert.equal(/const TOKEN=/.test(html), false);
+    const cookie = await redeemDashboardSession(server, base);
+    const headers = sessionHeaders(cookie, base);
     const post = (route, body, override = {}) => fetch(base + route, { method: 'POST', headers: { ...headers, ...override }, body: JSON.stringify(body) });
     assert.equal((await post('/api/account/login', { email: EMAIL, password: PASSWORD }, { origin: 'https://attacker.invalid' })).status, 403);
-    assert.equal((await post('/api/account/login', { email: EMAIL, password: PASSWORD }, { 'x-scripture-armor-token': 'wrong' })).status, 403);
+    assert.equal((await fetch(base + '/api/account/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: base, 'x-scripture-armor-token': 'wrong' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) })).status, 403);
     const missingOrigin = { ...headers }; delete missingOrigin.origin;
     assert.equal((await fetch(base + '/api/account/login', { method: 'POST', headers: missingOrigin, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) })).status, 403);
     const malformed = await fetch(base + '/api/account/login', { method: 'POST', headers, body: '{ password: ' + PASSWORD });

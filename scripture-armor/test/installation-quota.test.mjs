@@ -6,6 +6,7 @@ import path from 'node:path';
 import { installationMetadata } from '../installation-metadata.mjs';
 import { createArmorAccountSession } from '../account-session.mjs';
 import { createArmorDashboard } from '../dashboard.mjs';
+import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
 const EMAIL='quota@example.test',COOKIE='ronin_armor='+'d'.repeat(64),NOW=Math.floor(Date.now()/1000),dirs=[];
 const temp=()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'armor-install-quota-'));dirs.push(d);return d;};
 test.after(()=>{for(const d of dirs)fs.rmSync(d,{recursive:true,force:true});});
@@ -50,8 +51,9 @@ test('quota409 stops dashboard activation before identity, terms, migration or p
  const root=temp(),identityDir=path.join(root,'vault'),f=transport(()=>json({error:'limit'},409));
  const server=createArmorDashboard({identityDir,fetchImpl:f.fetch});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  try{
-  const html=await(await fetch(origin)).text(),token=JSON.parse(/const TOKEN=("[^"]+")/.exec(html)[1]);
-  const post=(route,body)=>fetch(origin+route,{method:'POST',headers:{origin,'content-type':'application/json','x-scripture-armor-token':token},body:JSON.stringify(body)});
+  assert.doesNotMatch(await(await fetch(origin)).text(),/const TOKEN=/);
+  const cookie=await redeemDashboardSession(server,origin);
+  const post=(route,body)=>fetch(origin+route,{method:'POST',headers:sessionHeaders(cookie,origin),body:JSON.stringify(body)});
   assert.equal((await post('/api/account/login',{email:EMAIL,password:'synthetic-password'})).status,200);assert.equal((await post('/api/account/verify',{code:'12345678'})).status,200);
   const response=await post('/api/activate',{acceptTerms:true,confirmMigration:true,installationId:'f'.repeat(64),installationEvidenceRef:'not trusted'});assert.equal(response.status,409);assert.equal(fs.existsSync(identityDir),false);
   const reservation=f.seen.find(c=>c.url.endsWith('/reserve'));assert.deepEqual(reservation.body,installationMetadata(identityDir));assert.notEqual(reservation.body.installationId,'f'.repeat(64));
@@ -68,8 +70,9 @@ test('each protected operation rechecks the trusted installation and rejects rev
  };
  const server=createArmorDashboard({identityDir,fetchImpl:transportFetch});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  try{
-  const html=await(await fetch(origin)).text(),token=JSON.parse(/const TOKEN=("[^"]+")/.exec(html)[1]);
-  const post=(route,body)=>fetch(origin+route,{method:'POST',headers:{origin,'content-type':'application/json','x-scripture-armor-token':token},body:JSON.stringify(body)});
+  assert.doesNotMatch(await(await fetch(origin)).text(),/const TOKEN=/);
+  const cookie=await redeemDashboardSession(server,origin);
+  const post=(route,body)=>fetch(origin+route,{method:'POST',headers:sessionHeaders(cookie,origin),body:JSON.stringify(body)});
   for(const route of ['/api/scan','/api/clean']){
    await post('/api/account/login',{email:EMAIL,password:'synthetic-password'});await post('/api/account/verify',{code:'12345678'});
    const result=await post(route,{path:path.join(root,'does-not-exist'),confirm:'QUARANTINE',installationId:'f'.repeat(64),authCookie:'fake'});assert.equal(result.status,401);
