@@ -3332,6 +3332,9 @@ function serve(flags) {
         let req;
         try { req = JSON.parse(line); } catch { send(conn, { ok: false, error: 'bad-json' }); continue; }
         if (req.cmd === 'status') {
+          // Detailed owner telemetry requires the same token as owner acts.
+          // Requester status remains the intentionally limited public view.
+          if (channel === 'owner' && !ownerGate(conn, req, channel)) continue;
           const regEntries = Object.values(loadRegistry().entries);
           if (channel === 'owner') {
             const ob = outboxSummary(dir);
@@ -3392,7 +3395,9 @@ function serve(flags) {
             });
           }
         } else if (req.cmd === 'attempts') {
-          send(conn, attemptsFeed.attemptsFeed(req));
+          // This feed includes canaries, paths and presenter metadata; it is
+          // documented as an owner-channel read, not public liveness.
+          if (ownerGate(conn, req, channel)) send(conn, attemptsFeed.attemptsFeed(req));
         } else if (req.cmd === 'pending') {
           send(conn, {
             ok: true,
