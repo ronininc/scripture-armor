@@ -235,13 +235,17 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     while let newline = pending.firstIndex(of: 10) {
       let line = String(decoding: pending[..<newline], as: UTF8.self)
       pending.removeSubrange(...newline)
-      guard let match = line.range(of: #"http://127\.0\.0\.1:[0-9]+/"#, options: .regularExpression) else { continue }
+      guard let match = line.range(of: #"http://127\.0\.0\.1:[0-9]+/(\?launch=[A-Za-z0-9_-]{16,128})?"#, options: .regularExpression) else { continue }
       let value = String(line[match])
       DispatchQueue.main.async { [weak self] in
-        guard let self, self.dashboardURL == nil, let url = URL(string: value) else { return }
+        guard let self, self.dashboardURL == nil, let full = URLComponents(string: value) else { return }
+        // One-time launch nonce: redeemed once by the server into an HttpOnly cookie.
+        let launch = full.queryItems?.first(where: { $0.name == "launch" })?.value
+        var baseComponents = full; baseComponents.queryItems = nil
+        guard let url = baseComponents.url else { return }
         self.dashboardURL = url
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "native", value: "1")]
+        components.queryItems = [URLQueryItem(name: "native", value: "1")] + (launch.map { [URLQueryItem(name: "launch", value: $0)] } ?? [])
         self.webView.load(URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
       }
     }

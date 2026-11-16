@@ -31,6 +31,29 @@ import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Headers sent on EVERY dashboard response (HTML, JSON, NDJSON, redirect, 404).
+const SECURITY_HEADERS = Object.freeze({
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+});
+const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// Strict page CSP from SHA-256 hashes of the page's own inline <script>/<style>.
+// No 'unsafe-inline', no 'unsafe-eval', and no nonce echoed into the DOM.
+export function dashboardContentSecurityPolicy(html) {
+  const hashes = (tag) => [...String(html).matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))]
+    .map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  const scripts = hashes('script'), styles = hashes('style');
+  return ["default-src 'none'", `script-src ${scripts.join(' ') || "'none'"}`, `style-src ${styles.join(' ') || "'none'"}`,
+    'img-src data:', "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "object-src 'none'", "frame-ancestors 'none'"].join('; ');
+}
+// Account-auth throttle (pen-test defect: no HTTP rate limit). Keyed per
+// install + per client address + the email binding (bound account email, or the
+// email submitted in the request), plus a coarser install+address bucket so
+// rotating emails cannot bypass it. Sliding window; 429 + Retry-After.
+export const AUTH_RATE_LIMIT = Object.freeze({ windowMs: 5 * 60_000, perEmail: 10, perAddress: 30 });
 export async function analyzeDashboardFile(target, analyze = scanFile) {
   // Ghidra refuses project locations with dot-prefixed path components.
   // Keep transient projects separate from the hidden identity/vault directory.
@@ -82,6 +105,25 @@ function equalSecret(a, b) {
 function hasDashboardSession(req) {
   if (equalSecret(String(req.headers['x-scripture-armor-token'] || ''), token)) return true;
   return equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token);
+}
+const rateLimit = { ...AUTH_RATE_LIMIT, ...(options.authRateLimit || {}) };
+const rateBuckets = new Map();
+function installationIdOrNull() { try { return installationMetadata(identityDir).installationId || null; } catch { return null; } }
+function throttle(req, submittedEmail) {
+  const now = Date.now(), address = String(req.socket?.remoteAddress || 'unknown'), install = installationIdOrNull() || 'unbound';
+  let bound = null; try { bound = account.state().email || null; } catch {}
+  const email = String(bound || submittedEmail || '').trim().toLowerCase();
+  const keyOf = (...parts) => crypto.createHash('sha256').update(['scripture-armor.auth-rate/1', ...parts].join('\0')).digest('hex').slice(0, 32);
+  let retryAfterMs = 0;
+  for (const [key, max] of [[keyOf(install, address, email), rateLimit.perEmail], [keyOf(install, address), rateLimit.perAddress]]) {
+    const hits = (rateBuckets.get(key) || []).filter(t => now - t < rateLimit.windowMs);
+    if (hits.length >= max) retryAfterMs = Math.max(retryAfterMs, rateLimit.windowMs - (now - hits[0]));
+    rateBuckets.set(key, hits);
+  }
+  if (retryAfterMs) return Math.ceil(retryAfterMs / 1000);
+  for (const key of [keyOf(install, address, email), keyOf(install, address)]) rateBuckets.get(key).push(now);
+  if (rateBuckets.size > 4096) for (const [k, v] of rateBuckets) if (!v.length || now - v[v.length - 1] >= rateLimit.windowMs) rateBuckets.delete(k);
+  return 0;
 }
 const feedFile = path.join(identityDir, 'dashboard-feed.jsonl');
 // Little Brother enrichment (INTEGRATION-NOTE-item-09-10.md Part A):
@@ -199,9 +241,9 @@ function feed(type, message, extra = {}) {
 
 function readFeed() {return readProtectionFeed(feedFile);}
 
-function json(res, status, body) {
+function json(res, status, body, extra = {}) {
   const data = Buffer.from(JSON.stringify(body));
-  res.writeHead(status, { 'content-type': 'application/json', 'content-length': data.length, 'cache-control': 'no-store' });
+  res.writeHead(status, { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, ...extra, 'content-type': 'application/json; charset=utf-8', 'content-length': data.length, 'cache-control': 'no-store' });
   res.end(data);
 }
 
@@ -266,7 +308,7 @@ async function api(req, res, url) {
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
     const input=await body(req);
     if(url.pathname==='/api/review/native-report'){
-      const file=repositoryReview.report(input.id);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});fs.createReadStream(file).pipe(res);return;
+      const file=repositoryReview.report(input.id);res.writeHead(200,{...SECURITY_HEADERS,'content-security-policy':API_CSP,'content-type':'application/x-ndjson','cache-control':'no-store'});fs.createReadStream(file).pipe(res);return;
     }
     if(url.pathname==='/api/review/native-retain'){
       if(Object.keys(input).length!==1||typeof input.text!=='string'||!input.text.trim()||input.text.length>32768)return json(res,400,{ok:false,error:'Select up to 32 KiB of useful text.'});
@@ -309,9 +351,15 @@ async function api(req, res, url) {
   }
   if (req.method === 'POST' && /^\/api\/account\/(register|login|verify|resend|logout)$/.test(url.pathname)) {
     const action = url.pathname.split('/').pop();
+    let input;
+    try { input = await body(req); } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+    if (action !== 'logout') {
+      const retryAfter = throttle(req, typeof input?.email === 'string' ? input.email : '');
+      if (retryAfter) return json(res, 429, { ok: false, error: 'Too many sign-in attempts. Try again later.', retryAfterSeconds: retryAfter }, { 'retry-after': String(retryAfter) });
+    }
     try {
       if(['register','login','logout'].includes(action))originalEjection.clear();
-      const result=await account[action](await body(req));
+      const result=await account[action](input);
       if(action==='logout'){deviceLeaseUntil=0;wasAuthenticated=false;await device?.stop();}
       else if(result.authenticated){wasAuthenticated=true;await resumeDeviceChecks('login');}
       return json(res,200,{ok:true,...result});
@@ -447,6 +495,7 @@ async function api(req, res, url) {
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
 const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout });
+const pageCsp = dashboardContentSecurityPolicy(html);
 
 let mutationBusy = false;
 const server = http.createServer(async (req, res) => {
@@ -461,7 +510,7 @@ const server = http.createServer(async (req, res) => {
       try { return await api(req, res, url); } finally { mutationBusy = false; }
     }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (req.method !== 'GET' || url.pathname !== '/') { res.writeHead(404); return res.end('not found'); }
+    if (req.method !== 'GET' || url.pathname !== '/') { res.writeHead(404, { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end('not found'); }
     const launch = url.searchParams.get('launch');
     if (launch != null) {
       if (!launchNonce || (Date.now() - launchIssuedAt) > LAUNCH_TTL_MS || !equalSecret(launch, launchNonce)) {
@@ -470,12 +519,14 @@ const server = http.createServer(async (req, res) => {
       launchNonce = null; // single-use on success only
       res.writeHead(302, {
         'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Max-Age=86400`,
-        Location: '/',
+        ...SECURITY_HEADERS,
+        // Keep the native-pane flag across the one-time redeem redirect.
+        Location: url.searchParams.get('native') === '1' ? '/?native=1' : '/',
         'Cache-Control': 'no-store',
       });
       return res.end();
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': pageCsp });
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });

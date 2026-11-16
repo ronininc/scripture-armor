@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createArmorDashboard, dashboardContentSecurityPolicy } from '../dashboard.mjs';
+import { renderArmorDashboard, escapeHtml } from '../dashboard-view.mjs';
+test('escapeHtml neutralizes all HTML-significant characters', () => {
+  assert.equal(escapeHtml(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
+});
+test('render escapes terms, refuses non-https hrefs and non-base64 logo, never takes the token', () => {
+  const html = renderArmorDashboard({ token: 'synthetic-token', logo: '"><script>x()</script>', termsText: '<script>alert(1)</script>"\'', checkout: { download: 'javascript:alert(1)', discordMembership: 'https://www.ronininc.org/armor/checkout?purpose=discord-membership' } });
+  assert.doesNotMatch(html, /synthetic-token|<script>alert|<script>x\(\)|javascript:alert/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;&quot;&#39;/);
+  assert.equal((html.match(/<script>/g) || []).length, 1);
+  assert.doesNotMatch(html, /\sstyle="/, 'inline style attributes would need unsafe-inline');
+  assert.doesNotMatch(html, /\.innerHTML\s*=/, 'feed and all dynamic values must be assigned as text');
+});
+test('page CSP is hash-pinned with no unsafe-inline/eval or nonce, and hashes match the shipped inline blocks', () => {
+  const html = renderArmorDashboard({ logo: '', termsText: 't', checkout: {} });
+  const csp = dashboardContentSecurityPolicy(html);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|nonce-/);
+  assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /default-src 'none'/); assert.match(csp, /object-src 'none'/);
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  assert(csp.includes(`'sha256-${crypto.createHash('sha256').update(script).digest('base64')}'`));
+});
+test('every response carries nosniff, DENY framing and a CSP; launch redeem keeps native flag; cookie HttpOnly and out of the page', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-render-hardening-'));
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'identity') });
+  try {
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
+    const redeem = await fetch(origin + '/?native=1&launch=' + server.armorLaunchNonce, { redirect: 'manual' });
+    assert.equal(redeem.status, 302); assert.equal(redeem.headers.get('location'), '/?native=1'); assert.match(redeem.headers.get('set-cookie'), /HttpOnly; Path=\/; SameSite=Strict/);
+    assert.equal(redeem.headers.get('x-frame-options'), 'DENY');
+    const cookie = redeem.headers.get('set-cookie').split(';')[0];
+    const page = await fetch(origin + '/?native=1', { headers: { cookie } }); const html = await page.text();
+    assert(!html.includes(server.armorApiToken)); assert(!html.includes(cookie.split('=')[1]));
+    for (const r of [page, await fetch(origin + '/api/status'), await fetch(origin + '/missing'), await fetch(origin + '/api/status', { headers: { cookie } })]) {
+      assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.equal(r.headers.get('x-frame-options'), 'DENY');
+      assert.match(r.headers.get('content-security-policy') || '', /frame-ancestors 'none'/); assert(r.headers.get('content-type'));
+    }
+    assert.equal((await fetch(origin + '/api/status', { headers: { cookie } })).status, 200);
+  } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
+test('account auth endpoints are throttled per install + address + email binding, with a coarser per-address bucket', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-rate-limit-'));
+  const fetchImpl = async () => new Response(JSON.stringify({ ok: false, error: 'synthetic: rejected' }), { status: 401, headers: { 'content-type': 'application/json' } });
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'identity'), fetchImpl, authRateLimit: { windowMs: 60_000, perEmail: 3, perAddress: 5 } });
+  try {
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
+    const post = (email) => fetch(origin + '/api/account/login', { method: 'POST', headers: { origin, 'content-type': 'application/json', 'x-scripture-armor-token': server.armorApiToken }, body: JSON.stringify({ email, password: 'synthetic-wrong' }) });
+    const statuses = []; for (let i = 0; i < 4; i++) statuses.push((await post('a@example.test')).status);
+    assert.deepEqual(statuses.slice(0, 3).every(s => s !== 429), true); assert.equal(statuses[3], 429);
+    const r = await post('a@example.test'); assert.equal(r.status, 429); assert(Number(r.headers.get('retry-after')) > 0); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    const other = []; for (let i = 0; i < 3; i++) other.push((await post(`b${i}@example.test`)).status);
+    assert.equal(other[0] !== 429 && other[1] !== 429, true, 'a different email has its own bucket'); assert.equal(other[2], 429, 'rotating emails hits the per-address bucket');
+  } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
