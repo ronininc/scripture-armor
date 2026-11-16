@@ -102,6 +102,31 @@ export function diagnose(signal) {
   }
 }
 
+// This is an embedding trust boundary, not a user-controlled request field.
+// The host must authenticate the human approval before resolving this callback.
+// A machine regression gate is never permission to apply or widen scan scope.
+export function applicationDigest(candidate, activeGen) {
+  return crypto.createHash('sha256').update(JSON.stringify({candidate, activeGen})).digest('hex');
+}
+export async function authorizeApplication(ctx, candidate, activeGen) {
+  const digest = applicationDigest(candidate, activeGen);
+  const roots = candidate.layers.filter(l => l.shape === 'scan-root').map(l => l.root);
+  if (roots.some(r => typeof r !== 'string' || !path.isAbsolute(r) || path.normalize(r) !== r || r === '/'))
+    return {approved:false, digest, reason:'invalid-scope'};
+  if (typeof ctx.authorizeApplication !== 'function')
+    return {approved:false, digest, reason:'human-approval-required'};
+  // Copy prevents an approval adapter from mutating the candidate it authorizes.
+  const approval = await ctx.authorizeApplication(Object.freeze({digest,
+    candidate:structuredClone(candidate), scanRoots:[...roots]}));
+  if (approval?.approved !== true || approval.digest !== digest ||
+      !Array.isArray(approval.scanRoots) || roots.some(r => !approval.scanRoots.includes(r)))
+    return {approved:false, digest, reason:'human-approval-required'};
+  // Recheck the active snapshot: an approval for old state is not permission for new state.
+  if (applicationDigest(candidate, loadGenerated(ctx.stateDir)) !== digest)
+    return {approved:false, digest, reason:'stale-approval'};
+  return {approved:true, digest};
+}
+
 // --- Steps 3–7 — one full cycle ------------------------------------------
 // ctx: { identityDir, stateDir, index, attempts, cache, pack,
 //        benignExcerptsFor(rule) -> [] , policy }
@@ -153,6 +178,14 @@ export async function runCycle(ctx, signal) {
 
   if (receipt.verdict !== 'pass') {
     cycle.outcome = 'gate-failed-discarded';
+    emitCycle(ctx.identityDir, cycle);
+    return cycle;
+  }
+
+  const authorization = await authorizeApplication(ctx, candidate, gen);
+  cycle.application = authorization;
+  if (!authorization.approved) {
+    cycle.outcome = 'awaiting-human-approval';
     emitCycle(ctx.identityDir, cycle);
     return cycle;
   }
