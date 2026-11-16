@@ -24,3 +24,5 @@ Safe claim: “In isolated tests against this candidate, unauthorized key access
 Unsafe claim: “Artex cannot hack Armor,” “unbreachable,” or “prevents every attacker technique.”
 
 No third-party tools acquired, installed or incorporated. Future comparison must pin official source/version/license, isolate owned targets, preserve equivalent control conditions, record attempted actions and outcomes, and distinguish scanner detection from exploitation and cryptographic confidentiality.
+
+Follow-up: repeated all 18 targeted tests against exact review candidate armor-review-123 eca2f1909f512bcfeb80ec722ea58c7557ab5196 with actual current Kingmaker consumer: 18 pass, zero skips, exit0. This verifies candidate source, not installed packaged executable behavior.
