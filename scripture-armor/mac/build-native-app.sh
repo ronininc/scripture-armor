@@ -41,6 +41,9 @@ chmod 755 "$MACOS/Scripture Armor"
 # Clone mode is opt-in and fails closed if the filesystem cannot clone.
 set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
+if [ -n "${SCRIPTURE_VERIFIED_RUNTIME_MANIFEST:-}" ]; then
+  set -- "$@" --verified-runtime-manifest "$SCRIPTURE_VERIFIED_RUNTIME_MANIFEST" --verified-runtime-sha256 "${SCRIPTURE_VERIFIED_RUNTIME_SHA256:?runtime inventory pin required}"
+fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 
 cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
