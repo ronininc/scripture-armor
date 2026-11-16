@@ -105,3 +105,10 @@ test('without a native proof (browser/dev mode) behavior is unchanged', async ()
     assert.equal((await fetch(origin + '/api/status', { headers: { cookie } })).status, 200);
   } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
 });
+test('F02 residual: a packaged dashboard refuses to start without the native proof; source/dev launches are unaffected', async () => {
+  const { packagedLaunchRefusal } = await import('../dashboard.mjs');
+  assert.match(packagedLaunchRefusal({ bundled: true, nativeProof: null }), /Refusing to start/);
+  assert.match(packagedLaunchRefusal({ bundled: true, nativeProof: 'abc' }), /Refusing to start/);
+  assert.equal(packagedLaunchRefusal({ bundled: true, nativeProof: 'a'.repeat(64) }), null);
+  assert.equal(packagedLaunchRefusal({ bundled: false, nativeProof: null }), null);
+});
