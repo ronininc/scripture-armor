@@ -11,6 +11,7 @@
     "armor.mjs",
     "vaultd.mjs",
     "dock-proof.mjs",
+    "output-seal.mjs",
     "bounded-lines.mjs",
     "cell.mjs",
     "airlock.mjs",

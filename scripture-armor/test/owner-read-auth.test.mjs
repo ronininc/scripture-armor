@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createIdentity} from '../armor.mjs';
+import {createIdentity,parseScriptureFile,unsealFileKey,openSealedFile,armorDecode} from '../armor.mjs';
 import {transportFor} from '../daemon-transport.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function rpc(socket, request) {
@@ -57,6 +57,15 @@ test('real synthetic daemon enforces owner read token and preserves limited publ
     const key=Buffer.from(crypto.hkdfSync('sha256',Buffer.concat([x,kem.sharedKey]),challengeHash,Buffer.from('scripture-armor.dock-possession/1'),32));
     assert.equal(proof.doc.possessionCommitment,crypto.createHmac('sha256',key).update(transcript).digest('hex'));
     assert.equal((await rpc(t.ownerSocket,{...request,owner_token:token,audience:'other'})).ok,false);
+    const plain=Buffer.from('socket generated output\nline two');
+    const recipient=Object.fromEntries(Object.entries({x25519:fixtureIdentity.sealPriv,ed25519:fixtureIdentity.signPriv,mlkem768:fixtureIdentity.kemPriv,mldsa65:fixtureIdentity.mldsaPriv}).map(([n,k])=>[n,crypto.createPublicKey(k).export({format:'der',type:'spki'}).toString('base64')]));
+    const sealReq={cmd:'seal-output',audience:'kingmaker.output/1',challenge:crypto.randomBytes(32).toString('hex'),language:'text',plaintext:plain.toString('base64'),recipient};
+    assert.equal((await rpc(t.ownerSocket,sealReq)).ok,false);
+    assert.equal((await rpc(t.socket,{...sealReq,owner_token:token})).ok,false);
+    const sealed=await rpc(t.ownerSocket,{...sealReq,owner_token:token});assert.equal(sealed.ok,true);
+    const parsed=parseScriptureFile(sealed.package),fk=unsealFileKey(fixtureIdentity,parsed.frame);
+    assert.deepEqual(openSealedFile(fk,parsed.frame,armorDecode(parsed.body,Buffer.from(parsed.frame.armor_seed,'base64'))),plain);fk.fill(0);
+    assert.equal(sealed.receipt.inputHash,crypto.createHash('sha256').update(plain).digest('hex'));
     const pub = await rpc(t.socket,{cmd:'status'}); assert.equal(pub.ok,true);
     for(const field of ['seal_fp','sign_fp','estate','reseal_overdue']) assert.equal(pub[field],undefined);
     const publicFeed = await rpc(t.socket,{cmd:'attempts',owner_token:token});
