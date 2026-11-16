@@ -90,6 +90,6 @@
     "test:runtime": "node --test test/ghidra-symbol-normalization.test.mjs test/standalone-package.test.mjs"
   },
   "type": "module",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "license": "UNLICENSED"
 }
