@@ -89,6 +89,11 @@ export function createArmorDashboard(options = {}) {
 const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir) });
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
 const nativeReviewToken=options.nativeReviewToken||null;
+// Pen-test F02 (same-user cookie replay): the native app hands the dashboard a per-launch proof over its stdin pipe and
+// gives the same proof to its own WKWebView as a document-start user script. When set, every API call must carry it
+// (x-armor-native-proof) IN ADDITION to the session cookie/token, so a cookie harvested or replayed by another same-user
+// process is refused. The proof is never in the HTML, a cookie, an env var, a log or on disk.
+const nativeProof=/^[a-f0-9]{64}$/.test(options.nativeProof||'')?options.nativeProof:null;
 const originalEjection=createOriginalEjection({identityDir});
 let protection = { connected: false, state: 'checking', activeAirlocks: 0, runningActivations: 0, wholeDeviceCoverageVerified: false };
 let protectionCheckedAt = 0;
@@ -122,7 +127,8 @@ function equalSecret(a, b) {
 }
 function hasDashboardSession(req) {
   if (equalSecret(String(req.headers['x-scripture-armor-token'] || ''), token)) return true;
-  return equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token);
+  if (!equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token)) return false;
+  return !nativeProof || equalSecret(String(req.headers['x-armor-native-proof'] || ''), nativeProof);
 }
 const rateLimit = { ...AUTH_RATE_LIMIT, ...(options.authRateLimit || {}) };
 const rateBuckets = new Map();
@@ -566,7 +572,16 @@ if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLT
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
   const port = Number(option('--port', process.env.SCRIPTURE_ARMOR_UI_PORT || 8788));
-  const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, sessionStore:createAccountSessionStore(), identityDir: option('--identity-dir', defaultIdentityDir()), migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
+  // Launch secrets: over the stdin pipe from the native app (SCRIPTURE_ARMOR_SECRETS_STDIN=1) — another same-user process
+  // cannot read a pipe, while environment variables are readable via the process table. The env var stays only as the
+  // development fallback for the review token when no native app is present.
+  let secrets = {};
+  if (process.env.SCRIPTURE_ARMOR_SECRETS_STDIN === '1') {
+    secrets = await new Promise((resolve) => { let buf = ''; process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (d) => { buf += d; const i = buf.indexOf('\n'); if (i >= 0) { process.stdin.pause(); try { resolve(JSON.parse(buf.slice(0, i))); } catch { resolve({}); } } });
+      process.stdin.on('end', () => { try { resolve(JSON.parse(buf)); } catch { resolve({}); } }); });
+  }
+  const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:secrets.nativeReviewToken||process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, nativeProof:secrets.nativeProof||null, sessionStore:createAccountSessionStore(), identityDir: option('--identity-dir', defaultIdentityDir()), migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
   server.listen(port, '127.0.0.1', () => {
     const launch = server.armorLaunchNonce;
     console.log(`Scripture Armor UI: http://127.0.0.1:${server.address().port}/?launch=${launch}`);

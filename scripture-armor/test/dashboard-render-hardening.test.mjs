@@ -80,3 +80,28 @@ test('default API limit leaves headroom for the 3 s status poll', async () => {
   const { API_RATE_LIMIT } = await import('../dashboard.mjs');
   assert(API_RATE_LIMIT.authed >= 10 * (API_RATE_LIMIT.windowMs / 3000));
 });
+test('F02: with a native proof set, a replayed session cookie alone is refused; cookie + proof is accepted; the proof is never in the page', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-native-proof-'));
+  const proof = crypto.randomBytes(32).toString('hex');
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'identity'), nativeProof: proof });
+  try {
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
+    const redeem = await fetch(origin + '/?native=1&launch=' + server.armorLaunchNonce, { redirect: 'manual' });
+    const cookie = redeem.headers.get('set-cookie').split(';')[0];
+    const html = await (await fetch(origin + '/?native=1', { headers: { cookie } })).text();
+    assert(!html.includes(proof), 'proof not in HTML'); assert.match(html, /x-armor-native-proof/);
+    assert.equal((await fetch(origin + '/api/status', { headers: { cookie } })).status, 403, 'replayed cookie alone');
+    assert.equal((await fetch(origin + '/api/status', { headers: { cookie, 'x-armor-native-proof': 'f'.repeat(64) } })).status, 403, 'wrong proof');
+    assert.equal((await fetch(origin + '/api/status', { headers: { cookie, 'x-armor-native-proof': proof } })).status, 200, 'cookie + proof');
+    assert.equal((await fetch(origin + '/api/status', { headers: { 'x-armor-native-proof': proof } })).status, 403, 'proof alone');
+  } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
+test('without a native proof (browser/dev mode) behavior is unchanged', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-no-proof-'));
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'identity'), nativeProof: 'not-hex' });
+  try {
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
+    const cookie = (await fetch(origin + '/?launch=' + server.armorLaunchNonce, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(origin + '/api/status', { headers: { cookie } })).status, 200);
+  } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
