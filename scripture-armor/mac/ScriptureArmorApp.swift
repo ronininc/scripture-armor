@@ -72,6 +72,13 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var pending = Data()
   private var dashboardURL: URL?
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+  // Pen-test F02: a per-launch proof the dashboard requires on every API call. It reaches the dashboard only over the
+  // child's stdin pipe and this app's own WKWebView only as a document-start user script — never HTML, cookie, env or disk.
+  private let nativeProof: String = {
+    var bytes = [UInt8](repeating: 0, count: 32)
+    guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { fatalError("no secure random") }
+    return bytes.map { String(format: "%02x", $0) }.joined()
+  }()
   private var nativeReviewBusy = false
   private var originalReviewReceipts: [String:String] = [:]
   #if ARMOR_REVIEW_UI_TESTS
@@ -87,6 +94,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.preferences.setValue(false, forKey: "developerExtrasEnabled")
+    configuration.userContentController.addUserScript(WKUserScript(
+      source: "Object.defineProperty(window,'__armorNativeProof',{value:'\(nativeProof)',writable:false,configurable:false});",
+      injectionTime: .atDocumentStart, forMainFrameOnly: true))
     configuration.userContentController.add(self, name: "armorFileEjection")
     configuration.userContentController.add(self, name: "armorDeviceReview")
     configuration.userContentController.add(self, name: "armorRetainText")
@@ -210,7 +220,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     process.standardOutput = pipe
     process.standardError = pipe
     process.environment = ProcessInfo.processInfo.environment.merging([
-      "SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN": nativeReviewToken,
+      "SCRIPTURE_ARMOR_SECRETS_STDIN": "1",
       "SCRIPTURE_GHIDRA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/ghidra").path,
       "GHIDRA_HEADLESS_MAXMEM": "512M",
       "_JAVA_OPTIONS": "-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1",
@@ -225,7 +235,13 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
     stdoutHandle = pipe.fileHandleForReading
     stdoutHandle?.readabilityHandler = { [weak self] handle in self?.consume(handle.availableData) }
+    let secretsIn = Pipe()
+    process.standardInput = secretsIn
     try process.run()
+    // Secrets over the pipe (not the environment, which same-user processes can read), then close it.
+    let secrets = try JSONSerialization.data(withJSONObject: ["nativeReviewToken": nativeReviewToken, "nativeProof": nativeProof])
+    secretsIn.fileHandleForWriting.write(secrets + Data("\n".utf8))
+    try? secretsIn.fileHandleForWriting.close()
     dashboard = process
   }
 

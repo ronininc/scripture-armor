@@ -93,9 +93,13 @@ function encryptDirToFile(srcDir, outFile, ownerPublicKeyPem) {
 
 export async function relocateAndWipe({
   sensitiveDir, gitTarget, ownerPublicKeyPem, backupDir,
-  enabled = BREACH_AUTODELETE_ENABLED, requirePrivateRepoConfirmed = false, reason = 'breach',
+  requirePrivateRepoConfirmed = false, reason = 'breach', ...rest
 }) {
-  if (!enabled) return { skipped: true, why: 'BREACH_AUTODELETE_ENABLED is false (live behavior off by default)' };
+  // The master switch is the module constant ONLY (pen-test F10, 2026-11-16): a caller-supplied `enabled` (or any other
+  // extra option) is refused outright, so no caller — including onUnregisteredDeviceDock's spread of `relocate` — can
+  // turn the destructive path on while BREACH_AUTODELETE_ENABLED is false.
+  if ('enabled' in rest) throw new Error('relocate: `enabled` is not an option — the master switch is BREACH_AUTODELETE_ENABLED only');
+  if (!BREACH_AUTODELETE_ENABLED) return { skipped: true, why: 'BREACH_AUTODELETE_ENABLED is false (live behavior off by default)' };
   if (!sensitiveDir || !fs.existsSync(sensitiveDir)) throw new Error('relocate: sensitiveDir missing');
   if (!gitTarget) throw new Error('relocate: no git target injected (owner-GitHub config is TBD; refusing to invent one)');
   if (BREACH_RELOCATION_REQUIRE_ENCRYPTION && !ownerPublicKeyPem) throw new Error('relocate: encryption required but no owner public key provided');
