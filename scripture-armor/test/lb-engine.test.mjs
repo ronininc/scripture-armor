@@ -10,13 +10,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkScope, createLbEngine } from '../lb-engine.mjs';
+import { devToolkit } from '../lb-toolkit.mjs';
 
 const NUCLEI = '/opt/homebrew/bin/nuclei';
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-const toolkit = { tools: {
-  curl: { path: '/usr/bin/curl', sha256: sha('/usr/bin/curl'), version: execFileSync('/usr/bin/curl', ['--version'], { encoding: 'utf8' }).split('\n')[0], licence: 'curl (MIT-style)', source: 'macOS system (/usr/bin) — NOT packaged' },
-  ...(existsSync(NUCLEI) ? { nuclei: { path: NUCLEI, sha256: sha(NUCLEI), version: 'nuclei 3.11.1', licence: 'MIT', source: 'Homebrew on the developer Mac — NOT packaged' } } : {}),
-} };
+const toolkit = devToolkit({
+  curl: { path: '/usr/bin/curl', sha256: sha('/usr/bin/curl'), version: execFileSync('/usr/bin/curl', ['--version'], { encoding: 'utf8' }).split('\n')[0], licence: 'curl' },
+  ...(existsSync(NUCLEI) ? { nuclei: { path: NUCLEI, version: 'nuclei 3.11.1', licence: 'MIT' } } : {}),
+});
+const withTools = (tools) => ({ ...toolkit, tools });
 
 async function fixture({ slow = false } = {}) {
   const server = http.createServer((req, res) => {
@@ -55,7 +57,8 @@ test('coordinated native run (curl + nuclei) against the authorized fixture: com
     assert(report.findings.some((f) => f.tool === 'nuclei' && f.severity === 'high' && /Exposed \.env/.test(f.title)), JSON.stringify(report.findings));
     assert.equal(report.steps[2].status, 'refused'); assert.match(report.steps[2].reason, /outside the authorized scope/);
     assert.equal(report.status, 'incomplete', 'a refused step keeps the run from claiming completion');
-    for (const s of report.steps.slice(0, 2)) { assert.match(s.evidence.sha256, /^[a-f0-9]{64}$/); assert.match(s.evidence.source, /NOT packaged/); }
+    for (const s of report.steps.slice(0, 2)) { assert.match(s.evidence.sha256, /^[a-f0-9]{64}$/); assert.match(s.evidence.source, /NOT packaged/); assert.equal(s.evidence.mode, 'dev'); }
+    assert.equal(report.toolkit.packaged, false); assert.match(report.toolkit.label, /DEV MODE — NOT packaged/);
     process.stdout.write(`# evidence: ${JSON.stringify(report.steps.slice(0, 2).map((s) => ({ binary: s.evidence.binary, sha256: s.evidence.sha256.slice(0, 16), argv: s.evidence.argv, exit: s.evidence.exitCode, ms: s.evidence.ms })))}\n`);
   } finally { await fx.close(); rmSync(dir, { recursive: true, force: true }); }
 });
@@ -63,9 +66,9 @@ test('coordinated native run (curl + nuclei) against the authorized fixture: com
 test('a pin mismatch refuses the tool; cancellation mid-step kills it and marks the run cancelled', async () => {
   const fx = await fixture({ slow: true });
   try {
-    const bad = createLbEngine({ toolkit: { tools: { curl: { ...toolkit.tools.curl, sha256: 'f'.repeat(64) } } }, authorization: auth(fx.origin) });
+    const bad = createLbEngine({ toolkit: withTools({ curl: { ...toolkit.tools.curl, sha256: 'f'.repeat(64) } }), authorization: auth(fx.origin) });
     assert.match((await bad.run([{ adapter: 'http-probe', target: fx.origin }])).steps[0].reason, /does not match its pin/);
-    const engine = createLbEngine({ toolkit: { tools: { curl: { ...toolkit.tools.curl } } }, authorization: auth(fx.origin) });
+    const engine = createLbEngine({ toolkit: withTools({ curl: { ...toolkit.tools.curl } }), authorization: auth(fx.origin) });
     const p = engine.run([{ adapter: 'http-probe', target: fx.origin }, { adapter: 'http-probe', target: fx.origin }]);
     setTimeout(() => engine.cancel(), 500);
     const r = await p;

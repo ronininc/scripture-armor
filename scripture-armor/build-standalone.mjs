@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
+import { stageLbToolkit, LB_TOOLKIT_MANIFEST } from './lb-toolkit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_COMPONENTS = [
@@ -27,6 +28,9 @@ const SOURCE_COMPONENTS = [
   // lb-host.mjs, which imports littlebrother-integration.mjs — the
   // bundle is incomplete (dashboard would fail to load) without both.
   'littlebrother-integration.mjs', 'lb-host.mjs',
+  // Little Brother native toolkit: the engine + the manifest verifier. The
+  // binaries themselves are staged only with --lb-toolkit <dir> (below).
+  'lb-engine.mjs', 'lb-toolkit.mjs',
 ];
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
@@ -98,6 +102,13 @@ export function buildStandalone(args = process.argv.slice(2)) {
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
   }
 
+  // Little Brother native toolkit (optional until the owner/legal licence
+  // decisions land): a prepared, already-vetted directory — never a download.
+  // Staging refuses any binary whose bytes differ from toolkit.json; the
+  // records pass below then pins every staged file in BUNDLE.json.
+  const lbToolkitDir = opt('--lb-toolkit');
+  const lbStaged = lbToolkitDir ? stageLbToolkit(path.resolve(lbToolkitDir), out) : null;
+
   const records = collectBundleRecords(out);
   const required = [
     'armor.mjs', 'vaultd.mjs', 'bounded-lines.mjs', 'dock-proof.mjs', 'output-seal.mjs', 'dashboard.mjs', 'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
@@ -110,7 +121,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.2.3', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.2.3', product: 'standalone', ...(lbStaged ? { littleBrother: { schema: 'scripture-armor.lb-toolkit/1', manifest: LB_TOOLKIT_MANIFEST, platform: lbStaged.platform, tools: lbStaged.tools } } : {}), ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`built ${out}: ${records.length} verified files`);
 
