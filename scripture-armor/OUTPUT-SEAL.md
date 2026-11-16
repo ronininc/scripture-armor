@@ -12,3 +12,6 @@ Dual signatures cover UTF8(`scripture-armor.output-receipt/1\n`+JSON.stringify(r
 Receipt is local evidence, NOT an entitlement, provenance registration or permission to decrypt. Existing daemon issuance/return-match registration and owner-approved release are separate. Raw inputHash can permit guessing low-entropy plaintext; do not publish receipt with ciphertext by default. v4 package keeps its existing keyed commitment, not this raw hash.
 
 No deployed migration, production grant verification, hardware custody or formal protocol proof is implied. Synthetic tests verify actual hybrid encryption, dual signatures, authenticated socket access and byte-exact decrypt.
+
+## Synthetic validation
+13 targeted provider/socket/dock/package tests pass. Independent actual-socket test passes using consumer `requestStandaloneArmorSeal`: encrypt via daemon, verify receipt independently, decrypt with separate synthetic recipient, byte equality; replay/tamper refused. Run with explicit `ARMOR_OUTPUT_CONSUMER=/absolute/path/to/kingmaker/lib/armor-output-provider.mjs node --test scripture-armor/test/output-seal-interop.test.mjs`; omitted consumer path skips interoperability, not a pass. This raw transport test does not establish production paid/fleet authorization.
