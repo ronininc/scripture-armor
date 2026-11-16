@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createArmorDashboard } from '../dashboard.mjs';
+import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
 
 const PASSWORD = 'REMOVED', EMAIL = 'member@example.test', OTP = '12345678', COOKIE = `ronin_armor=${'c'.repeat(64)}`;
 
@@ -37,8 +38,9 @@ test('the account surface files a request under the signed-in member — and onl
     assert.match(html, /id="requestPanel"/);
     assert.match(html, /SUBMIT A REQUEST TO RONIN INC/);
     assert.match(html, /\/api\/request\/submit/);
-    const token = /const TOKEN=("[^"]+")/.exec(html); assert.ok(token);
-    const headers = { 'content-type': 'application/json', 'x-scripture-armor-token': JSON.parse(token[1]), origin: base };
+    assert.equal(/const TOKEN=/.test(html), false);
+    const cookie = await redeemDashboardSession(server, base);
+    const headers = sessionHeaders(cookie, base);
     const post = (route, body) => fetch(base + route, { method: 'POST', headers, body: JSON.stringify(body) });
     const form = { type: 'brain', name: 'Fixture Brain', source: 'https://example.invalid/b', description: 'A fixture brain.' };
     // Signed out: the surface refuses — a request is filed under a member or not at all.

@@ -60,6 +60,29 @@ async function refreshProtection() {
 const migrationManifest = options.migrationManifest || null;
 
 const token = crypto.randomBytes(24).toString('base64url');
+let launchNonce = crypto.randomBytes(24).toString('base64url');
+const launchIssuedAt = Date.now();
+const LAUNCH_TTL_MS = 300_000;
+const SESSION_COOKIE = 'armor_ui_session';
+function parseCookies(header) {
+  const out = Object.create(null);
+  for (const part of String(header || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+function equalSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const ab = Buffer.from(a), bb = Buffer.from(b);
+  if (ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+function hasDashboardSession(req) {
+  if (equalSecret(String(req.headers['x-scripture-armor-token'] || ''), token)) return true;
+  return equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token);
+}
 const feedFile = path.join(identityDir, 'dashboard-feed.jsonl');
 // Little Brother enrichment (INTEGRATION-NOTE-item-09-10.md Part A):
 // the bridge is built once per dashboard through the host wiring in
@@ -279,7 +302,7 @@ async function api(req, res, url) {
       return json(res,200,{ok:true,review,sourceEjectionId,nativeSourcePath:source.target.path});
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
-  if (req.headers['x-scripture-armor-token'] !== token) return json(res, 403, { ok: false, error: 'forbidden' });
+  if (!hasDashboardSession(req)) return json(res, 403, { ok: false, error: 'forbidden' });
   if (req.method === 'GET' && url.pathname === '/api/account/me') {
     try { await account.ensureAuthenticated(); return json(res, 200, { ok: true, ...account.state() }); }
     catch { return json(res, 401, { ok: false, ...account.state(), error: 'Sign in and verify your email code.' }); }
@@ -423,7 +446,7 @@ async function api(req, res, url) {
 }
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
-const html = renderArmorDashboard({ token, logo, termsText: TERMS_TEXT, checkout: armorCheckout });
+const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout });
 
 let mutationBusy = false;
 const server = http.createServer(async (req, res) => {
@@ -439,12 +462,28 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' || url.pathname !== '/') { res.writeHead(404); return res.end('not found'); }
+    const launch = url.searchParams.get('launch');
+    if (launch != null) {
+      if (!launchNonce || (Date.now() - launchIssuedAt) > LAUNCH_TTL_MS || !equalSecret(launch, launchNonce)) {
+        return json(res, 403, { ok: false, error: 'launch redeem required' });
+      }
+      launchNonce = null; // single-use on success only
+      res.writeHead(302, {
+        'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Strict; Max-Age=86400`,
+        Location: '/',
+        'Cache-Control': 'no-store',
+      });
+      return res.end();
+    }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
 server.on('listening',()=>device?.start('installation'));
 server.on('close',()=>{repositoryReview.close();void device?.stop();});
+// In-process only (tests / parent). Never written into HTML or HTTP bodies.
+server.armorApiToken = token;
+Object.defineProperty(server, 'armorLaunchNonce', { get: () => launchNonce, enumerable: true });
 return server;
 }
 
@@ -456,7 +495,8 @@ if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLT
   const port = Number(option('--port', process.env.SCRIPTURE_ARMOR_UI_PORT || 8788));
   const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, sessionStore:createAccountSessionStore(), identityDir: option('--identity-dir', defaultIdentityDir()), migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`Scripture Armor UI: http://127.0.0.1:${server.address().port}/`);
-    console.log('Loopback only. The API requires this process\'s one-time token.');
+    const launch = server.armorLaunchNonce;
+    console.log(`Scripture Armor UI: http://127.0.0.1:${server.address().port}/?launch=${launch}`);
+    console.log('Loopback only. Open the printed launch URL once; the API session is an HttpOnly cookie (not embedded in HTML).');
   });
 }

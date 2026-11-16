@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {createArmorDashboard} from '../dashboard.mjs';
 import {createLoopbackClient} from './loopback-http.mjs';
+import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
 
 test('real local account activation starts scanning automatically and Scan device accepts no path', {timeout:15000},async()=>{
   const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-device-lifecycle-'))),scope=path.join(temp,'scope'),identityDir=path.join(temp,'identity');
@@ -29,9 +30,11 @@ test('real local account activation starts scanning automatically and Scan devic
     }});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port,local=createLoopbackClient(origin);
   try{
-    const html=await(await local('/')).text(),token=JSON.parse(/const TOKEN=("[^"]+")/.exec(html)[1]);
+    const html=await(await local('/')).text();
+    assert.doesNotMatch(html,/const TOKEN=/);
     assert.match(html,/SCAN DEVICE/);assert.match(html,/Advanced: manual file analysis/);
-    const headers={origin,'content-type':'application/json','x-scripture-armor-token':token};
+    const cookie=await redeemDashboardSession(server,origin);
+    const headers=sessionHeaders(cookie,origin);
     const post=(route,body={})=>local(route,{method:'POST',headers,body:JSON.stringify(body)});
     const status=async()=>await(await local('/api/status',{headers})).json();
     assert.equal((await status()).deviceScan.state,'waiting_for_login');
