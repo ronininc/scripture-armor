@@ -8,7 +8,7 @@ import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'bounded-lines.mjs', 'dock-proof.mjs', 'output-seal.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
-  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'credential-vault.mjs',
+  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'breach-response.mjs', 'credential-vault.mjs',
   'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',

@@ -3,7 +3,7 @@
     "scripture-armor": "./armor.mjs",
     "scripture-vaultd": "./vaultd.mjs"
   },
-  "description": "Seal any file \u2014 or an entire repository \u2014 so only its matching copy can open it. Symmetric AEAD underneath, a Rosetta-keyed ancient-script skin over it, a signed frame around it, and a vault daemon that answers only to its owner.",
+  "description": "Seal any file — or an entire repository — so only its matching copy can open it. Symmetric AEAD underneath, a Rosetta-keyed ancient-script skin over it, a signed frame around it, and a vault daemon that answers only to its owner.",
   "engines": {
     "node": ">=24"
   },
@@ -82,7 +82,8 @@
     "shield-loop.mjs",
     "shield-review-harness.mjs",
     "shield-extract-pack.mjs",
-    "shield-packs"
+    "shield-packs",
+    "breach-response.mjs"
   ],
   "name": "scripture-armor",
   "scripts": {
