@@ -57,3 +57,26 @@ test('account auth endpoints are throttled per install + address + email binding
     assert.equal(other[0] !== 429 && other[1] !== 429, true, 'a different email has its own bucket'); assert.equal(other[2], 429, 'rotating emails hits the per-address bucket');
   } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
 });
+test('every /api/* request and launch redeem is rate limited by caller class (anon vs session), 429 + Retry-After', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-api-rate-'));
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'identity'), apiRateLimit: { windowMs: 60_000, anon: 4, authed: 8 } });
+  try {
+    await new Promise(r => server.listen(0, '127.0.0.1', r)); const origin = 'http://127.0.0.1:' + server.address().port;
+    const anon = []; for (let i = 0; i < 5; i++) anon.push((await fetch(origin + '/api/status')).status);
+    assert.deepEqual(anon, [403, 403, 403, 403, 429], 'unauthenticated floods hit 429');
+    const forged = await fetch(origin + '/api/status', { headers: { 'x-armor-native-review-token': 'a'.repeat(64) } });
+    assert.equal(forged.status, 429, 'a forged native header stays in the anon bucket');
+    const launch = await fetch(origin + '/?launch=guess', { redirect: 'manual' });
+    assert.equal(launch.status, 429, 'launch-nonce guessing shares the anon bucket');
+    const headers = { 'x-scripture-armor-token': server.armorApiToken };
+    const authed = []; for (let i = 0; i < 9; i++) authed.push((await fetch(origin + '/api/status', { headers })).status);
+    assert(authed.slice(0, 8).every(s => s === 200), 'a valid session has its own, larger bucket: ' + authed);
+    const r = await fetch(origin + '/api/status', { headers });
+    assert.equal(r.status, 429); assert(Number(r.headers.get('retry-after')) > 0); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await fetch(origin + '/missing')).status, 404, 'non-API paths are not throttled');
+  } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
+test('default API limit leaves headroom for the 3 s status poll', async () => {
+  const { API_RATE_LIMIT } = await import('../dashboard.mjs');
+  assert(API_RATE_LIMIT.authed >= 10 * (API_RATE_LIMIT.windowMs / 3000));
+});

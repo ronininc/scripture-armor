@@ -458,10 +458,13 @@ const INPUT_FNS = new Set(RULE_PACK.binary.input_fns);
 const HEADLESS_NAME = process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless';
 const JAVA_BIN = process.platform === 'win32' ? 'java.exe' : 'java';
 
-function ghidraHomesIn(dir, acc) {
+// Accepts versioned homes (ghidra_12.2_PUBLIC) and the bare `ghidra` dir that
+// build-standalone.mjs ships at <app>/tools/ghidra. Versioned names sort after
+// the bare one, so .reverse() still prefers a pinned version when both exist.
+export function ghidraHomesIn(dir, acc = []) {
   try {
     for (const ent of fs.readdirSync(dir).sort().reverse()) {
-      if (/^ghidra_/i.test(ent)) acc.push(path.join(dir, ent));
+      if (/^ghidra(?:_|$)/i.test(ent)) acc.push(path.join(dir, ent));
     }
   } catch {}
   return acc;
