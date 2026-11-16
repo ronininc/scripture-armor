@@ -107,14 +107,15 @@ test('(a) canonical record carries shortfalls only when non-empty (complete scan
 
 // ---------------------------------------------------------------- (b) --
 test('(b) findUpx honors policy pin, then env, then PATH; absence is a null, not a throw', () => {
-  const saved = process.env.SCRIPTURE_UPX_PATH;
+  const saved = process.env.SCRIPTURE_UPX_PATH, savedPath = process.env.PATH;
   try {
     delete process.env.SCRIPTURE_UPX_PATH;
+    process.env.PATH = ''; // explicit absent lookup, independent of host-installed UPX
     assert.equal(findUpx({ scan: { upx_path: '/nonexistent/upx' } }), null);
     assert.equal(findUpx({ scan: { upx_path: process.execPath } }), process.execPath);
     process.env.SCRIPTURE_UPX_PATH = process.execPath;
     assert.equal(findUpx(null), process.execPath);
-  } finally { if (saved === undefined) delete process.env.SCRIPTURE_UPX_PATH; else process.env.SCRIPTURE_UPX_PATH = saved; }
+  } finally { if (saved === undefined) delete process.env.SCRIPTURE_UPX_PATH; else process.env.SCRIPTURE_UPX_PATH = saved; if (savedPath === undefined) delete process.env.PATH; else process.env.PATH = savedPath; }
 });
 
 // ---------------------------------------------------------------- (c) --

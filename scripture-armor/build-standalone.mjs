@@ -68,6 +68,9 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
+  const reuseManifest = opt('--verified-runtime-manifest');
+  const reuseDigest = opt('--verified-runtime-sha256');
+  if (reuseManifest || reuseDigest) verifyRuntimeReuse({ manifestPath: reuseManifest, sha256: reuseDigest, ghidraHome, jdkHome });
   const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome });
 
   if (flavor === 'full' && (!ghidraHome || !fs.existsSync(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless')))) {
@@ -90,7 +93,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     // the Mac native build compiles from it before staging — and the JDK copy
     // is unchanged (the bundled JDK is pre-signed upstream and drew no flags).
     // The small flavor embeds no runtimes, so there is nothing to prune there.
-    const prune = applyGhidraPrune(path.join(out, 'tools', 'ghidra'));
+    const prune = reuseManifest ? { removedFiles: 0, removedBytes: 0, entries: 0, skippedIfPresent: 0 } : applyGhidraPrune(path.join(out, 'tools', 'ghidra'));
     console.log(`ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
   }
@@ -256,6 +259,31 @@ export function applyGhidraPrune(stagedGhidraHome, { manifest = loadGhidraPruneM
     removeEntry(entry, { required: false });
   }
   return { entries: manifest.deny.length, removedFiles, removedBytes, skippedIfPresent };
+}
+
+// Explicit reuse of a caller-reviewed, digest-pinned runtime inventory. Normal
+// unpruned builds retain their strict layout gate. The pin is an input trust
+// decision, not automatic provenance or a replacement for release signing.
+export function verifyRuntimeReuse({manifestPath, sha256, ghidraHome, jdkHome}) {
+  if (!manifestPath || !/^[a-f0-9]{64}$/.test(sha256 || '')) throw Error('release refused: runtime inventory pin required');
+  const bytes = fs.readFileSync(manifestPath);
+  if (bytes.length > 8*1024*1024 || crypto.createHash('sha256').update(bytes).digest('hex') !== sha256) throw Error('release refused: runtime inventory digest mismatch');
+  const manifest = JSON.parse(bytes);
+  if (manifest.schema !== 'scripture-armor.verified-runtime-reuse/1') throw Error('release refused: runtime inventory schema');
+  for (const [name, home] of [['ghidra',ghidraHome],['jdk',jdkHome]]) {
+    if (!home || !Array.isArray(manifest[name]) || !manifest[name].length) throw Error('release refused: runtime inventory missing');
+    const actual = collectBundleRecords(home).sort((a,b)=>a.path.localeCompare(b.path));
+    const expected = manifest[name].slice().sort((a,b)=>a.path.localeCompare(b.path));
+    if (JSON.stringify(actual)!==JSON.stringify(expected)) throw Error('release refused: runtime tree differs from verified inventory: '+name);
+  }
+  const prune=loadGhidraPruneManifest();
+  const props=fs.readFileSync(path.join(ghidraHome,'Ghidra/application.properties'),'utf8');
+  if (/^application.version=(.+)$/m.exec(props)?.[1]?.trim() !== prune.ghidraVersion) throw Error('release refused: reused Ghidra version mismatch');
+  for(const entry of [...prune.deny,...(prune.denyIfPresent||[])]) {
+    try { fs.lstatSync(path.join(ghidraHome,entry.path)); } catch(e) { if(e.code==='ENOENT') continue; throw e; }
+    throw Error('release refused: denied runtime path reappeared: '+entry.path);
+  }
+  return {manifestSha256:sha256, provenance:manifest.provenance};
 }
 
 export function copyRuntime(source, destination, { cloneRuntimes = false } = {}) {
