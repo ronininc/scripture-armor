@@ -1,0 +1,60 @@
+✔ bundled policy separates store and service identity and rejects direct/aliased opposing stores (139.016958ms)
+✔ independent frozen opener requires an explicit absolute identity before reading any store (38.167042ms)
+✖ two synthetic product installs mint different keys and refuse adopting each other without modifying either store (89.038084ms)
+✔ render-only Mac/Linux service templates select separate stores and labels for both products (683.604625ms)
+✔ source guards reject vault aliases, direct symlinks and hardlinks without reading contents (1.470833ms)
+✔ source snapshot checks reject replacement between preview and read (0.81125ms)
+✔ migration refuses active-vault sources and manifests before secret reads or writes (6.673042ms)
+✔ npm files close every local top-level runtime import and include exporter/product policies (11.160958ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1041.287125
+
+✖ failing tests:
+
+test at ../../../../armor-122-build/scripture-armor/test/product-boundaries.test.mjs:29:1
+✖ two synthetic product installs mint different keys and refuse adopting each other without modifying either store (89.038084ms)
+  Error: Command failed: /opt/homebrew/Cellar/node/26.4.0/bin/node /var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/armor-boundary-v8kxyK/standalone/armor.mjs identity --label synthetic-standalone
+  node:internal/modules/esm/resolve:272
+      throw new ERR_MODULE_NOT_FOUND(
+            ^
+  
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/private/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/armor-boundary-v8kxyK/standalone/daemon-transport.mjs' imported from /private/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/armor-boundary-v8kxyK/standalone/armor.mjs
+      at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+      at moduleResolve (node:internal/modules/esm/resolve:879:10)
+      at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:704:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:724:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:762:56)
+      at #resolve (node:internal/modules/esm/loader:686:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:606:35)
+      at ModuleJob.syncLink (node:internal/modules/esm/module_job:164:33)
+      at ModuleJob.link (node:internal/modules/esm/module_job:261:17) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file:///private/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/armor-boundary-v8kxyK/standalone/daemon-transport.mjs'
+  }
+  
+  Node.js v26.4.0
+  
+      at genericNodeError (node:internal/errors:998:15)
+      at wrappedFn (node:internal/errors:543:14)
+      at checkExecSyncError (node:child_process:926:11)
+      at execFileSync (node:child_process:962:15)
+      at run (file:///Users/robbiebrown/armor-122-build/scripture-armor/test/product-boundaries.test.mjs:34:58)
+      at TestContext.<anonymous> (file:///Users/robbiebrown/armor-122-build/scripture-armor/test/product-boundaries.test.mjs:35:78)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19) {
+    status: 1,
+    signal: null,
+    output: [ null, <Buffer >, <Buffer 6e 6f 64 65 3a 69 6e 74 65 72 6e 61 6c 2f 6d 6f 64 75 6c 65 73 2f 65 73 6d 2f 72 65 73 6f 6c 76 65 3a 32 37 32 0a 20 20 20 20 74 68 72 6f 77 20 6e 65 ... 1203 more bytes> ],
+    pid: 60241,
+    stdout: <Buffer >,
+    stderr: <Buffer 6e 6f 64 65 3a 69 6e 74 65 72 6e 61 6c 2f 6d 6f 64 75 6c 65 73 2f 65 73 6d 2f 72 65 73 6f 6c 76 65 3a 32 37 32 0a 20 20 20 20 74 68 72 6f 77 20 6e 65 ... 1203 more bytes>
+  }
