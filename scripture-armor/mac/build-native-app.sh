@@ -32,7 +32,7 @@ do
 done
 iconutil -c icns "$ICONSET" -o "$RESOURCES/ScriptureArmor.icns"
 
-swiftc -j 1 "$HERE/ScriptureArmorApp.swift" "$HERE/LocalKeyAuthorization.swift" \
+swiftc -j 1 -target "$(uname -m)-apple-macos14.0" "$HERE/ScriptureArmorApp.swift" "$HERE/LocalKeyAuthorization.swift" \
   "$HERE/ProtectedIdentityVault.swift" "$HERE/ProtectedGenerationStore.swift" "$HERE/NativeKeyRotation.swift" \
   -O -framework AppKit -framework WebKit -framework LocalAuthentication -framework Security \
   -o "$MACOS/Scripture Armor"
