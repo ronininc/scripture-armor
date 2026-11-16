@@ -20,3 +20,10 @@ Both signatures cover UTF8(`scripture-armor.dock-proof/1\n` + JSON.stringify(doc
 Consumer must independently pin public keys, check all key types, freshness, audience and one-time challenge, verify both signatures and the independently calculated commitment. Identity assertion alone is not enrollment. Paid entitlement/fleet capability must be separately authenticated; this endpoint issues neither. No trust-on-first-use or payment bypass.
 
 This is local proof protocol glue over existing Node/OpenSSL primitives, not a claim of formal protocol validation, PQ hardware custody or complete compromise resistance. Requester channel is refused even with an owner token. Fixed purpose avoids generic arbitrary payload signing. Shared/proof Buffer copies are cleared best-effort; JS cannot guarantee heap erasure. Replays must be rejected by consumer challenge lifecycle.
+
+## Verification (synthetic only)
+21 provider/real-daemon/crypto/framing/package-closure tests pass. Independent consumer interop also passes, including replay and challenge substitution refusal:
+```
+ARMOR_DOCK_CONSUMER=/absolute/path/to/kingmaker/lib/armor-dock-provider.mjs node --test scripture-armor/test/dock-proof-interop.test.mjs
+```
+Interop is skipped when no consumer path is supplied; do not count that skip as verification. No production paid entitlement, installation or key enrollment is established by these tests.
