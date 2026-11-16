@@ -44,6 +44,7 @@ import { createBoundedLines } from './bounded-lines.mjs';
 // Client: node vaultd.mjs <status|pending|approve|recovery|unwrap> …
 
 import net from 'node:net';
+import { createDockProof } from './dock-proof.mjs';
 import { assertProductIdentityDir } from './product-paths.mjs';
 import { resolveEndpoint, isPipeEndpoint } from './daemon-transport.mjs';
 import { openAttemptsFeed } from './shield-attempts.mjs';
@@ -3393,6 +3394,11 @@ function serve(flags) {
               log({ event: 'mesh-sync', result: `error: ${e.message}` });
               send(conn, { ok: false, error: `mesh-sync: ${e.message}` });
             });
+          }
+        } else if (req.cmd === 'dock-proof') {
+          if (ownerGate(conn, req, channel)) {
+            try { send(conn, createDockProof(id, req)); }
+            catch { send(conn, { ok: false, error: 'dock-proof-refused: invalid challenge or unavailable hybrid identity' }); }
           }
         } else if (req.cmd === 'attempts') {
           // This feed includes canaries, paths and presenter metadata; it is

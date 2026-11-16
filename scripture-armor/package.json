@@ -10,6 +10,8 @@
   "files": [
     "armor.mjs",
     "vaultd.mjs",
+    "dock-proof.mjs",
+    "bounded-lines.mjs",
     "cell.mjs",
     "airlock.mjs",
     "scan.mjs",

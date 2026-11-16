@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
+import crypto from 'node:crypto';
+import { DOCK_DOMAIN } from '../dock-proof.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
@@ -21,7 +23,7 @@ function rpc(socket, request) {
 test('real synthetic daemon enforces owner read token and preserves limited public status', {timeout:15000, skip:process.platform==='win32'}, async () => {
   // Short path avoids macOS sockaddr_un length limit. No real stores/keys.
   const root = fs.mkdtempSync(path.join('/tmp', 'armor-auth-'));
-  const dir = path.join(root,'id'); createIdentity(dir, 'auth-fixture');
+  const dir = path.join(root,'id'); const fixtureIdentity = createIdentity(dir, 'auth-fixture');
   const t = transportFor(dir);
   const daemon = spawn(process.execPath, [fileURLToPath(new URL('../vaultd.mjs',import.meta.url)), 'serve', '--identity-dir',dir,'--out-dir',path.join(root,'out')], {env:{...process.env,HOME:root},stdio:['ignore','pipe','pipe']});
   let diagnostics = ''; daemon.stdout.on('data', b => {diagnostics += b;}); daemon.stderr.on('data', b => {diagnostics += b;});
@@ -40,6 +42,21 @@ test('real synthetic daemon enforces owner read token and preserves limited publ
       if(cmd==='status') assert.equal(typeof good.seal_fp,'string');
       else {assert.equal(good.schema,'scripture-armor.attempts/1'); assert.ok(Array.isArray(good.attempts));}
     }
+    const eph=crypto.generateKeyPairSync('x25519');
+    const kem=crypto.encapsulate(crypto.createPublicKey(fixtureIdentity.kemPriv));
+    const request={cmd:'dock-proof',audience:'kingmaker.dock/1',challenge:crypto.randomBytes(32).toString('hex'),ephemeralX25519:eph.publicKey.export({format:'der',type:'spki'}).toString('base64'),kemCiphertext:kem.ciphertext.toString('base64')};
+    assert.equal((await rpc(t.ownerSocket,request)).ok,false);
+    assert.equal((await rpc(t.socket,{...request,owner_token:token})).ok,false);
+    const proof=await rpc(t.ownerSocket,{...request,owner_token:token}); assert.equal(proof.ok,true);
+    const bytes=Buffer.from(DOCK_DOMAIN+JSON.stringify(proof.doc));
+    assert.equal(crypto.verify(null,bytes,crypto.createPublicKey(fixtureIdentity.signPriv),Buffer.from(proof.signatures.ed25519,'base64')),true);
+    assert.equal(crypto.verify(null,bytes,crypto.createPublicKey(fixtureIdentity.mldsaPriv),Buffer.from(proof.signatures.mldsa65,'base64')),true);
+    const transcript=JSON.stringify({schema:'scripture-armor.dock-challenge/1',audience:request.audience,challenge:request.challenge,ephemeralX25519:request.ephemeralX25519,kemCiphertext:request.kemCiphertext});
+    const x=crypto.diffieHellman({privateKey:eph.privateKey,publicKey:crypto.createPublicKey(fixtureIdentity.sealPriv)});
+    const challengeHash=crypto.createHash('sha256').update(transcript).digest();
+    const key=Buffer.from(crypto.hkdfSync('sha256',Buffer.concat([x,kem.sharedKey]),challengeHash,Buffer.from('scripture-armor.dock-possession/1'),32));
+    assert.equal(proof.doc.possessionCommitment,crypto.createHmac('sha256',key).update(transcript).digest('hex'));
+    assert.equal((await rpc(t.ownerSocket,{...request,owner_token:token,audience:'other'})).ok,false);
     const pub = await rpc(t.socket,{cmd:'status'}); assert.equal(pub.ok,true);
     for(const field of ['seal_fp','sign_fp','estate','reseal_overdue']) assert.equal(pub[field],undefined);
     const publicFeed = await rpc(t.socket,{cmd:'attempts',owner_token:token});
