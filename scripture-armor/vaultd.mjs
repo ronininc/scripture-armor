@@ -45,6 +45,7 @@ import { createBoundedLines } from './bounded-lines.mjs';
 
 import net from 'node:net';
 import { createDockProof } from './dock-proof.mjs';
+import { sealGeneratedOutput } from './output-seal.mjs';
 import { assertProductIdentityDir } from './product-paths.mjs';
 import { resolveEndpoint, isPipeEndpoint } from './daemon-transport.mjs';
 import { openAttemptsFeed } from './shield-attempts.mjs';
@@ -3394,6 +3395,11 @@ function serve(flags) {
               log({ event: 'mesh-sync', result: `error: ${e.message}` });
               send(conn, { ok: false, error: `mesh-sync: ${e.message}` });
             });
+          }
+        } else if (req.cmd === 'seal-output') {
+          if (ownerGate(conn, req, channel)) {
+            try { send(conn, sealGeneratedOutput(id, req)); }
+            catch { send(conn, { ok: false, error: 'seal-output-refused: invalid request or unavailable hybrid identity' }); }
           }
         } else if (req.cmd === 'dock-proof') {
           if (ownerGate(conn, req, channel)) {
