@@ -21,8 +21,10 @@ test('registry reuses Dot outbound declarations and adds inbound declarations fo
     const reg = adapterRegistry(platform);
     const dot = foundationAdapters.find((a) => a.platform === platform);
     assert.equal(reg.adapterId, dot.id);
-    assert.equal(reg.implementation.outbound, 'unimplemented');
-    assert.equal(reg.implementation.inbound, 'unimplemented');
+    // Linux now has an implemented adapter (tested in a netns bench, not on a user device).
+    const expected = platform === 'linux' ? /^implemented \(iptables-restore, netns-bench tested\)$/ : /^unimplemented$/;
+    assert.match(reg.implementation.outbound, expected);
+    assert.match(reg.implementation.inbound, expected);
     for (const dir of DIRECTIONS) for (const cls of TRAFFIC_CLASSES) assert.ok(reg.declarations[dir][cls].reason, `${platform}/${dir}/${cls}`);
   }
   assert.equal(adapterRegistry('plan9').supported, false);
@@ -190,4 +192,11 @@ test('provenance: foundation files match PROVENANCE.sha256 and the entitlement-c
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'), sum, rel);
   }
   assert.equal(fs.readFileSync(path.join(root, 'foundation/entitlement-client.mjs'), 'utf8'), fs.readFileSync(path.join(root, '../entitlement-client.mjs'), 'utf8'));
+});
+
+test('Linux adapter is implemented, but coverage is never "verified" without probes on THIS device', () => {
+  const none = coverageReport({ platform: 'linux', attachment: { attached: true, kind: 'native', directions: ['inbound', 'outbound'] } });
+  for (const dir of DIRECTIONS) { assert.equal(none.directions[dir].verified, 0); assert.equal(none.directions[dir].complete, false); }
+  assert.deepEqual(none.directions.outbound.excluded, ['containers-vms']);
+  assert.equal(none.directions.outbound.unimplemented.length, 0);
 });
