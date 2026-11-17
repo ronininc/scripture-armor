@@ -80,7 +80,7 @@ export function boundarySourceHashes(kind, root = HERE) {
   const files = BOUNDARY_SOURCES[kind]; if (!files) throw new Error(`unknown boundary kind ${kind}`);
   return Object.fromEntries(files.map((f) => [f, sha256File(path.join(root, f))]));
 }
-export const evidencePath = (kind, root = HERE) => path.join(root, 'littlebrother', 'boundary', 'evidence', `${kind}.json`);
+export const evidencePath = (kind, root = HERE) => path.join(root, 'littlebrother', 'boundary', 'attestations', `${kind}.json`);
 const darwinMajor = (release = os.release()) => Number(String(release).split('.')[0]);
 
 /**

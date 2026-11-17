@@ -24,7 +24,7 @@
 //                   followed by the proxy, children inherit the sandbox, writes only in a per-run dir, killed at scope
 //                   expiry). If the boundary cannot open on macOS the run's steps are refused (fail closed).
 //                   A NON-LOOPBACK target is allowed only when boundaryProven('native-darwin') is true — derived from
-//                   the machine-written proof evidence (littlebrother/boundary/evidence/native-darwin.json), bound to the
+//                   the machine-written proof evidence (littlebrother/boundary/attestations/native-darwin.json), bound to the
 //                   boundary's source bytes and Darwin major version. Elsewhere (Linux/Windows native: no boundary built)
 //                   only loopback fixture targets run, as before; real targets are refused 'native-egress-boundary-not-proven'.
 //
