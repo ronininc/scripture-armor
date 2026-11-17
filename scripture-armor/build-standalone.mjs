@@ -28,6 +28,11 @@ const SOURCE_COMPONENTS = [
   // lb-host.mjs, which imports littlebrother-integration.mjs — the
   // bundle is incomplete (dashboard would fail to load) without both.
   'littlebrother-integration.mjs', 'lb-host.mjs',
+  // Armor's canonical governed Little Brother module (Solomon cut; see
+  // LB-OWNERSHIP.md). lb-host.mjs#armorLbModulePath() resolves here. The
+  // native toolkit staged by --lb-toolkit shares the littlebrother/ dir
+  // (toolkit.json, bin/, licenses/, templates/) without overlapping lib/.
+  'littlebrother',
   // Little Brother native toolkit: the engine + the manifest verifier. The
   // binaries themselves are staged only with --lb-toolkit <dir> (below).
   'lb-engine.mjs', 'lb-toolkit.mjs',

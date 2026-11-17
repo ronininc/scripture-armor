@@ -48,7 +48,7 @@ async function runDriver(args) {
   }
 }
 const run = (_node, args) => runDriver(args);
-const REAL_LB_MODULE = path.join(HERE, '..', '..', 'stack', 'littlebrother', 'lib', 'littlebrother.mjs');
+const REAL_LB_MODULE = path.join(HERE, '..', 'littlebrother', 'lib', 'littlebrother.mjs');
 const DRIVER = path.join(HERE, 'lb-wiring-driver.mjs');
 
 function tmpIdentity() {

@@ -38,8 +38,42 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { createArmorLittleBrother, lbModulePathFromEnv } from './littlebrother-integration.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createArmorLittleBrother, lbModulePathFromEnv, LB_INTEGRATION_VERSION } from './littlebrother-integration.mjs';
+import { LB_TOOLKIT_MANIFEST, LB_TOOLKIT_SCHEMA } from './lb-toolkit.mjs';
+
+// External entry point (owner decision 2026-11-16: Scripture Armor is the
+// single owner of Little Brother; Kingmaker calls the installed Armor
+// capability instead of bundling its own copy). This file is that entry
+// point. Its interface is versioned by LB_HOST_INTERFACE and documented in
+// LB-OWNERSHIP.md; a breaking change bumps the trailing number. Every
+// object this module hands out carries the version so a caller can refuse
+// an interface it does not understand.
+export const LB_HOST_INTERFACE = 'scripture-armor.lb-host/1';
+export const LB_PUBLIC_METHODS = Object.freeze(['usernameLookup', 'ipLookup', 'domainLookup', 'webRecon', 'emailFormatCheck']);
+
+/** Absolute path of Armor's canonical governed LB module (Solomon cut), inside this tree or bundle. */
+export function armorLbModulePath() {
+  return fileURLToPath(new URL('./littlebrother/lib/littlebrother.mjs', import.meta.url));
+}
+
+/**
+ * Read-only description of this Armor's LB capability for an external
+ * caller. Never loads the module, never writes, never runs a tool.
+ */
+export function describeLbHost({ env = process.env } = {}) {
+  const canonicalModule = armorLbModulePath();
+  return {
+    interface: LB_HOST_INTERFACE,
+    integration: LB_INTEGRATION_VERSION,
+    canonicalModule,
+    canonicalModulePresent: fs.existsSync(canonicalModule),
+    configuredModule: lbModulePathFromEnv(env),
+    build: 'solomon',
+    publicMethods: [...LB_PUBLIC_METHODS],
+    nativeToolkit: { schema: LB_TOOLKIT_SCHEMA, manifest: LB_TOOLKIT_MANIFEST, entry: 'lb-engine.mjs#createPackagedLbEngine' },
+  };
+}
 
 export function lbAuditPath(identityDir) {
   return path.join(identityDir, 'littlebrother-audit.jsonl');
@@ -77,7 +111,7 @@ function resolveModuleReference(value) {
 }
 
 /**
- * createHostLittleBrother({ identityDir, env, transport })
+ * createHostLittleBrother({ identityDir, env, transport, lbModulePath })
  * Builds the bridge exactly as the integration note prescribes: module
  * path from the environment, host transport injected, audit log scoped
  * to the identity dir. With no module configured this resolves to the
@@ -85,14 +119,18 @@ function resolveModuleReference(value) {
  * throws (e.g. LB's audit log refusing a corrupted persisted chain at
  * open) rejects — the host entry point catches that and degrades to
  * "no enrichment" loudly, never to a corrupted product flow.
+ * lbModulePath (explicit, e.g. armorLbModulePath()) takes precedence over
+ * the environment; an external caller uses it instead of mutating env.
+ * The returned object carries hostInterface: LB_HOST_INTERFACE.
  */
-export function createHostLittleBrother({ identityDir, env = process.env, transport } = {}) {
+export async function createHostLittleBrother({ identityDir, env = process.env, transport, lbModulePath } = {}) {
   if (!identityDir) throw new Error('lb-host: identityDir is required');
-  return createArmorLittleBrother({
-    lbModulePath: resolveModuleReference(lbModulePathFromEnv(env)),
+  const bridge = await createArmorLittleBrother({
+    lbModulePath: resolveModuleReference(lbModulePath ?? lbModulePathFromEnv(env)),
     transport: transport ?? createLocalFileTransport(lbTransportDataPath(identityDir)),
     auditPath: lbAuditPath(identityDir),
   });
+  return Object.freeze({ ...bridge, hostInterface: LB_HOST_INTERFACE });
 }
 
 /**
@@ -109,8 +147,15 @@ export async function enrichFindings(lb, findings) {
     if (!lb || !lb.wired || !Array.isArray(findings) || !findings.length) return null;
     const { enrichment } = await lb.enrichScanRecord({ findings });
     if (!enrichment?.findings?.length) return null;
-    return enrichment;
+    return { ...enrichment, hostInterface: LB_HOST_INTERFACE };
   } catch {
     return null;
   }
+}
+
+// CLI for callers in another process: `node lb-host.mjs describe` prints
+// describeLbHost() as one JSON line. Nothing else is exposed on the CLI.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === 'describe') console.log(JSON.stringify(describeLbHost()));
+  else { console.error('usage: node lb-host.mjs describe'); process.exitCode = 2; }
 }
