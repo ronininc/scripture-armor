@@ -78,7 +78,7 @@ export const TOOL_ORIGINS = Object.freeze({
   yara: [{ kind: 'github-archive', repo: 'VirusTotal/yara' }, { kind: 'github-release', repo: 'VirusTotal/yara' }],
   john: [{ kind: 'openwall' }],
   hydra: [{ kind: 'github-archive', repo: 'vanhauser-thc/thc-hydra' }],
-  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }, { kind: 'hashcat-net' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F' }],
+  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }, { kind: 'hashcat-net' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F' }, { kind: 'keyserver', prefix: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xA70833229D040B4199CC00523C17DA8B8A16544F' }],
   binwalk: [{ kind: 'github-archive', repo: 'ReFirmLabs/binwalk' }],
   node: [{ kind: 'nodejs-dist' }, { kind: 'github-raw', repo: 'nodejs/release-keys' }],
   ghidra: [{ kind: 'github-release', repo: 'NationalSecurityAgency/ghidra' }],
