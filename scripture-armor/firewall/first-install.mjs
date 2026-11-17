@@ -12,7 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { compilePolicy } from './foundation/firewall-core.mjs';
+import { effectivePolicy } from './policy-v2.mjs';
+import { bundledBaseline } from './baseline.mjs';
 import { coverageReport, requiredProbeClasses, DIRECTIONS } from './coverage.mjs';
 import { createFirewallEntitlement, entitlementPermissions } from './entitlement.mjs';
 import { computeStatus, STAGES } from './status.mjs';
@@ -90,13 +91,15 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
 
   async function step(rec, opts) {
     // 1. Login (evidence: an authenticated, MFA-verified account session via account-session.mjs).
+    // LOCAL-FIRST: once the account link (first link) is done, being signed out or offline never
+    // stops local protection from being set up or kept.
     try {
       const s = await account.ensureAuthenticated();
       if (!s?.authenticated) throw Error('not authenticated');
       set(rec, 'login', 'done', { evidence: { authenticated: true } });
     } catch {
       set(rec, 'login', 'needs-user', { reasons: ['sign-in-required'] });
-      return 'stop';
+      if (rec.stages['account-link'].status !== 'done') { persist(rec); return 'stop'; }
     }
     persist(rec);
 
@@ -122,33 +125,32 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
       persist(rec);
     }
 
-    // 3. Entitlement: authenticated membership path + bounded in-memory lease. Never persisted as authority.
+    // 3. Entitlement. Gates PAID IMPROVEMENTS only (new vendor-signed policy, updates, new
+    // enrollment). It never gates local enforcement of the bundled baseline (owner ruling:
+    // protection operates locally without any maintenance server; a lapse locks improvements only).
+    // A SECURITY revocation stops new setup (no new enrollment / policy); an existing attachment
+    // keeps its last verified policy.
     const snap = await ent.refresh();
     const perms = entitlementPermissions(snap.state);
-    set(rec, 'entitlement', perms.mayActivate ? 'done' : 'blocked', {
+    set(rec, 'entitlement', perms.kind === 'current' ? 'done' : perms.kind === 'security-revocation' ? 'blocked' : 'limited', {
       evidence: { state: snap.state, verifiedAt: snap.verifiedAt, termEndsAt: snap.termEndsAt, persistedAsAuthority: false },
-      ...(perms.mayActivate ? {} : { reasons: [`entitlement-${snap.state}`] }),
+      ...(perms.kind === 'current' ? {} : { reasons: [`entitlement-${snap.state}`] }),
     });
     persist(rec);
     const att0 = await liveAttachment();
-    if (!perms.mayActivate) {
-      // Doctrine: a lapse locks improvements only. An already-attached firewall keeps its
-      // last-known-good rules; we do not detach, update, or block-all. We just report.
-      return 'stop';
-    }
+    if (perms.kind === 'security-revocation') return 'stop';
 
-    // 4. Trusted-device enrollment (separate from billing reservation).
+    // 4. Trusted-device enrollment (separate from billing reservation). Needed for vendor-signed
+    // updates only; local protection does not wait for it. status() is a LOCAL verification.
     let en;
     try {
       en = await enrollment.status({ installationId: meta.installationId });
-      if (!en?.enrolled) en = await enrollment.enroll({ installationId: meta.installationId });
+      if (!en?.enrolled && perms.mayEnroll && !/revoked/.test(en?.reason || '')) en = await enrollment.enroll({ installationId: meta.installationId });
     } catch { en = { enrolled: false, reason: 'enrollment-unavailable' }; }
-    if (!en?.enrolled || typeof en.deviceBinding !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(en.deviceBinding)) {
-      set(rec, 'enrollment', 'blocked', { reasons: [en?.reason === 'pending' ? 'enrollment-pending' : 'enrollment-unavailable'] });
-      persist(rec);
-      return 'stop';
-    }
-    set(rec, 'enrollment', 'done', { evidence: { deviceBinding: en.deviceBinding, evidenceRef: en.evidenceRef || null, method: en.method || null } });
+    const enrolled = Boolean(en?.enrolled && typeof en.deviceBinding === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(en.deviceBinding));
+    if (enrolled) set(rec, 'enrollment', 'done', { evidence: { deviceBinding: en.deviceBinding, evidenceRef: en.evidenceRef || null, method: en.method || null } });
+    else if (/revoked/.test(en?.reason || '')) { set(rec, 'enrollment', 'blocked', { reasons: ['enrollment-revoked'] }); persist(rec); return 'stop'; }
+    else set(rec, 'enrollment', 'deferred', { reasons: [perms.mayEnroll ? (en?.reason === 'pending' ? 'enrollment-pending' : (en?.reason?.startsWith('enrollment-') ? en.reason : 'enrollment-unavailable')) : 'enrollment-deferred-updates-paused'] });
     persist(rec);
 
     // 5. OS consent, one entry per required permission. Re-checked every run.
@@ -172,9 +174,12 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
       let att = att0;
       const prev = rec.stages['firewall-attach'];
       if (!(att?.attached && att.healthy !== false)) {
-        const p = await policy.load({ deviceBinding: en.deviceBinding });
-        let compiled = null;
-        try { compiled = p ? compilePolicy({ version: p.version, revision: p.revision, defaultAction: p.defaultAction, rules: p.rules }) : null; } catch { compiled = null; }
+        // Vendor-signed policy only with enrollment + current entitlement; otherwise the bundled
+        // baseline (pinned sha256), which needs no server.
+        let p = null;
+        if (enrolled && perms.mayReceiveUpdates) { try { p = await policy.load({ deviceBinding: en.deviceBinding }); } catch { p = null; } }
+        let compiled = null, source = null;
+        try { const chosen = p || bundledBaseline(); compiled = effectivePolicy(chosen.policy, chosen.feed); source = chosen.source || 'vendor-signed'; } catch { compiled = null; }
         if (!compiled) {
           set(rec, 'firewall-attach', 'blocked', { reasons: ['signed-policy-unavailable'] });
           persist(rec);
@@ -183,7 +188,7 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
         set(rec, 'firewall-attach', 'in-progress', { attempts: (prev.attempts || 0) + 1 });
         persist(rec);
         try {
-          att = await firewall.attach({ policy: compiled, directions: [...DIRECTIONS], deviceBinding: en.deviceBinding });
+          att = await firewall.attach({ policy: compiled, source, directions: [...DIRECTIONS], deviceBinding: enrolled ? en.deviceBinding : null });
           if (!att?.attached) throw Object.assign(Error(att?.reason || 'attach-failed'), { code: att?.reason });
         } catch (e) {
           const code = e?.code === 'native-adapter-unimplemented' || /unimplemented/.test(e?.message || '') ? 'native-adapter-unimplemented' : 'attach-failed';
@@ -192,7 +197,7 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
           return 'stop';
         }
       }
-      set(rec, 'firewall-attach', 'done', { evidence: { adapterId: att.adapterId, kind: att.kind, directions: att.directions, policyRevision: att.policyRevision ?? null } });
+      set(rec, 'firewall-attach', 'done', { evidence: { adapterId: att.adapterId, kind: att.kind, directions: att.directions, policyRevision: att.policyRevision ?? null, policySource: att.policySource || rec.stages['firewall-attach']?.evidence?.policySource || null } });
       persist(rec);
     }
 

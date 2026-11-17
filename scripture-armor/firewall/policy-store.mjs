@@ -11,8 +11,13 @@
 //  - On boot the stored LKG is RE-VERIFIED (disk tamper detection) before it is applied.
 //  - Billing or security state never removes enforcement: restore() always applies the newest
 //    verified, non-revoked policy it has.
+//  - LOCAL-FIRST (owner ruling): the bundled baseline and owner-authorized local edits are
+//    applied OFFLINE with no server, receipt, enrollment or entitlement. They are stored signed by
+//    the local device key so on-disk tampering is still detected at boot. Vendor-signed bundles
+//    remain the only path for vendor updates, and those are gated by the entitlement.
 import path from 'node:path';
-import { verifyEnvelope } from './signing.mjs';
+import { verifyEnvelope, verifyDeviceSigned } from './signing.mjs';
+import { ensureDeviceKey, signLocal } from './enrollment.mjs';
 import { effectivePolicy } from './policy-v2.mjs';
 import { readPrivateJson, writePrivateJson, ensurePrivateDir } from './profile-store.mjs';
 import { currentRevocation, isRevoked } from './trust.mjs';
@@ -34,11 +39,26 @@ export function verifyBundle({ bundle, feed }, { keyset, mode, deviceFingerprint
   return { ok: true, eff, bundleId: body.bundleId, revision: eff.policy.revision, feedRevision: eff.feed.revision };
 }
 
+const LOCAL_SOURCES = ['bundled-baseline', 'owner-edit'];
+
+/** Verify a locally stored, device-key-signed policy (bundled baseline or owner edit). */
+export function verifyLocalEntry(envelope, { profileDir }) {
+  const key = ensureDeviceKey(profileDir);
+  const body = envelope?.kind === 'local-policy' ? verifyDeviceSigned(envelope, key.publicKeyB64, 'local-policy') : null;
+  if (!body) return { ok: false, reason: 'local-policy-tampered' };
+  if (!LOCAL_SOURCES.includes(body.source) || body.deviceFingerprint !== key.fingerprint) return { ok: false, reason: 'local-policy-malformed' };
+  let eff;
+  try { eff = effectivePolicy(body.policy, body.feed); } catch (e) { return { ok: false, reason: 'policy-invalid', detail: e.message }; }
+  return { ok: true, eff, bundleId: `local:${body.source}:${eff.policy.revision}`, revision: eff.policy.revision, feedRevision: eff.feed.revision, source: body.source, authorizedBy: body.authorizedBy };
+}
+
 export function createPolicyStore({ profileDir, keyset, mode = 'production', deviceFingerprint }) {
   const dir = () => ensurePrivateDir(path.join(ensurePrivateDir(profileDir), 'policy'));
   const file = (n) => path.join(dir(), `${n}.json`);
   const read = (n) => { const v = readPrivateJson(file(n)); return v && !v.corrupt ? v : null; };
-  const check = (stored) => stored ? verifyBundle(stored, { keyset, mode, deviceFingerprint, profileDir }) : { ok: false, reason: 'absent' };
+  const check = (stored) => !stored ? { ok: false, reason: 'absent' }
+    : stored.local ? verifyLocalEntry(stored.local, { profileDir })
+      : { ...verifyBundle(stored, { keyset, mode, deviceFingerprint, profileDir }), source: 'vendor-signed' };
 
   /** Newest verified, non-revoked stored policy. */
   function lastKnownGood() {
@@ -79,6 +99,30 @@ export function createPolicyStore({ profileDir, keyset, mode = 'production', dev
   }
 
   /**
+   * Apply the bundled baseline or an owner-authorized local edit. OFFLINE: no entitlement,
+   * receipt, enrollment or server. ownerAuthorization is required for 'owner-edit' (the caller
+   * must have confirmed the device owner locally, e.g. OS admin prompt); revision must increase.
+   */
+  async function applyLocal({ policy, feed, source }, { adapter, ownerAuthorization = null, healthCheck = async () => true }) {
+    if (!LOCAL_SOURCES.includes(source)) return { applied: false, reason: 'unknown-local-source' };
+    if (source === 'owner-edit' && !(ownerAuthorization?.authorizedBy === 'device-owner' && typeof ownerAuthorization.method === 'string')) return { applied: false, reason: 'owner-authorization-required' };
+    let eff;
+    try { eff = effectivePolicy(policy, feed); } catch (e) { return { applied: false, reason: 'policy-invalid', detail: e.message }; }
+    const lkg = lastKnownGood();
+    if (lkg.ok && eff.policy.revision <= lkg.revision) return { applied: false, reason: 'stale-revision', current: lkg.revision };
+    try { adapter.apply(eff, { previous: lkg.ok ? lkg.eff : null }); } catch (e) { return { applied: false, reason: 'apply-failed', detail: String(e.message).slice(0, 300), keptRevision: lkg.ok ? lkg.revision : null }; }
+    let healthy = false;
+    try { healthy = Boolean(await healthCheck(eff)); } catch { healthy = false; }
+    if (!healthy) { if (lkg.ok) adapter.apply(lkg.eff, { previous: null }); else adapter.remove?.(); return { applied: false, reason: 'health-check-failed-rolled-back', keptRevision: lkg.ok ? lkg.revision : null }; }
+    const key = ensureDeviceKey(profileDir);
+    const local = signLocal(profileDir, 'local-policy', { source, deviceFingerprint: key.fingerprint, policy, feed,
+      authorizedBy: source === 'owner-edit' ? `${ownerAuthorization.authorizedBy}:${ownerAuthorization.method}` : 'bundled-with-product' });
+    if (lkg.ok && lkg.slot === 'current') writePrivateJson(file('previous'), read('current'));
+    writePrivateJson(file('current'), { local });
+    return { applied: true, revision: eff.policy.revision, revisionTag: eff.revisionTag, source };
+  }
+
+  /**
    * Boot / restart / "reboot" path: re-verify the stored LKG and apply it. Independent of the
    * entitlement: lapse and revocation never remove the last verified safe policy.
    */
@@ -88,9 +132,9 @@ export function createPolicyStore({ profileDir, keyset, mode = 'production', dev
     if (!lkg.ok) return { restored: false, reason: lkg.reason, interruptedApply: pending || null };
     adapter.apply(lkg.eff, { previous: null });
     const health = adapter.verify(lkg.eff);
-    return { restored: true, slot: lkg.slot, revision: lkg.revision, revisionTag: lkg.eff.revisionTag, bundleId: lkg.bundleId,
+    return { restored: true, slot: lkg.slot, source: lkg.source, revision: lkg.revision, revisionTag: lkg.eff.revisionTag, bundleId: lkg.bundleId,
       currentProblem: lkg.currentProblem || null, interruptedApply: pending || null, health };
   }
 
-  return Object.freeze({ update, restore, lastKnownGood, read });
+  return Object.freeze({ update, applyLocal, restore, lastKnownGood, read });
 }

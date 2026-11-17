@@ -4,9 +4,10 @@
 // Labels: the state, plus 'lapsed-protected' (state 'protected' during a membership lapse).
 //
 // "protected" requires VERIFIED enforcement: native enforcement attached + healthy, BOTH
-// directions' candidate classes verified by probes ON THIS DEVICE, granted consents, trusted
-// enrollment, and either a current entitlement or a lapse (owner decision 1: a lapse with
-// verified enforcement stays protected and shows "improvements/updates paused").
+// directions' candidate classes verified by probes ON THIS DEVICE, and granted consents.
+// Owner rulings: a lapse with verified enforcement stays protected ("improvements/updates
+// paused"); protection is local-first, so an unreachable server, a missing/expired receipt or a
+// missing enrollment only pauses vendor updates and is reported, never "unprotected".
 // A lapse WITHOUT verified enforcement is not protected.
 // A security revocation (owner decision 2) is always the distinct state 'revoked' with an alert;
 // whatever verified policy is enforcing keeps enforcing, and that is reported, never hidden.
@@ -30,8 +31,9 @@ const REASON_TEXT = {
   'entitlement-clock-skew': 'Your device clock differs from the membership service by more than 5 minutes.',
   'entitlement-clock-invalid': 'Your device clock moved backwards; membership must be re-verified.',
   'entitlement-invalid': 'The membership proof did not verify for this device.',
-  'enrollment-unavailable': 'Trusted-device enrollment is not available yet. Billing capacity alone does not enroll a device.',
-  'enrollment-pending': 'This device is not enrolled as a trusted device.',
+  'enrollment-unavailable': 'Trusted-device enrollment is not available yet (vendor updates need it; local protection does not). Billing capacity alone does not enroll a device.',
+  'enrollment-pending': 'This device is not enrolled as a trusted device (vendor updates need it; local protection does not).',
+  'enrollment-deferred-updates-paused': 'Trusted-device enrollment waits until the membership is current (vendor updates only).',
   'enrollment-revoked': 'SECURITY: this device\'s trusted enrollment was revoked.',
   'enrollment-expired': 'This device\'s trusted enrollment expired; updates are paused until it is renewed.',
   'enrollment-issuer-key-not-provisioned': 'Trusted-device enrollment cannot be verified: no production issuer key is provisioned.',
@@ -122,7 +124,7 @@ export function computeStatus({ record, entitlementState, attachment, coverage, 
   if (!attached) {
     for (const s of STAGES) {
       const st = stages[s];
-      if (st && ['blocked', 'denied', 'failed', 'needs-user'].includes(st.status)) reasons.push(...(st.reasons || [st.reason || s]));
+      if (st && ['blocked', 'denied', 'failed', 'needs-user', 'deferred', 'limited'].includes(st.status)) reasons.push(...(st.reasons || [st.reason || s]));
     }
     const hard = STAGES.some((s) => ['blocked', 'denied', 'failed'].includes(stages[s]?.status));
     state = revoked ? 'revoked' : !started ? 'inactive' : hard ? 'blocked' : 'incomplete';
@@ -139,13 +141,14 @@ export function computeStatus({ record, entitlementState, attachment, coverage, 
     }
     enforcementVerified = enforcementIssues.length === 0;
     reasons.push(...enforcementIssues);
+    // Enrollment and entitlement gate vendor updates only (owner ruling: local-first). They are
+    // reported, but never make verified local enforcement "unprotected". Revocation is separate.
     const enrolledOk = stages.enrollment?.status === 'done' && (!enrollmentState || enrollmentState === 'enrolled');
-    if (!enrolledOk && !revoked) reasons.push(enrollmentState && enrollmentState !== 'enrolled' ? `enrollment-${enrollmentState}` : 'enrollment-pending');
+    if (!enrolledOk && !revoked) reasons.push(enrollmentState && enrollmentState !== 'enrolled' ? `enrollment-${enrollmentState}` : (stages.enrollment?.reasons?.[0] || 'enrollment-pending'));
     if (revoked) state = 'revoked';
     else {
       if (!perms.mayReceiveUpdates) reasons.push(`entitlement-${ent}`);
-      const entitlementOk = perms.kind === 'current' || perms.kind === 'lapse';
-      state = enforcementVerified && enrolledOk && entitlementOk ? 'protected' : 'degraded';
+      state = enforcementVerified ? 'protected' : 'degraded';
     }
   }
 

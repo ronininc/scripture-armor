@@ -44,6 +44,12 @@ function devicePrivateKey(profileDir) {
   return crypto.createPrivateKey(fs.readFileSync(path.join(profileDir, KEY_DIR, KEY_FILE), 'utf8'));
 }
 
+/** Sign a LOCAL record (e.g. an owner-authorized policy) with the device key. Offline, no server. */
+export function signLocal(profileDir, kind, body) {
+  ensureDeviceKey(profileDir);
+  return signEnvelope({ kind, body, privateKey: devicePrivateKey(profileDir), keyId: 'device-local' });
+}
+
 /** Build an enrollment request signed by the device key. installationId links (not equals) billing. */
 export function createEnrollmentRequest(profileDir, { installationId, nonce, wallNowMs }) {
   const key = ensureDeviceKey(profileDir);

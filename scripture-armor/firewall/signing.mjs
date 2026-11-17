@@ -45,7 +45,7 @@ export const publicKeyFromB64 = (b64) => crypto.createPublicKey({ key: Buffer.fr
 
 /** Sign {kind, body}. Used by the mock issuer in tests and by the device (enrollment requests). */
 export function signEnvelope({ kind, body, privateKey, keyId }) {
-  if (!KINDS.includes(kind) && kind !== 'enrollment-request') throw Error('unknown envelope kind');
+  if (!KINDS.includes(kind) && kind !== 'enrollment-request' && kind !== 'local-policy') throw Error('unknown envelope kind');
   if (!KEY_ID.test(keyId || '')) throw Error('invalid key id');
   if (privateKey?.asymmetricKeyType !== 'ed25519' || privateKey.type !== 'private') throw Error('ed25519 private key required');
   const payload = canonicalJson({ schema: ENVELOPE_SCHEMA, kind, body });
@@ -100,13 +100,13 @@ export function verifyEnvelope(envelope, { kind, keyset, mode = 'production' }) 
   }
 }
 
-/** Verify a device-signed enrollment request (server side, used by the mock issuer). */
-export function verifyDeviceSigned(envelope, publicKeyB64) {
+/** Verify a device-signed envelope (enrollment request; locally authorized policy). */
+export function verifyDeviceSigned(envelope, publicKeyB64, kind = 'enrollment-request') {
   try {
     const payload = Buffer.from(envelope.payload, 'base64');
     if (!crypto.verify(null, payload, publicKeyFromB64(publicKeyB64), Buffer.from(envelope.signature, 'base64'))) return null;
     const decoded = JSON.parse(payload.toString('utf8'));
-    if (canonicalJson(decoded) !== payload.toString('utf8') || decoded.kind !== 'enrollment-request') return null;
+    if (canonicalJson(decoded) !== payload.toString('utf8') || decoded.kind !== kind || envelope.kind !== kind) return null;
     return decoded.body;
   } catch { return null; }
 }
