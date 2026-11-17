@@ -1,0 +1,5 @@
+real token (CLI):  {"ok":true,"self":{"label":"smoke","seal…
+token len=0      -> {"ok":false,"error":"owner-auth-required: missing or wrong owner token"}
+token len=5      -> {"ok":false,"error":"owner-auth-required: missing or wrong owner token"}
+token len=48     -> {"ok":false,"error":"owner-auth-required: missing or wrong owner token"}
+token len=49     -> {"ok":false,"error":"owner-auth-required: missing or wrong owner token"}
