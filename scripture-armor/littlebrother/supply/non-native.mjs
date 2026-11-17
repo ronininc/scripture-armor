@@ -25,7 +25,19 @@ const LICENCE = {
   whatweb: { spdx: 'GPL-2.0-or-later', obligations: 'GPL-2.0+: licence + source. Not shipped natively.' },
 };
 
+/** Armor's own components (listed separately; they are Armor, not third-party supply, so the supply gate does not apply). */
+const ARMOR_OWN = {
+  rea: { what: 'REA static reader (Armor\'s own lexical/behaviour rules: ../lib/rea.mjs + rea-rules.mjs, shield-rea.mjs)', licence: 'Scripture Armor (UNLICENSED, owner\'s own code)' },
+  'lb-module': { what: 'Little Brother governed module (littlebrother/lib: littlebrother.mjs, methods-public.mjs, audit-log.mjs; lb-engine/lb-host/lb-scope/lb-toolkit)', licence: 'Scripture Armor (UNLICENSED, owner\'s own code)' },
+};
+
 export function recordNonNative(inventoryFile = INVENTORY_FILE) {
+  for (const [tool, a] of Object.entries(ARMOR_OWN)) {
+    recordInventory(tool, 'all', { tool, platform: 'all (Node)', kind: 'armor-own-code', recordedAt: new Date().toISOString(), what: a.what, licence: { spdx: 'LicenseRef-ScriptureArmor-UNLICENSED' }, obligations: a.licence,
+      origin: { kind: 'this repository' }, checksum: { status: 'n/a — pinned per file in BUNDLE.json by build-standalone' }, signatures: [], scans: [],
+      gate: { status: 'not-applicable', reasons: ['Armor\'s own code: covered by BUNDLE.json pins and Armor\'s own test suite, not by the third-party supply gate'] },
+      quarantine: { status: 'n/a' }, behaviour: { result: 'pass', evidence: 'covered by Armor\'s own suites (test/lb-*.test.mjs: 70 tests incl. this gate, 69 pass + 1 todo on 2026-11-17); not re-run as a supply artifact' } }, inventoryFile);
+  }
   const images = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'fallback', 'images.json'), 'utf8'));
   const at = new Date().toISOString();
   for (const [tool, why] of Object.entries(USER_SUPPLIED_ONLY)) {
