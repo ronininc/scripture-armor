@@ -20,8 +20,9 @@ function walk(root) {
 
 /** Hash every Mach-O SECTION's file bytes (per slice for fat files); the code signature lives in __LINKEDIT, outside every section. Returns null if not Mach-O. */
 export function machoSegmentHashes(buf) {
+  if (buf.length < 32) return null;
   const m = buf.readUInt32BE(0);
-  if (m === 0xcafebabe || m === 0xcafebabf) {
+  if ((m === 0xcafebabe || m === 0xcafebabf) && buf.readUInt32BE(4) < 64) { // fat Mach-O (a Java class file also starts 0xcafebabe; its next word is a version > 64)
     const n = buf.readUInt32BE(4); const is64 = m === 0xcafebabf; const slices = [];
     for (let i = 0; i < n; i++) {
       const o = 8 + i * (is64 ? 32 : 20);
@@ -65,7 +66,8 @@ export function compareTrees(official, bundle, { pruneDeny = [] } = {}) {
     if (a.link || b.link) { if (a.link === b.link) res.links.same++; else res.links.differ.push({ rel, official: a.link ?? '(file)', bundle: b.link ?? '(file)' }); continue; }
     const ab = fs.readFileSync(a.file); const bb = fs.readFileSync(b.file);
     if (ab.equals(bb)) { res.identical++; continue; }
-    const am = machoSegmentHashes(ab); const bm = machoSegmentHashes(bb);
+    const safe = (x) => { try { return machoSegmentHashes(x); } catch { return null; } };
+    const am = safe(ab); const bm = safe(bb);
     if (am && bm && JSON.stringify(am) === JSON.stringify(bm)) res.macho_resigned.push({ rel, officialSha256: sha(ab), bundleSha256: sha(bb), segments: am.map((s) => `${s.arch}:${Object.keys(s.segs).join('+')}`) });
     else res.differs.push({ rel, officialSha256: sha(ab), bundleSha256: sha(bb), macho: !!am });
   }
