@@ -12,6 +12,8 @@
   <key>ProgramArguments</key>
   <array>
     <string>__NODE_BIN__</string>
+    <!-- 2026-11-16 vault hardening (review C1/M10): no SIGUSR1 inspector. -->
+    <string>--disable-sigusr1</string>
     <string>__REPO_DIR__/vaultd.mjs</string>
     <string>serve</string>
     <string>--identity-dir</string>
@@ -27,6 +29,17 @@
     <string>__OWNER_HOME__</string>
     <key>PATH</key>
     <string>__PATH_VALUE__</string>
+  </dict>
+  <!-- 2026-11-16 vault hardening (review M10): no core dumps of a process that holds keys. -->
+  <key>SoftResourceLimits</key>
+  <dict>
+    <key>Core</key>
+    <integer>0</integer>
+  </dict>
+  <key>HardResourceLimits</key>
+  <dict>
+    <key>Core</key>
+    <integer>0</integer>
   </dict>
   <key>RunAtLoad</key>
   <true/>

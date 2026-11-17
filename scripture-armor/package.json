@@ -10,6 +10,7 @@
   "files": [
     "armor.mjs",
     "vaultd.mjs",
+    "daemon-hardening.mjs",
     "dock-proof.mjs",
     "output-seal.mjs",
     "bounded-lines.mjs",
