@@ -342,13 +342,37 @@ export function mustScan(root, f) {
 // 5. Static scan with Scripture Armor itself
 // ---------------------------------------------------------------------------------------------------------------
 /** Scan one file with Armor's scan.mjs. Never throws: a scanner failure is a recorded 'unscanned-engine-error'. */
-export async function armorScan(abs, { policy, storeDir, scanFileImpl = null, executable = false } = {}) {
+/**
+ * Kill every process whose command line names this store's scan workdir (the Ghidra wrapper, launch.sh and the JVM).
+ * Needed because scan.mjs's timeout SIGKILLs only the analyzeHeadless wrapper: the JVM is re-parented, keeps the
+ * stdio pipes open, and the scan never settles (observed 2026-11-17 on a 19 MB Go binary).
+ */
+export function killScanWork(storeDir) {
+  const pat = path.join(storeDir, 'scan-work').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const r = run('/usr/bin/pgrep', ['-f', pat]);
+  const pids = String(r.stdout ?? '').split('\n').map(Number).filter((p) => p && p !== process.pid);
+  for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  return pids;
+}
+
+export async function armorScan(abs, { policy, storeDir, scanFileImpl = null, executable = false, watchdogMs = null } = {}) {
   let scanFile = scanFileImpl; let rulesVersion = null;
   try {
     if (!scanFile) { const m = await import('./scan.mjs'); scanFile = m.scanFile; rulesVersion = m.SCAN_RULES_VERSION; }
   } catch (e) { return { verdict: 'scanner-unavailable', error: String(e.message) }; }
   try {
-    const { cls, record } = await scanFile(abs, { policy, storeDir });
+    // Gate watchdog: the policy timeout plus a grace period, enforced here because scan.mjs cannot stop the JVM.
+    const limit = watchdogMs ?? ((policy?.scan?.timeout_s ?? 600) + 120) * 1000;
+    const scanning = Promise.resolve().then(() => scanFile(abs, { policy, storeDir })).then((v) => ({ v }), (e) => ({ e }));
+    let timer; const watchdog = new Promise((res) => { timer = setTimeout(() => res({ watchdog: true }), limit); });
+    const first = await Promise.race([scanning, watchdog]); clearTimeout(timer);
+    if (first.watchdog) {
+      const killed = storeDir ? killScanWork(storeDir) : [];
+      await Promise.race([scanning, new Promise((res) => setTimeout(res, Math.min(30000, limit)))]);
+      return { verdict: 'unscanned-engine-error', error: `ENGINE_TIMEOUT (gate watchdog after ${Math.round(limit / 1000)} s; scan.mjs's own timeout did not stop the analysis — killed ${killed.length} scan process(es))` };
+    }
+    if (first.e) throw first.e;
+    const { cls, record } = first.v;
     const findings = (record.findings ?? []).map((f) => ({ rule: f.rule, severity: f.severity, location: f.location, detail: f.detail ?? null }));
     const engine = `${record.engine?.name ?? 'unknown'} ${record.engine?.version ?? ''} rules ${record.engine?.rules ?? rulesVersion ?? '?'}`.replace(/\s+/g, ' ').trim();
     let verdict = record.verdict;
