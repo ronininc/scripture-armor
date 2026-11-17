@@ -237,8 +237,7 @@ function writeEntryFile(L, vk, meta, plaintext) {
   const e = { format: FORMAT.entry, ...meta };
   const key = entryKey(vk, e.vaultId, e.id, e.version, e.kind);
   try { e.box = sealCommitted({ key, aad: entryAad(e), plaintext }); } finally { wipe(key); }
-  const tag = e.kind === 'internal' ? e.id : e.id;
-  return writeContent(L, 'entries', `${tag}-v${e.version}-${crypto.randomBytes(4).toString('hex')}.json`, e);
+  return writeContent(L, 'entries', `${e.id}-v${e.version}-${crypto.randomBytes(4).toString('hex')}.json`, e);
 }
 function readEntryFile(L, vk, vaultId, ref, expect) {
   const { json: e } = readJson(L.sub('entries', ref.name));
