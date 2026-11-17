@@ -1,6 +1,6 @@
 {
   "schema": "scripture-armor.lb-supply-inventory/1",
-  "updated": "2026-11-17T12:20:38.045Z",
+  "updated": "2026-11-17T12:48:19.844Z",
   "tools": {
     "gobuster": {
       "darwin-arm64": {
@@ -218,6 +218,48 @@
         "obligations": "Apache-2.0: ship the LICENSE text and any NOTICE file unchanged; state changes if modified. Go module notices (as for the other Go tools) must ship. No source obligation.",
         "missingDependencies": [],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "gobuster",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.8.2-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "gobuster",
+        "licence": {
+          "text": "Apache-2.0",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): index.html           (Status: 200) [Size: 69] admin                (Status: 301) [Size: 0] [--> /admin/]",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "ffuf": {
@@ -475,6 +517,48 @@
         "obligations": "MIT: ship ffuf's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself.",
         "missingDependencies": [],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "ffuf",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "2.3.0-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "ffuf",
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): admin index.html",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "dalfox": {
@@ -795,6 +879,47 @@
         "obligations": "MIT: ship LICENSE. dalfox v3 is Rust: the statically linked crates' licences (dalfox.cdx.xml SBOM on the release lists them) must ship as notices.",
         "missingDependencies": [],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "dalfox",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "image": {
+          "key": "artex",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316",
+          "name": "artex:latest"
+        },
+        "package": null,
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "invoked-args-rejected (exit 2): dalfox v3 rejected the probe arguments (exit 2); not re-run — no successful run recorded",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "testssl-sh": {
@@ -3538,6 +3663,48 @@
           "system bash 3.2 + /usr/bin/openssl (LibreSSL 3.3) — testssl.sh warns about LibreSSL coverage; a full OpenSSL build is not shipped"
         ],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "testssl-sh",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.2.4+dfsg-2",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "testssl.sh",
+        "licence": {
+          "text": "GPL-2.0",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): #####################################################################   (no TLS fixture in this probe)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "sqlmap": {
@@ -28327,6 +28494,48 @@
         "notes": [
           "Armor lexical scan flagged sqlmap's own payload/data files (e.g. data/procs/*.sql matched a Python eval rule) — exact findings are in scans[]; nothing was acknowledged"
         ]
+      },
+      "linux-arm64": {
+        "tool": "sqlmap",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "1.10.10-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "sqlmap",
+        "licence": {
+          "text": "GPL-2.0+ with sqlmap derived-work interpretation; commercial licence sold",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): ",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "ssh-audit": {
@@ -32754,7 +32963,51 @@
         "missingDependencies": [
           "Python 3 runtime (python-runtime recipe or user-supplied)"
         ],
-        "notes": []
+        "notes": [
+          "Trust anchor caveat: the signing key (jtesta_2026-2029, CFA2DF74CC38D1F0A747674842DA6508C11BD64E) is published on the same release. Its continuity signature (jtesta_2026-2029.asc.sig) is by the 2020-2025 key 9C61F6A9A3E9BCA004A63C66E44F5FD3B799916A, which OpenPGP.js refuses today because that key has expired — continuity was therefore NOT verified."
+        ]
+      },
+      "linux-arm64": {
+        "tool": "ssh-audit",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.3.0-2",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "ssh-audit",
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): # ssh-audit v3.3.0, https://github.com/jtesta/ssh-audit    (no SSH fixture in this probe)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "nikto": {
@@ -34815,6 +35068,48 @@
         "notes": [
           "Armor scan coverage gap: the 32 program/plugins/*.plugin files are Perl without a shebang or a known extension, so Armor's classifier filed them as data (not lexically analysed)"
         ]
+      },
+      "linux-arm64": {
+        "tool": "nikto",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "1:2.6.1-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "nikto",
+        "licence": {
+          "text": "GPL-2 code; databases only distributable inside the official package",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): + Target IP:          127.0.0.1 + Target Hostname:    127.0.0.1 + Target Port:        8000 + Server: SimpleHTTP/0.6 Python/3.14.8 + 1 host(s) tested",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "yara": {
@@ -45352,6 +45647,48 @@
           "status": "not-attempted",
           "reason": "the source tree was QUARANTINED by the supply gate before any build script (configure/make/cargo) ran — building would execute code from an unadmitted tree",
           "toolchain": "present: Apple clang 21.0.0, GNU make 3.81, cmake, cargo 1.98.1 + rustc (Homebrew), go 1.27.1, pkg-config, Homebrew openssl@3 headers + static libs; ABSENT: autoconf, automake, GNU libtool(ize)"
+        }
+      },
+      "linux-arm64": {
+        "tool": "yara",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "4.5.8-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "yara",
+        "licence": {
+          "text": "BSD-3-Clause",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): lb /tmp/fx/index.html",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
         }
       }
     },
@@ -95173,6 +95510,48 @@
         "notes": [
           "1.9.0-jumbo-1 (2019) is the latest SIGNED release; Kali ships a 2026 git snapshot that has no signed release artifact"
         ]
+      },
+      "linux-arm64": {
+        "tool": "john",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "1.9.0-Jumbo-1+git20261011-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "john",
+        "licence": {
+          "text": "GPL-2.0+ (jumbo: mixed, some relaxed)",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): Session completed 0 password hashes cracked, 1 left",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "hydra": {
@@ -98778,6 +99157,48 @@
           "optional protocol libs (libssh, mysql, postgres, freerdp...) absent; a minimal build would cover fewer protocols"
         ],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "hydra",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "9.7-2",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "hydra",
+        "licence": {
+          "text": "AGPL-3.0 with OpenSSL exception",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): 1 of 1 target successfully completed, 2 valid passwords found",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "binwalk": {
@@ -104741,6 +105162,48 @@
           "binwalk v3 extraction relies on external extractors (7z, sasquatch, jefferson, unblob tools...) for most formats; signature identification works without them"
         ],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "binwalk",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "2.4.3+dfsg1-3",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "binwalk",
+        "licence": {
+          "text": "MIT (v2 python)",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): DECIMAL       HEXADECIMAL     DESCRIPTION 0             0x0             HTML document header 62            0x3E            HTML document footer",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "exiftool": {
@@ -134583,6 +135046,48 @@
           "uses the macOS system perl (/usr/bin/perl 5.34); Apple marks scripting runtimes deprecated — a future macOS may drop it"
         ],
         "notes": []
+      },
+      "linux-arm64": {
+        "tool": "exiftool",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "13.55+dfsg-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "libimage-exiftool-perl",
+        "licence": {
+          "text": "Perl terms (Artistic or GPL-1+)",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): File Type                       : HTML File Type Extension             : html",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     },
     "python-runtime": {
@@ -190975,6 +191480,1554 @@
           "Apple Developer ID Installer signature (Cisco, DE8Y96K9QP) verified and notarized; the Talos OpenPGP .sig is SHA-1 and was not re-checked with SHA-1 permitted (payload pruned after recording). The gate requires every publisher signature to verify, so the SHA-1 rejection alone already quarantines (not releasable by acknowledgement).",
           "No ClamAV signature database is shipped or was downloaded: freshclam (Cisco-Talos mirror terms, rate limits) or a user-supplied database is required for clamscan to detect anything beyond custom rules."
         ]
+      },
+      "linux-arm64": {
+        "tool": "clamav",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "1.4.6+dfsg-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "clamav",
+        "licence": {
+          "text": "GPL-2.0; signature DB downloaded separately (not shipped)",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 1): /tmp/w/sample.bin: LB-Fixture-Sig.UNOFFICIAL FOUND  (custom fixture signature; no ClamAV database is shipped)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "subfinder": {
+      "darwin-arm64": {
+        "tool": "subfinder",
+        "displayName": "subfinder (ProjectDiscovery)",
+        "version": "2.17.0",
+        "platform": "darwin-arm64",
+        "kind": "upstream-binary-release",
+        "recordedAt": "2026-11-17T12:20:09.117Z",
+        "licence": {
+          "spdx": "MIT",
+          "class": "permissive",
+          "obligations": "MIT: ship subfinder's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself."
+        },
+        "upstream": "https://github.com/projectdiscovery/subfinder",
+        "signatures": [
+          {
+            "kind": "gh-attestation",
+            "status": "none-published",
+            "repo": "projectdiscovery/subfinder",
+            "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/subfinder/attestations/sha256:012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)"
+          }
+        ],
+        "scans": [
+          {
+            "path": "(archive) subfinder_2.17.0_macOS_arm64.zip",
+            "sha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/1",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/1)"
+            }
+          },
+          {
+            "path": "subfinder",
+            "sha256": "ddef1d9d1eb6659987d3685b49fdf4a8680be4b4dbf14545d5c25a8aba436f92",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) \tat java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328) | \tat generic.concurrent.FutureTaskMonitor.run(FutureTaskMonitor.java:75) | \tat java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) | \tat java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) | \tat java.base/java.lang.Thread.runWith(Thread.java:1487) | \t... 1 more"
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "a.out",
+              "spctl": "/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/extract/subfinder/subfinder: rejected"
+            },
+            "linked": {
+              "status": "ok",
+              "libs": [
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libresolv.9.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+                  "class": "system"
+                }
+              ]
+            }
+          }
+        ],
+        "origin": {
+          "url": "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_arm64.zip",
+          "finalUrl": "https://release-assets.githubusercontent.com/github-production-release-asset/127519518/e213606e-220c-4880-a4af-9f8563c31a3a?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-11-17T13%3A17%3A44Z&rscd=attachment%3B+filename%3Dsubfinder_2.17.0_macOS_arm64.zip&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-11-17T12%3A16%3A45Z&ske=2026-11-17T13%3A17%3A44Z&sks=b&skv=2018-11-09&sig=rGX4puMEJYLlBIoIqX1umJRLGeJU3dBoEITvASHMEFM%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NDkxODMwOSwibmJmIjoxNzk0OTE4MDA5LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.SGBC9Cr1fFTJoQEKVKZD8tttDsZ6z0NqUr6DW2qmLE0&response-content-disposition=attachment%3B%20filename%3Dsubfinder_2.17.0_macOS_arm64.zip&response-content-type=application%2Foctet-stream",
+          "hops": [
+            "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_arm64.zip",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/127519518/e213606e-220c-4880-a4af-9f8563c31a3a?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-11-17T13%3A17%3A44Z&rscd=attachment%3B+filename%3Dsubfinder_2.17.0_macOS_arm64.zip&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-11-17T12%3A16%3A45Z&ske=2026-11-17T13%3A17%3A44Z&sks=b&skv=2018-11-09&sig=rGX4puMEJYLlBIoIqX1umJRLGeJU3dBoEITvASHMEFM%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NDkxODMwOSwibmJmIjoxNzk0OTE4MDA5LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.SGBC9Cr1fFTJoQEKVKZD8tttDsZ6z0NqUr6DW2qmLE0&response-content-disposition=attachment%3B%20filename%3Dsubfinder_2.17.0_macOS_arm64.zip&response-content-type=application%2Foctet-stream"
+          ],
+          "size": 9883401,
+          "sha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+          "fetchedAt": "2026-11-17T12:20:12.220Z",
+          "origin": {
+            "kind": "github-release",
+            "repo": "projectdiscovery/subfinder"
+          },
+          "file": "subfinder_2.17.0_macOS_arm64.zip"
+        },
+        "checksum": {
+          "status": "verified",
+          "algo": "sha256",
+          "checksumSource": "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_checksums.txt",
+          "expected": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+          "checksumFileSha256": "115acad346b14570ba1fbc98adb49bce97f9ed7e451de226d4c5b0b2087e495c"
+        },
+        "extraction": {
+          "sandbox": "sandbox-exec: network denied, writes only to the extraction dir",
+          "tool": "zip",
+          "files": 3,
+          "links": 0,
+          "problems": []
+        },
+        "notices": [
+          {
+            "path": "LICENSE.md",
+            "sha256": "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb",
+            "size": 1079
+          }
+        ],
+        "scanPlan": {
+          "files": 2,
+          "binaries": 1,
+          "ghidraTimeoutS": 900
+        },
+        "scanSummary": {
+          "not-applicable": 1,
+          "unscanned-engine-error": 1
+        },
+        "gate": {
+          "status": "quarantined",
+          "releasable": true,
+          "reasons": [
+            "subfinder: unscanned-engine-error (GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) \tat java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328) | \tat generic.concurrent.FutureTaskMonitor.run(FutureTaskMonitor.java:75) | \tat java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) | \tat java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) | \tat java.base/java.lang.Thread.runWith(Thread.java:1487) | \t... 1 more)"
+          ],
+          "findingsToAcknowledge": 1,
+          "ownerRelease": "requires an owner-signed acknowledgement of every finding (none supplied)",
+          "findingsToAcknowledgeCount": 1
+        },
+        "quarantine": {
+          "status": "quarantined",
+          "dir": "/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/subfinder",
+          "reasons": [
+            "subfinder: unscanned-engine-error (GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) \tat java.base/java.util.concurrent.FutureTask.run(FutureTask.java:328) | \tat generic.concurrent.FutureTaskMonitor.run(FutureTaskMonitor.java:75) | \tat java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090) | \tat java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614) | \tat java.base/java.lang.Thread.runWith(Thread.java:1487) | \t... 1 more)"
+          ],
+          "releasable": true
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate before execution; the gate never executes a quarantined artifact"
+        },
+        "obligations": "MIT: ship subfinder's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself.",
+        "missingDependencies": [],
+        "notes": []
+      },
+      "linux-arm64": {
+        "tool": "subfinder",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "image": {
+          "key": "artex",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316",
+          "name": "artex:latest"
+        },
+        "package": null,
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): Subfinder is a subdomain discovery tool that discovers subdomains for websites by using passive online sources.  (passive DNS sources need internet)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "httpx": {
+      "darwin-arm64": {
+        "tool": "httpx",
+        "displayName": "httpx (ProjectDiscovery)",
+        "version": "1.12.0",
+        "platform": "darwin-arm64",
+        "kind": "upstream-binary-release",
+        "recordedAt": "2026-11-17T12:27:42.138Z",
+        "licence": {
+          "spdx": "MIT",
+          "class": "permissive",
+          "obligations": "MIT: ship httpx's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself."
+        },
+        "upstream": "https://github.com/projectdiscovery/httpx",
+        "signatures": [
+          {
+            "kind": "gh-attestation",
+            "status": "none-published",
+            "repo": "projectdiscovery/httpx",
+            "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/httpx/attestations/sha256:21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)"
+          }
+        ],
+        "scans": [
+          {
+            "path": "(archive) httpx_1.12.0_macOS_arm64.zip",
+            "sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/1",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/1)"
+            }
+          },
+          {
+            "path": "httpx",
+            "sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_TIMEOUT: scan-timeout: Ghidra analysis exceeded 900s — verdict unscanned-engine-error"
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "a.out",
+              "spctl": "/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/extract/httpx/httpx: rejected"
+            },
+            "linked": {
+              "status": "ok",
+              "libs": [
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libresolv.9.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+                  "class": "system"
+                }
+              ]
+            }
+          }
+        ],
+        "origin": {
+          "url": "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_macOS_arm64.zip",
+          "finalUrl": "https://release-assets.githubusercontent.com/github-production-release-asset/267713284/02ab092c-bf63-4424-b989-ec3ae37f038a?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-11-17T13%3A17%3A32Z&rscd=attachment%3B+filename%3Dhttpx_1.12.0_macOS_arm64.zip&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-11-17T12%3A17%3A01Z&ske=2026-11-17T13%3A17%3A32Z&sks=b&skv=2018-11-09&sig=zvvxG2SLa14Bjz6DNN0UWXJxBeWUwS0tHSU%2FOkA3ok0%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NDkyMDI2MiwibmJmIjoxNzk0OTE4NDYyLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.MJN_fMEogxltQ_bt4S65W1FBUURAt6QEmX2R86oYahU&response-content-disposition=attachment%3B%20filename%3Dhttpx_1.12.0_macOS_arm64.zip&response-content-type=application%2Foctet-stream",
+          "hops": [
+            "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_macOS_arm64.zip",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/267713284/02ab092c-bf63-4424-b989-ec3ae37f038a?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-11-17T13%3A17%3A32Z&rscd=attachment%3B+filename%3Dhttpx_1.12.0_macOS_arm64.zip&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-11-17T12%3A17%3A01Z&ske=2026-11-17T13%3A17%3A32Z&sks=b&skv=2018-11-09&sig=zvvxG2SLa14Bjz6DNN0UWXJxBeWUwS0tHSU%2FOkA3ok0%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NDkyMDI2MiwibmJmIjoxNzk0OTE4NDYyLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.MJN_fMEogxltQ_bt4S65W1FBUURAt6QEmX2R86oYahU&response-content-disposition=attachment%3B%20filename%3Dhttpx_1.12.0_macOS_arm64.zip&response-content-type=application%2Foctet-stream"
+          ],
+          "size": 18856626,
+          "sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+          "fetchedAt": "2026-11-17T12:27:47.328Z",
+          "origin": {
+            "kind": "github-release",
+            "repo": "projectdiscovery/httpx"
+          },
+          "file": "httpx_1.12.0_macOS_arm64.zip"
+        },
+        "checksum": {
+          "status": "verified",
+          "algo": "sha256",
+          "checksumSource": "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_checksums.txt",
+          "expected": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+          "checksumFileSha256": "541586a8d1bc7e30f3f31ff954baca6ac3e02cd74363378b7773375a78259c02"
+        },
+        "extraction": {
+          "sandbox": "sandbox-exec: network denied, writes only to the extraction dir",
+          "tool": "zip",
+          "files": 3,
+          "links": 0,
+          "problems": []
+        },
+        "notices": [
+          {
+            "path": "LICENSE.md",
+            "sha256": "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb",
+            "size": 1079
+          }
+        ],
+        "scanPlan": {
+          "files": 2,
+          "binaries": 1,
+          "ghidraTimeoutS": 900
+        },
+        "scanSummary": {
+          "not-applicable": 1,
+          "unscanned-engine-error": 1
+        },
+        "gate": {
+          "status": "quarantined",
+          "releasable": true,
+          "reasons": [
+            "httpx: unscanned-engine-error (ENGINE_TIMEOUT: scan-timeout: Ghidra analysis exceeded 900s — verdict unscanned-engine-error)"
+          ],
+          "findingsToAcknowledge": 1,
+          "ownerRelease": "requires an owner-signed acknowledgement of every finding (none supplied)",
+          "findingsToAcknowledgeCount": 1
+        },
+        "quarantine": {
+          "status": "quarantined",
+          "dir": "/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/httpx",
+          "reasons": [
+            "httpx: unscanned-engine-error (ENGINE_TIMEOUT: scan-timeout: Ghidra analysis exceeded 900s — verdict unscanned-engine-error)"
+          ],
+          "releasable": true
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate before execution; the gate never executes a quarantined artifact"
+        },
+        "obligations": "MIT: ship httpx's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself.",
+        "missingDependencies": [],
+        "notes": []
+      },
+      "linux-arm64": {
+        "tool": "httpx",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "image": {
+          "key": "artex",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316",
+          "name": "artex:latest"
+        },
+        "package": null,
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): http://127.0.0.1:8000 [LB fixture]",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "rea": {
+      "all": {
+        "tool": "rea",
+        "platform": "all (Node)",
+        "kind": "armor-own-code",
+        "recordedAt": "2026-11-17T12:47:49.831Z",
+        "what": "REA static reader (Armor's own lexical/behaviour rules: ../lib/rea.mjs + rea-rules.mjs, shield-rea.mjs)",
+        "licence": {
+          "spdx": "LicenseRef-ScriptureArmor-UNLICENSED"
+        },
+        "obligations": "Scripture Armor (UNLICENSED, owner's own code)",
+        "origin": {
+          "kind": "this repository"
+        },
+        "checksum": {
+          "status": "n/a — pinned per file in BUNDLE.json by build-standalone"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-applicable",
+          "reasons": [
+            "Armor's own code: covered by BUNDLE.json pins and Armor's own test suite, not by the third-party supply gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "covered by Armor's own suites (test/lb-*.test.mjs: 70 tests incl. this gate, 69 pass + 1 todo on 2026-11-17); not re-run as a supply artifact"
+        }
+      }
+    },
+    "lb-module": {
+      "all": {
+        "tool": "lb-module",
+        "platform": "all (Node)",
+        "kind": "armor-own-code",
+        "recordedAt": "2026-11-17T12:47:49.908Z",
+        "what": "Little Brother governed module (littlebrother/lib: littlebrother.mjs, methods-public.mjs, audit-log.mjs; lb-engine/lb-host/lb-scope/lb-toolkit)",
+        "licence": {
+          "spdx": "LicenseRef-ScriptureArmor-UNLICENSED"
+        },
+        "obligations": "Scripture Armor (UNLICENSED, owner's own code)",
+        "origin": {
+          "kind": "this repository"
+        },
+        "checksum": {
+          "status": "n/a — pinned per file in BUNDLE.json by build-standalone"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-applicable",
+          "reasons": [
+            "Armor's own code: covered by BUNDLE.json pins and Armor's own test suite, not by the third-party supply gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "covered by Armor's own suites (test/lb-*.test.mjs: 70 tests incl. this gate, 69 pass + 1 todo on 2026-11-17); not re-run as a supply artifact"
+        }
+      }
+    },
+    "nmap": {
+      "darwin-arm64": {
+        "tool": "nmap",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Nmap Public Source License (NPSL 0.95): redistribution inside a proprietary product needs an Nmap OEM licence — Armor holds none",
+        "licence": {
+          "spdx": "NPSL-0.95 (Nmap Public Source License)",
+          "obligations": "NPSL: free use/redistribution only under NPSL terms; redistribution inside proprietary software (Armor is UNLICENSED/proprietary) requires an Nmap OEM licence from Nmap Software LLC. Not shipped."
+        },
+        "obligations": "NPSL: free use/redistribution only under NPSL terms; redistribution inside proprietary software (Armor is UNLICENSED/proprietary) requires an Nmap OEM licence from Nmap Software LLC. Not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "nmap",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "7.991+dfsg-1kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "nmap",
+        "licence": {
+          "text": "NPSL 0.95 upstream (Debian repackages as nmap+dfsg) — no redistribution in proprietary products without Nmap OEM",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): 8000/tcp open  http-alt",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "burpsuite": {
+      "darwin-arm64": {
+        "tool": "burpsuite",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "PortSwigger proprietary licence: never redistributable",
+        "licence": {
+          "spdx": "LicenseRef-PortSwigger-proprietary",
+          "obligations": "Proprietary EULA: never redistributed. The user must install and license Burp themselves."
+        },
+        "obligations": "Proprietary EULA: never redistributed. The user must install and license Burp themselves.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "burpsuite",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "2026.10.1-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "burpsuite",
+        "licence": {
+          "text": "Proprietary (PortSwigger) — not redistributable",
+          "class": "not-redistributable"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): /usr/bin/burpsuite /usr/share/burpsuite/burpsuite.jar  (proprietary; GUI)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "metasploit": {
+      "darwin-arm64": {
+        "tool": "metasploit",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "the official macOS installer (metasploit-framework .pkg) is x86_64-only (Rosetta) and installs into /opt; Armor never runs installers; BSD-3 framework plus mixed third-party licences",
+        "licence": {
+          "spdx": "BSD-3-Clause (framework) + mixed third-party (modules/payloads/gems under various licences)",
+          "obligations": "BSD-3: notices; third-party module and gem licences vary per file. Official macOS installer is x86_64-only. Not shipped."
+        },
+        "obligations": "BSD-3: notices; third-party module and gem licences vary per file. Official macOS installer is x86_64-only. Not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "metasploit",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "6.5.7-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "metasploit-framework",
+        "licence": {
+          "text": "BSD-3-Clause framework; bundled third-party components vary",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): Framework: 6.5.7-dev",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "searchsploit": {
+      "darwin-arm64": {
+        "tool": "searchsploit",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Exploit-DB archive (~1 GB of exploit code under per-file/OffSec terms) — size and content terms rule out bundling",
+        "licence": {
+          "spdx": "GPL-2.0-or-later (searchsploit script); Exploit-DB content under per-entry/OffSec terms",
+          "obligations": "Script: GPL-2.0 (ship licence + source). Database: per-entry terms, ~1 GB — not shipped."
+        },
+        "obligations": "Script: GPL-2.0 (ship licence + source). Database: per-entry terms, ~1 GB — not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "searchsploit",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "20261027-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "exploitdb",
+        "licence": {
+          "text": "GPL-2.0+ (tool); Exploit-DB content terms not verified",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): ---------------------------------------------- ---------------------------------  Exploit Title",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "responder": {
+      "darwin-arm64": {
+        "tool": "responder",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "LAN poisoning tool (GPL-3.0): needs raw sockets/root and Linux-oriented Python deps; out of the native boundary",
+        "licence": {
+          "spdx": "GPL-3.0-only",
+          "obligations": "GPL-3.0: licence + corresponding source; not shipped (LAN poisoning, needs root/raw sockets)."
+        },
+        "obligations": "GPL-3.0: licence + corresponding source; not shipped (LAN poisoning, needs root/raw sockets).",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "responder",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.2.2.0-0kali2",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "responder",
+        "licence": {
+          "text": "GPL-3.0",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): __   .----.-----.-----.-----.-----.-----.--",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "setoolkit": {
+      "darwin-arm64": {
+        "tool": "setoolkit",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "social-engineering toolkit: interactive, Linux-oriented, mixed licences",
+        "licence": {
+          "spdx": "BSD-3-Clause (SET) + mixed (Debian: GPL-2+/Other/UNKNOWN)",
+          "obligations": "Mixed; not shipped."
+        },
+        "obligations": "Mixed; not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "setoolkit",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "8.1.3+git20260604-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "set",
+        "licence": {
+          "text": "BSD-style + others (Debian: GPL-2+, Other, UNKNOWN)",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): /usr/bin/setoolkit /usr/share/set/setoolkit  (interactive; social engineering)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "beef-xss": {
+      "darwin-arm64": {
+        "tool": "beef-xss",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Ruby server application (GPL-2.0 with derived-work interpretation) needing a Ruby + gems runtime and a browser hook server",
+        "licence": {
+          "spdx": "GPL-2.0 (BeEF states a derived-work interpretation; commercial licence sold)",
+          "obligations": "GPL-2.0: licence + source; derived-work interpretation needs legal review. Not shipped."
+        },
+        "obligations": "GPL-2.0: licence + source; derived-work interpretation needs legal review. Not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "beef-xss",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "0.6.0.0-0kali6",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "beef-xss",
+        "licence": {
+          "text": "GPL-2.0 with derived-work interpretation; commercial licence sold",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): /usr/share/beef-xss/beef  (server; needs a configured service)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "evil-winrm": {
+      "darwin-arm64": {
+        "tool": "evil-winrm",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Ruby gem (LGPL-3.0) needing Ruby >= 2.3 + winrm gems; macOS system Ruby is 2.6 (deprecated) and gems would be installed into the user environment",
+        "licence": {
+          "spdx": "LGPL-3.0-only",
+          "obligations": "LGPL-3.0: licence + source of the library/gem, allow relinking/replacement. Not shipped."
+        },
+        "obligations": "LGPL-3.0: licence + source of the library/gem, allow relinking/replacement. Not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "evil-winrm",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "4.1-0kali3",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "evil-winrm",
+        "licence": {
+          "text": "LGPL-3.0",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): v4.1  (needs a WinRM target)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "bbot": {
+      "darwin-arm64": {
+        "tool": "bbot",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Python application (AGPL-3.0) with large dependency set and module installers that fetch tools at run time",
+        "licence": {
+          "spdx": "AGPL-3.0-only",
+          "obligations": "AGPL-3.0: licence + corresponding source, including to network users of a modified version. Not shipped."
+        },
+        "obligations": "AGPL-3.0: licence + corresponding source, including to network users of a modified version. Not shipped.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "bbot",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "image": {
+          "key": "artex",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316",
+          "name": "artex:latest"
+        },
+        "package": null,
+        "licence": {
+          "text": "AGPL-3.0",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): ______   _____   ____ _______",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "netexec": {
+      "darwin-arm64": {
+        "tool": "netexec",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Python application (BSD-2) with impacket and native dependencies; no official macOS build",
+        "licence": {
+          "spdx": "BSD-2-Clause",
+          "obligations": "BSD-2: notices (plus impacket Apache-1.1-style licence and other deps). Not shipped natively: no official macOS build."
+        },
+        "obligations": "BSD-2: notices (plus impacket Apache-1.1-style licence and other deps). Not shipped natively: no official macOS build.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "netexec",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "1.5.1-0kali2",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "netexec",
+        "licence": {
+          "text": "BSD-2-Clause",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): [*] First time use detected [*] Creating home directory structure  (needs SMB/WinRM/etc. targets)",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "wapiti": {
+      "darwin-arm64": {
+        "tool": "wapiti",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Python application (GPL-2.0+) with many dependencies; no official macOS build",
+        "licence": {
+          "spdx": "GPL-2.0-or-later",
+          "obligations": "GPL-2.0+: licence + source. Not shipped natively."
+        },
+        "obligations": "GPL-2.0+: licence + source. Not shipped natively.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "wapiti",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.2.10+dfsg-4",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "wapiti",
+        "licence": {
+          "text": "GPL-2.0+",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): [*] Generating report... A report has been generated in the file /tmp/w/wapiti.txt",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "whatweb": {
+      "darwin-arm64": {
+        "tool": "whatweb",
+        "platform": "darwin-arm64",
+        "kind": "user-supplied-only",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "label": "USER-SUPPLIED — NOT PACKAGED BY ARMOR",
+        "limitation": "Ruby application (GPL-2.0+) needing Ruby gems; no official macOS build",
+        "licence": {
+          "spdx": "GPL-2.0-or-later",
+          "obligations": "GPL-2.0+: licence + source. Not shipped natively."
+        },
+        "obligations": "GPL-2.0+: licence + source. Not shipped natively.",
+        "origin": null,
+        "checksum": {
+          "status": "n/a — Armor downloads nothing for this tool"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-packaged",
+          "reasons": [
+            "user-supplied only: the user installs it; lb-user-supplied.mjs pins the user-chosen path + sha256 and runs the Armor scan before first use"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "not-available",
+          "evidence": "nothing native exists to test; see the linux-arm64 fallback record for container evidence"
+        }
+      },
+      "linux-arm64": {
+        "tool": "whatweb",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "0.6.4-1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "whatweb",
+        "licence": {
+          "text": "GPL-2.0+",
+          "class": "licensing-decision"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): http://127.0.0.1:8000 [200 OK] Country[RESERVED][ZZ], HTTPServer[SimpleHTTP/0.6 Python/3.14.8], IP[127.0.0.1], Python[3.14.8], Title[LB fixture]",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "nuclei": {
+      "linux-arm64": {
+        "tool": "nuclei",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "3.11.1-0kali1",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "nuclei",
+        "licence": {
+          "text": "MIT (Go module notices required)",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): [lb-fixture-title] [http] [info] http://127.0.0.1:8000/",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "hashcat": {
+      "linux-arm64": {
+        "tool": "hashcat",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "version": "7.1.2+ds1-4",
+        "image": {
+          "key": "kali-bench",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+          "name": "ronin-kali-bench:latest"
+        },
+        "package": "hashcat",
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "partial",
+          "evidence": "help-only (exit 0): v7.1.2 hashcat (v7.1.2) starting in backend information mode  /nonexistent/.local/share/hashcat/sessions/backend_info.pid: No such file or directory  (CPU/OpenCL backend inside the container not assum",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
+      }
+    },
+    "katana": {
+      "linux-arm64": {
+        "tool": "katana",
+        "platform": "linux-arm64",
+        "kind": "managed-isolated-linux-fallback",
+        "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+        "recordedAt": "2026-11-17T12:47:49.964Z",
+        "image": {
+          "key": "artex",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316",
+          "name": "artex:latest"
+        },
+        "package": null,
+        "licence": {
+          "text": "MIT",
+          "class": "redistributable-permissive"
+        },
+        "origin": {
+          "kind": "pre-existing local container image (Kali/Debian packages, apt-signed upstream)",
+          "note": "the image was NOT fetched through the supply gate; it is used only through lb-container-fallback.mjs (opt-in, --network none, fixture targets only) and never packaged"
+        },
+        "checksum": {
+          "status": "n/a (image pinned by content id)",
+          "ref": "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+        },
+        "signatures": [],
+        "scans": [],
+        "gate": {
+          "status": "not-gated-fallback-only",
+          "reasons": [
+            "container fallback images are pre-existing on the build Mac and are never packaged; they have not been through lb-supply-gate"
+          ]
+        },
+        "quarantine": {
+          "status": "n/a"
+        },
+        "behaviour": {
+          "result": "pass",
+          "evidence": "ran (exit 0): http://127.0.0.1:8000 http://127.0.0.1:8000/a?q=1",
+          "sandbox": "docker --network none --read-only --cap-drop ALL --user 65534:65534; fixture on the container loopback (littlebrother/fallback/probe-*.sh, 2026-11-17 run)"
+        }
       }
     }
   }
