@@ -34,6 +34,13 @@ function syntheticCatalog(root, { tamper = false, link = false, onlySystem = fal
   const file = path.join(root, 'catalog.json'); fs.writeFileSync(file, JSON.stringify(c));
   return file;
 }
+/** A synthetic supply-gate inventory admitting (or not) the synthetic nuclei stub bytes. */
+function syntheticInventory(root, { status = 'admitted', verdict = 'pass', shaOverride = null } = {}) {
+  const tool = path.join(root, 'src-bin', 'nuclei');
+  const file = path.join(root, 'inventory.json');
+  fs.writeFileSync(file, JSON.stringify({ schema: 'scripture-armor.lb-supply-inventory/1', tools: { nuclei: { 'darwin-arm64': { gate: { status, reasons: status === 'admitted' ? [] : ['bin/nuclei: warn'] }, scans: [{ path: 'nuclei', sha256: shaOverride ?? sha(tool), scan: { verdict } }] } } } }));
+  return file;
+}
 
 test('the committed catalog validates; nuclei is pinned to the local Homebrew build; curl is system-only on macOS; nothing is Linux-only', () => {
   assert.deepEqual(validateToolkitCatalog(catalog), []);
@@ -68,7 +75,7 @@ test('assembly → build staging → BUNDLE pins → Armor\'s verifier: verified
   const root = tmp();
   try {
     const out = path.join(root, 'toolkit');
-    const a = assembleLbToolkit({ catalogFile: syntheticCatalog(root), out, platform: 'darwin-arm64' });
+    const a = assembleLbToolkit({ catalogFile: syntheticCatalog(root), inventoryFile: syntheticInventory(root), out, platform: 'darwin-arm64' });
     assert.deepEqual(a.included.map((i) => i.name), ['nuclei']);
     const bundle = path.join(root, 'armor'); fs.mkdirSync(path.join(bundle, 'littlebrother'), { recursive: true });
     fs.copyFileSync(CATALOG, path.join(bundle, 'littlebrother', 'toolkit.json')); // what stageStandaloneSources copies
@@ -85,9 +92,15 @@ test('assembler refusals: existing output, changed bytes, links, nothing shippab
     const exists = path.join(root, 'exists'); fs.mkdirSync(exists); fs.mkdirSync(path.join(root, 'a'));
     const good = syntheticCatalog(path.join(root, 'a'));
     assert.throws(() => assembleLbToolkit({ catalogFile: good, out: exists, platform: 'darwin-arm64' }), /already exists/);
+    // Supply gate: quarantined, unscanned-other-bytes and absent records all exclude the tool (so nothing is shippable).
+    for (const [k, inv] of [['q', { status: 'quarantined', verdict: 'warn' }], ['s', { shaOverride: 'f'.repeat(64) }], ['n', null]]) {
+      const invFile = inv ? syntheticInventory(path.join(root, 'a'), inv) : path.join(root, 'no-such-inventory.json');
+      assert.throws(() => assembleLbToolkit({ catalogFile: good, inventoryFile: invFile, out: path.join(root, `${k}-out`), platform: 'darwin-arm64' }), /no shippable tool for darwin-arm64 \(nuclei: not-admitted-by-supply-gate/);
+      assert.equal(fs.existsSync(path.join(root, `${k}-out`)), false);
+    }
     for (const [k, opts, re] of [['b', { tamper: true }, /does not match its catalog pin/], ['c', { link: true }, /not a regular file/], ['d', { onlySystem: true }, /no shippable tool for darwin-arm64/]]) {
       fs.mkdirSync(path.join(root, k)); const cat = syntheticCatalog(path.join(root, k), opts);
-      assert.throws(() => assembleLbToolkit({ catalogFile: cat, out: path.join(root, `${k}-out`), platform: 'darwin-arm64' }), re);
+      assert.throws(() => assembleLbToolkit({ catalogFile: cat, inventoryFile: syntheticInventory(path.join(root, k)), out: path.join(root, `${k}-out`), platform: 'darwin-arm64' }), re);
       assert.equal(fs.existsSync(path.join(root, `${k}-out`)), false, 'a refused assembly leaves no output');
     }
     assert.throws(() => assembleLbToolkit({ out: 'relative/out' }), /absolute/);
