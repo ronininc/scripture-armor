@@ -122,8 +122,9 @@ export function migrationStatus({ item, vault }) {
     retiringCopy: Boolean(statPrivate(retiringFile(item))),
     marker: Boolean(statPrivate(item.markerFile)),
     journal: journal(item)?.state || null,
-    vaultRecord: vault ? Boolean(vault.record(item.recordName)) : null,
-    vaultEntry: vault?.list ? entryExists(vault, item.entryId) : null,
+    // F-12: with no vault, openVault() yields no record()/list(): report 'no vault' instead of crashing
+    vaultRecord: typeof vault?.record === 'function' ? Boolean(vault.record(item.recordName)) : null,
+    vaultEntry: typeof vault?.list === 'function' ? entryExists(vault, item.entryId) : null,
   };
   s.phase = s.marker && !s.source.present && !s.retiringCopy ? 'retired'
     : s.marker || s.retiringCopy ? 'retire-interrupted'

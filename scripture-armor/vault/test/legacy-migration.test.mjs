@@ -271,3 +271,16 @@ test('source code: the migration and integration modules have no network use', (
     assert.doesNotMatch(code, /from 'node:(net|http|https|dns|tls|dgram)'|fetch\(/, f);
   }
 });
+
+test('F-12: migrate-cli status with no vault reports not-migrated instead of crashing (and changes nothing)', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const fs2 = await import('node:fs'); const os2 = await import('node:os'); const path2 = await import('node:path');
+  const T = fs2.mkdtempSync(path2.join(os2.tmpdir(), 'mig-status-'));
+  try {
+    const cli = path2.join(path2.dirname(new URL(import.meta.url).pathname), '..', 'migrate-cli.mjs');
+    const r = spawnSync(process.execPath, [cli, 'identity', 'status', '--vault-dir', path2.join(T, 'v'), '--checkpoint', path2.join(T, 'c.json'), '--identity-dir', path2.join(T, 'id')], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /not-migrated/);
+    assert.equal(fs2.existsSync(path2.join(T, 'v')), false, 'status must not create a vault');
+  } finally { fs2.rmSync(T, { recursive: true, force: true }); }
+});
