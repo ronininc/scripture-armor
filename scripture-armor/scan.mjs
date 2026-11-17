@@ -27,6 +27,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { attachExplanation } from './finding-explain.mjs';
+import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -510,6 +511,40 @@ export function findJdk(policy) {
   return null;
 }
 
+// Ghidra 12.2 never treats its install tree as read-only: building the
+// language list (SleighLanguageFile.fromSlaFilename) opens `<lang>.sla.lock`
+// in "rw" mode beside EVERY .sla whose directory is writable, whether or not
+// the .sla needs recompiling. Pre-built .sla files therefore do not prevent
+// the write. Run in place from a signed .app, that adds ~135 unsealed files
+// and breaks `codesign --verify --strict`. So a packaged engine (a tools/ghidra
+// tree pinned by a BUNDLE.json) is NEVER run in place: it is replaced by the
+// hash-verified per-user copy from analysis-runtime.mjs, and an engine inside
+// an .app bundle with no manifest to verify a copy against is refused.
+export function packagedGhidraBundleRoot(home) {
+  let real;
+  try { real = fs.realpathSync(home); } catch { return null; }
+  const tools = path.dirname(real), root = path.dirname(tools);
+  if (path.basename(tools) === 'tools' && fs.existsSync(path.join(root, 'BUNDLE.json'))) return root;
+  if (/\.app\/Contents(\/|$)/i.test(real)) {
+    const e = new Error('GHIDRA_IN_SIGNED_BUNDLE: refusing to run Ghidra in place inside an application bundle without a BUNDLE.json to verify a writable copy against — binary scan fails closed');
+    e.code = 'GHIDRA_IN_SIGNED_BUNDLE';
+    throw e;
+  }
+  return null;
+}
+const stagedRuntimes = new Map();
+export function runnableGhidraHome(home) {
+  const bundleRoot = packagedGhidraBundleRoot(home);
+  if (!bundleRoot) return home;
+  const key = `${os.homedir()}\0${bundleRoot}`;
+  let staged = stagedRuntimes.get(key);
+  if (!staged || !fs.existsSync(path.join(staged, 'support', HEADLESS_NAME))) {
+    staged = preparePackagedAnalysisRuntime({ bundleRoot });
+    stagedRuntimes.set(key, staged);
+  }
+  return staged;
+}
+
 function ghidraVersion(home) {
   try {
     const props = fs.readFileSync(path.join(home, 'Ghidra', 'application.properties'), 'utf8');
@@ -562,6 +597,9 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
     e.code = 'GHIDRA_NOT_FOUND';
     throw e;
   }
+  // Never hand the JVM a packaged (signed) Ghidra tree: see runnableGhidraHome.
+  const home = runnableGhidraHome(gh.home);
+  const headless = path.join(home, 'support', HEADLESS_NAME);
   const jdk = findJdk(policy);
   const workRoot = path.join(storeDir, 'scan-work');
   fs.mkdirSync(workRoot, { recursive: true, mode: 0o700 });
@@ -578,7 +616,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
     const env = { ...process.env };
     if (jdk) env.JAVA_HOME = jdk;
     const caps = exporterCaps(policy);
-    const res = await spawnWithTimeout(gh.headless, [
+    const res = await spawnWithTimeout(headless, [
       path.join(work, 'proj'), 'ScanProj',
       '-import', staged,
       '-scriptPath', scriptDir,
@@ -607,7 +645,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
       error.code = 'GHIDRA_INVALID_OBSERVATIONS';
       throw error;
     }
-    return { obs, engineVersion: ghidraVersion(gh.home), ghidraHome: gh.home, caps };
+    return { obs, engineVersion: ghidraVersion(home), ghidraHome: home, caps };
   } finally {
     try { fs.rmSync(work, { recursive: true, force: true }); } catch {}
   }
