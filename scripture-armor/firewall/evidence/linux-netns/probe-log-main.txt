@@ -1,0 +1,883 @@
+$ uname -r
+  -> exit 0
+  stdout: 6.12.76-linuxkit
+$ iptables --version
+  -> exit 0
+  stdout: iptables v1.8.13 (nf_tables)
+$ python3 --version
+  -> exit 0
+  stdout: Python 3.14.8
+ENV {"kernel":"6.12.76-linuxkit","iptables":"iptables v1.8.13 (nf_tables)","node":"v24.21.0","python":"Python 3.14.8"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables -A INPUT -p tcp --dport 9999 -m comment --comment foreign-host-rule -j DROP
+  -> exit 0
+$ ip netns exec dev ip6tables -N FOREIGN-CHAIN
+  -> exit 0
+$ ip netns exec dev ip6tables -A FOREIGN-CHAIN -j RETURN
+  -> exit 0
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE control-out-tcp4-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 203.0.113.66 --port 9090
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-out-udp4-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 203.0.113.66
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-out-icmp4-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 203.0.113.66 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-out-raw474-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 203.0.113.66 --proto 253
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-out-raw2534-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 2001:db8::66 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE control-out-tcp6-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8::66 --port 9090
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-out-udp6-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-out-icmp6-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 2001:db8::66 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-out-raw476-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 2001:db8::66 --proto 253
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-out-raw2536-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE control-in-tcp4-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr 10.0.0.2 --port 7071
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-in-udp4-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py icmp --addr 10.0.0.2
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-in-icmp4-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py raw --addr 10.0.0.2 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-in-raw474-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"listener":{"received":1}},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr fd00::2 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE control-in-tcp6-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr fd00::2 --port 7071
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-in-udp6-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py icmp --addr fd00::2
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE control-in-icmp6-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py raw --addr fd00::2 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-in-raw476-unsolicited: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"sent":true,"listener":{"received":1}},"armorCounterDelta":{}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 203.0.113.99 --port 9090 --no-reply
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE control-tun-udp4-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 2}
+PROBE control-fwd-tcp4-malicious: expected=allowed observed=allowed PASS {"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":2},"peerPacketsSeen":true}
+PROBE install-entitlement: expected=offline-receipt-valid observed=offline-receipt-valid PASS {"receipt":"valid","reason":"ok","entitlement":"offline-receipt-valid","permissions":{"kind":"current","reason":"offline-receipt-valid","mayActivate":true,"mayEnroll":true,"mayReceiveUpdates":true,"keepLastKnownGood":true,"mayBlockAllForBilling":false,"alert":null,"recovery":null,"notice":null}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [16:829] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | -A INPUT -p tcp -m tcp --dport 9999 -m comment --comment foreign-host-rule -j DROP
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :FOREIGN-CHAIN - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(22 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(27 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [16:829] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [16:829] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE install-r1-applied: expected=true observed=true PASS {"applied":true,"revision":1,"revisionTag":"p1.f1","bundleId":"TEST-pol-1"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [17:907] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [1:62] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:13:49 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE install-r1-verified-hooks-first: expected=true observed=true PASS {"healthy":true,"revisionTag":"p1.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p1.f1:ea4589ab25a78320","ARMOR-OUT":"armor:meta:p1.f1:ea4589ab25a78320","ARMOR-FWD":"armor:meta:p1.f1:ea4589ab25a78320"},"6":{"ARMOR-IN":"armor:meta:p1.f1:76ff1ae47acf2e24","ARMOR-OUT":"armor:meta:p1.f1:76ff1ae47acf2e24","ARMOR-FWD":"armor:meta:p1.f1:76ff1ae47acf2e24"}}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 198.51.100.10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE r1-out-tcp4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":4,"v4:ARMOR-IN:armor:established":4,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":6,"v4:ARMOR-OUT:armor:established":5,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE r1-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":4,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":6,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 198.51.100.10 --port 9090
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-out-udp4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:established":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr fd00:beef::10 --port 9090
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-out-udp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:established":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 198.51.100.10
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-out-icmp4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:established":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr fd00:beef::10
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-out-icmp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true,"replied":true},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:established":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE r1-dns4-stub: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"answer":"198.51.100.10"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:established":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server fd00:beef::53 --aaaa
+  -> exit 0
+  stdout: {"ok": true, "answer": "fd00:beef::10"}
+PROBE r1-dns6-stub: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"answer":"fd00:beef::10"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:established":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 203.0.113.53
+  -> exit 0
+  stdout: {"ok": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-dns4-blocked-resolver: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 2001:db8::53 --aaaa
+  -> exit 0
+  stdout: {"ok": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-dns6-blocked-resolver: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE r1-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 203.0.113.66 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-udp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 203.0.113.66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-icmp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:in-ndp-router-solicit":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 203.0.113.66 --proto 47
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-raw474-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 203.0.113.66 --proto 253
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-raw2534-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 2001:db8::66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "PermissionError:[Errno 13] Permission denied", "ms": 1005}
+PROBE r1-out-tcp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"PermissionError:[Errno 13] Permission denied","ms":1005},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:loopback":2,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":4,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":2,"v6:ARMOR-OUT:armor:loopback":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8::66 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-udp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 2001:db8::66 --proto 47
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-raw476-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 2001:db8::66 --proto 253
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-out-raw2536-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr 198.51.100.10 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-out-raw47-4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py raw --addr fd00:beef::10 --proto 253
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-out-raw253-6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:established":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE r1-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr 10.0.0.2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE r1-in-udp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py icmp --addr 10.0.0.2
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "timeout"}
+PROBE r1-in-icmp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"timeout"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py raw --addr 10.0.0.2 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-in-raw474-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":true,"sent":true,"listener":{"received":0}},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr fd00::2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1503}
+PROBE r1-in-tcp6-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1503},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:default-inbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr fd00::2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE r1-in-udp6-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py icmp --addr fd00::2
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "timeout"}
+PROBE r1-in-icmp6-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"timeout"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py raw --addr fd00::2 --proto 47
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-in-raw476-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":true,"sent":true,"listener":{"received":0}},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 127.0.0.1 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 127.0.0.1 --port 7071
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-loopback4: expected=allowed observed=allowed PASS {"tcp":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"udp":{"ok":true,"sent":true,"replied":true}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr ::1 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr ::1 --port 7071
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r1-loopback6: expected=allowed observed=allowed PASS {"tcp":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"udp":{"ok":true,"sent":true,"replied":true}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 198.51.100.77 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 2}
+PROBE r1-alt-tcp4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":2},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":4,"v4:ARMOR-IN:armor:established":4,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":6,"v4:ARMOR-OUT:armor:established":5,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:a17::77 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE r1-alt-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.77 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE r1-alt-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8:a17::77 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-alt-udp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec alt python3 -I /armor/firewall/netns/probe.py tcp --addr 10.1.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE r1-alt-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+$ ip netns exec alt python3 -I /armor/firewall/netns/probe.py udp --addr fd01::2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE r1-alt-in-udp6-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:default-inbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 198.51.100.99 --port 9090 --no-reply
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-tun-udp4-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr fd00:99::99 --port 9090 --no-reply
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE r1-tun-udp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 203.0.113.99 --port 9090 --no-reply
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE r1-tun-udp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 2001:db8:99::99 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "PermissionError:[Errno 13] Permission denied", "ms": 1036}
+PROBE r1-tun-tcp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"PermissionError:[Errno 13] Permission denied","ms":1036},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":3,"v6:ARMOR-IN:armor:loopback":2,"v6:ARMOR-IN:armor:in-ndp-neighbor-solicit":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":5,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":2,"v6:ARMOR-OUT:armor:loopback":2,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 2}
+PROBE r1-fwd-tcp4-malicious-unmanaged: expected=allowed observed=allowed PASS {"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":2},"peerPacketsSeen":true}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+PROBE ownership-foreign-rule-kept: expected=true observed=true PASS {}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(19 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+PROBE reapply-idempotent: expected=true observed=true PASS {"healthy":true,"revisionTag":"p1.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p1.f1:ea4589ab25a78320","ARMOR-OUT":"armor:meta:p1.f1:ea4589ab25a78320","ARMOR-FWD":"armor:meta:p1.f1:ea4589ab25a78320"},"6":{"ARMOR-IN":"armor:meta:p1.f1:76ff1ae47acf2e24","ARMOR-OUT":"armor:meta:p1.f1:76ff1ae47acf2e24","ARMOR-FWD":"armor:meta:p1.f1:76ff1ae47acf2e24"}}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(26 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [47:2696] | :FORWARD ACCEPT [10:558] | :OUTPUT ACCEPT [37:2120] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:16 2026 | *filter | :INPUT ACCEPT [41:3384] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [40:3311] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE update-r2-applied: expected=true observed=true PASS {"applied":true,"revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2"}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py tcp --addr 198.51.100.10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE r2-fwd-tcp4-normal: expected=allowed observed=allowed PASS {"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"peerPacketsSeen":true}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE r2-fwd-tcp4-malicious: expected=blocked observed=blocked PASS {"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"peerPacketsSeen":false}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py udp --addr fd00:beef::10 --port 9090
+  -> exit 0
+  stdout: {"ok": true, "sent": true, "replied": true}
+PROBE r2-fwd-udp6-normal: expected=allowed observed=allowed PASS {"app":{"ok":true,"sent":true,"replied":true},"peerPacketsSeen":true}
+$ ip netns exec lan python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8::66 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE r2-fwd-udp6-malicious: expected=blocked observed=blocked PASS {"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"peerPacketsSeen":false}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [48:2774] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [38:2182] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(22 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(26 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [48:2774] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [38:2182] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [48:2774] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [38:2182] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [49:2864] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [39:2272] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(26 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [49:2864] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [39:2272] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [49:2864] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [39:2272] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE update-r3-health-fail-rolled-back: expected=health-check-failed-rolled-back|p2.f1|p2.f1 observed=health-check-failed-rolled-back|p2.f1|p2.f1 PASS {"update":{"applied":false,"reason":"health-check-failed-rolled-back","keptRevision":2},"markers":{"v4":"armor:meta:p2.f1:23ac1bac3b3e403d","v6":"armor:meta:p2.f1:f02302013adcde03","hooks4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"hooks6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE after-rollback-dns4-stub: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"answer":"198.51.100.10"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:established":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(27 lines)
+  -> exit 2
+  stderr: ip6tables-restore v1.8.13 (nf_tables): Chain 'NO-SUCH-TARGET-ARMOR' does not exist | Error occurred at line: 26 | Try `ip6tables-restore -h' or 'ip6tables-restore --help' for more information.
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE apply-kernel-refusal-old-ruleset-intact: expected=apply-failed|p2.f1|p2.f1 observed=apply-failed|p2.f1|p2.f1 PASS {"update":{"applied":false,"reason":"apply-failed","detail":"ip6tables-restore refused the ruleset (exit 2): ip6tables-restore v1.8.13 (nf_tables): Chain 'NO-SUCH-TARGET-ARMOR' does not exist\nError occurred at line: 26\nTry `ip6tables-restore -h' or 'ip6tables-restore --help' for more information.\n","keptRevision":2},"markers":{"v4":"armor:meta:p2.f1:23ac1bac3b3e403d","v6":"armor:meta:p2.f1:f02302013adcde03","hooks4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"hooks6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-restore-after-5ms: expected=old-or-new-complete observed=old-or-new-complete PASS {"state":"old","armorOutRules":5,"oldOutRules":5,"newOutRules":4005}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-restore-after-20ms: expected=old-or-new-complete observed=old-or-new-complete PASS {"state":"old","armorOutRules":5,"oldOutRules":5,"newOutRules":4005}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:20 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-restore-after-60ms: expected=old-or-new-complete observed=old-or-new-complete PASS {"state":"old","armorOutRules":5,"oldOutRules":5,"newOutRules":4005}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-restore-after-150ms: expected=old-or-new-complete observed=old-or-new-complete PASS {"state":"old","armorOutRules":5,"oldOutRules":5,"newOutRules":4005}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-restore-after-400ms: expected=old-or-new-complete observed=old-or-new-complete PASS {"state":"old","armorOutRules":5,"oldOutRules":5,"newOutRules":4005}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-sigkill-final-r2: expected=p2.f1 observed=p2.f1 PASS {"v4":"armor:meta:p2.f1:23ac1bac3b3e403d","v6":"armor:meta:p2.f1:f02302013adcde03","hooks4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"hooks6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}}
+$ node /armor/firewall/netns/harness.mjs --phase crash-child --work /work
+  -> exit 137
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-between-families-window-observed: expected=p4.f1|p2.f1 observed=p4.f1|p2.f1 PASS {"childExit":137,"note":"window exists between the two transactions; journal records it"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(26 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE crash-between-families-recovered-to-lkg: expected=p2.f1|p2.f1|interrupted observed=p2.f1|p2.f1|interrupted PASS {"restore":{"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":{"phase":"family-4-committed","target":"p4.f1","previous":"p2.f1"},"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}}
+PROBE revocation-list-policy-accepted: expected=true observed=true PASS {}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE revoked-policy-refused: expected=policy-revoked|p2.f1 observed=policy-revoked|p2.f1 PASS {"applied":false,"reason":"policy-revoked"}
+$ ip netns exec dev iptables -I OUTPUT 1 -o armortun0 -m comment --comment simulated-vpn-client-rule -j ACCEPT
+  -> exit 0
+$ ip netns exec dev ip6tables -I OUTPUT 1 -o armortun0 -m comment --comment simulated-vpn-client-rule -j ACCEPT
+  -> exit 0
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 203.0.113.99 --port 9090 --no-reply
+  -> exit 0
+  stdout: {"ok": true, "sent": true}
+PROBE vpn-conflict-tun-udp4-malicious: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"sent":true},"armorCounterDelta":{}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [50:2942] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [40:2334] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:21 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE vpn-conflict-detected-by-verify: expected=unhealthy:hook-present-not-first observed=unhealthy:hook-present-not-first PASS {"healthy":false,"revisionTag":"p2.f1","issues":["ipv4:OUTPUT:hook-present-not-first","ipv6:OUTPUT:hook-present-not-first"],"hooks":{"4":{"INPUT":"first","OUTPUT":"present-not-first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"present-not-first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE vpn-conflict-dev0-malicious-still-blocked: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev iptables -D OUTPUT -o armortun0 -m comment --comment simulated-vpn-client-rule -j ACCEPT
+  -> exit 0
+$ ip netns exec dev ip6tables -D OUTPUT -o armortun0 -m comment --comment simulated-vpn-client-rule -j ACCEPT
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:22 2026 | *filter | :INPUT ACCEPT [51:3030] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [41:2422] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:22 2026 | *filter | :INPUT ACCEPT [43:3520] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [42:3455] | :ARMOR-FWD - [0:0]
+PROBE vpn-conflict-cleared: expected=true observed=true PASS {}
+PROBE lapse-update-refused: expected=lapsed|updates-not-permitted:lapsed observed=lapsed|updates-not-permitted:lapsed PASS {"ent":{"receipt":"lapsed","reason":"receipt-expired","entitlement":"lapsed","permissions":{"kind":"lapse","reason":"lapsed","mayActivate":false,"mayEnroll":false,"mayReceiveUpdates":false,"keepLastKnownGood":true,"mayBlockAllForBilling":false,"alert":null,"recovery":"Renew the Scripture Armor membership. Protection keeps running on the current verified rules meanwhile.","notice":"Membership lapsed: improvements/updates paused. Existing protection keeps running on its last verified rules until renewal."}},"u":{"applied":false,"reason":"updates-not-permitted:lapsed"}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE lapse-out-tcp4-malicious-still-blocked: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr fd00::2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE lapse-in-tcp6-still-blocked: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":3,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-IN:armor:default-inbound":2,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+PROBE revoked-credential-update-refused: expected=revoked|updates-not-permitted:revoked|security-revocation observed=revoked|updates-not-permitted:revoked|security-revocation PASS {"ent":{"receipt":"revoked","reason":"device-revoked","entitlement":"revoked","permissions":{"kind":"security-revocation","reason":"revoked","mayActivate":false,"mayEnroll":false,"mayReceiveUpdates":false,"keepLastKnownGood":true,"mayBlockAllForBilling":false,"alert":"security-revocation","recovery":"Sign in again (password + email code), then re-enroll this device. If the device was revoked because it was lost or compromised, contact Ronin Inc support (owner/support path) before re-enrolling.","notice":"SECURITY ALERT: this device, its credential or its policy was revoked. No new enrollment, policy or updates are accepted. The last verified safe policy keeps enforcing. Re-authenticate and re-enroll, or contact support."}},"u":{"applied":false,"reason":"updates-not-permitted:revoked"}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8::66 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE revoked-out-udp6-malicious-still-blocked: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr 10.0.0.2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE revoked-in-udp4-still-blocked: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:default-inbound":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-neighbor-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :ARMOR-FWD - [0:0]
+PROBE revoked-credential-enforcement-kept: expected=p2.f1 observed=p2.f1 PASS {}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(12 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-restore --noflush <<(12 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | -A INPUT -p tcp -m tcp --dport 9999 -m comment --comment foreign-host-rule -j DROP
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :FOREIGN-CHAIN - [0:0]
+PROBE uninstall-removes-only-armor: expected=true observed=true PASS {}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | -A INPUT -p tcp -m tcp --dport 9999 -m comment --comment foreign-host-rule -j DROP
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :FOREIGN-CHAIN - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(22 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(27 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [52:3118] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [42:2510] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:26 2026 | *filter | :INPUT ACCEPT [46:3763] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [45:3698] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE local-first-baseline-applied-no-server: expected=true|bundled-baseline observed=true|bundled-baseline PASS {"applied":true,"revision":1,"revisionTag":"p1.f1","source":"bundled-baseline"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE local-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py udp --addr 2001:db8::66 --port 9090
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE local-out-udp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":true,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE local-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p1.f1:76ff1ae47acf2e24":4,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-OUT:armor:meta:p1.f1:76ff1ae47acf2e24":6,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1504}
+PROBE local-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1504},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p1.f1:ea4589ab25a78320":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE local-owner-edit-needs-local-authorization: expected=owner-authorization-required observed=owner-authorization-required PASS {}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [54:3284] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [44:2660] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [51:4177] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [52:4256] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(20 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(25 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [54:3284] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [44:2660] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [51:4177] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [52:4256] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [54:3284] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [44:2660] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:28 2026 | *filter | :INPUT ACCEPT [51:4177] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [52:4256] | :ARMOR-FWD - [0:0]
+PROBE local-owner-edit-applied-offline: expected=true|p2.f1 observed=true|p2.f1 PASS {"applied":true,"revision":2,"revisionTag":"p2.f1","source":"owner-edit"}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE local-edit-in-tcp4-7070-now-allowed: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4":6,"v4:ARMOR-IN:armor:established":5,"v4:ARMOR-IN:armor:owner-allow-7070":1,"v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4":4,"v4:ARMOR-OUT:armor:established":4}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr 10.0.0.2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE local-edit-in-udp4-still-blocked: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4":1,"v4:ARMOR-IN:armor:default-inbound":1,"v6:ARMOR-IN:armor:meta:p2.f1:0878878405d63968":1,"v6:ARMOR-IN:armor:in-ndp-neighbor-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:0878878405d63968":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE local-edit-out-tcp4-malicious-still-blocked: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:30 2026 | *filter | :INPUT ACCEPT [61:3703] | :FORWARD ACCEPT [20:1116] | :OUTPUT ACCEPT [49:2975] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(12 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:30 2026 | *filter | :INPUT ACCEPT [52:4249] | :FORWARD ACCEPT [2:118] | :OUTPUT ACCEPT [53:4320] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-restore --noflush <<(12 lines)
+  -> exit 0
