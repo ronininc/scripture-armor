@@ -17,7 +17,7 @@ import {
   explainFinding, attachExplanation, explainRecord, explainDownload, statedFunctionOf,
   checkExplanationCoverage, EXPLANATION_TEMPLATES, EXPLANATION_EXCLUSIONS,
 } from '../finding-explain.mjs';
-import { scanSourceText, scanDigestOf, RULE_PACK } from '../scan.mjs';
+import { scanSourceText, scanDigestOf, RULE_PACK, CALIBRATION, calibrationDelta } from '../scan.mjs';
 import * as rp from '../shield-rulepack.mjs';
 import { RULES, INSTRUCTION_RULES } from '../../lib/rea-rules.mjs';
 
@@ -39,6 +39,9 @@ const ARMOR_DIR = path.join(HERE, '..');
 function emittableRuleIds() {
   const ids = new Set();
   for (const p of RULE_PACK.src_packs) ids.add(p.rule);
+  // scan-rules/2 calibration: its source rules and the binary composite rule are data too.
+  for (const p of CALIBRATION.src_packs) ids.add(p.rule);
+  ids.add(CALIBRATION.binary.network_import.composite_rule);
   for (const rel of ['scan.mjs', 'shield-rulepack.mjs', 'format-inspect.mjs', 'littlebrother-integration.mjs']) {
     const src = fs.readFileSync(path.join(ARMOR_DIR, rel), 'utf8');
     for (const m of src.matchAll(/rule:\s*'([a-z0-9][a-z0-9._-]*)'/g)) ids.add(m[1]);
@@ -132,13 +135,20 @@ test('attachment is additive and digest-neutral; pack/product parity holds with 
   const evalFinding = a.findings.find((f) => f.rule === 'src-eval-call');
   assert.ok(evalFinding.explanation, 'scan findings carry explanations');
   assert.equal(evalFinding.explanation.rule, 'src-eval-call');
-  // The pinned clean-probe digest from the B4 suite proves the
-  // canonical form (and therefore every sealed digest) is unchanged.
-  const clean = scanSourceText('const x = 1;\nconsole.log(x);\n', 'probe-clean.mjs', '0'.repeat(64));
-  assert.equal(scanDigestOf(clean), '18903e1aa8e2dfb5aa2a5d3dee759545c4f862c0a0fd126a16b1ae69e1f8f85c');
-  // scanWithPack findings remain JSON-identical to the product scanner's.
+  // Explanations are digest-neutral: the baseline (scan-rules/1) evaluator
+  // still reproduces the B4 pinned clean-probe digest, and the product
+  // scanner's own digest is unchanged by stripping explanations.
+  const cleanText = 'const x = 1;\nconsole.log(x);\n';
+  const clean = scanSourceText(cleanText, 'probe-clean.mjs', '0'.repeat(64));
+  assert.equal(rp.packDigestOf(rp.scanWithPack(cleanText, 'probe-clean.mjs', '0'.repeat(64), rp.BASELINE_PACK)), '18903e1aa8e2dfb5aa2a5d3dee759545c4f862c0a0fd126a16b1ae69e1f8f85c');
+  assert.equal(scanDigestOf(clean), scanDigestOf({ ...clean, findings: clean.findings.map(({ explanation, ...rest }) => rest) }));
+  // scan-rules/2 keeps every baseline finding (no silent drop), and in a JS
+  // file the JS eval rule still scores exactly as in the baseline.
   const b = rp.scanWithPack(text, 'probe.mjs', sha, rp.BASELINE_PACK);
-  assert.equal(JSON.stringify(a.findings), JSON.stringify(b.findings));
+  const delta = calibrationDelta(b, a);
+  assert.deepEqual(delta.dropped, []);
+  assert.deepEqual(delta.changedSeverity, []);
+  assert.equal(evalFinding.severity, b.findings.find((f) => f.rule === 'src-eval-call').severity);
   // attachExplanation changes nothing but the added field.
   const raw = { rule: 'src-eval-call', severity: 'high', basis: 'pattern', location: 'a:1', detail: 'd', excerpt: 'e' };
   const attached = attachExplanation(raw);

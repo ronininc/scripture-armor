@@ -52,8 +52,24 @@ export function loadRulePack(packPath = RULE_PACK_PATH) {
   return pack;
 }
 export const RULE_PACK = loadRulePack();
-export const SCAN_RULES_VERSION = RULE_PACK.rules_version;
 const packRegExp = (r) => new RegExp(r.source, r.flags ?? '');
+
+// Calibration (scan-rules/2, 2026-11-17) — shield-packs/scan-calibration.json
+// layers language-aware rule applicability, Perl source rules and the
+// binary network-import calibration over the UNCHANGED scan-rules/1 pack.
+// Its rules_version is the lineage every record now carries. Like the
+// pack, a missing/corrupt/mismatched calibration is a hard load failure.
+export const CALIBRATION_PATH = path.join(HERE, 'shield-packs', 'scan-calibration.json');
+export function loadCalibration(calPath = CALIBRATION_PATH, pack = RULE_PACK) {
+  const cal = JSON.parse(fs.readFileSync(calPath, 'utf8'));
+  if (cal.format !== 'scripture-armor-rule-calibration/1' || typeof cal.rules_version !== 'string'
+    || cal.base_rules !== pack.rules_version || !cal.languages || !cal.rule_langs || !Array.isArray(cal.src_packs) || !cal.binary?.network_import) {
+    throw Error(`invalid scan calibration: ${calPath}`);
+  }
+  return cal;
+}
+export const CALIBRATION = loadCalibration();
+export const SCAN_RULES_VERSION = CALIBRATION.rules_version;
 
 // ---------------------------------------------------------------------------
 // Policy (SPEC §0.4) — policy.json in the identity store, owner-edited,
@@ -232,6 +248,9 @@ export function classifyBuffer(buf, name = '') {
   if (!b.subarray(0, 8192).includes(0)) {
     const head = b.subarray(0, 16384).toString('utf8');
     if (SOURCE_SNIFFS.some((re) => re.test(head))) return 'source';
+    // scan-rules/2: Perl without a shebang or a known extension (e.g.
+    // nikto's *.plugin files) was classified as data and never analysed.
+    if (sniffScriptLanguage(head)) return 'source';
   }
   return 'data';
 }
@@ -240,6 +259,66 @@ export function classifyBuffer(buf, name = '') {
 // token-shaped: interpreter calls, shell plumbing, module systems.
 // B4: the sniff tables are rule-pack data (shield-packs/scan-rules-pack.json).
 const SOURCE_SNIFFS = RULE_PACK.source_sniffs.map(packRegExp);
+
+// ---------------------------------------------------------------------------
+// Language detection (scan-rules/2). A file's language set is the union of
+// its extension/name language, its shebang language and EVERY language
+// whose content sniff fires. Content only ever ADDS languages, so a shell
+// payload in .mjs clothing is still judged by shell rules (FIX 4 holds).
+// No positively identified language => 'unknown' => every rule applies,
+// exactly as under scan-rules/1.
+// ---------------------------------------------------------------------------
+const LANG = CALIBRATION.languages;
+const LANG_EXT = new Map(Object.entries(LANG.ext));
+const LANG_NAMES = LANG.names.map((n) => ({ re: new RegExp(n.re), lang: n.lang }));
+const LANG_SHEBANG = LANG.shebang.map((n) => ({ re: new RegExp(n.re), lang: n.lang }));
+const LANG_SNIFFS = Object.entries(LANG.sniffs).map(([lang, list]) => [lang, list.map(packRegExp)]);
+const LANG_EMBEDS = Object.fromEntries(Object.entries(LANG.embeds).filter(([k, v]) => Array.isArray(v)));
+const WEAK_LANGS = new Set(['unknown-text', 'config', 'doc']);
+const SCRIPT_SNIFF_LANGS = ['perl']; // PHP files carry .php; '<?php' inside JSON/HTML data must not make it code
+
+/** Shebang-less script detection for classification: returns 'perl' | null. */
+export function sniffScriptLanguage(head) {
+  const text = Buffer.isBuffer(head) ? head.toString('utf8') : String(head ?? '');
+  for (const [lang, res] of LANG_SNIFFS) {
+    if (SCRIPT_SNIFF_LANGS.includes(lang) && res.some((re) => re.test(text))) return lang;
+  }
+  return null;
+}
+
+export function detectLanguages(text, name = '') {
+  const langs = new Set();
+  const evidence = [];
+  const base = path.basename(name || '');
+  const ext = path.extname(base).toLowerCase();
+  const byExt = LANG_EXT.get(ext);
+  if (byExt) {
+    evidence.push(`extension ${ext} -> ${byExt}`);
+    if (!WEAK_LANGS.has(byExt)) langs.add(byExt);
+  }
+  for (const n of LANG_NAMES) if (n.re.test(base)) { langs.add(n.lang); evidence.push(`name ${base} -> ${n.lang}`); }
+  const first = String(text).slice(0, 512).split('\n')[0];
+  if (first.startsWith('#!')) {
+    const sb = LANG_SHEBANG.find((x) => x.re.test(first));
+    if (sb) { langs.add(sb.lang); evidence.push(`shebang -> ${sb.lang}`); }
+  }
+  for (const [lang, res] of LANG_SNIFFS) {
+    if (!langs.has(lang) && res.some((re) => re.test(text))) { langs.add(lang); evidence.push(`content -> ${lang}`); }
+  }
+  for (const l of [...langs]) for (const e of LANG_EMBEDS[l] || []) if (!langs.has(e)) { langs.add(e); evidence.push(`${l} embeds ${e}`); }
+  if (!langs.size) { langs.add('unknown'); evidence.push('no language positively identified: every rule applies'); }
+  return { langs: [...langs].sort(), evidence };
+}
+
+export function ruleLanguages(rule) {
+  return CALIBRATION.rule_langs[rule.rule] ?? rule.langs ?? ['any'];
+}
+export function ruleApplies(rule, langs) {
+  const set = langs instanceof Set ? langs : new Set(langs);
+  if (set.has('unknown')) return true;
+  const L = ruleLanguages(rule);
+  return L.includes('any') || L.some((l) => set.has(l));
+}
 
 // ---------------------------------------------------------------------------
 // Canonical verdict record (SPEC §0.3) — key order fixed as listed;
@@ -327,40 +406,45 @@ function computeVerdictRisk(findings, confidence) {
 // (shield-packs/scan-rules-pack.json), extracted mechanically from the
 // tables this array used to hardcode; digest equivalence against the
 // pre-refactor scanner is proven in test/shield-b4-equivalence.test.mjs.
-const SRC_PACKS = RULE_PACK.src_packs.map((p) => ({ ...p, re: packRegExp(p.re) }));
-
-function langOf(name) {
-  const ext = path.extname(name || '').toLowerCase();
-  if (['.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx'].includes(ext)) return 'js';
-  if (['.sh', '.bash', '.zsh'].includes(ext)) return 'sh';
-  if (ext === '.py') return 'py';
-  return 'any';
-}
+const SRC_PACKS = [...RULE_PACK.src_packs, ...CALIBRATION.src_packs].map((p) => ({ ...p, re: packRegExp(p.re) }));
+const OFF_LANG = CALIBRATION.off_language;
 
 export function scanSourceText(text, name, targetSha) {
   const started = new Date().toISOString();
   const t0 = Date.now();
   const findings = [];
-  const lang = langOf(name);
   const lines = text.split('\n');
   const header = 'pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only';
   findings.push({
     rule: 'source-lane-notice', severity: 'info', basis: 'pattern',
     location: name || '(source)', detail: header,
   });
-  // Phase 4 (FIX 4): EVERY pack runs on EVERY source text. Language
-  // packs are token-shaped (os.system( cannot appear in honest JS,
-  // eval( is dangerous in both), so gating packs by the staged file's
-  // claimed language only ever hid findings — the red team's shell
-  // payload in .mjs clothing and keyword-less Python both crossed
-  // because the packs that would have caught them never ran. `lang`
-  // still labels the record; it no longer decides what is looked for.
+  // scan-rules/2: EVERY pack still runs on EVERY source text (FIX 4), but a
+  // rule only SCORES where its language is one of the file's languages
+  // (extension + shebang + content sniff; content can only add languages,
+  // so clothing never hides a payload). An off-language token match — C's
+  // services[i].exec(, JS regex .exec(, Perl's eval { } block hitting the
+  // shell-eval rule — is kept as an info line that names both language
+  // sets: recorded, never dropped silently, never scored.
+  const detected = detectLanguages(text, name);
+  const langSet = new Set(detected.langs);
+  findings.push({
+    rule: 'source-language', severity: 'info', basis: 'inventory',
+    location: name || '(source)',
+    detail: `languages: ${detected.langs.join(', ')} (${detected.evidence.join('; ')}) — rules score only for these languages; off-language token matches are recorded as info`,
+  });
   for (const pack of SRC_PACKS) {
+    const applies = ruleApplies(pack, langSet);
     lines.forEach((line, i) => {
       if (pack.re.test(line)) {
-        findings.push({
+        findings.push(applies ? {
           rule: pack.rule, severity: capSeverity(pack.sev, 'high'), basis: 'pattern',
           location: `${name}:${i + 1}`, detail: pack.detail,
+          excerpt: line.trim().slice(0, 200),
+        } : {
+          rule: pack.rule, severity: OFF_LANG.severity, basis: OFF_LANG.basis,
+          location: `${name}:${i + 1}`,
+          detail: `${pack.detail} — NOT APPLICABLE here: the rule is for ${ruleLanguages(pack).join('/')}, this file is ${detected.langs.join('/')}; token match recorded, not scored (was ${capSeverity(pack.sev, 'high')} under scan-rules/1)`,
           excerpt: line.trim().slice(0, 200),
         });
       }
@@ -406,17 +490,25 @@ export function scanSourceText(text, name, targetSha) {
   // findings from the code-execution / behavior families in one file
   // compose into a critical. The composite is itself a finding, so the
   // sealed record shows exactly why.
-  const PROMOTE = new Set(RULE_PACK.composite.promote);
+  const PROMOTE = new Set([...RULE_PACK.composite.promote, ...CALIBRATION.composite.promote_extra]);
   // With every pack running on every text (FIX 4), the same token can
   // fire its rule in two language packs (eval( is both src-eval-call
   // and src-py-eval-exec). The composite counts independent CONSTRUCTS,
   // so cross-language duplicates of one construct share a family and
   // count once — a lone eval( stays a single high (warn), exactly as
   // before; eval + os.system is two constructs and composes.
-  const FAMILY = RULE_PACK.composite.family;
+  const FAMILY = { ...RULE_PACK.composite.family, ...CALIBRATION.composite.family_extra };
   const eligible = [...new Set(findings
-    .filter((f) => f.severity === 'high' && (PROMOTE.has(f.rule) || f.rule.startsWith('behavior-')))
+    .filter((f) => f.severity === 'high' && f.basis === 'pattern' && (PROMOTE.has(f.rule) || f.rule.startsWith('behavior-')))
     .map((f) => FAMILY[f.rule] || f.rule))];
+  // Network channel + execution construct of the same language in one
+  // file (scan-rules/2): the download-and-execute / reverse-shell shape
+  // composes like two independent highs. Each half alone stays inventory.
+  for (const set of CALIBRATION.composite.network_exec.sets) {
+    const scored = (rules) => [...new Set(findings.filter((f) => f.basis === 'pattern' && rules.includes(f.rule)).map((f) => f.rule))];
+    const net = scored(set.network_rules), exec = scored(set.exec_rules);
+    if (net.length && exec.length) for (const r of [...net, ...exec]) if (!eligible.includes(FAMILY[r] || r)) eligible.push(FAMILY[r] || r);
+  }
   if (eligible.length >= 2) {
     findings.push({
       rule: 'source-composite-critical', severity: 'critical', basis: 'pattern-composite',
@@ -437,6 +529,29 @@ export function scanSourceText(text, name, targetSha) {
   };
 }
 
+// No-silent-drop invariant (scan-rules/2): compare a scan-rules/1 record
+// (shield-rulepack scanWithPack over the baseline pack) with this scanner's
+// record for the same text. Every baseline pattern finding must still be
+// present (same rule, location, excerpt) — either at its baseline severity
+// or as an explicitly labelled off-language info line. Only the derived
+// composite may disappear (it is recomputed from the surviving highs).
+export function calibrationDelta(baseline, calibrated) {
+  const key = (f) => `${f.rule}|${f.location}|${f.excerpt ?? ''}`;
+  const have = new Map();
+  for (const f of calibrated.findings || []) { const k = key(f); if (!have.has(k)) have.set(k, []); have.get(k).push(f); }
+  const out = { preserved: 0, offLanguage: 0, dropped: [], changedSeverity: [] };
+  for (const f of baseline.findings || []) {
+    if (f.rule === 'source-composite-critical') continue;
+    const hits = have.get(key(f));
+    if (!hits || !hits.length) { out.dropped.push(f); continue; }
+    const g = hits.shift();
+    if (g.severity === f.severity && g.basis === f.basis) out.preserved++;
+    else if (g.basis === OFF_LANG.basis && g.severity === OFF_LANG.severity) out.offLanguage++;
+    else out.changedSeverity.push({ rule: f.rule, location: f.location, from: f.severity, to: g.severity });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Binary lane (SPEC §1.4) — Ghidra headless + the dumb exporter.
 // ---------------------------------------------------------------------------
@@ -449,6 +564,7 @@ const EXEC_SINKS = new Set(RULE_PACK.binary.exec_sinks);
 const UNBOUNDED_SINKS = new Set(RULE_PACK.binary.unbounded_sinks);
 const IMPORT_CATEGORIES = RULE_PACK.binary.import_categories.map((c) => ({ ...c, names: new Set(c.names) }));
 const INPUT_FNS = new Set(RULE_PACK.binary.input_fns);
+const NETCAL = CALIBRATION.binary.network_import;
 
 // PLATFORM SEAM (packaging requirement, 2026-10-24): engine discovery
 // tries, in order — owner policy, environment, a BUNDLED layout relative
@@ -593,7 +709,26 @@ export function exporterCaps(policy) {
 // Runs the exporter over a staged COPY of the target (the original is
 // never handed to the JVM). Workdir lives under <store>/scan-work/<uuid>/
 // (0700) and is wiped on every exit path — pass, fail, and timeout.
-export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
+// Precise engine-failure diagnosis (2026-11-17): the old message kept the
+// last 6 output lines, which for an out-of-memory death is a Java stack
+// tail ("at java.util.concurrent.FutureTask.run") that names nothing. The
+// cause is searched for over the whole retained output and named.
+export function diagnoseEngineFailure(output, { sizeBytes = null, maxHeap = null } = {}) {
+  const text = String(output || '');
+  const mb = sizeBytes != null ? `${(sizeBytes / 1048576).toFixed(1)} MB` : 'this';
+  if (/OutOfMemoryError|Java heap space|GC overhead limit exceeded/.test(text)) {
+    return { cause: 'out-of-memory', detail: `the analysis JVM ran out of heap (max heap ${maxHeap || 'Ghidra default 2G'}) on a ${mb} binary` };
+  }
+  if (/Import failed for file|No load spec found|Unable to load|LoadException|unsupported (?:file )?format/i.test(text)) {
+    const line = text.split('\n').find((l) => /Import failed|No load spec|Unable to load|LoadException|unsupported/i.test(l)) || '';
+    return { cause: 'import-refused', detail: `Ghidra could not load the file as a program (${line.trim().slice(0, 200) || 'no loader accepted it'})` };
+  }
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const cause = lines.find((l) => /^(?:Caused by: |Exception in thread|[\w.]+(?:Exception|Error)\b)/.test(l)) || lines.filter((l) => !/^at |^\.\.\. \d+ more/.test(l)).slice(-1)[0] || '';
+  return { cause: 'engine-error', detail: cause.slice(0, 300) || 'no diagnostic output' };
+}
+
+export async function runGhidraExporter(targetAbs, { policy, storeDir, noAnalysis = false, timeoutS: timeoutOverride = null }) {
   const gh = findGhidra(policy);
   if (!gh) {
     const e = new Error('GHIDRA_NOT_FOUND: no Ghidra installation found (set scan.ghidra_home in policy.json or SCRIPTURE_GHIDRA_HOME) — binary scan fails closed');
@@ -608,7 +743,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
   fs.mkdirSync(workRoot, { recursive: true, mode: 0o700 });
   const work = path.join(workRoot, crypto.randomUUID());
   fs.mkdirSync(work, { recursive: true, mode: 0o700 });
-  const timeoutS = policy?.scan?.timeout_s ?? 600;
+  const timeoutS = timeoutOverride ?? policy?.scan?.timeout_s ?? 600;
   try {
     const staged = path.join(work, 'target.bin');
     fs.copyFileSync(targetAbs, staged);
@@ -626,17 +761,22 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
       '-postScript', 'ScriptureScan.java', obsPath,
       `cap.strings=${caps.strings}`, `cap.paths=${caps.paths}`, `cap.sites=${caps.sites}`, `cap.decompile=${caps.decompile}`,
       '-deleteProject',
-      '-analysisTimeoutPerFile', String(timeoutS),
+      ...(noAnalysis ? ['-noanalysis'] : ['-analysisTimeoutPerFile', String(timeoutS)]),
     ], { timeoutMs: timeoutS * 1000, env, cwd: work });
+    const sizeBytes = fs.statSync(targetAbs).size;
+    const maxHeap = env.GHIDRA_HEADLESS_MAXMEM || env.GHIDRA_MAXMEM || null;
     if (res.timedOut) {
-      const e = new Error(`scan-timeout: Ghidra analysis exceeded ${timeoutS}s — verdict unscanned-engine-error`);
+      const e = new Error(`scan-timeout: Ghidra analysis exceeded ${timeoutS}s on a ${(sizeBytes / 1048576).toFixed(1)} MB binary — verdict unscanned-engine-error`);
       e.code = 'ENGINE_TIMEOUT';
+      e.diagnosis = { cause: 'timeout', detail: `analysis exceeded ${timeoutS}s`, sizeBytes };
       throw e;
     }
     if (!fs.existsSync(obsPath)) {
+      const diag = diagnoseEngineFailure(`${res.out}\n${res.err}`, { sizeBytes, maxHeap });
       const tail = (res.err || res.out || '').trim().split('\n').slice(-6).join(' | ');
-      const e = new Error(`GHIDRA_FAILED: exporter produced no observations (exit ${res.code}) ${tail}`);
+      const e = new Error(`GHIDRA_FAILED: exporter produced no observations (exit ${res.code}) — cause: ${diag.cause}: ${diag.detail} | tail: ${tail}`);
       e.code = 'GHIDRA_FAILED';
+      e.diagnosis = { ...diag, sizeBytes, exit: res.code };
       throw e;
     }
     const obs = JSON.parse(fs.readFileSync(obsPath, 'utf8'));
@@ -679,15 +819,42 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir, caps = null) {
 
   const imports = obs.imports || [];
   const importNames = new Set(imports.map((i) => i.name));
+  const netImports = [];
   for (const catDef of IMPORT_CATEGORIES) {
+    const calibrated = catDef.cat === NETCAL.category;
     for (const name of catDef.names) {
       if (importNames.has(name)) {
+        if (calibrated) netImports.push(name);
         push({
-          rule: 'dangerous-import', severity: catDef.sev, basis: 'inventory',
+          rule: 'dangerous-import', severity: calibrated ? NETCAL.severity : catDef.sev, basis: 'inventory',
           location: `import: ${name}`,
-          detail: `${catDef.cat} capability present (import ${name})${catDef.behavior ? ` [behavior: ${catDef.behavior}]` : ''} — presence is a fact; reachability is scored separately`,
+          detail: `${catDef.cat} capability present (import ${name})${catDef.behavior ? ` [behavior: ${catDef.behavior}]` : ''} — presence is a fact; reachability is scored separately${calibrated
+            ? ` — calibrated ${catDef.sev} -> ${NETCAL.severity} (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (${NETCAL.composite_rule})` : ''}`,
         });
       }
+    }
+  }
+  // Composition (scan-rules/2): network capability + process execution or
+  // runtime code loading in one binary is the static shape of a remote
+  // shell / download-and-execute. fd duplication (dup2) is named when
+  // present: it is the stdio-redirect step of a reverse shell. Presence
+  // and composition only — no data flow from the socket is proven.
+  if (netImports.length) {
+    const execHits = [...new Set([
+      ...NETCAL.exec_names.filter((n) => importNames.has(n)),
+      ...(obs.call_paths || []).map((p) => p.sink).filter((n) => NETCAL.exec_names.includes(n)),
+    ])];
+    const loadHits = NETCAL.load_names.filter((n) => importNames.has(n));
+    const dupHits = NETCAL.dup_names.filter((n) => importNames.has(n));
+    if (execHits.length || loadHits.length) {
+      push({
+        rule: NETCAL.composite_rule, severity: NETCAL.composite_severity, basis: 'inventory',
+        location: '(whole file)',
+        detail: `network capability (${netImports.join(', ')}) together with ${[
+          execHits.length ? `process execution (${execHits.join(', ')})` : null,
+          loadHits.length ? `runtime code loading (${loadHits.join(', ')})` : null,
+        ].filter(Boolean).join(' and ')} in one binary${dupHits.length ? `; fd duplication (${dupHits.join(', ')}) is also imported, so every step of a reverse shell is within reach` : ''} — the static shape of a remote shell or download-and-execute [behavior: remote-activation]; composition of imports only, no data flow from the network to the executed program is proven`,
+      });
     }
   }
   // Sink reachability from the exporter's call-graph paths. (Deduped by
@@ -967,6 +1134,40 @@ export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha })
     engine: { name: 'ghidra-headless', version: engineVersion, rules: SCAN_RULES_VERSION },
     started, duration_ms: Date.now() - t0, analysis_confidence: confidence,
     findings, shortfalls, counts, verdict, risk, override: null,
+  };
+}
+
+// Bounded PARTIAL analysis (scan-rules/2, opt-in by the caller). When the
+// full analysis cannot finish — on an 8 GB host Ghidra's 2 GB heap does not
+// survive auto-analysis of ~20 MB+ Go binaries — a load-only pass
+// (-noanalysis: import table, sections, loader-defined symbols; no
+// auto-analysis, no call graph, no decompilation) still yields facts. The
+// record says PARTIAL everywhere: verdict 'partial' (or 'critical' if a
+// critical fact is found even so), confidence 'partial', a coverage
+// finding and a shortfall naming everything that was NOT done. It is
+// never 'pass', and scanFile() never returns it: callers must ask for it
+// (the supply gate attaches it BESIDE the unscanned-engine-error verdict,
+// which stays the file's verdict).
+export async function scanBinaryPartial(targetAbs, { policy, storeDir, targetSha, engineError = null }) {
+  const started = new Date().toISOString();
+  const t0 = Date.now();
+  const timeoutS = Math.min(policy?.scan?.partial_timeout_s ?? 300, policy?.scan?.timeout_s ?? 600);
+  const r = await runGhidraExporter(targetAbs, { policy, storeDir, noAnalysis: true, timeoutS });
+  const n = normalizeBinaryFindings(r.obs, targetSha, storeDir, r.caps);
+  const findings = [...n.findings, attachExplanation({
+    rule: 'partial-analysis', severity: 'info', basis: 'coverage', location: '(whole file)',
+    detail: `PARTIAL ANALYSIS, not a scan result: full analysis did not complete (${String(engineError || 'engine error').slice(0, 300)}); this is a load-only pass (Ghidra -noanalysis): import table, sections and loader-defined symbols only — no auto-analysis, no call graph, no sink reachability, no decompilation. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'`,
+  })];
+  const { counts, risk } = computeVerdictRisk(findings, 'low');
+  if (!risk.drivers.includes('partial-analysis')) risk.drivers.push('partial-analysis');
+  risk.tier = Math.max(risk.tier, 1);
+  return {
+    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'binary',
+    engine: { name: 'ghidra-headless', version: `${r.engineVersion} (load-only -noanalysis)`, rules: SCAN_RULES_VERSION },
+    started, duration_ms: Date.now() - t0, analysis_confidence: 'partial',
+    findings,
+    shortfalls: [...(n.shortfalls || []), { kind: 'partial-analysis', what: 'auto-analysis, call graph, sink reachability, decompilation', disposition: 'not-performed', reason: String(engineError || 'full analysis failed').slice(0, 300) }],
+    counts, verdict: counts.critical > 0 ? 'critical' : 'partial', risk, override: null,
   };
 }
 
