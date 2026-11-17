@@ -3915,9 +3915,11 @@ function serve(flags) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
+  // log-verify / attempts / recovery are implemented in clientMain (and documented: README "vaultd.mjs log-verify")
+  // but were never dispatched here, so they printed the usage line (release-gate product-flow finding 2026-11-17).
   const clientCmds = ['status', 'pending', 'approve', 'vault-bind', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
-    'revoke', 'mesh-sync', 'estate-status'];
+    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'attempts', 'recovery'];
   try {
     if (!cmd || cmd === 'serve') {
       // A daemon served from a packaged bundle runs only on that bundle's
@@ -3930,7 +3932,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|vault-bind|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
+      console.error('usage: vaultd.mjs <serve|status|pending|approve|vault-bind|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify|attempts|recovery> …');
       process.exit(2);
     }
   } catch (err) {

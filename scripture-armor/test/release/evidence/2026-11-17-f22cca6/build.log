@@ -1,0 +1,62 @@
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:184:44: warning: use '#selector' instead of explicitly constructing a 'Selector'
+182 |     edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+183 |     edit.addItem(.separator())
+184 |     edit.addItem(withTitle: "Cut", action: Selector(("cut:")), keyEquivalent: "x")
+    |                                            `- warning: use '#selector' instead of explicitly constructing a 'Selector'
+185 |     edit.addItem(withTitle: "Copy", action: Selector(("copy:")), keyEquivalent: "c")
+186 |     edit.addItem(withTitle: "Paste", action: Selector(("paste:")), keyEquivalent: "v")
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:185:45: warning: use '#selector' instead of explicitly constructing a 'Selector'
+183 |     edit.addItem(.separator())
+184 |     edit.addItem(withTitle: "Cut", action: Selector(("cut:")), keyEquivalent: "x")
+185 |     edit.addItem(withTitle: "Copy", action: Selector(("copy:")), keyEquivalent: "c")
+    |                                             `- warning: use '#selector' instead of explicitly constructing a 'Selector'
+186 |     edit.addItem(withTitle: "Paste", action: Selector(("paste:")), keyEquivalent: "v")
+187 |     edit.addItem(withTitle: "Select All", action: Selector(("selectAll:")), keyEquivalent: "a")
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:186:46: warning: use '#selector' instead of explicitly constructing a 'Selector'
+184 |     edit.addItem(withTitle: "Cut", action: Selector(("cut:")), keyEquivalent: "x")
+185 |     edit.addItem(withTitle: "Copy", action: Selector(("copy:")), keyEquivalent: "c")
+186 |     edit.addItem(withTitle: "Paste", action: Selector(("paste:")), keyEquivalent: "v")
+    |                                              `- warning: use '#selector' instead of explicitly constructing a 'Selector'
+187 |     edit.addItem(withTitle: "Select All", action: Selector(("selectAll:")), keyEquivalent: "a")
+188 |     for item in edit.items { item.target = nil }
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:187:51: warning: use '#selector' instead of explicitly constructing a 'Selector'
+185 |     edit.addItem(withTitle: "Copy", action: Selector(("copy:")), keyEquivalent: "c")
+186 |     edit.addItem(withTitle: "Paste", action: Selector(("paste:")), keyEquivalent: "v")
+187 |     edit.addItem(withTitle: "Select All", action: Selector(("selectAll:")), keyEquivalent: "a")
+    |                                                   `- warning: use '#selector' instead of explicitly constructing a 'Selector'
+188 |     for item in edit.items { item.target = nil }
+189 |     editItem.submenu = edit
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:351:146: warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+349 |             let alert=NSAlert();alert.messageText="Text was not retained";alert.informativeText=result["error"] as? String ?? "Text review did not finish. The original is unchanged.";alert.beginSheetModal(for:self.window);return
+350 |           }
+351 |           let panel=NSSavePanel();panel.title="Save reviewed portions as plain text";panel.nameFieldStringValue="Armor retained notes.txt";panel.allowedFileTypes=["txt"];panel.allowsOtherFileTypes=false
+    |                                                                                                                                                  `- warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+352 |           panel.beginSheetModal(for:self.window){response in
+353 |             guard response == .OK,let url=panel.url,url.pathExtension.lowercased()=="txt" else{return}
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:372:57: warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+370 |     panel.directoryURL=proofDirectory
+371 |     #endif
+372 |     panel.title="Save repository security report";panel.allowedFileTypes=["jsonl"];panel.allowsOtherFileTypes=false
+    |                                                         `- warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+373 |     let safe=title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression)
+374 |     panel.nameFieldStringValue=String(safe.prefix(120))+".jsonl"
+
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-wt-f22cca60/scripture-armor/mac/ScriptureArmorApp.swift:404:81: warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+402 |         let title=body["title"],title.count<=200,let text=body["text"],text.utf8.count<=524288,
+403 |         let data=text.data(using:.utf8),let report=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],report["schema"] as? String == "scripture-armor.review-report/1" else{return}
+404 |       let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedFileTypes=["json"];panel.allowsOtherFileTypes=false
+    |                                                                                 `- warning: 'allowedFileTypes' was deprecated in macOS 12.0: Use -allowedContentTypes instead [#DeprecatedDeclaration]
+405 |       panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".json"
+406 |       panel.beginSheetModal(for:window){response in
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+ghidra prune: removed 3146 files, 301738768 bytes (36 manifest entries, 3 build-product entries absent)
+ghidra lock files dropped from staged copy: 135
+built /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-pkg-f22cca60/Scripture Armor.app/Contents/Resources/armor: 2859 verified files
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-pkg-f22cca60/Scripture Armor.app/Contents/Info.plist: OK
+built native pane (UNSIGNED, SCRIPTURE_NO_SIGN=1): /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/product-flow-pkg-f22cca60/Scripture Armor.app
