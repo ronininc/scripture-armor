@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {createArmorDashboard} from '../dashboard.mjs';
-import {createLoopbackClient} from './loopback-http.mjs';
-import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
+// TEST KEYS ONLY: swap lb-trust-anchor.mjs for the TEST anchor (mock issuer, NOT PRODUCTION) before Armor modules load.
+import { issuedReceipt, setupTestIssuer } from './lb-test-trust.mjs';
+const issuer = setupTestIssuer();
+const {createArmorDashboard} = await import('../dashboard.mjs');
+const {createLoopbackClient} = await import('./loopback-http.mjs');
+const {redeemDashboardSession,sessionHeaders} = await import('./dashboard-session.mjs');
 
 test('real local account activation starts scanning automatically and Scan device accepts no path', {timeout:15000},async()=>{
   const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-device-lifecycle-'))),scope=path.join(temp,'scope'),identityDir=path.join(temp,'identity');
@@ -24,7 +27,7 @@ test('real local account activation starts scanning automatically and Scan devic
       if(action==='me')return json({ok:true,mfaVerified:true,member:{email:'fixture@example.test',paid:true,mfa_verified_at:now}});
       if(action==='reserve'){installation=body;return json({installationId:body.installationId,reserved:true,quotaReservationOnly:true,deviceAdmissionGranted:false});}
       if(action==='check')return json({ok:true,installationId:body.installationId,active:true,quotaReservationOnly:true,deviceAdmissionGranted:false});
-      if(action==='entitlement')return json({schema:'ronin.armor-entitlement/v1',product:'scripture-armor',entitled:true,verifiedAt:now,term:{startsAt:now-10,endsAt:now+3600},discordAccess:'separate_verified_admission_required'});
+      if(action==='entitlement')return json({schema:'ronin.armor-entitlement/v2',signedReceipt:issuer.receipt({deviceFingerprint:body.deviceFingerprint})});
       if(action==='logout')return json({ok:true});
       throw Error('unexpected fixture account endpoint');
     }});

@@ -10,29 +10,24 @@
 //   The receipt and device key are the ones the firewall uses, in Armor's profile directory
 //   (<identityDir>/firewall: device-key/device-ed25519.pem, entitlement-receipt.json, trust-state.json).
 //
-// Why not entitlement-client.mjs: that is the ONLINE check (HTTPS to ronininc.org, account cookie). Its JSON answer is
-// not signed, so a local caller could fabricate one; it cannot serve as proof at a local boundary. It remains the
-// path the firewall's online lease uses; the signed receipt is what the issuer hands back for offline proof.
+// Since the 2026-11-17 signed-entitlement pass the ONLINE check (entitlement-client.mjs verifyArmorEntitlement) accepts
+// only this same signed receipt and stores it in the same profile; this gate reads it through
+// entitlement-client.mjs storedArmorEntitlement(), so LB, the dashboard and the firewall's offline path agree.
 //
 // Inputs a caller controls: only WHICH Armor profile directory (absolute). It cannot pass a key set, a verify mode,
 // a lapse policy, a device fingerprint or a "skip" flag; those come from lb-trust-anchor.mjs and the profile itself.
 // The device fingerprint is derived from the profile's own device key file; a receipt for another install fails as
 // 'wrong-device'. Vault-held device keys (MOVED-TO-VAULT.json) are not readable without an unlocked vault session, so
 // LB refuses them by name rather than trusting a caller-supplied fingerprint (reported gap).
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { keyFingerprint, publicKeyToB64 } from './firewall/signing.mjs';
-import { loadReceipt, verifyReceipt } from './firewall/trust.mjs';
-import { LB_ISSUER_KEYSET, LB_LAPSE_POLICY, LB_TRUST_ANCHOR_LABEL, LB_VERIFY_MODE } from './lb-trust-anchor.mjs';
+import { storedArmorEntitlement } from './entitlement-client.mjs';
+import { readDeviceIdentity } from './firewall/trust.mjs';
+import { LB_LAPSE_POLICY, LB_TRUST_ANCHOR_LABEL } from './lb-trust-anchor.mjs';
 
 export const LB_CAPABILITY = 'scripture-armor.little-brother';
 export const LB_ENTITLEMENT_SCHEMA = 'scripture-armor.lb-entitlement/1';
 export const LB_LAPSE_POLICIES = Object.freeze(['refuse-new-assessments', 'allow-new-assessments']);
 export { LB_LAPSE_POLICY };
 
-const DEVICE_KEY = path.join('device-key', 'device-ed25519.pem');
-const MOVED_MARKER = path.join('device-key', 'MOVED-TO-VAULT.json');
 
 const NOTICE = {
   lapsed: 'Scripture Armor membership lapsed: new Little Brother assessments are paused until renewal. Vault and firewall protection already running keep running on their last verified rules.',
@@ -46,22 +41,8 @@ const NOTICE = {
   'device-key-in-vault': 'This install\'s device key is held in the vault; Little Brother cannot read its public record without an unlocked vault session yet.',
 };
 
-/**
- * Read-only: this profile's device key fingerprint. Never creates a key (unlike enrollment.ensureDeviceKey), so a
- * check never mints a new install identity. Same file rules as the firewall: regular file, 0600, not a link.
- */
-export function readDeviceIdentity(profileDir) {
-  if (!path.isAbsolute(profileDir || '')) return { ok: false, state: 'invalid', reason: 'profile-dir-must-be-absolute' };
-  if (fs.existsSync(path.join(profileDir, MOVED_MARKER))) return { ok: false, state: 'device-key-in-vault', reason: 'device-key-in-vault' };
-  const file = path.join(profileDir, DEVICE_KEY);
-  let st; try { st = fs.lstatSync(file); } catch { return { ok: false, state: 'no-device-key', reason: 'no-device-key' }; }
-  if (st.isSymbolicLink() || !st.isFile()) return { ok: false, state: 'invalid', reason: 'device-key-not-a-regular-file' };
-  if ((st.mode & 0o077) !== 0) return { ok: false, state: 'invalid', reason: 'device-key-permissions-too-open' };
-  try {
-    const pub = crypto.createPublicKey(crypto.createPrivateKey(fs.readFileSync(file, 'utf8')));
-    return { ok: true, fingerprint: keyFingerprint(pub), publicKeyB64: publicKeyToB64(pub) };
-  } catch { return { ok: false, state: 'invalid', reason: 'device-key-unreadable' }; }
-}
+/** Read-only device (install) identity; lives in firewall/trust.mjs, re-exported for lb-scope.mjs. */
+export { readDeviceIdentity };
 
 /**
  * Pure decision from a verifyReceipt() result (or a device-identity failure). Exported so the lapse switch can be
@@ -91,16 +72,9 @@ export function lbAccessDecision(result, { lapsePolicy = LB_LAPSE_POLICY } = {})
  * Never throws. Writes nothing except what verifyReceipt itself maintains (the clock high-water mark).
  */
 export function checkLbEntitlement({ profileDir, now = Date.now() } = {}) {
-  try {
-    const dev = readDeviceIdentity(profileDir);
-    if (!dev.ok) return Object.freeze({ ...lbAccessDecision({ state: dev.state, reason: dev.reason }), deviceFingerprint: null, trustAnchor: LB_TRUST_ANCHOR_LABEL, checkedAt: now });
-    let envelope = null;
-    try { envelope = loadReceipt(profileDir); } catch { return Object.freeze({ ...lbAccessDecision({ state: 'invalid', reason: 'receipt-not-a-regular-file' }), deviceFingerprint: dev.fingerprint, trustAnchor: LB_TRUST_ANCHOR_LABEL, checkedAt: now }); }
-    const v = verifyReceipt(envelope, { keyset: LB_ISSUER_KEYSET, mode: LB_VERIFY_MODE, deviceFingerprint: dev.fingerprint, wallNowMs: Math.floor(now), profileDir });
-    return Object.freeze({ ...lbAccessDecision(v), deviceFingerprint: dev.fingerprint, trustAnchor: LB_TRUST_ANCHOR_LABEL, checkedAt: now });
-  } catch (error) {
-    return Object.freeze({ ...lbAccessDecision({ state: 'invalid', reason: `entitlement-check-failed: ${String(error?.message || error).slice(0, 120)}` }), deviceFingerprint: null, trustAnchor: LB_TRUST_ANCHOR_LABEL, checkedAt: now });
-  }
+  // The SAME stored receipt, verifier and pinned anchor as the online membership check (entitlement-client.mjs).
+  const v = storedArmorEntitlement({ profileDir, now: Math.floor(now) });
+  return Object.freeze({ ...lbAccessDecision(v), deviceFingerprint: v.deviceFingerprint, trustAnchor: LB_TRUST_ANCHOR_LABEL, checkedAt: now });
 }
 
 /** The part of a decision that is safe to show a caller / put in an event (no key material). */

@@ -33,7 +33,7 @@ export function decideFlow(policy, f) {
   return Object.freeze({action:rule?.action || policy.defaultAction, reason:rule ? 'rule' : 'default', ruleId:rule?.id || null, revision:policy.revision});
 }
 
-// Refresh is dependency-injected from Armor's existing verifyArmorEntitlement().
+// Refresh is dependency-injected from Armor's existing verifyArmorEntitlement() (signed receipts only).
 // No new product/charge; no local marker or caller-supplied `paid=true` shortcut.
 export function createMembershipGate({verify, wallNow=()=>Date.now(), monotonicNow=()=>performance.now(), maxOfflineMs=24*60*60*1000}) {
   if (typeof verify!=='function' || !Number.isFinite(maxOfflineMs) || maxOfflineMs<=0 || maxOfflineMs>24*60*60*1000) throw Error('invalid membership gate');
@@ -50,7 +50,9 @@ export function createMembershipGate({verify, wallNow=()=>Date.now(), monotonicN
       // Network failures preserve only the previously bounded in-memory lease.
       const receipt=await verify(credentials,options);
       const wall=wallNow(), mono=monotonicNow();
-      if(receipt?.schema!=='ronin.armor-entitlement/v1' || receipt.product!=='scripture-armor' || !Number.isInteger(receipt.term?.startsAt) || !Number.isInteger(receipt.term?.endsAt) || !Number.isInteger(receipt.verifiedAt) || Math.abs(receipt.verifiedAt*1000-wall)>300000 || receipt.term.startsAt*1000>wall || receipt.term.endsAt*1000<=wall) throw Error('invalid entitlement');
+      // Only the shape verifyArmorEntitlement() returns AFTER firewall/trust.mjs verifyReceipt() accepted a signed,
+      // install-bound receipt (2026-11-17). The unsigned ronin.armor-entitlement/v1 answer is no longer accepted.
+      if(receipt?.schema!=='scripture-armor.verified-entitlement/1' || receipt.verified!==true || receipt.state!=='valid' || receipt.product!=='scripture-armor' || !Number.isInteger(receipt.term?.startsAt) || !Number.isInteger(receipt.term?.endsAt) || !Number.isInteger(receipt.verifiedAt) || Math.abs(receipt.verifiedAt*1000-wall)>300000 || receipt.term.startsAt*1000>wall || receipt.term.endsAt*1000<=wall) throw Error('invalid entitlement');
       issued=receipt.term.startsAt*1000; termEnd=receipt.term.endsAt*1000;
       deadline=mono+Math.min(maxOfflineMs, termEnd-wall); lastWall=wall; lastMono=mono; revoked=false;
       return status();

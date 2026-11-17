@@ -1,5 +1,7 @@
-// lb-trust-anchor.mjs — the ONE place Little Brother's access boundary takes its trust roots and its lapse policy
-// from (2026-11-17). Nothing here is configurable by a caller: there is no parameter, environment variable or CLI flag
+// lb-trust-anchor.mjs — the ONE place Armor's entitlement checks take their trust roots from, and Little Brother its
+// lapse policy (2026-11-17). Since the signed-entitlement pass, entitlement-client.mjs (the online membership check
+// behind account-session verifyEntitlement and the dashboard's membership line) uses LB_ISSUER_KEYSET/LB_VERIFY_MODE
+// from here too: one anchor for every entitlement decision. Nothing here is configurable by a caller: there is no parameter, environment variable or CLI flag
 // that changes these values. A release pass changes them by editing this file (which BUNDLE.json pins and the macOS
 // app signature seals).
 //
