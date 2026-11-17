@@ -224,6 +224,6 @@ test('selective sandboxed extraction takes only the requested members', { skip: 
   const d = tmp(); const rel = path.join(d, 'g', 'Ghidra', 'Features', 'Decompiler', 'os', 'mac_arm_64'); fs.mkdirSync(rel, { recursive: true });
   fs.writeFileSync(path.join(rel, 'decompile'), 'bin'); fs.mkdirSync(path.join(d, 'g', 'docs')); fs.writeFileSync(path.join(d, 'g', 'docs', 'big.html'), 'x'); fs.writeFileSync(path.join(d, 'g', 'LICENSE'), 'L');
   assert.equal(spawnSync('/usr/bin/zip', ['-qr', path.join(d, 'g.zip'), 'g'], { cwd: d }).status, 0);
-  const t = await extractInSandbox(path.join(d, 'g.zip'), path.join(d, 'x'), 'zip', { include: ['*/os/*', '*LICENSE*'] });
+  const t = await extractInSandbox(path.join(d, 'g.zip'), path.join(d, 'x'), 'zip', { include: ['*/os/*', '*LICENSE*', '*NO-SUCH-NOTICE*'] });
   assert.deepEqual(t.files.map((f) => f.path).sort(), ['g/Ghidra/Features/Decompiler/os/mac_arm_64/decompile', 'g/LICENSE']);
 });
