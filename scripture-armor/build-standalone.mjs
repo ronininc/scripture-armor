@@ -35,6 +35,8 @@ const SOURCE_COMPONENTS = [
   // native toolkit staged by --lb-toolkit shares the littlebrother/ dir
   // (toolkit.json, bin/, licenses/, templates/) without overlapping lib/.
   'littlebrother',
+  // Incident observation + export layer: dashboard.mjs imports incidents/dashboard-api.mjs.
+  'incidents',
   // Little Brother native toolkit: the engine + the manifest verifier. The
   // binaries themselves are staged only with --lb-toolkit <dir> (below).
   'lb-engine.mjs', 'lb-toolkit.mjs',
