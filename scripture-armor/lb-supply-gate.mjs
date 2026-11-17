@@ -484,7 +484,8 @@ export function quarantine(staging, tool, absPaths, decision) {
 export function linkedLibraries(file) {
   const r = run('/usr/bin/otool', ['-L', file]);
   if (r.status !== 0) return { status: 'error', detail: r.stderr.trim() };
-  const libs = r.stdout.split('\n').slice(1).map((l) => l.trim().split(' (')[0]).filter(Boolean);
+  // Fat binaries print one "<file> (architecture X):" header per slice; those are not dependencies.
+  const libs = r.stdout.split('\n').filter((l) => /^\s/.test(l)).map((l) => l.trim().split(' (')[0]).filter(Boolean);
   const cls = (l) => (/^\/(usr\/lib|System)\//.test(l) ? 'system' : /^@(rpath|loader_path|executable_path)\//.test(l) ? 'bundled' : 'foreign');
   const entries = [...new Set(libs)].map((l) => ({ lib: l, class: cls(l) }));
   return { status: entries.some((e) => e.class === 'foreign') ? 'foreign-dependency' : 'ok', libs: entries };
