@@ -77,6 +77,11 @@ test('(a) Perl save/restore of STDERR (exiftool MacOS.pm, hashcat benchmark_deep
   assert.equal(now.findings.find((f) => f.rule === 'src-perl-stdio-dup')?.severity, 'medium');
 });
 
+test('(a) a Python daemon (socket server + dup2 of /dev/null onto stdio) does not compose into the reverse-shell critical', () => {
+  const { now } = both('import os, sys, socket\nsrv = socket.socket()\nsi = open(os.devnull)\nos.dup2(si.fileno(), sys.stdin.fileno())\n', 'daemon.py');
+  assert.notEqual(now.verdict, 'critical');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // (b) true positives — synthetic malicious samples; never lower than the baseline, and named by a rule
 // ---------------------------------------------------------------------------------------------------------------

@@ -507,7 +507,7 @@ export function scanSourceText(text, name, targetSha) {
   for (const set of CALIBRATION.composite.network_exec.sets) {
     const scored = (rules) => [...new Set(findings.filter((f) => f.basis === 'pattern' && rules.includes(f.rule)).map((f) => f.rule))];
     const net = scored(set.network_rules), exec = scored(set.exec_rules);
-    if (net.length && exec.length) for (const r of [...net, ...exec]) if (!eligible.includes(FAMILY[r] || r)) eligible.push(FAMILY[r] || r);
+    if (net.length && exec.length >= (set.min_exec ?? 1)) for (const r of [...net, ...exec]) if (!eligible.includes(FAMILY[r] || r)) eligible.push(FAMILY[r] || r);
   }
   if (eligible.length >= 2) {
     findings.push({
