@@ -52,7 +52,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock,
-  sealPlaintext, parseScriptureFile, verifyFrameSignature, unsealFileKey,
+  sealPlaintext, parseScriptureFile, verifyFrameSignature, expectedSenderFor, unsealFileKey,
   armorDecode, openSealedFile, signPayload, verifyPayload, fingerprintOfRaw,
 } from './armor.mjs';
 import { initialKeySnapshot, prepareKeyRotation, validateKeySnapshot } from './rotation-candidate.mjs';
@@ -225,7 +225,13 @@ export class SyntheticIdentityStore {
   // carries NO signing keys (see retired-key-recovery.mjs decode()).
   _openText(text) {
     const { frame, body } = parseScriptureFile(text);
-    if (!verifyFrameSignature(frame, body)) fail('frame signature invalid');
+    // F-3: data here is sealed by THIS store — its current identity or a
+    // retired generation of it. The sender is pinned to one of those
+    // identities (Ed25519 AND ML-DSA-65); anything else is refused.
+    const pins = [this.identity];
+    for (const entry of this.snapshot.retired || []) { try { pins.push(parsePublicBlock(entry.publicIdentity)); } catch { /* skip unusable */ } }
+    const pin = expectedSenderFor(frame, { book: Object.fromEntries(pins.map((p, i) => [String(i), p])) });
+    if (!pin || !verifyFrameSignature(frame, body, { expectedSender: pin })) fail('frame signature invalid (or not sealed by this store\'s current or retired identity)');
     const payload = armorDecode(body, Buffer.from(frame.armor_seed, 'base64'));
     if (frame.recipient_seal_fp === this.identity.sealFp && frame.recipient_kem_fp === this.identity.kemFp) {
       const key = unsealFileKey(this.identity, frame);

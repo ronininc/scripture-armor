@@ -196,7 +196,10 @@ test('v4 signature binding: the ML-DSA-65 signature must be by the SENDER\'s ML-
   // vaultd/credential-vault decide sender identity by sender_sign_fp only and call verifyFrameSignature,
   // which verifies sig_pq against the frame-supplied sender_mldsa_pub. For PQ sender authentication the
   // ML-DSA key must be pinned to the enrolled identity; a frame like this must not verify as "from A".
-  assert.equal(verifyFrameSignature(frame, body), false, 'frame attributed to A verified with an ML-DSA key that is not A\'s: PQ half of the dual signature adds no sender authentication');
+  // API adaptation (F-3 fix): sender authentication needs the expected sender's ENROLLED keys, which a
+  // (frame, body) pair alone cannot carry; callers that know the sender now pass it (vaultd, credential-vault,
+  // rotation-runtime, retired-key-recovery, armor inspect/verify, open-standalone, Kingmaker openInbound pins).
+  assert.equal(verifyFrameSignature(frame, body, { expectedSender: peerOf(A) }), false, 'frame attributed to A verified with an ML-DSA key that is not A\'s: PQ half of the dual signature adds no sender authentication');
 });
 test('v3 legacy acceptance: an Ed25519-only (v3) frame claiming an ML-DSA-capable sender should be refused [FINDING F-3b if this fails]', () => {
   const A = newId('l-a'), R = newId('l-r');

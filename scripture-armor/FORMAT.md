@@ -77,6 +77,18 @@ if BOTH signatures verify.
 Fingerprints (`*_fp`) are SHA-256 hex of the raw public key bytes
 (for PQ keys: of the DER SPKI bytes).
 
+**Sender authentication (security review 2026-11-17, F-3).** Both keys
+travel in the frame, so the two signatures on their own prove only that
+the frame is self-consistent. A reader that knows who the sender must be
+(its own identity, an address-book entry, a pinned fleet block) MUST
+check the frame against that enrolled identity: `sender_sign_fp` equal
+to the enrolled Ed25519 fingerprint and, when the enrolled identity
+carries an ML-DSA-65 key, `sender_mldsa_fp` equal to the enrolled ML-DSA
+fingerprint, with `sig_pq` verifying under it. armor.mjs:
+`verifyFrameSignature(frame, body, { expectedSender })` /
+`verifyFrame(...)`; the pin is resolved from local trust only
+(`expectedSenderFor`), never from the arriving frame.
+
 ## Content integrity
 
 - **v1/v2:** `frame.sha256` = SHA-256 hex of the plaintext. (Known
@@ -106,9 +118,23 @@ info="scripture-armor/log/v1", 32)`. Closed segments are rotated into
 
 ## Version policy
 
-New packages are always written at the highest version (v4). Every
-version remains readable forever — by the main tool and by
-`open-standalone.mjs`. A reader must refuse a frame whose version it
+New packages are always written at the highest version (v4).
+
+**Minimum version (F-3b).** v1–v3 frames are classical-only (Ed25519
+signature, X25519-only key seal). Every Armor verifier refuses them —
+vaultd, flows, imports, rotation, `armor inspect`/`verify`, and
+`open-standalone.mjs` by default. There is no option in the verification
+API that re-admits them.
+
+**Legacy classical read.** The one exception is offline and owner-run:
+`node open-standalone.mjs <old.scripture> --identity-dir <dir>
+--legacy-classical-read` opens a single v1–v3 package already on disk.
+It appends an audit record to `<dir>/legacy-read.log` before anything is
+opened (if the record cannot be written, nothing opens), prints a
+warning that authenticity rests on Ed25519 alone and confidentiality on
+X25519 alone, and still pins a known sender's Ed25519 key. It is never
+used for live traffic, daemon presentations or commands. Re-seal what
+you still need as v4 (wrap the opened bytes again). A reader must refuse a frame whose version it
 does not know, and must refuse a v4 frame whose KEM block or ML-DSA
 signature is absent: absence is a downgrade, and a downgrade is a
 refusal, never a fallback.

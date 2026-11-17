@@ -8,7 +8,7 @@
 //   fingerprint, with the existing freshness rules: notBefore/expiresAt with the 5-minute skew, the persisted clock
 //   high-water mark (backward clock = refused), and the signed revocation list / minimum receipt epoch.
 //   The receipt and device key are the ones the firewall uses, in Armor's profile directory
-//   (<identityDir>/firewall: device-key/device-ed25519.pem, entitlement-receipt.json, trust-state.json).
+//   (<identityDir>/firewall: device-key/device-ed25519.pem, entitlement-receipt.json, trust-state.json + trust-anchor.json).
 //
 // Since the 2026-11-17 signed-entitlement pass the ONLINE check (entitlement-client.mjs verifyArmorEntitlement) accepts
 // only this same signed receipt and stores it in the same profile; this gate reads it through

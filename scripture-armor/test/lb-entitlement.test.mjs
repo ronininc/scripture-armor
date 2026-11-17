@@ -142,7 +142,9 @@ test('a lapse refusal is LB-only: firewall/vault state is untouched and the fire
   assert.equal(d.allowed, false); assert.equal(d.protectionUnaffected, true);
   assert.deepEqual(snap(), before, 'the LB gate never rewrites protection state');
   const created = fs.readdirSync(p).sort();
-  assert.deepEqual(created, ['device-key', 'entitlement-receipt.json', 'firewall-status.json', 'policy', 'trust-state.json'], 'only the shared clock high-water mark may be written');
+  // F-5 (2026-11-17): the clock high-water mark / revocation state is now held in two copies (trust-state.json +
+  // trust-anchor.json) so deleting one cannot reset it; both are the same shared trust state.
+  assert.deepEqual(created, ['device-key', 'entitlement-receipt.json', 'firewall-status.json', 'policy', 'trust-anchor.json', 'trust-state.json'], 'only the shared clock high-water mark may be written');
   const fw = entitlementPermissions('lapsed');
   assert.equal(fw.keepLastKnownGood, true); assert.equal(fw.mayBlockAllForBilling, false);
 });

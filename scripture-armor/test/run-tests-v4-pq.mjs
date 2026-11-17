@@ -104,7 +104,9 @@ check('sealing to a pre-v4 (classical-only) peer is refused, never silently down
   f3.sig = crypto.sign(null, frameSignData(f3, body3), A.signPriv).toString('base64');
   const text3 = `SCRIPTURE-ARMOR v3\n${JSON.stringify(f3)}\n${body3}\n`;
   const p3 = parseScriptureFile(text3);
-  check('legacy v3 frame signature verifies', verifyFrameSignature(p3.frame, p3.body));
+  // Security review 2026-11-17 F-3b (intentional behaviour change): classical-only v1-v3 frames are refused by
+  // every Armor verifier; old packages are read only via open-standalone.mjs --legacy-classical-read (audited).
+  check('legacy v3 frame signature is REFUSED by default (minimum frame version 4)', !verifyFrameSignature(p3.frame, p3.body));
   const fk3 = unsealFileKey(B.sealPriv, p3.frame); // bare-key legacy path
   const opened = openSealedFile(fk3, p3.frame, armorDecode(p3.body, seed));
   check('legacy v3 package still opens byte-for-byte', opened.equals(plain));

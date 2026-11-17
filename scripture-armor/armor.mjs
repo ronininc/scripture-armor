@@ -648,28 +648,117 @@ export function parseScriptureFile(text) {
   return { frame, body };
 }
 
-export function verifyFrameSignature(frame, body) {
+// Security review 2026-11-17, F-3 / F-3b.
+//
+// (a) MINIMUM VERSION. Frames below v4 are classical-only (Ed25519
+//     signature, X25519-only key wrap). They are REFUSED by every
+//     verification in this module, for every caller, with no flag: live
+//     traffic, daemon presentations, imports and CLI checks alike. The one
+//     audited way to read an old classical-only package that is already on
+//     disk is the frozen offline opener, `open-standalone.mjs
+//     --legacy-classical-read` (owner-run, one file, logged; never a
+//     daemon, flow or command path). See FORMAT.md "Legacy classical read".
+//
+// (b) PQ SENDER AUTHENTICATION. A v4 frame carries its sender's ML-DSA-65
+//     public key, and sig_pq verifies against THAT key — so on its own the
+//     PQ half proves only that the frame is self-consistent: whoever holds
+//     (or forged) the Ed25519 key can attach an ML-DSA key of their own.
+//     Sender authentication needs a PIN: the enrolled identity of the
+//     expected sender (an address-book entry, this copy's own identity, or
+//     a Kingmaker-style {expectSenderSignFp, expectSenderMldsaFp} pair),
+//     held locally and never derived from the arriving frame. With a pin,
+//     the frame's Ed25519 fingerprint must equal the pinned one and, when
+//     the pinned identity carries an ML-DSA key, the frame's ML-DSA key
+//     must be exactly that key and sig_pq must verify under it.
+export const MIN_FRAME_VERSION = 4;
+
+/**
+ * Normalise an expected-sender pin. Accepts an identity object
+ * (loadIdentity / identityFromRecord: signFp + mldsaFp), an address-book
+ * entry or public block ({sign_pub, mldsa_pub?}), or a fingerprint pair
+ * ({signFp, mldsaFp?} / {expectSenderSignFp, expectSenderMldsaFp?}).
+ * Returns { signFp, mldsaFp|null } or null when nothing usable was given.
+ */
+export function senderPin(expected) {
+  if (!expected || typeof expected !== 'object') return null;
+  const hex = (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : null);
+  let signFp = hex(expected.signFp) || hex(expected.expectSenderSignFp);
+  if (!signFp && typeof expected.sign_pub === 'string') {
+    try { const raw = pubRawFromX(expected.sign_pub); if (raw.length === 32) signFp = fingerprintOfRaw(raw); } catch { /* unusable */ }
+  }
+  if (!signFp) return null;
+  let mldsaFp = hex(expected.mldsaFp) || hex(expected.expectSenderMldsaFp);
+  if (!mldsaFp && typeof expected.mldsa_pub === 'string' && expected.mldsa_pub) mldsaFp = fingerprintOfRaw(unb64(expected.mldsa_pub));
+  return { signFp, mldsaFp: mldsaFp || null };
+}
+
+/**
+ * Full verification with a reason. opts.expectedSender: see senderPin().
+ * Returns { ok, reason, pinned, pqPinned }:
+ *   pinned   — the sender was checked against a locally held pin;
+ *   pqPinned — the ML-DSA half was checked against the PINNED ML-DSA key
+ *              (true PQ sender authentication). Without a pin, ok means
+ *              "self-consistent dual signature", nothing about who sent it.
+ */
+export function verifyFrame(frame, body, { expectedSender = null } = {}) {
+  const no = (reason) => ({ ok: false, reason, pinned: false, pqPinned: false });
   try {
+    if (!frame || typeof frame !== 'object') return no('frame-malformed');
+    if (!Number.isSafeInteger(frame.v) || frame.v < MIN_FRAME_VERSION) {
+      return no(`legacy-frame-refused: v${frame.v} frames are classical-only (Ed25519 / X25519); minimum is v${MIN_FRAME_VERSION}`);
+    }
+    let pin = null;
+    if (expectedSender !== null && expectedSender !== undefined) {
+      pin = senderPin(expectedSender);
+      if (!pin) return no('expected-sender-unusable');
+    }
     // A signed claim is not a key identity. Derive the fingerprints from the
     // actual verification keys before trusting any claimed sender fingerprint.
-    if (frame.sender_sign_fp !== fingerprintOfRaw(pubRawFromX(frame.sender_sign_pub))) return false;
-    if (frame.v >= 4 && frame.sender_mldsa_fp !== fingerprintOfRaw(unb64(frame.sender_mldsa_pub))) return false;
+    if (frame.sender_sign_fp !== fingerprintOfRaw(pubRawFromX(frame.sender_sign_pub))) return no('sender-sign-fp-mismatch');
+    if (!frame.sender_mldsa_pub || frame.sender_mldsa_fp !== fingerprintOfRaw(unb64(frame.sender_mldsa_pub))) return no('sender-mldsa-fp-mismatch');
+    if (pin) {
+      if (frame.sender_sign_fp !== pin.signFp) return no('unexpected-sender: Ed25519 key is not the pinned sender');
+      if (pin.mldsaFp && frame.sender_mldsa_fp !== pin.mldsaFp) return no('unexpected-pq-signer: ML-DSA-65 key is not the pinned sender\'s enrolled key');
+    }
     const data = frameSignData(frame, body);
     const pub = pubKeyFromX('Ed25519', frame.sender_sign_pub);
-    if (!crypto.verify(null, data, pub, unb64(frame.sig))) return false;
-    if (frame.v >= 4) {
-      // v4 frames are DUAL-signed: Ed25519 *and* ML-DSA-65, both over the
-      // same signed data. A v4 frame whose PQ signature is missing or
-      // wrong does not verify — stripping it is a downgrade, and a
-      // downgrade is a refusal.
-      if (!frame.sig_pq || !frame.sender_mldsa_pub) return false;
-      const pqPub = pqPubKey(frame.sender_mldsa_pub, 'ml-dsa-65');
-      if (!crypto.verify(null, data, pqPub, unb64(frame.sig_pq))) return false;
-    }
-    return true;
+    if (!crypto.verify(null, data, pub, unb64(frame.sig))) return no('bad-signature: Ed25519');
+    // v4 frames are DUAL-signed: Ed25519 *and* ML-DSA-65, both over the
+    // same signed data. A v4 frame whose PQ signature is missing or
+    // wrong does not verify — stripping it is a downgrade, and a
+    // downgrade is a refusal.
+    if (!frame.sig_pq) return no('bad-signature: ML-DSA-65 signature missing (downgrade)');
+    const pqPub = pqPubKey(frame.sender_mldsa_pub, 'ml-dsa-65');
+    if (!crypto.verify(null, data, pqPub, unb64(frame.sig_pq))) return no('bad-signature: ML-DSA-65');
+    return { ok: true, reason: 'ok', pinned: !!pin, pqPinned: !!(pin && pin.mldsaFp) };
   } catch {
-    return false;
+    return no('frame-malformed');
   }
+}
+
+/**
+ * Boolean form (API unchanged; the third argument is new and optional).
+ * verifyFrameSignature(frame, body)                    — self-consistency + v4 minimum
+ * verifyFrameSignature(frame, body, { expectedSender }) — sender authentication
+ * Every caller that knows who the sender must be passes expectedSender.
+ */
+export function verifyFrameSignature(frame, body, opts = {}) {
+  return verifyFrame(frame, body, opts || {}).ok;
+}
+
+/**
+ * The pin for a frame's claimed sender, resolved ONLY from local trust:
+ * this copy's own identity, or the address-book entry whose Ed25519 key
+ * matches. null when the claimed sender is neither (unknown sender).
+ */
+export function expectedSenderFor(frame, { me = null, book = null } = {}) {
+  const fp = frame?.sender_sign_fp;
+  if (!fp) return null;
+  if (me && me.signFp === fp) return me;
+  for (const peer of Object.values(book || {})) {
+    try { if (peer?.sign_pub && fingerprintOfRaw(pubRawFromX(peer.sign_pub)) === fp) return peer; } catch { /* skip */ }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -725,6 +814,46 @@ export function verifyPayload(doc) {
     return crypto.verify(null, Buffer.from(canonicalMeshDoc(doc), 'utf8'), pub, unb64(doc.sig));
   } catch {
     return false;
+  }
+}
+
+// Dual-signed mesh documents (F-3, security review 2026-11-17). The base
+// envelope stays exactly as above (Ed25519 over the canonical fields, so
+// every existing verifier still reads it); a v4 identity ADDS its
+// ML-DSA-65 public key and a second signature, outside the canonical
+// field list, over a domain-separated transcript of the canonical bytes
+// and that public key. The PQ half authenticates a sender only against a
+// PINNED ML-DSA fingerprint (the enrolled peer's), never against the key
+// the document carries — the same rule as package frames.
+const MESH_PQ_DOMAIN = 'scripture-armor/mesh-doc/ml-dsa-65/v1\n';
+function meshPqData(doc) {
+  return Buffer.from(MESH_PQ_DOMAIN + canonicalMeshDoc(doc) + '\n' + String(doc.from_mldsa_pub), 'utf8');
+}
+export function signPayloadDual(me, doc) {
+  if (!me?.mldsaPriv || !me?.mldsa_pub) throw new Error('dual-signed mesh document requires a v4 identity (ML-DSA-65 key)');
+  const full = signPayload(me, doc);
+  full.from_mldsa_pub = me.mldsa_pub;
+  full.sig_pq = b64(crypto.sign(null, meshPqData(full), me.mldsaPriv));
+  return full;
+}
+/**
+ * verifyPayload() plus the ML-DSA-65 half. expectedMldsaFp (the pinned,
+ * enrolled ML-DSA fingerprint of the expected sender) makes the PQ
+ * signature mandatory and pinned; without it a PQ signature that IS
+ * present must still verify (self-consistency), and its absence is
+ * tolerated (classical peer). Returns { ok, mldsaFp|null, reason }.
+ */
+export function verifyPayloadDual(doc, { expectedMldsaFp = null } = {}) {
+  if (!verifyPayload(doc)) return { ok: false, mldsaFp: null, reason: 'bad-signature: Ed25519' };
+  const hasPq = doc.sig_pq != null || doc.from_mldsa_pub != null;
+  if (!hasPq) return expectedMldsaFp ? { ok: false, mldsaFp: null, reason: 'pq-signature-missing: the pinned sender is ML-DSA-enrolled (downgrade refused)' } : { ok: true, mldsaFp: null, reason: 'classical-only' };
+  try {
+    const fp = fingerprintOfRaw(unb64(doc.from_mldsa_pub));
+    if (expectedMldsaFp && fp !== expectedMldsaFp) return { ok: false, mldsaFp: fp, reason: 'unexpected-pq-signer: ML-DSA-65 key is not the pinned sender\'s enrolled key' };
+    if (!crypto.verify(null, meshPqData(doc), pqPubKey(doc.from_mldsa_pub, 'ml-dsa-65'), unb64(doc.sig_pq))) return { ok: false, mldsaFp: fp, reason: 'bad-signature: ML-DSA-65' };
+    return { ok: true, mldsaFp: fp, reason: 'ok' };
+  } catch {
+    return { ok: false, mldsaFp: null, reason: 'bad-signature: ML-DSA-65 (malformed)' };
   }
 }
 
@@ -1753,7 +1882,12 @@ function cmdInspect(flags, pos) {
   for (const [label, peer] of Object.entries(book)) {
     if (fingerprintOfRaw(pubRawFromX(peer.sign_pub)) === frame.sender_sign_fp) senderLabel = label;
   }
-  const sigOk = verifyFrameSignature(frame, body);
+  // F-3: a known sender (this copy or an address-book entry) is verified
+  // against its ENROLLED keys, ML-DSA-65 included; an unknown sender can
+  // only be checked for self-consistency (and is reported as unknown).
+  const pin = expectedSenderFor(frame, { me, book });
+  const vr = verifyFrame(frame, body, pin ? { expectedSender: pin } : {});
+  const sigOk = vr.ok;
   if (!sigOk) {
     // inspect is the tool pointed at surfaced data — a package that does not
     // verify is a beacon event here too, same record shape as the daemon's.
@@ -1763,7 +1897,7 @@ function cmdInspect(flags, pos) {
       event: 'beacon',
       canary: frame.canary ?? null,
       sha256: frame.sha256 ?? null,
-      reason_class: 'signature-invalid',
+      reason_class: /^legacy-frame-refused/.test(vr.reason) ? 'legacy-frame-refused' : /^unexpected-/.test(vr.reason) ? 'unexpected-signer' : 'signature-invalid',
       presented_path: path.resolve(file),
       surface: { daemon_label: me ? me.label : null, seal_fp: me ? me.sealFp : null, socket: null, via: 'inspect' },
       ts: new Date().toISOString(),
@@ -1783,7 +1917,8 @@ function cmdInspect(flags, pos) {
   }
   console.log(`sender:        sign fp ${frame.sender_sign_fp}${senderLabel ? `  (trusted as "${senderLabel}")` : '  (not in address book)'}`);
   console.log(`recipient:     seal fp ${frame.recipient_seal_fp}${me && me.sealFp === frame.recipient_seal_fp ? '  (THIS copy — the vault daemon here can open it, with owner approval)' : ''}`);
-  console.log(`signature:     ${sigOk ? 'VALID' : 'INVALID'}`);
+  console.log(`signature:     ${sigOk ? `VALID${vr.pqPinned ? ' (Ed25519 + ML-DSA-65, both keys match the enrolled sender)' : pin ? ' (sender enrolled without an ML-DSA key: PQ half not pinned)' : ' (self-consistent only: sender not enrolled here)'}` : `INVALID (${vr.reason})`}`);
+  if (/^legacy-frame-refused/.test(vr.reason)) console.log('legacy:        classical-only frame, refused by policy. To read an old package you own, use the audited offline path: node open-standalone.mjs <file> --identity-dir <dir> --legacy-classical-read');
   if (!sigOk) console.log('beacon:        EMITTED (signature-invalid) — record on stderr and in beacon.log');
   console.log(`armor:         ${[...body.replace(/\n/g, '')].length} glyphs`);
   if (frame.v >= 2) {
@@ -2458,13 +2593,24 @@ function cmdVerify(flags, pos) {
 
   const manifestPkg = path.join(wrappedAbs, 'MANIFEST.scripture');
   let manifestFrame = null;
+  // F-3: with --identity-dir, a sender this store knows (itself or an
+  // address-book entry) is verified against its enrolled Ed25519 AND
+  // ML-DSA-65 keys; otherwise verify is self-consistency only.
+  let trust = null;
+  if (flags['identity-dir']) {
+    try { const d = identityDir(flags); trust = { me: loadIdentity(d), book: loadAddressBook(d) }; } catch { trust = null; }
+  }
+  const checkSig = (frame, body) => {
+    const pin = trust ? expectedSenderFor(frame, trust) : null;
+    return verifyFrameSignature(frame, body, pin ? { expectedSender: pin } : {});
+  };
   if (!fs.existsSync(manifestPkg)) {
     fail('MANIFEST.scripture missing');
   } else {
     try {
       const { frame, body } = parseScriptureFile(fs.readFileSync(manifestPkg, 'utf8'));
       manifestFrame = frame;
-      if (verifyFrameSignature(frame, body)) {
+      if (checkSig(frame, body)) {
         console.log(`OK    MANIFEST.scripture  signature VALID  canary ${frame.canary}  manifest digest ${frameDigest(frame)}`);
       } else {
         fail('MANIFEST.scripture  signature INVALID');
@@ -2505,7 +2651,7 @@ function cmdVerify(flags, pos) {
     for (const p of parts) {
       try {
         const { frame, body } = parseScriptureFile(fs.readFileSync(path.join(filesRoot, p.rel), 'utf8'));
-        if (!verifyFrameSignature(frame, body)) problems.push(`${p.rel}: signature INVALID`);
+        if (!checkSig(frame, body)) problems.push(`${p.rel}: signature INVALID`);
         if (manifestFrame) {
           if (frame.sender_sign_fp !== manifestFrame.sender_sign_fp) problems.push(`${p.rel}: sender differs from manifest`);
           if (frame.recipient_seal_fp !== manifestFrame.recipient_seal_fp) problems.push(`${p.rel}: recipient differs from manifest`);
