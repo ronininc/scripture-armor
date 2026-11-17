@@ -4,7 +4,7 @@
 - the refit-net flows reuse key and nonce across directions, so a passive observer can recover plaintext;
 - concurrent vault writers can destroy a vault beyond recovery.
 
-Both are fixed, with regression tests, on a separate local branch. That branch is not merged, not reviewed and not pushed. Five MEDIUM findings remain open. Three of them contradict a stated product guarantee:
+Both are fixed, with regression tests, on a separate local branch. That branch is not merged, not reviewed and not pushed. Separately, the candidate as committed cannot be packaged: its own leak guard refuses the required Little Brother evidence (F-11). The packaged results in §5 come from a build with a one-line test-only exemption. Five MEDIUM findings remain open. Three of them contradict a stated product guarantee:
 - PQ sender authentication;
 - the signed dock-profile gate;
 - the Little Brother "scope" boundary.
