@@ -43,8 +43,11 @@ test('baseline: outbound default-allow; TEST blocklist blocks every protocol, bo
   for (const protocol of [6, 17, 58, 47]) assert.equal(decide(e, pkt({ direction: 'outbound', family: 6, protocol, remote: '2001:db8::66' })).action, 'block');
   assert.equal(decide(e, pkt({ direction: 'outbound', family: 4, protocol: 6, remote: '203.0.113.66', ctState: 'established' })).action, 'block');
   assert.equal(decide(e, pkt({ direction: 'inbound', family: 4, protocol: 6, remote: '203.0.113.66', ctState: 'established' })).action, 'block');
-  assert.equal(decide(e, pkt({ direction: 'forward', family: 4, protocol: 6, src: '10.2.0.2', dst: '203.0.113.66' })).action, 'block');
-  assert.equal(decide(e, pkt({ direction: 'forward', family: 4, protocol: 6, src: '10.2.0.2', dst: '198.51.100.10' })).action, 'unmanaged');
+  assert.equal(decide(e, pkt({ direction: 'forward', family: 4, protocol: 6, src: '10.2.0.2', dst: '203.0.113.66' })).action, 'unmanaged', 'baseline: forward not managed (documented gap)');
+  const fwd = effectivePolicy({ ...BASELINE, defaults: { ...BASELINE.defaults, forward: 'blocklist' } }, FEED);
+  assert.equal(decide(fwd, pkt({ direction: 'forward', family: 4, protocol: 6, src: '10.2.0.2', dst: '203.0.113.66' })).action, 'block');
+  assert.equal(decide(fwd, pkt({ direction: 'forward', family: 6, protocol: 17, src: '2001:db8::5', dst: 'fd02::2' })).action, 'block');
+  assert.equal(decide(fwd, pkt({ direction: 'forward', family: 4, protocol: 6, src: '10.2.0.2', dst: '198.51.100.10' })).action, 'allow');
 });
 
 test('schema: strict validation rejects unknown fields, inspection, partial scope, non-canonical CIDR, bad predicates', () => {
@@ -199,4 +202,49 @@ test('store: on-disk tampering of the stored LKG is detected on boot', async (t)
   fs.writeFileSync(f, JSON.stringify(cur));
   const r = store.restore({ adapter: fakeAdapter() });
   assert.deepEqual([r.revision, r.slot, r.currentProblem], [13, 'previous', 'policy-tampered']);
+});
+
+// ---------- OWNER RULING: local-first (no maintenance server needed for protection) ----------
+import { bundledBaseline } from '../baseline.mjs';
+import { PRODUCTION_ISSUER_KEYSET } from '../signing.mjs';
+
+test('local-first: bundled baseline applies with NO server, receipt, enrollment or issuer key; survives reboot', async (t) => {
+  const dir = tempProfile(t); const dev = ensureDeviceKey(dir);
+  const store = createPolicyStore({ profileDir: dir, keyset: PRODUCTION_ISSUER_KEYSET, deviceFingerprint: dev.fingerprint });
+  const a = fakeAdapter();
+  const r = await store.applyLocal(bundledBaseline(), { adapter: a });
+  assert.deepEqual([r.applied, r.source, a.current], [true, 'bundled-baseline', 'p1.f1']);
+  const b = fakeAdapter();
+  const boot = store.restore({ adapter: b });
+  assert.deepEqual([boot.restored, boot.source, b.current], [true, 'bundled-baseline', 'p1.f1']);
+});
+
+test('local-first: owner edit works offline and while lapsed/revoked, needs local owner authorization, is monotonic and tamper-evident', async (t) => {
+  const { dir, store, bundle } = storeSetup(t); const a = fakeAdapter();
+  await store.applyLocal(bundledBaseline(), { adapter: a });
+  const edit = { ...bundledBaseline(), source: 'owner-edit', policy: { ...BASELINE, revision: 2, rules: [...BASELINE.rules, { id: 'owner-allow-ssh', direction: 'inbound', action: 'allow', protocol: 'tcp', localPort: 22, comment: 'owner opened SSH' }] } };
+  assert.equal((await store.applyLocal(edit, { adapter: a })).reason, 'owner-authorization-required');
+  const ok = await store.applyLocal(edit, { adapter: a, ownerAuthorization: { authorizedBy: 'device-owner', method: 'os-admin-prompt' } });
+  assert.deepEqual([ok.applied, a.current], [true, 'p2.f1']);
+  assert.equal(decide(store.lastKnownGood().eff, { direction: 'inbound', family: 4, protocol: 6, remote: '198.51.100.1', localPort: 22, ctState: 'new' }).action, 'allow');
+  assert.equal((await store.applyLocal(edit, { adapter: a, ownerAuthorization: { authorizedBy: 'device-owner', method: 'x' } })).reason, 'stale-revision');
+  // vendor bundles stay monotonic above local edits
+  assert.equal((await store.update(bundle(2), { adapter: a, permissions: current })).reason, 'stale-revision');
+  assert.equal((await store.update(bundle(3), { adapter: a, permissions: current })).applied, true);
+  // tamper the stored local entry -> boot falls back to the previous verified entry
+  const f = path.join(dir, 'policy', 'previous.json');
+  const prev = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const body = JSON.parse(Buffer.from(prev.local.payload, 'base64')); body.body.policy.defaults.inbound = 'allow';
+  prev.local.payload = Buffer.from(JSON.stringify(body)).toString('base64'); fs.writeFileSync(f, JSON.stringify(prev));
+  fs.rmSync(path.join(dir, 'policy', 'current.json'));
+  const r = store.restore({ adapter: fakeAdapter() });
+  assert.deepEqual([r.restored, r.reason], [false, 'no-policy'], 'tampered local entry is never applied');
+});
+
+test('local-first: a modified bundled baseline file is refused (pinned sha256)', (t) => {
+  const tmp = path.dirname(tempProfile(t)); const src = path.join(here, '..', 'policy');
+  for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(tmp, f));
+  assert.equal(bundledBaseline({ policyDir: tmp }).source, 'bundled-baseline');
+  fs.writeFileSync(path.join(tmp, 'baseline-policy.v2.json'), fs.readFileSync(path.join(src, 'baseline-policy.v2.json'), 'utf8').replace('"inbound": "block"', '"inbound": "allow"'));
+  assert.throws(() => bundledBaseline({ policyDir: tmp }), /pinned sha256/);
 });

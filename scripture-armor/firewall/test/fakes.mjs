@@ -84,15 +84,16 @@ export function createWorld(overrides = {}) {
       async status(name) { return w.consentState[name] || 'not-determined'; },
       async request(name) { await call(`consent.request:${name}`); const d = w.consentDecisions[name]; w.consentState[name] = d; return d; },
     },
-    policy: { async load() { return { version: 1, revision: 3, defaultAction: 'allow', rules: [{ id: 'deny-doc', action: 'block', address: '192.0.2.9' }] }; } },
+    // null -> coordinator uses the bundled baseline (local-first); vendor bundles are tested in policy-and-store.
+    policy: { async load() { await call('policy.load'); return null; } },
     firewall: {
       async status() { return { attached: w.attached, healthy: w.healthy, kind: 'simulation', adapterId: 'simulated-adapter', directions: w.attached ? ['inbound', 'outbound'] : [], policyRevision: w.attached ? 3 : null }; },
-      async attach({ directions }) {
+      async attach({ directions, policy, source }) {
         await call('firewall.attach');
         if (w.attachFails) throw Error('simulated provider failed to start');
         w.attached = true; // side effect lands before any crash below
         await call('firewall.attach.after');
-        return { attached: true, healthy: true, kind: 'simulation', adapterId: 'simulated-adapter', directions, policyRevision: 3 };
+        return { attached: true, healthy: true, kind: 'simulation', adapterId: 'simulated-adapter', directions, policyRevision: policy?.policy?.revision ?? null, policySource: source };
       },
     },
     probes: {

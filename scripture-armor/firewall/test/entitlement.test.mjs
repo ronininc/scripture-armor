@@ -16,13 +16,15 @@ test('active entitlement permits activation and updates', async (t) => {
   assert.deepEqual({ ...entitlementPermissions('active') }.mayActivate, true);
 });
 
-test('lapsed before install: blocked, firewall never attached', async (t) => {
+test('OWNER RULING local-first: lapsed at install (after account link) still gets the bundled baseline; no enrollment, no vendor policy', async (t) => {
   const dir = tempProfile(t); const world = createWorld({ membership: 'lapsed' });
-  const { status } = await simCoordinator(dir, world).run();
-  assert.equal(status.state, 'blocked');
+  const { status, record } = await simCoordinator(dir, world).run();
+  assert.equal(status.state, 'protected'); assert.equal(status.label, 'lapsed-protected'); assert.equal(status.simulated, true);
   assert.ok(status.reasons.includes('entitlement-lapsed'));
-  assert.equal(world.count('firewall.attach'), 0);
-  assert.equal(world.count('enrollment.enroll'), 0);
+  assert.equal(world.count('firewall.attach'), 1);
+  assert.equal(world.count('enrollment.enroll'), 0, 'lapse never enrolls (improvements only)');
+  assert.equal(world.count('policy.load'), 0, 'no vendor policy fetched while lapsed');
+  assert.equal(record.stages['firewall-attach'].evidence.policySource, 'bundled-baseline');
 });
 
 test('lapse after install with VERIFIED enforcement (owner decision 1): protected + "improvements/updates paused" notice, no detach', async (t) => {
@@ -104,28 +106,34 @@ test('offline within lease keeps protection; beyond the 24h lease degrades (neve
   world.w.wall += 23 * HOUR; world.w.mono += 23 * HOUR;
   ({ status } = await c.run());
   assert.equal(status.entitlement, 'offline-lease-expired');
-  assert.equal(status.state, 'degraded');
+  // OWNER RULING local-first: an unreachable server never weakens protection; updates pause.
+  assert.equal(status.state, 'protected'); assert.equal(status.updatesPaused, true);
+  assert.match(status.text, /updates paused/);
   assert.equal(world.w.attached, true);
 });
 
-test('offline at first install is blocked; restart while offline does not inherit a lease', async (t) => {
+test('OWNER RULING local-first: offline after account link still installs the bundled baseline; restart offline keeps it, never inherits a lease', async (t) => {
   const dir = tempProfile(t); const world = createWorld({ membership: 'offline' });
   let { status } = await simCoordinator(dir, world).run();
-  assert.equal(status.state, 'blocked');
-  assert.equal(world.count('firewall.attach'), 0);
+  assert.equal(status.state, 'protected'); assert.equal(status.updatesPaused, true);
+  assert.equal(world.count('firewall.attach'), 1);
+  assert.equal(world.count('enrollment.enroll'), 0);
   // installed + attached, then process restarts offline
   const dir2 = tempProfile(t); const w2 = createWorld();
   await simCoordinator(dir2, w2).run();
   w2.w.membership = 'offline';
+  w2.w.authenticated = false; // signed out too: still no server needed after the first link
   ({ status } = await simCoordinator(dir2, w2).run());
   assert.equal(status.entitlement, 'offline-lease-expired');
-  assert.equal(status.state, 'degraded');
+  assert.equal(status.state, 'protected'); assert.equal(status.updatesPaused, true);
+  assert.equal(w2.count('firewall.attach'), 1, 'not re-attached');
 });
 
-test('clock skew >5 min between receipt and device is refused', async (t) => {
+test('clock skew >5 min between receipt and device is refused for updates (local baseline still applied)', async (t) => {
   const dir = tempProfile(t); const world = createWorld({ membership: 'skew' });
   const { status } = await simCoordinator(dir, world).run();
-  assert.equal(status.state, 'blocked');
+  assert.equal(status.entitlement, 'clock-skew'); assert.equal(status.updatesPaused, true);
+  assert.equal(world.count('enrollment.enroll'), 0);
   assert.ok(status.reasons.includes('entitlement-clock-skew'));
 });
 
@@ -138,11 +146,12 @@ test('clock moved backwards discards the lease', async () => {
 });
 
 test('no caller paid=true and no local paid-activation marker can activate', async (t) => {
-  const dir = tempProfile(t); const world = createWorld({ membership: 'lapsed' });
+  // revoked: the only entitlement state that stops a new install; paid flags must not override it
+  const dir = tempProfile(t); const world = createWorld({ membership: 'revoked' });
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'paid-activation.json'), JSON.stringify({ schema: 'ronin.scripture-armor-paid-activation/v1', product: 'scripture-armor' }));
   const { status } = await simCoordinator(dir, world).run({ paid: true, entitled: true });
-  assert.equal(status.state, 'blocked');
+  assert.equal(status.state, 'revoked');
   assert.equal(world.count('firewall.attach'), 0);
   assert.throws(() => createFirewallEntitlement({ account: { paid: true }, clock: world.ports().clock }));
 });

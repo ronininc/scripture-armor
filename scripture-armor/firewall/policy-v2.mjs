@@ -7,10 +7,10 @@
 // the oracle that the real-packet probes are compared against.
 //
 // Precedence (identical in the evaluator and every compiler; documented in BASELINE-POLICY.md):
+//   0. forwarded traffic when defaults.forward === 'unmanaged'           -> not decided by Armor
 //   1. blocklist feed entries (for the directions the policy lists)      -> block
 //   2. explicit block rules                                              -> block
 //   3. loopback (if policy.loopback === 'allow')                         -> allow
-//   4. forwarded traffic when defaults.forward === 'unmanaged'           -> not decided by Armor
 //   5. established/related replies (if stateful.allowEstablishedRelated) -> allow
 //   6. explicit allow rules                                              -> allow
 //   7. direction default (inbound/outbound/forward)
@@ -117,6 +117,7 @@ export function validatePolicy(input) {
     || JSON.stringify(input.scope.families) !== '[4,6]' || input.scope.interfaces !== 'all' || input.scope.protocols !== 'all') fail('scope must be {families:[4,6], interfaces:"all", protocols:"all"}');
   if (!exact(input.defaults, ['inbound', 'outbound', 'forward'], ['inbound', 'outbound', 'forward'])
     || !['allow', 'block'].includes(input.defaults.inbound) || !['allow', 'block'].includes(input.defaults.outbound) || !['unmanaged', 'blocklist'].includes(input.defaults.forward)) fail('defaults');
+  if (input.defaults.forward === 'blocklist' && !input.blocklist?.directions?.includes?.('forward')) fail('defaults.forward "blocklist" requires "forward" in blocklist.directions');
   if (!exact(input.stateful, ['allowEstablishedRelated'], ['allowEstablishedRelated']) || typeof input.stateful.allowEstablishedRelated !== 'boolean') fail('stateful');
   if (!['allow', 'policy'].includes(input.loopback)) fail('loopback must be "allow" or "policy"');
   const b = input.blocklist;
@@ -183,11 +184,13 @@ export function decide(eff, pkt) {
   if (!compiled.has(eff)) throw Error('effective policy required');
   const { policy, feed } = eff;
   const addrs = pkt.direction === 'forward' ? [pkt.src, pkt.dst] : [pkt.remote];
+  // defaults.forward 'unmanaged' = Armor installs no forward filtering at all (documented gap).
+  if (pkt.direction === 'forward' && policy.defaults.forward === 'unmanaged') return { action: 'unmanaged', reason: 'forward-unmanaged' };
   if (policy.blocklist.directions.includes(pkt.direction)) {
     const hit = feed.entries.find((c) => addrs.some((a) => a && isIP(a) === c.family && cidrContains(c, a)));
     if (hit) return { action: 'block', reason: 'blocklist', match: hit.cidr };
   }
-  if (pkt.direction === 'forward') return policy.defaults.forward === 'unmanaged' ? { action: 'unmanaged', reason: 'forward-unmanaged' } : { action: 'allow', reason: 'forward-blocklist-only' };
+  if (pkt.direction === 'forward') return { action: 'allow', reason: 'forward-blocklist-only' };
   const block = policy.rules.find((r) => r.action === 'block' && ruleMatches(r, pkt));
   if (block) return { action: 'block', reason: 'rule', ruleId: block.id };
   if (pkt.loopback && policy.loopback === 'allow') return { action: 'allow', reason: 'loopback' };

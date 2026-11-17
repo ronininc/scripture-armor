@@ -68,11 +68,13 @@ test('enrollment is not billing: a successful reservation does not enroll the de
   const { status, record } = await simCoordinator(dir, world).run();
   assert.equal(record.stages['account-link'].status, 'done');
   assert.equal(record.stages['account-link'].evidence.deviceAdmissionGranted, false);
-  assert.equal(record.stages.enrollment.status, 'blocked');
-  assert.equal(status.state, 'blocked');
+  assert.equal(record.stages.enrollment.status, 'deferred');
+  assert.ok(!record.stages.enrollment.evidence, 'no enrollment evidence from billing');
   assert.ok(status.reasons.includes('enrollment-unavailable'));
   assert.match(status.text, /Billing capacity alone does not enroll a device/);
-  assert.equal(world.count('firewall.attach'), 0);
+  // local-first: the bundled baseline is attached without enrollment; vendor policy is not fetched
+  assert.equal(world.count('firewall.attach'), 1);
+  assert.equal(world.count('policy.load'), 0);
 });
 
 test('an installations response that claims device admission is refused', async (t) => {
