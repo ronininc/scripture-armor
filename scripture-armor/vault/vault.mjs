@@ -106,7 +106,7 @@ function argonKek(secret, w) {
   try { return hkdf(raw, { salt: vidBytes(w.vaultId), label: 'scripture-armor/vault/wrap-kek/argon2id/v1', fields: [w.vaultId, w.role, u64(w.epoch), canonicalJson(w.kdf)] }); } finally { wipe(raw); }
 }
 function makeArgonWrap({ vaultId, epoch, role, secret, vk, kdf }) {
-  const w = { format: FORMAT.wrap, alg: ARGON_ALG, role, vaultId, epoch, kdf: { ...validateKdfParams(kdf) }, salt: crypto.randomBytes(16).toString('base64'), secretKind: role === 'wrap-2' ? `recovery-words:${WORDLIST_ID}` : 'passphrase' };
+  const w = { format: FORMAT.wrap, alg: ARGON_ALG, role, vaultId, epoch, kdf: { ...validateKdfParams(kdf) }, salt: crypto.randomBytes(16).toString('base64'), secretKind: role === 'wrap-2' || role === 'wrap-2-next' ? `recovery-words:${WORDLIST_ID}` : 'passphrase' };
   const kek = argonKek(secret, w);
   try { w.box = sealCommitted({ key: kek, aad: argonWrapAad(w), plaintext: vk }); } finally { wipe(kek); }
   return w;
@@ -117,6 +117,16 @@ function openArgonWrap(w, secret, { vaultId, epoch, role }) {
   validateKdfParams(w.kdf);
   const kek = argonKek(secret, w);
   try { return openCommitted({ key: kek, aad: argonWrapAad(w), box: w.box }); } catch { fail('unlock-failed', role === 'wrap-2' ? 'wrong recovery words' : 'wrong passphrase'); } finally { wipe(kek); }
+}
+
+// Recovery words open Wrap-2, or — while a VK rotation is between its two phases (F-7) — the staged
+// Wrap-2-next that wraps the SAME VK under the NEW words. Either set of words is valid until the
+// rotation completes, so a crash at any point never leaves the user holding words that do not open.
+function openRecoveryWrap(dirL, body, ent) {
+  try { return openArgonWrap(readJson(dirL.sub('wraps', body.wraps['wrap-2'].name)).json, ent, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-2' }); } catch (e) {
+    if (e.code !== 'unlock-failed' || !body.wraps['wrap-2-next']) throw e;
+    return openArgonWrap(readJson(dirL.sub('wraps', body.wraps['wrap-2-next'].name)).json, ent, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-2-next' });
+  }
 }
 
 // ------------------------------------------------------------------------------------ the store
@@ -169,6 +179,54 @@ function releaseCommitLock(L) {
 }
 
 function hasArtifacts(L) { return SUBDIRS.some((s) => listDir(L.sub(s)).length > 0); }
+
+// ------------------------------------------------------------- interrupted create / recover (F-8)
+// Security review 2026-11-17 F-8: a crash during createVault, or during recoverVault before its first
+// commit, left vault files with no checkpoint: every open failed closed with checkpoint-missing and
+// create/recover refused until a human deleted the directory by hand. Now create/recover write an
+// INIT MARKER before their first file and remove it after the checkpoint commit. Files + marker + no
+// checkpoint = an INTERRUPTED initialisation (nothing in it was ever committed, so it never held a
+// user secret, and recovery's source is untouched): openVault reports state 'interrupted' (still not
+// usable, still fail-closed), and the explicit discardInterruptedVault() (or createVault/recoverVault
+// with discardInterrupted:true) MOVES the leftovers aside into a quarantine directory next to the
+// vault — never deletes them — so even a forged marker cannot destroy a real vault. Without a marker,
+// files + no checkpoint stay the hard 'checkpoint-missing' error (H4) exactly as before.
+const INIT_MARKER = '.init-in-progress.json';
+const INIT_SCHEMA = 'scripture-armor.vault-init-marker/1';
+function readInitMarker(L) {
+  const f = path.join(L.dir, INIT_MARKER);
+  let st; try { st = fs.lstatSync(f); } catch { return null; }
+  if (!st.isFile()) return { op: 'unknown', invalid: true };
+  try { const m = JSON.parse(fs.readFileSync(f, 'utf8')); return m && m.schema === INIT_SCHEMA ? m : { op: 'unknown', invalid: true }; } catch { return { op: 'unknown', invalid: true }; }
+}
+function writeInitMarker(L, rec) { atomicWrite(path.join(L.dir, INIT_MARKER), Buffer.from(`${JSON.stringify({ schema: INIT_SCHEMA, ...rec, pid: process.pid })}\n`)); }
+function clearInitMarker(L) { try { fs.rmSync(path.join(L.dir, INIT_MARKER), { force: true }); } catch {} }
+function quarantineInterrupted(L, now) {
+  const dest = `${L.dir}.interrupted-${now()}-${crypto.randomBytes(4).toString('hex')}`;
+  fs.mkdirSync(dest, { mode: 0o700 });
+  for (const name of [...SUBDIRS, INIT_MARKER]) {
+    const from = path.join(L.dir, name);
+    if (fs.existsSync(from)) fs.renameSync(from, path.join(dest, name));
+  }
+  return dest;
+}
+/**
+ * EXPLICIT user action after a crash during create/recover: move the uncommitted leftovers aside
+ * (quarantine dir returned) so create/recover can run again. Refuses unless the vault is in the
+ * 'interrupted' state (init marker present, files present, NO checkpoint record).
+ */
+export function discardInterruptedVault({ dir, checkpoint, now = Date.now }) {
+  const L = layout(dir);
+  acquireCommitLock(L);
+  try {
+    if (checkpoint.read()) fail('vault-not-interrupted', 'a checkpoint exists: this vault was committed; nothing to discard');
+    const m = readInitMarker(L);
+    if (!m) fail('vault-not-interrupted', hasArtifacts(L) ? 'vault files without an init marker: this is checkpoint-missing (H4), not an interrupted create/recover; recover from words instead' : 'nothing to discard');
+    const quarantine = hasArtifacts(L) ? quarantineInterrupted(L, now) : null;
+    clearInitMarker(L);
+    return { discarded: true, op: m.op ?? 'unknown', quarantine };
+  } finally { releaseCommitLock(L); }
+}
 function writeContent(L, sub, name, obj) {
   const bytes = Buffer.from(`${JSON.stringify(obj)}\n`);
   const file = L.sub(sub, name);
@@ -205,6 +263,7 @@ function loadVerified(L, checkpoint) {
   const cp = checkpoint.read(); // throws on unreadable/corrupt: never treated as fresh
   const artifacts = hasArtifacts(L);
   if (!cp && !artifacts) return { state: 'absent' };
+  if (!cp) { const m = readInitMarker(L); if (m && !m.invalid) return { state: 'interrupted', op: m.op, startedAtMs: m.startedAtMs ?? null }; }
   if (!cp) fail('checkpoint-missing', 'vault files exist but the checkpoint is missing or was reset; refusing to treat this as a fresh vault (use recovery to re-anchor)');
   const manifests = listDir(L.sub('manifests')).map((f) => Number(f.replace(/\.json$/, ''))).filter(Number.isSafeInteger);
   if (manifests.length === 0) fail('vault-files-missing', `checkpoint names generation ${cp.generation} but no vault files are present`);
@@ -252,15 +311,29 @@ function gc(L, body) {
  * Create a SOFTWARE-tier vault. Returns { vaultId, recoveryWords } — the words are shown ONCE.
  * Refuses if any vault file exists or the checkpoint holds a record (no silent re-init, H4).
  */
-export function createVault({ dir, checkpoint, passphrase, kdf = KDF_PROFILES.interactive, tier = 'software', now = Date.now }) {
+//   confirmWords(words) -> true : OPTIONAL (recommended for any UI). Called with the new recovery words
+//               BEFORE the commit; anything but true aborts (nothing committed, the uncommitted files are
+//               removed in-process). Without it the words are returned after the commit (a crash between
+//               commit and display then leaves a vault that opens with the passphrase but whose words were
+//               never shown: rotate the vault key to issue new ones).
+//   discardInterrupted : explicit — quarantine the leftovers of an interrupted create/recover first.
+export function createVault({ dir, checkpoint, passphrase, kdf = KDF_PROFILES.interactive, tier = 'software', now = Date.now, confirmWords = null, discardInterrupted = false }) {
   if (tier !== 'software') fail('tier-unavailable', `${tier} is not implemented in Node (macos-se needs the signed native helper; linux-tpm needs TPM2 support): see VAULT-REPORT.md`);
   const L = layout(dir);
   const pass = validatePassphrase(passphrase);
+  if (confirmWords !== null && typeof confirmWords !== 'function') fail('confirmation-invalid', 'confirmWords must be a function');
+  if (discardInterrupted) { try { discardInterruptedVault({ dir, checkpoint, now }); } catch (e) { if (e.code !== 'vault-not-interrupted') throw e; } }
   acquireCommitLock(L);
-  try { return createVaultLocked({ L, checkpoint, pass, kdf, tier, now }); } finally { releaseCommitLock(L); wipe(pass); }
+  try { return createVaultLocked({ L, checkpoint, pass, kdf, tier, now, confirmWords }); } finally { releaseCommitLock(L); wipe(pass); }
 }
-function createVaultLocked({ L, checkpoint, pass, kdf, tier, now }) {
-  if (hasArtifacts(L) || checkpoint.read()) fail('vault-exists', 'vault files or a checkpoint already exist here; refusing to overwrite');
+function createVaultLocked({ L, checkpoint, pass, kdf, tier, now, confirmWords }) {
+  if (checkpoint.read()) fail('vault-exists', 'vault files or a checkpoint already exist here; refusing to overwrite');
+  const marker = readInitMarker(L);
+  if (hasArtifacts(L)) {
+    if (marker) fail('vault-interrupted', `an earlier ${marker.op} of this vault was interrupted before its first commit (nothing in it was ever usable); discard it explicitly (discardInterruptedVault, or createVault/recoverVault with discardInterrupted:true) and retry`);
+    fail('vault-exists', 'vault files or a checkpoint already exist here; refusing to overwrite');
+  }
+  writeInitMarker(L, { op: 'create', startedAtMs: now() });
   for (const s of SUBDIRS) fs.mkdirSync(L.sub(s), { recursive: true, mode: 0o700 });
   const vaultId = crypto.randomBytes(16).toString('hex');
   const vk = crypto.randomBytes(32);
@@ -278,8 +351,15 @@ function createVaultLocked({ L, checkpoint, pass, kdf, tier, now }) {
       wraps: { 'wrap-1': { alg: ARGON_ALG, ...w1 }, 'wrap-2': { alg: ARGON_ALG, ...w2 } },
       ownerEntry, entries: {}, policy: null, records: {}, log: { count: 0, head: '0'.repeat(64) }, reanchor: null,
     };
+    if (confirmWords && confirmWords([...rec.words]) !== true) fail('recovery-words-not-confirmed', 'the user did not confirm the recovery words; nothing was committed');
     commitManifest(L, checkpoint, body, owner.priv, vk, 0);
-    return { vaultId, recoveryWords: rec.words, tier, kdfProfile: kdf.profile };
+    clearInitMarker(L);
+    return { vaultId, recoveryWords: rec.words, tier, kdfProfile: kdf.profile, wordsConfirmed: !!confirmWords };
+  } catch (err) {
+    // In-process failure before the commit: nothing was committed, so the files are ours to remove.
+    let committed = true; try { committed = !!checkpoint.read(); } catch {}
+    if (!committed) { for (const s of SUBDIRS) { try { fs.rmSync(L.sub(s), { recursive: true, force: true }); } catch {} } clearInitMarker(L); }
+    throw err;
   } finally { wipe(vk); wipe(rec.entropy); wipe(pass); }
 }
 
@@ -314,6 +394,7 @@ function commitManifestLocked(L, checkpoint, body, ownerPriv, vk, expectedGen) {
   atomicWrite(file, bytes, { exclusive: true });
   // COMMIT POINT: the checkpoint CAS. Nothing may act on this generation before it returns.
   checkpoint.commit({ expected: expectedGen, next: { vaultId: body.vaultId, generation: body.generation, digest: sha256hex(bytes), ownerFp: body.ownerFp, epoch: body.epoch } });
+  clearInitMarker(L); // committed: any create/recover marker is now stale (F-8)
   gc(L, body);
   return sha256hex(bytes);
 }
@@ -323,10 +404,15 @@ export function openVault({ dir, checkpoint, now = Date.now }) {
   const L = layout(dir);
   const v = loadVerified(L, checkpoint);
   if (v.state === 'absent') return Object.freeze({ status: () => ({ state: 'absent' }) });
+  if (v.state === 'interrupted') {
+    const refuse = () => fail('vault-interrupted', `an earlier ${v.op} was interrupted before its first commit; discard it explicitly (discardInterruptedVault) and retry`);
+    return Object.freeze({ status: () => ({ state: 'interrupted', op: v.op, startedAtMs: v.startedAtMs, action: 'discardInterruptedVault then retry the ' + v.op }), ownerPublicKeys: refuse, record: refuse, unlock: refuse });
+  }
   const status = () => ({
     state: 'locked', vaultId: v.body.vaultId, tier: v.body.tier, generation: v.body.generation, epoch: v.body.epoch,
     kdfProfile: v.body.kdfProfile, testParameters: v.body.kdfProfile === 'test', checkpoint: checkpoint.describe(),
     ownerFp: v.body.ownerFp, entries: Object.keys(v.body.entries).length, releases: v.body.log.count, warnings: v.warnings, reanchor: v.body.reanchor,
+    pendingRecoveryWords: !!v.body.wraps['wrap-2-next'],
   });
   return Object.freeze({
     status,
@@ -346,7 +432,7 @@ function unlockSession(L, checkpoint, v, auth, now) {
     try { vk = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }); } finally { wipe(pass); }
   } else if (auth?.recoveryWords !== undefined) {
     const ent = wordsToEntropy(auth.recoveryWords);
-    try { vk = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-2'].name)).json, ent, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-2' }); } finally { wipe(ent); }
+    try { vk = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
   } else fail('unlock-failed', 'passphrase or recoveryWords required');
   return makeSession(L, checkpoint, v, vk, now, auth?.passphrase !== undefined ? 'passphrase' : 'recovery-words');
 }
@@ -404,7 +490,7 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
       try { got = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }); } finally { wipe(pass); }
     } else if (authn?.recoveryWords !== undefined) {
       const ent = wordsToEntropy(authn.recoveryWords);
-      try { got = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-2'].name)).json, ent, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-2' }); } finally { wipe(ent); }
+      try { got = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
     } else fail('authorization-required', 'fresh passphrase (or recovery words) required');
     const ok = ctEqual(got, vk); wipe(got);
     if (!ok) fail('authorization-failed');
@@ -419,7 +505,7 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
 
   const session = {
     unlockedWith,
-    status: () => ({ state: locked ? 'locked' : 'unlocked', vaultId: body.vaultId, generation: body.generation, epoch: body.epoch, ownerFp: body.ownerFp, entries: Object.keys(body.entries).length, releases: body.log.count }),
+    status: () => ({ state: locked ? 'locked' : 'unlocked', vaultId: body.vaultId, generation: body.generation, epoch: body.epoch, ownerFp: body.ownerFp, entries: Object.keys(body.entries).length, releases: body.log.count, pendingRecoveryWords: !!body.wraps['wrap-2-next'] }),
     list() { live(); return Object.entries(body.entries).map(([id, e]) => ({ id, label: e.label, purposes: [...e.purposes], version: e.version })); },
     ownerPublicKeys: () => ({ ...body.ownerKeys, fp: body.ownerFp, revokedFps: [...body.revokedOwnerFps] }),
     record: (name) => readRecord(body, name),
@@ -517,11 +603,23 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
     },
     /**
      * VK rotation: new VK, every entry re-encrypted, both wraps rewrapped, new epoch. Needs the
-     * passphrase and either the current recovery words or newRecovery:true (new words returned).
+     * passphrase and either the current recovery words or newRecovery:true (new words issued).
      * Old ciphertexts in backups/snapshots stay readable with the OLD VK (documented limit).
+     *
+     * newRecovery:true is TWO-PHASE (security review 2026-11-17, F-7: the words used to be committed
+     * before the caller had them, so a crash in between left a vault whose old words no longer opened
+     * it while the new words were never delivered):
+     *   phase 1  commit Wrap-2-next = the CURRENT VK under the NEW words (old words still valid);
+     *   phase 2  confirmWords(words) must return true — the user has them (anything else: phase 1 is
+     *            rolled back by a commit that drops Wrap-2-next; 'recovery-words-not-confirmed');
+     *   phase 3  commit the rotation itself (new VK; Wrap-2 under the new words; Wrap-2-next gone).
+     * A crash at any point leaves a vault that opens with the passphrase AND with whichever words the
+     * user holds; a vault left between phases reports pendingRecoveryWords:true (finish by rotating
+     * again). confirmWords is REQUIRED with newRecovery:true ('confirmation-required', nothing written).
      */
-    rotateVaultKey({ grant, passphrase, recoveryWords = null, newRecovery = false }) {
+    rotateVaultKey({ grant, passphrase, recoveryWords = null, newRecovery = false, confirmWords = null }) {
       live();
+      if (newRecovery && typeof confirmWords !== 'function') fail('confirmation-required', 'newRecovery:true needs confirmWords(words) -> true: new recovery words are committed only after the user confirms them (F-7)');
       consume(grant, { action: 'rotate', entryId: null, purpose: 'vault-key', requester: null });
       const pass = validatePassphrase(passphrase);
       let recEnt, words = null;
@@ -530,6 +628,25 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
       const oldVk = vk;
       try {
         const kdf = readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json.kdf;
+        if (newRecovery) {
+          // phase 1: the new words open the CURRENT vault before anyone is asked to rely on them
+          commit(nextBody((nb) => {
+            nb.wraps = { ...nb.wraps, 'wrap-2-next': { alg: ARGON_ALG, ...writeContent(L, 'wraps', `wrap-2-next-${crypto.randomBytes(8).toString('hex')}.json`, makeArgonWrap({ vaultId: nb.vaultId, epoch: nb.epoch, role: 'wrap-2-next', secret: recEnt, vk, kdf })) } };
+            nb.log = appendLog({ event: 'recovery-words-staged', entryId: null, purpose: null, requester: null });
+          }));
+          // phase 2: the user confirms they hold the new words
+          let confirmed = false;
+          try { confirmed = confirmWords([...words]) === true; } catch { confirmed = false; }
+          if (!confirmed) {
+            commit(nextBody((nb) => {
+              const { 'wrap-2-next': _drop, ...rest } = nb.wraps; nb.wraps = rest;
+              nb.log = appendLog({ event: 'recovery-words-discarded', entryId: null, purpose: null, requester: null });
+            }));
+            wipe(vk2);
+            fail('recovery-words-not-confirmed', 'the user did not confirm the new recovery words; the vault key was not rotated and the previous words remain valid');
+          }
+        }
+        // phase 3 (or the whole rotation when the words are kept / supplied): new VK, new epoch
         const b = nextBody((nb) => {
           nb.epoch += 1;
           nb.vkCommit = vkCommit(vk2, nb.vaultId, nb.epoch);
@@ -543,12 +660,13 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
             wipe(pt);
           }
           nb.ownerEntry = { ...writeEntryFile(L, vk2, { vaultId: nb.vaultId, id: OWNER_ENTRY, version: nb.generation, kind: 'internal', purposes: [], label: 'owner signing keys' }, Buffer.from(JSON.stringify(ownerPriv))), version: nb.generation };
+          if (nb.reanchor && nb.reanchor.vkRotation === 'pending') nb.reanchor = { ...nb.reanchor, vkRotation: 'done' };
           nb.log = appendLog({ event: 'vault-key-rotated', entryId: null, purpose: null, requester: null });
         });
         vk = vk2; // commitManifest MACs the new manifest under the NEW VK
         try { commit(b); } catch (err) { vk = oldVk; wipe(vk2); throw err; }
         wipe(oldVk);
-        return { epoch: b.epoch, recoveryWords: words };
+        return { epoch: b.epoch, recoveryWords: words, wordsConfirmed: newRecovery ? true : undefined };
       } finally { wipe(pass); wipe(recEnt); }
     },
     lock() { locked = true; wipe(vk); wipe(lk); ownerPriv = null; grants.clear(); },
@@ -575,8 +693,14 @@ function publicFromPrivate(priv) {
  *               generation being re-anchored; it is shown, logged and recorded (M7).
  * Refuses to re-anchor a checkpoint that already holds THIS vault at a different generation
  * (that would be a rollback channel). Rotates VK and issues new recovery words by default.
+ *   confirmWords(words) -> true : REQUIRED when rotate (the default): the rotation's new words are
+ *               committed only after the user confirms them (F-7; see rotateVaultKey). A crash after
+ *               the re-anchor commit but before the rotation leaves a usable recovered vault whose
+ *               status().reanchor.vkRotation is 'pending' (old words still valid): rotate to finish.
+ *   discardInterrupted : explicit — quarantine the leftovers of an interrupted recover/create first (F-8).
  */
-export function recoverVault({ sourceDir, dir, checkpoint, recoveryWords, newPassphrase, confirm, now = Date.now, rotate = true }) {
+export function recoverVault({ sourceDir, dir, checkpoint, recoveryWords, newPassphrase, confirm, now = Date.now, rotate = true, confirmWords = null, discardInterrupted = false }) {
+  if (rotate && typeof confirmWords !== 'function') fail('confirmation-required', 'recovery rotates the vault key and issues new recovery words: pass confirmWords(words) -> true (or rotate:false)');
   const S = layout(sourceDir), L = layout(dir);
   const gens = listDir(S.sub('manifests')).map((f) => Number(f.replace(/\.json$/, ''))).filter(Number.isSafeInteger).sort((a, b) => b - a);
   let picked = null;
@@ -586,15 +710,32 @@ export function recoverVault({ sourceDir, dir, checkpoint, recoveryWords, newPas
     if (body?.format === FORMAT.manifest && body.generation === g && verifyOwnerSignature(body.ownerKeys, 'manifest', bodyBytes(body), json.sig || {}) && ownerKeysFp(body.ownerKeys) === body.ownerFp) { picked = { body, mac: json.mac, digest: sha256hex(bytes) }; break; }
   }
   if (!picked) fail('recovery-failed', 'no validly signed manifest in the source');
+  if (discardInterrupted) { try { discardInterruptedVault({ dir, checkpoint, now }); } catch (e) { if (e.code !== 'vault-not-interrupted') throw e; } }
   acquireCommitLock(L);
-  try { return recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newPassphrase, confirm, now, rotate }); } finally { releaseCommitLock(L); }
+  let r;
+  try { r = recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newPassphrase, confirm, now, rotate }); } finally { releaseCommitLock(L); }
+  let recoveryWordsOut = null;
+  if (rotate) {
+    // Mandatory-by-default VK rotation after recovery: the lost device's Wrap-1 opens only the old VK.
+    // Runs after the re-anchor commit and outside its lock; two-phase (words confirmed before commit).
+    const s = openVault({ dir, checkpoint, now }).unlock({ passphrase: newPassphrase });
+    try {
+      const g = s.authorize({ action: 'rotate', purpose: 'vault-key', passphrase: newPassphrase });
+      recoveryWordsOut = s.rotateVaultKey({ grant: g, passphrase: newPassphrase, newRecovery: true, confirmWords }).recoveryWords;
+    } finally { s.lock(); }
+  }
+  return { vaultId: r.vaultId, restoredGeneration: r.restoredGeneration, generation: rotate ? r.generation + 2 : r.generation, recoveryWords: recoveryWordsOut };
 }
 function recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newPassphrase, confirm, now, rotate }) {
   const existing = checkpoint.read();
   if (existing && (existing.vaultId !== picked.body.vaultId || existing.generation !== picked.body.generation || existing.digest !== picked.digest)) {
     fail('recovery-would-roll-back', `this device's checkpoint already holds vault ${existing.vaultId} at generation ${existing.generation}; refusing to re-anchor to generation ${picked.body.generation}`);
   }
-  if (!existing && hasArtifacts(L)) fail('vault-exists', 'destination already holds vault files');
+  if (!existing && hasArtifacts(L)) {
+    const m = readInitMarker(L);
+    if (m) fail('vault-interrupted', `an earlier ${m.op} into this destination was interrupted before its first commit; discard it explicitly (discardInterruptedVault, or recoverVault with discardInterrupted:true) and retry — the source is untouched`);
+    fail('vault-exists', 'destination already holds vault files');
+  }
   const shown = { vaultId: picked.body.vaultId, generation: picked.body.generation, createdAtMs: picked.body.createdAtMs, epoch: picked.body.epoch };
   if (typeof confirm !== 'function' || confirm(shown) !== true) fail('recovery-not-confirmed', 'the user did not accept the generation to restore');
   // verify every referenced file in the source, then unwrap Wrap-2
@@ -604,9 +745,12 @@ function recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newP
   }
   const ent = wordsToEntropy(recoveryWords);
   let vk;
-  try { vk = openArgonWrap(readJson(S.sub('wraps', picked.body.wraps['wrap-2'].name)).json, ent, { vaultId: picked.body.vaultId, epoch: picked.body.epoch, role: 'wrap-2' }); } finally { wipe(ent); }
+  try { vk = openRecoveryWrap(S, picked.body, ent); } finally { wipe(ent); }
   if (vkCommit(vk, picked.body.vaultId, picked.body.epoch) !== picked.body.vkCommit) { wipe(vk); fail('vk-commitment-mismatch'); }
   const pass = validatePassphrase(newPassphrase);
+  // F-8: mark the destination BEFORE its first file (only a fresh destination; an in-place re-anchor
+  // over an existing checkpoint is protected by that checkpoint already)
+  if (!existing) writeInitMarker(L, { op: 'recover', startedAtMs: now(), sourceGeneration: picked.body.generation, sourceDigest: picked.digest });
   // copy the source's referenced files + log into the destination, then re-anchor as a NEW generation
   for (const s of SUBDIRS) fs.mkdirSync(L.sub(s), { recursive: true, mode: 0o700 });
   for (const [sub, r] of [...Object.values(picked.body.wraps).map((w) => ['wraps', w]), ...Object.values(picked.body.entries).map((e) => ['entries', e]), ['entries', picked.body.ownerEntry]]) {
@@ -619,7 +763,7 @@ function recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newP
   verifyLogChain(srcLog, picked.body.log, lk);
   const b = structuredClone(picked.body);
   b.generation += 1; b.prevDigest = picked.digest; b.createdAtMs = now();
-  b.reanchor = { fromGeneration: picked.body.generation, fromDigest: picked.digest, atMs: now(), reason: 'recovery-words', confirmedByUser: true };
+  b.reanchor = { fromGeneration: picked.body.generation, fromDigest: picked.digest, atMs: now(), reason: 'recovery-words', confirmedByUser: true, ...(rotate ? { vkRotation: 'pending' } : {}) };
   // new Wrap-1 under the new passphrase (same VK/epoch for now)
   const kdf = readJson(L.sub('wraps', picked.body.wraps['wrap-1'].name)).json.kdf;
   b.wraps['wrap-1'] = { alg: ARGON_ALG, ...writeContent(L, 'wraps', `wrap-1-${crypto.randomBytes(8).toString('hex')}.json`, makeArgonWrap({ vaultId: b.vaultId, epoch: b.epoch, role: 'wrap-1', secret: pass, vk, kdf })) };
@@ -628,17 +772,8 @@ function recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newP
   atomicWrite(L.sub('log', 'release.jsonl'), [...srcLog, r].map((x) => JSON.stringify(x)).join('\n') + '\n');
   b.log = { count: r.seq, head: link };
   commitManifest(L, checkpoint, b, ownerPriv, vk, existing ? existing.generation : 0);
-  wipe(vk); wipe(lk);
-  let recoveryWordsOut = null;
-  if (rotate) {
-    // Mandatory-by-default VK rotation after recovery: the lost device's Wrap-1 opens only the old VK.
-    const s = openVault({ dir, checkpoint, now }).unlock({ passphrase: newPassphrase });
-    const g = s.authorize({ action: 'rotate', purpose: 'vault-key', passphrase: newPassphrase });
-    recoveryWordsOut = s.rotateVaultKey({ grant: g, passphrase: newPassphrase, newRecovery: true }).recoveryWords;
-    s.lock();
-  }
-  wipe(pass);
-  return { vaultId: b.vaultId, restoredGeneration: picked.body.generation, generation: rotate ? b.generation + 1 : b.generation, recoveryWords: recoveryWordsOut };
+  wipe(vk); wipe(lk); wipe(pass);
+  return { vaultId: b.vaultId, restoredGeneration: picked.body.generation, generation: b.generation };
 }
 
 export { VaultError };
