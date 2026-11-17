@@ -212,6 +212,10 @@ export async function processRecipe(r, ctx) {
       try { entry.behaviour = await r.behaviour({ root: tree.root, entry, ctx }); } catch (e) { entry.behaviour = { result: 'blocked', evidence: `behaviour harness error: ${e.message}` }; }
     } else entry.behaviour = { result: 'not-available', evidence: 'no behavioural test defined' };
   }
+  if (r.build) entry.build = entry.gate.status === 'quarantined'
+    ? { status: 'not-attempted', plan: r.build, reason: 'the source tree was QUARANTINED by the supply gate before any build script (configure/make/cargo) ran — building would execute code from an unadmitted tree' }
+    : { status: 'pending', plan: r.build };
+  if (r.build && entry.gate.status === 'quarantined') entry.behaviour = { result: 'not-available', evidence: 'no build exists (source quarantined before build); nothing was executed' };
   entry.obligations = r.obligations; entry.missingDependencies = r.missingDependencies ?? [];
   entry.notes = r.notes ?? [];
   if (!ctx.keepArchive && entry.gate.status !== 'quarantined') { fs.rmSync(artifactFile, { force: true }); entry.origin.archiveDeleted = 'deleted from scratch after verification and recording'; }
