@@ -70,5 +70,12 @@ test('real synthetic daemon enforces owner read token and preserves limited publ
     for(const field of ['seal_fp','sign_fp','estate','reseal_overdue']) assert.equal(pub[field],undefined);
     const publicFeed = await rpc(t.socket,{cmd:'attempts',owner_token:token});
     assert.equal(publicFeed.ok,false); assert.match(publicFeed.error,/owner-channel-required/);
+    // pending carries file paths, canaries and approval challenges: owner channel + token only (e2e gate finding)
+    const publicPending = await rpc(t.socket,{cmd:'pending',owner_token:token});
+    assert.equal(publicPending.ok,false); assert.match(publicPending.error,/owner-channel-required/); assert.equal(publicPending.pending,undefined);
+    const noTokenPending = await rpc(t.ownerSocket,{cmd:'pending'});
+    assert.equal(noTokenPending.ok,false); assert.match(noTokenPending.error,/owner-auth-required/);
+    const ownerPending = await rpc(t.ownerSocket,{cmd:'pending',owner_token:token});
+    assert.equal(ownerPending.ok,true); assert.ok(Array.isArray(ownerPending.pending));
   } finally { daemon.kill('SIGTERM'); await exited; fs.rmSync(root,{recursive:true,force:true}); }
 });

@@ -549,7 +549,7 @@ async function main() {
     let doneFlag = false;
     exitP.then(() => { doneFlag = true; });
     while (!doneFlag && Date.now() - t0 < 90000) {
-      const pend = await rpcOnce(DT.socket, { cmd: 'pending' }).catch(() => null);
+      const pend = await ownerRpc(DT.socket, { cmd: 'pending' }).catch(() => null);
       const item = pend?.pending?.[0];
       if (item) {
         const a1 = await ownerRpc(DT.socket, { cmd: 'approve', id: item.id });

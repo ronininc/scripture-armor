@@ -3723,6 +3723,9 @@ function serve(flags) {
           // documented as an owner-channel read, not public liveness.
           if (ownerGate(conn, req, channel)) send(conn, attemptsFeed.attemptsFeed(req));
         } else if (req.cmd === 'pending') {
+          // Owner-channel read (e2e gate finding, 2026-11-17): the list carries presented file paths, canaries and
+          // approval challenges, the same class of data as the owner-only attempts feed.
+          if (!ownerGate(conn, req, channel)) continue;
           send(conn, {
             ok: true,
             pending: [...pending.values()].map((e) => ({
