@@ -50,7 +50,10 @@ export const ORIGIN_KINDS = Object.freeze({
   'github-raw': { prefix: (o) => `https://raw.githubusercontent.com/${o.repo}/`, hosts: ['raw.githubusercontent.com'] },
   'nodejs-dist': { prefix: () => 'https://nodejs.org/dist/', hosts: ['nodejs.org'] },
   exiftool: { prefix: () => 'https://exiftool.org/', hosts: ['exiftool.org'] },
-  openwall: { prefix: () => 'https://www.openwall.com/john/', hosts: ['www.openwall.com', 'openwall.com'] },
+  openwall: { prefix: () => 'https://www.openwall.com/', hosts: ['www.openwall.com'] },
+  'github-user-keys': { prefix: (o) => `https://github.com/${o.user}.gpg`, hosts: ['github.com'] },
+  // Public keyservers: KEYS ONLY, and only with the fingerprint pinned from the publisher's own page (expectFingerprints).
+  keyserver: { prefix: (o) => o.prefix, hosts: ['keys.openpgp.org', 'keyserver.ubuntu.com'] },
   pypi: { prefix: () => 'https://files.pythonhosted.org/packages/', hosts: ['files.pythonhosted.org'] },
   'pypi-json': { prefix: (o) => `https://pypi.org/pypi/${o.project}/`, hosts: ['pypi.org'] },
 });
@@ -60,10 +63,10 @@ export const TOOL_ORIGINS = Object.freeze({
   subfinder: [{ kind: 'github-release', repo: 'projectdiscovery/subfinder' }],
   httpx: [{ kind: 'github-release', repo: 'projectdiscovery/httpx' }],
   katana: [{ kind: 'github-release', repo: 'projectdiscovery/katana' }],
-  ffuf: [{ kind: 'github-release', repo: 'ffuf/ffuf' }],
+  ffuf: [{ kind: 'github-release', repo: 'ffuf/ffuf' }, { kind: 'github-user-keys', user: 'joohoi' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/D4060D6A12CE425E19693F3EF860001E7E0108E9' }, { kind: 'keyserver', prefix: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xD4060D6A12CE425E19693F3EF860001E7E0108E9' }],
   gobuster: [{ kind: 'github-release', repo: 'OJ/gobuster' }],
   dalfox: [{ kind: 'github-release', repo: 'hahwul/dalfox' }],
-  clamav: [{ kind: 'github-release', repo: 'Cisco-Talos/clamav' }],
+  clamav: [{ kind: 'github-release', repo: 'Cisco-Talos/clamav' }, { kind: 'github-raw', repo: 'Cisco-Talos/clamav-documentation' }],
   exiftool: [{ kind: 'exiftool' }],
   'testssl-sh': [{ kind: 'github-archive', repo: 'testssl/testssl.sh' }],
   sqlmap: [{ kind: 'pypi', project: 'sqlmap' }, { kind: 'pypi-json', project: 'sqlmap' }, { kind: 'github-archive', repo: 'sqlmapproject/sqlmap' }],
@@ -72,11 +75,11 @@ export const TOOL_ORIGINS = Object.freeze({
   yara: [{ kind: 'github-archive', repo: 'VirusTotal/yara' }, { kind: 'github-release', repo: 'VirusTotal/yara' }],
   john: [{ kind: 'openwall' }],
   hydra: [{ kind: 'github-archive', repo: 'vanhauser-thc/thc-hydra' }],
-  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }],
+  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F' }],
   binwalk: [{ kind: 'github-archive', repo: 'ReFirmLabs/binwalk' }],
   node: [{ kind: 'nodejs-dist' }, { kind: 'github-raw', repo: 'nodejs/release-keys' }],
   ghidra: [{ kind: 'github-release', repo: 'NationalSecurityAgency/ghidra' }],
-  'temurin-jdk': [{ kind: 'github-release', repo: 'adoptium/temurin25-binaries' }],
+  'temurin-jdk': [{ kind: 'github-release', repo: 'adoptium/temurin25-binaries' }, { kind: 'keyserver', prefix: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x3B04D753C9050D9A5D343F39843C48A565F8F04B' }],
   'python-runtime': [{ kind: 'github-release', repo: 'astral-sh/python-build-standalone' }],
 });
 
@@ -162,8 +165,10 @@ export const sha512File = (p) => createHash('sha512').update(fs.readFileSync(p))
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 300000, ...opts });
 
 /** gh attestation verify <file> --repo <owner/repo>. */
+// gh keeps its login under the REAL user's home; scans may run with HOME pointed at a scratch dir.
+export const ghEnv = () => ({ ...process.env, HOME: os.userInfo().homedir });
 export function verifyGhAttestation(file, repo, { gh = 'gh' } = {}) {
-  const r = run(gh, ['attestation', 'verify', file, '--repo', repo, '--format', 'json']);
+  const r = run(gh, ['attestation', 'verify', file, '--repo', repo, '--format', 'json'], { env: ghEnv() });
   if (r.error) return { kind: 'gh-attestation', status: 'verifier-unavailable', detail: String(r.error.message) };
   if (r.status === 0) {
     let n = 0; let predicate = null; let signer = null;
