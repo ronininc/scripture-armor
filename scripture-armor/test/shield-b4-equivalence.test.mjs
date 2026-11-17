@@ -1,9 +1,10 @@
 // B4 — loadable detector rule packs (SPEC §4.1).
 // (1) The shipped pack is byte-identical to a fresh mechanical extraction
 //     from the pre-refactor scanner (the base commit's scan.mjs).
-// (2) The integrated, pack-driven scan.mjs reproduces the pre-refactor
-//     scanner's digests on pinned probes (digests computed from the base
-//     commit's scanner before the refactor).
+// (2) The baseline pack + evaluator reproduce the pre-refactor scanner's
+//     digests on pinned probes; the product scanner (scan-rules/2 =
+//     baseline + shield-packs/scan-calibration.json) reaches the same
+//     verdicts and drops no baseline finding.
 // (3) Pack-driven evaluation (shield-rulepack.scanWithPack) and the
 //     product scanner agree on findings + digests across the resolvable
 //     retained corpus (sampled deterministically; the full-corpus run is
@@ -18,7 +19,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { scanSourceText, scanDigestOf, RULE_PACK } from '../scan.mjs';
+import { scanSourceText, scanDigestOf, RULE_PACK, CALIBRATION, calibrationDelta } from '../scan.mjs';
 import * as rp from '../shield-rulepack.mjs';
 import * as agg from '../shield-aggregator.mjs';
 import * as gate from '../shield-gate.mjs';
@@ -44,7 +45,13 @@ test('B4: shipped pack == mechanical extraction from the pre-refactor scanner', 
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-test('B4: product scanner digests match the pre-refactor scanner on pinned probes', () => {
+test('B4: the scan-rules/1 baseline pack + evaluator still reproduce the pre-refactor digests on pinned probes', () => {
+  // scan-rules/2 (2026-11-17) layers shield-packs/scan-calibration.json over
+  // the UNCHANGED baseline pack, so the product scanner's records now carry
+  // rules 'scan-rules/2' and different digests by design. The scan-rules/1
+  // lineage is preserved as data: the baseline pack driven by
+  // shield-rulepack.scanWithPack reproduces the pre-refactor digests exactly,
+  // and the product scanner reaches the same verdicts on these probes.
   const probes = [
     { name: 'probe-clean.mjs', text: 'const x = 1;\nconsole.log(x);\n',
       digest: '18903e1aa8e2dfb5aa2a5d3dee759545c4f862c0a0fd126a16b1ae69e1f8f85c', verdict: 'pass', score: 0 },
@@ -54,14 +61,22 @@ test('B4: product scanner digests match the pre-refactor scanner on pinned probe
       digest: '83b7f42b1c2154e8d72c3c20ae75f9bd574eb423ba208d80107188567c0980f7', verdict: 'critical', score: 70 },
   ];
   for (const p of probes) {
+    const base = rp.scanWithPack(p.text, p.name, '0'.repeat(64), rp.BASELINE_PACK);
+    assert.equal(rp.packDigestOf(base), p.digest, `${p.name} baseline digest`);
+    assert.equal(base.verdict, p.verdict);
+    assert.equal(base.risk.score, p.score);
+    assert.equal(base.engine.rules, 'scan-rules/1');
     const rec = scanSourceText(p.text, p.name, '0'.repeat(64));
-    assert.equal(scanDigestOf(rec), p.digest, `${p.name} digest`);
-    assert.equal(rec.verdict, p.verdict);
-    assert.equal(rec.risk.score, p.score);
-    assert.equal(rec.engine.rules, 'scan-rules/1');
+    assert.equal(rec.verdict, p.verdict, `${p.name} product verdict unchanged under scan-rules/2`);
+    assert.equal(rec.engine.rules, 'scan-rules/2');
+    const delta = calibrationDelta(base, rec);
+    assert.deepEqual(delta.dropped, [], `${p.name}: no baseline finding dropped`);
+    assert.deepEqual(delta.changedSeverity, [], `${p.name}: severities only change by the labelled off-language path`);
   }
   assert.equal(RULE_PACK.rules_version, 'scan-rules/1');
   assert.equal(RULE_PACK.src_packs.length, 18);
+  assert.equal(CALIBRATION.rules_version, 'scan-rules/2');
+  assert.equal(CALIBRATION.base_rules, RULE_PACK.rules_version);
 });
 
 test('B4: pack-driven evaluation agrees with the product scanner across the corpus sample', async (t) => {
@@ -76,12 +91,15 @@ test('B4: pack-driven evaluation agrees with the product scanner across the corp
     const a = scanSourceText(text, item.rec.path, item.rec.sha256);
     const b = rp.scanWithPack(text, item.rec.path, item.rec.sha256, rp.BASELINE_PACK);
     compared++;
-    if (JSON.stringify(a.findings) === JSON.stringify(b.findings)
-      && scanDigestOf(a) === rp.packDigestOf(b) && a.verdict === b.verdict && a.risk.score === b.risk.score) identical++;
+    // scan-rules/2: product records differ from the baseline by design; the
+    // invariant across the corpus is that no baseline finding is dropped and
+    // severities move only through the labelled off-language path.
+    const d = calibrationDelta(b, a);
+    if (!d.dropped.length && !d.changedSeverity.length) identical++;
     if (compared >= 2000) break;
   }
   assert.ok(compared >= 100, `sample too small to mean anything: ${compared}`);
-  assert.equal(identical, compared, 'every compared file identical');
+  assert.equal(identical, compared, 'every compared file keeps every baseline finding');
 });
 
 test('B4: derived pack adds a detector, bumps rules_version, baseline untouched', () => {

@@ -2,6 +2,7 @@
 //
 //   node lb-supply-run.mjs --staging <scratch dir> --tool <name> [--openpgp <OpenPGP.js dist/node/openpgp.mjs>]
 //        [--ghidra-home <dir> --jdk-home <dir>] [--lock <heavy.lock dir>] [--keep-archive] [--inventory <file>]
+//        [--partial-on-engine-error]   (attach a labelled load-only PARTIAL record beside an unscanned-engine-error)
 //
 // For one recipe: fetch (allow-listed origin) -> publisher checksum -> signatures/attestations -> sandboxed extraction ->
 // Armor scan of the archive and every executable/library/script -> gate decision -> quarantine or admit -> record in
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import {
   fetchArtifact, verifyChecksum, verifyGhAttestation, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree,
   fileKind, armorScan, decide, quarantine, recordInventory, linkedLibraries, OWNER_ACK_KEY_FILE, INVENTORY_FILE, sha256File, findingsToAcknowledge, ghEnv,
+  fileRole, sniffsAsScript,
 } from './lb-supply-gate.mjs';
 import { RECIPES } from './littlebrother/supply/recipes.mjs';
 
@@ -169,9 +171,10 @@ export async function processRecipe(r, ctx) {
 
   // 5. Armor scan: the archive itself, then every executable / library / script (or everything for source trees).
   const toScan = [{ abs: artifactFile, rel: `(archive) ${r.artifact.name}`, sha256: entry.origin.sha256, executable: false }];
+  let sniff = null; try { sniff = (await import('./scan.mjs')).sniffScriptLanguage; } catch {}
   for (const f of tree.files) {
     const abs = path.join(tree.root, f.path); const k = fileKind(abs);
-    const want = r.scanAll ? true : (k !== 'other' || f.executable || /\.(sh|bash|pl|pm|py|rb|js|mjs|php|lua|dylib|so|jnilib|command)$/i.test(f.path) || (r.scanExtra ?? []).some((re) => re.test(f.path)));
+    const want = r.scanAll ? true : (k !== 'other' || f.executable || /\.(sh|bash|pl|pm|py|rb|js|mjs|php|lua|dylib|so|jnilib|command|plugin|cgi)$/i.test(f.path) || (r.scanExtra ?? []).some((re) => re.test(f.path)) || !!sniffsAsScript(abs, sniff));
     if (want) toScan.push({ abs, rel: f.path, sha256: f.sha256, executable: f.executable || k === 'macho' || k === 'elf', kind: k });
   }
   entry.scanPlan = { files: toScan.length, binaries: toScan.filter((t) => ['macho', 'elf', 'pe'].includes(t.kind)).length, ghidraTimeoutS: ctx.policy.scan.timeout_s };
@@ -183,9 +186,10 @@ export async function processRecipe(r, ctx) {
       if (fs.existsSync(path.join(ctx.staging, 'STOP'))) throw new Error('STOP file present');
       const heavy = ['macho', 'elf', 'pe'].includes(t.kind);
       if (heavy) await guard();
-      const scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable }))
-        : await armorScan(t.abs, { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable });
-      const rec = { path: t.rel, sha256: t.sha256, scan };
+      const role = fileRole(t.rel);
+      const opts = { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable, role: role.role, partialOnEngineError: !!ctx.partial };
+      const scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, opts)) : await armorScan(t.abs, opts);
+      const rec = { path: t.rel, sha256: t.sha256, role: role.role, scan };
       if (t.kind === 'macho') rec.codesign = inspectCodeSignature(t.abs);
       if (t.kind === 'macho') rec.linked = linkedLibraries(t.abs);
       entry.scans.push(rec);
@@ -194,6 +198,8 @@ export async function processRecipe(r, ctx) {
   }
   const counts = {}; for (const s of entry.scans) counts[s.scan.verdict] = (counts[s.scan.verdict] ?? 0) + 1;
   entry.scanSummary = counts;
+  const byRole = {}; for (const s of entry.scans) { const b = (byRole[s.role ?? 'shipped'] ??= {}); b[s.scan.verdict] = (b[s.scan.verdict] ?? 0) + 1; }
+  entry.scanSummaryByRole = byRole;
 
   // 6. decision
   let ack = null; let ownerKeyPem = null;
@@ -229,7 +235,7 @@ export async function processRecipe(r, ctx) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2); const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
   const staging = path.resolve(opt('--staging') ?? ''); const tools = (opt('--tool') ?? '').split(',').filter(Boolean);
-  const ctx = { staging, lock: opt('--lock') ?? null, openpgp: opt('--openpgp') ?? null, keepArchive: args.includes('--keep-archive'), inventory: opt('--inventory') ?? INVENTORY_FILE,
+  const ctx = { staging, lock: opt('--lock') ?? null, openpgp: opt('--openpgp') ?? null, keepArchive: args.includes('--keep-archive'), inventory: opt('--inventory') ?? INVENTORY_FILE, partial: args.includes('--partial-on-engine-error'),
     storeDir: path.join(staging, 'armor-store'),
     policy: { scan: { ghidra_home: opt('--ghidra-home') ?? null, jdk_home: opt('--jdk-home') ?? null, timeout_s: Number(opt('--timeout') ?? 900) } } };
   fs.mkdirSync(ctx.storeDir, { recursive: true, mode: 0o700 });

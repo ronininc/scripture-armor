@@ -1,0 +1,539 @@
+{
+  "format": "scripture-armor-rule-calibration/1",
+  "rules_version": "scan-rules/2",
+  "base_rules": "scan-rules/1",
+  "summary": "scan-rules/2 = the unchanged scan-rules/1 detector pack (shield-packs/scan-rules-pack.json) + this calibration: language-aware rule applicability, Perl source rules (Perl was never analysed), and a network-import calibration in the binary lane. No threshold is lowered globally, nothing is whitelisted by tool name or hash, and every finding that is calibrated down stays in the record with the reason.",
+  "languages": {
+    "comment": "A file's language set = extension/name language + shebang language + every language whose content sniff fires (additive: content can only ADD languages, so a payload wearing another language's clothing is still judged by the rules of what it contains). A file with no positively identified language is 'unknown' and every rule applies to it, exactly as in scan-rules/1.",
+    "ext": {
+      ".mjs": "js",
+      ".js": "js",
+      ".cjs": "js",
+      ".ts": "js",
+      ".tsx": "js",
+      ".jsx": "js",
+      ".sh": "sh",
+      ".bash": "sh",
+      ".zsh": "sh",
+      ".ksh": "sh",
+      ".command": "sh",
+      ".py": "py",
+      ".pyw": "py",
+      ".pl": "perl",
+      ".pm": "perl",
+      ".plugin": "perl",
+      ".cgi": "perl",
+      ".rb": "ruby",
+      ".php": "php",
+      ".lua": "lua",
+      ".c": "c",
+      ".h": "c",
+      ".cc": "c",
+      ".cpp": "c",
+      ".cxx": "c",
+      ".hpp": "c",
+      ".hh": "c",
+      ".m": "c",
+      ".mm": "c",
+      ".cl": "c",
+      ".cu": "c",
+      ".metal": "c",
+      ".rs": "rust",
+      ".go": "go",
+      ".java": "jvm",
+      ".kt": "jvm",
+      ".scala": "jvm",
+      ".swift": "swift",
+      ".sql": "sql",
+      ".ps1": "powershell",
+      ".bat": "batch",
+      ".cmd": "batch",
+      ".yml": "yaml",
+      ".yaml": "yaml",
+      ".toml": "config",
+      ".ini": "config",
+      ".cfg": "config",
+      ".conf": "config",
+      ".json": "config",
+      ".md": "doc",
+      ".txt": "unknown-text",
+      ".html": "html",
+      ".htm": "html"
+    },
+    "names": [
+      {
+        "re": "^(?:Dockerfile|Containerfile)(?:[._-].*)?$|\\.(?:dockerfile|Dockerfile)$",
+        "lang": "dockerfile"
+      },
+      {
+        "re": "^(?:GNUmakefile|[Mm]akefile)(?:[._-].*)?$|\\.(?:mk|mak)$",
+        "lang": "make"
+      },
+      {
+        "re": "^(?:\\.travis\\.yml|\\.gitlab-ci\\.yml|\\.?appveyor\\.yml|azure-pipelines\\.yml|Jenkinsfile|\\.cirrus\\.yml)(?:\\..*)?$",
+        "lang": "ci-yaml"
+      }
+    ],
+    "shebang": [
+      {
+        "re": "\\bperl\\d*\\b",
+        "lang": "perl"
+      },
+      {
+        "re": "\\bpython[\\d.]*\\b",
+        "lang": "py"
+      },
+      {
+        "re": "\\b(?:node|nodejs|deno|bun)\\b",
+        "lang": "js"
+      },
+      {
+        "re": "\\bruby\\b",
+        "lang": "ruby"
+      },
+      {
+        "re": "\\bphp\\b",
+        "lang": "php"
+      },
+      {
+        "re": "\\b(?:sh|bash|zsh|dash|ksh|ash|busybox)\\b",
+        "lang": "sh"
+      }
+    ],
+    "embeds": {
+      "comment": "Container recipes, makefiles and CI files execute their RUN/recipe/script lines with a shell, so shell rules apply to them; HTML carries inline JavaScript.",
+      "dockerfile": [
+        "sh"
+      ],
+      "make": [
+        "sh"
+      ],
+      "ci-yaml": [
+        "sh"
+      ],
+      "yaml": [
+        "sh"
+      ],
+      "html": [
+        "js"
+      ]
+    },
+    "sniffs": {
+      "py": [
+        {
+          "source": "^\\s*from\\s+[\\w.]+\\s+import\\s+[\\w*(]",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*import\\s+[A-Za-z_][\\w.]*(?:\\s+as\\s+\\w+)?(?:\\s*,\\s*[A-Za-z_][\\w.]*(?:\\s+as\\s+\\w+)?)*\\s*$",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*(?:async\\s+)?def\\s+[A-Za-z_]\\w*\\s*\\([^)]*\\)\\s*(?:->[^:]+)?:\\s*$",
+          "flags": "m"
+        },
+        {
+          "source": "\\bos\\.(?:system|popen)\\s*\\(",
+          "flags": ""
+        },
+        {
+          "source": "\\bsubprocess\\.(?:run|call|Popen|check_output|check_call)\\s*\\(",
+          "flags": ""
+        },
+        {
+          "source": "\\b__import__\\s*\\(|\\bpickle\\.loads?\\s*\\(",
+          "flags": ""
+        },
+        {
+          "source": "\\beval\\s*\\(\\s*input\\s*\\(",
+          "flags": ""
+        }
+      ],
+      "perl": [
+        {
+          "source": "^\\s*use\\s+(?:strict|warnings|vars|lib|constant|integer|utf8|POSIX|[A-Z][\\w]*(?:::[\\w]+)+)\\b[^;\\n]*;",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*sub\\s+[A-Za-z_]\\w*\\s*(?:\\([^)]*\\)\\s*)?\\{",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*package\\s+[A-Za-z_][\\w:]*\\s*;",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*my\\s*(?:\\(\\s*)?[$@%][A-Za-z_]\\w*",
+          "flags": "m"
+        }
+      ],
+      "sh": [
+        {
+          "source": "\\|\\s*(?:sudo\\s+)?(?:sh|bash|zsh|dash)\\b",
+          "flags": ""
+        },
+        {
+          "source": "^\\s*(?:if\\s+\\[\\[?\\s|fi\\s*$|esac\\s*$|then\\s*$)",
+          "flags": "m"
+        },
+        {
+          "source": "^\\s*(?:curl|wget)\\s+-",
+          "flags": "m"
+        }
+      ],
+      "js": [
+        {
+          "source": "\\brequire\\s*\\(\\s*['\"`]",
+          "flags": ""
+        },
+        {
+          "source": "\\bmodule\\.exports\\b|\\bconsole\\.log\\s*\\(|\\bchild_process\\b",
+          "flags": ""
+        },
+        {
+          "source": "^\\s*import\\s+[^\\n;]*\\sfrom\\s+['\"]",
+          "flags": "m"
+        },
+        {
+          "source": "\\bprocess\\.(?:argv|env)\\b|\\bdocument\\.\\w|\\bwindow\\.\\w|\\bawait\\s+fetch\\s*\\(",
+          "flags": ""
+        },
+        {
+          "source": "^\\s*(?:async\\s+)?function\\s*[A-Za-z_$]?[\\w$]*\\s*\\([^)]*\\)\\s*\\{",
+          "flags": "m"
+        }
+      ],
+      "php": [
+        {
+          "source": "<\\?php\\b",
+          "flags": ""
+        }
+      ]
+    },
+    "sniffs_comment": "Sniffs are deliberately language-exclusive: shapes shared with other languages (let/var/const declarations — Rust, Go, Swift; '.exec(' / 'eval(' calls) are not sniffs. They only ever ADD a language."
+  },
+  "rule_langs": {
+    "comment": "Rule applicability by language (overrides the scan-rules/1 pack's informational langs field, which FIX 4 had stopped enforcing). Rationale per rule: eval(/exec( and os.system( are API calls of a specific language — in C 'exec(' is an ordinary method or macro name, in SQL/JS '.exec(' is a regex or statement call, in Rust 'eval(' is any function called eval; the shell rule '(^|\\s)eval\\s+' is the shell builtin, which in Perl/Ruby is the ubiquitous exception-handling 'eval {' block. Command-line-shaped shell rules (curl ... | sh, base64 -d | sh, curl https://...) stay applicable to EVERY language because shell command lines are embedded as strings in Python/Perl/JS/C and run from there.",
+    "src-eval-call": [
+      "js",
+      "php",
+      "ruby"
+    ],
+    "src-dynamic-function": [
+      "js"
+    ],
+    "src-vm-run": [
+      "js"
+    ],
+    "src-child-process-exec-interp": [
+      "js"
+    ],
+    "src-child-process": [
+      "js"
+    ],
+    "src-dynamic-import": [
+      "js"
+    ],
+    "behavior-remote-activation": [
+      "js",
+      "py",
+      "perl",
+      "ruby",
+      "php"
+    ],
+    "behavior-sensor-access": [
+      "any"
+    ],
+    "src-shell-pipe-exec": [
+      "any"
+    ],
+    "src-shell-download": [
+      "any"
+    ],
+    "src-shell-decode-exec": [
+      "any"
+    ],
+    "src-shell-eval": [
+      "sh",
+      "dockerfile",
+      "make",
+      "ci-yaml",
+      "yaml"
+    ],
+    "src-py-eval-exec": [
+      "py"
+    ],
+    "src-py-os-system": [
+      "py"
+    ],
+    "src-py-subprocess-shell": [
+      "py"
+    ],
+    "src-py-pickle-loads": [
+      "py"
+    ],
+    "behavior-silent-persistence": [
+      "any"
+    ],
+    "behavior-removal-resistance": [
+      "any"
+    ]
+  },
+  "off_language": {
+    "severity": "info",
+    "basis": "pattern-offlang",
+    "rationale": "A token match from a rule whose language the file is not (by extension, shebang and content) is not that language's construct. It is KEPT in the record as an info line naming the rule's languages and the file's detected languages, so nothing is dropped silently; it carries no verdict weight and does not feed the composite."
+  },
+  "src_packs": [
+    {
+      "rule": "src-perl-eval-dynamic",
+      "sev": "high",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\beval\\b\\s*\\(?\\s*(?:[$&]|(?!qq?\\b|qw\\b)[A-Za-z_][\\w:]*\\s*\\()",
+        "flags": ""
+      },
+      "detail": "Perl string-eval of a runtime value (eval $code / eval(&fn) / eval get(...)) — the value is compiled and run as Perl"
+    },
+    {
+      "rule": "src-perl-eval-string",
+      "sev": "medium",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\beval\\b\\s*\\(?\\s*(?:\"[^\"\\n]*\\$|qq\\s*[^\\w\\s][^\\n]*\\$)",
+        "flags": ""
+      },
+      "detail": "Perl string-eval of an interpolated string (typically eval \"use $module\" / \"require $module\" — dynamic module loading; calibrated like src-dynamic-import)"
+    },
+    {
+      "rule": "src-perl-system-interp",
+      "sev": "high",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\b(?:system|exec)\\b\\s*\\(?\\s*(?:\"[^\"\\n]*\\$|\\$\\w)|`[^`\\n]*\\$\\w|\\bqx\\s*[^\\w\\s][^\\n]*\\$\\w",
+        "flags": ""
+      },
+      "detail": "Perl system/exec/backticks/qx with an interpolated or variable command — data can become a shell command"
+    },
+    {
+      "rule": "src-perl-open-pipe",
+      "sev": "high",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\bopen\\b\\s*\\(?\\s*(?:my\\s+)?[$\\w]+\\s*,\\s*(?:['\"]\\s*(?:-\\||\\|-)\\s*['\"]|\"[^\"\\n]*\\|\\s*\"|\"\\s*\\|[^\"\\n]*\")",
+        "flags": ""
+      },
+      "detail": "Perl open() of a pipe to/from a command — runs a program through the shell"
+    },
+    {
+      "rule": "src-perl-stdio-dup",
+      "sev": "medium",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\bopen\\b\\s*\\(?\\s*(?:STDIN|STDOUT|STDERR)\\s*,\\s*['\"][<>+]*&",
+        "flags": ""
+      },
+      "detail": "Perl re-points STDIN/STDOUT/STDERR at another handle (save/restore of stderr is common, so inventory alone; with a socket in the same file it composes into the reverse-shell critical)"
+    },
+    {
+      "rule": "src-perl-exec-shell",
+      "sev": "high",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\b(?:exec|system)\\s*\\(?\\s*['\"](?:/bin/|/usr/bin/)?(?:ba|z|da|k)?sh\\b(?:\\s+-i)?['\"\\s]",
+        "flags": ""
+      },
+      "detail": "Perl starts an interactive shell (exec/system \"/bin/sh\")"
+    },
+    {
+      "rule": "src-perl-socket",
+      "sev": "medium",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\bIO::Socket::(?:INET6?|IP|SSL)\\s*->\\s*new\\b|\\bsocket\\s*\\(\\s*[$\\w]+\\s*,\\s*(?:PF|AF)_INET",
+        "flags": ""
+      },
+      "detail": "Perl opens a network socket (inventory; scored only in composition)"
+    },
+    {
+      "rule": "src-shell-dev-tcp",
+      "sev": "high",
+      "langs": [
+        "any"
+      ],
+      "re": {
+        "source": "/dev/(?:tcp|udp)/[^\\s/\"']+/\\d+",
+        "flags": ""
+      },
+      "detail": "bash /dev/tcp|udp/<host>/<port> redirection — a raw network connection wired to a shell's streams (the bash reverse-shell idiom)"
+    },
+    {
+      "rule": "src-py-exec-fetched",
+      "sev": "high",
+      "langs": [
+        "py"
+      ],
+      "re": {
+        "source": "\\b(?:exec|eval)\\s*\\(\\s*(?:(?:urllib\\.request\\.|request\\.)?urlopen|requests\\.(?:get|post|request)|httpx\\.(?:get|post))\\s*\\(",
+        "flags": ""
+      },
+      "detail": "eval/exec of content fetched in the same expression (urlopen()/requests.get()) — download-and-execute"
+    },
+    {
+      "rule": "src-py-socket",
+      "sev": "medium",
+      "langs": [
+        "py"
+      ],
+      "re": {
+        "source": "\\bsocket\\.socket\\s*\\(|\\bsocket\\.create_connection\\s*\\(",
+        "flags": ""
+      },
+      "detail": "Python opens a raw network socket (inventory; scored only in composition)"
+    },
+    {
+      "rule": "src-py-stdio-dup",
+      "sev": "medium",
+      "langs": [
+        "py"
+      ],
+      "re": {
+        "source": "\\bos\\.dup2\\s*\\(\\s*[\\w.]+\\.fileno\\(\\)\\s*,\\s*(?:[012]|sys\\.std(?:in|out|err)\\.fileno\\(\\))\\s*\\)",
+        "flags": ""
+      },
+      "detail": "Python re-points stdin/stdout/stderr at another file object (daemonisation, or — with a socket — the reverse-shell shape; scored in composition)"
+    },
+    {
+      "rule": "src-py-shell-spawn",
+      "sev": "medium",
+      "langs": [
+        "py"
+      ],
+      "re": {
+        "source": "\\bpty\\.spawn\\s*\\(|\\bsubprocess\\.\\w+\\s*\\(\\s*\\[\\s*['\"](?:/bin/|/usr/bin/)?(?:ba|z|da|k)?sh['\"]\\s*,\\s*['\"]-i['\"]",
+        "flags": ""
+      },
+      "detail": "Python starts an interactive shell (pty.spawn / subprocess [\"/bin/sh\", \"-i\"]) (scored in composition)"
+    },
+    {
+      "rule": "src-perl-fetch",
+      "sev": "medium",
+      "langs": [
+        "perl"
+      ],
+      "re": {
+        "source": "\\bLWP::Simple\\b|\\bLWP::UserAgent\\s*->\\s*new\\b|\\bHTTP::Tiny\\s*->\\s*new\\b|\\bgetstore\\s*\\(",
+        "flags": ""
+      },
+      "detail": "Perl HTTP client (inventory; the download half of download-and-execute, scored only in composition)"
+    }
+  ],
+  "composite": {
+    "promote_extra": [
+      "src-perl-eval-dynamic",
+      "src-perl-system-interp",
+      "src-perl-open-pipe",
+      "src-perl-exec-shell",
+      "src-shell-dev-tcp",
+      "src-py-exec-fetched"
+    ],
+    "family_extra": {},
+    "network_exec": {
+      "comment": "A network channel together with execution construct(s) of the same language in one file is the download-and-execute / reverse-shell shape: it composes into the source-lane critical like two independent highs. Network rules are inventory (medium) on their own. A stdio re-point alone is not execution (daemons and stderr save/restore do it), so Perl's set excludes it and Python's set needs TWO execution constructs (e.g. dup2 + an interactive shell).",
+      "sets": [
+        {
+          "lang": "perl",
+          "min_exec": 1,
+          "network_rules": [
+            "src-perl-socket",
+            "src-perl-fetch"
+          ],
+          "exec_rules": [
+            "src-perl-eval-dynamic",
+            "src-perl-system-interp",
+            "src-perl-open-pipe",
+            "src-perl-exec-shell"
+          ]
+        },
+        {
+          "lang": "py",
+          "min_exec": 2,
+          "network_rules": [
+            "src-py-socket"
+          ],
+          "exec_rules": [
+            "src-py-stdio-dup",
+            "src-py-shell-spawn",
+            "src-py-os-system",
+            "src-py-subprocess-shell"
+          ]
+        }
+      ]
+    }
+  },
+  "binary": {
+    "network_import": {
+      "category": "network-control",
+      "severity": "info",
+      "rationale": "Socket/WinINet imports (socket, connect, bind, listen, accept, WSAStartup, InternetOpen...) are present in essentially every networking program — every Go binary imports them through its runtime and /usr/bin tools link them. Alone they say 'can talk to a network', which for a network scanner is the job. Each import is still recorded (info, inventory). Weight moves to the COMPOSITION network + process execution / code loading, which is the static shape of a remote shell or download-and-execute.",
+      "exec_names": [
+        "CreateProcess",
+        "CreateProcessA",
+        "CreateProcessW",
+        "ShellExecute",
+        "ShellExecuteA",
+        "ShellExecuteW",
+        "ShellExecuteEx",
+        "ShellExecuteExA",
+        "ShellExecuteExW",
+        "WinExec",
+        "_spawnl",
+        "_spawnlp",
+        "_spawnv",
+        "_spawnvp",
+        "execl",
+        "execle",
+        "execlp",
+        "execv",
+        "execve",
+        "execvp",
+        "execvpe",
+        "fexecve",
+        "popen",
+        "system",
+        "posix_spawn",
+        "posix_spawnp"
+      ],
+      "load_names": [
+        "dlopen",
+        "LoadLibraryA",
+        "LoadLibraryW",
+        "LoadLibraryExA",
+        "LoadLibraryExW",
+        "NSCreateObjectFileImageFromMemory",
+        "NSLinkModule"
+      ],
+      "dup_names": [
+        "dup2",
+        "dup3",
+        "_dup2"
+      ],
+      "composite_rule": "network-exec-capability",
+      "composite_severity": "high"
+    }
+  }
+}
