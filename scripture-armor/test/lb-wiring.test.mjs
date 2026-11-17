@@ -18,7 +18,13 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createHostLittleBrother, enrichFindings, lbAuditPath, lbTransportDataPath } from '../lb-host.mjs';
+import { setupTestIssuer, provisionProfile } from './lb-test-trust.mjs';
+
+// 2026-11-17 (lb-host/2): a WIRED bridge answers only for an install with a current Armor entitlement. Tests use a
+// TEST issuer pinned through the test trust anchor (NOT PRODUCTION); child drivers get it via --import preload.
+const issuer = setupTestIssuer();
+const { createHostLittleBrother, enrichFindings, lbAuditPath, lbTransportDataPath, lbProfileDir } = await import('../lb-host.mjs');
+process.env.LB_TEST_ISSUER_KEYSET = JSON.stringify(issuer.keysetJson());
 
 const execFileP = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -47,12 +53,14 @@ async function runDriver(args) {
     }
   }
 }
-const run = (_node, args) => runDriver(args);
+const run = (_node, args) => runDriver(['--import', path.join(HERE, 'lb-test-trust-preload.mjs'), ...args]);
 const REAL_LB_MODULE = path.join(HERE, '..', 'littlebrother', 'lib', 'littlebrother.mjs');
 const DRIVER = path.join(HERE, 'lb-wiring-driver.mjs');
 
-function tmpIdentity() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'armor-lb-wiring-'));
+function tmpIdentity({ entitled = true, receipt } = {}) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-lb-wiring-')));
+  if (entitled) provisionProfile(lbProfileDir(dir), issuer, receipt);
+  return dir;
 }
 
 function writeTransportData(identityDir) {
@@ -202,4 +210,18 @@ test('audit log persists across processes: restart verifies, append links onto t
   }
   assert.ok(failure, 'tampered audit log must not open cleanly');
   assert.match(failure.stdout, /persisted chain failed verification/);
+});
+
+test('wired bridge without a current Armor entitlement: lookups refused by name, no enrichment, nothing logged by LB', async () => {
+  for (const [label, identityDir] of [['no receipt', tmpIdentity({ receipt: null })], ['lapsed', tmpIdentity({ receipt: { notBefore: Math.floor(Date.now() / 1000) - 7200, expiresAt: Math.floor(Date.now() / 1000) - 3600 } })], ['no device key', tmpIdentity({ entitled: false })]]) {
+    writeTransportData(identityDir);
+    const lb = await createHostLittleBrother({ identityDir, env: { SCRIPTURE_ARMOR_LB_MODULE: REAL_LB_MODULE } });
+    assert.equal(lb.wired, true, label);
+    const refused = await lb.lookup('domainLookup', 'evil.example.com');
+    assert.equal(refused.refused, true, label); assert.match(refused.reason, /^armor-entitlement-required: /, label);
+    assert.equal(await enrichFindings(lb, ENDPOINT_RECORD.findings), null, label);
+    assert.equal((await lb.entitlement()).allowed, false, label);
+    const lines = fs.readFileSync(lbAuditPath(identityDir), 'utf8').trim().split('\n');
+    assert.equal(lines.length, 1, `${label}: only LB's genesis entry — no lookup reached the module`);
+  }
 });
