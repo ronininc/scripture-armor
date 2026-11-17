@@ -1,0 +1,190 @@
+// Coverage reporting, enrollment-vs-billing, production (honest) ports, persistence, provenance.
+// The "Ronin server" below is an in-process fake fetch: no socket is opened.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { adapterRegistry, coverageReport, PLATFORMS, DIRECTIONS, TRAFFIC_CLASSES } from '../coverage.mjs';
+import { adapters as foundationAdapters } from '../foundation/firewall-core.mjs';
+import { createFirstInstallCoordinator } from '../first-install.mjs';
+import { productionPorts, unimplementedFirewallPort, REQUIRED_CONSENTS } from '../ports.mjs';
+import { createArmorAccountSession } from '../../account-session.mjs';
+import { installationMetadata } from '../../installation-metadata.mjs';
+import { createWorld, simCoordinator, tempProfile } from './fakes.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+test('registry reuses Dot outbound declarations and adds inbound declarations for every platform', () => {
+  for (const platform of PLATFORMS) {
+    const reg = adapterRegistry(platform);
+    const dot = foundationAdapters.find((a) => a.platform === platform);
+    assert.equal(reg.adapterId, dot.id);
+    assert.equal(reg.implementation.outbound, 'unimplemented');
+    assert.equal(reg.implementation.inbound, 'unimplemented');
+    for (const dir of DIRECTIONS) for (const cls of TRAFFIC_CLASSES) assert.ok(reg.declarations[dir][cls].reason, `${platform}/${dir}/${cls}`);
+  }
+  assert.equal(adapterRegistry('plan9').supported, false);
+});
+
+test('no class is ever verified without attachment and probes; per-direction exclusions are explicit', () => {
+  for (const platform of PLATFORMS) {
+    const r = coverageReport({ platform });
+    for (const dir of DIRECTIONS) {
+      assert.equal(r.directions[dir].verified, 0);
+      assert.equal(r.directions[dir].complete, false);
+      assert.equal(r.directions[dir].excluded.length + r.directions[dir].unimplemented.length + r.directions[dir].unverified.length, TRAFFIC_CLASSES.length);
+    }
+  }
+  const mac = coverageReport({ platform: 'darwin' });
+  assert.deepEqual([...mac.directions.inbound.excluded].sort(), ['containers-vms', 'forwarded']);
+  assert.ok(mac.directions.inbound.unimplemented.includes('ipv4-tcp'));
+  assert.ok(mac.directions.outbound.unimplemented.includes('loopback'));
+  assert.ok(mac.directions.outbound.unimplemented.includes('icmp'));
+  assert.equal(coverageReport({ platform: 'android' }).directions.inbound.excluded.length, TRAFFIC_CLASSES.length);
+  assert.equal(coverageReport({ platform: 'ios' }).directions.outbound.excluded.length, TRAFFIC_CLASSES.length);
+  assert.ok(coverageReport({ platform: 'win32' }).directions.inbound.unimplemented.includes('ipv4-tcp'));
+  assert.ok(coverageReport({ platform: 'linux' }).directions.outbound.excluded.includes('containers-vms'));
+});
+
+test('a "native" attachment without probes stays unverified; a non-native attachment is marked simulated', () => {
+  const native = coverageReport({ platform: 'win32', attachment: { attached: true, kind: 'native', directions: ['outbound'] } });
+  assert.equal(native.simulated, false);
+  assert.equal(native.directions.outbound.verified, 0);
+  assert.ok(native.directions.outbound.unverified.includes('ipv4-tcp'));
+  assert.equal(native.directions.inbound.attached, false);
+  // Even if every candidate class passed a native probe, unimplemented classes keep a direction incomplete.
+  const allPass = { outbound: Object.fromEntries(TRAFFIC_CLASSES.map((c) => [c, 'pass'])) };
+  const nearly = coverageReport({ platform: 'win32', attachment: { attached: true, kind: 'native', directions: ['outbound'] }, probes: allPass });
+  assert.equal(nearly.directions.outbound.verified, nearly.directions.outbound.required);
+  assert.equal(nearly.directions.outbound.complete, false);
+  const sim = coverageReport({ platform: 'win32', attachment: { attached: true, kind: 'simulation', directions: ['outbound'] } });
+  assert.equal(sim.simulated, true);
+});
+
+test('enrollment is not billing: a successful reservation does not enroll the device', async (t) => {
+  const dir = tempProfile(t); const world = createWorld({ enrollmentAvailable: false });
+  const { status, record } = await simCoordinator(dir, world).run();
+  assert.equal(record.stages['account-link'].status, 'done');
+  assert.equal(record.stages['account-link'].evidence.deviceAdmissionGranted, false);
+  assert.equal(record.stages.enrollment.status, 'blocked');
+  assert.equal(status.state, 'blocked');
+  assert.ok(status.reasons.includes('enrollment-unavailable'));
+  assert.match(status.text, /Billing capacity alone does not enroll a device/);
+  assert.equal(world.count('firewall.attach'), 0);
+});
+
+test('an installations response that claims device admission is refused', async (t) => {
+  const dir = tempProfile(t);
+  const world = createWorld({ reserveResponse: { reserved: true, quotaReservationOnly: true, deviceAdmissionGranted: true } });
+  const { status, record } = await simCoordinator(dir, world).run();
+  assert.equal(record.stages['account-link'].status, 'failed');
+  assert.equal(status.state, 'blocked');
+});
+
+// ---- in-process fake Ronin server for the REAL account-session + entitlement-client path ----
+function fakeRonin({ entitled = true, installationRevoked = false } = {}) {
+  const now = () => Math.floor(Date.now() / 1000);
+  const token = 'c'.repeat(64);
+  const calls = [];
+  const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url); calls.push(u.pathname);
+    assert.equal(u.origin, 'https://www.ronininc.org');
+    const body = init.body ? JSON.parse(init.body) : {};
+    const authed = init.headers.cookie === `ronin_armor=${token}`;
+    switch (u.pathname) {
+      case '/api/armor/auth/login': return json(202, { ok: true, emailCodeRequired: true, email: body.email, purpose: 'login', challengeId: 'chal-1', expiresAt: now() + 600 });
+      case '/api/armor/auth/verify': return json(200, { ok: true, mfaVerified: true, member: { email: body.email } }, { 'set-cookie': `ronin_armor=${token}; Path=/; HttpOnly; Secure; SameSite=Lax` });
+      case '/api/armor/auth/me': return authed ? json(200, { ok: true, mfaVerified: true, member: { email: 'member@example.test', mfa_verified_at: now() - 5 }, sessionExpiresAt: now() + 3600 }) : json(401, { error: 'no' });
+      case '/api/armor/license/installations/reserve': return json(201, { installationId: body.installationId, reserved: true, quotaReservationOnly: true, deviceAdmissionGranted: false });
+      case '/api/armor/license/installations/check': return installationRevoked ? json(403, { error: 'revoked' }) : json(200, { ok: true, active: true, installationId: body.installationId, quotaReservationOnly: true, deviceAdmissionGranted: false });
+      case '/api/armor/entitlement': return entitled
+        ? json(200, { schema: 'ronin.armor-entitlement/v1', product: 'scripture-armor', entitled: true, discordAccess: 'separate_verified_admission_required', term: { startsAt: now() - 86400, endsAt: now() + 20 * 86400 }, verifiedAt: now() })
+        : json(403, { error: 'membership required' });
+      default: return json(404, {});
+    }
+  };
+  return { fetchImpl, calls };
+}
+
+async function signedInSession(identityDir, server) {
+  const account = createArmorAccountSession({ fetchImpl: server.fetchImpl, installationProvider: () => installationMetadata(identityDir) });
+  await account.login({ email: 'member@example.test', password: 'REMOVED' });
+  await account.verify({ code: '12345678' });
+  return account;
+}
+
+test('PRODUCTION ports via the real account-session/entitlement path end honestly blocked (enrollment unavailable)', async (t) => {
+  const dir = tempProfile(t); const identityDir = path.join(dir, 'identity');
+  const server = fakeRonin();
+  const account = await signedInSession(identityDir, server);
+  const c = createFirstInstallCoordinator({ profileDir: dir, platform: 'darwin', ports: productionPorts({ identityDir, platform: 'darwin', account }) });
+  const { status, record } = await c.run();
+  assert.ok(server.calls.includes('/api/armor/license/installations/check'), 'entitlement goes through the installation check');
+  assert.ok(server.calls.includes('/api/armor/entitlement'));
+  assert.equal(record.stages.entitlement.evidence.state, 'active');
+  assert.equal(record.stages['account-link'].evidence.deviceAdmissionGranted, false);
+  assert.equal(status.state, 'blocked');
+  assert.ok(status.reasons.includes('enrollment-unavailable'));
+  assert.equal(status.deviceProtected, false);
+  assert.equal(status.simulated, false);
+});
+
+test('PRODUCTION consent/firewall ports never grant or attach (even with a hypothetical enrollment)', async (t) => {
+  const dir = tempProfile(t); const identityDir = path.join(dir, 'identity');
+  const account = await signedInSession(identityDir, fakeRonin());
+  const ports = { ...productionPorts({ identityDir, platform: 'darwin', account }),
+    enrollment: { status: async () => ({ enrolled: true, deviceBinding: 'hypothetical-device' }), enroll: async () => ({ enrolled: true, deviceBinding: 'hypothetical-device' }) } };
+  const { status } = await createFirstInstallCoordinator({ profileDir: dir, platform: 'darwin', ports }).run();
+  assert.equal(status.state, 'blocked');
+  for (const name of REQUIRED_CONSENTS.darwin) assert.ok(status.reasons.includes(`os-consent-unavailable:${name}`));
+  const fw = unimplementedFirewallPort('darwin');
+  assert.deepEqual(await fw.attach({}), { attached: false, reason: 'native-adapter-unimplemented' });
+  assert.equal((await fw.status()).attached, false);
+});
+
+test('real path: membership refused by server -> lapsed; installation revoked -> revoked + signed out', async (t) => {
+  for (const [server, expected] of [[fakeRonin({ entitled: false }), 'entitlement-lapsed'], [fakeRonin({ installationRevoked: true }), 'entitlement-revoked']]) {
+    const dir = tempProfile(t); const identityDir = path.join(dir, 'identity');
+    const account = await signedInSession(identityDir, server);
+    const { status } = await createFirstInstallCoordinator({ profileDir: dir, platform: 'darwin', ports: productionPorts({ identityDir, platform: 'darwin', account }) }).run();
+    assert.equal(status.state, 'blocked');
+    assert.ok(status.reasons.includes(expected), `${expected} in ${status.reasons}`);
+  }
+});
+
+test('not signed in: incomplete with sign-in reason; fresh profile status is inactive', async (t) => {
+  const dir = tempProfile(t); const world = createWorld({ authenticated: false });
+  const c = simCoordinator(dir, world);
+  const before = await c.status();
+  assert.equal(before.status.state, 'inactive');
+  assert.match(before.status.text, /Protection is OFF/);
+  const { status } = await c.run();
+  assert.equal(status.state, 'incomplete');
+  assert.ok(status.reasons.includes('sign-in-required'));
+});
+
+test('persisted state is private, secret-free, and an unreadable file is set aside, not overwritten', async (t) => {
+  const dir = tempProfile(t); const world = createWorld();
+  await simCoordinator(dir, world).run();
+  const file = path.join(dir, 'first-install-state.json');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.doesNotMatch(text, /ronin_armor=|password|cookie/i);
+  fs.writeFileSync(file, '{not json');
+  await simCoordinator(dir, createWorld()).run();
+  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('first-install-state.json.unreadable-')));
+});
+
+test('provenance: foundation files match PROVENANCE.sha256 and the entitlement-client snapshot matches the live module', () => {
+  const root = path.join(here, '..');
+  const lines = fs.readFileSync(path.join(root, 'PROVENANCE.sha256'), 'utf8').trim().split('\n');
+  assert.ok(lines.length >= 30);
+  for (const line of lines) {
+    const [sum, rel] = line.split(/\s+/);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'), sum, rel);
+  }
+  assert.equal(fs.readFileSync(path.join(root, 'foundation/entitlement-client.mjs'), 'utf8'), fs.readFileSync(path.join(root, '../entitlement-client.mjs'), 'utf8'));
+});

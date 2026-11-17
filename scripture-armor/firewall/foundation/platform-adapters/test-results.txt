@@ -1,0 +1,14 @@
+✔ nft deny precedes broader allow and IPv6 explicit (6.50475ms)
+✔ native escaping cannot become executable rule injection (0.226ms)
+✔ unsupported app and unknown protocol never widen policy (0.156167ms)
+✔ WFP v4/v6 layers, family and weights (0.1325ms)
+✔ ICMP maps correctly for each family (0.409083ms)
+✔ no backend compiler claims activation (0.137375ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72.368

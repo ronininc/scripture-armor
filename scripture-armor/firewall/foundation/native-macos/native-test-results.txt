@@ -1,0 +1,32 @@
+PASS: canonical IPv6 deny
+PASS: default allow
+PASS: unresolved hostname refused
+PASS: valid signed current membership policy
+PASS: expired membership
+PASS: wrong device binding
+PASS: replayed revision
+PASS: wrong signer
+PASS: tampered payload
+PASS: unprovisioned key
+PASS: duplicate rules
+11/11 policy checks passed. No native attachment tested.
+PASS: stored signature verified
+PASS: atomic policy replacement
+PASS: rollback refused
+PASS: expiry retains signed protective policy
+PASS: renewal after expiry
+PASS: deleted state cannot reset revision
+PASS: symlink policy refused
+PASS: control requires signed team and app
+PASS: requirement injection refused
+PASS: missing OS audit token refused
+10/10 persistence/control checks passed; live IPC/signing not tested
+PASS: reload acknowledges installed snapshot
+PASS: apply failure retains prior snapshot
+PASS: replayed reload refused
+PASS: concurrent reload rejected
+PASS: stop prevents pending snapshot resurrection
+PASS: stopped provider has no snapshot
+PASS: exclusive initial bootstrap
+PASS: bootstrap cannot overwrite
+8/8 bootstrap/reload checks passed
