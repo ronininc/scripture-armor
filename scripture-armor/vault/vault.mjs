@@ -124,6 +124,50 @@ function layout(dir) {
   if (!path.isAbsolute(dir || '')) fail('vault-dir', 'absolute directory required');
   return { dir, sub: (s, f = '') => path.join(dir, s, f) };
 }
+// ------------------------------------------------------------------ inter-process commit lock
+// Security review 2026-11-17 (F-6): without this, two processes committing to the same vault at the
+// same time deleted each other's manifest/entries (commitManifest rm + gc) and overwrote the release
+// log, leaving a vault that neither opens nor recovers from the words. Every read-modify-commit now
+// runs under an O_EXCL lock file in the vault dir and re-checks the checkpoint BEFORE writing.
+// Re-entrant within a process. A lock whose owner pid is gone is broken (best effort: two waiters that
+// both observe the same dead owner at the same instant is a residual, documented race).
+const COMMIT_LOCK = '.commit.lock';
+const heldLocks = new Map();
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function acquireCommitLock(L, timeoutMs = 15000) {
+  const depth = heldLocks.get(L.dir) || 0;
+  if (depth > 0) { heldLocks.set(L.dir, depth + 1); return; }
+  fs.mkdirSync(L.dir, { recursive: true, mode: 0o700 });
+  const f = path.join(L.dir, COMMIT_LOCK);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const fd = fs.openSync(f, 'wx', 0o600);
+      try { fs.writeSync(fd, `${process.pid}\n`); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      heldLocks.set(L.dir, 1);
+      return;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let pid = NaN;
+      try { pid = Number(fs.readFileSync(f, 'utf8').trim()); } catch {}
+      let alive = true;
+      if (Number.isSafeInteger(pid) && pid > 0) { try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; } }
+      else { // owner died between create and pid write (crash): stale once it is clearly not being written
+        try { alive = Date.now() - fs.statSync(f).mtimeMs < 2000; } catch { alive = false; }
+      }
+      if (!alive) { try { fs.rmSync(f); } catch {} continue; }
+      if (Date.now() > deadline) fail('vault-busy', 'another process is committing to this vault; retry');
+      sleepSync(20);
+    }
+  }
+}
+function releaseCommitLock(L) {
+  const depth = heldLocks.get(L.dir) || 0;
+  if (depth > 1) { heldLocks.set(L.dir, depth - 1); return; }
+  heldLocks.delete(L.dir);
+  try { fs.rmSync(path.join(L.dir, COMMIT_LOCK), { force: true }); } catch {}
+}
+
 function hasArtifacts(L) { return SUBDIRS.some((s) => listDir(L.sub(s)).length > 0); }
 function writeContent(L, sub, name, obj) {
   const bytes = Buffer.from(`${JSON.stringify(obj)}\n`);
@@ -211,8 +255,12 @@ function gc(L, body) {
 export function createVault({ dir, checkpoint, passphrase, kdf = KDF_PROFILES.interactive, tier = 'software', now = Date.now }) {
   if (tier !== 'software') fail('tier-unavailable', `${tier} is not implemented in Node (macos-se needs the signed native helper; linux-tpm needs TPM2 support): see VAULT-REPORT.md`);
   const L = layout(dir);
-  if (hasArtifacts(L) || checkpoint.read()) fail('vault-exists', 'vault files or a checkpoint already exist here; refusing to overwrite');
   const pass = validatePassphrase(passphrase);
+  acquireCommitLock(L);
+  try { return createVaultLocked({ L, checkpoint, pass, kdf, tier, now }); } finally { releaseCommitLock(L); wipe(pass); }
+}
+function createVaultLocked({ L, checkpoint, pass, kdf, tier, now }) {
+  if (hasArtifacts(L) || checkpoint.read()) fail('vault-exists', 'vault files or a checkpoint already exist here; refusing to overwrite');
   for (const s of SUBDIRS) fs.mkdirSync(L.sub(s), { recursive: true, mode: 0o700 });
   const vaultId = crypto.randomBytes(16).toString('hex');
   const vk = crypto.randomBytes(32);
@@ -249,6 +297,14 @@ function readEntryFile(L, vk, vaultId, ref, expect) {
 }
 
 function commitManifest(L, checkpoint, body, ownerPriv, vk, expectedGen) {
+  acquireCommitLock(L);
+  try { return commitManifestLocked(L, checkpoint, body, ownerPriv, vk, expectedGen); } finally { releaseCommitLock(L); }
+}
+function commitManifestLocked(L, checkpoint, body, ownerPriv, vk, expectedGen) {
+  // F-6: compare BEFORE touching any file: a same-generation manifest on disk may be another
+  // process's COMMITTED manifest, which the rm below must never delete.
+  const cur = checkpoint.read();
+  if ((cur ? cur.generation : 0) !== expectedGen) fail('checkpoint-stale', `expected generation ${expectedGen}, checkpoint is at ${cur ? cur.generation : 0} (another process committed first)`);
   const sig = ownerSign(ownerPriv, 'manifest', bodyBytes(body));
   const mk = macKey(vk, body.vaultId);
   const mac = hmac(mk, bodyBytes(body)).toString('hex'); wipe(mk);
@@ -312,15 +368,24 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
   let locked = false;
   const live = () => { if (locked) fail('locked', 'session is locked'); };
 
+  // F-6: nextBody() takes the commit lock (released by commit(), or here on failure) and refuses
+  // to build on a generation another process has already moved past.
   function nextBody(mut) {
-    const b = structuredClone(body);
-    b.generation += 1; b.prevDigest = digest; b.createdAtMs = now();
-    mut(b);
-    return b;
+    acquireCommitLock(L);
+    try {
+      const cur = checkpoint.read();
+      if (!cur || cur.generation !== body.generation || (checkpoint.kind === 'digest' && cur.digest !== digest)) fail('vault-stale', 'the vault changed in another process since this session was opened; lock, re-open and retry');
+      const b = structuredClone(body);
+      b.generation += 1; b.prevDigest = digest; b.createdAtMs = now();
+      mut(b);
+      return b;
+    } catch (e) { releaseCommitLock(L); throw e; }
   }
   function commit(b) {
-    digest = commitManifest(L, checkpoint, b, ownerPriv, vk, body.generation);
-    body = b;
+    try {
+      digest = commitManifest(L, checkpoint, b, ownerPriv, vk, body.generation);
+      body = b;
+    } finally { releaseCommitLock(L); }
   }
   function appendLog(rec) {
     const records = readLog(L);
@@ -521,6 +586,10 @@ export function recoverVault({ sourceDir, dir, checkpoint, recoveryWords, newPas
     if (body?.format === FORMAT.manifest && body.generation === g && verifyOwnerSignature(body.ownerKeys, 'manifest', bodyBytes(body), json.sig || {}) && ownerKeysFp(body.ownerKeys) === body.ownerFp) { picked = { body, mac: json.mac, digest: sha256hex(bytes) }; break; }
   }
   if (!picked) fail('recovery-failed', 'no validly signed manifest in the source');
+  acquireCommitLock(L);
+  try { return recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newPassphrase, confirm, now, rotate }); } finally { releaseCommitLock(L); }
+}
+function recoverVaultLocked({ S, L, picked, dir, checkpoint, recoveryWords, newPassphrase, confirm, now, rotate }) {
   const existing = checkpoint.read();
   if (existing && (existing.vaultId !== picked.body.vaultId || existing.generation !== picked.body.generation || existing.digest !== picked.digest)) {
     fail('recovery-would-roll-back', `this device's checkpoint already holds vault ${existing.vaultId} at generation ${existing.generation}; refusing to re-anchor to generation ${picked.body.generation}`);
