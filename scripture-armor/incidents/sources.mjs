@@ -1,0 +1,504 @@
+// Source adapters: map telemetry Armor ALREADY records onto incident
+// candidates. Nothing here adds a monitor, hooks a hot path, or changes what
+// any lane does; adapters are pure mappings, and the collector only READS the
+// existing stores (bounded, no-follow, owner-checked).
+//
+// Reused sources (read-only):
+//   vaultd testimony log  <identityDir>/vaultd.log        (HMAC-chained, vaultd.mjs log())
+//   attempts feed         <identityDir>/attempts.json     (shield-attempts.mjs)
+//   shield ledger         <identityDir>/shield-corpus/records.jsonl (shield-ledger.mjs)
+//   dashboard feed        <identityDir>/dashboard-feed.jsonl (protection-feed.mjs)
+//   firewall status view  <identityDir>/firewall/firewall-status.json (firewall/status-view.mjs)
+//   LB audit chain        <identityDir>/littlebrother-audit.jsonl (littlebrother/lib/audit-log.mjs)
+//   native beacons        beacons.jsonl written by recordBeacon() (engine side; path supplied by caller)
+// In-memory signals that are not persisted anywhere today (policy-store
+// restore() results, vault anchor open errors, LB engine events, scope-proxy
+// decisions, sandbox-review errors, analysis-runtime integrity errors) have
+// pure adapters below; a caller that holds the object can record it.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { attemptFamily, attemptNature } from '../shield-attempts.mjs';
+import { readLedger, verifyChain, ledgerPath } from '../shield-ledger.mjs';
+import { readProtectionFeed } from '../protection-feed.mjs';
+import { verifyEntries as verifyLbAuditEntries } from '../littlebrother/lib/audit-log.mjs';
+import { loadIdentity, macEqualHex } from '../armor.mjs';
+import { sha256Hex } from './model.mjs';
+
+const short = (v, n = 12) => (v == null ? 'unknown' : String(v).slice(0, n) + (String(v).length > n ? '…' : ''));
+
+// ---------------------------------------------------------------------------
+// vaultd beacons / refusals
+// ---------------------------------------------------------------------------
+const TAMPER_HIGH = new Set(['bad-frame-signature']);
+const BENIGN_LIKELY = {
+  superseded: 'The registry shows the package was re-sealed by its owner; presenting the older copy is the expected result of re-sealing.',
+  expired: 'The package is past its stamped expiry; stale copies are common and are not by themselves an attack.',
+};
+function beaconAssessment(rc) {
+  const fam = attemptFamily(rc);
+  if (BENIGN_LIKELY[rc]) return { assessment: 'Most likely benign (stale copy).', confidence: 'low', false_positive: true, basis: BENIGN_LIKELY[rc] };
+  if (fam === 'tamper-evidence') return {
+    assessment: rc === 'bad-frame-signature' ? 'Possible forged package (signature does not verify).' : 'Possible altered package or misbehaving sender.',
+    confidence: TAMPER_HIGH.has(rc) ? 'high' : 'medium', false_positive: null,
+    basis: `reason class ${rc} is a tamper-evidence class; corruption in transit can produce the same signal`,
+  };
+  if (fam === 'replay') return { assessment: 'Possible replay of a package whose one-shot return was already used or claimed.', confidence: rc === 'replay-consumed' ? 'medium' : 'low', false_positive: null, basis: 'the same package presented again; a user retrying an open produces the same signal' };
+  if (fam === 'revoked') return { assessment: 'Use of a revoked sender identity.', confidence: 'medium', false_positive: null, basis: 'sender revocation is in force' };
+  if (fam === 'never-issued') return { assessment: 'A package this daemon has no issuance record for.', confidence: 'low', false_positive: null, basis: 'also produced by registry desync or a package from another copy' };
+  if (fam === 'recipient-mismatch') return { assessment: 'Package not sealed to this copy (misdelivery or probing).', confidence: 'low', false_positive: null, basis: 'misdelivery is the common cause' };
+  if (fam === 'policy-hold' || fam === 'anomaly-held' || fam === 'store-integrity') return { assessment: null, confidence: 'none', false_positive: null, basis: 'a standing hold refused the presentation; the hold itself is the earlier incident' };
+  return { assessment: null, confidence: 'low', false_positive: null, basis: `reason class ${rc}` };
+}
+function beaconKind(rc) {
+  const fam = attemptFamily(rc);
+  if (rc === 'airlock-scan') return 'scanner-finding';
+  return fam === 'tamper-evidence' || fam === 'store-integrity' ? 'integrity-mismatch' : 'vault-denial';
+}
+
+export function fromVaultdLogRecord(rec, ref = '') {
+  if (!rec || typeof rec !== 'object') return null;
+  const at = rec.ts;
+  const src = { adapter: 'vaultd-log', ref };
+  if (rec.event === 'beacon' && typeof rec.reason_class === 'string') {
+    const rc = rec.reason_class;
+    const quarantined = rc === 'airlock-scan';
+    return {
+      kind: beaconKind(rc), component: quarantined ? 'airlock (vaultd)' : 'vaultd return gate', observed_at: at, source: src,
+      summary: attemptNature(rc, { canary: rec.canary }),
+      observed: [`vaultd refused a presentation with reason class "${rc}" (family ${attemptFamily(rc)}).`,
+        rec.presented_path ? 'The presented file path is listed under evidence.' : null,
+        quarantined ? 'The airlock crossing was quarantined by its scan.' : 'The daemon answered the presenter with a refusal (ok:false); nothing was opened.'].filter(Boolean),
+      suspected: beaconAssessment(rc),
+      action: quarantined ? { taken: 'quarantined', detail: 'airlock crossing held by its critical scan verdict' } : { taken: 'blocked', detail: 'presentation refused at the vaultd return gate' },
+      evidence: [{ type: 'canary', value: rec.canary }, { type: 'sha256', value: rec.sha256 }, { type: 'reason', value: rc }, { type: 'path', value: rec.presented_path }, { type: 'session', value: rec.session }],
+      unresolved: ['Who presented the package (the local socket does not identify the process).'],
+      dedup: `beacon:${rc}:${rec.canary ?? rec.sha256 ?? ''}`,
+    };
+  }
+  if (rec.event === 'store-integrity' && /^failed/.test(String(rec.result))) return {
+    kind: 'integrity-mismatch', component: 'vaultd registry.json', observed_at: at, source: src,
+    summary: 'The issued-package registry failed its HMAC integrity check.',
+    observed: ['registry.json HMAC did not match on load.', 'vaultd stops trusting registry entries for opening until the store is repaired.'],
+    suspected: { assessment: 'The registry was altered outside Armor, or was damaged.', confidence: 'medium', false_positive: null, basis: 'HMAC keyed from this identity; a crash mid-write can also cause it' },
+    action: { taken: 'blocked', detail: 'registry entries refused for opening until repaired' },
+    evidence: [{ type: 'path', value: 'registry.json' }],
+    unresolved: ['What changed in registry.json and who changed it.'], dedup: 'store-integrity:registry',
+  };
+  if (rec.event === 'incident' && rec.kind === 'airlock-handoff-mismatch') return {
+    kind: 'integrity-mismatch', component: 'airlock hand-off', observed_at: at, source: src,
+    summary: 'Staged airlock bytes did not match the hash/size the airlock reported.',
+    observed: ['vaultd re-hashed staged bytes; hash or size differed from the airlock message.', 'vaultd told the airlock to drop the crossing.'],
+    suspected: { assessment: 'Possible tampering with the staging area between hand-off and read.', confidence: 'medium', false_positive: null, basis: 'a concurrent writer or disk error produces the same signal' },
+    action: { taken: 'blocked', detail: 'crossing dropped' },
+    evidence: [{ type: 'session', value: rec.session }], unresolved: ['What wrote to the staging file.'], dedup: `handoff:${rec.session}`,
+  };
+  if (rec.event === 'incident' && (rec.kind === 'airlock-fault' || rec.kind === 'airlock-no-control')) return {
+    kind: 'airlock-fault', component: 'airlock session', observed_at: at, source: src,
+    summary: rec.kind === 'airlock-fault' ? 'An airlock session process exited unexpectedly.' : 'An airlock session never opened its control channel.',
+    observed: [rec.kind === 'airlock-fault' ? `Exit code ${rec.code ?? 'none'}, signal ${rec.signal ?? 'none'}.` : 'Control socket did not appear within the retry budget.', 'The session was closed by vaultd.'],
+    suspected: { assessment: null, confidence: 'none', false_positive: null, basis: 'operational fault; no attack indicator' },
+    action: { taken: 'unknown', detail: 'session closed; crossings in flight at the time are not individually accounted here' },
+    evidence: [{ type: 'session', value: rec.session }], unresolved: ['Why the session process ended.'], dedup: `airlock-fault:${rec.kind}`,
+  };
+  if (rec.event === 'promotion-refused') return {
+    kind: 'scanner-finding', component: 'activation cell promotion', observed_at: at, source: src,
+    summary: rec.rule === 'exact-sample-hash' ? 'Activation output matched a listed bad sample hash; promotion refused.' : 'Activation output scanned critical; promotion refused.',
+    observed: [`Scan verdict ${rec.verdict}; rule ${rec.rule}.`, 'The output was not promoted out of the cell.'],
+    suspected: { assessment: 'The activated program produced content matching malicious patterns.', confidence: rec.rule === 'exact-sample-hash' ? 'high' : 'medium', false_positive: null, basis: rec.rule === 'exact-sample-hash' ? 'exact hash match against owner list' : 'static scan rules (pattern-based; false positives possible)' },
+    action: { taken: 'blocked', detail: 'promotion refused' },
+    evidence: [{ type: 'id', value: rec.activation }, { type: 'canary', value: rec.canary }, { type: 'sha256', value: rec.digest }, { type: 'rule', value: rec.rule }],
+    unresolved: ['Whether the program is malicious or the scan rule over-matched.'], dedup: `promotion:${rec.canary}:${rec.rule}`,
+  };
+  if (rec.event === 'egress-frame-refused' || rec.event === 'egress-drop') return {
+    kind: 'sandbox-violation', component: 'activation cell egress', observed_at: at, source: src,
+    summary: `An activated program's output frame was refused (${rec.reason ?? 'unspecified'}).`,
+    observed: [`Event ${rec.event}, reason ${rec.reason ?? 'unspecified'}.`, 'The frame did not leave the cell.'],
+    suspected: { assessment: 'Malformed or unauthorised output from the activated program.', confidence: 'low', false_positive: null, basis: 'buggy programs produce the same refusals' },
+    action: { taken: 'blocked', detail: 'frame dropped at the cell boundary' },
+    evidence: [{ type: 'id', value: rec.activation }], unresolved: ['Whether the program attempted to reach an unauthorised destination deliberately.'],
+    dedup: `egress:${rec.activation}:${rec.reason}`,
+  };
+  if (rec.event === 'cell-destroy-unconfirmed') return {
+    kind: 'sandbox-cleanup-unverified', component: 'activation cell', observed_at: at, source: src,
+    summary: 'Destruction of an activation staging area could not be confirmed.',
+    observed: ['vaultd could not confirm the staging directory was destroyed.'],
+    suspected: { assessment: null, confidence: 'none', false_positive: null, basis: 'cleanup condition' },
+    action: { taken: 'unknown', detail: 'staging removal not verified' },
+    evidence: [{ type: 'id', value: rec.activation }, { type: 'canary', value: rec.canary }],
+    unresolved: ['Whether staging contents remain on disk.'], dedup: `cell-destroy:${rec.activation}`,
+  };
+  return null;
+}
+
+export function fromAttempt(e) {
+  if (!e || typeof e.reason_class !== 'string') return null;
+  const c = fromVaultdLogRecord({ event: 'beacon', reason_class: e.reason_class, canary: e.canaryId, ts: e.at }, `attempts:${e.at}`);
+  c.source = { adapter: 'attempts-feed', ref: `attempts.json@${e.at}` };
+  c.observed.push(`The attempts feed counted ${e.count} presentation(s) of this class between ${e.at} and ${e.lastSeen}.`);
+  c.evidence.push({ type: 'count', value: e.count });
+  return c;
+}
+
+// Engine-side beacons (recordBeacon in lib/armor-native.mjs → beacons.jsonl).
+export function fromNativeBeacon(rec) {
+  if (!rec || rec.kind !== 'beacon' || typeof rec.event !== 'string') return null;
+  const tamper = /unexpected-sender|signature|mismatch/.test(rec.event);
+  return {
+    kind: tamper ? 'integrity-mismatch' : 'vault-denial', component: 'armor-native inbound', observed_at: rec.at,
+    source: { adapter: 'native-beacons', ref: rec.event },
+    summary: `Inbound package refused before payload handling (${rec.event}).`,
+    observed: [`Beacon event ${rec.event}.`, 'The package was refused before its payload was handled.'],
+    suspected: rec.event === 'package-expired'
+      ? { assessment: 'Most likely benign (stale package).', confidence: 'low', false_positive: true, basis: 'arrived after its stamped expiry' }
+      : { assessment: tamper ? 'Package from an identity other than the pinned sender.' : 'Unexpected or replayed response.', confidence: tamper ? 'medium' : 'low', false_positive: null, basis: rec.event },
+    action: { taken: 'blocked', detail: 'refused before payload handling' },
+    evidence: [{ type: 'canary', value: rec.canary }, { type: 'fingerprint', value: rec.got_sign_fp }, { type: 'fingerprint', value: rec.expected_sign_fp }],
+    unresolved: ['Where the package came from.'], dedup: `native:${rec.event}:${rec.canary ?? ''}`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Shield ledger (scanner findings; chain integrity)
+// ---------------------------------------------------------------------------
+export function fromLedgerEntry(entry) {
+  if (!entry || !['upload', 'repository', 'device'].includes(entry.lane)) return null;
+  const r = entry.record || {};
+  const src = { adapter: 'shield-ledger', ref: `seq ${entry.seq}` };
+  if (r.format === 'scripture-armor-scan/1' || r.verdict) {
+    if (!['critical', 'warn'].includes(r.verdict)) return null;
+    const overridden = r.override != null;
+    const rules = [...new Set((r.findings || []).filter((f) => f.severity === 'critical' || f.severity === 'high').map((f) => f.rule))].slice(0, 8);
+    return {
+      kind: 'scanner-finding', component: `scanner (${entry.lane} lane)`, observed_at: r.started || entry.ts, source: src,
+      summary: `Scan verdict ${r.verdict} for a ${r.target_class || 'file'} target (${rules.length} rule(s) at high/critical).`,
+      observed: [`Verdict ${r.verdict}; counts ${JSON.stringify(r.counts || {})}; analysis confidence ${r.analysis_confidence ?? 'unknown'}.`,
+        Array.isArray(r.shortfalls) && r.shortfalls.length ? `The scan was incomplete (${r.shortfalls.length} shortfall(s)).` : null].filter(Boolean),
+      suspected: overridden
+        ? { assessment: 'Owner overrode this verdict.', confidence: 'low', false_positive: true, basis: 'an owner scan override is recorded for this record' }
+        : { assessment: r.verdict === 'critical' ? 'Content matches malicious patterns.' : 'Content matches risky patterns.', confidence: r.verdict === 'critical' ? (r.analysis_confidence === 'high' ? 'high' : 'medium') : 'low', false_positive: null, basis: 'static pattern rules; false positives are possible' },
+      action: { taken: 'allowed', detail: 'report only: the scan recorded findings; it did not block, quarantine or remove the target' },
+      evidence: [{ type: 'sha256', value: r.target_sha256 }, ...rules.map((x) => ({ type: 'rule', value: x })), { type: 'seq', value: entry.seq }],
+      versions: { scan_engine: r.engine?.version ?? null, rules: entry.rules_version ?? r.engine?.rules ?? null },
+      unresolved: ['Whether the target was later opened or executed (not observable from the scan record).'],
+      dedup: `scan:${r.target_sha256}:${r.verdict}`,
+    };
+  }
+  if (r.schema === 'scripture-armor.file-review/1') {
+    const level = r.risk?.level;
+    if (!['critical', 'high', 'moderate'].includes(level)) return null;
+    const docContext = r.disposition === 'review-needed';
+    return {
+      kind: 'scanner-finding', component: 'sandbox file review', observed_at: entry.ts, source: src,
+      summary: `Sandboxed static review rated an uploaded file ${level} (disposition ${r.disposition}).`,
+      observed: [`Danger rating ${level}; ${Array.isArray(r.findings) ? r.findings.length : 0} finding(s).`, 'The content was not executed; the sandbox workspace was destroyed.', 'The original file was not removed by the review.'],
+      suspected: docContext
+        ? { assessment: 'Pattern matches inside a document; often documentation or examples.', confidence: 'low', false_positive: null, basis: 'document-context review: matches do not prove harmful content' }
+        : { assessment: 'The file contains risky or malicious patterns.', confidence: level === 'critical' ? 'medium' : 'low', false_positive: null, basis: r.risk?.basis || 'bounded static analysis' },
+      action: { taken: 'allowed', detail: 'report only: the original file was left in place; only the sandbox copy was destroyed' },
+      evidence: [{ type: 'sha256', value: r.contentSha256 }, { type: 'seq', value: entry.seq }],
+      unresolved: ['Whether the original was later opened.'], dedup: `review:${r.contentSha256}`,
+    };
+  }
+  return null;
+}
+export function ledgerChainIncident(v, corrupt = []) {
+  if (v.ok && !corrupt.length) return null;
+  return {
+    kind: 'integrity-mismatch', component: 'shield findings ledger', source: { adapter: 'shield-ledger', ref: 'chain' },
+    summary: 'The findings ledger hash chain does not verify.',
+    observed: [v.ok ? `${corrupt.length} unparseable line(s).` : `Chain break at seq ${v.atSeq}: ${v.reason}.`, 'The ledger refuses further appends onto a broken chain.'],
+    suspected: { assessment: 'Ledger entries were modified, removed or reordered after writing.', confidence: 'medium', false_positive: null, basis: 'hash chain; a crash during write can also cause an unparseable tail' },
+    action: { taken: 'blocked', detail: 'further ledger appends refused (shield-ledger.mjs appendRecord)' },
+    evidence: v.ok ? [] : [{ type: 'seq', value: v.atSeq }], unresolved: ['What altered the ledger.'], dedup: 'ledger-chain',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard protection feed (only events that carry an enforcement action)
+// ---------------------------------------------------------------------------
+export function fromFeedEvent(ev) {
+  if (!ev || typeof ev.type !== 'string') return null;
+  if (ev.type === 'clean') return {
+    kind: 'scanner-finding', component: 'dashboard clean', observed_at: ev.at, source: { adapter: 'dashboard-feed', ref: `clean@${ev.at}` },
+    summary: `A file scanned ${ev.verdict ?? 'non-clean'} was moved to Armor quarantine at the owner's request.`,
+    observed: ['The owner confirmed QUARANTINE in the dashboard.', 'The file was renamed into the quarantine directory (not deleted).'],
+    suspected: { assessment: 'Scanner and/or REA flagged the file.', confidence: ev.verdict === 'critical' ? 'medium' : 'low', false_positive: null, basis: 'static scan' },
+    action: { taken: 'quarantined', detail: 'moved into the Armor quarantine directory; not deleted' },
+    evidence: [{ type: 'path', value: ev.path }, { type: 'path', value: ev.quarantine }],
+    unresolved: ['Whether copies of the file exist elsewhere.'], dedup: `clean:${ev.path}`,
+  };
+  if (ev.type === 'original-ejected') return {
+    kind: 'scanner-finding', component: 'native review ejection', observed_at: ev.at, source: { adapter: 'dashboard-feed', ref: `ejected@${ev.at}` },
+    summary: 'An original file was ejected after native confirmation.',
+    observed: ['The ejection flow reported removal of the original after a content-hash re-check.'],
+    suspected: { assessment: 'The reviewed file was rated risky.', confidence: 'low', false_positive: null, basis: 'static review' },
+    // The feed carries no path, so this layer cannot re-check absence: never claim verified removal.
+    action: { taken: 'unknown', detail: 'removal was reported by the ejection flow; the incident layer could not independently verify it' },
+    unresolved: ['Independent verification of removal; unknown copies and backups were not assessed.'], dedup: `ejected:${ev.at}`,
+  };
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Firewall: persisted status view, policy-store restore result, vault anchor
+// ---------------------------------------------------------------------------
+export function fromFirewallStatusView(v, at) {
+  if (!v || v.schema !== 'scripture-armor.firewall-status-view/1') return null;
+  if (v.alert === 'security-revocation' || v.label === 'revoked') return {
+    kind: 'firewall-decision', component: 'device firewall', observed_at: at, source: { adapter: 'firewall-status', ref: 'firewall-status.json' },
+    summary: 'Firewall reports a security revocation.',
+    observed: ['Status label revoked with alert security-revocation.', 'Status lines state whether the last verified policy is still enforcing.'],
+    suspected: { assessment: 'Entitlement, enrollment or policy was revoked for security reasons.', confidence: 'medium', false_positive: null, basis: 'signed revocation state' },
+    action: { taken: 'blocked', detail: 'new setup and policy updates stopped; last verified policy kept (firewall/status.mjs)' },
+    unresolved: ['Why the revocation was issued.'], dedup: 'firewall:revoked',
+  };
+  if (v.label === 'degraded' && !v.simulated) return {
+    kind: 'firewall-decision', component: 'device firewall', observed_at: at, source: { adapter: 'firewall-status', ref: 'firewall-status.json' },
+    summary: 'Firewall enforcement is attached but not fully verified (degraded).',
+    observed: ['Status label degraded (probes failed, coverage incomplete, or OS consent revoked).'],
+    suspected: { assessment: null, confidence: 'none', false_positive: null, basis: 'health condition; not an attack indicator by itself' },
+    action: { taken: 'unknown', detail: 'enforcement continues where attached; coverage not verified' },
+    unresolved: ['Which traffic classes are uncovered (see firewall status lines).'], dedup: 'firewall:degraded',
+  };
+  return null;
+}
+export function fromPolicyRestore(r, at) {
+  if (!r) return null;
+  if (r.alert === 'stored-policy-not-trusted-baseline-enforced') return {
+    kind: 'firewall-decision', component: 'firewall policy store', observed_at: at, source: { adapter: 'policy-store', ref: 'restore' },
+    summary: 'No stored firewall policy verified; the bundled baseline is enforcing instead.',
+    observed: [`Stored policy problem: ${r.currentProblem ?? 'unspecified'}.`, `Enforcing bundled baseline revision ${r.revision}.`],
+    suspected: { assessment: 'Stored policy was altered or signed by a revoked key.', confidence: 'low', false_positive: null, basis: 'verification failure; key revocation causes the same result' },
+    action: { taken: 'blocked', detail: 'unverified stored policy refused; baseline enforced' },
+    evidence: [{ type: 'id', value: r.bundleId }], unresolved: ['Why the stored policy failed verification.'], dedup: 'policy:baseline-fallback',
+  };
+  if (r.alert === 'policy-rollback-detected' || r.anchor?.state === 'rollback-detected') return {
+    kind: 'firewall-decision', component: 'firewall policy store', observed_at: at, source: { adapter: 'policy-store', ref: 'restore' },
+    summary: 'The stored firewall policy is older than the vault anchor (rollback detected).',
+    observed: [...(r.anchor?.problems || []).map((p) => `Anchor problem: ${p}`), `Enforcing stored revision ${r.revision} (anchored ${r.anchor?.anchoredRevision ?? 'unknown'}).`],
+    suspected: { assessment: 'Policy rollback attempt (older policy restored on disk).', confidence: 'medium', false_positive: null, basis: 'revision below the vault high-water mark; restoring a backup causes the same' },
+    action: { taken: 'allowed', detail: 'the newest verified policy held (the older one) keeps enforcing so protection never fails open; alert raised' },
+    unresolved: ['Who restored the older policy files.'], dedup: 'policy:rollback',
+  };
+  return null;
+}
+export function fromVaultAnchorError(err, at) {
+  if (!err) return null;
+  return {
+    kind: 'integrity-mismatch', component: 'v5 vault (firewall anchor)', observed_at: at, source: { adapter: 'vault-binding', ref: 'open' },
+    summary: 'The vault holding the firewall rollback anchor could not be opened as trusted.',
+    observed: [`Vault open failed: ${String(err.message || err).slice(0, 160)}.`],
+    suspected: { assessment: 'Vault rollback or tamper.', confidence: /rollback|tamper|mac|checkpoint/i.test(String(err.message)) ? 'medium' : 'low', false_positive: null, basis: 'vault checkpoint/MAC check' },
+    action: { taken: 'blocked', detail: 'anchor unavailable: nothing stored is trusted; bundled baseline enforced (firewall/vault-binding.mjs)' },
+    unresolved: ['Whether the vault was rolled back deliberately.'], dedup: 'vault-anchor',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Little Brother: audit chain, engine events, scope-proxy decisions
+// ---------------------------------------------------------------------------
+export function fromLbAuditEntry(e) {
+  if (!e || !['lookup-refused', 'csam-abort'].includes(e.action)) return null;
+  const csam = e.action === 'csam-abort';
+  return {
+    kind: 'scope-refusal', component: 'Little Brother', observed_at: e.ts, source: { adapter: 'lb-audit', ref: `seq ${e.seq}` },
+    summary: csam ? 'A lookup was aborted by content policy; content withheld.' : 'A Little Brother lookup was refused.',
+    observed: [`LB audit action ${e.action} (seq ${e.seq}).`],
+    suspected: { assessment: null, confidence: 'none', false_positive: null, basis: 'policy refusal' },
+    action: { taken: 'blocked', detail: csam ? 'aborted; content withheld by policy and not exported' : 'lookup refused' },
+    // Target strings are deliberately NOT carried (personal data / sensitive content).
+    evidence: [{ type: 'seq', value: e.seq }, { type: 'sha256', value: e.hash }],
+    unresolved: [], dedup: `lb:${e.action}:${e.seq}`,
+  };
+}
+export function lbAuditChainIncident(v) {
+  if (!v || v.ok) return null;
+  return {
+    kind: 'integrity-mismatch', component: 'Little Brother audit log', source: { adapter: 'lb-audit', ref: 'chain' },
+    summary: 'The Little Brother audit chain does not verify.',
+    observed: [`Chain problem at seq ${v.atSeq ?? v.seq ?? 'unknown'}: ${v.reason ?? 'unspecified'}.`, 'LB refuses to open a corrupted persisted audit chain.'],
+    suspected: { assessment: 'Audit entries altered after writing.', confidence: 'medium', false_positive: null, basis: 'hash chain' },
+    action: { taken: 'blocked', detail: 'LB enrichment unavailable until the chain is repaired' },
+    unresolved: ['What altered the audit log.'], dedup: 'lb-chain',
+  };
+}
+export function fromLbEvent(ev) {
+  if (!ev || ev.schema !== 'scripture-armor.lb-events/1') return null;
+  const refused = (ev.type === 'progress' && ev.phase === 'scope-refused') || (ev.type === 'error' && ['scope', 'scope-mid-run', 'entitlement'].includes(ev.stage));
+  if (!refused) return null;
+  return {
+    kind: 'scope-refusal', component: 'Little Brother engine', observed_at: ev.at, source: { adapter: 'lb-events', ref: `${ev.runId}#${ev.seq}` },
+    summary: ev.type === 'error' ? `LB run refused at stage ${ev.stage} (${ev.code}).` : 'LB refused an out-of-scope redirect/target mid-run.',
+    observed: [ev.type === 'error' ? `Error ${ev.code}.` : 'Scope check failed for a URL reached during the run.'],
+    suspected: { assessment: ev.type === 'progress' ? 'Target redirected outside the authorised scope.' : null, confidence: ev.type === 'progress' ? 'low' : 'none', false_positive: null, basis: 'scope policy' },
+    action: { taken: 'blocked', detail: 'request not made' },
+    evidence: [{ type: 'id', value: ev.runId }], unresolved: [], dedup: `lb-ev:${ev.runId}:${ev.stage || ev.phase}`,
+  };
+}
+export function fromScopeDecision(d, { runId = null, at } = {}) {
+  if (!d || d.allowed !== false) return null;
+  return {
+    kind: 'scope-refusal', component: 'LB scope proxy', observed_at: at, source: { adapter: 'lb-scope-proxy', ref: runId || 'decision' },
+    summary: `Scope proxy refused a ${d.kind === 'connect' ? 'CONNECT' : 'HTTP'} request.`,
+    observed: [`Refusal reason: ${String(d.reason).slice(0, 160)}.`],
+    suspected: { assessment: 'Tool attempted to reach something outside its scope.', confidence: 'low', false_positive: null, basis: 'proxy decision; tool redirects cause the same' },
+    action: { taken: 'blocked', detail: '403 returned by the scope proxy (lb-exec-boundary.mjs)' },
+    evidence: [{ type: 'id', value: runId }], unresolved: [], dedup: `scope:${runId}:${d.reason}`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sandbox review + analysis-runtime integrity (thrown errors)
+// ---------------------------------------------------------------------------
+export function fromSandboxReviewError(err, { at, contentSha256 = null } = {}) {
+  const m = String(err?.message || err || '');
+  if (!/sandbox|review/i.test(m)) return null;
+  const limit = /limit exceeded|timed out|invalid result/i.test(m);
+  return {
+    kind: 'sandbox-violation', component: 'sandbox file review', observed_at: at, source: { adapter: 'sandbox-review', ref: 'error' },
+    summary: `Sandboxed review refused or failed: ${m.slice(0, 120)}`,
+    observed: ['No clean verdict was issued.', 'The sandbox workspace is destroyed on return.'],
+    suspected: { assessment: limit ? 'The reviewed content may be crafted to exhaust or confuse the reviewer.' : null, confidence: limit ? 'low' : 'none', false_positive: null, basis: 'review failure; large or unusual files cause the same' },
+    action: { taken: 'blocked', detail: 'review aborted; no verdict issued; original file untouched' },
+    evidence: [{ type: 'sha256', value: contentSha256 }], unresolved: ['Whether the content is malicious.'], dedup: `review-err:${contentSha256 ?? m.slice(0, 40)}`,
+  };
+}
+export function fromAnalysisRuntimeError(err, at) {
+  const m = String(err?.message || err || '');
+  const mm = /Analysis runtime integrity mismatch: (.+)$/.exec(m);
+  if (!mm && !/Unexpected analysis runtime file|aliases are refused|incomplete/.test(m)) return null;
+  return {
+    kind: 'integrity-mismatch', component: 'packaged analysis runtime (BUNDLE.json)', observed_at: at, source: { adapter: 'analysis-runtime', ref: 'verify' },
+    summary: 'A packaged analysis-runtime file does not match its BUNDLE.json record.',
+    observed: [m.slice(0, 200), 'The runtime was refused (not run).'],
+    suspected: { assessment: 'Tampering with the installed analysis tools, or a damaged install.', confidence: 'medium', false_positive: null, basis: 'hash/size/mode mismatch against the signed bundle manifest' },
+    action: { taken: 'blocked', detail: 'analysis runtime refused (analysis-runtime.mjs verify)' },
+    evidence: mm ? [{ type: 'path', value: mm[1] }] : [], unresolved: ['What changed the file.'], dedup: `runtime:${mm ? mm[1] : m.slice(0, 40)}`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Collector: read the persisted sources (read-only, bounded) into a store.
+// ---------------------------------------------------------------------------
+const MAX_READ = 8 * 1024 * 1024;
+function readOwnedText(file, max = MAX_READ) {
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || (process.getuid && st.uid !== process.getuid())) return { error: 'not an owned regular file' };
+    const count = Math.min(max, st.size), start = st.size - count, buf = Buffer.alloc(count);
+    const n = fs.readSync(fd, buf, 0, count, start);
+    let text = buf.subarray(0, n).toString('utf8');
+    if (start > 0) { const i = text.indexOf('\n'); text = i < 0 ? '' : text.slice(i + 1); }
+    return { text, truncated: start > 0 };
+  } catch (e) { return { error: e.code === 'ENOENT' ? 'absent' : String(e.code || e.message) }; }
+  finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
+}
+const lines = (t) => t.split('\n').filter(Boolean);
+
+function verifyVaultdChain(identityDir, ls) {
+  let id; try { id = loadIdentity(identityDir); } catch { return { checked: false }; }
+  if (!id) return { checked: false };
+  const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(id.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'), Buffer.from('scripture-armor/log/v1'), 32));
+  let prev = null;
+  for (let i = 0; i < ls.length; i++) {
+    let rec; try { rec = JSON.parse(ls[i]); } catch { return { checked: true, ok: false, line: i + 1, reason: 'unparseable' }; }
+    if (!rec.mac || !rec.prev) return { checked: true, ok: false, line: i + 1, reason: 'unsealed record' };
+    if (i > 0 && rec.prev !== prev) return { checked: true, ok: false, line: i + 1, reason: 'prev hash does not link' };
+    const { mac, ...rest } = rec;
+    if (!macEqualHex(crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex'), mac)) return { checked: true, ok: false, line: i + 1, reason: 'HMAC mismatch' };
+    prev = crypto.createHash('sha256').update(ls[i]).digest('hex');
+  }
+  return { checked: true, ok: true };
+}
+
+export function collectIncidents({ identityDir, store, beaconsFile = null, now = () => new Date() }) {
+  const report = {};
+  const at = now().toISOString();
+  const put = (name, cand, sourceKey) => {
+    if (!cand) return;
+    const r = store.record({ ...cand, sourceKey });
+    report[name].recorded += r.status === 'recorded' || r.status === 'deduplicated' ? 1 : 0;
+    if (r.status === 'suppressed') report[name].suppressed++;
+  };
+  const begin = (name) => (report[name] = { read: 0, recorded: 0, suppressed: 0, status: 'ok' });
+
+  // vaultd testimony log (preferred over attempts.json: richer evidence)
+  begin('vaultd-log');
+  const vl = readOwnedText(path.join(identityDir, 'vaultd.log'));
+  if (vl.error) report['vaultd-log'].status = vl.error;
+  else {
+    const ls = lines(vl.text);
+    report['vaultd-log'].read = ls.length;
+    if (!vl.truncated) {
+      const chain = verifyVaultdChain(identityDir, ls);
+      report['vaultd-log'].chain = chain.checked ? (chain.ok ? 'verified' : `break at line ${chain.line}`) : 'not checked (identity unavailable)';
+      if (chain.checked && !chain.ok) put('vaultd-log', {
+        kind: 'integrity-mismatch', component: 'vaultd testimony log', observed_at: at, source: { adapter: 'vaultd-log', ref: 'chain' },
+        summary: `The vaultd testimony log chain breaks at line ${chain.line} (${chain.reason}).`,
+        observed: [`HMAC chain verification failed at line ${chain.line}: ${chain.reason}.`],
+        suspected: { assessment: 'Log lines were altered, inserted, removed or reordered after writing.', confidence: 'medium', false_positive: null, basis: 'HMAC chain keyed from this identity; disk corruption can also cause it' },
+        action: { taken: 'unknown', detail: 'detection only; vaultd keeps running and later lines are still read' },
+        evidence: [{ type: 'seq', value: chain.line }], unresolved: ['What altered the log.'], dedup: 'vaultd-log-chain',
+      }, `vaultd-chain:${chain.line}:${sha256Hex(ls[chain.line - 1] || '')}`);
+    } else report['vaultd-log'].chain = 'not checked (log larger than read window)';
+    for (const l of ls) { let rec; try { rec = JSON.parse(l); } catch { continue; } put('vaultd-log', fromVaultdLogRecord(rec, `vaultd.log#${sha256Hex(l).slice(0, 12)}`), `vaultd:${sha256Hex(l)}`); }
+  }
+  // attempts feed — only when the testimony log is unavailable (same refusals, folded)
+  begin('attempts-feed');
+  if (vl.error) {
+    try {
+      const doc = JSON.parse(readOwnedText(path.join(identityDir, 'attempts.json')).text || '{}');
+      for (const e of Array.isArray(doc.entries) ? doc.entries : []) { report['attempts-feed'].read++; put('attempts-feed', fromAttempt(e), `attempt:${e.at}:${e.reason_class}:${e.canaryId}:${e.count}`); }
+    } catch { report['attempts-feed'].status = 'unreadable'; }
+  } else report['attempts-feed'].status = 'skipped (vaultd.log covers the same refusals)';
+
+  // shield ledger: findings + chain
+  begin('shield-ledger');
+  try {
+    if (!fs.existsSync(ledgerPath(identityDir))) report['shield-ledger'].status = 'absent';
+    else {
+      const { entries, corrupt } = readLedger(identityDir);
+      report['shield-ledger'].read = entries.length;
+      const v = verifyChain(entries);
+      put('shield-ledger', ledgerChainIncident(v, corrupt), `ledger-chain:${v.atSeq ?? 'ok'}:${corrupt.length}:${entries.length}`);
+      for (const e of entries) put('shield-ledger', fromLedgerEntry(e), `ledger:${e.hash}`);
+    }
+  } catch (e) { report['shield-ledger'].status = String(e.message).slice(0, 80); }
+
+  // dashboard protection feed
+  begin('dashboard-feed');
+  for (const ev of readProtectionFeed(path.join(identityDir, 'dashboard-feed.jsonl'))) {
+    report['dashboard-feed'].read++;
+    put('dashboard-feed', fromFeedEvent(ev), `feed:${sha256Hex(JSON.stringify(ev))}`);
+  }
+
+  // firewall persisted status view
+  begin('firewall-status');
+  const fv = readOwnedText(path.join(identityDir, 'firewall', 'firewall-status.json'), 256 * 1024);
+  if (fv.error) report['firewall-status'].status = fv.error;
+  else { try { report['firewall-status'].read = 1; const v = JSON.parse(fv.text); put('firewall-status', fromFirewallStatusView(v, at), `fw:${v.label}:${v.alert}:${sha256Hex(fv.text)}`); } catch { report['firewall-status'].status = 'unreadable'; } }
+
+  // LB audit chain (path as lb-host.mjs lbAuditPath)
+  begin('lb-audit');
+  const la = readOwnedText(path.join(identityDir, 'littlebrother-audit.jsonl'));
+  if (la.error) report['lb-audit'].status = la.error;
+  else {
+    const entries = []; for (const l of lines(la.text)) { try { entries.push(JSON.parse(l)); } catch {} }
+    report['lb-audit'].read = entries.length;
+    if (!la.truncated) { const v = verifyLbAuditEntries(entries); put('lb-audit', lbAuditChainIncident(v), `lb-chain:${JSON.stringify(v).slice(0, 80)}:${entries.length}`); }
+    for (const e of entries) put('lb-audit', fromLbAuditEntry(e), `lb:${e.hash}`);
+  }
+
+  // engine-side beacons (optional; only when the caller names the file)
+  if (beaconsFile) {
+    begin('native-beacons');
+    const nb = readOwnedText(beaconsFile);
+    if (nb.error) report['native-beacons'].status = nb.error;
+    else for (const l of lines(nb.text)) { report['native-beacons'].read++; let r; try { r = JSON.parse(l); } catch { continue; } put('native-beacons', fromNativeBeacon(r), `nb:${sha256Hex(l)}`); }
+  }
+  store.flushSuppressed();
+  return report;
+}
