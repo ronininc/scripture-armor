@@ -26,6 +26,9 @@ test('analysis runtime writes stay outside signed bundle; cache rejects tamperin
   fs.writeFileSync(path.join(runtime,'support/unexpected-plugin.jar'),'inert');assert.throws(()=>preparePackagedAnalysisRuntime({bundleRoot,cacheBase}),/Unexpected/);fs.rmSync(path.join(runtime,'support/unexpected-plugin.jar'));
   fs.writeFileSync(path.join(runtime,'support/analyzeHeadless'),'tampered');assert.throws(()=>preparePackagedAnalysisRuntime({bundleRoot,cacheBase}),/integrity mismatch/);
   assert.equal(fs.readFileSync(path.join(bundleRoot,'tools/ghidra/support/analyzeHeadless'),'utf8'),files['support/analyzeHeadless']);
+  // a fresh account without the cache parent (e.g. no ~/.cache on Linux): created private, not a failure
+  const freshBase=path.join(temp,'fresh-home','.cache');const fresh=preparePackagedAnalysisRuntime({bundleRoot,cacheBase:freshBase});
+  assert(fresh.startsWith(freshBase));assert.equal(fs.statSync(freshBase).mode&0o777,0o700);
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 });
 test('cache alias and malicious manifest traversal fail closed before writes',()=>{

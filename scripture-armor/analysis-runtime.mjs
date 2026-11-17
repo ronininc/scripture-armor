@@ -46,6 +46,8 @@ export function preparePackagedAnalysisRuntime({bundleRoot,cacheBase}={}) {
   const key=crypto.createHash('sha256').update('analysis-runtime-cache/2:'+JSON.stringify(records)).digest('hex');
   const parent=cacheBase||path.join(os.homedir(),...(process.platform==='darwin'?['Library','Application Support']:['.cache']));
   if(!path.isAbsolute(parent))throw Error('Analysis cache base must be absolute');
+  // a fresh account may lack ~/.cache (Linux) or ~/Library/Application Support: create it private rather than fail
+  if(!fs.existsSync(parent))fs.mkdirSync(parent,{recursive:true,mode:0o700});
   let base=parent;
   for(const part of ['Ronin Inc','Scripture Armor','analysis-runtimes']){base=path.join(base,part);privateDirectory(base);}
   const destination=path.join(base,key);
