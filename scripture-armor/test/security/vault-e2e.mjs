@@ -164,12 +164,19 @@ for (const op of ['create', 'add', 'release', 'set-record', 'rotate-owner', 'rot
     // after the crash: a fresh process must find a consistent vault (old or new generation), never a bricked one
     const s = w('status', R, op === 'rotate-vk' || op === 'recover' ? { unlock: false } : {});
     let verdict;
-    if (op === 'create' && s.ok && s.status.state === 'absent') verdict = 'absent(ok)';
+    if ((op === 'create' || op === 'recover') && s.ok && s.status.state === 'interrupted') {
+      // F-8 fix: an interrupted create/recover is reported as such; ONE explicit action (discard = quarantine,
+      // never delete) and a retry must give a working vault.
+      const d = w('discard-interrupted', R); const again = w(op, R, extraFor(R)); const after = w('status', R, op === 'recover' ? { unlock: false } : {});
+      verdict = d.ok && again.ok && after.ok && (after.unlock === null || after.unlock.ok) ? `interrupted -> explicit discard (quarantined to ${path.basename(d.quarantine || 'none')}) -> retry ok` : `STUCK-after-discard:${d.error || again.error || after.error || after.unlock?.error}`;
+      if (verdict.startsWith('interrupted')) verdict = verdict.replace(/quarantined to [^)]*/, 'quarantined');
+    } else if (op === 'create' && s.ok && s.status.state === 'absent') verdict = 'absent(ok)';
     else if (op === 'recover' && s.ok && s.status.state === 'absent') verdict = 'absent(ok: retry recovery)';
     else if (s.ok && (s.unlock === null || s.unlock.ok)) {
       if (op === 'add' && !s.unlock.entries.includes('synthetic-token')) verdict = 'consistent(pre-add generation; add never acknowledged)';
       else if (op !== 'create' && op !== 'recover' && op !== 'rotate-vk') { const rel = w('release', R); verdict = rel.ok ? 'consistent+releases' : `opens-but-release-fails:${rel.error}`; }
       else if (op === 'rotate-vk') { const a = w('release', R); const b = w('release', R, { words: st(R).words }); verdict = a.ok ? `consistent(passphrase ok, ${b.ok ? 'stored words ok' : 'stored words STALE (new words lost with the killed process)'})` : `passphrase-fails:${a.error}`; }
+      else if (op === 'create') { const ww = w('status', R, { useWords: true }); verdict = ww.ok && ww.unlock?.ok ? 'consistent(stored words open it)' : `consistent-but-stored-words-STALE:${ww.unlock?.error || ww.error}`; }
       else verdict = 'consistent';
     } else if (/checkpoint-missing/.test(s.error || '') && (op === 'create' || op === 'recover')) verdict = `STUCK(fail-closed: half-written ${op === 'create' ? 'vault, words never shown' : 'destination'}; createVault/recoverVault refuse until the dir is deleted by hand)`;
     else verdict = `BROKEN:${s.error || s.unlock?.error}`;
