@@ -103,7 +103,9 @@ test('vaultd dock-open: unsigned profile refused, owner-signed profile opens (va
   const sdir = path.join(T, 'sa-airlocks', sess.session);
   const cfg = JSON.parse(fs.readFileSync(path.join(sdir, 'config.json'), 'utf8'));
   assert.equal(cfg.profile_mode, 'vault-owner-signed'); assert.equal(cfg.profile_authorization.ownerFp, authorization.ownerFp);
-  await rpcLines(sock, { cmd: 'dock-close', session: sess.session }, () => true);
+  // the opener's connection is gone: closing is an owner act now (owner channel + token)
+  const closed = await rpcLines(ownerSock, { cmd: 'dock-close', session: sess.session, owner_token: token }, () => true);
+  assert.equal(closed[0]?.ok, true, JSON.stringify(closed));
 
   // 3. vault files rolled back alone (older generation restored over a newer one): refused, fail closed
   const s2 = openVault({ dir: vdir, checkpoint: cp }).unlock({ passphrase: PASS });

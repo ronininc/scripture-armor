@@ -350,7 +350,7 @@ async function main() {
     check('plaintext-profile dock-send delivered', r2?.delivered === true, JSON.stringify(r2));
     const got2 = await waitPeer(peer3.logPath, (l) => l.recv_sha256 === sha256Hex(progBytes));
     check('under the declared profile the peer receives byte-identical plaintext code', !!got2);
-    await rpcOnce(dA.socket, { cmd: 'dock-close', session: S3.session });
+    await ownerRpc(dA.socket, { cmd: 'dock-close', session: S3.session });
     peer3.proc.kill('SIGKILL');
   }
 
@@ -412,7 +412,7 @@ async function main() {
       entry?.origin === 'airlock-in' && entry?.scan?.verdict === 'warn', JSON.stringify(entry?.scan));
     check('the request itself is on the record (session open event)',
       airlockRecords(A).some((r) => r.event === 'open' && r.session === S5.session));
-    await rpcOnce(dA.socket, { cmd: 'dock-close', session: S5.session });
+    await ownerRpc(dA.socket, { cmd: 'dock-close', session: S5.session });
     peer.proc.kill('SIGKILL');
   }
 
@@ -488,7 +488,7 @@ async function main() {
     await sleep(500);
     const after = registryOf(A).entries[rec.canary];
     check('the Tier-2 program now carries an anomaly', !!after?.anomaly, JSON.stringify(after?.anomaly));
-    await rpcOnce(dA.socket, { cmd: 'dock-close', session: S9.session });
+    await ownerRpc(dA.socket, { cmd: 'dock-close', session: S9.session });
     writePolicy(A, BASE_POLICY());
     peer.proc.kill('SIGKILL');
   }
@@ -513,7 +513,7 @@ async function main() {
     const peer = startPeer(T, 'p9', SB.socketPath, [{ sendText: 'unaffected', lifetimeMs: 15000 }]);
     const rec = await waitAirlock(A, (r) => r.event === 'crossing' && r.session === SB.session && r.dir === 'in', 30000);
     check('the other session is unaffected and still crosses', !!rec && !!rec.canary);
-    await rpcOnce(dA.socket, { cmd: 'dock-close', session: SB.session });
+    await ownerRpc(dA.socket, { cmd: 'dock-close', session: SB.session });
     peer.proc.kill('SIGKILL');
   }
 
@@ -548,7 +548,7 @@ async function main() {
       !names.some((n) => n === 'identity.json' || n === 'registry.json'), names.join(','));
     const cfg = fs.readFileSync(path.join(SX.dir, 'config.json'), 'utf8');
     check('session config carries no store path', !cfg.includes(A));
-    await rpcOnce(dA.socket, { cmd: 'dock-close', session: SX.session });
+    await ownerRpc(dA.socket, { cmd: 'dock-close', session: SX.session });
   }
 
   try { dA.proc.kill('SIGTERM'); } catch {}

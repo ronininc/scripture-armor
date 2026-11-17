@@ -5,6 +5,10 @@
 //
 // Reused sources (read-only):
 //   vaultd testimony log  <identityDir>/vaultd.log        (HMAC-chained, vaultd.mjs log())
+//   sealed log history    <identityDir>/log-segments/*.scripture (earlier vaultd.log segments, sealed by vaultd at
+//                         start as v4 packages to this identity — e.g. the 1.2.3 log after an upgrade; opened
+//                         read-only here, frame + sender + commitment verified before a record is used)
+//   vault binding         <identityDir>/vault-binding.json   (F-4 binding + its incident list; tag/signature verified)
 //   attempts feed         <identityDir>/attempts.json     (shield-attempts.mjs)
 //   shield ledger         <identityDir>/shield-corpus/records.jsonl (shield-ledger.mjs)
 //   dashboard feed        <identityDir>/dashboard-feed.jsonl (protection-feed.mjs)
@@ -22,7 +26,8 @@ import { attemptFamily, attemptNature } from '../shield-attempts.mjs';
 import { readLedger, verifyChain, ledgerPath } from '../shield-ledger.mjs';
 import { readProtectionFeed } from '../protection-feed.mjs';
 import { verifyEntries as verifyLbAuditEntries } from '../littlebrother/lib/audit-log.mjs';
-import { loadIdentity, macEqualHex } from '../armor.mjs';
+import { loadIdentity, macEqualHex, parseScriptureFile, verifyFrame, unsealFileKey, armorDecode, openSealedFile, commitFor } from '../armor.mjs';
+import { readBindingFile, bindingTagKey, bindingPath } from '../vault/owner-approval.mjs';
 import { sha256Hex } from './model.mjs';
 
 const short = (v, n = 12) => (v == null ? 'unknown' : String(v).slice(0, n) + (String(v).length > n ? '…' : ''));
@@ -101,6 +106,18 @@ export function fromVaultdLogRecord(rec, ref = '') {
     action: { taken: 'unknown', detail: 'session closed; crossings in flight at the time are not individually accounted here' },
     evidence: [{ type: 'session', value: rec.session }], unresolved: ['Why the session process ended.'], dedup: `airlock-fault:${rec.kind}`,
   };
+  if (rec.event === 'incident' && VAULT_BINDING_KINDS[rec.kind]) {
+    return fromVaultBindingIncident({ kind: rec.kind, at: rec.ts, detail: rec.detail }, { adapter: 'vaultd-log', ref });
+  }
+  if (rec.event === 'incident' && rec.kind === 'vault-identity-incident-open') return {
+    kind: 'vault-denial', component: BINDING_COMPONENT, observed_at: at, source: src,
+    summary: `vaultd started with ${Number(rec.count) || 1} unresolved vault identity incident(s); docks refused until the owner re-confirms.`,
+    observed: [`First unresolved incident: ${String(rec.first ?? 'unknown').slice(0, 60)} at ${String(rec.at ?? 'unknown').slice(0, 40)}.`, 'Vault-bound docks are refused while it stays open.'],
+    suspected: { assessment: null, confidence: 'none', false_positive: null, basis: 'restatement of an earlier binding incident at daemon start' },
+    action: { taken: 'blocked', detail: 'docks refused until the owner re-confirms the binding (vaultd.mjs vault-bind)' },
+    evidence: [{ type: 'reason', value: rec.first }, { type: 'count', value: rec.count }],
+    unresolved: ['Whether the owner has reviewed the original incident.'], dedup: `vault-binding-open:${rec.first}:${rec.at}`,
+  };
   if (rec.event === 'promotion-refused') return {
     kind: 'scanner-finding', component: 'activation cell promotion', observed_at: at, source: src,
     summary: rec.rule === 'exact-sample-hash' ? 'Activation output matched a listed bad sample hash; promotion refused.' : 'Activation output scanned critical; promotion refused.',
@@ -129,6 +146,60 @@ export function fromVaultdLogRecord(rec, ref = '') {
     unresolved: ['Whether staging contents remain on disk.'], dedup: `cell-destroy:${rec.activation}`,
   };
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Vault identity binding (F-4): incidents vaultd records when the vault on disk is not the bound vault, the
+// binding file does not verify, a re-bind to another vault is refused, or the owner replaced / recovered the
+// vault (docks stay refused until the owner re-confirms with `vaultd.mjs vault-bind`). They are written to
+// vaultd.log (event 'incident') AND kept in vault-binding.json; both map here, and fold by dedup key.
+// ---------------------------------------------------------------------------
+const VAULT_BINDING_KINDS = {
+  'vault-identity-mismatch': {
+    kind: 'integrity-mismatch', summary: 'The vault on disk is not the vault this identity is bound to (vault swapped or owner keys replaced).',
+    suspected: { assessment: 'Vault swap or re-key outside the owner flow.', confidence: 'medium', false_positive: null, basis: 'pinned vault id / owner-key fingerprint differ from the vault on disk; restoring a different vault backup produces the same signal' },
+  },
+  'vault-missing': {
+    kind: 'integrity-mismatch', summary: 'The bound vault is absent or unreadable.',
+    suspected: { assessment: 'The vault was deleted, moved or damaged.', confidence: 'low', false_positive: null, basis: 'vault files missing at the pinned location; a disk or permission problem produces the same signal' },
+  },
+  'vault-binding-invalid': {
+    kind: 'integrity-mismatch', summary: 'vault-binding.json does not verify (tag, signature or identity).',
+    suspected: { assessment: 'The binding file was altered outside vaultd, or damaged.', confidence: 'medium', false_positive: null, basis: 'HMAC tag keyed from this identity + owner signature; a crash mid-write can also cause it' },
+  },
+  'vault-rebind-refused': {
+    kind: 'integrity-mismatch', summary: 'The running vaultd refused to re-bind to a different vault.',
+    suspected: { assessment: 'An attempt to re-pin the daemon to another vault while it runs.', confidence: 'medium', false_positive: null, basis: 'a running vaultd never re-pins; an owner replacing the vault deliberately does it with the daemon stopped' },
+  },
+  'vault-binding-replaced': {
+    kind: 'vault-denial', summary: 'The vault binding was replaced offline (daemon stopped); docks stay refused until the owner re-confirms.',
+    suspected: { assessment: 'Expected after a deliberate owner vault change; unexpected otherwise.', confidence: 'low', false_positive: null, basis: 'offline replacement needs the vault passphrase of the NEW vault and the identity store' },
+  },
+  'vault-recovered': {
+    kind: 'vault-denial', summary: 'The vault was recovered from its recovery words; docks stay refused until the owner re-confirms the binding.',
+    suspected: { assessment: 'Expected after an owner recovery (lost passphrase or device); unexpected otherwise.', confidence: 'low', false_positive: null, basis: 'recovery needs the recovery words' },
+  },
+};
+const BINDING_COMPONENT = 'vaultd vault binding';
+const hexIds = (s) => [...new Set(String(s ?? '').match(/\b[0-9a-f]{32}\b/g) || [])].slice(0, 4).map((v) => ({ type: 'id', value: v }));
+/** One vault-binding incident ({kind, at, detail, resolvedAt?}) from vault-binding.json or a vaultd.log record. */
+export function fromVaultBindingIncident(i, { adapter = 'vault-binding', ref = 'vault-binding.json' } = {}) {
+  if (!i || typeof i.kind !== 'string') return null;
+  const m = VAULT_BINDING_KINDS[i.kind];
+  if (!m) return null;
+  const detail = String(i.detail ?? '').slice(0, 300);
+  return {
+    kind: m.kind, component: BINDING_COMPONENT, observed_at: i.at, source: { adapter, ref },
+    summary: m.summary,
+    observed: [detail ? `vaultd: ${detail}.` : null,
+      i.resolvedAt ? `The owner re-confirmed the binding at ${i.resolvedAt} (vaultd.mjs vault-bind).` : i.resolvedAt === null ? 'Not yet re-confirmed by the owner when this was read.' : null,
+      'Vault-bound docks are refused while a vault identity incident is open.'].filter(Boolean),
+    suspected: m.suspected,
+    action: { taken: 'blocked', detail: 'docks refused until the owner re-confirms the binding with the vault passphrase (vaultd.mjs vault-bind)' },
+    evidence: [{ type: 'reason', value: i.kind }, ...hexIds(detail)],
+    unresolved: ['Who changed the vault or the binding, and when exactly (the binding records only what vaultd saw).'],
+    dedup: `vault-binding:${i.kind}:${detail}`,
+  };
 }
 
 export function fromAttempt(e) {
@@ -398,10 +469,10 @@ function readOwnedText(file, max = MAX_READ) {
 }
 const lines = (t) => t.split('\n').filter(Boolean);
 
-function verifyVaultdChain(identityDir, ls) {
-  let id; try { id = loadIdentity(identityDir); } catch { return { checked: false }; }
+const vaultdLogKey = (id) => Buffer.from(crypto.hkdfSync('sha256', Buffer.from(id.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'), Buffer.from('scripture-armor/log/v1'), 32));
+function verifyVaultdChain(id, ls) {
   if (!id) return { checked: false };
-  const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(id.seal_priv, 'base64url'), Buffer.from('scripture-armor/log'), Buffer.from('scripture-armor/log/v1'), 32));
+  const key = vaultdLogKey(id);
   let prev = null;
   for (let i = 0; i < ls.length; i++) {
     let rec; try { rec = JSON.parse(ls[i]); } catch { return { checked: true, ok: false, line: i + 1, reason: 'unparseable' }; }
@@ -414,16 +485,132 @@ function verifyVaultdChain(identityDir, ls) {
   return { checked: true, ok: true };
 }
 
+// A sealed log segment (vaultd rotateLogSegment: sealPlaintext(raw, id, id)) opened READ-ONLY: the frame must be
+// v4, sealed TO this identity, signed BY this identity (Ed25519 + ML-DSA-65 pinned to it), and the plaintext must
+// match the frame's keyed commitment. Anything else is not used as testimony.
+const MAX_SEGMENT_TEXT = 32 * 1024 * 1024;
+const MAX_SEGMENTS = 256;
+export function openLogSegment(file, id) {
+  const t = readOwnedText(file, MAX_SEGMENT_TEXT);
+  if (t.error) return { ok: false, reason: t.error };
+  if (t.truncated) return { ok: false, reason: 'segment larger than the read window' };
+  let frame, body;
+  try { ({ frame, body } = parseScriptureFile(t.text)); } catch { return { ok: false, reason: 'not a Scripture package' }; }
+  if (!Number.isSafeInteger(frame?.v) || frame.v < 4) return { ok: false, legacy: true, reason: `v${frame?.v} frame: classical-only, not verifiable here` };
+  if (frame.recipient_seal_fp !== id.sealFp) return { ok: false, reason: 'not sealed to this identity' };
+  const v = verifyFrame(frame, body, { expectedSender: id });
+  if (!v.ok || !v.pinned) return { ok: false, reason: `frame does not verify (${v.reason})` };
+  try {
+    const fileKey = unsealFileKey(id, frame);
+    try {
+      const plain = openSealedFile(fileKey, frame, armorDecode(body, Buffer.from(frame.armor_seed, 'base64')));
+      if (!macEqualHex(commitFor(fileKey, plain), frame.commit)) return { ok: false, reason: 'plaintext does not match the frame commitment' };
+      return { ok: true, raw: plain };
+    } finally { fileKey.fill(0); }
+  } catch { return { ok: false, reason: 'segment does not open with this identity (altered or not ours)' }; }
+}
+
 export function collectIncidents({ identityDir, store, beaconsFile = null, now = () => new Date() }) {
   const report = {};
+  const bindingSeen = []; // vault-binding.json incidents already recorded (see the vault-binding source below)
   const at = now().toISOString();
   const put = (name, cand, sourceKey) => {
     if (!cand) return;
+    if (cand.component === 'vaultd vault binding' && (cand.source?.adapter === 'vaultd-log' || cand.source?.adapter === 'vaultd-log-segment')) {
+      const t = Date.parse(cand.observed_at);
+      const kindOf = cand.evidence?.find((e) => e.type === 'reason')?.value;
+      if (bindingSeen.some((b) => b.kind === kindOf && cand.dedup === `vault-binding:${b.kind}:${b.detail.slice(0, 300)}` && Math.abs(b.t - t) <= 5000)) return;
+    }
     const r = store.record({ ...cand, sourceKey });
     report[name].recorded += r.status === 'recorded' || r.status === 'deduplicated' ? 1 : 0;
     if (r.status === 'suppressed') report[name].suppressed++;
   };
   const begin = (name) => (report[name] = { read: 0, recorded: 0, suppressed: 0, status: 'ok' });
+  let identity = null;
+  try { identity = loadIdentity(identityDir); } catch { identity = null; }
+  const chainIncident = (name, chain, where, dedup, ref) => put(name, {
+    kind: 'integrity-mismatch', component: 'vaultd testimony log', observed_at: at, source: { adapter: name, ref },
+    summary: `The vaultd testimony log chain breaks at line ${chain.line}${where} (${chain.reason}).`,
+    observed: [`HMAC chain verification failed at line ${chain.line}${where}: ${chain.reason}.`],
+    suspected: { assessment: 'Log lines were altered, inserted, removed or reordered after writing.', confidence: 'medium', false_positive: null, basis: 'HMAC chain keyed from this identity; disk corruption can also cause it' },
+    action: { taken: 'unknown', detail: 'detection only; vaultd keeps running and later lines are still read' },
+    evidence: [{ type: 'seq', value: chain.line }], unresolved: ['What altered the log.'], dedup,
+  }, `${dedup}:${chain.line}:${chain.lineHash}`);
+
+  // vault identity binding (F-4): its incident list, verified (tag + owner signature + identity) before use. Read
+  // first: vaultd logs the same incidents to vaultd.log; a log record that the binding file already holds (same
+  // kind + detail, within 5 s) is not recorded a second time.
+  begin('vault-binding');
+  const bf = bindingPath(identityDir);
+  if (!fs.existsSync(bf)) report['vault-binding'].status = 'absent';
+  else if (!identity) report['vault-binding'].status = 'not read (identity unavailable)';
+  else {
+    const r = readBindingFile(bf, bindingTagKey(identity.seal_priv), { identitySignFp: identity.signFp });
+    if (r.state === 'invalid') {
+      report['vault-binding'].status = `invalid: ${r.reason}`;
+      let bytes = ''; try { bytes = fs.readFileSync(bf); } catch {}
+      put('vault-binding', fromVaultBindingIncident({ kind: 'vault-binding-invalid', at, detail: r.reason }, { ref: 'vault-binding.json' }), `vault-binding-file-invalid:${r.reason}:${sha256Hex(bytes)}`);
+    } else if (r.state === 'ok') {
+      for (const i of r.incidents) {
+        report['vault-binding'].read++;
+        bindingSeen.push({ kind: i.kind, detail: String(i.detail ?? ''), t: Date.parse(i.at) });
+        put('vault-binding', fromVaultBindingIncident(i), `vault-binding:${i.kind}:${i.at}:${sha256Hex(String(i.detail ?? ''))}`);
+      }
+    } else report['vault-binding'].status = r.state;
+  }
+
+  // sealed log history (read BEFORE the live log: oldest testimony first). After an upgrade from 1.2.3 the whole
+  // 1.2.3 log is in here (sealed at the first 1.2.4 start), so its refusals become incidents too.
+  begin('vaultd-segments');
+  const segDir = path.join(identityDir, 'log-segments');
+  let segNames = [];
+  try {
+    const st = fs.lstatSync(segDir);
+    if (!st.isDirectory() || (process.getuid && st.uid !== process.getuid())) report['vaultd-segments'].status = 'not an owned directory';
+    else segNames = fs.readdirSync(segDir).filter((n) => /^vaultd-[A-Za-z0-9-]+\.scripture$/.test(n)).sort();
+  } catch (e) { report['vaultd-segments'].status = e.code === 'ENOENT' ? 'absent' : String(e.code || e.message); }
+  let lastRawHash = null;
+  if (segNames.length && !identity) report['vaultd-segments'].status = 'not read (identity unavailable: segments are sealed to it)';
+  else if (segNames.length) {
+    const skipped = Math.max(0, segNames.length - MAX_SEGMENTS);
+    const seg = { verified: 0, failed: 0, unverifiable: 0, gaps: [] };
+    for (const name of segNames.slice(skipped)) {
+      const o = openLogSegment(path.join(segDir, name), identity);
+      if (!o.ok) {
+        if (o.legacy) { seg.unverifiable++; continue; }
+        seg.failed++;
+        put('vaultd-segments', {
+          kind: 'integrity-mismatch', component: 'vaultd sealed log history', observed_at: at, source: { adapter: 'vaultd-log-segment', ref: `log-segments/${name}` },
+          summary: 'A sealed vaultd log segment does not verify; its records were not used.',
+          observed: [`log-segments/${name}: ${o.reason}.`, 'The segment was left untouched; none of its records were read as testimony.'],
+          suspected: { assessment: 'The sealed log history was altered or replaced.', confidence: 'medium', false_positive: null, basis: 'segments are signed by and sealed to this identity; disk corruption produces the same signal' },
+          action: { taken: 'unknown', detail: 'detection only; the segment was not modified' },
+          evidence: [{ type: 'path', value: `log-segments/${name}` }], unresolved: ['What altered the segment, and what it said.'], dedup: `segment:${name}`,
+        }, `segment-bad:${name}:${o.reason}:${(() => { try { const st = fs.lstatSync(path.join(segDir, name)); return `${st.size}:${st.mtimeMs}`; } catch { return 'gone'; } })()}`);
+        continue;
+      }
+      seg.verified++;
+      const text = o.raw.toString('utf8');
+      const ls = lines(text);
+      const first = (() => { try { return JSON.parse(ls[0] || 'null'); } catch { return null; } })();
+      if (lastRawHash && first?.prev && first.prev !== 'GENESIS' && first.prev !== lastRawHash) seg.gaps.push(name);
+      lastRawHash = crypto.createHash('sha256').update(o.raw).digest('hex');
+      report['vaultd-segments'].read += ls.length;
+      const legacyUnsealed = ls.length > 0 && ls.every((l) => { try { const r = JSON.parse(l); return !r.mac && !r.prev; } catch { return false; } });
+      if (!legacyUnsealed) {
+        const chain = verifyVaultdChain(identity, ls);
+        if (chain.checked && !chain.ok) chainIncident('vaultd-segments', { ...chain, lineHash: sha256Hex(ls[chain.line - 1] || '') }, ` of sealed segment ${name}`, `vaultd-segment-chain:${name}`, `log-segments/${name}`);
+      }
+      for (const l of ls) {
+        let rec; try { rec = JSON.parse(l); } catch { continue; }
+        const c = fromVaultdLogRecord(rec, `log-segments/${name}#${sha256Hex(l).slice(0, 12)}`);
+        if (c) c.source = { adapter: 'vaultd-log-segment', ref: `log-segments/${name}#${sha256Hex(l).slice(0, 12)}` };
+        put('vaultd-segments', c, `vaultd:${sha256Hex(l)}`); // same key space as the live log: never counted twice
+      }
+    }
+    report['vaultd-segments'].status = `${segNames.length} segment(s): ${seg.verified} verified, ${seg.failed} failed verification${seg.unverifiable ? `, ${seg.unverifiable} legacy (not verifiable)` : ''}${skipped ? `, ${skipped} oldest not read (limit ${MAX_SEGMENTS})` : ''}`;
+    report['vaultd-segments'].chain = seg.gaps.length ? `history gap before ${seg.gaps.join(', ')}` : 'segments linked';
+  }
 
   // vaultd testimony log (preferred over attempts.json: richer evidence)
   begin('vaultd-log');
@@ -433,16 +620,9 @@ export function collectIncidents({ identityDir, store, beaconsFile = null, now =
     const ls = lines(vl.text);
     report['vaultd-log'].read = ls.length;
     if (!vl.truncated) {
-      const chain = verifyVaultdChain(identityDir, ls);
+      const chain = verifyVaultdChain(identity, ls);
       report['vaultd-log'].chain = chain.checked ? (chain.ok ? 'verified' : `break at line ${chain.line}`) : 'not checked (identity unavailable)';
-      if (chain.checked && !chain.ok) put('vaultd-log', {
-        kind: 'integrity-mismatch', component: 'vaultd testimony log', observed_at: at, source: { adapter: 'vaultd-log', ref: 'chain' },
-        summary: `The vaultd testimony log chain breaks at line ${chain.line} (${chain.reason}).`,
-        observed: [`HMAC chain verification failed at line ${chain.line}: ${chain.reason}.`],
-        suspected: { assessment: 'Log lines were altered, inserted, removed or reordered after writing.', confidence: 'medium', false_positive: null, basis: 'HMAC chain keyed from this identity; disk corruption can also cause it' },
-        action: { taken: 'unknown', detail: 'detection only; vaultd keeps running and later lines are still read' },
-        evidence: [{ type: 'seq', value: chain.line }], unresolved: ['What altered the log.'], dedup: 'vaultd-log-chain',
-      }, `vaultd-chain:${chain.line}:${sha256Hex(ls[chain.line - 1] || '')}`);
+      if (chain.checked && !chain.ok) chainIncident('vaultd-log', { ...chain, lineHash: sha256Hex(ls[chain.line - 1] || '') }, '', 'vaultd-log-chain', 'chain');
     } else report['vaultd-log'].chain = 'not checked (log larger than read window)';
     for (const l of ls) { let rec; try { rec = JSON.parse(l); } catch { continue; } put('vaultd-log', fromVaultdLogRecord(rec, `vaultd.log#${sha256Hex(l).slice(0, 12)}`), `vaultd:${sha256Hex(l)}`); }
   }

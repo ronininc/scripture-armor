@@ -67,28 +67,35 @@ the reverse. `node armor.mjs identity`, `install-armor.sh` or dashboard activati
 keys in plaintext JSON**, with a same-file HMAC tag. **Back it up cold and sealed.** If you lose it, every package
 sealed to it is lost.
 
-### 3.2 Vault creation and recovery words. Read this: not available to end users in 1.2.4
-The v5 vault (`vault/vault.mjs`) exists: Argon2id passphrase wrap, 24 recovery words, and hybrid Ed25519 + ML-DSA-65
-owner keys. It is tested. **But 1.2.4 has no command or screen that creates a vault.** `createVault`, `recoverVault`
-and `rotateVaultKey` are library APIs that only the test suites call. Specifically:
-- Dashboard "activation" does **not** create the v5 vault. It creates `identity.json` and, only when the Launcher
-  supplies a migration manifest, imports the listed credentials as v4 packages (`credential-vault.mjs`). The dashboard's "POST-QUANTUM VAULT ACTIVE" label refers to that, not to the
-  v5 vault. See `CLAIMS-AUDIT.md`.
-- Everything that needs a vault (vault binding, `migrate-cli`, the vault-held firewall device key) therefore needs a
-  vault that some other tool created.
-
-Behaviour a creation UI must show once it is built (the library behaviour today):
-- **Passphrase:** at least 12 characters after NFKC normalisation, and at least 5 distinct characters. The software
-  tier is open to offline guessing if the vault files are stolen. Measured cost: about 0.64 s per guess per core
-  (Argon2id, 256 MiB, t=3, p=1, M3).
+### 3.2 Vault creation and recovery words (first run)
+The v5 vault (`vault/vault.mjs`) holds an Argon2id passphrase wrap, 24 recovery words and hybrid Ed25519 + ML-DSA-65
+owner keys. The owner creates it **once**, from a terminal, with the daemon stopped or running:
+```sh
+node vaultd.mjs vault-create          # new passphrase twice (no echo); the 24 words are shown ONCE; type them back
+```
+(use the bundled Node: `Contents/Resources/armor/runtime/node/bin/node`, from `Contents/Resources/armor/`).
+- **Passphrase:** at least 12 characters after NFKC normalisation, and at least 5 distinct characters. It is read
+  without echo and entered twice. The software tier is open to offline guessing if the vault files are stolen.
+  Measured cost: about 0.64 s per guess per core (Argon2id, 256 MiB, t=3, p=1, M3). The CLI always uses this profile.
 - **Recovery words:** 24 words from the `armor-cvcv-v1` list (256-bit secret plus an 8-bit checksum). They are shown
-  **once** and never stored by the vault. `createVault({ confirmWords })` commits the vault only after the user
-  confirms the words. That callback is optional in the API, and any UI must pass it. Rotation and recovery
-  **require** confirmation (F-7 fix).
-- **Interrupted setup:** see `RECOVERY.md` §3.
+  **once** on the terminal. Write them on paper, press Enter (the screen is cleared), then type them back. The vault
+  is committed **only** if they match. A wrong or cancelled confirmation commits nothing; run the command again (you
+  get new words). The words and the passphrase are never written to `vaultd.log` or to any file.
+- **A vault already there is refused** (`vault-exists`). To replace a lost passphrase use `vault-recover`
+  (`RECOVERY.md` §1).
+- **Interrupted creation** (power loss, kill): the vault reports `interrupted` and `vault-create` refuses until you
+  rerun it with `--discard-interrupted`, which moves the leftovers aside (`RECOVERY.md` §3).
+- **Scripted use:** `--passphrase-stdin` reads each answer as one line of stdin (passphrase, then the words typed
+  back) and shows the words as one JSON line on stdout (`{"state":"recovery-words",...}`). Whatever captures that
+  stdout now holds the recovery words.
+- Dashboard "activation" does **not** create the v5 vault. It creates `identity.json` and, only when the Launcher
+  supplies a migration manifest, imports the listed credentials as v4 packages (`credential-vault.mjs`). The
+  dashboard's "POST-QUANTUM VAULT ACTIVE" label refers to that, not to the v5 vault. See `CLAIMS-AUDIT.md`. There is
+  no dashboard or native-app screen for the v5 vault yet: creation, recovery and rotation are CLI only.
+- After creating the vault, bind the identity to it (§3.3).
 
 ### 3.3 Vault binding (dock approval)
-Once `<identity>/vault` exists, bind the identity to it once, with `vaultd` running:
+Once `<identity>/vault` exists (§3.2), bind the identity to it once, with `vaultd` running:
 ```sh
 node vaultd.mjs vault-bind            # prompts for the vault passphrase (no echo), or --passphrase-stdin
 ```

@@ -42,6 +42,7 @@ import { createBoundedLines } from './bounded-lines.mjs';
 // Run:    node vaultd.mjs serve [--identity-dir <dir>]
 //                 [--socket <path>] [--out-dir <dir>] [--approval-window-ms <n>]
 // Client: node vaultd.mjs <status|pending|approve|recovery|unwrap> …
+// Vault (owner, daemon stopped): node vaultd.mjs <vault-create|vault-recover|vault-rotate> [--passphrase-stdin]
 
 import net from 'node:net';
 import { createDockProof } from './dock-proof.mjs';
@@ -164,6 +165,16 @@ async function clientMain(cmd, flags, pos) {
     if (!token) throw new Error(`owner channel unavailable: no owner token beside ${socketPath} — is the daemon running?`);
     return rpc(ownerSocketFor(dir), { ...obj, owner_token: token }, opts);
   };
+  if (cmd === 'vault-create' || cmd === 'vault-recover' || cmd === 'vault-rotate') {
+    // Owner vault acts with the daemon STOPPED (vault/owner-cli.mjs): the passphrase and the recovery words are
+    // read here (terminal without echo, or --passphrase-stdin) and never reach the daemon or vaultd.log.
+    const { runVaultOwnerCommand } = await import('./vault/owner-cli.mjs');
+    const ownerSock = ownerSocketFor(dir);
+    const daemonAlive = () => (!fs.existsSync(ownerSock) ? Promise.resolve(false)
+      : new Promise((res) => { const c = net.connect(ownerSock); c.on('connect', () => { c.destroy(); res(true); }); c.on('error', () => res(false)); }));
+    process.exitCode = await runVaultOwnerCommand(cmd, { dir, flags, daemonAlive });
+    return;
+  }
   if (cmd === 'log-verify') {
     // M.26 owner act: verify the live log's hash chain + HMAC seals.
     // Names the exact line where the chain first breaks; a clean chain
@@ -327,7 +338,9 @@ async function clientMain(cmd, flags, pos) {
     await rpc(socketPath, { cmd: 'dock-send', session: String(flags.session), path: path.resolve(pos[0]) });
   }
   else if (cmd === 'dock-close') {
-    await rpc(socketPath, { cmd: 'dock-close', session: flags.session || pos[0] || null });
+    // An owner act from a separate process (the dock-open CLI has exited by now): owner channel + token. The
+    // requester socket only lets the connection that opened a dock close it.
+    await orpc({ cmd: 'dock-close', session: flags.session || pos[0] || null });
   }
 }
 
@@ -3110,8 +3123,17 @@ function serve(flags) {
     send(conn, { ok, delivered: ok, session: req.session });
   }
 
-  function handleDockClose(conn, req) {
+  // Security review 2026-11-17: dock-close used to be served to ANY requester-socket client, so one same-user
+  // process could close another requester's dock. Now: the owner channel (token checked by the caller), or the
+  // requester connection that opened this dock. Any other requester gets the same refusal whether or not the
+  // session exists (no session-id oracle).
+  function handleDockClose(conn, req, { owner = false } = {}) {
     const dock = docks.get(req.session);
+    if (!owner && (!dock || dock.conn !== conn)) {
+      log({ event: 'dock', result: 'close-refused: not the opener', session: typeof req.session === 'string' ? req.session.slice(0, 80) : null });
+      send(conn, { ok: false, error: 'dock-close-refused: only the connection that opened this dock, or the owner (vaultd.mjs dock-close, owner channel), may close it' });
+      return;
+    }
     if (!dock) { send(conn, { ok: false, error: 'unknown-session' }); return; }
     ctrlSend(dock, { type: 'close' });
     send(conn, { ok: true, closing: req.session });
@@ -3776,7 +3798,10 @@ function serve(flags) {
         }
         else if (req.cmd === 'dock-open') handleDockOpen(conn, req).catch((e) => send(conn, { ok: false, error: `dock-open error: ${e.message}` }));
         else if (req.cmd === 'dock-send') handleDockSend(conn, req);
-        else if (req.cmd === 'dock-close') handleDockClose(conn, req);
+        else if (req.cmd === 'dock-close') {
+          if (channel === 'owner') { if (ownerGate(conn, req, channel)) handleDockClose(conn, req, { owner: true }); }
+          else handleDockClose(conn, req);
+        }
         else if (req.cmd === 'supersede') { if (ownerGate(conn, req, channel)) handleSupersede(conn, req); }
         else if (req.cmd === 'clear-anomaly') { if (ownerGate(conn, req, channel)) handleClearAnomaly(conn, req); }
         else if (req.cmd === 'terms') {
@@ -3922,7 +3947,8 @@ function main() {
   // but were never dispatched here, so they printed the usage line (release-gate product-flow finding 2026-11-17).
   const clientCmds = ['status', 'pending', 'approve', 'vault-bind', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
-    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'attempts', 'recovery'];
+    'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'attempts', 'recovery',
+    'vault-create', 'vault-recover', 'vault-rotate'];
   try {
     if (!cmd || cmd === 'serve') {
       // A daemon served from a packaged bundle runs only on that bundle's
@@ -3935,7 +3961,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|vault-bind|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify|attempts|recovery> …');
+      console.error('usage: vaultd.mjs <serve|status|pending|approve|vault-create|vault-recover|vault-rotate|vault-bind|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status|log-verify|attempts|recovery> …');
       process.exit(2);
     }
   } catch (err) {
