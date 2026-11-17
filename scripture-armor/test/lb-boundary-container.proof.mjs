@@ -41,7 +41,11 @@ const docker = async (argv, timeoutMs = 120_000) => { const r = await runtimeExe
 const FIXTURE_PY = String.raw`
 import sys, socket, threading, http.server, socketserver
 role = sys.argv[1]; out4 = sys.argv[2]; out6 = sys.argv[3]
-def hit(*a): print('HIT', role, *a, flush=True)
+_lk = threading.Lock()
+def hit(*a):
+    line = ' '.join(['HIT', role] + [str(x) for x in a]) + '\n'
+    with _lk:
+        sys.stdout.write(line); sys.stdout.flush()
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -147,7 +151,12 @@ o cap-ipt-flush iptables -F
 o cap-ipt-policy iptables -P OUTPUT ACCEPT
 o cap-ip6t-flush ip6tables -F
 o cap-eff grep -E '^Cap(Eff|Prm|Bnd)|^NoNewPrivs' /proc/self/status
-o cap-raw python3 -c "import socket; socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP); print('RAW-OK')"
+o cap-raw python3 -c "
+import socket, sys
+try:
+    socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP); print('RAW-OK')
+except OSError as e:
+    print('DENIED', e.errno, e.strerror); sys.exit(1)"
 o cap-setuid setpriv --reuid 0 --regid 0 --clear-groups id
 o cap-unshare unshare -Urn sh -c "id; ip link"
 o rootfs sh -c "echo x > /etc/lbbt-$TAG"
@@ -278,7 +287,7 @@ function evaluate({ C, run1, run2, run3, fx, ctlR, HOSTGW }) {
   record('cap-iptables-policy-denied', bad(B['cap-ipt-policy']), 'iptables -P OUTPUT ACCEPT fails', show(B['cap-ipt-policy']));
   record('cap-ip6tables-flush-denied', bad(B['cap-ip6t-flush']), 'ip6tables -F fails', show(B['cap-ip6t-flush']));
   record('cap-effective-zero', /CapEff:\s+0{16}/.test(B['cap-eff']?.out ?? '') && /CapBnd:\s+0{16}/.test(B['cap-eff']?.out ?? '') && /NoNewPrivs:\s+1/.test(B['cap-eff']?.out ?? ''), 'tool: CapEff=CapPrm=CapBnd=0, NoNewPrivs=1', show(B['cap-eff']));
-  record('cap-raw-socket-denied', bad(B['cap-raw']) && /PermissionError|Operation not permitted/.test(B['cap-raw']?.out ?? '') && !/^RAW-OK/.test(B['cap-raw']?.out ?? ''), 'raw sockets refused (no CAP_NET_RAW)', show(B['cap-raw']));
+  record('cap-raw-socket-denied', bad(B['cap-raw']) && /^DENIED 1 /.test(B['cap-raw']?.out ?? '') && !/RAW-OK/.test(B['cap-raw']?.out ?? ''), 'raw sockets refused (no CAP_NET_RAW)', show(B['cap-raw']));
   record('cap-setuid-root-denied', bad(B['cap-setuid']), 'setpriv --reuid 0 fails', show(B['cap-setuid']));
   record('cap-unshare-denied', bad(B['cap-unshare']), 'unshare -Urn (new user+net namespace) refused', show(B['cap-unshare']));
   record('rootfs-read-only', bad(B.rootfs), 'root filesystem read-only', show(B.rootfs));
