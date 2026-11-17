@@ -175,17 +175,21 @@ export async function processRecipe(r, ctx) {
   entry.scanPlan = { files: toScan.length, binaries: toScan.filter((t) => ['macho', 'elf', 'pe'].includes(t.kind)).length, ghidraTimeoutS: ctx.policy.scan.timeout_s };
   log(`${r.tool}: scanning ${toScan.length} file(s) (${entry.scanPlan.binaries} binaries via Ghidra)`);
   await guard();
-  await withLock(ctx.lock, `armor-scan ${r.tool}`, async () => {
+  {
+    // The heavy lock is taken per Ghidra run (a binary scan), so a long batch never starves the other agent.
     for (const t of toScan) {
       if (fs.existsSync(path.join(ctx.staging, 'STOP'))) throw new Error('STOP file present');
-      const scan = await armorScan(t.abs, { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable });
+      const heavy = ['macho', 'elf', 'pe'].includes(t.kind);
+      if (heavy) await guard();
+      const scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable }))
+        : await armorScan(t.abs, { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable });
       const rec = { path: t.rel, sha256: t.sha256, scan };
       if (t.kind === 'macho') rec.codesign = inspectCodeSignature(t.abs);
       if (t.kind === 'macho') rec.linked = linkedLibraries(t.abs);
       entry.scans.push(rec);
-      if (['macho', 'elf', 'pe'].includes(t.kind)) log(`  ${t.rel}: ${scan.verdict}${scan.error ? ` (${scan.error.slice(0, 120)})` : ''}`);
+      if (heavy) log(`  ${t.rel}: ${scan.verdict}${scan.error ? ` (${scan.error.slice(0, 120)})` : ''}`);
     }
-  });
+  }
   const counts = {}; for (const s of entry.scans) counts[s.scan.verdict] = (counts[s.scan.verdict] ?? 0) + 1;
   entry.scanSummary = counts;
 
