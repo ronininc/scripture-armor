@@ -238,3 +238,18 @@ Windows needs a privileged service with its own WFP provider and sublayer, trans
 - `account-session` still cannot tell an expired session from a revoked installation. Being signed out is still treated as `revoked` on the online path. A signed revocation list is the precise signal.
 - The bundled blocklist is a TEST feed (documentation ranges only).
 - The ZIP `~/Downloads/armor-first-install-20261117.zip` was **absent** at the start and again before the final commit, so nothing was integrated from it.
+
+## Addendum 2026-11-16: vault integration (branch build/armor-local-vault)
+
+Two optional additions. Existing behaviour is unchanged when they are not configured, and the 102 tests above still pass.
+
+**`createPolicyStore({ verifyOwnerAuthorization, fallbackBaseline })`**
+- With `verifyOwnerAuthorization`, an `owner-edit` must carry a vault owner hybrid signature (Ed25519 + ML-DSA-65; `vault/firewall-owner.mjs`).
+- That signature is re-verified at every `restore()`, using the owner public keys pinned by the vault checkpoint, so this works while the vault is locked.
+- A revoked owner key makes the stored edit untrusted.
+
+**Revoked vendor signing keys** (`revokedIssuerKeys`, optional in a signed revocation list)
+- Bundles and feeds signed by a revoked key are refused (`issuer-key-revoked`).
+- `restore()` then uses an older bundle signed by an unrevoked key. If none exists and `fallbackBaseline` is set, it enforces the bundled baseline (`slot: bundled-baseline-fallback`, alert `stored-policy-not-trusted-baseline-enforced`).
+
+Tests are in `vault/test/vault-firewall.test.mjs`. See `vault/VAULT-REPORT.md`.
