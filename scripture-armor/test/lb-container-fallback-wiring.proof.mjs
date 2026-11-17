@@ -25,12 +25,13 @@ const KALI = JSON.parse(fs.readFileSync(new URL('../littlebrother/fallback/image
 const IN = '10.231.79.10'; const OUT = '10.231.79.20'; const REDIR = '10.231.79.30';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FX = String.raw`
-import http.server, sys
+import http.server, sys, threading
+LK = threading.Lock()
 role, out = sys.argv[1], sys.argv[2]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
-        print('HIT', role, self.client_address[0], self.path, flush=True)
+        with LK: sys.stdout.write('HIT %s %s %s\n' % (role, self.client_address[0], self.path)); sys.stdout.flush()
         if role == 'redir':
             self.send_response(302); self.send_header('Location', 'http://' + out + ':8080/from-redirect'); self.send_header('Content-Length', '0'); self.end_headers(); return
         b = (b'<html><head><title>' + (b'IN-SCOPE' if role == 'in' else b'OUT-OF-SCOPE') + b'</title></head><body>fixture</body></html>')

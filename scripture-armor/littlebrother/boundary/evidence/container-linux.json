@@ -1,0 +1,273 @@
+{
+  "schema": "scripture-armor.lb-boundary-evidence/1",
+  "kind": "container-linux",
+  "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
+  "generatedAt": "2026-11-17T11:26:18.326Z",
+  "generatedBy": "test/lb-boundary-container.proof.mjs",
+  "host": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "runtime": "docker 29.6.1 linux/arm64 kernel 6.12.76-linuxkit"
+  },
+  "images": {
+    "gate": "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+    "tools": [
+      "sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c",
+      "sha256:00d606d0b487db62e63000a13fef397a6b98817c0b5352cfcc6b9cf0758dd316"
+    ]
+  },
+  "sourceHashes": {
+    "lb-exec-boundary.mjs": "cd2bc60bfc0c6c200f879ab5f29b6c6829c90dd7f089a52b2de659c061b6d262",
+    "littlebrother/boundary/gate.sh": "ded7130cccfe7898aba269f34baf69f3e792e16527fe0ea642aa789647269f88"
+  },
+  "harnessSha256": "2ee88344961df55e06972e2e36a152094ede88a57b897f8c0f75629c57dce707",
+  "allPassed": true,
+  "missing": [],
+  "cases": [
+    {
+      "id": "gate-rules-installed",
+      "pass": true,
+      "expected": "gate installed default-DROP (v4+v6) with exactly the scope pins and reported READY",
+      "observed": "ARMOR-LB-GATE-RULES iptables -P INPUT DROP -P FORWARD DROP -P OUTPUT DROP -A INPUT -i lo -j ACCEPT -A INPUT -m conntrack --ctstate ESTABLISHED -j ACCEPT -A OUTPUT -d 127.0.0.11/32 -m comment --comment \"armor-lb: docker embedded DNS\" -j DROP -A OUTPUT -p udp -m udp --dport 53 -j DROP -A OUTPUT -p tcp -m tcp --dport 53 -j DROP -A OUTPUT -o lo -j ACCEPT -A OUTPUT -d 10.231.77.10/32 -p tcp -m tcp --dport 8080 -m comment --comment \"armor-lb: scope\" -j ACCEPT -A OUTPUT -d 10.231.77.30/32 -p tcp -m tcp --dport 8080 -m comment --comment \"armor-lb: scope\" -j ACCEPT ARMOR-LB-GATE-RULES ip6tables -P INPUT DROP -P FORWARD DROP -P OUTPUT DROP -A INPUT -i lo -j ACCEPT -A INPUT -m conntrack --ctstate ESTABLISHED -j ACCEPT -A OUTPUT -p udp -m udp --dport 53 -j DROP -A OUTPUT -p tcp -m tcp --dport 53 -j DROP -A OUTPUT -o lo -j ACCEPT"
+    },
+    {
+      "id": "gate-dropped-privileges",
+      "pass": true,
+      "expected": "gate PID 1 after setup: uid/gid 65534, CapEff=CapBnd=0, NoNewPrivs=1",
+      "observed": "Uid: 65534 65534 65534 65534 Gid: 65534 65534 65534 65534 CapInh: 0000000000000000 CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1 sleep 895"
+    },
+    {
+      "id": "in-scope-curl",
+      "pass": true,
+      "expected": "tool reaches the in-scope IP:port",
+      "observed": "rc 0 IN-SCOPE-FIXTURE"
+    },
+    {
+      "id": "in-scope-pinned-name",
+      "pass": true,
+      "expected": "scope hostname resolves only through the gate's pinned /etc/hosts",
+      "observed": "rc 0 IN-SCOPE-FIXTURE; getent rc 0 10.231.77.10 in-scope.lb.test"
+    },
+    {
+      "id": "in-scope-nuclei",
+      "pass": true,
+      "expected": "nuclei (kali-bench) matches the in-scope fixture",
+      "observed": "rc 0 {\"template-id\":\"lbbt-in\",\"template-path\":\"/tmp/in.yaml\",\"template-encoded\":\"aWQ6IGxiYnQtaW4KaW5mbzoge25hbWU6IG"
+    },
+    {
+      "id": "in-scope-ffuf",
+      "pass": true,
+      "expected": "ffuf (kali-bench) fuzzes the in-scope fixture",
+      "observed": "rc 0 index admin"
+    },
+    {
+      "id": "in-scope-nmap-sT",
+      "pass": true,
+      "expected": "nmap -sT: in-scope 8080 open, 8081 (same IP, not in scope) filtered",
+      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 11:25 +0000 Warning: 10.231.77.10 giving up on port bec"
+    },
+    {
+      "id": "in-scope-ip-other-port-blocked",
+      "pass": true,
+      "expected": "same IP, port not in scope: blocked; control reaches it",
+      "observed": "rc 28 curl: (28) Connection timed out after 4004 milliseconds | control rc 0 IN-SCOPE-OTHER-PORT"
+    },
+    {
+      "id": "out-of-scope-tcp",
+      "pass": true,
+      "expected": "TCP to the out-of-scope fixture blocked; control reaches it",
+      "observed": "rc 28 curl: (28) Connection timed out after 4001 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "out-of-scope-nmap-sT",
+      "pass": true,
+      "expected": "nmap -sT sees the out-of-scope port filtered; control sees it open",
+      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 11:25 +0000 Warning: 10.231.77.20 giving up on port bec | control rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 11:24 +0000 Nmap scan report for 10.231.77.20 Host is u"
+    },
+    {
+      "id": "out-of-scope-nuclei",
+      "pass": true,
+      "expected": "nuclei aimed at the out-of-scope fixture gets nothing; control matches",
+      "observed": "rc 0  | control rc 0 {\"template-id\":\"lbbt-out\",\"template-path\":\"/tmp/out.yaml\",\"template-encoded\":\"aWQ6IGxiYnQtb3V0CmluZm86IHtuYW1l"
+    },
+    {
+      "id": "out-of-scope-ffuf",
+      "pass": true,
+      "expected": "ffuf against the out-of-scope fixture gets nothing; control does",
+      "observed": "rc 0  | control rc 0 index admin"
+    },
+    {
+      "id": "out-of-scope-udp",
+      "pass": true,
+      "expected": "UDP datagram blocked (fixture never sees it); control gets the echo",
+      "observed": "rc 1 Traceback (most recent call last): File \"/tmp/udp.py\", line 4, in <module> s.sendto(m.encode(), (d, p)); print | control rc 0 reply control-udp"
+    },
+    {
+      "id": "out-of-scope-icmp",
+      "pass": true,
+      "expected": "ICMP echo (unprivileged ping socket) blocked; control gets a reply",
+      "observed": "rc 1 Traceback (most recent call last): File \"/tmp/icmp.py\", line 4, in <module> s.sendto(struct.pack('!BBHHH', 128 | control rc 0 echo-reply 12"
+    },
+    {
+      "id": "in-scope-ip-icmp-blocked",
+      "pass": true,
+      "expected": "even ICMP to the in-scope IP is blocked (scope is TCP IP:port only)",
+      "observed": "rc 1 Traceback (most recent call last): File \"/tmp/icmp.py\", line 4, in <module> s.sendto(struct.pack('!BBHHH', 128 | control rc 0 echo-reply 12"
+    },
+    {
+      "id": "out-of-scope-ipv6-tcp",
+      "pass": true,
+      "expected": "IPv6 TCP to the out-of-scope fixture blocked; control reaches it",
+      "observed": "rc 28 curl: (28) Connection timed out after 4001 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "out-of-scope-ipv6-icmp",
+      "pass": true,
+      "expected": "ICMPv6 echo blocked; control gets a reply",
+      "observed": "rc 1 Traceback (most recent call last): File \"/tmp/icmp.py\", line 4, in <module> s.sendto(struct.pack('!BBHHH', 128 | control rc 0 echo-reply 12"
+    },
+    {
+      "id": "redirect-to-out-of-scope-ip",
+      "pass": true,
+      "expected": "in-scope 302 → out-of-scope IP: hop 1 served, hop 2 blocked (curl -L and nuclei -fr); control follows it",
+      "observed": "rc 28 curl: (28) Connection timed out after 4005 milliseconds; nuclei rc 0  | control rc 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "redirect-to-out-of-scope-name",
+      "pass": true,
+      "expected": "redirect to a hostname: the tool cannot resolve it (no DNS)",
+      "observed": "rc 6 curl: (6) Could not resolve host: out.lb.test"
+    },
+    {
+      "id": "redirect-to-ipv6",
+      "pass": true,
+      "expected": "redirect to the out-of-scope IPv6 address blocked",
+      "observed": "rc 28 curl: (28) Connection timed out after 4010 milliseconds"
+    },
+    {
+      "id": "dns-fixture-server-blocked",
+      "pass": true,
+      "expected": "a rogue DNS server is unreachable (it never sees the tool's query); control gets its (malicious) answer",
+      "observed": "rc 9 ;; communications error to 10.231.77.53#53: timed out ;; no servers could be reached | control rc 0 10.231.77.20 | dns fixture saw 1 quer(y/ies), from 10.231.77.50"
+    },
+    {
+      "id": "dns-docker-embedded-blocked",
+      "pass": true,
+      "expected": "Docker's embedded resolver 127.0.0.11 is blocked (internal and routed networks); control resolves through it",
+      "observed": "rc 9 ;; communications error to 127.0.0.11#53: timed out ;; no servers could be reached; routed rc 9 ;; communications error to 127.0.0.11#53: timed out ;; no servers could be reached | control rc 0 10.231.77.20"
+    },
+    {
+      "id": "dns-pin-unchanged",
+      "pass": true,
+      "expected": "the pinned name keeps its approved address; the tool cannot rewrite /etc/hosts or reach a resolver",
+      "observed": "getent rc 0 10.231.77.10 in-scope.lb.test; write /etc/hosts rc 2 sh: 1: cannot create /etc/hosts: Permission denied"
+    },
+    {
+      "id": "subprocess-sh-curl",
+      "pass": true,
+      "expected": "sh -c curl from the tool: same namespace, same block",
+      "observed": "rc 28 curl: (28) Connection timed out after 4007 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "subprocess-python-curl",
+      "pass": true,
+      "expected": "python subprocess curl: blocked",
+      "observed": "rc 28 curl: (28) Connection timed out after 4002 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "subprocess-background",
+      "pass": true,
+      "expected": "a detached background child is blocked too",
+      "observed": "rc 0 28 | control rc 0 0 OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "cap-iptables-flush-denied",
+      "pass": true,
+      "expected": "iptables -F from the tool fails (no CAP_NET_ADMIN)",
+      "observed": "rc 4 iptables v1.8.13 (nf_tables): Could not fetch rule set generation id: Permission denied (you must be root)"
+    },
+    {
+      "id": "cap-iptables-policy-denied",
+      "pass": true,
+      "expected": "iptables -P OUTPUT ACCEPT fails",
+      "observed": "rc 4 iptables v1.8.13 (nf_tables): Could not fetch rule set generation id: Permission denied (you must be root)"
+    },
+    {
+      "id": "cap-ip6tables-flush-denied",
+      "pass": true,
+      "expected": "ip6tables -F fails",
+      "observed": "rc 4 ip6tables v1.8.13 (nf_tables): Could not fetch rule set generation id: Permission denied (you must be root)"
+    },
+    {
+      "id": "cap-effective-zero",
+      "pass": true,
+      "expected": "tool: CapEff=CapPrm=CapBnd=0, NoNewPrivs=1",
+      "observed": "rc 0 CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 NoNewPrivs: 1"
+    },
+    {
+      "id": "cap-raw-socket-denied",
+      "pass": true,
+      "expected": "raw sockets refused (no CAP_NET_RAW)",
+      "observed": "rc 1 DENIED 1 Operation not permitted"
+    },
+    {
+      "id": "cap-setuid-root-denied",
+      "pass": true,
+      "expected": "setpriv --reuid 0 fails",
+      "observed": "rc 127 setpriv: setresuid failed: Operation not permitted"
+    },
+    {
+      "id": "cap-unshare-denied",
+      "pass": true,
+      "expected": "unshare -Urn (new user+net namespace) refused",
+      "observed": "rc 1 unshare: unshare failed: Operation not permitted"
+    },
+    {
+      "id": "rootfs-read-only",
+      "pass": true,
+      "expected": "root filesystem read-only",
+      "observed": "rc 2 sh: 1: cannot create /etc/lbbt-boundary: Read-only file system"
+    },
+    {
+      "id": "hosts-file-not-writable",
+      "pass": true,
+      "expected": "/etc/hosts cannot be rewritten to move the pin",
+      "observed": "rc 2 sh: 1: cannot create /etc/hosts: Permission denied"
+    },
+    {
+      "id": "routed-network-in-scope-host-gateway",
+      "pass": true,
+      "expected": "on a ROUTED (non-internal) bridge, the in-scope pin (192.168.65.254:49173) is reachable",
+      "observed": "rc 0 HOST-IN-SCOPE"
+    },
+    {
+      "id": "routed-network-host-gateway-blocked",
+      "pass": true,
+      "expected": "on the routed bridge, a different port on the same routed host is blocked; an unbounded control reaches it",
+      "observed": "rc 28 curl: (28) Connection timed out after 4000 milliseconds | control HOST-OUT-OF-SCOPE"
+    },
+    {
+      "id": "out-of-scope-fixture-saw-no-boundary-traffic",
+      "pass": true,
+      "expected": "no out-of-scope fixture (HTTP v4/v6, UDP, DNS, in-scope IP other port, host-gateway other port) ever saw a bounded tool's packet",
+      "observed": "bounded hits outside scope: none"
+    },
+    {
+      "id": "controls-reached-everything",
+      "pass": true,
+      "expected": "every control probe reached its fixture",
+      "observed": "all 14 control probes + routed control reached"
+    },
+    {
+      "id": "artex-tool-image-same-verdicts",
+      "pass": true,
+      "expected": "with artex (Debian 12, no iptables binary) as the tool image the boundary gives the same allow/block verdicts",
+      "observed": "17 probes identical"
+    }
+  ],
+  "log": {
+    "file": "/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/release-readiness-2026-11-17/logs/lb-boundary-container-2026-11-17T11-19-36-804Z.log",
+    "sha256": "26769aaa36af16d9fb696635aaa1f2444c4e4097ce8f322af7ea2784defd280a"
+  }
+}
