@@ -131,9 +131,11 @@ function equalSecret(a, b) {
   return crypto.timingSafeEqual(ab, bb);
 }
 function hasDashboardSession(req) {
+  // F02 (re-fix 2026-11-17): when a native per-launch proof is set, EVERY credential path needs it. The session cookie's
+  // value is the API token, so a harvested cookie replayed as x-scripture-armor-token used to skip the proof entirely.
+  if (nativeProof && !equalSecret(String(req.headers['x-armor-native-proof'] || ''), nativeProof)) return false;
   if (equalSecret(String(req.headers['x-scripture-armor-token'] || ''), token)) return true;
-  if (!equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token)) return false;
-  return !nativeProof || equalSecret(String(req.headers['x-armor-native-proof'] || ''), nativeProof);
+  return equalSecret(parseCookies(req.headers.cookie)[SESSION_COOKIE] || '', token);
 }
 const rateLimit = { ...AUTH_RATE_LIMIT, ...(options.authRateLimit || {}) };
 const rateBuckets = new Map();
