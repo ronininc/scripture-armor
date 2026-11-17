@@ -31,6 +31,7 @@ import { createGuardedSubmitTransport, createHttpSubmitSend, createVaultLiveness
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
+import { createIncidentApi } from './incidents/dashboard-api.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Headers sent on EVERY dashboard response (HTML, JSON, NDJSON, redirect, 404).
@@ -159,6 +160,8 @@ function apiThrottle(req) {
   return slidingWindowTake(apiBuckets, [[key, caller === 'anon' ? apiLimit.anon : apiLimit.authed]], apiLimit.windowMs);
 }
 const feedFile = path.join(identityDir, 'dashboard-feed.jsonl');
+// Incident observation + export (incidents/): reads existing telemetry; local-only; no sending transport.
+const incidentApi = createIncidentApi({ identityDir });
 // Little Brother enrichment (INTEGRATION-NOTE-item-09-10.md Part A):
 // the bridge is built once per dashboard through the host wiring in
 // lb-host.mjs, lazily, on the first review that could carry endpoint
@@ -398,6 +401,7 @@ async function api(req, res, url) {
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
   if (!hasDashboardSession(req)) return json(res, 403, { ok: false, error: 'forbidden' });
+  if (url.pathname.startsWith('/api/incidents')) return incidentApi.handle(req, res, url, { json, body });
   if (req.method === 'GET' && url.pathname === '/api/account/me') {
     try { await account.ensureAuthenticated(); return json(res, 200, { ok: true, ...account.state() }); }
     catch { return json(res, 401, { ok: false, ...account.state(), error: 'Sign in and verify your email code.' }); }
