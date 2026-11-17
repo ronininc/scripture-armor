@@ -268,6 +268,7 @@ test('redaction removes secrets, tokens, keys, cookies and personal data; keeps 
     seal: 'seal_priv: Q2hhbmdlTWVQbGVhc2VUaGlzSXNOb3RBUmVhbEtleTEyMzQ',
     url: 'https://user:pa55word@host.example/path?token=abc123&x=1',
     entropy: 'blob Zm9vYmFyQmF6UXV4MTIzNDU2Nzg5MGFiY2RlZmdoaWprbG1u end',
+    stripe: 'unexpected-sender sk_live_' + '0a1b2c3d4e5f'.repeat(2) + ' and rk_test_' + 'abcdef0123456789' + ' and whsec_' + 'q'.repeat(24),
   };
   const out = Object.fromEntries(Object.entries(samples).map(([k, v]) => [k, r.text(v)]));
   assert.ok(!out.pem.includes('MIIEvQ'));
@@ -285,6 +286,8 @@ test('redaction removes secrets, tokens, keys, cookies and personal data; keeps 
   assert.ok(!out.seal.includes('Q2hhbmdl'));
   assert.ok(!out.url.includes('pa55word') && !out.url.includes('abc123'));
   assert.ok(!out.entropy.includes('Zm9vYmFy'));
+  assert.ok(!out.stripe.includes('0a1b2c3d4e5f') && !out.stripe.includes('abcdef0123456789') && !out.stripe.includes('qqqqqqqq'), out.stripe);
+  assert.equal(r.text('a sk_live_ prefix alone, desk_live_x'), 'a sk_live_ prefix alone, desk_live_x', 'no over-match without a key body');
   const digest = H('keep');
   assert.equal(r.text(`sha256 ${digest}`), `sha256 ${digest}`, '64-hex digests are evidence and survive');
   assert.equal(r.text('quarantined 1763380000000-x.bin'), 'quarantined 1763380000000-x.bin', 'ms timestamps are not card numbers');
