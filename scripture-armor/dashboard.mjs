@@ -5,6 +5,7 @@ import { createDeviceProtection, deviceResources } from './device-protection.mjs
 import { reviewUploadedFile } from './sandbox-review.mjs';
 import { appendProtectionFeed,readProtectionFeed } from './protection-feed.mjs';
 import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
+import { assertBundledNodeRuntime } from './node-runtime.mjs';
 import {createRepositoryReview,repositoryReference} from './repository-review.mjs';
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
@@ -591,6 +592,7 @@ return server;
 }
 
 if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url))) {
+  try { assertBundledNodeRuntime(HERE); } catch (error) { console.error(`error: ${error.message}`); process.exit(1); }
   if(fs.existsSync(path.join(HERE,'BUNDLE.json'))) process.env.SCRIPTURE_GHIDRA_HOME=preparePackagedAnalysisRuntime({bundleRoot:HERE});
   process.env._JAVA_OPTIONS='-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1';
   const args = process.argv.slice(2);

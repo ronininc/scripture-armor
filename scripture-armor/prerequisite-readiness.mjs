@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { probeNode, PINNED_NODE_VERSION } from './node-runtime.mjs';
 
 function executable(file) {
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile() || fs.statSync(file).size === 0) throw new Error('release refused: prerequisite executable missing: ' + file);
@@ -13,7 +14,11 @@ function run(file, args, env, input = '') {
   if (result.error || result.signal) throw new Error('release refused: prerequisite did not run: ' + path.basename(file));
   return { status: result.status, output: (result.stdout || '') + (result.stderr || '') };
 }
-export function verifyPrerequisites({ ghidraHome, jdkHome }) {
+// nodeBin is the Node runtime the bundle will CARRY (not the Node running
+// this build): it is executed and must be the pinned version with the
+// post-quantum APIs. The bundle no longer depends on an external Node.
+export function verifyPrerequisites({ ghidraHome, jdkHome, nodeBin }) {
+  if (!nodeBin) throw new Error('release refused: the Node runtime to bundle is required');
   if (!ghidraHome || !jdkHome) throw new Error('release refused: real Ghidra and JDK homes are required');
   const propsFile = path.join(ghidraHome, 'Ghidra', 'application.properties');
   if (!fs.existsSync(propsFile)) throw new Error('release refused: Ghidra version metadata is missing');
@@ -40,8 +45,8 @@ export function verifyPrerequisites({ ghidraHome, jdkHome }) {
   const headless = executable(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless'));
   const help = run(headless, [], env);
   if (![0, 1].includes(help.status) || !/analyzeHeadless|Headless Analyzer|Usage:/i.test(help.output)) throw new Error('release refused: Ghidra headless launcher cannot start');
-  if (typeof crypto.encapsulate !== 'function' || typeof crypto.decapsulate !== 'function') throw new Error('release refused: Node lacks required post-quantum APIs');
-  crypto.generateKeyPairSync('ml-kem-768'); crypto.generateKeyPairSync('ml-dsa-65');
-  return { schema: 'scripture-armor.prerequisites/1', platform: process.platform, arch: process.arch, ghidraVersion: version, javaVersion, nodeVersion: process.version, requiresExternalNode: true,
-    nativeDecompilerSha256: crypto.createHash('sha256').update(fs.readFileSync(native)).digest('hex'), checks: ['java-version', 'native-decompiler-start', 'headless-launcher-start', 'node-pq-key-generation'] };
+  const node = probeNode(nodeBin);
+  if (node.version !== PINNED_NODE_VERSION) throw new Error(`release refused: bundled Node must be ${PINNED_NODE_VERSION}, got ${node.version}`);
+  return { schema: 'scripture-armor.prerequisites/1', platform: process.platform, arch: process.arch, ghidraVersion: version, javaVersion, nodeVersion: node.version, requiresExternalNode: false,
+    nativeDecompilerSha256: crypto.createHash('sha256').update(fs.readFileSync(native)).digest('hex'), checks: ['java-version', 'native-decompiler-start', 'headless-launcher-start', 'bundled-node-pq-key-generation'] };
 }

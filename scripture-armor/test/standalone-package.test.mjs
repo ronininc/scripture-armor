@@ -29,7 +29,7 @@ test('real standalone bundle closes dashboard imports, isolates product policy a
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-real-standalone-'));
   const out = path.join(temp, 'bundle');
   try {
-  execFileSync(process.execPath, [path.join(ROOT, 'build-standalone.mjs'), '--out', out, '--ghidra-home', process.env.SCRIPTURE_GHIDRA_HOME, '--jdk-home', process.env.JAVA_HOME], { stdio: 'pipe', timeout: 180000 });
+  execFileSync(process.execPath, [path.join(ROOT, 'build-standalone.mjs'), '--out', out, '--ghidra-home', process.env.SCRIPTURE_GHIDRA_HOME, '--jdk-home', process.env.JAVA_HOME, '--node-bin', process.execPath, '--allow-nonportable-node'], { stdio: 'pipe', timeout: 180000 });
   const manifest = JSON.parse(fs.readFileSync(path.join(out, 'BUNDLE.json'), 'utf8'));
   const records = new Map(manifest.files.map((record) => [record.path, record]));
   for (const rel of REQUIRED) {
@@ -40,17 +40,22 @@ test('real standalone bundle closes dashboard imports, isolates product policy a
   const imports = [...dashboard.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)].map((match) => match[1]);
   for (const rel of imports) assert.ok(records.has(rel), `dashboard import ${rel} is absent from BUNDLE.json`);
   assert.equal(manifest.product, 'standalone');
-  assert.equal(manifest.prerequisites.requiresExternalNode, true);
+  assert.equal(manifest.prerequisites.requiresExternalNode, false);
+  assert.equal(manifest.prerequisites.node.version, manifest.runtime.node.version);
+  assert.equal(records.get('runtime/node/bin/node')?.sha256, manifest.runtime.node.sha256);
+  assert.ok(records.has('runtime/node/LICENSE') && records.has('vault/vault.mjs') && records.has('firewall/baseline.mjs') && records.has('littlebrother/lib/littlebrother.mjs'));
+  assert.ok(![...records.keys()].some((rel) => rel.endsWith('.sla.lock') || /(^|\/)test\//.test(rel) && !rel.startsWith('tools/')));
   assert.ok(manifest.prerequisites.checks.includes('native-decompiler-start'));
   const home = path.join(temp, 'synthetic-home'); fs.mkdirSync(home);
-  const query = JSON.parse(execFileSync(process.execPath, [path.join(out, 'product-paths.mjs'), '--home', home], { encoding: 'utf8' }));
+  const bundledNode = path.join(out, 'runtime', 'node', 'bin', 'node');
+  const query = JSON.parse(execFileSync(bundledNode, [path.join(out, 'product-paths.mjs'), '--home', home], { encoding: 'utf8' }));
   assert.equal(query.identityDir, path.join(home, '.scripture-armor'));
   assert.equal(query.serviceLabel, 'org.ronininc.scripture-vaultd');
   const other = path.join(home, '.kingmaker', 'scripture-armor'); fs.mkdirSync(other, { recursive: true });
   fs.writeFileSync(path.join(other, 'identity.json'), 'synthetic opposing-store sentinel, not key material');
   for (const script of ['armor.mjs', 'vaultd.mjs', 'launch.mjs']) {
     const args = script === 'armor.mjs' ? ['identity'] : script === 'vaultd.mjs' ? ['status'] : [];
-    assert.throws(() => execFileSync(process.execPath, [path.join(out, script), ...args, '--identity-dir', other], { env: { ...process.env, HOME: home }, stdio: 'pipe', timeout: 10000 }), /Command failed/);
+    assert.throws(() => execFileSync(bundledNode, [path.join(out, script), ...args, '--identity-dir', other], { env: { ...process.env, HOME: home }, stdio: 'pipe', timeout: 10000 }), /Command failed/);
   }
   assert.equal(fs.readFileSync(path.join(other, 'identity.json'), 'utf8'), 'synthetic opposing-store sentinel, not key material');
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
