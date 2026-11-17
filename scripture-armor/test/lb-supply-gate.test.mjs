@@ -208,3 +208,22 @@ test('bundle-vs-official comparison: identical, pruned (manifest-covered), unexp
   assert.equal(machoSegmentHashes(Buffer.from('not a mach-o file at all, really')), null);
   if (process.platform === 'darwin') { const h = machoSegmentHashes(fs.readFileSync('/bin/ls')); assert.ok(h.length >= 1 && Object.keys(h[0].segs).some((k) => k.startsWith('__TEXT,__text'))); }
 });
+
+test('bundle comparison straight from a release zip (no extraction) matches the directory comparison', { skip: !darwin && 'macOS zip tool' }, async () => {
+  const { compareTrees } = await import('../littlebrother/supply/compare-bundle.mjs');
+  const d = tmp(); const a = path.join(d, 'rel'); const b = path.join(d, 'bundle');
+  fs.mkdirSync(path.join(a, 'support'), { recursive: true }); fs.mkdirSync(path.join(b, 'support'), { recursive: true });
+  fs.writeFileSync(path.join(a, 'support', 'same.txt'), 'same'.repeat(500)); fs.writeFileSync(path.join(b, 'support', 'same.txt'), 'same'.repeat(500));
+  fs.writeFileSync(path.join(a, 'support', 'diff.txt'), 'a'); fs.writeFileSync(path.join(b, 'support', 'diff.txt'), 'b');
+  assert.equal(spawnSync('/usr/bin/zip', ['-qr', path.join(d, 'r.zip'), 'rel'], { cwd: d }).status, 0);
+  const z = compareTrees(null, b, { officialZip: path.join(d, 'r.zip'), zipRoot: 'rel/' });
+  assert.deepEqual(z.summary, compareTrees(a, b).summary); assert.equal(z.summary.identical, 1); assert.equal(z.summary.differs, 1);
+});
+
+test('selective sandboxed extraction takes only the requested members', { skip: !darwin && 'macOS only' }, async () => {
+  const d = tmp(); const rel = path.join(d, 'g', 'Ghidra', 'Features', 'Decompiler', 'os', 'mac_arm_64'); fs.mkdirSync(rel, { recursive: true });
+  fs.writeFileSync(path.join(rel, 'decompile'), 'bin'); fs.mkdirSync(path.join(d, 'g', 'docs')); fs.writeFileSync(path.join(d, 'g', 'docs', 'big.html'), 'x'); fs.writeFileSync(path.join(d, 'g', 'LICENSE'), 'L');
+  assert.equal(spawnSync('/usr/bin/zip', ['-qr', path.join(d, 'g.zip'), 'g'], { cwd: d }).status, 0);
+  const t = await extractInSandbox(path.join(d, 'g.zip'), path.join(d, 'x'), 'zip', { include: ['*/os/*', '*LICENSE*'] });
+  assert.deepEqual(t.files.map((f) => f.path).sort(), ['g/Ghidra/Features/Decompiler/os/mac_arm_64/decompile', 'g/LICENSE']);
+});

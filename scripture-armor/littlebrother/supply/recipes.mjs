@@ -188,7 +188,12 @@ export const RECIPES = [
   {
     tool: 'ghidra', displayName: 'Ghidra (Armor binary-scan engine)', version: '12.2', platform: 'all (Java) + darwin-arm64 natives', kind: 'armor-engine',
     upstream: 'https://github.com/NationalSecurityAgency/ghidra',
-    artifact: { url: GH('NationalSecurityAgency/ghidra', 'Ghidra_12.2_build', 'ghidra_12.2_PUBLIC_20261016.zip'), name: 'ghidra_12.2_PUBLIC_20261016.zip', extract: 'zip', approxMB: 570 },
+    artifact: { url: GH('NationalSecurityAgency/ghidra', 'Ghidra_12.2_build', 'ghidra_12.2_PUBLIC_20261016.zip'), name: 'ghidra_12.2_PUBLIC_20261016.zip', extract: 'zip', approxMB: 570,
+      // ~1.3 GB unpacked would take the shared 8 GB Mac below the 5 GB free floor: unpack only what the gate must scan
+      // (native executables/libraries under */os/*, launch scripts, Python/shell scripts) plus every licence/notice file.
+      // The full per-file provenance comparison reads the verified zip in place (compare-bundle.mjs --official-zip).
+      extractInclude: ['*/os/*', '*/support/*', '*/ghidraRun', '*.sh', '*.py', '*.bat', '*LICENSE*', '*NOTICE*', '*/licenses/*', '*/GPL/*'],
+      extractWhy: 'disk floor: natives + scripts + notices only; per-file provenance of the whole release is checked from the zip in place' },
     checksum: { type: 'github-digest', repo: 'NationalSecurityAgency/ghidra', tag: 'Ghidra_12.2_build', alsoReleaseNotes: true },
     signatures: [{ type: 'gh-attestation', repo: 'NationalSecurityAgency/ghidra' }],
     licence: { spdx: 'Apache-2.0 (+ GPL-3.0 components under GPL/)', class: 'permissive+gpl-components' },

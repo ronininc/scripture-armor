@@ -147,8 +147,10 @@ export async function processRecipe(r, ctx) {
 
   // 4. sandboxed extraction
   await guard();
-  const tree = await withLock(ctx.lock, `extract ${r.tool}`, () => extractInSandbox(artifactFile, ex, r.artifact.extract));
-  entry.extraction = { sandbox: 'sandbox-exec: network denied, writes only to the extraction dir', tool: r.artifact.extract, files: tree.files.length, links: tree.links.length, problems: tree.problems };
+  const include = r.artifact.extractInclude ?? [];
+  const tree = await withLock(ctx.lock, `extract ${r.tool}`, () => extractInSandbox(artifactFile, ex, r.artifact.extract, { include }));
+  entry.extraction = { sandbox: 'sandbox-exec: network denied, writes only to the extraction dir', tool: r.artifact.extract, files: tree.files.length, links: tree.links.length, problems: tree.problems,
+    ...(include.length ? { partial: true, include, why: r.artifact.extractWhy ?? 'selective extraction' } : {}) };
   if (r.artifact.extract === 'pkg') {
     // A flat .pkg expands to <name>.pkg/Payload/... and Scripts; record install scripts (never run).
     entry.extraction.installerScripts = tree.files.filter((f) => /\/Scripts\//.test(f.path)).map((f) => f.path);
