@@ -65,7 +65,9 @@ export class Flow {
     this.meshAddr = meshAddr; // this endpoint's mesh address (M.9 identity)
     this.flowId = crypto.randomUUID();
     this.eph = crypto.generateKeyPairSync('x25519');
-    this.key = null;
+    this.key = null; // set once the flow is open (true); the directional keys are sendKey / recvKey
+    this.sendKey = null;
+    this.recvKey = null;
     this.sendCounter = 0;
     this.recvCounter = 0;
     this.sentHead = 'GENESIS';
@@ -105,8 +107,18 @@ export class Flow {
     });
     const shared = crypto.diffieHellman({ privateKey: this.eph.privateKey, publicKey: peerEph });
     const salt = Buffer.from(this.flowId, 'utf8');
-    this.key = Buffer.from(crypto.hkdfSync('sha256', shared, salt,
-      Buffer.from('scripture-armor/flow/v1'), 32));
+    // Security review 2026-11-17 (F-1): v1 derived ONE key for both directions while each side's
+    // counter nonce started at 1, so the first frame each way reused (key, nonce): ChaCha20 keystream
+    // and Poly1305 one-time-key reuse (passive plaintext recovery of an echo, forgery). v2 derives a
+    // key PER DIRECTION, bound to (sender eph, receiver eph); counter nonces stay unique per key.
+    const myEph = xPubRaw(this.eph.publicKey);
+    const theirEph = Buffer.from(doc.body.eph_pub, 'base64url');
+    if (theirEph.length !== 32 || theirEph.equals(myEph)) return this.kill('flow-hello-invalid');
+    const dirKey = (from, to) => Buffer.from(crypto.hkdfSync('sha256', shared, salt,
+      Buffer.concat([Buffer.from('scripture-armor/flow/v2/direction\n'), from, to]), 32));
+    this.sendKey = dirKey(myEph, theirEph);
+    this.recvKey = dirKey(theirEph, myEph);
+    this.key = true;
     return { ok: true };
   }
 
@@ -120,8 +132,10 @@ export class Flow {
     if (this.dead) return { ok: false, error: `flow-dead: ${this.dead}` };
     if (!this.key) return { ok: false, error: 'flow-not-open' };
     const counter = ++this.sendCounter;
-    const sealed = aeadSeal(this.key, counterNonce(counter), plaintext);
-    const digest = sha256Hex(plaintext);
+    const sealed = aeadSeal(this.sendKey, counterNonce(counter), plaintext);
+    // F-2: the chain runs over the SEALED frame bytes, not the plaintext. Receipts travel in clear
+    // NDJSON; a plaintext-hash chain let a passive observer confirm guessed low-entropy payloads.
+    const digest = sha256Hex(sealed);
     this.sentHead = this.sentHead === 'GENESIS'
       ? sha256Hex(Buffer.from(digest, 'hex'))
       : chainStep(this.sentHead, digest);
@@ -137,12 +151,12 @@ export class Flow {
     }
     let plain;
     try {
-      plain = aeadOpen(this.key, counterNonce(frame.counter), unb64(frame.body_b64));
+      plain = aeadOpen(this.recvKey, counterNonce(frame.counter), unb64(frame.body_b64));
     } catch {
       return this.kill('flow-aead-failure: packet altered or foreign (chain mismatch)');
     }
     this.recvCounter = frame.counter;
-    const digest = sha256Hex(plain);
+    const digest = sha256Hex(unb64(frame.body_b64)); // F-2: same sealed-frame digest the sender chained
     this.recvHead = this.recvHead === 'GENESIS'
       ? sha256Hex(Buffer.from(digest, 'hex'))
       : chainStep(this.recvHead, digest);
