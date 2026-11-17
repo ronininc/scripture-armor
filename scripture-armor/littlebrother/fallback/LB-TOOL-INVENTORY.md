@@ -26,7 +26,7 @@ started but needs a target type the probe did not create (TLS/SSH/SMB/WinRM/LAN/
 | nmap | `nmap` in kali-bench (sha256:c960c418394d…) | 7.991+dfsg-1kali1 | NPSL 0.95 upstream (Debian repackages as nmap+dfsg) — no redistribution in proprietary products without Nmap OEM | linux-arm64 only | licensing-decision | ran (exit 0): 8000/tcp open  http-alt |
 | sqlmap | `sqlmap` in kali-bench (sha256:c960c418394d…) | 1.10.10-1 | GPL-2.0+ with sqlmap derived-work interpretation; commercial licence sold | linux-arm64 only | licensing-decision | ran (exit 0):  |
 | metasploit | `msfconsole` in kali-bench (sha256:c960c418394d…) | 6.5.7-0kali1 | BSD-3-Clause framework; bundled third-party components vary | linux-arm64 only | licensing-decision | ran (exit 0): Framework: 6.5.7-dev |
-| nikto | `nikto` in kali-bench (sha256:c960c418394d…) | 1:2.6.1-0kali1 | GPL-2 code; databases only distributable inside the official package | linux-arm64 only | licensing-decision | ran (exit 0): + Target IP:          127.0.0.1 + Target Hostname:    127.0.0.1 + Target Port:        8000 + Server: SimpleHTT |
+| nikto | `nikto` in kali-bench (sha256:c960c418394d…) | 1:2.6.1-0kali1 | GPL-3.0 code (upstream 2.6.1 COPYING states version 3 — corrected 2026-11-17, see littlebrother/supply/licence-matrix-2026-11-17.json); databases only distributable inside the official package | linux-arm64 only | licensing-decision | ran (exit 0): + Target IP:          127.0.0.1 + Target Hostname:    127.0.0.1 + Target Port:        8000 + Server: SimpleHTT |
 | nuclei | `nuclei` in kali-bench (sha256:c960c418394d…) | 3.11.1-0kali1 | MIT (Go module notices required) | linux-arm64 only | redistributable-permissive | ran (exit 0): [lb-fixture-title] [http] [info] http://127.0.0.1:8000/ |
 | ffuf | `ffuf` in kali-bench (sha256:c960c418394d…) | 2.3.0-1 | MIT | linux-arm64 only | redistributable-permissive | ran (exit 0): admin index.html |
 | gobuster | `gobuster` in kali-bench (sha256:c960c418394d…) | 3.8.2-1 | Apache-2.0 | linux-arm64 only | redistributable-permissive | ran (exit 0): index.html           (Status: 200) [Size: 69] admin                (Status: 301) [Size: 0] [--> /admin/] |
@@ -80,3 +80,6 @@ Linux x64 / Windows: no images present (bench and artex are arm64 only).
 - **Not redistributable:** Burp Suite (proprietary).
 - **Scope/boundary review regardless of licence:** Metasploit/msfvenom, hydra, responder, evil-winrm, SET, BeEF, netexec
   (exploitation, credential attacks, LAN poisoning, social engineering) — LB currently has adapters only for http-probe and nuclei.
+
+## Supply-chain clearance (2026-11-17)
+Per-tool provenance, scan, licence and admission status for the quarantined native artifacts: `littlebrother/supply/CLEARANCE-REPORT.md`. Today zero third-party tools are packaged.
