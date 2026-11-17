@@ -189,9 +189,18 @@ function storeKeyForDir(dir) {
   return null;
 }
 
+// Written by the explicit, owner-approved identity migration (vault/legacy-migration.mjs) when the
+// plaintext identity.json is retired into the v5 vault. While it exists, loadIdentity() refuses:
+// a missing identity.json must never be read as "no identity yet" (callers would silently create a
+// NEW identity and orphan every package sealed to the old one). Roll the migration back to undo.
+export const IDENTITY_VAULT_MARKER = 'identity.vault-migrated.json';
+
 export function loadIdentity(dir) {
   dir = assertProductIdentityDir(dir);
   const file = path.join(dir, 'identity.json');
+  if (fs.existsSync(path.join(dir, IDENTITY_VAULT_MARKER))) {
+    throw new Error('identity-in-vault: this identity was migrated into the Scripture Armor vault (identity.vault-migrated.json); unattended use of the plaintext identity is retired. Unlock the vault, or roll the migration back with the vault migration command.');
+  }
   if (!fs.existsSync(file)) return null;
   const identityStat = fs.lstatSync(file);
   if (!identityStat.isFile() || identityStat.isSymbolicLink() || identityStat.nlink !== 1) throw new Error('identity must be a private single-link file, not an alias');
@@ -267,6 +276,7 @@ export function generateIdentityRecord(label) {
 
 export function createIdentity(dir, label) {
   dir = assertProductIdentityDir(dir);
+  if (fs.existsSync(path.join(dir, IDENTITY_VAULT_MARKER))) throw new Error('identity-in-vault: refusing to create a new identity over a migrated one (roll the migration back instead)');
   ensureDir(dir);
   const id = generateIdentityRecord(label);
   writeSecret(path.join(dir, 'identity.json'), JSON.stringify(id, null, 2));

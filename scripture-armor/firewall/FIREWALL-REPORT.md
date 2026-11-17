@@ -253,3 +253,60 @@ Two optional additions. Existing behaviour is unchanged when they are not config
 - `restore()` then uses an older bundle signed by an unrevoked key. If none exists and `fallbackBaseline` is set, it enforces the bundled baseline (`slot: bundled-baseline-fallback`, alert `stored-policy-not-trusted-baseline-enforced`).
 
 Tests are in `vault/test/vault-firewall.test.mjs`. See `vault/VAULT-REPORT.md`.
+
+## Addendum 2026-11-17: firewall keys and rollback anchor in the v5 vault (branch build/armor-vault-integration)
+
+Everything here is optional. Without a vault binding, `createPolicyStore` / `createEnrollmentPort` behave as before, and the 102 tests above still pass unchanged. Details and the full rollback table are in `vault/VAULT-REPORT.md` §9; the inventory is in `vault/INTEGRATION-MAP.md`.
+
+**Implemented and tested** (`firewall/test/vault-binding.test.mjs`, 7/7; software tier, TEST keys, fake adapter)
+
+**Device-key custody** (`device-key-custody.mjs`)
+- `file` is the legacy custody (unchanged).
+- With `vault` custody, the Ed25519 device key is a vault entry. Signing a stored local policy or an enrollment request then needs an unlocked vault plus a fresh, purpose-bound, single-use grant.
+- Verification at boot uses the public key pinned in the vault manifest, with the vault locked.
+- With vault custody, no key file exists in the profile (tested).
+- An existing PEM moves only through the explicit `vault/migrate-cli.mjs firewall-device-key` (dry-run / apply / retire / rollback). It keeps the same key, so the enrollment certificate and device-bound bundles stay valid.
+
+**`createVaultFirewallBinding()`** (`vault-binding.mjs`) gives one vault for the store:
+- device key;
+- owner-edit verifier;
+- policy anchor.
+
+**Policy anchor** (revision + digest + revocation epoch in the vault manifest)
+- **Detected:**
+  - policy files rolled back alone, or `trust-state.json` rolled back alone → `policy-rollback-detected` / `revocation-rollback-detected`. The policy still enforces and an alert is raised. Older candidates are refused (`stale-revision-anchored`);
+  - vault files rolled back alone → `anchor-unavailable`, and the bundled baseline is enforced.
+- **Not detected on the software tier:** a restore of policy files, vault files and the checkpoint file together.
+- A **simulated** monotonic counter detects that last case. It is a protocol test only, not a TPM.
+
+**Tamper** of each stored object is detected and enforcement falls back (never open). The objects tested:
+- current and previous policy slots;
+- the device-key record;
+- the device-key entry;
+- the anchor record.
+
+**Denied access** refuses, and neither the adapter nor the store changes, for:
+- no grant;
+- wrong purpose;
+- wrong requester;
+- a replayed grant;
+- an expired grant;
+- a locked session;
+- an enrollment request while locked.
+
+**Lapse vs revocation**
+- **Lapse:**
+  - status is `lapsed-protected` with updates paused;
+  - vault unlock, owner edits and restore are unaffected;
+  - vendor updates are refused.
+- **Revocation:**
+  - status is `revoked` with `alert: security-revocation`;
+  - the last verified safe policy is kept (a revoked current bundle → the previous verified policy, with the below-anchor state reported).
+- Status runs use the SIMULATION coordinator (`deviceProtected:false`).
+
+**Offline restart:** a separate node process with network denied by `sandbox-exec` restores the vault-anchored owner edit with the vault locked, no server, and an empty production issuer keyset.
+
+**Design-only / not done**
+- No hardware-backed device key: the SE / TPM / StrongBox gap above remains. The vault custody is Argon2id-passphrase software tier.
+- The anchor is not updated automatically after unattended vendor updates. It lags (`anchor-behind`) until the owner unlocks.
+- Nothing is wired into a shipped app: `vault/` and `firewall/` are not in the package `files`.
