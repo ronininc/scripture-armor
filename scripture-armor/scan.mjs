@@ -554,13 +554,16 @@ function ghidraVersion(home) {
   return `ghidra ${path.basename(home)}`;
 }
 
-function spawnWithTimeout(cmd, args, { timeoutMs, env, cwd }) {
+// Timeout kills the WHOLE process group (2026-11-17 fix): analyzeHeadless is a wrapper whose Java child kept the stdio
+// pipes open after the wrapper was killed, so 'close' never fired and a timed-out scan hung indefinitely.
+export function spawnWithTimeout(cmd, args, { timeoutMs, env, cwd }) {
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const group = process.platform !== 'win32';
+    const proc = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: group });
     let out = '', err = '', timedOut = false;
     proc.stdout.on('data', (d) => { out += d; if (out.length > 4 * 1024 * 1024) out = out.slice(-4 * 1024 * 1024); });
     proc.stderr.on('data', (d) => { err += d; if (err.length > 4 * 1024 * 1024) err = err.slice(-4 * 1024 * 1024); });
-    const timer = setTimeout(() => { timedOut = true; try { proc.kill('SIGKILL'); } catch {} }, timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; try { if (group) process.kill(-proc.pid, 'SIGKILL'); else proc.kill('SIGKILL'); } catch { try { proc.kill('SIGKILL'); } catch {} } }, timeoutMs);
     proc.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: err + String(e), timedOut }); });
     proc.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err, timedOut }); });
   });
