@@ -56,7 +56,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
-  loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature,
+  loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature, expectedSenderFor,
   armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
   frameDigestKind, storeIntegrityKey, outboxSummary, macEqualHex,
@@ -598,6 +598,18 @@ function serve(flags) {
     }
     return null;
   }
+  // F-3 (security review 2026-11-17): every package this daemon verifies is
+  // checked against the claimed sender's ENROLLED keys when the sender is
+  // known here (this copy, or an address-book entry): the frame's Ed25519
+  // AND ML-DSA-65 keys must be the enrolled ones. A frame naming a known
+  // sender with any other ML-DSA key — or a classical-only (v<4) frame —
+  // does not verify. An unknown sender can only be self-consistent.
+  function verifyPackageFrame(frame, body) {
+    let book = {};
+    try { book = loadAddressBook(dir); } catch { return false; } // tampered book: fail closed
+    const pin = expectedSenderFor(frame, { me: id, book });
+    return verifyFrameSignature(frame, body, pin ? { expectedSender: pin } : {});
+  }
   function peerBySealFp(fp) {
     const book = loadAddressBook(dir);
     for (const [label, peer] of Object.entries(book)) {
@@ -816,7 +828,7 @@ function serve(flags) {
     const rf = parsed.frame;
     if (rf.canary !== reportCanary) return { ok: false, reason: 'report-mismatch: sibling report canary differs from the bound report' };
     if (rf.recipient_seal_fp !== id.sealFp) return { ok: false, reason: 'report-mismatch: report was not sealed to this copy' };
-    if (!verifyFrameSignature(rf, parsed.body)) return { ok: false, reason: 'report-mismatch: report frame signature invalid' };
+    if (!verifyPackageFrame(rf, parsed.body)) return { ok: false, reason: 'report-mismatch: report frame signature invalid' };
     let record;
     try {
       const payload = armorDecode(parsed.body, Buffer.from(rf.armor_seed, 'base64'));
@@ -999,7 +1011,7 @@ function serve(flags) {
     if (frame.canary !== cand.canary) return refuseRec('the package at the recorded path carries a different canary now');
     if (frame.recipient_seal_fp !== id.sealFp) return refuseRec('the package is not sealed to this copy');
     if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) return refuseRec('recipient-kem-mismatch: this v4 package was not KEM-sealed to this copy');
-    if (!verifyFrameSignature(frame, body)) return refuseRec('the frame signature no longer verifies');
+    if (!verifyPackageFrame(frame, body)) return refuseRec('the frame signature no longer verifies');
     if (frame.expiry && Date.parse(frame.expiry) < Date.now()) return refuseRec('the package has expired');
     if (revocationInForce(frame.sender_sign_fp)) return refuseRec('the sender stands revoked');
     if (loadRegistry().entries[frame.canary]) return refuseRec('the canary registered through an ordinary path meanwhile — recovery is moot');
@@ -1337,7 +1349,7 @@ function serve(flags) {
       if (!verifyOnly
         && registryIntegrityOk()
         && (frame.sender_sign_fp === id.signFp || peerBySignFp(frame.sender_sign_fp))
-        && verifyFrameSignature(frame, body)
+        && verifyPackageFrame(frame, body)
         && !(frame.expiry && Date.parse(frame.expiry) < Date.now())
         && !revocationInForce(frame.sender_sign_fp)) {
         pruneRecoveryCandidates();
@@ -1447,7 +1459,7 @@ function serve(flags) {
     }
     entry.tierSnapshot = issued.tier ?? null;
     entry.notices = buildNotices(issued, frame);
-    if (!verifyFrameSignature(frame, body)) {
+    if (!verifyPackageFrame(frame, body)) {
       // A registered canary presented with an invalid frame signature
       // is a forgery-shaped event: beacon it (doctrine: mismatches at
       // this boundary are beacon events), then refuse.
@@ -1768,7 +1780,7 @@ function serve(flags) {
       refuseActivation(conn, frame, req.path, 'package expired');
       return;
     }
-    if (!verifyFrameSignature(frame, parsed.body)) {
+    if (!verifyPackageFrame(frame, parsed.body)) {
       beacon(conn, { frame, filePath: req.path, reason_class: 'bad-frame-signature' });
       return;
     }
@@ -1982,7 +1994,7 @@ function serve(flags) {
       const rev = revokedSenderBeacon(issued);
       if (rev) { beacon(conn, { frame, filePath: req.path, reason_class: 'revoked-sender', expected: { revoked_at: rev.at, revocation_id: rev.id } }); return; }
     }
-    if (!verifyFrameSignature(frame, parsed.body)) { beacon(conn, { frame, filePath: req.path, reason_class: 'bad-frame-signature' }); return; }
+    if (!verifyPackageFrame(frame, parsed.body)) { beacon(conn, { frame, filePath: req.path, reason_class: 'bad-frame-signature' }); return; }
     let manifest;
     try {
       const payload = armorDecode(parsed.body, Buffer.from(frame.armor_seed, 'base64'));
