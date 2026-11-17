@@ -155,3 +155,23 @@ test('no caller paid=true and no local paid-activation marker can activate', asy
   assert.equal(world.count('firewall.attach'), 0);
   assert.throws(() => createFirewallEntitlement({ account: { paid: true }, clock: world.ports().clock }));
 });
+
+test('signed-receipt refusals: lapsed and revoked stay distinct; no issuer key is its own state; running protection is never removed', async (t) => {
+  for (const [membership, state, kind] of [['lapsed-signed', 'lapsed', 'lapse'], ['revoked-signed', 'revoked', 'security-revocation'], ['issuer-key-not-provisioned', 'receipt-issuer-not-provisioned', 'unverifiable']]) {
+    const world = createWorld({ membership });
+    const e = createFirewallEntitlement({ account: world.ports().account, clock: world.ports().clock });
+    assert.equal((await e.refresh()).state, state, membership);
+    const p = entitlementPermissions(state);
+    assert.equal(p.kind, kind);
+    assert.equal(p.mayActivate, false); assert.equal(p.mayReceiveUpdates, false);
+    assert.equal(p.keepLastKnownGood, true, 'existing protection is never removed by billing or revocation');
+    assert.equal(p.mayBlockAllForBilling, false);
+  }
+  // Lapse after a verified install keeps the firewall attached (lapsed-protected), exactly as the unsigned-era lapse did.
+  const dir = tempProfile(t); const world = createWorld();
+  await simCoordinator(dir, world).run();
+  world.w.membership = 'lapsed-signed'; world.w.wall += 25 * HOUR; world.w.mono += 25 * HOUR;
+  const { status } = await simCoordinator(dir, world).run();
+  assert.equal(status.state, 'protected'); assert.equal(status.label, 'lapsed-protected');
+  assert.ok(status.reasons.includes('entitlement-lapsed'));
+});

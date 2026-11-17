@@ -8,8 +8,10 @@
 //  - tampered / wrong device / unknown key / malformed -> 'invalid' (never authorizes anything)
 //  - clock moved backwards      -> 'clock-back' (never authorizes updates)
 //  - no production issuer key   -> 'issuer-key-not-provisioned' (blocked; NO unsigned fallback)
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
-import { verifyEnvelope } from './signing.mjs';
+import { keyFingerprint, publicKeyToB64, verifyEnvelope } from './signing.mjs';
 import { ensurePrivateDir, readPrivateJson, writePrivateJson } from './profile-store.mjs';
 
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -77,6 +79,14 @@ export function isRevoked(rev, { receiptId, deviceFingerprint, enrollmentId, pol
   return null;
 }
 
+/**
+ * The SKU an Armor entitlement receipt must carry in its signed `plan` claim. It is the CRM SKU catalog's
+ * Scripture Armor entry (crm worker/sku-catalog.ts `sku: 'scripture-armor'`, skuStatus 'proposed' — the owner has
+ * not ruled the SKU id yet). A receipt for any other SKU is 'invalid' (reason 'wrong-sku') on every path:
+ * online client, firewall offline restart and Little Brother.
+ */
+export const ARMOR_ENTITLEMENT_SKU = 'scripture-armor';
+
 const RECEIPT_KEYS = ['product', 'account', 'deviceFingerprint', 'plan', 'issuedAt', 'notBefore', 'expiresAt', 'receiptId', 'issuerKeyId', 'revocationEpoch'];
 
 /**
@@ -93,6 +103,7 @@ export function verifyReceipt(envelope, { keyset, mode = 'production', deviceFin
   if (r.product !== 'scripture-armor' || !ID.test(r.account) || !FPR.test(r.deviceFingerprint) || !ID.test(r.plan) || !ID.test(r.receiptId)
     || ![r.issuedAt, r.notBefore, r.expiresAt, r.revocationEpoch].every(isInt) || r.notBefore > r.expiresAt || r.issuedAt > r.expiresAt) return { state: 'invalid', reason: 'malformed' };
   if (r.issuerKeyId !== v.keyId) return { state: 'invalid', reason: 'issuer-key-mismatch' };
+  if (r.plan !== ARMOR_ENTITLEMENT_SKU) return { state: 'invalid', reason: 'wrong-sku' };
   if (r.deviceFingerprint !== deviceFingerprint) return { state: 'invalid', reason: 'wrong-device' };
   const clock = observeClock(profileDir, wallNowMs);
   if (clock.state !== 'ok') return { state: 'clock-back', reason: clock.state, receipt: r };
@@ -104,6 +115,27 @@ export function verifyReceipt(envelope, { keyset, mode = 'production', deviceFin
   if (now + skew < r.notBefore) return { state: 'not-yet-valid', reason: 'not-yet-valid', receipt: r };
   if (now - skew >= r.expiresAt) return { state: 'lapsed', reason: 'receipt-expired', receipt: r };
   return { state: 'valid', reason: 'ok', receipt: r };
+}
+
+const DEVICE_KEY = path.join('device-key', 'device-ed25519.pem');
+const MOVED_MARKER = path.join('device-key', 'MOVED-TO-VAULT.json');
+
+/**
+ * Read-only: this profile's device (install) key fingerprint — the install binding every entitlement receipt is
+ * checked against. Never creates a key (enrollment.ensureDeviceKey does), so a check never mints a new install
+ * identity. Same file rules as the firewall: regular file, 0600, not a link.
+ */
+export function readDeviceIdentity(profileDir) {
+  if (!path.isAbsolute(profileDir || '')) return { ok: false, state: 'invalid', reason: 'profile-dir-must-be-absolute' };
+  if (fs.existsSync(path.join(profileDir, MOVED_MARKER))) return { ok: false, state: 'device-key-in-vault', reason: 'device-key-in-vault' };
+  const file = path.join(profileDir, DEVICE_KEY);
+  let st; try { st = fs.lstatSync(file); } catch { return { ok: false, state: 'no-device-key', reason: 'no-device-key' }; }
+  if (st.isSymbolicLink() || !st.isFile()) return { ok: false, state: 'invalid', reason: 'device-key-not-a-regular-file' };
+  if ((st.mode & 0o077) !== 0) return { ok: false, state: 'invalid', reason: 'device-key-permissions-too-open' };
+  try {
+    const pub = crypto.createPublicKey(crypto.createPrivateKey(fs.readFileSync(file, 'utf8')));
+    return { ok: true, fingerprint: keyFingerprint(pub), publicKeyB64: publicKeyToB64(pub) };
+  } catch { return { ok: false, state: 'invalid', reason: 'device-key-unreadable' }; }
 }
 
 export function storeReceipt(profileDir, envelope) { writePrivateJson(path.join(profileDir, RECEIPT_FILE), envelope); }
