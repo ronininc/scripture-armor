@@ -282,17 +282,22 @@ export function runSandboxed(argv, { writable, loopbackPort = null, env = {}, cw
 }
 
 const EXTRACTORS = {
-  zip: (a, d) => ['/usr/bin/unzip', '-q', '-o', a, '-d', d],
-  tar: (a, d) => ['/usr/bin/tar', '-x', '-f', a, '-C', d],
+  zip: (a, d, inc = []) => ['/usr/bin/unzip', '-q', '-o', a, ...inc, '-d', d],
+  tar: (a, d, inc = []) => ['/usr/bin/tar', '-x', '-f', a, '-C', d, ...inc.flatMap((g) => ['--include', g])],
   '7z': (a, d) => ['/usr/bin/tar', '-x', '-f', a, '-C', d], // bsdtar (libarchive) reads 7-Zip
   pkg: (a, d) => ['/usr/sbin/pkgutil', '--expand-full', a, path.join(d, 'pkg')],
 };
-/** Extract `archive` into a NEW `destDir` inside the sandbox. Returns the file list (see listTree). */
-export async function extractInSandbox(archive, destDir, kind) {
+/**
+ * Extract `archive` into a NEW `destDir` inside the sandbox. `include` (zip/tar glob patterns) extracts only the
+ * matching members — used when the disk cannot hold a full unpack; the record then says the extraction was partial.
+ * Returns the file list (see listTree).
+ */
+export async function extractInSandbox(archive, destDir, kind, { include = [] } = {}) {
   if (!EXTRACTORS[kind]) throw gateError('EXTRACT_KIND', `unsupported archive kind ${kind}`);
+  if (include.length && !['zip', 'tar'].includes(kind)) throw gateError('EXTRACT_KIND', `selective extraction is only supported for zip/tar`);
   if (fs.existsSync(destDir)) throw gateError('DEST_EXISTS', `${destDir} already exists`);
   fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
-  const r = await runSandboxed(EXTRACTORS[kind](archive, destDir), { writable: [destDir], timeoutMs: 900000 });
+  const r = await runSandboxed(EXTRACTORS[kind](archive, destDir, include), { writable: [destDir], timeoutMs: 900000 });
   if (r.code !== 0) throw gateError('EXTRACT_FAILED', `${kind} extraction failed (exit ${r.code}${r.timedOut ? ', timed out' : ''}): ${(r.stderr || r.stdout).slice(-400)}`);
   return listTree(destDir);
 }
