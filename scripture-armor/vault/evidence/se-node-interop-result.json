@@ -1,0 +1,6 @@
+{
+  "detail" : "Node-made se-hybrid-v1 wrap opened by the Secure Enclave helper",
+  "label" : "TEST-ONLY throwaway keys",
+  "ok" : true,
+  "vkSha256Matches" : true
+}
