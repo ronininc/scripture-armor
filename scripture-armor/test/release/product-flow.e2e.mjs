@@ -188,8 +188,8 @@ if (run('ghidra')) await R.step('real Ghidra scan from the bundle (Ghidra .sla.l
   const cc = runSync('/usr/bin/clang', ['-O0', '-o', path.join(fx, 'fixture-bin'), path.join(fx, 'fx.c')], { env: ENV });
   if (cc.code !== 0) return R.notRun('real Ghidra scan of a fixture binary', `clang unavailable: ${cc.stderr.slice(0, 200)}`);
   const r = bundled('scan.mjs', [path.join(fx, 'fixture-bin'), '--identity-dir', path.join(H, 'scan-id')], { cwd: H, timeout: 600000, env: { ...ENV, TMPDIR: `${H}/` } });
-  const verdict = /"verdict":"([a-z-]+)"/.exec(r.stdout)?.[1] ?? null;
-  R.check('bundled scan.mjs completes on a fixture binary with the bundled Ghidra/JDK', r.code === 0 && Boolean(verdict), { exit: r.code, verdict, ms: r.ms, ghidraMentions: (r.stdout.match(/ghidra/gi) || []).length, tail: r.stderr.slice(-300) });
+  let rec = null; try { rec = JSON.parse(r.stdout); } catch {}
+  R.check('bundled scan.mjs completes on a fixture binary with the bundled Ghidra/JDK (canonical scan record)', r.code === 0 && rec?.format === 'scripture-armor-scan/1' && Boolean(rec?.verdict) && /ghidra/i.test(rec?.engine?.name ?? ''), { exit: r.code, verdict: rec?.verdict ?? null, engine: rec?.engine ?? null, targetClass: rec?.target_class ?? null, confidence: rec?.analysis_confidence ?? null, shortfalls: rec?.shortfalls ?? null, ms: r.ms, stderrTail: r.stderr.slice(-300) });
   const perUser = runSync('/usr/bin/find', [H, '-name', '*.lock*']).stdout.trim().split('\n').filter(Boolean).length;
   R.info('lock files created in the per-user (temp HOME) analysis copy', perUser);
 });
