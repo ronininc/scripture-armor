@@ -1,0 +1,34 @@
+{
+  "epoch" : 1,
+  "kek" : "2UxYij7KoMd8JRUCEGdAjp3wenjQDerez9TNdbxsYUA=",
+  "label" : "TEST-ONLY: throwaway Secure Enclave keys created in-test, deleted after the run",
+  "pkMlkem" : "gbZvkZwchNVWragZ7yyJC1GZA9xP\/LZMo5XMDalF9Vcgo1zL0qI33sOETESQW\/yz0NUZnyNJmchI+JthQoozedYCgASXjgIr3pkfHhN0FKkCNjayWBcinSRhF8u9DeOZuxBQRZVwGtdEp\/OftbIqJxuJeAiz6wBnU4gQP0yOpFmLEvHKiPiZL9VT9nZNcQRHlbWzijXH4DkwU8qDx6JBzUJByWNtk8cGNHgPNRMOYdYA0CcLeWB+oLUj+qdn2ZdDYOKdQ6p50OEWH+GDi8gs86CzUoBO3TC6Vwcrh9uDiBVbfQOYIQE7CVElRkc6CfPCy2Yp2olR9vjL11JqZfONnlCyoqnC7VQrE9qVbeRsuWJ4e2hBmXnK2hc8IQyX2nM\/QBmNiijLn6AzJ8sZEiOMbVCVguR3+Ry7edx4npst6dvKFcYOO5xeL3MA4NTAQbFZ4ObEnuuwIoefWIIgDAly9pted\/EygRRyiwmD9QaHzOzMyzzFkBEZcVc2sol\/jSyyDaBP2PZXhZPJQ4GiVafN17G3\/tN1yIS\/lPNcupJSIht\/eIc5xssRYidAZ3qpXHsgihR0T3lGUoon41pq2mkk\/VOK2BQbGHhjOiYmRPsGTtQ5ytI45zqO0TpiIma7P5LFhmE25HrH\/dfI+pvM97t1ZkciSWeDnPldOdYouPJtRiae8OixQMcZuQJAGxqXEPpFpuAyCettiFFkI\/NswdI2NnMNpTLEPkV1Lpqd64SskxYvsfKsp9oHLaRvZ+mv9KElC\/eEnfaTF4PHJXkiiGWnCCIYOHJ\/TosnB8GIqZdP1OsHwcKBrAiJAlxj0Mkr8TxQIjktvwsd7Wu+0Fo0Q3qmPOFXeDksWHTOo1tk4cQNcxaNeSZtjJPIWCk3kBp0BGpXOCY4zDBOVqwb7LW6IGsHMNPDzgAam+NJ9JmJT8pW6laFmOC09sA2ZZcueeks4bGZoeFTCOUcr6DJg7UfOEM8TnJoTfFfI4Jmh0qWI2o0bHGuuuw2EPlxFqiG0\/kDPzAyhQJTpwMXDHqIaUNyWMak6ttUmdgslcpARfJhaBLM\/uEdFieNXYBkwoZPMuWU+umhPTyT2ZpqEmymWavAR8gx\/hQh1Go2f8AWkALE2UNYGfltciM3AAbLVwvPd0ZEDrjCB6Nq+qGqMfSu0uQZcpMEkRUywki7skEK1XNjmfBX3sJxGsFFMhk9SbSRjDfIf8caGSYEojYpT8yE0oAqarpWm1DAbNDHV+B4v8BAZGZinXd3Lma\/mOGQkbTMf2YN37qzwRGTBYWT29bLVViHI0JfdrSo14JMkkI++\/wzIndBJ6Ou8KkmiuWlt9sVApEF7VJPsyTGOHGP3ddFupnCS8wHBjacGGJDFBWVLlq0jEFaIxABB3etxzIgGwmmCnZjSuMNzgIMNMxd9QKbqVEHZHJWaUVmW2O+rjNVawuimaI1OIaB4tZSMUlSSTfECvAk0iZpPHsEstkTNfkEcCqpwtNQUOY+woR9a3zKQmOu7DeKVhIQvfYx5qtxZCWoelcbpJdqh9\/zmpSg9msyrlyAySCXFMKZBGA5\/7+bYWSK1BaPu6E=",
+  "pkP256" : "BPf1cvTK6j91g0+IcWubGHBKmW+yV\/\/bkkPcPT3E2jIpWReqiWNYjAGkyHWZZfMf0TmJjsoCUE8La234nHLXw00=",
+  "role" : "wrap-1",
+  "ssEcdh" : "ynV7yxWTzeQa3fXiN7q2GGxs0JwZ2I69WK3WnAQ1LOk=",
+  "ssMlkem" : "CZRoaSXFOS7CHILlumQewOk0TQ2H9C+9Kp7VEVqSme8=",
+  "transcriptSha256" : "41ed6183ca548942c2478fc27a587ba5aa19fd6614db8377a72f0cbb137ed481",
+  "vaultId" : "870e6d1900c3be0e73b78823d6f92355",
+  "vk" : "hBZmDsUbhzBnO71vwcSIkPhh\/jBSXipvrGScdI\/DdC4=",
+  "vkCommit" : "8bf568bd441ab2828e11b140b38fa0b432738c3d1fe6d82673ee306d361aecd0",
+  "wrap" : {
+    "alg" : "se-hybrid-v1",
+    "box" : {
+      "alg" : "aes-256-gcm",
+      "com" : "5bke4RvhgcPHHLKcrpmrtJzFdFVgsdtjpI9awtZrmxE=",
+      "ct" : "UQdsYsuDVgGZaCmKCXfDeDqiQ514cCIimWVSoDj8c\/Y=",
+      "nonce" : "JRmS40hwQ44NcJOc",
+      "tag" : "r9Nfh76JSelK3Akc5NopkQ=="
+    },
+    "ctMlkem" : "83t2tjjF6Iy19cyrWcxPFp4\/gPZ5ECIYV+j\/8A2XyR4mRO0P+pn+y6oAmfEfNTAiCHWg7WDJjNK3OHccyWLVRdpE2n9OhUu+CmJx1SK2iaIy0muyDheMHfIoQWC3BqS78l6PZjs6IyqDcuC346wFQ1QOwkPPXbjGKeh+VU2+mZy+QazZvUwjQ+NVRnvFhBWcxBiWGeZmRek2mi0vKzn15JONoxVVbFoBfh1RXnlcg9EAY+leCKWjJV4nsBudBLAB+O9waHw6dzMNRhJMZW0l82HX4tPQVPoFqKz73GFuBF7HqfWy2ngOQEcnlA+egnT89X0sFxypvUVTb9iIchOeQK2beN6W6dCGyBEVpS1Qun1jD3ir48wFHJ0YBhHg0SJb3DlwNp9hqArjFd8w2D5WiW4PnQspia\/AIsXAeqBdlWD6mkodbi\/WvWQzWCjMPZdKnTWsvtNFgt9Dy+4WC9v3V\/0NkP5hR85VdvG6cMqqC2fAM4P+XheGVviAiUH2TAhngDTuwlVELI0cmCau4l\/Fn6XhLJkk2zCZLdvHmTaP2crRp0aC5z\/h23NRzUv37hE5DiDuXh1\/5S+\/w8TGxNw5X5PG8ub0Do6fCxLM\/KvxJnEa0XwtfGqPM+7Ou5AV0D\/LRAJly5nLaO1Cs2QOCwKOpEcn\/5PLQl2yLpPitpUXGAKM5sRdyD93L5qp8bvmgk5tlaoZTg0qjXYh7uSsZdtr2u8W7hZZFOuhsNGYwa3SDpxBrgyW488OreJTeNGbiQqyW0Ml1Ds3hzit4IZc2wY1DWwzD5Tb8T0\/90ntF1c1YT5t0GOOUNLEA9w3TlTcWy5Et6RflMTa3fSkgF5OnJj\/1Fh+2PbN4dXmra8d2c9s1E\/YuKedWFjRRAtZR7cCI2G2fKT5clfFSh7BC\/70nAZIwB3FnqaupvsDaU7jJGKcq0G9zSPBc+L2EvCLK2Uo\/vGVmG4J6Z4c6PeFe5SwTyYFEHSjYZ3E8lUw92Dpeq0TBx7ZmBZslQu2FjK3KdhuoswNgivpcxYRhi2ddF+ffpCN0M48mjuq\/0c\/zLqQz2fhkEjkbrIC631ITH1V3XtCPYSu9ZJhTeCSkoGAaTCytrrFo5oBm6eQhTuI9MmODK4QekaHomAN0sJWuCgU3c2E\/H7yMxbvCU8dtk77Prgw0\/c9kURXacSzm21i0T35\/edEGXI\/FfTSgPp2YSETjtmzaRv6Kli7TZOGh2svPz7PKZ\/S0xQWKQ2oxfjjQYbv5whgiL8MYCisVP4odwjwzGRetS4HvOWMVMm6UA2kc7ewwtSLrOx7v1F0d0Co3WNJSGSw0n4pqGX+hgqDnxoWW\/IhLqH2yfJ7n1Xq04UHu46rAjRLs\/SSMLrhHMIAzPkLn4Ti+cdCGbyWArr\/0ikvlUB9LV6W1zoVdOzq66TbMVdSrMamZ0s3YQ2Wu8DcX2xQV02x8Mk=",
+    "curve" : "P-256",
+    "ephPub" : "BGhVLcaW51YMttj1ixBJqOnsz+4D5p3r5q5stNUPbJmYliLXjTeGEPGU10YVrno5jUQJHYDSNUGQ9IXTjrQWv3o=",
+    "epoch" : 1,
+    "format" : "scripture-armor.vault-wrap\/1",
+    "kem" : "ML-KEM-768",
+    "pkMlkemSha256" : "f59bcc03156112cc43f9bed92a738a5a64d13158fbb68acee1f9cfe57080d457",
+    "pkP256Sha256" : "94faf272b19e8981208962ddb90512f746186d3db095cbe1837ade143ad1c420",
+    "role" : "wrap-1",
+    "vaultId" : "870e6d1900c3be0e73b78823d6f92355"
+  }
+}

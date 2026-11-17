@@ -1,0 +1,53 @@
+# se-vault-test run 2026-11-17T03:53:27Z
+# macOS 26.6.2 (25G83); Apple M3; swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+# node v26.4.0 openssl 3.6.4
+# binary signature: CodeDirectory v=20400 size=3046 flags=0x20002(adhoc,linker-signed) hashes=92+0 location=embedded Signature=adhoc 
+## phase1 (process A)
+pid=24585 SecureEnclave.isAvailable=true os=Version 26.6.2 (Build 25G83)
+PASS  SE ML-KEM-768 key created via init(accessControl: [.privateKeyUsage], WhenUnlockedThisDeviceOnly)
+PASS  SE P-256 KeyAgreement key created with [.privateKeyUsage] (no presence prompt)
+PASS  ML-KEM-768 public key is 1184 bytes — 1184
+PASS  P-256 public key is 65-byte SEC1 uncompressed
+INFO  blob sizes: mlkem=1489 p256=324 (opaque SE-wrapped blobs, temp dir only)
+PASS  phase1: in-process SE unwrap returns VK
+PASS  phase1: KAT vector written for the Node cross-check
+RESULT phase1: all checks passed
+## node: wrap a TEST VK to the SE public keys (vault/combiner.mjs)
+node-wrap.json written (epoch 7, pk hashes f59bcc031561…/94faf272b19e…)
+## phase2 (process B, restart)
+pid=24591 SecureEnclave.isAvailable=true os=Version 26.6.2 (Build 25G83)
+PASS  phase2 (new process): SE ML-KEM-768 + P-256 keys reloaded from dataRepresentation blobs
+PASS  phase2: unwrap after process restart returns the same VK (sha256 match)
+PASS  tamper: ML-KEM ciphertext bit flip refused — aead-open-failed
+PASS  tamper: ephemeral P-256 point changed refused — se-hybrid-format: eph_pub not a valid P-256 point
+PASS  tamper: AEAD ciphertext bit flip refused — aead-open-failed
+PASS  tamper: commitment tag changed refused — aead-open-failed
+PASS  binding: epoch changed refused — wrap-binding: vault id / epoch
+PASS  binding: role changed refused (transcript) — aead-open-failed
+PASS  downgrade: P-256-only wrap (alg se-p256-v1, no ML-KEM) refused — wrap-downgrade-refused: only se-hybrid-v1 (ML-KEM-768 + P-256) is accepted; got se-p256-v1
+PASS  downgrade: kem field removed refused — wrap-downgrade-refused: only se-hybrid-v1 (ML-KEM-768 + P-256) is accepted; got se-hybrid-v1
+PASS  wrong key: other SE keys (blobs swapped) refused by the pinned key hashes — wrap-key-substitution: SE key handles do not match the pinned public-key hashes
+PASS  wrong key: other SE keys even with a matching pin cannot decrypt — wrap-key-substitution: wrap names different keys
+PASS  wrong key: other SE keys, wrap re-labelled to them, cannot decrypt — aead-open-failed
+PASS  H2: attacker-chosen VK' wrapped to our SE public keys is refused by the pinned VK commitment — vk-commitment-mismatch
+PASS  H2: a pin that does not match the SE key handles is refused — wrap-key-substitution: SE key handles do not match the pinned public-key hashes
+PASS  interop: wrap created by Node (vault/combiner.mjs) opens with the SE keys — Node-made se-hybrid-v1 wrap opened by the Secure Enclave helper
+INFO  20 SE unwraps (ML-KEM decap + P-256 ECDH in SE) took 119.2 ms (5.96 ms each)
+RESULT phase2: all checks passed
+## foreign binary (different code hash, same user) handed the blobs (review M4 / threat D)
+# foreign binary: CodeDirectory v=20400 size=1738 flags=0x20002(adhoc,linker-signed) hashes=51+0 location=embedded cdhash differs: yes
+MEASURED foreign-binary-can-use-SE-blobs=true (keys created with [.privateKeyUsage] only, no presence) — a same-user process holding the blobs CAN unwrap VK
+## cleanup
+pid=24612 SecureEnclave.isAvailable=true os=Version 26.6.2 (Build 25G83)
+PASS  cleanup: key blobs and temp dir removed
+RESULT cleanup: all checks passed
+## node: KAT cross-check against the Node reference
+✔ se-hybrid-v1: round trip; every transcript field and both shared secrets change the KEK (3.48475ms)
+✔ se-hybrid-v1: refuses compressed points, wrong lengths, downgrade, key substitution, binding changes and tamper (2.09175ms)
+✔ cross-implementation KAT: the Swift/Secure Enclave run derives the same KEK and opens the same box as the Node reference (0.304958ms)
+✔ Node->Secure Enclave interop: a wrap made by Node to SE public keys was opened by the SE helper (0.092042ms)
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ skipped 0
+## leftover blob check: 0 entries under the temp root
