@@ -51,6 +51,22 @@ if (sIdx < 0 || !args[sIdx + 1]) {
 }
 const SDIR = path.resolve(args[sIdx + 1]);
 const config = JSON.parse(fs.readFileSync(path.join(SDIR, 'config.json'), 'utf8'));
+// VAULT BOUNDARY (2026-11-17): a session whose profile was authorized by the vault owner signature
+// re-checks, before it listens, that the profile it is about to enforce is exactly the signed one
+// (and that the handed-over owner keys hash to the signing fingerprint). On mismatch it refuses to
+// serve (exit 3): no gate runs on a profile nobody signed. This guards the daemon->child handoff;
+// the trust decision itself is vaultd's (vault/airlock-profiles.mjs dockProfileGate).
+if (config.profile_authorization || config.profile_mode === 'vault-owner-signed') {
+  let verdict;
+  try {
+    const { verifyHandoff } = await import('./vault/airlock-profiles.mjs');
+    verdict = verifyHandoff({ profileName: config.profile_name, profile: config.profile, authorization: config.profile_authorization, ownerKeys: config.owner_keys, requireSigned: config.profile_mode === 'vault-owner-signed' });
+  } catch (e) { verdict = { ok: false, reason: `vault-modules-unavailable: ${e.message}` }; }
+  if (!verdict.ok) {
+    console.error(`airlock: refusing to serve: dock profile authorization failed (${verdict.reason})`);
+    process.exit(3);
+  }
+}
 const PROFILE = config.profile || {};
 const LIMITS = {
   max_message_bytes: 1024 * 1024,

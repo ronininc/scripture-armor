@@ -2546,15 +2546,52 @@ function serve(flags) {
   // or a path into this store. Crossings are recorded BEFORE data moves.
   // -----------------------------------------------------------------------
 
-  function handleDockOpen(conn, req) {
+  // VAULT BOUNDARY (2026-11-17): when this identity has a v5 vault (<identity>/vault, checkpoint
+  // <identity>/vault-checkpoint/vault-checkpoint.json), a dock profile is honoured only with a
+  // vault owner signature (Ed25519 AND ML-DSA-65) over it, verified against the owner public keys
+  // pinned in the checkpointed manifest (vault may stay LOCKED; no network). A rolled-back or
+  // tampered vault, a missing/mismatched/revoked signature, or missing vault modules REFUSE the
+  // dock (fail closed). Without a vault the legacy behaviour is unchanged and labelled unsigned.
+  // The vault modules are imported lazily: the standalone bundle does not ship vault/ yet.
+  const IDENTITY_VAULT_DIR = path.join(dir, 'vault');
+  const IDENTITY_VAULT_CHECKPOINT = path.join(dir, 'vault-checkpoint', 'vault-checkpoint.json');
+  function identityVaultPresent() {
+    try { if (fs.readdirSync(IDENTITY_VAULT_DIR).length > 0) return true; } catch {}
+    return fs.existsSync(IDENTITY_VAULT_CHECKPOINT);
+  }
+  async function dockGate(policy, name) {
+    if (!identityVaultPresent()) {
+      const profile = policy.airlock?.profiles?.[name];
+      return profile ? { ok: true, mode: 'legacy-unsigned', profile, authorization: null, ownerKeys: null } : { ok: false, reason: 'unknown-profile' };
+    }
+    let m;
+    try {
+      const [gate, vault, cp] = await Promise.all([import('./vault/airlock-profiles.mjs'), import('./vault/vault.mjs'), import('./vault/checkpoint.mjs')]);
+      m = { gate, vault, cp };
+    } catch (e) { return { ok: false, reason: `vault-modules-unavailable:${String(e.message).slice(0, 80)}` }; }
+    const getOwnerKeys = () => {
+      const v = m.vault.openVault({ dir: IDENTITY_VAULT_DIR, checkpoint: m.cp.createFileCheckpoint(IDENTITY_VAULT_CHECKPOINT) });
+      if (v.status().state === 'absent') throw new Error('vault-absent');
+      return v.ownerPublicKeys();
+    };
+    return m.gate.dockProfileGate({ policy, name, getOwnerKeys });
+  }
+
+  async function handleDockOpen(conn, req) {
     const policy = pol();
-    const profiles = policy.airlock?.profiles || {};
-    const profile = profiles[req.profile];
-    if (!profile) {
-      send(conn, { ok: false, error: `unknown-profile: ${req.profile} — dock profiles are declared by the owner in policy.json (airlock.profiles)` });
+    const gate = await dockGate(policy, String(req.profile));
+    if (!gate.ok) {
+      log({ event: 'dock', result: `refused: ${gate.reason}`, profile: String(req.profile) });
+      send(conn, { ok: false, error: gate.reason === 'unknown-profile'
+        ? `unknown-profile: ${req.profile} — dock profiles are declared by the owner in policy.json (airlock.profiles)`
+        : `dock-profile-refused: ${gate.reason} — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)` });
       return;
     }
+    const profile = gate.profile;
     const notices = [
+      gate.mode === 'vault-owner-signed'
+        ? 'dock profile authorized by the vault owner signature (Ed25519 + ML-DSA-65), verified against the pinned owner keys'
+        : 'dock profile is NOT owner-signed (no vault on this identity): it is taken from policy.json as is',
       `dock profile "${req.profile}": content classes allowed inbound — ${(profile.classes || []).join(', ') || '(none declared)'}`,
       profile.plaintext_code
         ? 'PLAINTEXT CODE: this profile ALLOWS programs to cross OUT as plaintext code (the owner declared it)'
@@ -2565,6 +2602,7 @@ function serve(flags) {
     const entry = {
       kind: 'dock', claimCanary: null, frame: null, filePath: null,
       profileName: String(req.profile), profile, conn,
+      profileMode: gate.mode, profileAuthorization: gate.authorization, profileOwnerKeys: gate.ownerKeys,
       notices, requiredApprovals: 1, approvalStage: 0, confirmCode: null,
       context: null, purpose: null, registryStatus: null, tierSnapshot: null,
       createdAt: Date.now(), id: crypto.randomUUID(),
@@ -2591,6 +2629,7 @@ function serve(flags) {
     delete limits.profiles;
     fs.writeFileSync(path.join(sdir, 'config.json'), JSON.stringify({
       session: sessionId, profile: entry.profile, profile_name: entry.profileName, limits,
+      profile_mode: entry.profileMode || 'legacy-unsigned', profile_authorization: entry.profileAuthorization || null, owner_keys: entry.profileOwnerKeys || null,
       scan: { timeout_s: policy.scan?.timeout_s ?? 120, ghidra_home: policy.scan?.ghidra_home ?? null, jdk_home: policy.scan?.jdk_home ?? null },
     }, null, 2), { mode: 0o600 });
     // The child runs the scan layer from its own session dir: hand it a
@@ -3465,7 +3504,7 @@ function serve(flags) {
           });
         }
         else if (req.cmd === 'revoke-grant') { if (ownerGate(conn, req, channel)) handleRevokeGrant(conn, req); }
-        else if (req.cmd === 'dock-open') handleDockOpen(conn, req);
+        else if (req.cmd === 'dock-open') handleDockOpen(conn, req).catch((e) => send(conn, { ok: false, error: `dock-open error: ${e.message}` }));
         else if (req.cmd === 'dock-send') handleDockSend(conn, req);
         else if (req.cmd === 'dock-close') handleDockClose(conn, req);
         else if (req.cmd === 'supersede') { if (ownerGate(conn, req, channel)) handleSupersede(conn, req); }

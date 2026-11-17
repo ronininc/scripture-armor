@@ -55,9 +55,16 @@
 | # | Path | Boundary control | Not controlled |
 |---|---|---|---|
 | F1 | `<profile>/device-key/device-ed25519.pem` | 0600; refuses symlinks and loose modes (`firewall/enrollment.mjs`). | **Not hardware-backed** (stated in the file). Same-user readable. Signs local policies. |
+| F1-V | *(2026-11-17)* vault entry `firewall-device-key` + public record `firewall.device-key` (vault custody, `firewall/device-key-custody.mjs`) | **[IMPLEMENTED+TESTED]** Committing AEAD under VK; release only for `firewall:sign:<kind>` to requester `firewall` with a fresh grant; public key pinned in the signed checkpointed manifest; no PEM in the profile. Moving an existing PEM: explicit `vault/migrate-cli.mjs firewall-device-key`. | Software tier (Argon2id passphrase wrap), not hardware-backed; in Node memory while signing. |
 | F2 | `<profile>/policy/{current,previous}.json` | Re-verified on every restore: vendor signature against the pinned keys, or device signature; **[IMPLEMENTED+TESTED]** plus the vault owner signature and the revoked-issuer-key check when configured. | Contains policy, not secrets. |
 | F3 | `entitlement-receipt.json`, `trust-state.json` | Signed by the issuer; epoch-monotonic revocation; clock high-water mark. | No secrets. **Never consulted by vault unlock, release or recovery** (tested). |
 | F4 | Enrollment request to the issuer | Device-signed; contains a public key and fingerprint only. | Network path. It is the only firewall flow that needs a server, and it is optional. |
+
+## 3a. 2026-11-17 additions (branch build/armor-vault-integration)
+
+- **L1 `identity.json`:** an explicit, owner-approved migration into the vault now exists (`vault/migrate-cli.mjs identity`: plan / apply / retire / rollback; see `INTEGRATION-MAP.md`). It is **not run** on any real store. Until the owner runs `retire`, L1 stays exactly as described above. After `retire`, the plaintext copies left in snapshots and backups remain (best-effort erasure).
+- **Migration journal and marker files** (`identity.migration-journal.json`, `identity.vault-migrated.json`, `device-key/migration-journal.json`, `device-key/MOVED-TO-VAULT.json`) hold metadata only: public fingerprints, vault id and state. **No secrets.**
+- **Airlock session `config.json`** may now carry the dock-profile owner signature and the owner **public** keys. **No secrets.**
 
 ## 4. Paths Armor does not control at all
 
