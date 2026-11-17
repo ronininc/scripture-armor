@@ -17,7 +17,7 @@ import { entitlementPermissions } from '../entitlement.mjs';
 import { createMockIssuer } from './mock-issuer.mjs';
 import { createWorld, simCoordinator, tempProfile } from './fakes.mjs';
 import { authorizeOwnerPolicyEdit, OWNER_POLICY_CONTEXT } from '../../vault/firewall-owner.mjs';
-import { createVault, openVault } from '../../vault/vault.mjs';
+import { createVault, openVault, UNPINNED } from '../../vault/vault.mjs';
 import { createSimulatedMonotonicCounter } from '../../vault/checkpoint.mjs';
 import { KDF_PROFILES } from '../../vault/primitives.mjs';
 import { PASS, tmp, newVault, copyDir } from '../../vault/test/helpers.mjs';
@@ -42,7 +42,7 @@ function setup(t, { checkpoint = null } = {}) {
   if (checkpoint) {
     const root = tmp(t); const dir = path.join(root, 'vault');
     v = { root, dir, cp: checkpoint, ...createVault({ dir, checkpoint, passphrase: PASS, kdf: KDF_PROFILES.test }) };
-    v.open = () => openVault({ dir, checkpoint });
+    v.open = () => openVault({ dir, checkpoint, pin: UNPINNED });
   } else v = newVault(t);
   const s0 = v.open().unlock({ passphrase: PASS });
   const dk = provisionVaultDeviceKey(s0, {
@@ -105,7 +105,7 @@ test('denied access: no grant, wrong purpose, wrong requester, replayed or expir
   assert.equal((await attempt(g)).applied, true);
   assert.match((await st.applyLocal({ ...base, policy: { ...base.policy, revision: base.policy.revision + 1 } }, { adapter: a, signer: g })).detail, /authorization-required/, 'grant is single use');
   let clock = 2_000_000_000_000;
-  const s2 = openVault({ dir: w.v.dir, checkpoint: w.v.cp, now: () => clock }).unlock({ passphrase: PASS });
+  const s2 = openVault({ dir: w.v.dir, checkpoint: w.v.cp, now: () => clock, pin: UNPINNED }).unlock({ passphrase: PASS });
   const short = s2.authorize({ action: 'release', entryId: DEVICE_KEY_ENTRY, purpose: signPurpose('local-policy'), requester: 'firewall', passphrase: PASS, ttlMs: 100 });
   clock += 101;
   assert.match((await st.applyLocal({ ...base, policy: { ...base.policy, revision: base.policy.revision + 1 } }, { adapter: a, signer: { session: s2, grant: short } })).detail, /authorization-expired/);

@@ -10,7 +10,7 @@
 //
 // Everything that runs at boot (restore, status) uses only openVault() in LOCKED mode: no passphrase,
 // no network, no server, no account or payment state. The vault is local files + a local checkpoint.
-import { openVault } from '../vault/vault.mjs';
+import { openVault, UNPINNED } from '../vault/vault.mjs';
 import { createFileCheckpoint } from '../vault/checkpoint.mjs';
 import { createVaultOwnerVerifier } from '../vault/firewall-owner.mjs';
 import { vaultDeviceKeyCustody } from './device-key-custody.mjs';
@@ -26,10 +26,13 @@ function validAnchor(a) {
 /**
  * vaultDir: absolute; checkpoint: a checkpoint object OR checkpointFile (absolute path, software tier).
  */
-export function createVaultFirewallBinding({ vaultDir, checkpoint = null, checkpointFile = null }) {
+// pin: the expected { vaultId, ownerFp } from the pin store (vault/pin-store.mjs). The firewall layer is NOT yet
+// wired to the pin store (F-4 follow-up, vault/F4-APPROVAL-OPTIONS.md): until it is, callers pass nothing and the
+// owner verifier runs explicitly UNPINNED (the pre-F-4 behaviour, now visible instead of implicit).
+export function createVaultFirewallBinding({ vaultDir, checkpoint = null, checkpointFile = null, pin = UNPINNED }) {
   const cp = checkpoint || createFileCheckpoint(checkpointFile);
   const getVault = () => {
-    const v = openVault({ dir: vaultDir, checkpoint: cp }); // throws on rollback / tamper / missing checkpoint
+    const v = openVault({ dir: vaultDir, checkpoint: cp, pin }); // throws on rollback / tamper / missing checkpoint / pin mismatch
     if (v.status().state === 'absent') throw Error('vault-absent');
     return v;
   };

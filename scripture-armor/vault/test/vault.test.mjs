@@ -78,7 +78,9 @@ test('explicit-add-only: bytes only, no paths, no discovery/import API; ids and 
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: [], grant: g() }), /purpose/);
   assert.throws(() => s.addEntry({ id: '../a', secret: Buffer.from('x'), purposes: ['x'], grant: s.authorize({ action: 'add', entryId: '../a', passphrase: PASS }) }), /entry-invalid/);
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: ['x'] }), /authorization-required/);
-  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'VaultError', 'createVault', 'discardInterruptedVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
+  // F-4 (keychain pin): + OWNER_ROTATION_CONTEXT/ownerRotationPayload, RECOVERY_FP_LABEL/recoveryKeysFp/
+  // recoveryPublicKeys/recoverySign (signing with keys derived from the words; no import/discovery), UNPINNED.
+  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'OWNER_ROTATION_CONTEXT', 'RECOVERY_FP_LABEL', 'UNPINNED', 'VaultError', 'createVault', 'discardInterruptedVault', 'openVault', 'ownerKeysFp', 'ownerRotationPayload', 'recoverVault', 'recoveryKeysFp', 'recoveryPublicKeys', 'recoverySign', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
   assert.deepEqual(Object.keys(s).sort(), ['addEntry', 'authorize', 'deleteEntry', 'list', 'lock', 'ownerPublicKeys', 'ownerSign', 'record', 'release', 'rotateOwnerKeys', 'rotateVaultKey', 'setRecord', 'status', 'unlockedWith']);
   // 2026-11-17 (F-7/F-8): + discardInterruptedVault; recoverVault/rotateVaultKey(newRecovery) take confirmWords.
   // 2026-11-17: record/setRecord hold PUBLIC, non-secret bindings only (records-airlock.test.mjs).

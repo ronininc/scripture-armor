@@ -99,6 +99,72 @@ export function verifyOwnerSignature(pub, context, payload, sig) {
 }
 export { ownerKeysFp };
 
+// ------------------------------------------------------------------- recovery keys + owner-key rotation
+// (security review F-4 / C2, 2026-11-17: the vault pin in vault/keychain-pin/ verifies these natively)
+// RECOVERY KEYS: a hybrid Ed25519 + ML-DSA-65 key pair derived deterministically from the recovery-words
+// entropy (HKDF-SHA256, domain-separated seeds). The PUBLIC half is recorded in the signed manifest
+// (body.recoveryKeys) whenever the words change (create, VK rotation, recovery). Whoever holds the words can
+// sign a pin re-binding (recovery approval) even when the vault files are gone; nobody else can.
+export const RECOVERY_FP_LABEL = 'scripture-armor/vault/recovery-keys/v1';
+export function recoveryKeysFp(pub) { return sha256hex(transcript(RECOVERY_FP_LABEL, Buffer.from(pub.ed25519, 'base64'), Buffer.from(pub.mldsa65, 'base64'))); }
+function recoveryKeyPair(entropy) {
+  const seed = (what) => hkdf(entropy, { salt: Buffer.from('scripture-armor/vault/recovery-sign'), label: `scripture-armor/vault/recovery-sign/${what}/v1` });
+  const edSeed = seed('ed25519'), mlSeed = seed('mldsa65');
+  try {
+    const ed = crypto.createPrivateKey({ key: edSeed, format: 'raw-private', asymmetricKeyType: 'ed25519' });
+    const ml = crypto.createPrivateKey({ key: mlSeed, format: 'raw-seed', asymmetricKeyType: 'ml-dsa-65' });
+    const pub = { ed25519: crypto.createPublicKey(ed).export({ type: 'spki', format: 'der' }).toString('base64'), mldsa65: crypto.createPublicKey(ml).export({ type: 'spki', format: 'der' }).toString('base64') };
+    return { ed, ml, pub: { ...pub, fp: recoveryKeysFp(pub) } };
+  } finally { wipe(edSeed); wipe(mlSeed); }
+}
+/** Public recovery keys for a set of recovery words (no vault needed). */
+export function recoveryPublicKeys(recoveryWords) {
+  const ent = wordsToEntropy(recoveryWords);
+  try { return recoveryKeyPair(ent).pub; } finally { wipe(ent); }
+}
+/** Hybrid signature with the recovery keys derived from the words (same construction as an owner signature). */
+export function recoverySign(recoveryWords, context, payload) {
+  const ent = wordsToEntropy(recoveryWords);
+  try {
+    const k = recoveryKeyPair(ent); const m = sigMsg(context, payload);
+    return { sig: { ed25519: crypto.sign(null, m, k.ed).toString('base64'), mldsa65: crypto.sign(null, m, k.ml).toString('base64') }, recoveryFp: k.pub.fp, recoveryKeys: { ed25519: k.pub.ed25519, mldsa65: k.pub.mldsa65 } };
+  } finally { wipe(ent); }
+}
+// OWNER-KEY ROTATION STATEMENT: rotateOwnerKeys() signs {vaultId, fromFp, toFp} with the OLD keys before they
+// are replaced and records it in the manifest (body.ownerRotations), so a pin holding the old keys can follow a
+// legitimate rotation (vault/keychain-pin `rotate`), and a crash between the vault commit and the pin update
+// loses nothing (the statement is in the vault).
+export const OWNER_ROTATION_CONTEXT = 'vault-owner-rotation/v1';
+export function ownerRotationPayload({ vaultId, fromFp, toFp }) { return transcript('scripture-armor/vault/owner-rotation/v1', vaultId, fromFp, toFp); }
+
+// ------------------------------------------------------------------------------------- the PIN
+// Opening a vault for OWNER operations (ownerPublicKeys, ownerSign, rotateOwnerKeys) needs the caller to say
+// which vault it expects: openVault({ ..., pin: { vaultId, ownerFp } }) — the pin held by the pin store
+// (vault/pin-store.mjs, Keychain helper). With a pin, openVault REFUSES a different vault id or owner key
+// ('vault-pin-mismatch', also for status()) and a missing vault ('vault-pin-vault-missing'); an owner-key
+// rotation recorded in the vault and signed by the pinned keys is accepted ('advanced'). Callers that have no
+// pin yet (vault creation, the first bind, unit tests) pass the explicit UNPINNED. Without either, owner
+// operations throw 'vault-pin-required' (a swapped vault is never used silently by an honest caller).
+export const UNPINNED = Object.freeze({ unpinned: 'explicit' });
+function pinState(pin, body) {
+  if (pin === undefined) return { mode: 'none' };
+  if (pin === UNPINNED) return { mode: 'unpinned' };
+  if (!pin || typeof pin.vaultId !== 'string' || typeof pin.ownerFp !== 'string') fail('vault-pin-invalid', 'pin must be { vaultId, ownerFp } or UNPINNED');
+  if (body.vaultId !== pin.vaultId) fail('vault-pin-mismatch', `vault id ${body.vaultId} is not the pinned vault ${pin.vaultId}`);
+  if (body.ownerFp === pin.ownerFp) return { mode: 'matched', rotations: [] };
+  // follow owner-key rotations signed by the pinned keys
+  let cur = pin.ownerFp; const used = [];
+  for (const r of body.ownerRotations || []) {
+    if (r.fromFp !== cur) continue;
+    if (r.vaultId !== body.vaultId || ownerKeysFp(r.fromKeys) !== r.fromFp
+      || !verifyOwnerSignature(r.fromKeys, OWNER_ROTATION_CONTEXT, ownerRotationPayload(r), r.sig)) fail('vault-pin-mismatch', 'an owner-key rotation record in the vault does not verify');
+    cur = r.toFp; used.push(r);
+  }
+  if (cur !== body.ownerFp) fail('vault-pin-mismatch', `owner key ${body.ownerFp.slice(0, 16)}… is not the pinned owner key ${pin.ownerFp.slice(0, 16)}… (no rotation signed by the pinned keys leads to it)`);
+  return { mode: 'advanced', rotations: used.map((r) => ({ vaultId: r.vaultId, fromFp: r.fromFp, toFp: r.toFp, toKeys: r.toKeys, sig: r.sig })) };
+}
+const requirePin = (ps) => { if (ps.mode === 'none') fail('vault-pin-required', 'owner operations need the expected pin: openVault({ ..., pin: { vaultId, ownerFp } }) from the pin store, or the explicit UNPINNED for first use'); };
+
 // ---------------------------------------------------------------------------------- argon wraps
 function argonWrapAad(w) { return crypto.createHash('sha256').update(transcript('scripture-armor/vault/wrap/argon2id/v1', w.vaultId, w.role, u64(w.epoch), canonicalJson(w.kdf), Buffer.from(w.salt, 'base64'))).digest(); }
 function argonKek(secret, w) {
@@ -347,7 +413,7 @@ function createVaultLocked({ L, checkpoint, pass, kdf, tier, now, confirmWords }
     const ownerEntry = { ...writeEntryFile(L, vk, { vaultId, id: OWNER_ENTRY, version: generation, kind: 'internal', purposes: [], label: 'owner signing keys' }, Buffer.from(JSON.stringify(owner.priv))), version: generation };
     const body = {
       format: FORMAT.manifest, vaultId, tier, kdfProfile: kdf.profile, wrap1Alg: ARGON_ALG, epoch, generation, createdAtMs: now(), prevDigest: null,
-      ownerKeys: owner.pub, ownerFp: owner.fp, revokedOwnerFps: [], vkCommit: vkCommit(vk, vaultId, epoch),
+      ownerKeys: owner.pub, ownerFp: owner.fp, revokedOwnerFps: [], ownerRotations: [], recoveryKeys: recoveryKeyPair(rec.entropy).pub, vkCommit: vkCommit(vk, vaultId, epoch),
       wraps: { 'wrap-1': { alg: ARGON_ALG, ...w1 }, 'wrap-2': { alg: ARGON_ALG, ...w2 } },
       ownerEntry, entries: {}, policy: null, records: {}, log: { count: 0, head: '0'.repeat(64) }, reanchor: null,
     };
@@ -400,9 +466,10 @@ function commitManifestLocked(L, checkpoint, body, ownerPriv, vk, expectedGen) {
 }
 
 /** Open (LOCKED). Throws on any rollback / tamper / missing-checkpoint condition. */
-export function openVault({ dir, checkpoint, now = Date.now }) {
+export function openVault({ dir, checkpoint, now = Date.now, pin }) {
   const L = layout(dir);
   const v = loadVerified(L, checkpoint);
+  if (pin !== undefined && pin !== UNPINNED && v.state !== 'locked') fail('vault-pin-vault-missing', `the pinned vault ${pin?.vaultId ?? '?'} is ${v.state === 'absent' ? 'absent' : 'not usable (' + v.state + ')'}`);
   if (v.state === 'absent') return Object.freeze({ status: () => ({ state: 'absent' }) });
   if (v.state === 'interrupted') {
     const refuse = () => fail('vault-interrupted', `an earlier ${v.op} was interrupted before its first commit; discard it explicitly (discardInterruptedVault) and retry`);
@@ -413,18 +480,24 @@ export function openVault({ dir, checkpoint, now = Date.now }) {
     kdfProfile: v.body.kdfProfile, testParameters: v.body.kdfProfile === 'test', checkpoint: checkpoint.describe(),
     ownerFp: v.body.ownerFp, entries: Object.keys(v.body.entries).length, releases: v.body.log.count, warnings: v.warnings, reanchor: v.body.reanchor,
     pendingRecoveryWords: !!v.body.wraps['wrap-2-next'],
+    pin: ps.mode, recoveryFp: v.body.recoveryKeys?.fp ?? null,
   });
+  const ps = pinState(pin, v.body);
   return Object.freeze({
     status,
-    /** Owner public keys from the verified, checkpoint-pinned manifest (usable while locked). */
-    ownerPublicKeys: () => ({ ...v.body.ownerKeys, fp: v.body.ownerFp, revokedFps: [...v.body.revokedOwnerFps] }),
+    /** Owner public keys from the verified, checkpoint-pinned manifest (usable while locked). Needs a pin. */
+    ownerPublicKeys: () => { requirePin(ps); return { ...v.body.ownerKeys, fp: v.body.ownerFp, revokedFps: [...v.body.revokedOwnerFps] }; },
+    /** Public recovery keys recorded in the manifest (null for vaults made before they existed). */
+    recoveryPublicKeys: () => (v.body.recoveryKeys ? { ...v.body.recoveryKeys } : null),
+    /** Owner-key rotations (signed by the pinned keys) between the pin and this vault, for the pin store. */
+    pinRotations: () => (ps.rotations ? structuredClone(ps.rotations) : []),
     /** A PUBLIC record from the verified, checkpoint-pinned manifest (usable while locked), or null. */
     record: (name) => readRecord(v.body, name),
-    unlock(auth) { return unlockSession(L, checkpoint, v, auth, now); },
+    unlock(auth) { return unlockSession(L, checkpoint, v, auth, now, ps); },
   });
 }
 
-function unlockSession(L, checkpoint, v, auth, now) {
+function unlockSession(L, checkpoint, v, auth, now, ps) {
   const { body } = v;
   let vk;
   if (auth?.passphrase !== undefined) {
@@ -434,10 +507,10 @@ function unlockSession(L, checkpoint, v, auth, now) {
     const ent = wordsToEntropy(auth.recoveryWords);
     try { vk = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
   } else fail('unlock-failed', 'passphrase or recoveryWords required');
-  return makeSession(L, checkpoint, v, vk, now, auth?.passphrase !== undefined ? 'passphrase' : 'recovery-words');
+  return makeSession(L, checkpoint, v, vk, now, auth?.passphrase !== undefined ? 'passphrase' : 'recovery-words', ps);
 }
 
-function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
+function makeSession(L, checkpoint, v, vkIn, now, unlockedWith, ps = { mode: 'none' }) {
   let vk = vkIn;
   let body = v.body;
   let digest = v.digest;
@@ -507,7 +580,7 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
     unlockedWith,
     status: () => ({ state: locked ? 'locked' : 'unlocked', vaultId: body.vaultId, generation: body.generation, epoch: body.epoch, ownerFp: body.ownerFp, entries: Object.keys(body.entries).length, releases: body.log.count, pendingRecoveryWords: !!body.wraps['wrap-2-next'] }),
     list() { live(); return Object.entries(body.entries).map(([id, e]) => ({ id, label: e.label, purposes: [...e.purposes], version: e.version })); },
-    ownerPublicKeys: () => ({ ...body.ownerKeys, fp: body.ownerFp, revokedFps: [...body.revokedOwnerFps] }),
+    ownerPublicKeys: () => { requirePin(ps); return { ...body.ownerKeys, fp: body.ownerFp, revokedFps: [...body.revokedOwnerFps] }; },
     record: (name) => readRecord(body, name),
     /**
      * Set (or clear, value:null) a PUBLIC record in the signed, MACed, checkpointed manifest. For
@@ -580,18 +653,21 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
     },
     /** Hybrid owner signature (Ed25519 + ML-DSA-65), e.g. for local firewall policy edits. */
     ownerSign({ context, payload, grant }) {
-      live();
+      live(); requirePin(ps);
       consume(grant, { action: 'owner-sign', entryId: null, purpose: context, requester: null });
       commit(nextBody((nb) => { nb.log = appendLog({ event: 'owner-sign', entryId: null, purpose: context, requester: null }); }));
       return { sig: ownerSign(ownerPriv, context, payload), ownerFp: body.ownerFp, ownerKeys: { ...body.ownerKeys } };
     },
     /** Revoke the current owner keys (suspected compromise) and issue new ones. */
     rotateOwnerKeys({ grant }) {
-      live();
+      live(); requirePin(ps);
       consume(grant, { action: 'rotate', entryId: null, purpose: 'owner-keys', requester: null });
       const fresh = newOwnerKeys();
       fresh.priv.logKey = ownerPriv.logKey;
       const b = nextBody((nb) => {
+        // the OLD keys vouch for the new ones (pin-store rotate; see ownerRotationPayload)
+        const stmt = { vaultId: nb.vaultId, fromFp: nb.ownerFp, toFp: fresh.fp };
+        nb.ownerRotations = [...(nb.ownerRotations || []), { ...stmt, fromKeys: { ...nb.ownerKeys }, toKeys: { ...fresh.pub }, sig: ownerSign(ownerPriv, OWNER_ROTATION_CONTEXT, ownerRotationPayload(stmt)) }];
         nb.revokedOwnerFps = [...nb.revokedOwnerFps, nb.ownerFp];
         nb.ownerKeys = fresh.pub; nb.ownerFp = fresh.fp;
         nb.ownerEntry = { ...writeEntryFile(L, vk, { vaultId: nb.vaultId, id: OWNER_ENTRY, version: nb.generation, kind: 'internal', purposes: [], label: 'owner signing keys' }, Buffer.from(JSON.stringify(fresh.priv))), version: nb.generation };
@@ -650,6 +726,7 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
         const b = nextBody((nb) => {
           nb.epoch += 1;
           nb.vkCommit = vkCommit(vk2, nb.vaultId, nb.epoch);
+          nb.recoveryKeys = recoveryKeyPair(recEnt).pub; // the pinned recovery keys must be re-pinned (pin-store repin)
           nb.wraps = {
             'wrap-1': { alg: ARGON_ALG, ...writeContent(L, 'wraps', `wrap-1-${crypto.randomBytes(8).toString('hex')}.json`, makeArgonWrap({ vaultId: nb.vaultId, epoch: nb.epoch, role: 'wrap-1', secret: pass, vk: vk2, kdf })) },
             'wrap-2': { alg: ARGON_ALG, ...writeContent(L, 'wraps', `wrap-2-${crypto.randomBytes(8).toString('hex')}.json`, makeArgonWrap({ vaultId: nb.vaultId, epoch: nb.epoch, role: 'wrap-2', secret: recEnt, vk: vk2, kdf })) },

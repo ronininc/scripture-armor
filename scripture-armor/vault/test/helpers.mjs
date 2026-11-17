@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createVault, openVault } from '../vault.mjs';
+import { createVault, openVault, UNPINNED } from '../vault.mjs';
 import { createFileCheckpoint } from '../checkpoint.mjs';
 import { KDF_PROFILES } from '../primitives.mjs';
 
@@ -19,7 +19,7 @@ export function newVault(t, { checkpoint = null } = {}) {
   const dir = path.join(root, 'vault');
   const cp = checkpoint || createFileCheckpoint(path.join(root, 'checkpoint', 'vault-checkpoint.json'));
   const created = createVault({ dir, checkpoint: cp, passphrase: PASS, kdf: KDF_PROFILES.test });
-  return { root, dir, cp, ...created, open: () => openVault({ dir, checkpoint: cp }) };
+  return { root, dir, cp, ...created, open: (pin = UNPINNED) => openVault({ dir, checkpoint: cp, pin }) };
 }
 export function addSecret(session, id, secret, purposes = ['git-push']) {
   const grant = session.authorize({ action: 'add', entryId: id, passphrase: PASS });

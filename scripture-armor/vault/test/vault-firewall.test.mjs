@@ -13,7 +13,7 @@ import { acceptRevocationList } from '../../firewall/trust.mjs';
 import { createKeyset, publicKeyToB64, signEnvelope } from '../../firewall/signing.mjs';
 import { entitlementPermissions } from '../../firewall/entitlement.mjs';
 import { authorizeOwnerPolicyEdit, createVaultOwnerVerifier, OWNER_POLICY_CONTEXT } from '../firewall-owner.mjs';
-import { openVault } from '../vault.mjs';
+import { openVault, UNPINNED } from '../vault.mjs';
 import { PASS, tmp, newVault } from './helpers.mjs';
 
 function fakeAdapter() {
@@ -31,7 +31,7 @@ function setup(t) {
   const v = newVault(t);
   const profileDir = path.join(tmp(t), 'profile');
   const dev = ensureDeviceKey(profileDir);
-  const verifier = createVaultOwnerVerifier(() => openVault({ dir: v.dir, checkpoint: v.cp }).ownerPublicKeys());
+  const verifier = createVaultOwnerVerifier(() => openVault({ dir: v.dir, checkpoint: v.cp, pin: UNPINNED }).ownerPublicKeys());
   return { v, profileDir, dev, verifier };
 }
 
@@ -76,7 +76,7 @@ test('compromised owner key: after rotation the stored edit signed by the revoke
   assert.equal(replay.reason, 'owner-authorization-invalid:owner-key-revoked');
   // and an expired grant cannot produce a new signature
   let clock = 1_900_000_000_000;
-  const s2 = openVault({ dir: v.dir, checkpoint: v.cp, now: () => clock }).unlock({ passphrase: PASS });
+  const s2 = openVault({ dir: v.dir, checkpoint: v.cp, now: () => clock, pin: UNPINNED }).unlock({ passphrase: PASS });
   const g = s2.authorize({ action: 'owner-sign', purpose: OWNER_POLICY_CONTEXT, passphrase: PASS, ttlMs: 500 });
   clock += 501;
   assert.throws(() => authorizeOwnerPolicyEdit(s2, { policy: e.policy, feed: e.feed, grant: g }), /authorization-expired/);
