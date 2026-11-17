@@ -288,6 +288,22 @@ async function body(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new Error('Invalid JSON request.'); }
 }
 
+// Device firewall status, as persisted by firewall/first-install.mjs (firewall-status.json in the
+// profile's firewall directory). Read-only here; only bounded text lines and state labels are
+// passed to the page, never paths or evidence objects.
+const FIREWALL_STATES = new Set(['inactive', 'incomplete', 'blocked', 'degraded', 'protected', 'lapsed-protected', 'revoked']);
+function firewallStatus() {
+  const fallback = { state: 'inactive', label: 'inactive', lines: ['Scripture Armor firewall: Inactive', 'The device firewall has not been set up on this installation.', 'Verified means probed on this device for the listed classes only.'] };
+  try {
+    const file = path.join(identityDir, 'firewall', 'firewall-status.json');
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.size > 256 * 1024) return fallback;
+    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (v?.schema !== 'scripture-armor.firewall-status-view/1' || !FIREWALL_STATES.has(v.label) || !Array.isArray(v.lines)) return fallback;
+    return { state: String(v.state), label: v.label, simulated: v.simulated === true, alert: v.alert === 'security-revocation' ? v.alert : null, lines: v.lines.slice(0, 60).map((l) => String(l).slice(0, 600)) };
+  } catch { return fallback; }
+}
+
 function status() {
   const identity = loadIdentity(identityDir);
   let migration = { count: 0, entries: [] };
@@ -296,6 +312,7 @@ function status() {
     activated: Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity)),
     account: account.state(),
     protection,
+    firewall: firewallStatus(),
     repositoryReview:repositoryReview.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: identity?.label || null,
