@@ -50,13 +50,19 @@ test('fetch records url, final url, hops, size, sha256; refuses redirects off th
   await assert.rejects(fetchArtifact('ffuf', start, path.join(d, 'b'), { fetchImpl: stubFetch({ [start]: { redirect: 'https://evil.example/x' } }) }), /REDIRECT_REFUSED/);
   await assert.rejects(fetchArtifact('ffuf', start, path.join(d, 'c'), { fetchImpl: stubFetch({ [start]: { redirect: 'http://release-assets.githubusercontent.com/x' } }) }), /REDIRECT_REFUSED/);
   await assert.rejects(fetchArtifact('ffuf', 'https://example.com/ffuf.tar.gz', path.join(d, 'd')), /ORIGIN_REFUSED/);
+  const sf = 'https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.64.tar.gz/download';
+  const mirror = 'https://cytranet.dl.sourceforge.net/project/exiftool/Image-ExifTool-13.64.tar.gz';
+  assert.equal((await fetchArtifact('exiftool', sf, path.join(d, 'e'), { fetchImpl: stubFetch({ [sf]: { redirect: mirror }, [mirror]: { body } }) })).finalUrl, mirror);
+  await assert.rejects(fetchArtifact('exiftool', sf, path.join(d, 'f'), { fetchImpl: stubFetch({ [sf]: { redirect: 'https://evil.dl.sourceforge.net.example.com/x' } }) }), /REDIRECT_REFUSED/);
+  await assert.rejects(fetchArtifact('exiftool', sf, path.join(d, 'g'), { fetchImpl: stubFetch({ [sf]: { redirect: 'https://a.b.dl.sourceforge.net/x' } }) }), /REDIRECT_REFUSED/);
   await assert.rejects(fetchArtifact('ffuf', start, path.join(d, 'a'), { fetchImpl: stubFetch({}) }), /DEST_EXISTS/);
   assert.equal(fs.existsSync(path.join(d, 'b')), false, 'nothing written on refusal');
 });
 
 test('checksum files: GNU, BSD and single-hash forms; mismatch and not-listed are not verified', () => {
   const h = 'a'.repeat(64); const g = 'b'.repeat(64);
-  const m = parseChecksums(`${h}  nuclei_3.11.1_macOS_arm64.zip\n${g} *other.zip\nSHA256 (node.tar.gz) = ${'c'.repeat(64)}\nSHA256(Image-ExifTool-13.50.tar.gz)= ${'d'.repeat(64)}\n# comment\n`);
+  const m = parseChecksums(`${h}  nuclei_3.11.1_macOS_arm64.zip\n${g} *other.zip\nSHA256 (node.tar.gz) = ${'c'.repeat(64)}\nSHA256(Image-ExifTool-13.50.tar.gz)= ${'d'.repeat(64)}\nSHA2-256(Image-ExifTool-13.64.tar.gz)= ${'e'.repeat(64)}\nSHA1(x.tar.gz)= ${'f'.repeat(40)}\n# comment\n`);
+  assert.equal(m.get('Image-ExifTool-13.64.tar.gz'), 'e'.repeat(64)); assert.equal(m.has('x.tar.gz'), false);
   assert.equal(m.get('nuclei_3.11.1_macOS_arm64.zip'), h); assert.equal(m.get('other.zip'), g); assert.equal(m.get('node.tar.gz'), 'c'.repeat(64)); assert.equal(m.get('Image-ExifTool-13.50.tar.gz'), 'd'.repeat(64));
   assert.equal(verifyChecksum({ sha256: h }, `${h}  f.zip`, { name: 'f.zip', checksumSource: 's' }).status, 'verified');
   assert.equal(verifyChecksum({ sha256: h }, `${g}  f.zip`, { name: 'f.zip', checksumSource: 's' }).status, 'mismatch');
