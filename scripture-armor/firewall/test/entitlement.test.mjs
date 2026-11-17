@@ -25,18 +25,31 @@ test('lapsed before install: blocked, firewall never attached', async (t) => {
   assert.equal(world.count('enrollment.enroll'), 0);
 });
 
-test('lapse after install (doctrine): last-known-good rules keep running, updates paused, explicit notice, no detach/re-attach', async (t) => {
+test('lapse after install with VERIFIED enforcement (owner decision 1): protected + "improvements/updates paused" notice, no detach', async (t) => {
   const dir = tempProfile(t); const world = createWorld();
   const c = simCoordinator(dir, world); await c.run();
   world.w.membership = 'lapsed';
   const { status } = await c.run();
   assert.equal(world.w.attached, true, 'billing state never detaches the firewall');
   assert.equal(world.count('firewall.attach'), 1);
-  assert.equal(status.state, 'degraded');
+  assert.equal(status.state, 'protected');
+  assert.equal(status.label, 'lapsed-protected');
+  assert.equal(status.enforcementVerified, true);
+  assert.equal(status.deviceProtected, false, 'still a SIMULATION');
   assert.equal(status.lastKnownGoodKept, true);
   assert.equal(status.updatesPaused, true);
-  assert.match(status.text, /existing protection keeps running on its last-known-good rules; rule updates and management are paused/);
+  assert.match(status.text, /improvements\/updates paused/);
   assert.equal(entitlementPermissions('lapsed').mayBlockAllForBilling, false);
+});
+
+test('lapse WITHOUT verified enforcement is not protected', async (t) => {
+  const dir = tempProfile(t); const world = createWorld({ probeFail: { inbound: ['icmp'], outbound: [] } });
+  const c = simCoordinator(dir, world); await c.run();
+  world.w.membership = 'lapsed';
+  const { status } = await c.run();
+  assert.equal(status.state, 'degraded');
+  assert.equal(status.enforcementVerified, false);
+  assert.match(status.text, /improvements\/updates paused/);
 });
 
 test('term end reached locally (no server contact) is treated as lapsed', async (t) => {
@@ -48,19 +61,27 @@ test('term end reached locally (no server contact) is treated as lapsed', async 
   assert.equal(e.status(), 'lapsed');
 });
 
-test('revoked (server ended the session/installation): blocked before install; keeps rules after install', async (t) => {
+test('revoked (server ended the session/installation): revoked + not protected before install; keeps rules after install', async (t) => {
   const dir = tempProfile(t); const world = createWorld({ membership: 'revoked' });
   // Session is still authenticated at login, then verifyEntitlement ends it (as account-session does on revoke).
   let { status } = await simCoordinator(dir, world).run();
-  assert.equal(status.state, 'blocked');
+  assert.equal(status.state, 'revoked');
+  assert.equal(status.deviceProtected, false);
+  assert.match(status.text, /No firewall policy is enforcing/);
+  assert.equal(world.count('enrollment.enroll'), 0, 'revoked credential never enrolls');
+  assert.equal(world.count('firewall.attach'), 0);
   assert.ok(status.reasons.includes('entitlement-revoked'));
 
   const dir2 = tempProfile(t); const w2 = createWorld();
   const c = simCoordinator(dir2, w2); await c.run();
   w2.w.membership = 'revoked';
   ({ status } = await c.run());
-  assert.equal(status.state, 'degraded');
-  assert.ok(status.reasons.includes('entitlement-revoked') || status.reasons.includes('sign-in-required'));
+  // owner decision 2: security revocation is a distinct state with an alert; enforcement kept.
+  assert.equal(status.state, 'revoked');
+  assert.equal(status.alert, 'security-revocation');
+  assert.ok(status.reasons.includes('entitlement-revoked'));
+  assert.match(status.text, /last verified safe policy is still enforcing/);
+  assert.ok(status.recoveryActions.some((a) => /re-enroll/.test(a)));
   assert.equal(w2.w.attached, true);
 });
 
