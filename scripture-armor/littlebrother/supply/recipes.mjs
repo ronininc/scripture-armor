@@ -153,12 +153,15 @@ export const RECIPES = [
     missingDependencies: ['optional protocol libs (libssh, mysql, postgres, freerdp...) absent; a minimal build would cover fewer protocols'],
   },
   {
-    tool: 'hashcat', version: '8.0.0', platform: P, kind: 'source-build', upstream: 'https://github.com/hashcat/hashcat',
-    artifact: { url: GH('hashcat/hashcat', 'v8.0.0', 'hashcat-8.0.0.7z'), name: 'hashcat-8.0.0.7z', extract: '7z', approxMB: 20 },
-    checksum: { type: 'github-digest', repo: 'hashcat/hashcat', tag: 'v8.0.0' },
-    signatures: [{ type: 'openpgp', of: 'artifact', sigUrl: GH('hashcat/hashcat', 'v8.0.0', 'hashcat-8.0.0.7z.asc'), keyUrls: ['https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F'], expectFingerprints: ['A70833229D040B4199CC00523C17DA8B8A16544F'], keyListSource: 'fingerprint published on hashcat.net/hashcat/ ("A708 3322 9D04 0B41 99CC 0052 3C17 DA8B 8A16 544F"); key fetched from keys.openpgp.org' }],
+    tool: 'hashcat', version: '8.0.0', platform: P, kind: 'source-build', upstream: 'https://hashcat.net/hashcat/',
+    // The GitHub/hashcat.net 7z is the Linux+Windows BINARY release (1,500 prebuilt .so/.dll/ELF/PE modules, no macOS
+    // binary); macOS needs a source build, so the gate takes the signed SOURCE tarball from hashcat.net.
+    artifact: { url: 'https://hashcat.net/files/hashcat-8.0.0.tar.gz', name: 'hashcat-8.0.0.tar.gz', extract: 'tar', approxMB: 25 },
+    checksum: { type: 'signature' },
+    signatures: [{ type: 'openpgp', of: 'artifact', sigUrl: 'https://hashcat.net/files/hashcat-8.0.0.tar.gz.asc', keyUrls: ['https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F'], expectFingerprints: ['A70833229D040B4199CC00523C17DA8B8A16544F'], keyListSource: 'fingerprint published on hashcat.net/hashcat/ ("A708 3322 9D04 0B41 99CC 0052 3C17 DA8B 8A16 544F"); key fetched from keys.openpgp.org' }],
     licence: { spdx: 'MIT', class: 'permissive' }, obligations: 'MIT: ship docs/license.txt; bundled deps (deps/: LZMA SDK public domain, zlib, xxHash BSD-2, unrar licence for the optional unrar module) keep their notices.',
-    scanAll: false, binaries: ['hashcat'], build: 'make (Metal backend) — the 8.0.0 7z is the multi-platform release; macOS needs a source build',
+    scanAll: true, binaries: ['hashcat'], build: 'make (Metal backend on macOS) — only after the source tree is admitted',
+    notes: ['A first attempt gated the 8.0.0 .7z binary release; it holds ~1,500 prebuilt Linux/Windows modules (no macOS binary) and was stopped after 3 Ghidra scans and discarded — the source tarball is the relevant artifact for darwin-arm64'],
   },
   {
     tool: 'binwalk', version: '3.1.0', platform: P, kind: 'source-build', upstream: 'https://github.com/ReFirmLabs/binwalk',

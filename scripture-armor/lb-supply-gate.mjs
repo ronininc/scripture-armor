@@ -57,6 +57,7 @@ export const ORIGIN_KINDS = Object.freeze({
   // Public keyservers: KEYS ONLY, and only with the fingerprint pinned from the publisher's own page (expectFingerprints).
   keyserver: { prefix: (o) => o.prefix, hosts: ['keys.openpgp.org', 'keyserver.ubuntu.com'] },
   pypi: { prefix: () => 'https://files.pythonhosted.org/packages/', hosts: ['files.pythonhosted.org'] },
+  'hashcat-net': { prefix: () => 'https://hashcat.net/files/', hosts: ['hashcat.net'] },
   'pypi-json': { prefix: (o) => `https://pypi.org/pypi/${o.project}/`, hosts: ['pypi.org'] },
 });
 /** Allow-list: tool -> the official origins its artifacts may come from. Anything else is refused. */
@@ -77,7 +78,7 @@ export const TOOL_ORIGINS = Object.freeze({
   yara: [{ kind: 'github-archive', repo: 'VirusTotal/yara' }, { kind: 'github-release', repo: 'VirusTotal/yara' }],
   john: [{ kind: 'openwall' }],
   hydra: [{ kind: 'github-archive', repo: 'vanhauser-thc/thc-hydra' }],
-  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F' }],
+  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }, { kind: 'hashcat-net' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/A70833229D040B4199CC00523C17DA8B8A16544F' }],
   binwalk: [{ kind: 'github-archive', repo: 'ReFirmLabs/binwalk' }],
   node: [{ kind: 'nodejs-dist' }, { kind: 'github-raw', repo: 'nodejs/release-keys' }],
   ghidra: [{ kind: 'github-release', repo: 'NationalSecurityAgency/ghidra' }],
