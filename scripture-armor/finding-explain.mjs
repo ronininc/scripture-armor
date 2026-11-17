@@ -87,6 +87,7 @@ function patternTrigger(construct) {
 
 const CERTAINTY = {
   'pattern': 'How Armor knows: a text pattern matched. The file was not run. A pattern shows the construct is present in the text — it cannot show whether the program ever reaches it.',
+  'pattern-offlang': 'How Armor knows: a text pattern matched, but the rule is written for a different language than this file is (detected from its extension, shebang and content). The match is recorded so nothing is hidden; it carries no weight, because in this language the same characters are not the dangerous construct.',
   'pattern-composite': 'How Armor knows: two patterns matched in one file and the source lane’s composition rule fired. Neither pattern was executed; the composition is a recorded judgment about the combination.',
   'inventory': 'How Armor knows: an inventory observation — something present in the file was catalogued. Presence is a fact; it is not a claim that the thing is used.',
   'path-heuristic': 'How Armor knows: the binary analyzer traced call paths through the compiled code. The path exists in the call graph; whether outside input can steer it is a further question the heuristic does not answer.',
@@ -240,6 +241,81 @@ Object.assign(TEMPLATES, {
   },
 });
 
+// --- Source lane: scan-rules/2 calibration (shield-packs/scan-calibration.json) ---
+
+Object.assign(TEMPLATES, {
+  'source-language': {
+    what: 'This is the source scanner naming the language(s) it judged the file in, and why — from the file’s extension or name, its #! line, and recognisable content. The detail lists both.',
+    trigger: 'Nothing triggers it; it is the scan describing itself.',
+    effect: 'No weight in the verdict. Rules written for one language score only in files of that language; content can only add languages, so a file cannot hide a payload by wearing another language’s name. When no language can be identified, every rule applies.',
+  },
+  'src-perl-eval-dynamic': {
+    what: 'This Perl line string-evals a run-time value (eval $code): whatever text the variable holds is compiled and run as Perl.',
+    trigger: patternTrigger('the value handed to eval becomes program'),
+    effect: 'Behavior is decided by text that may be assembled, read or fetched at run time, so reviewing this file does not review everything the program can do. (Perl’s eval { … } block, which only traps errors, does not match this rule.)',
+  },
+  'src-perl-eval-string': {
+    what: 'This Perl line string-evals an interpolated string — almost always eval "use $module" or eval "require $module", Perl’s idiom for loading a module whose name is decided at run time.',
+    trigger: patternTrigger('the interpolated text is compiled when the line runs'),
+    effect: 'Comparable to a dynamic import: which code is loaded depends on a value. Recorded at medium — real reach, short of a stop class on its own.',
+  },
+  'src-perl-system-interp': {
+    what: 'This Perl line runs a command (system, exec, backticks or qx) whose text includes a variable.',
+    trigger: 'When it runs, the shell interprets the assembled command, so any part that came from data is interpreted too.',
+    effect: 'Data can become commands. If the variable is attacker-influenced this is command injection; even when it is not, the program is acting on the machine through the shell.',
+  },
+  'src-perl-open-pipe': {
+    what: 'This Perl open() opens a pipe to or from a command, which starts that command through the shell.',
+    trigger: 'When the open runs, the command starts and its input or output is connected to the program.',
+    effect: 'It is process execution in another form; with an interpolated command it carries the same injection risk as system().',
+  },
+  'src-perl-stdio-dup': {
+    what: 'This Perl line re-points STDIN, STDOUT or STDERR at another handle.',
+    trigger: 'When it runs, everything the program (and any shell it then starts) reads or writes goes through that handle.',
+    effect: 'Saving and restoring STDERR this way is common, so on its own it is inventory (medium). Pointed at a network socket and followed by starting a shell, it is the reverse-shell recipe — a socket in the same file composes it into a critical.',
+  },
+  'src-perl-exec-shell': {
+    what: 'This Perl line starts a shell (/bin/sh or similar) directly.',
+    trigger: 'When it runs, an interactive shell starts with whatever standard input and output the program has at that moment.',
+    effect: 'Combined with redirected standard streams it hands out a command line; on its own it is still the program opening a general-purpose shell.',
+  },
+  'src-perl-socket': {
+    what: 'This Perl line opens a network socket (IO::Socket or socket()).',
+    trigger: 'When it runs, the program can talk to the network.',
+    effect: 'Inventory: networking is normal for a network tool, so this scores only in composition — together with a Perl execution construct in the same file it composes into a critical (download-and-execute / reverse-shell shape).',
+  },
+  'src-shell-dev-tcp': {
+    what: 'This line uses bash’s /dev/tcp (or /dev/udp) redirection: it opens a raw network connection to the host and port in the path and wires it to a command’s input or output.',
+    trigger: 'When the line runs, the connection is made and the shell’s streams flow over it.',
+    effect: 'bash -i >& /dev/tcp/host/port 0>&1 is the textbook reverse shell: a remote party gets an interactive command line. Legitimate scripts rarely need this idiom.',
+  },
+  'src-py-exec-fetched': {
+    what: 'This Python line runs (eval/exec) content that it fetches from the network in the same expression.',
+    trigger: 'When the line runs, whatever the server returns at that moment becomes Python code.',
+    effect: 'Download-and-execute: the program’s real behavior lives on a server and can change at any time without any change to this file.',
+  },
+  'src-py-socket': {
+    what: 'This Python line opens a raw network socket.',
+    trigger: 'When it runs, the program can talk to the network.',
+    effect: 'Inventory: ordinary for network tools, so it scores only in composition — with a stdio re-point or an interactive shell in the same file it composes into a critical (reverse-shell shape).',
+  },
+  'src-py-stdio-dup': {
+    what: 'This Python line re-points standard input/output/error (os.dup2(x.fileno(), 0/1/2)) at another file object.',
+    trigger: 'When it runs, everything read or written on the standard streams — including by any shell started afterwards — goes through that object.',
+    effect: 'Daemons do this with /dev/null; with a socket it is the reverse-shell step. Scored only in composition with a socket in the same file.',
+  },
+  'src-py-shell-spawn': {
+    what: 'This Python line starts an interactive shell (pty.spawn or subprocess with ["/bin/sh", "-i"]).',
+    trigger: 'When it runs, an interactive shell starts on the program’s current standard streams.',
+    effect: 'With the streams on a socket it hands a remote party a command line. Scored in composition with a socket in the same file.',
+  },
+  'src-perl-fetch': {
+    what: 'This Perl line uses an HTTP client (LWP, HTTP::Tiny, getstore).',
+    trigger: 'When it runs, content arrives from the network.',
+    effect: 'Inventory: fetching is normal for a web tool, so this scores only in composition — together with a Perl execution construct in the same file it composes into a critical (download-and-execute shape).',
+  },
+});
+
 // --- Source lane: the checks hardcoded in scan.mjs / scanWithPack ---
 
 Object.assign(TEMPLATES, {
@@ -289,6 +365,16 @@ Object.assign(TEMPLATES, {
     },
     trigger: 'Presence is not use: an import says the capability is within reach, not that any code path calls it. Where the analyzer also traced a path to a dangerous sink, that appears as its own finding (sink-reachability).',
     effect: 'Recorded as a fact about the program’s reach. The weight it carries depends on the family — a program that imports process-injection functions has declared a larger reach than one that has not — but an import alone does not prove the reach is ever used.',
+  },
+  'network-exec-capability': {
+    what: 'This compiled program imports both network functions and functions that start other programs or load code at run time. The detail names each import, and whether fd-duplication (dup2) — the stdio-redirect step of a reverse shell — is also present.',
+    trigger: 'Presence is not use: the composition says a remote shell or download-and-execute is within the program’s reach, not that any code path connects them.',
+    effect: 'This is the static shape of a remote shell or downloader. Many legitimate programs have it too (any Go program links both through its runtime), which is why it is high and not critical, and why plain networking imports alone are now recorded without weight.',
+  },
+  'partial-analysis': {
+    what: 'The full binary analysis could not complete, and this record comes from a load-only pass: the import table, sections and the symbols the loader defines — no call graph, no decompilation.',
+    trigger: 'Nothing in the file triggers it; it marks the edge of what the analyzer could do (typically the analysis ran out of memory or time).',
+    effect: 'The findings are a lower bound and their absence proves nothing. A partial record is never a pass: the file stays unscanned for the gate.',
   },
   'sink-reachability': {
     what: (f) => f.detail.includes('unbounded-copy')

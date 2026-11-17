@@ -338,11 +338,47 @@ export function fileKind(abs) {
   if (b[0] === 0x23 && b[1] === 0x21) return 'script';
   return 'other';
 }
-const SCRIPT_EXT = /\.(sh|bash|zsh|pl|pm|py|rb|js|mjs|cjs|php|lua|ps1|bat|cmd|command)$/i;
-/** Which files of an extracted tree the gate must scan: executables, libraries, scripts. */
-export function mustScan(root, f) {
+const SCRIPT_EXT = /\.(sh|bash|zsh|pl|pm|py|rb|js|mjs|cjs|php|lua|ps1|bat|cmd|command|plugin|cgi)$/i;
+/**
+ * Shebang-less, extension-less scripts (nikto's *.plugin files are Perl with neither): the first 16 KiB of a NUL-free
+ * file is sniffed with Armor's own Perl language sniffs (`sniff` = scan.mjs sniffScriptLanguage, passed in so this
+ * module still loads when the scanner does not). Closes a coverage gap — such files were never analysed.
+ */
+export function sniffsAsScript(abs, sniff) {
+  if (typeof sniff !== 'function') return null;
+  let head;
+  try { const fd = fs.openSync(abs, 'r'); try { const b = Buffer.alloc(16384); head = b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)); } finally { fs.closeSync(fd); } } catch { return null; }
+  if (!head.length || head.subarray(0, 8192).includes(0)) return null;
+  return sniff(head);
+}
+/** Which files of an extracted tree the gate must scan: executables, libraries, scripts (by kind, mode, name or content). */
+export function mustScan(root, f, { sniff = null } = {}) {
   const k = fileKind(path.join(root, f.path));
-  return k === 'macho' || k === 'elf' || k === 'pe' || k === 'script' || f.executable || SCRIPT_EXT.test(f.path) || /\.(dylib|so|jnilib|node)$/i.test(f.path);
+  if (k === 'macho' || k === 'elf' || k === 'pe' || k === 'script' || f.executable || SCRIPT_EXT.test(f.path) || /\.(dylib|so|jnilib|node)$/i.test(f.path)) return true;
+  return !!sniffsAsScript(path.join(root, f.path), sniff);
+}
+
+/**
+ * ROLE of a file inside an upstream tree (2026-11-17). Recorded on every scan; it never removes a file from scanning
+ * and never removes a finding. Non-shipped roles are content Little Brother neither ships nor executes while
+ * packaging or building (container recipes, CI configuration, test suites and fixtures, fuzz corpora, documentation).
+ * Everything else — including build scripts (configure, Makefile, *.sh the build runs) — is 'shipped' and is judged
+ * at full severity. A path-based role can be spoofed by an upstream, so a role only ever caps a CRITICAL verdict at
+ * 'warn': the file still fails the gate, the tool stays quarantined, and every finding stays on the acknowledgement list.
+ */
+export const FILE_ROLES = Object.freeze([
+  { role: 'ci-config', re: /(^|\/)(\.github|\.circleci|\.buildkite)\/|(^|\/)(\.gitlab-ci\.yml|\.travis\.yml|\.?appveyor\.yml[^/]*|azure-pipelines[^/]*\.yml|Jenkinsfile|\.cirrus\.yml)$/i },
+  { role: 'container-recipe', re: /(^|\/)(Dockerfile|Containerfile)[^/]*$|\.dockerfile$|(^|\/)docker\//i },
+  { role: 'test-fixture', re: /(^|\/)(fuzz|fuzzing|corpus|corpora|testdata)\/|(^|\/)tests?\/(data|images|files|fixtures|samples)\/|(^|\/)t\/images\//i },
+  { role: 'test-asset', re: /(^|\/)(t|test|tests|testing|__tests__|spec)\/|(^|\/)test_[^/]*\.py$|_test\.(go|py|c|rs)$|\.t$/i },
+  { role: 'doc-asset', re: /(^|\/)(doc|docs|documentation|man)\/|(^|\/)share\/doc\/|\.(md|rst|pdf|[1-8])$/i },
+]);
+export const NON_SHIPPED_ROLES = Object.freeze(FILE_ROLES.map((r) => r.role));
+export function fileRole(relPath) {
+  const p = String(relPath ?? '').replace(/\\/g, '/');
+  if (p.startsWith('(archive) ')) return { role: 'archive', reason: 'the downloaded archive itself' };
+  for (const r of FILE_ROLES) if (r.re.test(p)) return { role: r.role, reason: `path matches ${r.role} pattern` };
+  return { role: 'shipped', reason: 'default: shipped or executed (program, library, runtime file or build script)' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -362,7 +398,32 @@ export function killScanWork(storeDir) {
   return pids;
 }
 
-export async function armorScan(abs, { policy, storeDir, scanFileImpl = null, executable = false, watchdogMs = null } = {}) {
+export async function armorScan(abs, opts = {}) {
+  const res = await armorScanOnce(abs, opts);
+  if (opts.role && opts.role !== 'shipped' && opts.role !== 'archive') {
+    res.role = opts.role;
+    if (NON_SHIPPED_ROLES.includes(opts.role) && res.verdict === 'critical') {
+      res.roleAdjusted = { from: 'critical', to: 'warn', role: opts.role, reason: `${opts.role}: content Little Brother neither ships nor executes while packaging/building; a critical verdict is capped at warn — the file still fails the gate (quarantine), and every finding stays listed for acknowledgement` };
+      res.verdict = 'warn';
+      res.summary = `flagged by Armor scan (${res.engine}): critical, capped at warn for role ${opts.role}`;
+    }
+  }
+  // Bounded partial analysis (opt-in): only for a binary whose full analysis failed. Attached BESIDE the verdict,
+  // which stays 'unscanned-engine-error'; a partial record can never make a file pass.
+  if (res.verdict === 'unscanned-engine-error' && opts.partialOnEngineError && ['macho', 'elf', 'pe'].includes(fileKind(abs))) {
+    try {
+      const partialImpl = opts.partialScanImpl ?? (await import('./scan.mjs')).scanBinaryPartial;
+      const rec = await partialImpl(abs, { policy: opts.policy, storeDir: opts.storeDir, targetSha: sha256File(abs), engineError: res.error });
+      res.partial = { label: 'PARTIAL analysis (load-only) — not a scan result, never a pass', verdict: rec.verdict, confidence: rec.analysis_confidence, engine: `${rec.engine?.name ?? '?'} ${rec.engine?.version ?? ''} rules ${rec.engine?.rules ?? '?'}`.trim(), counts: rec.counts,
+        findings: (rec.findings ?? []).map((f) => ({ rule: f.rule, severity: f.severity, location: f.location, detail: f.detail ?? null })), shortfalls: rec.shortfalls ?? [], durationMs: rec.duration_ms ?? null };
+    } catch (e) {
+      res.partial = { label: 'PARTIAL analysis attempted and failed', verdict: 'partial-failed', error: String(e.code ? `${e.code}: ${e.message}` : e.message).slice(0, 600) };
+    }
+  }
+  return res;
+}
+
+async function armorScanOnce(abs, { policy, storeDir, scanFileImpl = null, executable = false, watchdogMs = null } = {}) {
   let scanFile = scanFileImpl; let rulesVersion = null;
   try {
     if (!scanFile) { const m = await import('./scan.mjs'); scanFile = m.scanFile; rulesVersion = m.SCAN_RULES_VERSION; }
@@ -407,7 +468,12 @@ export function findingsToAcknowledge(scans) {
   const out = [];
   for (const s of scans) {
     if (SCAN_OK(s.scan)) continue;
-    if (!s.scan?.findings?.length || !['warn', 'critical'].includes(s.scan.verdict)) { out.push({ file_sha256: s.sha256, path: s.path, rule: `verdict:${s.scan?.verdict}`, severity: 'gate', location: '(whole file)' }); continue; }
+    if (!s.scan?.findings?.length || !['warn', 'critical'].includes(s.scan.verdict)) {
+      out.push({ file_sha256: s.sha256, path: s.path, rule: `verdict:${s.scan?.verdict}`, severity: 'gate', location: '(whole file)' });
+      // A partial (load-only) record never replaces the verdict row, but its own non-info facts must be acknowledged too.
+      for (const f of s.scan?.partial?.findings ?? []) if (f.severity !== 'info') out.push({ file_sha256: s.sha256, path: s.path, rule: `partial:${f.rule}`, severity: f.severity, location: f.location });
+      continue;
+    }
     for (const f of s.scan.findings) if (f.severity !== 'info' || s.scan.verdict === 'warn') out.push({ file_sha256: s.sha256, path: s.path, rule: f.rule, severity: f.severity, location: f.location });
   }
   return out;
@@ -452,7 +518,7 @@ export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
   if (entry.extraction?.problems?.length) hard.push(...entry.extraction.problems.map((p) => `extraction: ${p}`));
   const scans = entry.scans ?? [];
   if (!scans.length) scanReasons.push('no Armor scan recorded');
-  for (const s of scans) if (!SCAN_OK(s.scan)) scanReasons.push(`${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}`);
+  for (const s of scans) if (!SCAN_OK(s.scan)) scanReasons.push(`${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}${s.scan?.roleAdjusted ? ` [role ${s.scan.role}: critical capped at warn]` : s.scan?.role ? ` [role ${s.scan.role}]` : ''}${s.scan?.partial ? ` [partial: ${s.scan.partial.verdict}]` : ''}`);
   if (hard.length) return { status: 'quarantined', releasable: false, reasons: [...hard, ...scanReasons] };
   if (!scanReasons.length) return { status: 'admitted', releasable: null, reasons: [] };
   const toAck = findingsToAcknowledge(scans);
