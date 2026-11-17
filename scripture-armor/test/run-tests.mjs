@@ -24,8 +24,8 @@ import { promisify } from 'node:util';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import net from 'node:net';
+import { mkdtempForSockets } from './socket-tmp.mjs';
 import {
   parseScriptureFile, frameSignData, loadIdentity, loadAddressBook, sealPlaintext,
 } from '../armor.mjs';
@@ -149,7 +149,8 @@ async function main() {
     console.error('TIMEOUT: test suite exceeded 900 s — treating as failure');
     process.exit(2);
   }, 900_000);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scripture-armor-test-'));
+  // Short enough for <tmp>/id-b/owner/vaultd.sock.owner (socket-tmp.mjs).
+  const tmp = mkdtempForSockets('scripture-armor-test-', path.join('id-b', 'owner', 'vaultd.sock.owner'));
   console.log(`test dir: ${tmp}`);
   const idA = path.join(tmp, 'id-a');
   const idB = path.join(tmp, 'id-b');
@@ -552,6 +553,10 @@ async function main() {
     } finally {
       if (daemon3) await stopDaemon(daemon3);
     }
+    // The owner channel is anchored on the identity dir (daemon-transport.mjs),
+    // so a second daemon serving idB took it over and removed it (socket and
+    // token) on exit. Restart the primary daemon so it owns the channel again.
+    await stopDaemon(daemon); daemon = await startDaemon(sock, daemonOut, idB);
 
     // ---- raw socket abuse ------------------------------------------------------
     const oversized = await new Promise((resolve) => {
@@ -566,7 +571,10 @@ async function main() {
     const statusAfter = await vaultd(['status', ...sockArgs]);
     check('oversized unterminated frame: connection dropped, daemon alive, abuse logged',
       oversized && statusAfter.stdout.includes('"ok":true') &&
-      readLog(idB).includes('oversized-frame'), '');
+      // 3685b5f (byte-bounded framing) renamed the logged refusal from
+      // 'refused: oversized-frame' to 'refused: invalid-frame' with
+      // reason FRAME_TOO_LARGE; the check follows the product's record.
+      readLog(idB).includes('"result":"refused: invalid-frame","reason":"FRAME_TOO_LARGE"'), '');
     // approve-after-window on a second daemon with a 400 ms window
     const sock2 = path.join(tmp, 'vaultd2.sock');
     const daemonOut2 = path.join(tmp, 'daemon-out2');
@@ -592,6 +600,8 @@ async function main() {
       winOut.includes('approval-timeout') && lateApprove.stdout.includes('no-matching-pending-request'),
       '');
     await stopDaemon(daemon2); daemon2 = null;
+    // Same as after daemon3: give the owner channel back to the primary daemon.
+    await stopDaemon(daemon); daemon = await startDaemon(sock, daemonOut, idB);
 
     // ---- restore hardening ------------------------------------------------------
     const unwrapRepoRun = async (wrappedDir, intoDir) => {

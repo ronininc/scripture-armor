@@ -96,6 +96,33 @@ export function daemonSocketFor(identityDir, platform = process.platform) {
   return transportFor(identityDir, platform).socket;
 }
 
+// Unix-domain socket path limit (sockaddr_un.sun_path). Measured on this
+// Mac (macOS 26, Node 26): a 104-byte path binds and connects, 105 fails
+// with EINVAL. Linux's sun_path is 108 bytes and libuv needs room for the
+// terminating NUL, so 107 there. An identity store deep enough to push an
+// endpoint past the limit used to crash the daemon at listen with an
+// unhandled EINVAL — after it had already logged "started" when only the
+// owner socket was too long. The daemon must never relocate its endpoints
+// to a shared temp dir to dodge this: the Linux unit runs with
+// PrivateTmp=yes (daemon and CLI would see different /tmp) and a squatted
+// /tmp dir would receive the owner token. So the rule is: check up front,
+// refuse with a named configuration error.
+export function maxSocketPathBytes(platform = process.platform) {
+  return platform === 'linux' || platform === 'android' ? 107 : 104;
+}
+
+/**
+ * null when the endpoint is usable on this platform; otherwise a sentence
+ * naming the endpoint, its byte length and the limit. Pipes always pass.
+ */
+export function endpointPathProblem(endpoint, platform = process.platform) {
+  if (platform === 'win32' || isPipeEndpoint(endpoint)) return null;
+  const bytes = Buffer.byteLength(String(endpoint), 'utf8');
+  const max = maxSocketPathBytes(platform);
+  if (bytes <= max) return null;
+  return `socket path too long: ${endpoint} is ${bytes} bytes; the ${platform} limit for a Unix socket path is ${max}. Use a shorter identity directory (--identity-dir; the owner endpoint always lives inside it) or, for the requester endpoint, a shorter --socket path.`;
+}
+
 /**
  * An explicit endpoint (a --socket flag, $ARMOR_VAULTD_SOCKET, a peer's
  * stored daemon_socket) is an OVERRIDE and stays the caller's word:

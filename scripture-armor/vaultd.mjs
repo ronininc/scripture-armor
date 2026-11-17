@@ -48,7 +48,7 @@ import { createDockProof } from './dock-proof.mjs';
 import { ownerTokenMatches, withTempPlaintext } from './daemon-hardening.mjs';
 import { sealGeneratedOutput } from './output-seal.mjs';
 import { assertProductIdentityDir } from './product-paths.mjs';
-import { resolveEndpoint, isPipeEndpoint } from './daemon-transport.mjs';
+import { resolveEndpoint, isPipeEndpoint, endpointPathProblem } from './daemon-transport.mjs';
 import { openAttemptsFeed } from './shield-attempts.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -91,6 +91,8 @@ function parseFlags(args) {
 
 function rpc(socketPath, obj, { stream = false } = {}) {
   return new Promise((resolve, reject) => {
+    const tooLong = endpointPathProblem(socketPath);
+    if (tooLong) return reject(new Error(tooLong));
     const conn = net.createConnection(socketPath);
     let buf = '';
     const lines = [];
@@ -283,6 +285,18 @@ function serve(flags) {
       // restarting cannot fix — the systemd units carry
       // RestartPreventExitStatus=78 for exactly this exit and the
       // no-identity exit below.
+      process.exit(78);
+    }
+  }
+
+  // Endpoint length (daemon-transport.mjs endpointPathProblem): both
+  // endpoints are checked BEFORE anything is bound or logged, so an
+  // over-long path is a named configuration refusal (exit 78), never an
+  // unhandled listen EINVAL after a "started" log line.
+  for (const endpoint of [socketPath, ownerSocketFor(dir)]) {
+    const problem = endpointPathProblem(endpoint);
+    if (problem) {
+      console.error(`error: refusing to serve: ${problem}`);
       process.exit(78);
     }
   }
@@ -3506,6 +3520,16 @@ function serve(flags) {
     try { fs.unlinkSync(socketPath); } catch {}
     try { fs.unlinkSync(ownerSocketPath); } catch {}
   }
+  // A bind failure that survives the preflight (address in use, a
+  // directory that vanished) is reported by name and exits non-zero; the
+  // daemon never keeps running with one channel missing.
+  const listenFailed = (channel, endpoint) => (error) => {
+    try { log({ event: 'daemon', result: `listen-failed: ${channel}: ${error.code || error.message}`, socket: endpoint }); } catch {}
+    console.error(`error: vaultd could not listen on its ${channel} endpoint ${endpoint}: ${error.message}`);
+    process.exit(1);
+  };
+  server.on('error', listenFailed('requester', socketPath));
+  ownerServer.on('error', listenFailed('owner', ownerSocketPath));
   server.listen(socketPath, () => {
     if (!pipe) { try { fs.chmodSync(socketPath, 0o600); } catch {} }
     log({ event: 'daemon', result: 'started', seal_fp: id.sealFp, socket: socketPath });

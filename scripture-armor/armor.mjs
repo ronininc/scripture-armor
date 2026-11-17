@@ -52,7 +52,7 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { productPaths, assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
-import { transportFor, daemonSocketFor, resolveEndpoint } from './daemon-transport.mjs';
+import { transportFor, daemonSocketFor, resolveEndpoint, endpointPathProblem } from './daemon-transport.mjs';
 import { fileURLToPath } from 'node:url';
 import {
   loadPolicy, tierParams, classifyBuffer, scanFile, canonicalScanRecord, scanDigestOf,
@@ -815,6 +815,8 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
 
 function daemonRpc(socketPath, obj, timeoutMs = 2000) {
   return new Promise((resolve, reject) => {
+    const tooLong = endpointPathProblem(socketPath);
+    if (tooLong) return reject(new Error(tooLong));
     const conn = net.createConnection(socketPath);
     let buf = '';
     let settled = false;
