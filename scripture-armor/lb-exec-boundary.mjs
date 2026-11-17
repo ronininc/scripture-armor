@@ -10,7 +10,7 @@
 // NATIVE (macOS) — runNative/openNativeBoundary:
 //   * the tool runs under /usr/bin/sandbox-exec with a generated profile: (deny default); process-exec/fork allowed
 //     (children inherit the sandbox — the kernel applies the profile to every descendant); file writes only in a
-//     per-run temp dir (+ /dev/null); file reads everywhere EXCEPT /Users (the per-run dir, the tool and its explicit
+//     per-run temp dir (+ /dev/null); file reads everywhere EXCEPT /Users, the per-user temp tree, /private/tmp and /Volumes (the per-run dir, the tool and its explicit
 //     inputs re-allowed); no mach-lookup at all (so no mDNSResponder/DNS, no LaunchServices `open`, no launchd job
 //     submission, no trustd/OCSP fetches, no Apple events); no network-bind/inbound; network-outbound ONLY to
 //     localhost:<Armor's scope proxy port> (directLoopback, never used by the engine, also allows loopback target ports).
@@ -133,6 +133,10 @@ export function sandboxProfile({ allowPorts, runDir, readAllow = [] }) {
     '(allow sysctl-read)',
     '(allow file-read*)',
     '(deny file-read* (subpath "/Users"))',
+    // F-10 (security review 2026-11-17): Armor stages airlock sessions, re-seal plaintext and analysis work in the per-user
+    // temp tree; a tool must not read it (nor other users' /private/tmp files or mounted volumes) and post it to an
+    // in-scope target. The per-run dir (often under the temp tree) is re-allowed by the rule below, which wins.
+    '(deny file-read* (subpath "/private/var/folders") (subpath "/private/tmp") (subpath "/Volumes"))',
     `(allow file-read* (subpath ${sbStr(rd)})${[...new Set(readAllow.map(real))].map((p) => ` (subpath ${sbStr(p)})`).join('')})`,
     '(allow file-read-metadata)',
     `(allow file-write* (subpath ${sbStr(rd)}) (literal "/dev/null") (literal "/dev/dtracehelper"))`,
