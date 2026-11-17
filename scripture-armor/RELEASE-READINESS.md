@@ -1,5 +1,9 @@
 # Scripture Armor — Release-Readiness Pass (2026-10-26)
 
+> **Superseded (historical record).** This page describes a 2026-10-26 pass. For the 1.2.4 candidate, see
+> `docs/release/RELEASE-NOTES-1.2.4.md`. The candidate is still **not** release-ready: it is unsigned and not
+> notarized, the production issuer key is not provisioned, and F-4 is only partially fixed.
+
 ## HEADLINE VERDICT: **NOT release-ready — 419/431. Two battery cases fail deterministically, and they are named below, first.**
 
 The recorded claim for this tree (v1.1.1) is a 431/431 battery. Re-run in full on this tree, the battery's structure reproduces exactly — the eight suites' own tallies sum to precisely 431 checks (legacy 386 = 53+61+94+27+68+83, plus 22 v4-pq, plus 23 gemini-fix) — but **12 checks fail**, in two cases, reproducibly, in chain runs and in solo runs on an idle machine:

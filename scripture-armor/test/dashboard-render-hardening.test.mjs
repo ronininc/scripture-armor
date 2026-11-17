@@ -117,3 +117,9 @@ test('F02 residual: a packaged dashboard refuses to start without the native pro
   assert.equal(packagedLaunchRefusal({ bundled: true, nativeProof: 'a'.repeat(64) }), null);
   assert.equal(packagedLaunchRefusal({ bundled: false, nativeProof: null }), null);
 });
+test('installer version label matches package.json (was a stale hard-coded V1.2.2)', () => {
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const html = renderArmorDashboard({ logo: '', termsText: 't', checkout: {} });
+  const labels = html.match(/INSTALLER V[0-9][0-9.]*/g) || [];
+  assert.deepEqual(labels, [`INSTALLER V${version}`]);
+});
