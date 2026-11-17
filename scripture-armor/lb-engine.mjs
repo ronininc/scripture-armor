@@ -18,6 +18,15 @@
 //                   littlebrother/templates/. Each run gets its own throwaway HOME.
 //   adapters        http-probe (curl; never follows redirects itself — the engine follows in-scope ones, max 3 hops),
 //                   nuclei (local templates only, -duc -ni -dr, rate-limited, JSON stats every second).
+//   4. BOUNDARY     (2026-11-17, lb-exec-boundary.mjs) on macOS every tool process runs under the native execution
+//                   boundary: sandbox-exec profile whose ONLY network egress is Armor's scope proxy on 127.0.0.1, which
+//                   maps each approved origin to the address pinned at run start (no DNS for the tool, no redirects
+//                   followed by the proxy, children inherit the sandbox, writes only in a per-run dir, killed at scope
+//                   expiry). If the boundary cannot open on macOS the run's steps are refused (fail closed).
+//                   A NON-LOOPBACK target is allowed only when boundaryProven('native-darwin') is true — derived from
+//                   the machine-written proof evidence (littlebrother/boundary/evidence/native-darwin.json), bound to the
+//                   boundary's source bytes and Darwin major version. Elsewhere (Linux/Windows native: no boundary built)
+//                   only loopback fixture targets run, as before; real targets are refused 'native-egress-boundary-not-proven'.
 //
 // Event stream (onEvent), schema LB_EVENT_SCHEMA = 'scripture-armor.lb-events/1'. Every event:
 //   { schema, runId, seq (1,2,3… per run), at (ISO time), type, … } with type one of
@@ -40,6 +49,7 @@ import path from 'node:path';
 import { checkLbEntitlement, publicEntitlementView } from './lb-entitlement.mjs';
 import { checkTargetInScope, isLoopbackAddress, resolveTargetInScope, verifyScope } from './lb-scope.mjs';
 import { loadPackagedToolkit } from './lb-toolkit.mjs';
+import { boundaryProven, openNativeBoundary } from './lb-exec-boundary.mjs';
 
 export const LB_EVENT_SCHEMA = 'scripture-armor.lb-events/1';
 export const LB_REPORT_SCHEMA = 'scripture-armor.lb-report/2';
@@ -50,7 +60,9 @@ const MAX_LINE = 2000;
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
 const int = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n >= 0 ? n : null; };
 
-function curlArgv(url, pin) {
+function curlArgv(url, pin, proxyUrl = null) {
+  // Inside the native boundary the proxy does the pinning (it holds the run-start answers); outside it, --resolve does.
+  if (proxyUrl) return ['-q', '-sS', '-i', '-m', '5', '--max-redirs', '0', '--proto', '=http,https', '-x', proxyUrl, url];
   const u = new URL(url);
   const resolve = pin && !pin.literal ? ['--resolve', `${u.hostname}:${pin.port}:${pin.address.includes(':') ? `[${pin.address}]` : pin.address}`] : [];
   return ['-q', '-sS', '-i', '-m', '5', '--max-redirs', '0', '--proto', '=http,https', '--noproxy', '*', ...resolve, url];
@@ -63,17 +75,30 @@ function parseHttpHead(out) {
   return { status, banner, location };
 }
 
-export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {}, onOutput = () => {}, now = () => Date.now(), lookup, runId = `lbr-${randomBytes(8).toString('hex')}`, maxRedirects = 3, context = null } = {}) {
+// platformBoundary(): the boundary state for this host. `restrictBoundary` (tests) can only make it STRICTER (AND-ed).
+function platformBoundary(restrict) {
+  const native = process.platform === 'darwin' ? boundaryProven('native-darwin') : boundaryProven(`native-${process.platform}`);
+  const extra = restrict ? restrict() : true;
+  return { kind: process.platform === 'darwin' ? 'native-darwin' : `native-${process.platform}`, enforced: process.platform === 'darwin', proven: native.proven === true && extra === true, reason: extra === true ? native.reason : `restricted: ${extra}` };
+}
+
+export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {}, onOutput = () => {}, now = () => Date.now(), lookup, runId = `lbr-${randomBytes(8).toString('hex')}`, maxRedirects = 3, context = null, restrictBoundary = null } = {}) {
   let current = null; let cancelled = false; let aborted = null; let seq = 0;
   const emit = (type, fields) => { const e = Object.freeze({ schema: LB_EVENT_SCHEMA, runId, seq: ++seq, at: new Date().toISOString(), type, ...fields }); try { onEvent(e); } catch { /* a consumer's error never breaks the run */ } return e; };
   const kill = () => { if (current) { const pid = current.pid; try { process.kill(-pid, 'SIGTERM'); } catch { /* gone */ } setTimeout(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }, 1500).unref?.(); } };
   const toolkitView = () => ({ mode: toolkit?.mode ?? null, status: toolkit?.status ?? null, platform: toolkit?.platform ?? null, packaged: toolkit?.mode === 'packaged' && toolkit?.status === 'verified', label: toolkit?.mode === 'dev' ? 'DEV MODE — NOT packaged' : null });
 
-  function exec(t, argv, home, onLine) {
+  function exec(t, argv, home, onLine, nb = null) {
     return new Promise((resolve) => {
       const t0 = Date.now(); let out = '';
-      const child = spawn(t.path, argv, { shell: false, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: toolkit.mode === 'packaged' ? toolkit.binDir : '/usr/bin:/bin', HOME: home, LANG: 'C' } });
+      const PATH = toolkit.mode === 'packaged' ? toolkit.binDir : '/usr/bin:/bin';
+      // In the native boundary: sandbox-exec + generated profile, proxy env (NODE_USE_ENV_PROXY so node-based tools honour it too).
+      const w = nb ? nb.wrap(t.path, argv) : { file: t.path, argv };
+      const child = spawn(w.file, w.argv, { shell: false, detached: true, stdio: ['ignore', 'pipe', 'pipe'], cwd: nb ? nb.runDir : undefined,
+        env: nb ? nb.env({ PATH, NODE_USE_ENV_PROXY: '1' }) : { PATH, HOME: home, LANG: 'C' } });
       current = child;
+      const expiry = nb ? setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }, Math.max(0, nb.deadline - Date.now())) : null;
+      child.on('close', () => { if (expiry) clearTimeout(expiry); });
       const buf = { stdout: '', stderr: '' };
       const take = (stream) => (d) => {
         const text = d.toString(); if (stream === 'stdout') out += text;
@@ -91,6 +116,8 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
     const target = String(s?.target ?? '') + (s?.path ?? '');
     const pre = await resolveTargetInScope(ctx.scope, target, { now: now(), lookup });
     if (!pre.ok) return { ...base, status: 'refused', reason: pre.reason };
+    if (!isLoopbackAddress(pre.address) && !(ctx.boundary.proven && ctx.nb)) return { ...base, status: 'refused', reason: `native-egress-boundary-not-proven: ${target} is not a loopback fixture, and real targets run only inside a proven execution boundary (${ctx.boundary.kind}: ${ctx.boundary.reason})` };
+    if (ctx.boundary.enforced && !ctx.nb) return { ...base, status: 'refused', reason: `native-boundary-unavailable: ${ctx.nbError}` };
     const tool = s.adapter === 'http-probe' ? 'curl' : s.adapter === 'nuclei' ? 'nuclei' : null;
     if (!tool) return { ...base, status: 'refused', reason: `unknown adapter ${s.adapter}` };
     if (!['packaged', 'dev'].includes(toolkit?.mode) || toolkit.status !== 'verified') return { ...base, status: 'unavailable', reason: `no verified Little Brother toolkit (${toolkit?.status ?? 'none'}${toolkit?.reasons?.length ? ': ' + toolkit.reasons.join('; ') : ''})` };
@@ -116,8 +143,8 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
     if (tool === 'curl') {
       let url = target; let pin = pre;
       for (let hop = 0; hop <= maxRedirects && !cancelled; hop++) {
-        const argv = curlArgv(url, pin);
-        const r = await exec(t, argv, ctx.home, output);
+        const argv = curlArgv(url, pin, ctx.nb?.proxy.url ?? null);
+        const r = await exec(t, argv, ctx.home, output, ctx.nb);
         invocations.push({ argv, exitCode: r.code, ms: r.ms });
         if (r.code !== 0) { failed = true; break; }
         const h = parseHttpHead(r.out);
@@ -135,7 +162,7 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
         progress('redirect', { from: url, to: next }); url = next; pin = c;
       }
     } else {
-      const argv = ['-duc', '-ni', '-dr', '-silent', '-jsonl', '-rl', '5', '-stats', '-sj', '-si', '1', '-t', template, '-u', target];
+      const argv = ['-duc', '-ni', '-dr', '-silent', '-jsonl', '-rl', '5', '-stats', '-sj', '-si', '1', ...(ctx.nb ? ['-proxy', ctx.nb.proxy.url] : []), '-t', template, '-u', target];
       const r = await exec(t, argv, ctx.home, (stream, line) => {
         output(stream, line);
         if (aborted || !line.trim().startsWith('{')) return;
@@ -155,12 +182,13 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
           scopeRefusals.push({ to: at, ip: j.ip ?? null, reason: c.reason ?? 'address outside scope' }); kill(); return;
         }
         addFinding({ tool: 'nuclei', target: at, severity: j.info?.severity ?? 'unknown', title: j.info?.name ?? j['template-id'], detail: j['template-id'] });
-      });
+      }, ctx.nb);
       invocations.push({ argv, exitCode: r.code, ms: r.ms });
       failed = r.code !== 0;
     }
     const first = invocations[0];
-    const evidence = { binary: t.path, mode: toolkit.mode, source: t.source, version: t.version, licence: t.licence, sha256: got, argv: first?.argv, exitCode: invocations.at(-1)?.exitCode, ms: invocations.reduce((a, x) => a + x.ms, 0), invocations };
+    const evidence = { binary: t.path, mode: toolkit.mode, source: t.source, version: t.version, licence: t.licence, sha256: got, argv: first?.argv, exitCode: invocations.at(-1)?.exitCode, ms: invocations.reduce((a, x) => a + x.ms, 0), invocations,
+      boundary: ctx.nb ? { kind: 'native-darwin', sandbox: 'sandbox-exec', proven: ctx.boundary.proven, proxy: ctx.nb.proxy.url, pins: ctx.nb.pins, profileSha256: createHash('sha256').update(ctx.nb.profile).digest('hex') } : { kind: ctx.boundary.kind, sandbox: null, proven: false, note: 'no native execution boundary on this platform: loopback fixture targets only' } };
     const status = aborted ? 'aborted' : cancelled ? 'cancelled' : failed ? 'failed' : 'completed';
     return { ...base, status, evidence, findings, scopeRefusals, outputLines, outputLinesEmitted };
   }
@@ -189,9 +217,16 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
       // Recorded only: never consulted for scope (see lb-scope.mjs).
       const ctxView = context?.businessVerification ? { businessVerification: { recorded: true, widensScope: false } } : null;
       emit('start', { stepsTotal, plan: plan.map((s, i) => ({ step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null })), entitlement: entView, scope: scopeView, toolkit: toolkitView() });
-      const ctx = { scope: sc, stepsTotal, stepsCompleted: 0, findings: 0, home: mkdtempSync(path.join(tmpdir(), 'lb-run-home-')) };
+      const ctx = { scope: sc, stepsTotal, stepsCompleted: 0, findings: 0, home: mkdtempSync(path.join(tmpdir(), 'lb-run-home-')), boundary: platformBoundary(restrictBoundary), nb: null, nbError: null };
       const results = [];
       try {
+        if (ctx.boundary.enforced) {
+          // read access under /Users is denied by the profile except for what this run needs: the toolkit, its templates, node (script tools)
+          const readAllow = [toolkit?.binDir, toolkit?.bundleRoot, path.dirname(process.execPath), ...Object.values(toolkit?.tools ?? {}).map((x) => x?.path && path.dirname(x.path)),
+            ...plan.filter((s) => s?.template && path.isAbsolute(String(s.template))).map((s) => path.dirname(String(s.template)))].filter((x) => typeof x === 'string' && path.isAbsolute(x));
+          const nb = await openNativeBoundary({ scope: sc, targets: sc.targets, now, lookup, readAllow });
+          if (nb.ok) ctx.nb = nb; else ctx.nbError = nb.reason;
+        }
         for (let i = 0; i < plan.length; i++) {
           const s = plan[i];
           if (cancelled || aborted) { results.push({ step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null, status: 'cancelled', reason: aborted ? 'run aborted: a tool reported an out-of-scope host' : 'run cancelled before this step' }); continue; }
@@ -201,11 +236,12 @@ export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {},
           if (r.status === 'aborted' && aborted) emit('error', aborted);
           emit('progress', { phase: 'step-end', step: i + 1, stepsTotal, stepsCompleted: ctx.stepsCompleted, findingsSoFar: ctx.findings, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.outputLines !== undefined ? { outputLines: r.outputLines, outputLinesEmitted: r.outputLinesEmitted } : {}) });
         }
-      } finally { rmSync(ctx.home, { recursive: true, force: true }); }
+      } finally { rmSync(ctx.home, { recursive: true, force: true }); await ctx.nb?.close(); }
       const findings = results.flatMap((r) => r.findings ?? []);
       const status = aborted ? 'aborted' : cancelled ? 'cancelled' : results.every((r) => r.status === 'completed') ? 'completed' : 'incomplete';
       emit('done', { status, stepsTotal, stepsCompleted: ctx.stepsCompleted, findings: findings.length, durationMs: Date.now() - t0 });
-      return { schema: LB_REPORT_SCHEMA, runId, status, toolkit: toolkitView(), entitlement: entView, scope: scopeView, ...(ctxView ? { context: ctxView } : {}), steps: results, findings };
+      const boundaryView = { kind: ctx.boundary.kind, enforced: Boolean(ctx.nb), proven: ctx.boundary.proven, reason: ctx.boundary.reason, ...(ctx.nbError ? { unavailable: ctx.nbError } : {}), realTargetsAllowed: ctx.boundary.proven && Boolean(ctx.nb), proxyDecisions: ctx.nb ? ctx.nb.proxy.decisions.slice(-200) : [] };
+      return { schema: LB_REPORT_SCHEMA, runId, status, toolkit: toolkitView(), entitlement: entView, scope: scopeView, boundary: boundaryView, ...(ctxView ? { context: ctxView } : {}), steps: results, findings };
     },
     cancel() { cancelled = true; kill(); },
   };
