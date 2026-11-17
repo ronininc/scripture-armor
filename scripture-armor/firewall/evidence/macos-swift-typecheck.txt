@@ -1,0 +1,7 @@
+# 2026-11-17T03:17:54Z swiftc -typecheck FilterDataProvider.swift HostConfiguration.swift FirewallPolicy.swift PolicyRuntime.swift PolicyStore.swift NativeControl.swift  (no build, no signing; Dot's NE scaffold, byte-identical copy)
+swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+NWHostEndpoint.h> [#DeprecatedDeclaration]
+FilterDataProvider.swift:44:35: warning: 'remoteEndpoint' was deprecated in macOS 15.0 [#DeprecatedDeclaration]
+NWHostEndpoint.h> [#DeprecatedDeclaration]
+NWHostEndpoint.h> [#DeprecatedDeclaration]
+exit=0

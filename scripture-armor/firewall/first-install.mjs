@@ -17,6 +17,7 @@ import { bundledBaseline } from './baseline.mjs';
 import { coverageReport, requiredProbeClasses, DIRECTIONS } from './coverage.mjs';
 import { createFirewallEntitlement, entitlementPermissions } from './entitlement.mjs';
 import { computeStatus, STAGES } from './status.mjs';
+import { buildStatusView, saveStatusView } from './status-view.mjs';
 
 const SCHEMA = 'scripture-armor.first-install/1';
 const FILE = 'first-install-state.json';
@@ -233,6 +234,9 @@ export function createFirstInstallCoordinator({ profileDir, platform, ports, ent
     const out = await status(rec);
     rec.lastStatus = { state: out.status.state, simulated: out.status.simulated, reasons: out.status.reasons, at: clock.wallNow() };
     persist(rec);
+    // Persistent, user-facing status for the dashboard and for resume after restart.
+    out.view = buildStatusView({ ...out, platform });
+    saveStatusView(profileDir, out.view);
     return out;
   }
 
