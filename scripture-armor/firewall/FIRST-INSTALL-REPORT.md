@@ -1,5 +1,7 @@
 # Scripture Armor: first install + device-wide firewall (code and isolated tests only)
 
+> **Superseded in part (2026-11-16 continuation):** see [FIREWALL-REPORT.md](FIREWALL-REPORT.md) for the owner decisions (lapse, revocation, local-first), signed receipts and enrollment, policy schema v2 and the [baseline policy](BASELINE-POLICY.md), the Linux adapter's real-packet netns evidence (`evidence/linux-netns/`), the macOS pf anchor, and the first-install UI. Statements below about `degraded` on lapse, revocation as an open decision, and enrollment blocking attach are outdated.
+
 Date: 2026-11-16. Branch `build/armor-first-install-firewall`, based on `7525fd5`. Local commits only. Nothing was pushed.
 
 **Nothing in this branch protects any device.** No native adapter exists or was attached. A real run with production ports ends in `blocked`. The only `protected` results come from the simulation tests. Those results always carry `simulated: true` and `deviceProtected: false`, and their text starts with "SIMULATION ONLY".
