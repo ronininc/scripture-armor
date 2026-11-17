@@ -41,9 +41,13 @@ export function observeClock(profileDir, wallNowMs) {
 
 function validRevocationBody(b) {
   const list = (v) => Array.isArray(v) && v.length <= 100000 && v.every((x) => typeof x === 'string' && x.length <= 160);
+  // revokedIssuerKeys (optional, 2026-11-16 vault review M8): vendor signing keys that must no
+  // longer be trusted. Bundles signed by them are refused, so restore() falls back to an older
+  // bundle by an unrevoked key, or to the bundled baseline (never to attacker-authored policy).
   return b && b.product === 'scripture-armor' && isInt(b.epoch) && b.epoch >= 1 && isInt(b.issuedAt) && isInt(b.minimumReceiptEpoch)
     && list(b.revokedReceipts) && list(b.revokedDevices) && list(b.revokedEnrollments) && list(b.revokedPolicies)
-    && Object.keys(b).every((k) => ['product', 'epoch', 'issuedAt', 'minimumReceiptEpoch', 'revokedReceipts', 'revokedDevices', 'revokedEnrollments', 'revokedPolicies'].includes(k));
+    && (b.revokedIssuerKeys === undefined || list(b.revokedIssuerKeys))
+    && Object.keys(b).every((k) => ['product', 'epoch', 'issuedAt', 'minimumReceiptEpoch', 'revokedReceipts', 'revokedDevices', 'revokedEnrollments', 'revokedPolicies', 'revokedIssuerKeys'].includes(k));
 }
 
 /**
@@ -63,8 +67,9 @@ export function acceptRevocationList(profileDir, envelope, { keyset, mode }) {
 
 export function currentRevocation(profileDir) { return loadTrust(profileDir).revocation; }
 
-export function isRevoked(rev, { receiptId, deviceFingerprint, enrollmentId, policyId } = {}) {
+export function isRevoked(rev, { receiptId, deviceFingerprint, enrollmentId, policyId, issuerKeyId } = {}) {
   if (!rev) return null;
+  if (issuerKeyId && (rev.revokedIssuerKeys || []).includes(issuerKeyId)) return 'issuer-key-revoked';
   if (deviceFingerprint && rev.revokedDevices.includes(deviceFingerprint)) return 'device-revoked';
   if (enrollmentId && rev.revokedEnrollments.includes(enrollmentId)) return 'enrollment-revoked';
   if (receiptId && rev.revokedReceipts.includes(receiptId)) return 'receipt-revoked';
