@@ -9,6 +9,10 @@
 // Every one of those files is ALSO a BUNDLE.json files[] record (path, size, mode, sha256), and the manifest itself
 // is pinned there, so a changed manifest is detected the same way a changed binary is.
 //
+// Two forms share the schema (2026-11-17): the SOURCE CATALOG committed at littlebrother/toolkit.json (kind 'catalog':
+// every tool, per platform, local bytes + provenance, or why it is missing — see validateToolkitCatalog) and the
+// per-platform manifest a packaged build carries (kind 'platform', made by lb-assemble-toolkit.mjs from the catalog and
+// staged over it by build-standalone --lb-toolkit). A bundle carrying only the catalog reports status 'absent'.
 // toolkit.json = { schema, platform: 'darwin-arm64', tools: [ { name, version, path, sha256, size, licence,
 //   licenceFile, sourceUrl, upstreamSha256?, platforms: [...], role?, licenceDecision? } ] }
 //   sha256 is the hash AS SHIPPED (after Armor's own code signing); upstreamSha256 is the release artefact's hash so
@@ -63,6 +67,51 @@ export function validateToolkitManifest(m, platform = platformKey()) {
   return bad;
 }
 
+export const LB_TOOLKIT_PLATFORMS = Object.freeze(['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64']);
+/** Operating-system binary locations (Apple /usr/bin, /System; Windows System32): never copied into Armor. */
+const SYSTEM_BINARY_DIRS = /^(\/usr\/bin\/|\/bin\/|\/usr\/sbin\/|\/sbin\/|\/usr\/libexec\/|\/System\/|[A-Za-z]:\\Windows\\)/i;
+export const CATALOG_STATUSES = Object.freeze(['local-build', 'upstream-release', 'system-runtime-not-shippable', 'missing']);
+
+/**
+ * The source catalog (littlebrother/toolkit.json, kind 'catalog'): every tool, per platform, with the bytes Armor may
+ * ship ('local-build'/'upstream-release' entries carry localPath + sha256 + size + provenance), platform system
+ * binaries that may only be USED ('system-runtime-not-shippable'), and what is 'missing'. Returns problems (empty = ok).
+ */
+export function validateToolkitCatalog(c) {
+  const bad = [];
+  if (!c || c.schema !== LB_TOOLKIT_SCHEMA || c.kind !== 'catalog') return [`not a ${LB_TOOLKIT_SCHEMA} catalog`];
+  if (!Array.isArray(c.tools)) return ['catalog has no tools array'];
+  const seen = new Set();
+  for (const t of c.tools) {
+    const n = t?.name;
+    if (typeof n !== 'string' || !NAME.test(n)) { bad.push(`invalid tool name ${JSON.stringify(n)}`); continue; }
+    if (seen.has(n)) bad.push(`${n}: duplicate entry`); seen.add(n);
+    if (FORBIDDEN_TOOLS.includes(n)) bad.push(`${n}: forbidden tool`);
+    if (typeof t.licence !== 'string' || !t.licence) bad.push(`${n}: licence missing`);
+    else if (!PERMISSIVE_LICENCES.includes(t.licence) && !(t.licenceDecision?.approvedBy && t.licenceDecision?.reference)) bad.push(`${n}: ${t.licence} is not pre-cleared; needs licenceDecision { approvedBy, reference }`);
+    if (t.licenceFile !== `littlebrother/licenses/${n}.LICENSE`) bad.push(`${n}: licenceFile must be littlebrother/licenses/${n}.LICENSE`);
+    if (!['native', 'linux-container'].includes(t.adapter?.preferred)) bad.push(`${n}: adapter.preferred must be native (or linux-container for a linuxOnly tool)`);
+    if (t.adapter?.preferred === 'linux-container' && t.linuxOnly !== true) bad.push(`${n}: only a linuxOnly tool may prefer the container fallback`);
+    if (typeof t.linuxOnly !== 'boolean') bad.push(`${n}: linuxOnly must be stated`);
+    if (!t.source || typeof t.source.upstreamRelease !== 'boolean') bad.push(`${n}: source.upstreamRelease must be stated`);
+    for (const [p, e] of Object.entries(t.platforms ?? {})) {
+      if (!LB_TOOLKIT_PLATFORMS.includes(p)) { bad.push(`${n}: unknown platform ${p}`); continue; }
+      if (!CATALOG_STATUSES.includes(e?.status)) { bad.push(`${n}/${p}: status must be one of ${CATALOG_STATUSES.join(', ')}`); continue; }
+      if (t.linuxOnly && !p.startsWith('linux-') && e.status !== 'missing') bad.push(`${n}/${p}: a linuxOnly tool has no native ${p} build`);
+      if (['local-build', 'upstream-release'].includes(e.status)) {
+        if (!HEX64.test(e.sha256 ?? '') || !Number.isSafeInteger(e.size) || e.size <= 0 || typeof e.localPath !== 'string' || !path.isAbsolute(e.localPath) || typeof e.provenance !== 'string' || !e.provenance) bad.push(`${n}/${p}: shippable entries need localPath, sha256, size and provenance`);
+        if (!t.licenceSource?.path || !HEX64.test(t.licenceSource?.sha256 ?? '')) bad.push(`${n}/${p}: shippable entries need licenceSource { path, sha256 }`);
+        if (SYSTEM_BINARY_DIRS.test(String(e.localPath))) bad.push(`${n}/${p}: ${e.localPath} is a platform system binary; it can never be shipped (mark it system-runtime-not-shippable)`);
+        if (e.status === 'upstream-release' && t.source.upstreamRelease !== true) bad.push(`${n}/${p}: upstream-release status but source.upstreamRelease is false`);
+      }
+    }
+  }
+  return bad;
+}
+function catalogSummary(c, platform) {
+  return (c.tools ?? []).map((t) => `${t.name}: ${t.platforms?.[platform]?.status ?? 'missing'}`).join(', ');
+}
+
 /**
  * Verify the packaged toolkit in place. bundleRoot = the directory holding BUNDLE.json (on macOS
  * <App>.app/Contents/Resources/armor). Read-only: never writes, copies or executes anything.
@@ -79,6 +128,13 @@ export function loadPackagedToolkit({ bundleRoot, platform = platformKey() } = {
   if (!mpin) return refuse(`${LB_TOOLKIT_MANIFEST} is not pinned in BUNDLE.json`);
   if (fs.lstatSync(manifestFile).isSymbolicLink() || sha(manifestFile) !== mpin.sha256) return refuse(`${LB_TOOLKIT_MANIFEST} does not match its BUNDLE.json pin`);
   let m; try { m = JSON.parse(fs.readFileSync(manifestFile, 'utf8')); } catch { return refuse('toolkit manifest is not JSON'); }
+  // A build without --lb-toolkit carries only the source catalog (littlebrother/toolkit.json, kind 'catalog'): it
+  // names tools but ships no binaries, so the toolkit is absent on this platform (never "refused", never "verified").
+  if (m?.kind === 'catalog') {
+    const bad = validateToolkitCatalog(m);
+    if (bad.length) return refuse(...bad.map((b) => `catalog: ${b}`));
+    return { status: 'absent', mode: 'packaged', platform, bundleRoot, reasons: [`this build ships the Little Brother toolkit catalog only: no binaries for ${platform} were staged (${catalogSummary(m, platform)})`], tools: {} };
+  }
   const problems = validateToolkitManifest(m, platform);
   if (problems.length) return refuse(...problems);
 
