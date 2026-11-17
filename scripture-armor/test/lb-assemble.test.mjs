@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { collectBundleRecords } from '../build-standalone.mjs';
 import { assembleLbToolkit } from '../lb-assemble-toolkit.mjs';
 import { loadPackagedToolkit, stageLbToolkit, validateToolkitCatalog, validateToolkitManifest } from '../lb-toolkit.mjs';
-import { LB_CONTAINER_FALLBACK_LABEL, planContainerFallback } from '../lb-container-fallback.mjs';
+import { LB_CONTAINER_FALLBACK_LABEL, loadFallbackImages, planContainerFallback } from '../lb-container-fallback.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CATALOG = path.join(HERE, '..', 'littlebrother', 'toolkit.json');
@@ -105,16 +105,23 @@ test('a bundle carrying only the catalog reports the toolkit absent (not verifie
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('container fallback: explicit opt-in, linuxOnly tools only, digest-pinned image, scope-checked, labelled NOT NATIVE, never run', () => {
-  const scope = { schema: 'scripture-armor.lb-scope/1', scopeId: 's', targets: ['http://127.0.0.1:9'], addresses: [], allowNonLoopback: false, expiresAt: Math.floor(Date.now() / 1000) + 60 };
-  const tool = { name: 'linux-tool', linuxOnly: true };
-  const image = `registry.example/lb-fallback@sha256:${'c'.repeat(64)}`;
-  assert.match(planContainerFallback({ catalogTool: tool, image, scope, target: 'http://127.0.0.1:9' }).reason, /opt-in only/);
-  assert.match(planContainerFallback({ optIn: true, catalogTool: catalog.tools[0], image, scope, target: 'http://127.0.0.1:9' }).reason, /not marked linuxOnly/);
-  assert.match(planContainerFallback({ optIn: true, catalogTool: tool, image: 'kali:latest', scope, target: 'http://127.0.0.1:9' }).reason, /pinned by sha256 digest/);
-  assert.match(planContainerFallback({ optIn: true, catalogTool: tool, image, scope, target: 'http://127.0.0.1:10' }).reason, /outside the approved scope/);
-  const ok = planContainerFallback({ optIn: true, catalogTool: tool, image, scope, target: 'http://127.0.0.1:9' });
-  assert.equal(ok.ok, true); assert.equal(ok.label, LB_CONTAINER_FALLBACK_LABEL); assert.equal(ok.native, false); assert.equal(ok.tested, false);
-  for (const f of ['--rm', '--read-only', 'ALL', 'no-new-privileges']) assert(ok.argv.includes(f), f);
-  assert.equal(ok.argv.at(-1), 'http://127.0.0.1:9');
+test('container fallback: opt-in, images.json tools only, content-id pinned, --network none, fixture-only, labelled NOT NATIVE', () => {
+  // 2026-11-17: the fallback now names the real Linux arm64 tools already on the build Mac (littlebrother/fallback/images.json).
+  // No scoped-egress mechanism exists for the container, so a real target is refused; only a loopback fixture plan is built.
+  const images = loadFallbackImages();
+  assert.equal(images.tools.length, 30); assert.ok(images.tools.every((t) => t.linuxOnly === true));
+  for (const im of Object.values(images.images)) assert.match(im.ref, /^sha256:[a-f0-9]{64}$/);
+  const scope = { schema: 'scripture-armor.lb-scope/1', scopeId: 's', targets: ['http://10.0.0.5:8080'], addresses: ['10.0.0.5'], allowNonLoopback: true, expiresAt: Math.floor(Date.now() / 1000) + 60 };
+  assert.match(planContainerFallback({ tool: 'nuclei', images, fixture: true, target: 'http://127.0.0.1:8000' }).reason, /opt-in only/);
+  assert.match(planContainerFallback({ optIn: true, tool: 'not-a-tool', images, fixture: true, target: 'http://127.0.0.1:8000' }).reason, /not a Linux-only fallback tool/);
+  const tagged = structuredClone(images); tagged.images['kali-bench'].ref = 'ronin-kali-bench:latest';
+  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images: tagged, fixture: true, target: 'http://127.0.0.1:8000' }).reason, /pinned by content id or digest/);
+  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, scope, target: 'http://10.0.0.5:8080' }).reason, /container-egress-scoping-not-implemented/);
+  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, scope, target: 'http://10.0.0.9:8080' }).reason, /outside the approved scope/);
+  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, fixture: true, target: 'http://192.168.1.1' }).reason, /fixture target must be/);
+  const ok = planContainerFallback({ optIn: true, tool: 'nuclei', images, fixture: true, target: 'http://127.0.0.1:8000', toolArgs: ['-duc', '-u'] });
+  assert.equal(ok.ok, true); assert.equal(ok.label, LB_CONTAINER_FALLBACK_LABEL); assert.equal(ok.native, false);
+  for (const f of ['--rm', '--pull=never', '--read-only', 'ALL', 'no-new-privileges', '65534:65534']) assert(ok.argv.includes(f), f);
+  assert.deepEqual(ok.argv.slice(ok.argv.indexOf('--network'), ok.argv.indexOf('--network') + 2), ['--network', 'none']);
+  assert.equal(ok.argv.at(-1), 'http://127.0.0.1:8000'); assert.equal(ok.image.ref, images.images['kali-bench'].ref);
 });
