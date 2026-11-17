@@ -44,7 +44,7 @@ const SOURCE_COMPONENTS = [
   // fails closed with lb-boundary-missing. firewall/{signing,trust,profile-store}.mjs ship with the firewall/ runtime.
   'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-container-fallback.mjs',
   // LB execution boundary (sandbox-exec + scope proxy natively; gate container for the Linux fallback). Its proof
-  // evidence ships in littlebrother/boundary/evidence/ and is bound to this file's bytes.
+  // evidence ships in littlebrother/boundary/attestations/ and is bound to this file's bytes.
   'lb-exec-boundary.mjs',
   // The bundled Node runtime's build/verify module (launchers import it).
   'node-runtime.mjs',

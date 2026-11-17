@@ -17,7 +17,7 @@
 //     and then dropped to uid 65534 with no capabilities; the tool itself never holds a capability (--cap-drop ALL,
 //     --user 65534, no-new-privileges, read-only rootfs, pids/memory caps, no host mounts). Scope hostnames are pinned
 //     in the gate's /etc/hosts. Allowed ONLY when boundaryProven('container-linux') is true — derived from the
-//     machine-written real-packet proof (littlebrother/boundary/evidence/container-linux.json, bound to the boundary's
+//     machine-written real-packet proof (littlebrother/boundary/attestations/container-linux.json, bound to the boundary's
 //     source bytes) — AND the install's entitlement verifies AND the device-signed scope verifies and covers the target.
 //     Otherwise refused ('container-egress-scoping-not-proven', entitlement-*, scope-refused). Never open networking.
 // Evidence that the tools execute under exactly these flags: littlebrother/fallback/probe-*.sh (outputs in the

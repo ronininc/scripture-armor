@@ -4,7 +4,7 @@
 // Every target is a fixture THIS script starts on 127.0.0.1 / ::1. Nothing else is contacted: no external host, no
 // real DNS (the only name lookups are an injected stub and a local fixture DNS server). Each blocked case has an
 // UNSANDBOXED control showing the same packet would have arrived, so "blocked" is the boundary's doing.
-// Output: one line per case, a full log, and (unless --no-evidence) littlebrother/boundary/evidence/native-darwin.json —
+// Output: one line per case, a full log, and (unless --no-evidence) littlebrother/boundary/attestations/native-darwin.json —
 // the file boundaryProven('native-darwin') derives its answer from.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
