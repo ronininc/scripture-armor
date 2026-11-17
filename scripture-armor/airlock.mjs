@@ -41,7 +41,7 @@ function frame(payload) {
 
 const args = process.argv.slice(2);
 if (args[0] !== 'serve') {
-  console.error('usage: airlock.mjs serve --session-dir <dir>');
+  console.error('usage: airlock.mjs serve --session-dir <dir> [--supervised]');
   process.exit(2);
 }
 const sIdx = args.indexOf('--session-dir');
@@ -444,3 +444,34 @@ bumpIdle();
 // record of the session's fate is the testimony that remains.
 process.on('SIGTERM', () => closeSession('supervisor-gone', { immediate: true }));
 process.on('SIGINT', () => closeSession('supervisor-gone', { immediate: true }));
+
+// F-9 (security review 2026-11-17): a SIGKILLed daemon sends no SIGTERM, and the child used to keep
+// serving unsupervised. With --supervised (vaultd always passes it) the child watches its supervisor
+// three ways and closes immediately when any fires: (1) its stdin is a pipe vaultd never writes to,
+// so EOF/close means the daemon's end is gone; (2) its original parent pid no longer exists;
+// (3) the daemon's control connection closes after it was established. With no daemon left to
+// remove the session dir, an unsupervised close removes it too unless it holds custody testimony.
+if (args.includes('--supervised')) {
+  const startPpid = process.ppid;
+  let gone = false;
+  const supervisorGone = (why) => {
+    if (gone) return;
+    gone = true;
+    process.on('exit', () => {
+      try {
+        if (!fs.existsSync(path.join(SDIR, 'custody-testimony.jsonl'))) fs.rmSync(SDIR, { recursive: true, force: true });
+      } catch {}
+    });
+    try { console.error(`airlock: supervisor gone (${why}); closing`); } catch {}
+    closeSession('supervisor-gone', { immediate: true });
+  };
+  process.stdin.on('end', () => supervisorGone('stdin-eof'));
+  process.stdin.on('close', () => supervisorGone('stdin-closed'));
+  process.stdin.on('error', () => supervisorGone('stdin-error'));
+  process.stdin.on('data', () => {}); // nothing is ever sent; reading keeps EOF observable
+  process.stdin.resume();
+  // process.ppid is a snapshot in Node, so probe the original parent instead (ESRCH = it is gone)
+  const ppidWatch = setInterval(() => { try { process.kill(startPpid, 0); } catch (e) { if (e.code === 'ESRCH') supervisorGone('parent-exited'); } }, 500);
+  ppidWatch.unref();
+  ctrlServer.on('connection', (c) => c.on('close', () => { if (ctrl === c) supervisorGone('control-closed'); }));
+}

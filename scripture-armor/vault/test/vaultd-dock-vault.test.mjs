@@ -57,6 +57,14 @@ test('vaultd dock-open: unsigned profile refused, owner-signed profile opens (va
   assert.ok(fs.existsSync(ownerSock), out);
   const sock = path.join(ID, 'vaultd.sock');
   const dockOpen = () => rpcLines(sock, { cmd: 'dock-open', profile: 'review' }, (m) => m.ok === false || m.state === 'pending-approval');
+  const vaultd = (args, input) => spawnSync(process.execPath, [path.join(ROOT, 'vaultd.mjs'), ...args, '--identity-dir', ID, '--socket', sock, '--passphrase-stdin'], { env, input, encoding: 'utf8' });
+
+  // 0. a vault that is not yet bound to this identity: every dock refused (fail closed)
+  let m0 = (await dockOpen()).at(-1);
+  assert.equal(m0.ok, false); assert.match(m0.error, /vault-binding-missing/);
+  // the owner binds the identity to its vault once, with the passphrase (real CLI)
+  const b = vaultd(['vault-bind'], `${PASS}\n`);
+  assert.equal(b.status, 0, b.stderr + b.stdout); assert.match(b.stdout, /"bound":"new"/);
 
   // 1. unsigned profile on an identity that has a vault: refused
   let m = (await dockOpen()).at(-1);
@@ -78,7 +86,13 @@ test('vaultd dock-open: unsigned profile refused, owner-signed profile opens (va
   });
   await sleep(300);
   const token = fs.readFileSync(path.join(ID, 'owner', 'vaultd.sock.owner.token'), 'utf8').trim();
-  const appr = await rpcLines(ownerSock, { cmd: 'approve', owner_token: token }, () => true);
+  // the token alone no longer approves a vault-bound dock (C2)
+  const bare = await rpcLines(ownerSock, { cmd: 'approve', owner_token: token }, () => true);
+  assert.equal(bare[0]?.ok, false); assert.match(bare[0].error, /owner-approval-refused: owner-approval-required/);
+  // the owner approves through the real CLI: passphrase -> owner signature over this request
+  const ap = vaultd(['approve'], `${PASS}\n`);
+  assert.equal(ap.status, 0, ap.stderr + ap.stdout);
+  const appr = ap.stdout.trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(appr[0]?.ok, true, JSON.stringify(appr));
   const msgs = await opened;
   assert.equal(msgs[0].state, 'pending-approval', JSON.stringify(msgs));
