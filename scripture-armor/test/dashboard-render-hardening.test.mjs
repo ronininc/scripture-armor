@@ -94,6 +94,11 @@ test('F02: with a native proof set, a replayed session cookie alone is refused; 
     assert.equal((await fetch(origin + '/api/status', { headers: { cookie, 'x-armor-native-proof': 'f'.repeat(64) } })).status, 403, 'wrong proof');
     assert.equal((await fetch(origin + '/api/status', { headers: { cookie, 'x-armor-native-proof': proof } })).status, 200, 'cookie + proof');
     assert.equal((await fetch(origin + '/api/status', { headers: { 'x-armor-native-proof': proof } })).status, 403, 'proof alone');
+    // the cookie's value IS the API token: replaying it as the token header must not skip the proof (F02 bypass)
+    const value = cookie.split('=').slice(1).join('=');
+    assert.equal((await fetch(origin + '/api/status', { headers: { 'x-scripture-armor-token': value } })).status, 403, 'cookie value replayed as the token header');
+    assert.equal((await fetch(origin + '/api/status', { headers: { 'x-scripture-armor-token': value, 'x-armor-native-proof': 'f'.repeat(64) } })).status, 403, 'token header + wrong proof');
+    assert.equal((await fetch(origin + '/api/status', { headers: { 'x-scripture-armor-token': value, 'x-armor-native-proof': proof } })).status, 200, 'token header + proof');
   } finally { await new Promise(r => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
 });
 test('without a native proof (browser/dev mode) behavior is unchanged', async () => {
