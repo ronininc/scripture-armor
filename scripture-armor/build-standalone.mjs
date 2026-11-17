@@ -38,6 +38,9 @@ const SOURCE_COMPONENTS = [
   // Little Brother native toolkit: the engine + the manifest verifier. The
   // binaries themselves are staged only with --lb-toolkit <dir> (below).
   'lb-engine.mjs', 'lb-toolkit.mjs',
+  // LB access boundary (entitlement + signed scope + trust anchor + opt-in Linux fallback). Without these a built bundle
+  // fails closed with lb-boundary-missing. firewall/{signing,trust,profile-store}.mjs ship with the firewall/ runtime.
+  'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-container-fallback.mjs',
   // The bundled Node runtime's build/verify module (launchers import it).
   'node-runtime.mjs',
 ];
@@ -182,7 +185,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
-  required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs');
+  required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs', 'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'firewall/signing.mjs', 'firewall/trust.mjs', 'firewall/profile-store.mjs');
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   assertNoBundleLeaks(out, records);
   for (const f of nodeRuntime.files) if (!records.some((r) => r.path === f.path && r.sha256 === f.sha256 && r.size === f.size)) throw new Error('release refused: bundled Node runtime changed after staging: ' + f.path);

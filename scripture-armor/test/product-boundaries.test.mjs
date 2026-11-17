@@ -80,6 +80,6 @@ test('npm files close every local top-level runtime import and include exporter/
  const ADAPTER_LITERALS=["from '../lib/keychain-seal.mjs'","from './lib/keychain-seal.mjs'"];
  // Glob/negation entries (vault/*.mjs, !**/test/**) select runtime trees; the
  // literal top-level modules are what this import scan closes over.
- for(const file of pkg.files.filter(f=>f.endsWith('.mjs')&&!f.includes('*')&&!f.startsWith('!'))){let text=fs.readFileSync(path.join(ROOT,file),'utf8');for(const literal of ADAPTER_LITERALS)text=text.split(literal).join('');for(const match of text.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g))assert.ok(files.has(match[1]),file+' omits '+match[1]);}
+ for(const file of pkg.files.filter(f=>f.endsWith('.mjs')&&!f.includes('*')&&!f.startsWith('!'))){let text=fs.readFileSync(path.join(ROOT,file),'utf8');for(const literal of ADAPTER_LITERALS)text=text.split(literal).join('');for(const match of text.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)){const rel=path.posix.join(path.posix.dirname(file),match[1]);assert.ok(files.has(rel)||pkg.files.some(g=>g.includes('*')&&!g.startsWith('!')&&new RegExp('^'+g.replace(/[.]/g,'\\.').replace(/\*\*\//g,'(?:.*/)?').replace(/\*/g,'[^/]*')+'$').test(rel)),file+' omits '+rel);}}
  for(const required of ['account-session.mjs','product.json','product-paths.mjs','vault-paths.mjs','ghidra-scripts'])assert.ok(files.has(required));
 });

@@ -18,7 +18,11 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { armorLbModulePath, createHostLittleBrother, describeLbHost, enrichFindings, LB_HOST_INTERFACE, lbTransportDataPath } from '../lb-host.mjs';
+import { setupTestIssuer, provisionProfile } from './lb-test-trust.mjs';
+
+// lb-host/2: a wired bridge needs a current Armor entitlement (TEST issuer via the test trust anchor — NOT PRODUCTION).
+const issuer = setupTestIssuer();
+const { armorLbModulePath, createHostLittleBrother, describeLbHost, enrichFindings, LB_HOST_INTERFACE, lbTransportDataPath, lbProfileDir } = await import('../lb-host.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LB_DIR = path.join(HERE, '..', 'littlebrother');
@@ -121,7 +125,7 @@ test('csam discipline aborts; no transport fails closed', async () => {
 });
 
 test('lb-host entry point: versioned describe, explicit module option, version on every handed-out object', async () => {
-  assert.equal(LB_HOST_INTERFACE, 'scripture-armor.lb-host/1');
+  assert.equal(LB_HOST_INTERFACE, 'scripture-armor.lb-host/2');
   const d = describeLbHost({ env: {} });
   assert.equal(d.interface, LB_HOST_INTERFACE);
   assert.equal(d.integration, 'armor-lb-integration/1');
@@ -130,7 +134,8 @@ test('lb-host entry point: versioned describe, explicit module option, version o
   assert.equal(d.configuredModule, null);
   assert.deepEqual(d.publicMethods, PUBLIC_IDS);
 
-  const identityDir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-lb-host-'));
+  const identityDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-lb-host-')));
+  provisionProfile(lbProfileDir(identityDir), issuer);
   fs.writeFileSync(lbTransportDataPath(identityDir), JSON.stringify({ ip: { '203.0.113.7': { country: 'Fixtureland' } } }));
   const lb = await createHostLittleBrother({ identityDir, env: {}, lbModulePath: armorLbModulePath() });
   assert.equal(lb.wired, true);
