@@ -109,6 +109,21 @@ if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
   echo "error: could not find a node binary (pass --node-bin <path>)" >&2
   exit 1
 fi
+# 2026-11-16 vault hardening (review C1): the unit/plist must name an ABSOLUTE node,
+# never a PATH lookup, and that node must accept --disable-sigusr1 (no SIGUSR1 inspector).
+case "$NODE_BIN" in
+  /*) ;;
+  *) echo "error: --node-bin must be an absolute path (got: $NODE_BIN)" >&2; exit 1 ;;
+esac
+if ! "$NODE_BIN" --disable-sigusr1 -e 0 >/dev/null 2>&1; then
+  echo "error: $NODE_BIN does not accept --disable-sigusr1; refusing to install a daemon that SIGUSR1 can attach an inspector to" >&2
+  exit 1
+fi
+for f in "$REPO_DIR/vaultd.mjs" "$NODE_BIN"; do
+  if [ "$(stat -c %U "$f" 2>/dev/null)" = "$OWNER_USER" ]; then
+    echo "WARNING (vault review C1): $f is owned by $OWNER_USER; any process running as $OWNER_USER can modify the daemon's code. Install vaultd and node root-owned for the vault tier." >&2
+  fi
+done
 
 IDENTITY_DEFAULT="$("$NODE_BIN" "$REPO_DIR/product-paths.mjs" --home "$OWNER_HOME" --field identityDir)"
 IDENTITY_DIR="$("$NODE_BIN" "$REPO_DIR/product-paths.mjs" --home "$OWNER_HOME" --check "${IDENTITY_DIR:-$IDENTITY_DEFAULT}")"

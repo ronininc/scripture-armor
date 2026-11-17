@@ -45,6 +45,7 @@ import { createBoundedLines } from './bounded-lines.mjs';
 
 import net from 'node:net';
 import { createDockProof } from './dock-proof.mjs';
+import { ownerTokenMatches, withTempPlaintext } from './daemon-hardening.mjs';
 import { sealGeneratedOutput } from './output-seal.mjs';
 import { assertProductIdentityDir } from './product-paths.mjs';
 import { resolveEndpoint, isPipeEndpoint } from './daemon-transport.mjs';
@@ -1828,11 +1829,8 @@ function serve(flags) {
           let fresh;
           try {
             const pt = openPackage(frame, payload);
-            const tmpDir = fs.mkdtempSync(path.join(cellsRoot, 'rescan-'));
-            const tmpFile = path.join(tmpDir, name);
-            fs.writeFileSync(tmpFile, pt, { mode: 0o600 });
-            fresh = await scanFile(tmpFile, { policy, storeDir: dir });
-            fs.rmSync(tmpDir, { recursive: true, force: true });
+            // finally-cleanup (vault review M6): the plaintext dir is removed even when scanFile throws.
+            fresh = await withTempPlaintext(cellsRoot, name, pt, (tmpFile) => scanFile(tmpFile, { policy, storeDir: dir }));
           } catch (e) {
             refuseActivation(conn, frame, req.path, `scan-stale: freshness re-scan failed (${e.message})`);
             return;
@@ -3274,7 +3272,7 @@ function serve(flags) {
       send(conn, { ok: false, error: 'owner-channel-required: this is an owner act — it is served only on the owner socket (the owner/ directory beside the requester socket), never on the requester channel' });
       return false;
     }
-    if (req.owner_token !== ownerToken) {
+    if (!ownerTokenMatches(req.owner_token, ownerToken)) {
       send(conn, { ok: false, error: 'owner-auth-required: missing or wrong owner token' });
       return false;
     }
