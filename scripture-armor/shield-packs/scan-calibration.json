@@ -1,8 +1,8 @@
 {
   "format": "scripture-armor-rule-calibration/1",
-  "rules_version": "scan-rules/2",
+  "rules_version": "scan-rules/3",
   "base_rules": "scan-rules/1",
-  "summary": "scan-rules/2 = the unchanged scan-rules/1 detector pack (shield-packs/scan-rules-pack.json) + this calibration: language-aware rule applicability, Perl source rules (Perl was never analysed), and a network-import calibration in the binary lane. No threshold is lowered globally, nothing is whitelisted by tool name or hash, and every finding that is calibrated down stays in the record with the reason.",
+  "summary": "scan-rules/3 = the unchanged scan-rules/1 detector pack (shield-packs/scan-rules-pack.json) + this calibration: language-aware rule applicability, Perl source rules (Perl was never analysed), and a network-import calibration in the binary lane. No threshold is lowered globally, nothing is whitelisted by tool name or hash, and every finding that is calibrated down stays in the record with the reason. scan-rules/3 (2026-11-17, Little Brother supply-gate FP pass) adds three precise calibrations, each a labelled info line, never a silent drop: whole-line # comments in files whose every language treats # as a comment (with interpolation, shebang and directive guards); a token-boundary refinement of behavior-silent-persistence (systemd inside a longer identifier); an empty-call refinement (eval()/exec()/os.system()/pickle.loads() with no argument — prose, never execution); and a shell-pipe sniff that no longer reads a regex alternation (iso|dash|mp42) as a pipe into dash.",
   "languages": {
     "comment": "A file's language set = extension/name language + shebang language + every language whose content sniff fires (additive: content can only ADD languages, so a payload wearing another language's clothing is still judged by the rules of what it contains). A file with no positively identified language is 'unknown' and every rule applies to it, exactly as in scan-rules/1.",
     "ext": {
@@ -169,7 +169,7 @@
       ],
       "sh": [
         {
-          "source": "\\|\\s*(?:sudo\\s+)?(?:sh|bash|zsh|dash)\\b",
+          "source": "\\|\\s*(?:sudo\\s+)?(?:sh|bash|zsh|dash)\\b(?!\\|[\\w(])",
           "flags": ""
         },
         {
@@ -210,7 +210,7 @@
         }
       ]
     },
-    "sniffs_comment": "Sniffs are deliberately language-exclusive: shapes shared with other languages (let/var/const declarations — Rust, Go, Swift; '.exec(' / 'eval(' calls) are not sniffs. They only ever ADD a language."
+    "sniffs_comment": "Sniffs are deliberately language-exclusive: shapes shared with other languages (let/var/const declarations — Rust, Go, Swift; '.exec(' / 'eval(' calls) are not sniffs. They only ever ADD a language. scan-rules/3: the shell-pipe sniff ignores '|dash|word' / '|sh|(' — a regex alternation (Perl /^(iso|dash|mp42)/ in exiftool QuickTime.pm), never a pipeline: a pipe into a shell is followed by whitespace, end of line, an argument or a terminator. The 'any'-language rules (src-shell-pipe-exec, src-shell-download, src-shell-decode-exec) do not depend on this sniff, so a real pipe-to-shell still scores in every file."
   },
   "rule_langs": {
     "comment": "Rule applicability by language (overrides the scan-rules/1 pack's informational langs field, which FIX 4 had stopped enforcing). Rationale per rule: eval(/exec( and os.system( are API calls of a specific language — in C 'exec(' is an ordinary method or macro name, in SQL/JS '.exec(' is a regex or statement call, in Rust 'eval(' is any function called eval; the shell rule '(^|\\s)eval\\s+' is the shell builtin, which in Perl/Ruby is the ubiquitous exception-handling 'eval {' block. Command-line-shaped shell rules (curl ... | sh, base64 -d | sh, curl https://...) stay applicable to EVERY language because shell command lines are embedded as strings in Python/Perl/JS/C and run from there.",
@@ -277,6 +277,9 @@
     ],
     "behavior-removal-resistance": [
       "any"
+    ],
+    "src-py-subprocess-shell-alias": [
+      "py"
     ]
   },
   "off_language": {
@@ -440,6 +443,18 @@
         "flags": ""
       },
       "detail": "Perl HTTP client (inventory; the download half of download-and-execute, scored only in composition)"
+    },
+    {
+      "rule": "src-py-subprocess-shell-alias",
+      "sev": "high",
+      "langs": [
+        "py"
+      ],
+      "re": {
+        "source": "(?:(?<!subprocess\\.)\\b(?:Popen|call|run|check_call|check_output)\\s*\\([^\\n]*|\\bsubprocess\\.\\w+\\s*\\((?=[^)\\n]*\\()[^\\n]*)\\bshell\\s*=\\s*True",
+        "flags": ""
+      },
+      "detail": "subprocess call with shell=True that scan-rules/1 could not see: through an aliased or directly imported name (import subprocess as sp; from subprocess import Popen), or with a nested call in the arguments (subprocess.Popen(s.recv(1024).decode(), shell=True)) — the string is run by /bin/sh"
     }
   ],
   "composite": {
@@ -449,9 +464,13 @@
       "src-perl-open-pipe",
       "src-perl-exec-shell",
       "src-shell-dev-tcp",
-      "src-py-exec-fetched"
+      "src-py-exec-fetched",
+      "src-py-subprocess-shell-alias"
     ],
-    "family_extra": {},
+    "family_extra": {
+      "src-py-subprocess-shell": "py-subprocess-shell",
+      "src-py-subprocess-shell-alias": "py-subprocess-shell"
+    },
     "network_exec": {
       "comment": "A network channel together with execution construct(s) of the same language in one file is the download-and-execute / reverse-shell shape: it composes into the source-lane critical like two independent highs. Network rules are inventory (medium) on their own. A stdio re-point alone is not execution (daemons and stderr save/restore do it), so Perl's set excludes it and Python's set needs TWO execution constructs (e.g. dup2 + an interactive shell).",
       "sets": [
@@ -479,7 +498,8 @@
             "src-py-stdio-dup",
             "src-py-shell-spawn",
             "src-py-os-system",
-            "src-py-subprocess-shell"
+            "src-py-subprocess-shell",
+            "src-py-subprocess-shell-alias"
           ]
         }
       ]
@@ -534,6 +554,116 @@
       ],
       "composite_rule": "network-exec-capability",
       "composite_severity": "high"
+    }
+  },
+  "comment_lines": {
+    "comment": "A whole-line '#' comment is not executed. Applied ONLY when every detected language of the file treats '#' as a line comment (a file that is also C, JS, PHP, PowerShell, SQL, Lua or 'unknown' never qualifies — C's #define/#include is code). Never on line 1 '#!' (env -S runs its arguments), never on a parser directive or encoding cookie, and never when the line contains a marker that runs code from inside a multi-line string of a present language. The match stays in the record as an info line with this basis.",
+    "basis": "pattern-comment",
+    "langs": [
+      "py",
+      "perl",
+      "sh",
+      "ruby",
+      "make",
+      "dockerfile",
+      "yaml",
+      "ci-yaml"
+    ],
+    "guards": {
+      "sh": [
+        "`",
+        "$(",
+        "${"
+      ],
+      "make": [
+        "`",
+        "$(",
+        "${"
+      ],
+      "dockerfile": [
+        "`",
+        "$(",
+        "${"
+      ],
+      "yaml": [
+        "`",
+        "$(",
+        "${"
+      ],
+      "ci-yaml": [
+        "`",
+        "$(",
+        "${"
+      ],
+      "perl": [
+        "@{",
+        "${"
+      ],
+      "py": [
+        "{"
+      ],
+      "ruby": [
+        "#{"
+      ]
+    },
+    "guards_comment": "Inside a multi-line string a line may start with '#' and still run code: shell double quotes run `cmd` and $(cmd) (and ${x:-$(cmd)}), GitHub Actions substitutes ${{ }} before the shell runs, Perl strings interpolate @{[ code ]} and ${\\ code }, Python f-strings run {expr}, Ruby strings run #{expr}. Such lines keep scoring.",
+    "directives": [
+      {
+        "re": {
+          "source": "^\\s*#\\s*(?:syntax|escape|check)\\s*=",
+          "flags": "i"
+        },
+        "why": "Dockerfile parser directives (# syntax= selects a remote BuildKit frontend image)"
+      },
+      {
+        "re": {
+          "source": "coding[:=]",
+          "flags": ""
+        },
+        "first_lines": 2,
+        "why": "Python/Ruby source-encoding cookie (selects the codec that decodes the rest of the file)"
+      }
+    ]
+  },
+  "refinements": {
+    "comment": "A refinement keeps the baseline rule and adds a token boundary the baseline lacked. A baseline match that fails the refined pattern stays in the record as an info line with this basis and reason.",
+    "basis": "pattern-refined",
+    "rules": {
+      "behavior-silent-persistence": {
+        "re": {
+          "source": "crontab|(?<![A-Za-z0-9])systemd|\\/etc\\/init\\.d|LaunchAgents|LaunchDaemons|CurrentVersion\\\\Run|RegSetValue|reg add|autostart",
+          "flags": "i"
+        },
+        "reason": "the token 'systemd' occurs only inside a longer identifier (e.g. sybsystemdb, CoordinateSystemDataSetMapping, DisplaySubsystemDescription); a systemd unit path or command always has 'systemd' at a word start (/etc/systemd/, ~/.config/systemd/user, systemd-run). Every other persistence token is unchanged"
+      },
+      "src-py-eval-exec": {
+        "re": {
+          "source": "\\b(eval|exec)\\s*\\((?!\\s*\\))",
+          "flags": ""
+        },
+        "reason": "the only match on this line is an EMPTY call — eval/exec() with no argument cannot run anything (it raises or returns nothing); it is prose naming the function (docstrings, help text, pydoc topics). Any call WITH an argument on the same line still scores"
+      },
+      "src-eval-call": {
+        "re": {
+          "source": "\\beval\\s*\\((?!\\s*\\))",
+          "flags": ""
+        },
+        "reason": "the only match on this line is an EMPTY call — eval() with no argument cannot run anything (it raises or returns nothing); it is prose naming the function (docstrings, help text, pydoc topics). Any call WITH an argument on the same line still scores"
+      },
+      "src-py-os-system": {
+        "re": {
+          "source": "\\bos\\.(?:system|popen)\\s*\\((?!\\s*\\))",
+          "flags": ""
+        },
+        "reason": "the only match on this line is an EMPTY call — os.system/os.popen() with no argument cannot run anything (it raises or returns nothing); it is prose naming the function (docstrings, help text, pydoc topics). Any call WITH an argument on the same line still scores"
+      },
+      "src-py-pickle-loads": {
+        "re": {
+          "source": "\\bpickle\\.loads?\\s*\\((?!\\s*\\))",
+          "flags": ""
+        },
+        "reason": "the only match on this line is an EMPTY call — pickle.load/loads() with no argument cannot run anything (it raises or returns nothing); it is prose naming the function (docstrings, help text, pydoc topics). Any call WITH an argument on the same line still scores"
+      }
     }
   }
 }
