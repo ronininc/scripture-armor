@@ -62,8 +62,8 @@ Scripture Armor runs as the owner's uid. A process running as that uid, with no 
 5. **Capture the passphrase** by wrapping or replacing the CLI the owner types it into.
 6. **Sign Little Brother scope records and present this install's receipt.** The device key is a 0600 PEM file and
    is not hardware-backed.
-7. **Close another process's dock.** `dock-close` is served on the requester socket without the owner token. This
-   is a denial of service.
+7. **Close another process's dock** only by reading the owner token (item 3). `dock-close` on the requester
+   socket is limited to the connection that opened the dock; anyone else needs the owner channel and token.
 8. **Use Secure Enclave key blobs.** Measured: keys created without `.userPresence` are usable by any same-user
    binary. In 1.2.4 the SE tier is **not wired** into the vault (test helpers only).
 
@@ -215,4 +215,6 @@ Incidents are collected locally (`incidents/`). Nothing is uploaded automaticall
     never guesses one.
   - Sending needs the recipient re-entered, the draft digest and `confirm: 'SEND'`.
   - **No transport ships.** The draft is saved locally, and nothing is sent.
-- **Gap.** Vault-binding incidents (§2 item 4, `RECOVERY.md` §4) are not yet collected by `incidents/sources.mjs`.
+- **Vault-binding incidents** (§2 item 4, `RECOVERY.md` §4) and the sealed log history (`log-segments/`, including
+  a 1.2.3 log sealed at upgrade) are collected; segments are used only after their frame, sender and commitment
+  verify.

@@ -2,11 +2,11 @@
 
 Written against `build/armor-local-vault` @ `0c144ec`.
 
-**First, an important limit.** In 1.2.4 the v5 vault's create, unlock, recover and rotate operations are **library
-APIs** (`vault/vault.mjs`). Only the test suites call them. No end-user command or screen performs them yet. The
-user-facing commands in this document are `vaultd.mjs vault-bind`, `vaultd.mjs approve` and
-`vault/migrate-cli.mjs`. Everything else describes what the vault library does, so that a future UI and support
-staff can rely on it.
+The owner commands in this document are `vaultd.mjs vault-create`, `vault-recover`, `vault-rotate`, `vault-bind`,
+`approve` and `vault/migrate-cli.mjs`. The three vault commands run from a terminal with the daemon **stopped**
+(`vault-recover` refuses while `vaultd` runs for the identity). They read secrets without echo, or one line each
+from stdin with `--passphrase-stdin`, and never write the passphrase or the words to `vaultd.log` or any file. There
+is no dashboard or native-app screen for them yet.
 
 Do not confuse two things named "recovery". `vaultd.mjs recovery` lists **package** recovery candidates (packages
 re-read after a failed return-match). It has nothing to do with vault recovery words.
@@ -19,16 +19,32 @@ What exists:
   - **Wrap-2** under the 24 recovery words.
 - Either one unlocks the vault: `unlock({ passphrase })` or `unlock({ recoveryWords })`.
 
-If you have the recovery words:
-- **On the same device:** unlock with the words, then `rotateVaultKey({ passphrase: <new>, recoveryWords: <current
-  words> })`. This sets a new passphrase and keeps your words.
-- **On a new device, or when Wrap-1 is lost:** use
-  `recoverVault({ sourceDir, dir, checkpoint, recoveryWords, newPassphrase, confirm, confirmWords })`.
-  - `sourceDir` is a **copy of the vault files**. The words alone recover nothing.
-  - It shows the generation it will re-anchor, which you must accept (`confirm`).
-  - It rotates the VK and issues **new** words, which you must confirm (`confirmWords`) before they are committed.
-  - After that, the old words and the old passphrase are refused on the recovered vault.
-  - It needs no network, no receipt and no entitlement.
+If you have the recovery words, stop `vaultd` and run:
+```sh
+node vaultd.mjs vault-recover                       # same device: recovers the vault in <identity>/vault in place
+node vaultd.mjs vault-recover --from <vault copy>   # new device / lost files: from a copy of the vault directory
+```
+- It asks for the 24 words, then a new passphrase (twice).
+- It shows the generation it will re-anchor (vault id, generation, date). Type `RESTORE` to accept. Anything newer
+  than that generation is not in the copy.
+- It rotates the vault key and shows **new** words once; type them back. Only then are they committed. After that
+  the old words and the old passphrase are refused on the recovered vault.
+- `--from` is a **copy of the vault files**. The words alone recover nothing. A destination that already holds a
+  different vault (or the same vault at another generation) is refused.
+- It needs no network, no receipt and no entitlement.
+- **The binding must be re-confirmed.** If the identity is bound (`vault-binding.json`), recovery records an open
+  `vault-recovered` incident there. Docks stay refused until you start `vaultd` and run `node vaultd.mjs vault-bind`
+  with the **new** passphrase (§4). If the binding names a different vault, use
+  `vault-bind --offline --replace <old vault id>` with the daemon stopped, then `vault-bind` online.
+- If the new words are not confirmed, the vault is still recovered (it opens with the new passphrase), but its key
+  is not rotated and the **old** words stay valid (`reanchor.vkRotation: 'pending'`). Finish with
+  `node vaultd.mjs vault-rotate`.
+
+Rotating the vault key yourself (for example after a suspected exposure of the words):
+```sh
+node vaultd.mjs vault-rotate                 # passphrase; new words shown once and typed back; old words retired
+node vaultd.mjs vault-rotate --keep-words    # passphrase + current words (they must open this vault); words unchanged
+```
 
 **If you have neither the passphrase nor the words, the vault cannot be opened.** There is no server-side
 escrow, no reset and no support override.
@@ -47,8 +63,9 @@ escrow, no reset and no support override.
   - A vault left between phases reports `pendingRecoveryWords: true`. Finish by rotating again.
   - Recovery that crashed between re-anchor and rotation reports `reanchor.vkRotation: 'pending'`. The old words
     still work. Rotate to finish.
-- **Creation.** `createVault({ confirmWords })` commits nothing until the words are confirmed. In the API this
-  callback is *optional*. Any UI must supply it.
+- **Creation.** `vaultd.mjs vault-create` shows the words once and commits nothing until they are typed back
+  correctly (`INSTALL.md` §3.2). In the library API (`createVault({ confirmWords })`) the callback is *optional*;
+  the CLI always supplies it.
 
 ## 3. Interrupted setup (F-8 fix)
 
@@ -57,8 +74,9 @@ checkpoint. In 1.2.4:
 - Create and recover write `.init-in-progress.json` before their first file. Files + that marker + no checkpoint
   is reported as `state: 'interrupted'`. Still fail-closed: nothing in it was ever committed, so it never held a
   secret, and a recovery source is untouched.
-- **One explicit action clears it:** `discardInterruptedVault({ dir, checkpoint })`, or `discardInterrupted: true`
-  on the next create or recover.
+- **One explicit action clears it:** `node vaultd.mjs vault-create --discard-interrupted` (or
+  `vault-recover --discard-interrupted`). Without the flag both refuse with `vault-interrupted`. Library:
+  `discardInterruptedVault({ dir, checkpoint })`, or `discardInterrupted: true` on the next create or recover.
   - It **moves** the leftovers to `<dir>.interrupted-<timestamp>-<random>`. It never deletes them, so a forged
     marker cannot destroy a real vault.
   - You may delete that directory yourself afterwards.
@@ -78,11 +96,17 @@ incident in `vault-binding.json` and prints `INCIDENT <kind>` on the daemon's st
   vault);
 - a vanished vault (a downgrade attempt);
 - a binding file that fails its tag or signature check (`vault-binding-invalid`). This is treated as **invalid**,
-  never as absent.
+  never as absent;
+- a live re-bind to another vault (`vault-rebind-refused`).
+
+The offline owner acts record an open incident in `vault-binding.json` only (no daemon is running to log it):
+`vault-bind --offline --replace` (`vault-binding-replaced`) and `vault-recover` (`vault-recovered`).
 
 Docks **stay refused** until the owner re-confirms, even after the real vault is put back. These incidents show in
-`vaultd.mjs status` (`vault_binding.open_incidents`). The `incidents` CLI and dashboard do not yet collect them,
-because `incidents/sources.mjs` has no adapter for these log events.
+`vaultd.mjs status` (`vault_binding.open_incidents`) and are collected by the incidents layer
+(`node incidents/cli.mjs collect`, dashboard Incidents): from `vaultd.log`, from the sealed log history in
+`log-segments/`, and from the verified incident list in `vault-binding.json` (one incident per event; a binding file
+that fails verification is itself an incident). Exports redact them like every other incident.
 
 **Re-confirm (vault is back, daemon running):**
 1. Put the real vault and checkpoint back in `<identity>/vault` and `<identity>/vault-checkpoint/`.

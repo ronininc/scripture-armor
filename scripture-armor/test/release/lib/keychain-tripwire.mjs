@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
+import { promisify } from 'node:util';
 
 const isSecurity = (cmd, args) => {
   const c = String(cmd ?? '');
@@ -23,13 +24,22 @@ function trip(cmd, args) {
   try { process.stderr.write(`KEYCHAIN TRIPWIRE: ${line}`); } catch {}
   process.exit(97);
 }
+// exec/execFile carry a util.promisify.custom implementation ({ stdout, stderr }); keep it (callers destructure it),
+// but GUARDED too — copying the original would let promisify(execFile) bypass the tripwire.
+const keepCustom = (guarded, orig, check) => {
+  const custom = orig[promisify.custom];
+  if (typeof custom === 'function') Object.defineProperty(guarded, promisify.custom, { value: function guardedCustom(...a) { check(...a); return custom.apply(this, a); } });
+  return guarded;
+};
 for (const fn of ['spawn', 'spawnSync', 'execFile', 'execFileSync']) {
   const orig = cp[fn];
-  cp[fn] = function guarded(cmd, args, ...rest) { if (isSecurity(cmd, args)) trip(cmd, args); return orig.call(this, cmd, args, ...rest); };
+  const check = (cmd, args) => { if (isSecurity(cmd, args)) trip(cmd, args); };
+  cp[fn] = keepCustom(function guarded(cmd, args, ...rest) { check(cmd, args); return orig.call(this, cmd, args, ...rest); }, orig, check);
 }
 for (const fn of ['exec', 'execSync']) {
   const orig = cp[fn];
-  cp[fn] = function guarded(command, ...rest) { if (isSecurity(String(command).trim().split(/\s+/)[0], String(command).split(/\s+/))) trip(command, []); return orig.call(this, command, ...rest); };
+  const check = (command) => { if (isSecurity(String(command).trim().split(/\s+/)[0], String(command).split(/\s+/))) trip(command, []); };
+  cp[fn] = keepCustom(function guarded(command, ...rest) { check(command); return orig.call(this, command, ...rest); }, orig, check);
 }
 syncBuiltinESMExports();
 export const KEYCHAIN_TRIPWIRE = true;

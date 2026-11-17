@@ -207,18 +207,18 @@ await R.step('identity', async () => {
   R.check('identity store is owner-only (dir 700, identity.json 600)', modeOf(ID) === '700' && modeOf(path.join(ID, 'identity.json')) === '600', { dir: modeOf(ID), identity: modeOf(path.join(ID, 'identity.json')) });
 });
 await R.step('vault create (two-phase recovery words)', async () => {
-  R.notRun('vault create through a product CLI or UI', 'the packaged app ships NO vault-create command or dashboard endpoint (vaultd/armor/migrate-cli all require an existing vault); the gate creates the vault through the bundle\'s vault/vault.mjs createVault with confirmWords, as an owner UI would — FINDING for the owner');
-  const weakState = path.join(H, 'weak.json'); fs.writeFileSync(weakState, JSON.stringify({ passphrase: 'short' }));
-  const wk = runSync(NODE, [path.join(HERE, 'lib', 'vault-op.mjs'), A, 'create', JSON.stringify({ dir: path.join(H, 'weak-vault'), cp: path.join(H, 'weak-cp.json'), state: weakState, typedBack: 'exact', kdf: 'test' })], { env: ENV });
-  const wkj = lastJson(wk.stdout);
-  R.check('weak passphrase refused at vault create', wkj?.ok === false, { code: wkj?.code, error: wkj?.error?.slice(0, 160) });
-  fs.rmSync(path.join(H, 'weak-vault'), { recursive: true, force: true }); fs.rmSync(path.join(H, 'weak-cp.json'), { force: true });
-  const dec = OV.create({ typedBack: 'decline' });
-  R.check('phase 2 declined: nothing committed (recovery-words-not-confirmed)', dec.ok === false && dec.code === 'recovery-words-not-confirmed' && OV.status({ unlock: false }).state === 'absent', { code: dec.code, wordsShown: dec.wordsShown, after: OV.status({ unlock: false }).state });
-  const wrong = OV.create({ typedBack: 'one-word-wrong' });
-  R.check('phase 2 with one mistyped word: nothing committed', wrong.ok === false && OV.status({ unlock: false }).state === 'absent', { code: wrong.code, after: OV.status({ unlock: false }).state });
-  const c = OV.create({ typedBack: 'exact', kdf: 'interactive' });
-  R.check('phase 2 typed back exactly: vault committed with 24 recovery words (interactive Argon2id profile)', c.ok === true && c.wordCount === 24 && c.wordsConfirmed === true, { vaultId: c.vaultId, kdf: c.kdfProfile, ms: c.ms });
+  // Owner vault creation through the PRODUCT CLI: `vaultd.mjs vault-create --passphrase-stdin` (bundled node, daemon stopped)
+  const wk = await OV.create({ passphrase: 'short' });
+  R.check('vaultd.mjs vault-create: weak passphrase refused before any words are generated', wk.ok === false && wk.code === 'passphrase-too-weak' && wk.wordsShown === 0 && OV.status({ unlock: false }).state === 'absent', { code: wk.code, exit: wk.exit });
+  const dec = await OV.create({ typedBack: 'decline' });
+  R.check('vaultd.mjs vault-create phase 2 declined (stdin closed): nothing committed (recovery-words-not-confirmed)', dec.ok === false && dec.code === 'recovery-words-not-confirmed' && OV.status({ unlock: false }).state === 'absent', { code: dec.code, wordsShown: dec.wordsShown, after: OV.status({ unlock: false }).state });
+  const wrong = await OV.create({ typedBack: 'one-word-wrong' });
+  R.check('vaultd.mjs vault-create phase 2 with one mistyped word: nothing committed', wrong.ok === false && wrong.code === 'recovery-words-not-confirmed' && OV.status({ unlock: false }).state === 'absent', { code: wrong.code, after: OV.status({ unlock: false }).state });
+  const c = await OV.create({ typedBack: 'exact' });
+  R.check('vaultd.mjs vault-create phase 2 typed back exactly: vault committed with 24 recovery words (interactive Argon2id profile)', c.ok === true && c.wordCount === 24 && c.wordsConfirmed === true && c.kdfProfile === 'interactive', { vaultId: c.vaultId, kdf: c.kdfProfile, ms: c.ms });
+  R.check('vault-create shows the words exactly once, never repeats them in its result, never echoes the passphrase', c.wordsShownTimes === 1 && !c.resultRepeatsWords && !c.passphraseEchoed && !dec.passphraseEchoed && !wrong.passphraseEchoed, { shown: c.wordsShownTimes, repeated: c.resultRepeatsWords, echoed: c.passphraseEchoed });
+  const again = await OV.create({ typedBack: 'exact' });
+  R.check('vault-create refuses when a vault exists (nothing asked, nothing changed)', again.ok === false && again.code === 'vault-exists' && again.prompts === 0, { code: again.code, prompts: again.prompts });
   const s = OV.status();
   R.check('vault opens locked and unlocks with the passphrase', s.state === 'locked' && s.unlock?.ok === true, { state: s.state, generation: s.generation, unlock: s.unlock?.ok });
   const w = OV.status({ passphrase: 'wrong synthetic passphrase 000' });
@@ -819,8 +819,8 @@ await R.step('legacy v1–v3 packages', async () => {
   }
 });
 await R.step('legacy identity migration (migrate-cli)', async () => {
-  const c = OV6.create({ typedBack: 'exact', kdf: 'interactive' });
-  R.check('owner creates the v5 vault on the upgraded store', c.ok === true, { vaultId: c.vaultId });
+  const c = await OV6.create({ typedBack: 'exact' });
+  R.check('owner creates the v5 vault on the upgraded store (vaultd.mjs vault-create)', c.ok === true, { vaultId: c.vaultId, code: c.code });
   const mig = (phase, extra = [], input = '') => runSync(NODE, [path.join(A, 'vault', 'migrate-cli.mjs'), 'identity', phase, '--vault-dir', OV6.vdir, '--checkpoint', OV6.cpFile, '--identity-dir', ID6, ...extra], { env: ENV6, input, timeout: 180000 });
   const s0 = mig('status'); R.info('migration status before', lastJson(s0.stdout));
   const plan = mig('plan'); const pj = lastJson(plan.stdout);
