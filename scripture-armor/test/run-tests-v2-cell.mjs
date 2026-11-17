@@ -174,7 +174,7 @@ function activateStream(socket, pkgPath, { entry = null } = {}) {
 async function waitPending(socket, pred, timeoutMs = 30000) {
   const t0 = Date.now();
   for (;;) {
-    const r = await rpcOnce(socket, { cmd: 'pending' }).catch(() => null);
+    const r = await ownerRpc(socket, { cmd: 'pending' }).catch(() => null);
     const hit = (r?.pending || []).find(pred);
     if (hit) return hit;
     if (Date.now() - t0 > timeoutMs) return null;
