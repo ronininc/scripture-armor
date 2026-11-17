@@ -150,7 +150,8 @@ test('real path: membership refused by server -> lapsed; installation revoked ->
     const dir = tempProfile(t); const identityDir = path.join(dir, 'identity');
     const account = await signedInSession(identityDir, server);
     const { status } = await createFirstInstallCoordinator({ profileDir: dir, platform: 'darwin', ports: productionPorts({ identityDir, platform: 'darwin', account }) }).run();
-    assert.equal(status.state, 'blocked');
+    assert.equal(status.state, expected === 'entitlement-revoked' ? 'revoked' : 'blocked');
+    assert.equal(status.deviceProtected, false);
     assert.ok(status.reasons.includes(expected), `${expected} in ${status.reasons}`);
   }
 });

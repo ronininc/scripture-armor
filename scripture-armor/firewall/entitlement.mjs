@@ -15,7 +15,9 @@ export const ENTITLEMENT_STATES = Object.freeze([
   'revoked',               // explicit revocation, or the account session/installation was ended server-side
   'clock-skew',            // receipt verifiedAt differs from local clock by >300s
   'clock-invalid',         // local clock moved backward; lease discarded
-  'invalid',               // malformed receipt
+  'invalid',               // malformed receipt / receipt that does not verify for this device
+  'offline-receipt-valid', // offline, but a server-signed device-bound receipt verifies (trust.mjs)
+  'receipt-issuer-not-provisioned', // offline and no production issuer key: receipts cannot be trusted
 ]);
 
 const SKEW_SECONDS = 300;
@@ -33,7 +35,7 @@ function classify(error) {
  * account: an object with verifyEntitlement() (account-session.mjs) and state().
  * clock: { wallNow():ms, monotonicNow():ms }
  */
-export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 60 * 60 * 1000 }) {
+export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 60 * 60 * 1000, offlineReceipt = null }) {
   if (typeof account?.verifyEntitlement !== 'function') throw Error('authenticated account port required');
   if (typeof clock?.wallNow !== 'function' || typeof clock?.monotonicNow !== 'function') throw Error('clock port required');
   let lastReceipt = null;
@@ -50,7 +52,11 @@ export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 
     if (g === 'revoked' || lastOutcome === 'revoked') return 'revoked';
     if (lastOutcome === 'lapsed' || lastOutcome === 'clock-skew' || lastOutcome === 'invalid') return lastOutcome;
     if (g === 'current') return lastOutcome === 'offline' ? 'offline-within-lease' : 'active';
-    if (lastOutcome === 'offline') return 'offline-lease-expired';
+    if (lastOutcome === 'offline') {
+      // Restart/offline: only a server-signed, device-bound receipt can stand in (never unsigned).
+      if (typeof offlineReceipt === 'function') { try { return entitlementFromReceipt(offlineReceipt()); } catch { return 'invalid'; } }
+      return 'offline-lease-expired';
+    }
     if (lastOutcome === 'active' && termEndsAt !== null && clock.wallNow() >= termEndsAt * 1000) return 'lapsed';
     return everCurrent ? 'offline-lease-expired' : 'unverified';
   }
@@ -93,26 +99,65 @@ export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 
 }
 
 /**
- * Doctrine-driven lifecycle (see FIRST-INSTALL-REPORT.md "Lapse doctrine"):
- * product.json licenceRule "A lapse locks improvements only, never the service."
- * Returns what the firewall may do under an entitlement state.
+ * Map an offline receipt verification (trust.mjs verifyReceipt) to an entitlement state.
+ * Used on restart/offline when the membership service cannot be reached.
+ */
+export function entitlementFromReceipt(result) {
+  switch (result?.state) {
+    case 'valid': return 'offline-receipt-valid';
+    case 'lapsed': return 'lapsed';
+    case 'revoked': return 'revoked';
+    case 'clock-back': return 'clock-invalid';
+    case 'issuer-key-not-provisioned': return 'receipt-issuer-not-provisioned';
+    case 'none': return 'offline-lease-expired';
+    default: return 'invalid'; // tampered, wrong-device, unknown key, malformed, not-yet-valid
+  }
+}
+
+export const RECOVERY = Object.freeze({
+  lapsed: 'Renew the Scripture Armor membership. Protection keeps running on the current verified rules meanwhile.',
+  revoked: 'Sign in again (password + email code), then re-enroll this device. If the device was revoked because it was lost or compromised, contact Ronin Inc support (owner/support path) before re-enrolling.',
+  'offline-lease-expired': 'Reconnect to the internet so the membership can be verified.',
+  'receipt-issuer-not-provisioned': 'Offline receipts are not available in this build (no production issuer key). Reconnect to verify online.',
+  'clock-invalid': 'Fix the device date and time, then retry verification.',
+  'clock-skew': 'Fix the device date and time, then retry verification.',
+  invalid: 'Retry verification online. If this repeats, contact support: the stored receipt did not verify for this device.',
+  unverified: 'Sign in and verify the membership.',
+});
+
+/**
+ * Doctrine-driven lifecycle (product.json licenceRule "A lapse locks improvements only, never
+ * the service.") and the owner's 2026-11-16 decisions:
+ *  1. Lapse (nonpayment/term end): enforcement keeps running; updates/improvements paused with
+ *     an explicit notice. With VERIFIED enforcement the status stays "protected" (status.mjs).
+ *  2. Security revocation (credential/device/policy revoked) is NOT nonpayment: no new
+ *     enrollment, policy or update; the last VERIFIED safe policy keeps enforcing; the user
+ *     gets a distinct alert and recovery steps. Protection is never silently disabled.
  */
 export function entitlementPermissions(state) {
-  const current = state === 'active' || state === 'offline-within-lease';
+  const current = state === 'active' || state === 'offline-within-lease' || state === 'offline-receipt-valid';
+  const kind = current ? 'current' : state === 'lapsed' ? 'lapse' : state === 'revoked' ? 'security-revocation' : 'unverifiable';
   return Object.freeze({
+    kind, reason: state,
     // New activation / first attach requires a current, verified entitlement.
     mayActivate: current,
+    // Trusted-device enrollment: never while revoked (recovery = re-auth + re-enroll / support).
+    mayEnroll: current,
     // Paid improvements: new signed policies, rule updates, management changes.
     mayReceiveUpdates: current,
-    // Existing last-known-good native rules are NEVER silently removed by billing state.
+    // Existing last-known-good native rules are NEVER silently removed by billing or revocation.
     keepLastKnownGood: true,
     // Never lock the user offline because of billing state.
     mayBlockAllForBilling: false,
+    alert: state === 'revoked' ? 'security-revocation' : null,
+    recovery: current ? null : (RECOVERY[state] || RECOVERY.invalid),
     notice: current ? null
-      : state === 'lapsed' ? 'Membership lapsed: existing protection keeps running on its last-known-good rules; rule updates and management are paused until renewal.'
-        : state === 'revoked' ? 'Membership or this installation was revoked/signed out: existing rules keep running unchanged; updates and management are disabled. (Owner decision pending on revoked-device behaviour.)'
+      : state === 'lapsed' ? 'Membership lapsed: improvements/updates paused. Existing protection keeps running on its last verified rules until renewal.'
+        : state === 'revoked' ? 'SECURITY ALERT: this device, its credential or its policy was revoked. No new enrollment, policy or updates are accepted. The last verified safe policy keeps enforcing. Re-authenticate and re-enroll, or contact support.'
           : state === 'offline-lease-expired' ? 'Cannot reach the membership service and the offline allowance has ended: existing rules keep running; updates paused until verification succeeds.'
-            : state === 'clock-skew' || state === 'clock-invalid' ? 'Device clock is wrong: membership cannot be verified; existing rules keep running; updates paused.'
-              : 'Membership not verified yet.',
+            : state === 'receipt-issuer-not-provisioned' ? 'Offline entitlement receipts are not available (issuer key not provisioned): existing rules keep running; updates paused until online verification.'
+              : state === 'clock-skew' || state === 'clock-invalid' ? 'Device clock is wrong: membership cannot be verified; existing rules keep running; updates paused.'
+                : state === 'invalid' ? 'The membership proof did not verify: existing rules keep running; updates paused.'
+                  : 'Membership not verified yet.',
   });
 }
