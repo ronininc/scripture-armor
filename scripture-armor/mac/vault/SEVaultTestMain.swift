@@ -112,6 +112,17 @@ struct SEVaultTest {
         try FileManager.default.createDirectory(at: evidence, withIntermediateDirectories: true)
         try json(kat).write(to: evidence.appendingPathComponent("se-kat-vector.json"))
         check("phase1: KAT vector written for the Node cross-check", true)
+
+        // C3 design input: is an SE-resident ML-DSA-65 signing key usable here? (in memory, never persisted)
+        do {
+            let sk = try SecureEnclave.MLDSA65.PrivateKey(accessControl: noPromptAccessControl())
+            let msg = Data("scripture-armor/vault/se-mldsa65-probe/v1".utf8)
+            let sig = try sk.signature(for: msg)
+            check("SE ML-DSA-65: generate (accessControl [.privateKeyUsage]) + sign + verify", sk.publicKey.isValidSignature(sig, for: msg), "sig=\(sig.count) B pk=\(sk.publicKey.rawRepresentation.count) B")
+            struct MLDSAProbe: Encodable { let label: String; let message: String; let publicKey: String; let signature: String }
+            try json(MLDSAProbe(label: "TEST-ONLY: throwaway SE ML-DSA-65 key, never persisted", message: msg.base64EncodedString(), publicKey: sk.publicKey.rawRepresentation.base64EncodedString(), signature: sig.base64EncodedString()))
+                .write(to: evidence.appendingPathComponent("se-mldsa65-probe.json"))
+        } catch { check("SE ML-DSA-65: generate + sign", false, "\(error)") }
     }
 
     @available(macOS 26.0, *)

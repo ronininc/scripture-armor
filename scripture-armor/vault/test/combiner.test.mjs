@@ -81,3 +81,12 @@ test('Node->Secure Enclave interop: a wrap made by Node to SE public keys was op
   const r = JSON.parse(fs.readFileSync(NODE_WRAP_RESULT, 'utf8'));
   assert.equal(r.ok, true); assert.equal(r.vkSha256Matches, true);
 });
+
+const MLDSA = path.join(EVIDENCE, 'se-mldsa65-probe.json');
+test('Secure Enclave ML-DSA-65 signature (recorded) verifies with Node/OpenSSL ML-DSA-65', { skip: !fs.existsSync(MLDSA) && 'no Swift evidence recorded yet' }, () => {
+  const p = JSON.parse(fs.readFileSync(MLDSA, 'utf8'));
+  const pub = crypto.createPublicKey({ key: { kty: 'AKP', alg: 'ML-DSA-65', pub: Buffer.from(p.publicKey, 'base64').toString('base64url') }, format: 'jwk' });
+  assert.equal(crypto.verify(null, Buffer.from(p.message, 'base64'), pub, Buffer.from(p.signature, 'base64')), true);
+  const bad = Buffer.from(p.message, 'base64'); bad[0] ^= 1;
+  assert.equal(crypto.verify(null, bad, pub, Buffer.from(p.signature, 'base64')), false);
+});
