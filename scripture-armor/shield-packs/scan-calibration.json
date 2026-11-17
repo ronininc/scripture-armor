@@ -453,10 +453,11 @@
     ],
     "family_extra": {},
     "network_exec": {
-      "comment": "A network channel together with an execution construct of the same language in one file is the download-and-execute / reverse-shell shape: it composes into the source-lane critical like two independent highs. Network rules are inventory (medium) on their own.",
+      "comment": "A network channel together with execution construct(s) of the same language in one file is the download-and-execute / reverse-shell shape: it composes into the source-lane critical like two independent highs. Network rules are inventory (medium) on their own. A stdio re-point alone is not execution (daemons and stderr save/restore do it), so Perl's set excludes it and Python's set needs TWO execution constructs (e.g. dup2 + an interactive shell).",
       "sets": [
         {
           "lang": "perl",
+          "min_exec": 1,
           "network_rules": [
             "src-perl-socket",
             "src-perl-fetch"
@@ -465,18 +466,20 @@
             "src-perl-eval-dynamic",
             "src-perl-system-interp",
             "src-perl-open-pipe",
-            "src-perl-stdio-dup",
             "src-perl-exec-shell"
           ]
         },
         {
           "lang": "py",
+          "min_exec": 2,
           "network_rules": [
             "src-py-socket"
           ],
           "exec_rules": [
             "src-py-stdio-dup",
-            "src-py-shell-spawn"
+            "src-py-shell-spawn",
+            "src-py-os-system",
+            "src-py-subprocess-shell"
           ]
         }
       ]
