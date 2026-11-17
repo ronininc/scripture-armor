@@ -190,7 +190,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
-  required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs', 'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-exec-boundary.mjs', 'littlebrother/boundary/gate.sh', 'firewall/signing.mjs', 'firewall/trust.mjs', 'firewall/profile-store.mjs');
+  required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/owner-approval.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs', 'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-exec-boundary.mjs', 'littlebrother/boundary/gate.sh', 'firewall/signing.mjs', 'firewall/trust.mjs', 'firewall/profile-store.mjs');
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   assertNoBundleLeaks(out, records);
   for (const f of nodeRuntime.files) if (!records.some((r) => r.path === f.path && r.sha256 === f.sha256 && r.size === f.size)) throw new Error('release refused: bundled Node runtime changed after staging: ' + f.path);
