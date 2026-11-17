@@ -65,7 +65,7 @@ test('no receipt, no device key, forged, expired, not-yet-valid, other install, 
     { const p = tmp(); provisionProfile(p, issuer, null); cases.push(['no receipt', p, 'none']); }
     { const p = tmp(); cases.push(['no device key', p, 'no-device-key']); }
     { const p = tmp(); const dev = provisionProfile(p, issuer, null);
-      storeReceipt(p, issuer.rogueSign('entitlement-receipt', { product: 'scripture-armor', account: 'x', deviceFingerprint: dev.fingerprint, plan: 'scripture-armor-monthly', issuedAt: nowS(), notBefore: nowS() - 60, expiresAt: nowS() + 86400, receiptId: 'TEST-forged', issuerKeyId: issuer.keyId, revocationEpoch: 1 }));
+      storeReceipt(p, issuer.rogueSign('entitlement-receipt', { product: 'scripture-armor', account: 'x', deviceFingerprint: dev.fingerprint, plan: 'scripture-armor', issuedAt: nowS(), notBefore: nowS() - 60, expiresAt: nowS() + 86400, receiptId: 'TEST-forged', issuerKeyId: issuer.keyId, revocationEpoch: 1 }));
       cases.push(['forged (unpinned key)', p, 'invalid']); }
     { const p = tmp(); provisionProfile(p, issuer); const f = path.join(p, 'entitlement-receipt.json'); const env = JSON.parse(fs.readFileSync(f, 'utf8'));
       const body = JSON.parse(Buffer.from(env.payload, 'base64').toString()); body.body.expiresAt += 10 * 365 * 86400; env.payload = Buffer.from(JSON.stringify(body)).toString('base64'); fs.writeFileSync(f, JSON.stringify(env));

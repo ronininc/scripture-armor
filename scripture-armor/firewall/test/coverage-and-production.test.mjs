@@ -6,13 +6,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { adapterRegistry, coverageReport, PLATFORMS, DIRECTIONS, TRAFFIC_CLASSES } from '../coverage.mjs';
-import { adapters as foundationAdapters } from '../foundation/firewall-core.mjs';
-import { createFirstInstallCoordinator } from '../first-install.mjs';
-import { productionPorts, unimplementedFirewallPort, REQUIRED_CONSENTS } from '../ports.mjs';
-import { createArmorAccountSession } from '../../account-session.mjs';
-import { installationMetadata } from '../../installation-metadata.mjs';
-import { createWorld, simCoordinator, tempProfile } from './fakes.mjs';
+// TEST KEYS ONLY: swap lb-trust-anchor.mjs for the TEST anchor (mock issuer, NOT PRODUCTION) before Armor modules load.
+import { issuedReceipt, setupTestIssuer } from '../../test/lb-test-trust.mjs';
+const issuer = setupTestIssuer();
+const { adapterRegistry, coverageReport, PLATFORMS, DIRECTIONS, TRAFFIC_CLASSES } = await import('../coverage.mjs');
+const { adapters: foundationAdapters } = await import('../foundation/firewall-core.mjs');
+const { createFirstInstallCoordinator } = await import('../first-install.mjs');
+const { productionPorts, unimplementedFirewallPort, REQUIRED_CONSENTS } = await import('../ports.mjs');
+const { createArmorAccountSession } = await import('../../account-session.mjs');
+const { installationMetadata } = await import('../../installation-metadata.mjs');
+const { createWorld, simCoordinator, tempProfile } = await import('./fakes.mjs');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -104,9 +107,20 @@ function fakeRonin({ entitled = true, installationRevoked = false } = {}) {
       case '/api/armor/auth/me': return authed ? json(200, { ok: true, mfaVerified: true, member: { email: 'member@example.test', mfa_verified_at: now() - 5 }, sessionExpiresAt: now() + 3600 }) : json(401, { error: 'no' });
       case '/api/armor/license/installations/reserve': return json(201, { installationId: body.installationId, reserved: true, quotaReservationOnly: true, deviceAdmissionGranted: false });
       case '/api/armor/license/installations/check': return installationRevoked ? json(403, { error: 'revoked' }) : json(200, { ok: true, active: true, installationId: body.installationId, quotaReservationOnly: true, deviceAdmissionGranted: false });
-      case '/api/armor/entitlement': return entitled
-        ? json(200, { schema: 'ronin.armor-entitlement/v1', product: 'scripture-armor', entitled: true, discordAccess: 'separate_verified_admission_required', term: { startsAt: now() - 86400, endsAt: now() + 20 * 86400 }, verifiedAt: now() })
-        : json(403, { error: 'membership required' });
+      case '/api/armor/entitlement': {
+        if (entitled === false) return json(403, { error: 'membership required' });
+        // The pre-2026-11-17 unsigned answer: must be refused now.
+        if (entitled === 'unsigned') return json(200, { schema: 'ronin.armor-entitlement/v1', product: 'scripture-armor', entitled: true, discordAccess: 'separate_verified_admission_required', term: { startsAt: now() - 86400, endsAt: now() + 20 * 86400 }, verifiedAt: now() });
+        const fp = body.deviceFingerprint;
+        if (entitled === 'expired') return json(200, { schema: 'ronin.armor-entitlement/v2', signedReceipt: issuedReceipt(issuer, { deviceFingerprint: fp, notBefore: now() - 40 * 86400, expiresAt: now() - 86400 }) });
+        if (entitled === 'revoked') {
+          const receiptId = `TEST-rcpt-revoked-${calls.length}`;
+          issuer.state.revokedReceipts.add(receiptId);
+          try { return json(200, { schema: 'ronin.armor-entitlement/v2', signedReceipt: issuer.receipt({ deviceFingerprint: fp, receiptId }), revocationList: issuer.revocationList() }); }
+          finally { issuer.state.revokedReceipts.delete(receiptId); }
+        }
+        return json(200, { schema: 'ronin.armor-entitlement/v2', signedReceipt: issuer.receipt({ deviceFingerprint: fp, expiresAt: now() + 20 * 86400 }) });
+      }
       default: return json(404, {});
     }
   };
@@ -114,7 +128,7 @@ function fakeRonin({ entitled = true, installationRevoked = false } = {}) {
 }
 
 async function signedInSession(identityDir, server) {
-  const account = createArmorAccountSession({ fetchImpl: server.fetchImpl, installationProvider: () => installationMetadata(identityDir) });
+  const account = createArmorAccountSession({ fetchImpl: server.fetchImpl, installationProvider: () => installationMetadata(identityDir), entitlementProfile: path.join(identityDir, 'firewall') });
   await account.login({ email: 'member@example.test', password: 'REMOVED' });
   await account.verify({ code: '12345678' });
   return account;
@@ -160,6 +174,19 @@ test('real path: membership refused by server -> lapsed; installation revoked ->
   }
 });
 
+test('real path: signed-but-expired receipt -> lapsed; signed revocation -> revoked; unsigned v1 answer -> invalid', async (t) => {
+  for (const [entitled, expected, state] of [['expired', 'entitlement-lapsed', 'blocked'], ['revoked', 'entitlement-revoked', 'revoked'], ['unsigned', 'entitlement-invalid', 'blocked']]) {
+    const dir = tempProfile(t); const identityDir = path.join(dir, 'identity');
+    const account = await signedInSession(identityDir, fakeRonin({ entitled }));
+    const { status } = await createFirstInstallCoordinator({ profileDir: dir, platform: 'darwin', ports: productionPorts({ identityDir, platform: 'darwin', account }) }).run();
+    assert.equal(status.state, state, `${entitled}: ${status.state}`);
+    assert.equal(status.deviceProtected, false);
+    assert.ok(status.reasons.includes(expected), `${expected} in ${status.reasons}`);
+    // A refused membership never signs the user out (only server-side session/installation revocation does).
+    assert.equal(account.state().authenticated, true);
+  }
+});
+
 test('not signed in: incomplete with sign-in reason; fresh profile status is inactive', async (t) => {
   const dir = tempProfile(t); const world = createWorld({ authenticated: false });
   const c = simCoordinator(dir, world);
@@ -183,7 +210,7 @@ test('persisted state is private, secret-free, and an unreadable file is set asi
   assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('first-install-state.json.unreadable-')));
 });
 
-test('provenance: foundation files match PROVENANCE.sha256 and the entitlement-client snapshot matches the live module', () => {
+test('provenance: foundation files match PROVENANCE.sha256 and the foundation entitlement client is the live module (one verifier)', () => {
   const root = path.join(here, '..');
   const lines = fs.readFileSync(path.join(root, 'PROVENANCE.sha256'), 'utf8').trim().split('\n');
   assert.ok(lines.length >= 30);
@@ -191,7 +218,9 @@ test('provenance: foundation files match PROVENANCE.sha256 and the entitlement-c
     const [sum, rel] = line.split(/\s+/);
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'), sum, rel);
   }
-  assert.equal(fs.readFileSync(path.join(root, 'foundation/entitlement-client.mjs'), 'utf8'), fs.readFileSync(path.join(root, '../entitlement-client.mjs'), 'utf8'));
+  // The original snapshot (unsigned v1 verifier) is retired: the foundation path re-exports the live client.
+  assert.match(fs.readFileSync(path.join(root, 'foundation/entitlement-client.mjs'), 'utf8'), /^export \* from '\.\.\/\.\.\/entitlement-client\.mjs';$/m);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'foundation/entitlement-client.mjs'), 'utf8'), /ronin\.armor-entitlement\/v1'\s*\n?\s*\|\|/);
 });
 
 test('Linux adapter is implemented, but coverage is never "verified" without probes on THIS device', () => {

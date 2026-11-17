@@ -69,9 +69,14 @@ export function createWorld(overrides = {}) {
         const at = Math.floor(w.wall / 1000);
         if (w.membership === 'offline') throw Error('Membership verification is unavailable. Access remains locked.');
         if (w.membership === 'lapsed') throw Error('A current paid Scripture Armor membership is required.');
+        if (w.membership === 'lapsed-signed') throw Object.assign(Error('Membership verification returned an expired entitlement (receipt-expired).'), { code: 'lapsed' });
+        if (w.membership === 'revoked-signed') throw Object.assign(Error("This installation's entitlement was revoked (receipt-revoked)."), { code: 'revoked' });
+        if (w.membership === 'issuer-key-not-provisioned') throw Object.assign(Error('Membership could not be verified (issuer-key-not-provisioned).'), { code: 'issuer-key-not-provisioned' });
         if (w.membership === 'revoked') { w.authenticated = false; throw Error('Account verification failed or the session expired. Access remains locked.'); }
         const verifiedAt = w.membership === 'skew' ? at + 900 : at;
-        return { schema: 'ronin.armor-entitlement/v1', product: 'scripture-armor', verifiedAt, term: { startsAt: at - 86400, endsAt: w.termEndsAt }, discordAccess: 'separate_verified_admission_required' };
+        // Shape of entitlement-client's result AFTER verifyReceipt accepted a signed receipt (this port is a unit-test fake;
+        // the signed path itself is exercised by test/entitlement-client.test.mjs and coverage-and-production's real path).
+        return { schema: 'scripture-armor.verified-entitlement/1', product: 'scripture-armor', verified: true, state: 'valid', sku: 'scripture-armor', receiptId: 'TEST-fake-receipt', verifiedAt, term: { startsAt: at - 86400, endsAt: w.termEndsAt } };
       },
     },
     installation: { metadata: () => ({ installationId: 'a'.repeat(64), installationEvidenceRef: 'local-metadata-sha256:' + 'b'.repeat(64) }) },

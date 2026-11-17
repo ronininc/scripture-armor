@@ -37,7 +37,7 @@ function setup(){
  let wall=1000000,mono=100,failed=false;
  const gate=createMembershipGate({wallNow:()=>wall,monotonicNow:()=>mono,maxOfflineMs:10000,verify:async()=>{
   if(failed)throw Error('offline');
-  return {schema:'ronin.armor-entitlement/v1',product:'scripture-armor',verifiedAt:wall/1000,term:{startsAt:900,endsAt:1020}};
+  return {schema:'scripture-armor.verified-entitlement/1',verified:true,state:'valid',product:'scripture-armor',verifiedAt:wall/1000,term:{startsAt:900,endsAt:1020}};
  }});
  return {gate,tick:n=>{wall+=n;mono+=n;},rollback:()=>wall-=1000,offline:()=>failed=true};
 }
@@ -53,13 +53,13 @@ test('OS and owner approvals mandatory',()=>{const a=validateAdapter({...adapter
 test('simulated readiness never asserts live protection',()=>{const a=validateAdapter({...adapters[0],enforcement:'native',coverageVerified:true,protocols:['tcp','udp','icmp','other'],families:[4,6]});const s=activationStatus({adapter:a,membership:'current',osApproved:true,ownerEnabled:true,healthy:true,installed:true});assert.equal(s.state,'ready');assert.equal(s.wholeDeviceProtected,false);});
 test('offline lease never extends subscription term',async()=>{
  let wall=1000000,mono=0;
- const gate=createMembershipGate({wallNow:()=>wall,monotonicNow:()=>mono,verify:async()=>({schema:'ronin.armor-entitlement/v1',product:'scripture-armor',verifiedAt:1000,term:{startsAt:900,endsAt:1001}})});
+ const gate=createMembershipGate({wallNow:()=>wall,monotonicNow:()=>mono,verify:async()=>({schema:'scripture-armor.verified-entitlement/1',verified:true,state:'valid',product:'scripture-armor',verifiedAt:1000,term:{startsAt:900,endsAt:1001}})});
  await gate.refresh();wall+=1000;mono+=1000;assert.equal(gate.status(),'refresh-required');
 });
 test('expired and stale entitlement rejected',async()=>{
  for(const receipt of [
-  {schema:'ronin.armor-entitlement/v1',product:'scripture-armor',verifiedAt:1000,term:{startsAt:900,endsAt:1000}},
-  {schema:'ronin.armor-entitlement/v1',product:'scripture-armor',verifiedAt:1,term:{startsAt:900,endsAt:1100}}
+  {schema:'scripture-armor.verified-entitlement/1',verified:true,state:'valid',product:'scripture-armor',verifiedAt:1000,term:{startsAt:900,endsAt:1000}},
+  {schema:'scripture-armor.verified-entitlement/1',verified:true,state:'valid',product:'scripture-armor',verifiedAt:1,term:{startsAt:900,endsAt:1100}}
  ]) {
   const g=createMembershipGate({wallNow:()=>1000000,verify:async()=>receipt});await assert.rejects(g.refresh());assert.equal(g.status(),'refresh-required');
  }

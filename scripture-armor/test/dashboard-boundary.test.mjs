@@ -4,13 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {createArmorDashboard,analyzeDashboardFile} from '../dashboard.mjs';
-import {renderArmorDashboard} from '../dashboard-view.mjs';
-import {scanSourceText} from '../scan.mjs';
-import {stageStandaloneSources} from '../build-standalone.mjs';
 import childProcess from 'node:child_process';
 import {syncBuiltinESMExports} from 'node:module';
-import {redeemDashboardSession,sessionHeaders} from './dashboard-session.mjs';
+// TEST KEYS ONLY: swap lb-trust-anchor.mjs for the TEST anchor (mock issuer, NOT PRODUCTION) before Armor modules load.
+import { issuedReceipt, setupTestIssuer } from './lb-test-trust.mjs';
+const issuer = setupTestIssuer();
+const {createArmorDashboard,analyzeDashboardFile} = await import('../dashboard.mjs');
+const {renderArmorDashboard} = await import('../dashboard-view.mjs');
+const {scanSourceText} = await import('../scan.mjs');
+const {stageStandaloneSources} = await import('../build-standalone.mjs');
+const {redeemDashboardSession,sessionHeaders} = await import('./dashboard-session.mjs');
 const ROOT=path.resolve(new URL('..',import.meta.url).pathname);
 test('analysis uses a private non-vault project directory and removes it on success or failure',async()=>{
  for(const fail of [false,true]){
@@ -67,7 +70,7 @@ test('real local scan and clean denial preserve clean bytes; fixed-origin accoun
   if(action==='me')return json({ok:true,mfaVerified:true,member:{email:'fixture@example.test',paid:true,mfa_verified_at:now}});
   if(action==='reserve'){installation=body;return json({installationId:body.installationId,reserved:true,quotaReservationOnly:true,deviceAdmissionGranted:false});}
   if(action==='check'){assert.deepEqual(body,installation);return json({ok:true,installationId:body.installationId,active:true,quotaReservationOnly:true,deviceAdmissionGranted:false});}
-  if(action==='entitlement'){assert.deepEqual(body,{});return json({schema:'ronin.armor-entitlement/v1',product:'scripture-armor',entitled:true,verifiedAt:now,term:{startsAt:now-10,endsAt:now+3600},discordAccess:'separate_verified_admission_required'});}
+  if(action==='entitlement'){assert.deepEqual(Object.keys(body),['deviceFingerprint']);return json({schema:'ronin.armor-entitlement/v2',signedReceipt:issuer.receipt({deviceFingerprint:body.deviceFingerprint})});}
   throw Error('unexpected remote action');
  }});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  try{
@@ -77,7 +80,10 @@ test('real local scan and clean denial preserve clean bytes; fixed-origin accoun
   assert.equal((await post('/api/account/login',{}, {host:'attacker.invalid'})).status,403);assert.equal(remote.length,0);
   assert.equal((await post('/api/account/login',{email:'fixture@example.test',password:'REMOVED'})).status,200);
   assert.equal((await post('/api/account/verify',{code:'12345678'})).status,200);
+  const getStatus=async()=>(await fetch(origin+'/api/status',{headers:sessionHeaders(cookie,origin)})).json();
+  const before=await getStatus();assert.equal(before.membership.verified,false,'no membership claim before a signed receipt verifies');assert.match(before.membership.text,/^Membership not verified/);
   const activated=await post('/api/activate',{acceptTerms:true,confirmMigration:true});assert.equal(activated.status,200,await activated.text());
+  const after=await getStatus();assert.equal(after.membership.verified,true);assert.equal(after.membership.sku,'scripture-armor');assert.match(after.membership.text,/^Membership verified: signed receipt/);
   const scanned=await post('/api/scan',{path:target});assert.equal(scanned.status,200,await scanned.text());
   const denied=await post('/api/clean',{path:target,confirm:'QUARANTINE'});assert.equal(denied.status,409,await denied.text());
   assert.equal(fs.readFileSync(target,'utf8'),content);assert.equal(fs.existsSync(path.join(identityDir,'quarantine')),false);

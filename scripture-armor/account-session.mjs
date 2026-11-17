@@ -58,7 +58,13 @@ function remoteAccountError(status, body) {
     : 'Account request failed. Access remains locked.';
 }
 /** Passwords are transient arguments. The remote cookie never leaves this private closure. */
-export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeoutMs = 10_000, entitlementVerifier = verifyArmorEntitlement, installationProvider = null, sessionStore = null, now = () => Math.floor(Date.now() / 1000) } = {}) {
+/**
+ * entitlementProfile: Armor's per-install trust profile directory (<identityDir>/firewall), or a function returning
+ * it. verifyEntitlement() succeeds ONLY with a signed, install-bound receipt that entitlement-client.mjs verified
+ * against the pinned issuer key set (and stored there for the firewall's offline path and Little Brother). Without
+ * a profile, verification fails closed. Nothing in this session ever reports a membership as active on its own.
+ */
+export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeoutMs = 10_000, entitlementVerifier = verifyArmorEntitlement, installationProvider = null, sessionStore = null, entitlementProfile = null, now = () => Math.floor(Date.now() / 1000) } = {}) {
   let cookie = null, pending = null, authenticatedEmail = null, sessionExpiresAt = 0;
   let restoreAttempted = false;
   const clear = () => { cookie = null; authenticatedEmail = null; sessionExpiresAt = 0; sessionStore?.clear(); };
@@ -192,7 +198,7 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       // Billing/capacity availability is not authentication revocation. Keep
       // the verified login while refusing the licensed action on any failure.
       await installationRequest('check');
-      return await entitlementVerifier({}, { fetchImpl, requestCookie: cookie, requireAccountSession: true });
+      return await entitlementVerifier({}, { fetchImpl, requestCookie: cookie, requireAccountSession: true, profileDir: entitlementProfile, now });
     },
     async logout() { try { if (cookie) await request('logout', {}); } finally { clear(); pending = null; } return state(); },
   });

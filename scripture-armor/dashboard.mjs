@@ -21,6 +21,7 @@ import { scanFile, classifyBuffer } from './scan.mjs';
 import { migrateCredentials, previewMigration } from './credential-vault.mjs';
 import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
+import { membershipView, storedArmorEntitlement } from './entitlement-client.mjs';
 import { activateArmor } from './activation-flow.mjs';
 import { hasPaidActivation, recordPaidActivation } from './paid-activation.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
@@ -92,7 +93,7 @@ export function packagedLaunchRefusal({ bundled, nativeProof }) {
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
-const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir) });
+const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir), entitlementProfile: () => path.join(identityDir, 'firewall') });
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
 const nativeReviewToken=options.nativeReviewToken||null;
 // Pen-test F02 (same-user cookie replay): the native app hands the dashboard a per-launch proof over its stdin pipe and
@@ -314,6 +315,9 @@ function status() {
   return {
     activated: Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity)),
     account: account.state(),
+    // Membership is claimed only from a signed receipt verified for THIS install (same receipt/verifier/anchor as
+    // the online check and Little Brother). The local paid-activation record never stands in for it.
+    membership: membershipView(storedArmorEntitlement({ profileDir: path.join(identityDir, 'firewall') })),
     protection,
     firewall: firewallStatus(),
     repositoryReview:repositoryReview.state(),

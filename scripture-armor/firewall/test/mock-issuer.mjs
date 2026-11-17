@@ -33,7 +33,7 @@ export function createMockIssuer({ now = () => Math.floor(Date.now() / 1000), ac
       state.enrollments.set(enrollmentId, body.deviceFingerprint);
       return sign('enrollment-certificate', { product: 'scripture-armor', account, deviceFingerprint: body.deviceFingerprint, enrollmentId, issuedAt: now(), expiresAt: now() + ttlSeconds, revocationEpoch: state.epoch });
     },
-    receipt({ deviceFingerprint, plan = 'scripture-armor-monthly', notBefore = now() - 60, expiresAt = now() + 7 * 86400, receiptId = `TEST-rcpt-${++state.seq}`, revocationEpoch = state.epoch }) {
+    receipt({ deviceFingerprint, plan = 'scripture-armor', notBefore = now() - 60, expiresAt = now() + 7 * 86400, receiptId = `TEST-rcpt-${++state.seq}`, revocationEpoch = state.epoch }) {
       return sign('entitlement-receipt', { product: 'scripture-armor', account, deviceFingerprint, plan, issuedAt: now(), notBefore, expiresAt, receiptId, issuerKeyId: keyId, revocationEpoch });
     },
     /** Server-side revision counter is monotonic per issuer. */

@@ -1,6 +1,7 @@
 // Production port wiring. Everything that does not exist yet is an honest "unavailable"
 // port, so a real run ends in a blocked, non-protected state. No port here performs an OS
 // change, privilege request, network call of its own, or reads credentials.
+import path from 'node:path';
 import { createArmorAccountSession } from '../account-session.mjs';
 import { installationMetadata } from '../installation-metadata.mjs';
 import { adapterRegistry } from './coverage.mjs';
@@ -57,7 +58,7 @@ export const systemClock = Object.freeze({ wallNow: () => Date.now(), monotonicN
  * (no network call until the user signs in). identityDir is the profile's identity directory.
  */
 export function productionPorts({ identityDir, platform = process.platform, account = null, sessionStore = null }) {
-  const acct = account || createArmorAccountSession({ installationProvider: () => installationMetadata(identityDir), sessionStore });
+  const acct = account || createArmorAccountSession({ installationProvider: () => installationMetadata(identityDir), sessionStore, entitlementProfile: () => path.join(identityDir, 'firewall') });
   return Object.freeze({
     account: acct,
     installation: Object.freeze({ metadata: () => installationMetadata(identityDir) }),

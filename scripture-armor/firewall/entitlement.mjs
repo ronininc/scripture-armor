@@ -1,6 +1,8 @@
 // Firewall entitlement = Dot's bounded in-memory membership lease (foundation/firewall-core.mjs
 // createMembershipGate) fed ONLY by the existing authenticated account path
-// (account-session.mjs verifyEntitlement -> installation check -> entitlement-client.mjs).
+// (account-session.mjs verifyEntitlement -> installation check -> entitlement-client.mjs, which accepts only a
+// signed, install-bound entitlement receipt verified by trust.mjs verifyReceipt against the pinned anchor).
+// Refusals carry error.code: 'lapsed' | 'revoked' | 'issuer-key-not-provisioned' | 'clock-invalid' | 'invalid'.
 //
 // There is no `paid=true` input and no read of paid-activation.json: hasPaidActivation()
 // checks a device self-signature, not term expiry, and must never activate the firewall.
@@ -17,7 +19,7 @@ export const ENTITLEMENT_STATES = Object.freeze([
   'clock-invalid',         // local clock moved backward; lease discarded
   'invalid',               // malformed receipt / receipt that does not verify for this device
   'offline-receipt-valid', // offline, but a server-signed device-bound receipt verifies (trust.mjs)
-  'receipt-issuer-not-provisioned', // offline and no production issuer key: receipts cannot be trusted
+  'receipt-issuer-not-provisioned', // no production issuer key: no receipt (online or offline) can be trusted
 ]);
 
 const SKEW_SECONDS = 300;
@@ -25,6 +27,10 @@ const SKEW_SECONDS = 300;
 function classify(error) {
   const m = String(error?.message || '');
   if (error?.code === 'revoked') return 'revoked';
+  if (error?.code === 'lapsed') return 'lapsed';
+  if (error?.code === 'issuer-key-not-provisioned') return 'issuer-key-not-provisioned';
+  if (error?.code === 'clock-invalid') return 'clock-invalid';
+  if (error?.code === 'invalid' || error?.code === 'no-install-key') return 'invalid';
   if (/current paid .*membership is required|expired entitlement/i.test(m)) return 'lapsed';
   if (/unavailable|timed out|Access remains locked\.$/i.test(m) && !/verification failed|session expired|sign in/i.test(m)) return 'offline';
   if (/verification failed|session expired|sign in|cannot sign in|account changed/i.test(m)) return 'session-ended';
@@ -50,7 +56,8 @@ export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 
     const g = gate.status();
     if (g === 'clock-invalid') return 'clock-invalid';
     if (g === 'revoked' || lastOutcome === 'revoked') return 'revoked';
-    if (lastOutcome === 'lapsed' || lastOutcome === 'clock-skew' || lastOutcome === 'invalid') return lastOutcome;
+    if (lastOutcome === 'lapsed' || lastOutcome === 'clock-skew' || lastOutcome === 'invalid' || lastOutcome === 'clock-invalid') return lastOutcome;
+    if (lastOutcome === 'issuer-key-not-provisioned') return 'receipt-issuer-not-provisioned';
     if (g === 'current') return lastOutcome === 'offline' ? 'offline-within-lease' : 'active';
     if (lastOutcome === 'offline') {
       // Restart/offline: only a server-signed, device-bound receipt can stand in (never unsigned).
@@ -76,7 +83,10 @@ export function createFirewallEntitlement({ account, clock, maxOfflineMs = 24 * 
         const kind = classify(error);
         if (kind === 'offline') lastOutcome = 'offline';
         else if (kind === 'lapsed') lastOutcome = 'lapsed';
+        else if (kind === 'issuer-key-not-provisioned') lastOutcome = 'issuer-key-not-provisioned';
+        else if (kind === 'clock-invalid') lastOutcome = 'clock-invalid';
         else if (kind === 'revoked') { gate.revoke(); lastOutcome = 'revoked'; }
+        else if (kind === 'invalid') lastOutcome = 'invalid';
         else if (kind === 'session-ended') {
           // account-session clears its login on 401/403 and on an installation 'revoked' body.
           // We cannot tell which from the message, so the firewall treats it as revoked authority.
@@ -118,7 +128,7 @@ export const RECOVERY = Object.freeze({
   lapsed: 'Renew the Scripture Armor membership. Protection keeps running on the current verified rules meanwhile.',
   revoked: 'Sign in again (password + email code), then re-enroll this device. If the device was revoked because it was lost or compromised, contact Ronin Inc support (owner/support path) before re-enrolling.',
   'offline-lease-expired': 'Reconnect to the internet so the membership can be verified.',
-  'receipt-issuer-not-provisioned': 'Offline receipts are not available in this build (no production issuer key). Reconnect to verify online.',
+  'receipt-issuer-not-provisioned': 'This build has no production entitlement issuer key, so no membership receipt can be verified (online or offline). A release with the provisioned issuer key is required.',
   'clock-invalid': 'Fix the device date and time, then retry verification.',
   'clock-skew': 'Fix the device date and time, then retry verification.',
   invalid: 'Retry verification online. If this repeats, contact support: the stored receipt did not verify for this device.',
@@ -155,7 +165,7 @@ export function entitlementPermissions(state) {
       : state === 'lapsed' ? 'Membership lapsed: improvements/updates paused. Existing protection keeps running on its last verified rules until renewal.'
         : state === 'revoked' ? 'SECURITY ALERT: this device, its credential or its policy was revoked. No new enrollment, policy or updates are accepted. The last verified safe policy keeps enforcing. Re-authenticate and re-enroll, or contact support.'
           : state === 'offline-lease-expired' ? 'Cannot reach the membership service and the offline allowance has ended: existing rules keep running; updates paused until verification succeeds.'
-            : state === 'receipt-issuer-not-provisioned' ? 'Offline entitlement receipts are not available (issuer key not provisioned): existing rules keep running; updates paused until online verification.'
+            : state === 'receipt-issuer-not-provisioned' ? 'Entitlement receipts cannot be verified in this build (issuer key not provisioned): existing rules keep running; updates paused.'
               : state === 'clock-skew' || state === 'clock-invalid' ? 'Device clock is wrong: membership cannot be verified; existing rules keep running; updates paused.'
                 : state === 'invalid' ? 'The membership proof did not verify: existing rules keep running; updates paused.'
                   : 'Membership not verified yet.',

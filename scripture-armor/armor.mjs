@@ -2582,7 +2582,7 @@ async function cmdRequest(flags, pos) {
   const { createArmorAccountSession } = await import('./account-session.mjs');
   const { createAccountSessionStore } = await import('./account-session-store.mjs');
   const { installationMetadata } = await import('./installation-metadata.mjs');
-  const session = createArmorAccountSession({ sessionStore: createAccountSessionStore(), installationProvider: () => installationMetadata(dir) });
+  const session = createArmorAccountSession({ sessionStore: createAccountSessionStore(), installationProvider: () => installationMetadata(dir), entitlementProfile: () => path.join(dir, 'firewall') });
   await session.resume();
   const transport = createGuardedSubmitTransport({
     endpoint: CRM_INTAKE_URL,
