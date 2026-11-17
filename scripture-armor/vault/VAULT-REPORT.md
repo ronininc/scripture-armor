@@ -260,3 +260,117 @@ Run on M3 / macOS 26.6.2:
 - **Software-tier rollback protection is weak by design.** This is documented and tested.
 - **macOS boot window.** Policy rollback before the first unlock is unchecked (documented design choice).
 - **The KAT and probe files are test-only.** `vault/evidence/se-kat-vector.json` and `se-mldsa65-probe.json` contain shared secrets, a test VK and public keys from **throwaway keys deleted after the run**, labelled TEST-ONLY. They protect nothing and must never be reused.
+
+## 9. Addendum 2026-11-17: vault ↔ firewall ↔ airlock integration
+
+Branch `build/armor-vault-integration` (base `fafa008`). The secret inventory is in `vault/INTEGRATION-MAP.md`. Software tier only. Every test uses temp dirs, TEST keys and TEST Argon2id parameters (**8 MiB, t=1**, reduced from the interactive 256 MiB / t=3 and flagged `kdfProfile:'test'`).
+
+### 9.1 What is implemented and tested
+
+**Public manifest records** **[IMPLEMENTED+TESTED]**
+- `session.setRecord({name, value, grant})` and `record(name)`.
+- A record is a non-secret binding stored in the owner-signed (Ed25519 **and** ML-DSA-65), VK-MACed, checkpointed manifest, and is readable while LOCKED.
+- Writing one needs a fresh single-use `record` grant for that name. Each write is logged.
+
+**Firewall device key in the vault** **[IMPLEMENTED+TESTED]**
+- Provided by `firewall/device-key-custody.mjs` and `firewall/vault-binding.mjs`.
+- A new profile never gets a PEM.
+- Signing a local policy or an enrollment request needs an unlocked session plus a release grant bound to `firewall-device-key`, the purpose `firewall:sign:<kind>` and the requester `firewall`.
+- Boot verification uses the public key pinned in the manifest, with the vault locked.
+- Signing happens **before** the adapter is touched, so a refused signature changes nothing.
+
+**Policy rollback anchor** **[IMPLEMENTED+TESTED]**
+- The record `firewall.policy-anchor` holds the revision, the digest of the stored slot and the revocation epoch.
+- `restore()` reports `policy-rollback-detected` (or `revocation-rollback-detected`) and keeps enforcing the newest verified policy it has. It never fails open.
+- `update()` and `applyLocal()` refuse candidates older than the anchor (`stale-revision-anchored`).
+- After unattended vendor updates the anchor lags until the next unlock, and this is reported as `anchor-behind`.
+
+**Explicit legacy migration** **[IMPLEMENTED+TESTED]**
+- Code: `vault/legacy-migration.mjs` and `vault/migrate-cli.mjs`. Items: `identity.json` and the firewall device-key PEM.
+- **Dry run** writes nothing (snapshot-compared), prints no private key, and states the consequences.
+- **Apply** needs the plan id from the dry run, a typed confirmation (`MIGRATE <id>`) and fresh grants (passphrase). It then:
+  - stores the file;
+  - records only public fingerprints;
+  - verifies a byte-for-byte round trip through a logged release;
+  - keeps the plaintext.
+- **Retire** needs a separate confirmation. It writes a marker, then renames, zero-overwrites and unlinks the file (best effort only).
+- **Rollback** restores the file byte-for-byte from the vault, from any partial state, and is idempotent.
+- `armor.mjs` `loadIdentity` and `createIdentity` refuse while the marker exists, so a missing `identity.json` is never read as "no identity" and silently regenerated.
+- The firewall's `ensureDeviceKey` likewise refuses to regenerate a moved key.
+
+**Airlock at the vault boundary** **[IMPLEMENTED+TESTED]**
+- What the airlock actually does (`airlock.mjs`): per-session child, peer framing, and size/class/violation/scan gates from a **dock profile**. It holds no keys.
+- When the identity has a vault (`<identity>/vault`), vaultd's `dock-open` honours a profile only with a vault owner signature over its canonical digest and name, verified with the vault LOCKED (`vault/airlock-profiles.mjs`). It refuses (fail closed):
+  - an unsigned profile;
+  - an edited or renamed profile;
+  - an Ed25519-only signature;
+  - a signature by a revoked owner key;
+  - a rolled-back or tampered vault;
+  - missing vault modules.
+- The child re-checks the handoff and exits 3 before listening if the profile is not the signed one.
+- With no vault, behaviour is unchanged and labelled `legacy-unsigned`.
+
+### 9.2 Rollback: exactly what is and is not detected (software tier, file checkpoint, no hardware monotonic counter)
+
+| Restored to an older state | Detected? | Test |
+|---|---|---|
+| Policy files (`policy/current.json`, `previous.json`) alone, older but validly signed | **Yes.** Alert `policy-rollback-detected`; the older policy keeps enforcing; older candidates are refused. | `firewall/test/vault-binding.test.mjs` |
+| `trust-state.json` alone (an older revocation list, i.e. un-revoking) | **Yes.** `revocation-rollback-detected`. | same |
+| Vault files alone | **Yes.** The checkpoint is ahead, so the vault refuses to open. The firewall reports `anchor-unavailable` and enforces the bundled baseline; the airlock refuses docks. | same; `records-airlock`, `vaultd-dock-vault` |
+| Vault files **and** the checkpoint file **and** the policy files, all together (a consistent same-user restore, e.g. a home-directory backup) | **NOT detected.** The older state is indistinguishable without a hardware monotonic counter (Keychain item not built, TPM NV not built). | asserted as not detected in `vault-binding.test.mjs` (D) |
+| The same, with the **simulated** in-memory monotonic counter | Detected. **Protocol simulation only:** it is not a TPM and gives no protection by itself. | same |
+| Deletion of the migration marker `identity.vault-migrated.json` | **NOT detected by armor.mjs**, which then reports "no identity". `migrationStatus` still sees the vault record and journal. Closing this needs the vault wired into `loadIdentity`. | `legacy-migration.test.mjs` |
+| Deletion of the whole `<identity>/vault` dir and checkpoint | Downgrades docks to `legacy-unsigned` (same-user action, out of scope C1). It destroys the vault, so it is visible to the owner. | not tested |
+
+No mechanism here is rollback-proof. Detection is only as strong as the checkpoint, and the software tier's checkpoint is a same-user-writable file.
+
+### 9.3 Real, simulated, design-only
+
+**Real (in-process or child-process on this Mac)**
+- Vault cryptography, grants, records and the release log.
+- The migration's file operations; the CLI as a child process.
+- The `airlock.mjs` child, spawned for real.
+- A real `vaultd serve` on a TEST identity in `/tmp`, with `HOME` and `TMPDIR` pointed there: dock-open refused / approved via the owner token / refused after a vault rollback.
+- Offline restart: a separate node process with network denied by `sandbox-exec (deny network*)`.
+
+**Simulated (labelled in the tests)**
+- The firewall adapter (fake: records what it was told to enforce).
+- The first-install status runs (SIMULATION coordinator; `deviceProtected:false`).
+- The monotonic counter.
+- **Crashes:** SIGKILL of a child process between write steps, and inside the vault commit after the manifest write but before the checkpoint CAS. This is a process kill, not a power cut, so it does not test fsync ordering on power loss.
+
+**Design-only / not built**
+- vaultd or the armor CLI *using* the vault copy of the identity (design §9: split interactive vs unattended keys; SE ML-DSA device key). Until then, retiring `identity.json` stops vaultd's unattended features (stated in the plan).
+- Re-keying `credential-vault/*.scripture` under VK.
+- Removing `migration-backups/` and `out/` plaintext.
+- Keychain checkpoint, SE wrap in a signed helper, TPM.
+
+**Not claimed anywhere**
+- No TPM, Secure Enclave or user-presence results come from these tests.
+- Ed25519 device-key signatures are not post-quantum; the anchor and the HKDF/HMAC layers are not post-quantum either.
+
+### 9.4 Tests (this branch, this Mac; each file run on its own, memory pressure level 1)
+
+| File | Tests | Pass | Fail | Skip | Todo |
+|---|---|---|---|---|---|
+| `vault/test/vault.test.mjs` (API pin updated for `record`/`setRecord`) | 15 | 15 | 0 | 0 | 0 |
+| `vault/test/vault-firewall.test.mjs` | 4 | 4 | 0 | 0 | 0 |
+| `vault/test/combiner.test.mjs` | 5 | 5 | 0 | 0 | 0 |
+| `test/daemon-hardening.test.mjs` | 5 | 5 | 0 | 0 | 0 |
+| **new** `vault/test/records-airlock.test.mjs` | 3 | 3 | 0 | 0 | 0 |
+| **new** `vault/test/legacy-migration.test.mjs` | 10 | 10 | 0 | 0 | 0 |
+| **new** `vault/test/vaultd-dock-vault.test.mjs` (real vaultd, TEST identity) | 1 | 1 | 0 | 0 | 0 |
+| **new** `firewall/test/vault-binding.test.mjs` | 7 | 7 | 0 | 0 | 0 |
+| `npm run test:firewall`, previous 10 files, run one by one | 102 | 102 | 0 | 0 | 0 |
+| `npm test` `node --test` list (14 files) | 70 | 69 | 0 | 1 | 0 |
+| `dock-proof-interop`, `output-seal-interop`, `owner-read-auth` | 4 | 1 | 0 | 3 | 0 |
+
+`test:vault` and `test:firewall` in `package.json` now include the new files.
+
+### 9.5 Remaining blockers
+
+1. **Owner decision and approval: running the identity migration on a real store.** The command exists and refuses to run without explicit paths. It has never been run against `~/.scripture-armor`, `~/.kingmaker/scripture-armor` or any live identity. Retiring stops vaultd's unattended features until design §9 is built.
+2. **Hardware rollback anchor.** Same as blockers 2 and 4 in §7 (Keychain item via the signed helper; TPM NV). Until one exists, a consistent restore of all files is undetectable (table 9.2).
+3. **Signed helper / SE device key** (blocker 1). The firewall device key and the identity in the vault are software-tier: Argon2id passphrase wrap, and they sit in Node memory while signing.
+4. **Packaging.** `vault/` and `firewall/` are not in `package.json` `files` or the standalone bundle. vaultd imports the vault lazily and fails closed (refuses docks) only when an identity actually has a vault.
+5. **Human cryptographer review** (blocker 5) now also covers the record and anchor composition and the dock-profile payload.

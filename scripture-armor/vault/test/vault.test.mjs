@@ -79,7 +79,8 @@ test('explicit-add-only: bytes only, no paths, no discovery/import API; ids and 
   assert.throws(() => s.addEntry({ id: '../a', secret: Buffer.from('x'), purposes: ['x'], grant: s.authorize({ action: 'add', entryId: '../a', passphrase: PASS }) }), /entry-invalid/);
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: ['x'] }), /authorization-required/);
   assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'VaultError', 'createVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
-  assert.deepEqual(Object.keys(s).sort(), ['addEntry', 'authorize', 'deleteEntry', 'list', 'lock', 'ownerPublicKeys', 'ownerSign', 'release', 'rotateOwnerKeys', 'rotateVaultKey', 'status', 'unlockedWith']);
+  assert.deepEqual(Object.keys(s).sort(), ['addEntry', 'authorize', 'deleteEntry', 'list', 'lock', 'ownerPublicKeys', 'ownerSign', 'record', 'release', 'rotateOwnerKeys', 'rotateVaultKey', 'setRecord', 'status', 'unlockedWith']);
+  // 2026-11-17: record/setRecord hold PUBLIC, non-secret bindings only (records-airlock.test.mjs).
   for (const f of fs.readdirSync(VAULT_SRC).filter((x) => x.endsWith('.mjs'))) {
     const src = fs.readFileSync(path.join(VAULT_SRC, f), 'utf8');
     const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'); // code, not comments
