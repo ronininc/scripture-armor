@@ -88,6 +88,7 @@ function patternTrigger(construct) {
 const CERTAINTY = {
   'pattern': 'How Armor knows: a text pattern matched. The file was not run. A pattern shows the construct is present in the text — it cannot show whether the program ever reaches it.',
   'pattern-offlang': 'How Armor knows: a text pattern matched, but the rule is written for a different language than this file is (detected from its extension, shebang and content). The match is recorded so nothing is hidden; it carries no weight, because in this language the same characters are not the dangerous construct.',
+  'pattern-comment': 'How Armor knows: a text pattern matched on a line that is a whole-line # comment in a file whose every detected language treats # as a comment, and the line carries none of the interpolation markers that could still run code from inside a string. The match is recorded so nothing is hidden; it carries no weight, because a comment is never executed.',
   'pattern-composite': 'How Armor knows: two patterns matched in one file and the source lane’s composition rule fired. Neither pattern was executed; the composition is a recorded judgment about the combination.',
   'inventory': 'How Armor knows: an inventory observation — something present in the file was catalogued. Presence is a fact; it is not a claim that the thing is used.',
   'path-heuristic': 'How Armor knows: the binary analyzer traced call paths through the compiled code. The path exists in the call graph; whether outside input can steer it is a further question the heuristic does not answer.',
@@ -223,6 +224,11 @@ Object.assign(TEMPLATES, {
     what: 'This line starts another program through Python’s subprocess with shell=True — the command is interpreted by a shell rather than run directly.',
     trigger: 'When it runs, the shell parses the whole command string first, so anything in the string that looks like shell syntax — pipes, semicolons, substitutions — is acted on.',
     effect: 'Shell interpretation is the gap data slips through: a value meant to be a plain argument can become extra commands. Running the same program without a shell would not have that gap.',
+  },
+  'src-py-subprocess-shell-alias': {
+    what: 'This line starts another program with shell=True through a subprocess function imported under another name (import subprocess as sp; from subprocess import Popen) — the command is interpreted by a shell rather than run directly.',
+    trigger: 'When it runs, the shell parses the whole command string first, so anything in the string that looks like shell syntax — pipes, semicolons, substitutions — is acted on.',
+    effect: 'The same gap as subprocess.…(shell=True); the alias only changes how the call is spelled, which is also how such calls are hidden from a pattern that looks for the module name.',
   },
   'src-py-pickle-loads': {
     what: 'This line loads data with Python’s pickle module (pickle.loads or pickle.load).',
@@ -372,9 +378,24 @@ Object.assign(TEMPLATES, {
     effect: 'This is the static shape of a remote shell or downloader. Many legitimate programs have it too (any Go program links both through its runtime), which is why it is high and not critical, and why plain networking imports alone are now recorded without weight.',
   },
   'partial-analysis': {
-    what: 'The full binary analysis could not complete, and this record comes from a load-only pass: the import table, sections and the symbols the loader defines — no call graph, no decompilation.',
+    what: 'The full binary analysis could not complete, and this record comes from a partial pass — either Ghidra load-only (import table, sections, loader-defined symbols) or static tables read without Ghidra (dynamic import table, linked libraries, Go build information, embedded strings) — with no call graph and no decompilation.',
     trigger: 'Nothing in the file triggers it; it marks the edge of what the analyzer could do (typically the analysis ran out of memory or time).',
     effect: 'The findings are a lower bound and their absence proves nothing. A partial record is never a pass: the file stays unscanned for the gate.',
+  },
+  'go-build-info': {
+    what: 'The binary carries Go build information (what `go version -m` prints): the Go toolchain version, the main module and every dependency module compiled in, with versions and go.sum hashes.',
+    trigger: 'Nothing triggers it; it is an inventory of what the binary was built from.',
+    effect: 'No weight in the verdict. It is the list a licence and vulnerability review needs: every module named here was linked into the program.',
+  },
+  'static-string-indicator': {
+    what: 'A text associated with process execution, downloading or persistence (for example /bin/sh, curl, LaunchAgents) occurs somewhere in the file’s bytes, or a Go function name such as os/exec.(*Cmd).Start is in its function table.',
+    trigger: 'Nothing in this record shows it is ever used: presence of the text is all that was read.',
+    effect: 'No weight in the verdict. It tells a reviewer where to look; libraries and help text carry such strings routinely.',
+  },
+  'linked-libraries': {
+    what: 'The dynamic libraries this binary asks the loader for, read from its load commands.',
+    trigger: 'Nothing triggers it; it is an inventory.',
+    effect: 'No weight in the verdict. A library outside the system paths would have to ship with the program.',
   },
   'sink-reachability': {
     what: (f) => f.detail.includes('unbounded-copy')

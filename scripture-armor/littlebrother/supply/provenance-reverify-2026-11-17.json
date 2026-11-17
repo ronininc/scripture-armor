@@ -1,0 +1,932 @@
+{
+ "schema": "scripture-armor.lb-supply-reverify/1",
+ "note": "Provenance re-verification of QUARANTINED artifacts. Read-only: no gate decision, inventory record or quarantine is changed.",
+ "tools": {
+  "binwalk": {
+   "tool": "binwalk",
+   "version": "3.1.0",
+   "artifact": {
+    "file": "binwalk-3.1.0.tar.gz",
+    "sha256": "06f595719417b70a592580258ed980237892eadc198e02363201abe6ca59e49a",
+    "size": 582863,
+    "inventorySha256": "06f595719417b70a592580258ed980237892eadc198e02363201abe6ca59e49a",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/ReFirmLabs/binwalk/archive/refs/tags/v3.1.0.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:16:42.327Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "git-blob-sha1 (per file)",
+    "checksumSource": "GitHub git tree 55c7e0f63d235f06f885d3829152405fabb27428 of ReFirmLabs/binwalk tag v3.1.0 (commit 4fdab3d464d97b68e0af9088df3f9e2e1545b21c)",
+    "matched": 210,
+    "mismatched": [],
+    "extra": [],
+    "missingFromArchive": 0,
+    "commit": "4fdab3d464d97b68e0af9088df3f9e2e1545b21c",
+    "tagSignature": null,
+    "commitSignature": {
+     "verified": false,
+     "reason": "unsigned"
+    }
+   },
+   "signatures": [
+    {
+     "kind": "git-tag-signature",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "tag lightweight; commit unsigned",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "git-tag-signature:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "dalfox": {
+   "tool": "dalfox",
+   "version": "3.3.0",
+   "artifact": {
+    "file": "dalfox-v3.3.0-macos-aarch64.tar.gz",
+    "sha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+    "size": 6376350,
+    "inventorySha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/hahwul/dalfox/releases/download/v3.3.0/dalfox-v3.3.0-macos-aarch64.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:16:44.071Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/hahwul/dalfox/releases/download/v3.3.0/dalfox-v3.3.0-macos-aarch64.tar.gz.sha256",
+    "expected": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+    "checksumFileSha256": "cba1a2b3fd3ec4a9a5f0209c890aae9ebabb2752134201b7720b4e438538bfa3"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/hahwul/dalfox/attestations/sha256:081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "ffuf": {
+   "tool": "ffuf",
+   "version": "2.3.0",
+   "artifact": {
+    "file": "ffuf_2.3.0_macOS_arm64.tar.gz",
+    "sha256": "891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13",
+    "size": 4103832,
+    "inventorySha256": "891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/ffuf/ffuf/releases/download/v2.3.0/ffuf_2.3.0_macOS_arm64.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:16:49.350Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/ffuf/ffuf/releases/download/v2.3.0/ffuf_2.3.0_checksums.txt",
+    "expected": "891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13",
+    "checksumFileSha256": "e23603e903d40453c8bd477561466d494db0e502f2dccbd93926378fead9d0f0"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/ffuf/ffuf/attestations/sha256:891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    },
+    {
+     "kind": "openpgp",
+     "status": "unknown-signer",
+     "publisherSigns": true,
+     "signer": {
+      "keyID": "F860001E7E0108E9",
+      "signerFingerprint": null,
+      "signerUser": null,
+      "ok": false,
+      "error": "Could not find signing key with key ID f860001e7e0108e9"
+     },
+     "signerUser": null,
+     "detail": "signature key F860001E7E0108E9 = publisher fingerprint D4060D6A12CE425E19693F3EF860001E7E0108E9, but that public key is not published at any allow-listed key source (https://github.com/joohoi.gpg, https://keys.openpgp.org/vks/v1/by-fingerprint/D4060D6A12CE425E19693F3EF860001E7E0108E9, https://keyser",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published",
+     "openpgp:unknown-signer"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "unverifiable",
+   "blockers": [
+    "openpgp: the signing key (F860001E7E0108E9) is not published at any allow-listed key source"
+   ]
+  },
+  "gobuster": {
+   "tool": "gobuster",
+   "version": "3.8.2",
+   "artifact": {
+    "file": "gobuster_Darwin_arm64.tar.gz",
+    "sha256": "dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e",
+    "size": 3634479,
+    "inventorySha256": "dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/OJ/gobuster/releases/download/v3.8.2/gobuster_Darwin_arm64.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:16:56.392Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/OJ/gobuster/releases/download/v3.8.2/gobuster_3.8.2_checksums.txt",
+    "expected": "dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e",
+    "checksumFileSha256": "a2987bd3b5166e925e9f58f5d8c1ea5e79ba468e884e20c25945c5904652da6f"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/OJ/gobuster/attestations/sha256:dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "hydra": {
+   "tool": "hydra",
+   "version": "9.7",
+   "artifact": {
+    "file": "thc-hydra-9.7.tar.gz",
+    "sha256": "8dbe11e5858b8c1aab7bd670bc39a3483accd09e147d3dd981fe11a7fa0d10de",
+    "size": 798291,
+    "inventorySha256": "8dbe11e5858b8c1aab7bd670bc39a3483accd09e147d3dd981fe11a7fa0d10de",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/vanhauser-thc/thc-hydra/archive/refs/tags/v9.7.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:02.121Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "git-blob-sha1 (per file)",
+    "checksumSource": "GitHub git tree 0676ca718fe8e352636fc99c1c30a2e9fba74dc5 of vanhauser-thc/thc-hydra tag v9.7 (commit 6c11ce2dff19ce81630c12b001d821dcd4d1567c)",
+    "matched": 134,
+    "mismatched": [],
+    "extra": [],
+    "missingFromArchive": 0,
+    "commit": "6c11ce2dff19ce81630c12b001d821dcd4d1567c",
+    "tagSignature": null,
+    "commitSignature": {
+     "verified": false,
+     "reason": "unsigned"
+    }
+   },
+   "signatures": [
+    {
+     "kind": "git-tag-signature",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "tag lightweight; commit unsigned",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "git-tag-signature:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "nikto": {
+   "tool": "nikto",
+   "version": "2.6.1",
+   "artifact": {
+    "file": "nikto-2.6.1.tar.gz",
+    "sha256": "d1ca1acb05d81a5a6f374c0afdd76b33afa0089278631a20673c0210a71d992f",
+    "size": 414211,
+    "inventorySha256": "d1ca1acb05d81a5a6f374c0afdd76b33afa0089278631a20673c0210a71d992f",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/sullo/nikto/archive/refs/tags/2.6.1.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:03.549Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "git-blob-sha1 (per file)",
+    "checksumSource": "GitHub git tree f190fdd197ab2b2a99f8de8280cb5ebc45d0df8d of sullo/nikto tag 2.6.1 (commit d201dac320fc5187eac75e723dd07a716196ec5a)",
+    "matched": 80,
+    "mismatched": [],
+    "extra": [],
+    "missingFromArchive": 0,
+    "commit": "d201dac320fc5187eac75e723dd07a716196ec5a",
+    "tagSignature": {
+     "verified": false,
+     "reason": "unsigned",
+     "tagger": "sullo"
+    },
+    "commitSignature": {
+     "verified": false,
+     "reason": "unsigned"
+    }
+   },
+   "signatures": [
+    {
+     "kind": "git-tag-signature",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "tag unsigned (unsigned); commit unsigned",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "git-tag-signature:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "sqlmap": {
+   "tool": "sqlmap",
+   "version": "1.10.11",
+   "artifact": {
+    "file": "sqlmap-1.10.11.tar.gz",
+    "sha256": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f",
+    "size": 8407321,
+    "inventorySha256": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f",
+    "matchesInventory": true,
+    "officialUrl": "https://files.pythonhosted.org/packages/47/db/8a61684d95050ba8b89388d7d8f3851b289e8be1c762118c7a7114a2c2bb/sqlmap-1.10.11.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:05.576Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "PyPI JSON API digest (pypi.org/pypi/sqlmap/1.10.11/json)",
+    "expected": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f"
+   },
+   "signatures": [
+    {
+     "kind": "pypi-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "PyPI lists no PEP 740 attestation for sqlmap 1.10.11 (checked via the PyPI integrity API by the operator); sdist is unsigned",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "pypi-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "ssh-audit": {
+   "tool": "ssh-audit",
+   "version": "3.9.0",
+   "artifact": {
+    "file": "v3.9.0.tar.gz",
+    "sha256": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d",
+    "size": 182593,
+    "inventorySha256": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/jtesta/ssh-audit/releases/download/v3.9.0/v3.9.0.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:05.980Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "GitHub release asset digest for jtesta/ssh-audit@v3.9.0/v3.9.0.tar.gz (publisher has no checksum file; digest computed by GitHub at upload)",
+    "expected": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/jtesta/ssh-audit/attestations/sha256:618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    },
+    {
+     "kind": "openpgp",
+     "status": "verified",
+     "publisherSigns": true,
+     "signer": "CFA2DF74CC38D1F0A747674842DA6508C11BD64E",
+     "signerUser": "Joseph S. Testa II <jtesta@positronsecurity.com>",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published",
+     "openpgp:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "testssl-sh": {
+   "tool": "testssl-sh",
+   "version": "3.2.5",
+   "artifact": {
+    "file": "testssl.sh-v3.2.5.tar.gz",
+    "sha256": "23bb53d50ae093b89631e9fff547c087f632bf35f7a3d7dc78dd4ffff56cd779",
+    "size": 7023543,
+    "inventorySha256": "23bb53d50ae093b89631e9fff547c087f632bf35f7a3d7dc78dd4ffff56cd779",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/testssl/testssl.sh/archive/refs/tags/v3.2.5.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:12.718Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "git-blob-sha1 (per file)",
+    "checksumSource": "GitHub git tree 063004b9832403461750228133613fcadd28c658 of testssl/testssl.sh tag v3.2.5 (commit 4f17be931a9d60f3f987975aea8221f1a8eaf7aa)",
+    "matched": 94,
+    "mismatched": [],
+    "extra": [],
+    "missingFromArchive": 0,
+    "commit": "4f17be931a9d60f3f987975aea8221f1a8eaf7aa",
+    "tagSignature": {
+     "verified": true,
+     "reason": "valid",
+     "tagger": "Dirk Wetter"
+    },
+    "commitSignature": {
+     "verified": false,
+     "reason": "unsigned"
+    }
+   },
+   "signatures": [
+    {
+     "kind": "git-tag-signature",
+     "status": "verified",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "annotated tag signed by Dirk Wetter; GitHub verification: valid",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "git-tag-signature:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "yara": {
+   "tool": "yara",
+   "version": "4.6.0",
+   "artifact": {
+    "file": "yara-4.6.0.tar.gz",
+    "sha256": "61ab80084e3f83e1b73a95057058e2ae1db5f87f291e32654e191d410297f0e5",
+    "size": 2231419,
+    "inventorySha256": "61ab80084e3f83e1b73a95057058e2ae1db5f87f291e32654e191d410297f0e5",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/VirusTotal/yara/archive/refs/tags/v4.6.0.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:14.367Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "git-blob-sha1 (per file)",
+    "checksumSource": "GitHub git tree 62ed3f914f406dc671d687a83744e26c4bd546bb of VirusTotal/yara tag v4.6.0 (commit 6d47342e825e59f5d8f20874d0778332bcec83a6)",
+    "matched": 383,
+    "mismatched": [],
+    "extra": [],
+    "missingFromArchive": 0,
+    "commit": "6d47342e825e59f5d8f20874d0778332bcec83a6",
+    "tagSignature": null,
+    "commitSignature": {
+     "verified": true,
+     "reason": "valid"
+    }
+   },
+   "signatures": [
+    {
+     "kind": "git-tag-signature",
+     "status": "verified",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "tag commit signature verified by GitHub (valid)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "git-tag-signature:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "exiftool": {
+   "tool": "exiftool",
+   "version": "13.64",
+   "artifact": {
+    "file": "Image-ExifTool-13.64.tar.gz",
+    "sha256": "dcb9f6be1f6705ee826a92d1522e3fec1d0b3749cdc061b03c46873d5fe204fc",
+    "size": 7967796,
+    "inventorySha256": "dcb9f6be1f6705ee826a92d1522e3fec1d0b3749cdc061b03c46873d5fe204fc",
+    "matchesInventory": true,
+    "officialUrl": "https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.64.tar.gz/download"
+   },
+   "reverifiedAt": "2026-11-17T22:17:15.953Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://exiftool.org/checksums.txt",
+    "expected": "dcb9f6be1f6705ee826a92d1522e3fec1d0b3749cdc061b03c46873d5fe204fc",
+    "checksumFileSha256": "3efe15f1933adedbca1e46b763cc92f251d9a052bc213a067aec40891cc75e13"
+   },
+   "signatures": [
+    {
+     "kind": "publisher-signature",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "exiftool.org publishes checksums.txt (SHA1/SHA2-256/MD5) only; no OpenPGP signature or attestation exists for the Perl distribution",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "publisher-signature:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "hashcat": {
+   "tool": "hashcat",
+   "version": "8.0.0",
+   "artifact": {
+    "file": "hashcat-8.0.0.tar.gz",
+    "sha256": "d6a7533e1e250a236a8b99d0b725cdd76d8fdce744c7eeacb2bf42210fe4761b",
+    "size": 24643148,
+    "inventorySha256": "d6a7533e1e250a236a8b99d0b725cdd76d8fdce744c7eeacb2bf42210fe4761b",
+    "matchesInventory": true,
+    "officialUrl": "https://hashcat.net/files/hashcat-8.0.0.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:16.559Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "openpgp-signature",
+    "checksumSource": "https://hashcat.net/files/hashcat-8.0.0.tar.gz.asc verified with key A70833229D040B4199CC00523C17DA8B8A16544F",
+    "sha256": "d6a7533e1e250a236a8b99d0b725cdd76d8fdce744c7eeacb2bf42210fe4761b"
+   },
+   "signatures": [
+    {
+     "kind": "openpgp",
+     "status": "verified",
+     "publisherSigns": true,
+     "signer": "A70833229D040B4199CC00523C17DA8B8A16544F",
+     "signerUser": "Hashcat signing key <signing@hashcat.net>",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "openpgp:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "subfinder": {
+   "tool": "subfinder",
+   "version": "2.17.0",
+   "artifact": {
+    "file": "subfinder_2.17.0_macOS_arm64.zip",
+    "sha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+    "size": 9883401,
+    "inventorySha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_arm64.zip"
+   },
+   "reverifiedAt": "2026-11-17T22:17:18.088Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_checksums.txt",
+    "expected": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+    "checksumFileSha256": "115acad346b14570ba1fbc98adb49bce97f9ed7e451de226d4c5b0b2087e495c"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/subfinder/attestations/sha256:012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "httpx": {
+   "tool": "httpx",
+   "version": "1.12.0",
+   "artifact": {
+    "file": "httpx_1.12.0_macOS_arm64.zip",
+    "sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+    "size": 18856626,
+    "inventorySha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_macOS_arm64.zip"
+   },
+   "reverifiedAt": "2026-11-17T22:17:22.625Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_checksums.txt",
+    "expected": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+    "checksumFileSha256": "541586a8d1bc7e30f3f31ff954baca6ac3e02cd74363378b7773375a78259c02"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/httpx/attestations/sha256:21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "katana": {
+   "tool": "katana",
+   "version": "1.8.0",
+   "artifact": {
+    "file": "katana_1.8.0_macOS_arm64.zip",
+    "sha256": "52e9802e9f83012a089fe57fb1ac476b936f181ac033c71bfa55f913c07cede6",
+    "size": 31574229,
+    "inventorySha256": "52e9802e9f83012a089fe57fb1ac476b936f181ac033c71bfa55f913c07cede6",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/projectdiscovery/katana/releases/download/v1.8.0/katana_1.8.0_macOS_arm64.zip"
+   },
+   "reverifiedAt": "2026-11-17T22:17:27.286Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/projectdiscovery/katana/releases/download/v1.8.0/katana-1.8.0-checksums.txt",
+    "expected": "52e9802e9f83012a089fe57fb1ac476b936f181ac033c71bfa55f913c07cede6",
+    "checksumFileSha256": "e937745b6dd4bd9c657b2f27399c1479e72b5ba3ca384a24ef4ed34e1d666a33"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/katana/attestations/sha256:52e9802e9f83012a089fe57fb1ac476b936f181ac033c71bfa55f913c07cede6?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "nuclei": {
+   "tool": "nuclei",
+   "version": "3.11.1",
+   "artifact": {
+    "file": "nuclei_3.11.1_macOS_arm64.zip",
+    "sha256": "7d7e291addd1fc29a9bf8d089afe878a9799b20229cbea2fb1693fc40fd4c5f0",
+    "size": 43571292,
+    "inventorySha256": "7d7e291addd1fc29a9bf8d089afe878a9799b20229cbea2fb1693fc40fd4c5f0",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_macOS_arm64.zip"
+   },
+   "reverifiedAt": "2026-11-17T22:17:32.398Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_checksums.txt",
+    "expected": "7d7e291addd1fc29a9bf8d089afe878a9799b20229cbea2fb1693fc40fd4c5f0",
+    "checksumFileSha256": "8c55f4113c54dfa4a202e32eaaa8b78abc741a13ed7941651322748fb233a05e"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "none-published",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": "Error: HTTP 404: Not Found (https://api.github.com/repos/projectdiscovery/nuclei/attestations/sha256:7d7e291addd1fc29a9bf8d089afe878a9799b20229cbea2fb1693fc40fd4c5f0?per_page=30&predicate_type=https%3A%2F%2Fslsa.dev%2Fprovenance%2Fv1)",
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:none-published"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "john": {
+   "tool": "john",
+   "version": "1.9.0-jumbo-1",
+   "artifact": {
+    "file": "john-1.9.0-jumbo-1.tar.xz",
+    "sha256": "f5d123f82983c53d8cc598e174394b074be7a77756f5fb5ed8515918c81e7f3b",
+    "size": 33638768,
+    "inventorySha256": "f5d123f82983c53d8cc598e174394b074be7a77756f5fb5ed8515918c81e7f3b",
+    "matchesInventory": true,
+    "officialUrl": "https://www.openwall.com/john/k/john-1.9.0-jumbo-1.tar.xz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:37.350Z",
+   "checksum": {
+    "status": "not-verified",
+    "detail": "artifact signature weak-hash-rejected"
+   },
+   "signatures": [
+    {
+     "kind": "openpgp",
+     "status": "weak-hash-rejected",
+     "publisherSigns": true,
+     "signer": "297AD21CF86C948081520C1805C027FD4BDC136E",
+     "signerUser": "Openwall offline signing key",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "not-verified",
+    "signatures": [
+     "openpgp:weak-hash-rejected"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "unverifiable",
+   "blockers": [
+    "checksum not-verified: artifact signature weak-hash-rejected",
+    "openpgp: the publisher signature uses SHA-1, rejected by policy"
+   ]
+  },
+  "python-runtime": {
+   "tool": "python-runtime",
+   "version": "3.13.18+20261110",
+   "artifact": {
+    "file": "cpython-3.13.18+20261110-aarch64-apple-darwin-install_only.tar.gz",
+    "sha256": "1afd3983237c2a10277345f235be730e9cb49a123e0574ed252dbf3a841a24e4",
+    "size": 25598083,
+    "inventorySha256": "1afd3983237c2a10277345f235be730e9cb49a123e0574ed252dbf3a841a24e4",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-apple-darwin-install_only.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:39.366Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+    "expected": "1afd3983237c2a10277345f235be730e9cb49a123e0574ed252dbf3a841a24e4",
+    "checksumFileSha256": "72e29bd6b86194d64eca565416c3cd527c7d41260b445ed56e0f3e721e825e45"
+   },
+   "signatures": [
+    {
+     "kind": "gh-attestation",
+     "status": "verified",
+     "publisherSigns": false,
+     "signer": null,
+     "signerUser": null,
+     "detail": null,
+     "signerWorkflow": "https://github.com/astral-sh/python-build-standalone/.github/workflows/release.yml@refs/heads/main"
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "gh-attestation:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "node": {
+   "tool": "node",
+   "version": "26.4.0",
+   "artifact": {
+    "file": "node-v26.4.0-darwin-arm64.tar.gz",
+    "sha256": "4f4fbcacf6b1ff1a95deedba7bd7b2d79efecaa53a8ecb0530546dc9063fefbc",
+    "size": 57137448,
+    "inventorySha256": "4f4fbcacf6b1ff1a95deedba7bd7b2d79efecaa53a8ecb0530546dc9063fefbc",
+    "matchesInventory": true,
+    "officialUrl": "https://nodejs.org/dist/v26.4.0/node-v26.4.0-darwin-arm64.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:46.196Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://nodejs.org/dist/v26.4.0/SHASUMS256.txt",
+    "expected": "4f4fbcacf6b1ff1a95deedba7bd7b2d79efecaa53a8ecb0530546dc9063fefbc",
+    "checksumFileSha256": "31d23331b81fea523f12c238f32dad52f59a2bca95453a154d4ad3708a07b436"
+   },
+   "signatures": [
+    {
+     "kind": "openpgp",
+     "status": "verified",
+     "publisherSigns": true,
+     "signer": "5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+     "signerUser": "Antoine du Hamel <duhamelantoine1995@gmail.com>",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "openpgp:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "temurin-jdk": {
+   "tool": "temurin-jdk",
+   "version": "25.0.5+8",
+   "artifact": {
+    "file": "OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_8.tar.gz",
+    "sha256": "36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857",
+    "size": 136446056,
+    "inventorySha256": "36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_8.tar.gz"
+   },
+   "reverifiedAt": "2026-11-17T22:17:48.712Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_8.tar.gz.sha256.txt",
+    "expected": "36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857",
+    "checksumFileSha256": "0d9a402f29e16f5d70873f569949a1bed90189352186698ad3720a675022a1fd"
+   },
+   "signatures": [
+    {
+     "kind": "openpgp",
+     "status": "verified",
+     "publisherSigns": true,
+     "signer": "3B04D753C9050D9A5D343F39843C48A565F8F04B",
+     "signerUser": "Adoptium GPG Key (DEB/RPM Signing Key) <temurin-dev@eclipse.org>",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "openpgp:verified"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "verified",
+   "blockers": []
+  },
+  "clamav": {
+   "tool": "clamav",
+   "version": "1.5.4",
+   "artifact": {
+    "file": "clamav-1.5.4.macos.universal.pkg",
+    "sha256": "df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6",
+    "size": 166772489,
+    "inventorySha256": "df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6",
+    "matchesInventory": true,
+    "officialUrl": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.macos.universal.pkg"
+   },
+   "reverifiedAt": "2026-11-17T22:17:50.965Z",
+   "checksum": {
+    "status": "verified",
+    "algo": "sha256",
+    "checksumSource": "GitHub release asset digest for Cisco-Talos/clamav@clamav-1.5.4/clamav-1.5.4.macos.universal.pkg (publisher has no checksum file; digest computed by GitHub at upload)",
+    "expected": "df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6"
+   },
+   "signatures": [
+    {
+     "kind": "apple-pkg-signature",
+     "status": "verified",
+     "publisherSigns": true,
+     "signer": "Developer ID Installer: Cisco (DE8Y96K9QP)",
+     "signerUser": null,
+     "detail": null,
+     "signerWorkflow": null,
+     "notarized": true
+    },
+    {
+     "kind": "openpgp",
+     "status": "weak-hash-rejected",
+     "publisherSigns": true,
+     "signer": "5BADCA2665EF59DCF8A23D8B707F0DB480836771",
+     "signerUser": "Talos (Talos, Cisco Systems Inc.) <research@sourcefire.com>",
+     "detail": null,
+     "signerWorkflow": null
+    }
+   ],
+   "inventory": {
+    "checksum": "verified",
+    "signatures": [
+     "apple-pkg-signature:verified",
+     "openpgp:weak-hash-rejected"
+    ]
+   },
+   "agreesWithInventory": true,
+   "result": "unverifiable",
+   "blockers": [
+    "openpgp: the publisher signature uses SHA-1, rejected by policy"
+   ]
+  }
+ },
+ "updated": "2026-11-17T22:17:52.863Z"
+}

@@ -14,15 +14,18 @@
 // validate, a binary or licence whose bytes differ from the catalog pin, a symlinked source, and an assembly that ends
 // with zero shippable tools (a toolkit with nothing in it is not a toolkit). Platform system binaries (e.g. Apple's
 // /usr/bin/curl) are NEVER copied, whatever the catalog says: only 'local-build'/'upstream-release' entries ship.
-// SUPPLY GATE (2026-11-17, owner requirement): a shippable entry is copied ONLY when littlebrother/supply/inventory.json
-// records the tool/platform as 'admitted' (or 'owner-released' with a verified owner acknowledgement) by
-// lb-supply-gate.mjs AND one of that record's scanned files has exactly the catalog-pinned sha256. Anything else is
-// excluded as 'not-admitted-by-supply-gate' — quarantined or ungated bytes are never packaged.
+// SUPPLY GATE (2026-11-17, owner requirement): a shippable entry is copied ONLY when lb-supply-gate.mjs
+// packagingAdmission() admits it: the gate state in littlebrother/supply/inventory.json is 'admitted' AND security,
+// provenance, licence (redistribution 'yes' with licence-file evidence) and an owner admission acknowledgement signed by
+// the pinned owner key all re-verify from the record, for exactly the catalog-pinned bytes. Anything else — quarantined,
+// owner-released-but-licence-undecided, ungated, or admitted without an owner key — is excluded as
+// 'not-admitted-by-supply-gate'. Gate state that cannot be read fails the whole assembly closed (no output).
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LB_TOOLKIT_SCHEMA, lbBinDir, platformKey, validateToolkitCatalog, validateToolkitManifest } from './lb-toolkit.mjs';
+import { packagingAdmission, readGateState, readOwnerKey } from './lb-supply-gate.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -35,23 +38,22 @@ function regularFile(p) {
   return st;
 }
 
-/** Is this exact binary admitted by the supply gate? Returns null when admitted, else the reason. */
-export function supplyGateRefusal(inventory, name, platform, sha256) {
-  const rec = inventory?.tools?.[name]?.[platform];
-  if (!rec) return `no supply-gate record for ${name}/${platform} in littlebrother/supply/inventory.json`;
-  if (!['admitted', 'owner-released'].includes(rec.gate?.status)) return `supply gate status ${rec.gate?.status ?? 'unknown'}${rec.gate?.reasons?.length ? `: ${rec.gate.reasons.slice(0, 3).join('; ')}` : ''}`;
-  if (!(rec.scans ?? []).some((s) => s.sha256 === sha256 && (['pass', 'not-applicable'].includes(s.scan?.verdict) || rec.gate.status === 'owner-released'))) return `the catalog-pinned bytes (${sha256.slice(0, 12)}…) are not the bytes the supply gate scanned and admitted`;
-  return null;
+/** Is this exact binary admitted by the supply gate for packaging? Returns null when admitted, else the reason. */
+export function supplyGateRefusal(inventory, name, platform, sha256, { ownerKeyPem = readOwnerKey() } = {}) {
+  const a = packagingAdmission(inventory?.tools?.[name]?.[platform] ?? null, { tool: name, platform, sha256, ownerKeyPem });
+  return a.admitted ? null : a.reasons.slice(0, 6).join('; ');
 }
 
-export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother', 'toolkit.json'), out, platform = platformKey(), templatesDir = null, inventoryFile = path.join(HERE, 'littlebrother', 'supply', 'inventory.json') } = {}) {
+export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother', 'toolkit.json'), out, platform = platformKey(), templatesDir = null, inventoryFile = path.join(HERE, 'littlebrother', 'supply', 'inventory.json'), ownerKeyPem = readOwnerKey() } = {}) {
   if (!out || !path.isAbsolute(out)) throw new Error('assembly refused: --out must be an absolute path');
   if (fs.existsSync(out)) throw new Error(`assembly refused: ${out} already exists`);
   const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
   const problems = validateToolkitCatalog(catalog);
   if (problems.length) throw new Error(`assembly refused: catalog: ${problems.join('; ')}`);
 
-  let inventory = null; try { inventory = JSON.parse(fs.readFileSync(inventoryFile, 'utf8')); } catch {}
+  // Fail closed: unreadable gate state refuses the whole assembly before anything is written.
+  let inventory;
+  try { inventory = readGateState(inventoryFile); } catch (e) { throw new Error(`assembly refused: ${e.message}`); }
   const included = []; const excluded = []; const tools = [];
   for (const t of catalog.tools) {
     const e = t.platforms?.[platform];
@@ -63,7 +65,7 @@ export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother
     const st = regularFile(e.localPath);
     const got = sha(e.localPath);
     if (got !== e.sha256 || st.size !== e.size) throw new Error(`assembly refused: ${t.name} at ${e.localPath} does not match its catalog pin (sha256 ${got.slice(0, 12)}…, size ${st.size})`);
-    const gate = supplyGateRefusal(inventory, t.name, platform, e.sha256);
+    const gate = supplyGateRefusal(inventory, t.name, platform, e.sha256, { ownerKeyPem });
     if (gate) { excluded.push({ name: t.name, status: 'not-admitted-by-supply-gate', why: gate }); continue; }
     regularFile(t.licenceSource.path);
     if (sha(t.licenceSource.path) !== t.licenceSource.sha256) throw new Error(`assembly refused: ${t.name} licence text at ${t.licenceSource.path} does not match its catalog pin`);

@@ -13,7 +13,9 @@ import {
   originFor, fetchArtifact, parseChecksums, verifyChecksum, sandboxProfile, runSandboxed, extractInSandbox, listTree, mustScan,
   armorScan, decide, findingsToAcknowledge, verifyOwnerAck, canonicalJson, quarantine, linkedLibraries, recordInventory, loadInventory,
   INVENTORY_SCHEMA, OWNER_ACK_SCHEMA, inspectCodeSignature, verifyOpenPgp, SCAN_OK,
+  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission,
 } from '../lb-supply-gate.mjs';
+import { provenanceBlockers } from '../lb-supply-reverify.mjs';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lb-gate-')));
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -226,4 +228,45 @@ test('selective sandboxed extraction takes only the requested members', { skip: 
   assert.equal(spawnSync('/usr/bin/zip', ['-qr', path.join(d, 'g.zip'), 'g'], { cwd: d }).status, 0);
   const t = await extractInSandbox(path.join(d, 'g.zip'), path.join(d, 'x'), 'zip', { include: ['*/os/*', '*LICENSE*', '*NO-SUCH-NOTICE*'] });
   assert.deepEqual(t.files.map((f) => f.path).sort(), ['g/Ghidra/Features/Decompiler/os/mac_arm_64/decompile', 'g/LICENSE']);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Packaging admission + fail-closed gate state (2026-11-17). Build-output tests live in test/lb-assemble.test.mjs.
+// ---------------------------------------------------------------------------------------------------------------
+test('a corrupt inventory is never read as empty nor overwritten by recordInventory (it throws INVENTORY_UNREADABLE)', () => {
+  const d = tmp(); const inv = path.join(d, 'inv.json');
+  fs.writeFileSync(inv, '{"schema": "scripture-armor.lb-supply-inventory/1", "tools": {"ffuf": ');
+  assert.throws(() => loadInventory(inv), /INVENTORY_UNREADABLE/);
+  assert.throws(() => recordInventory('x', 'darwin-arm64', { v: 1 }, inv), /INVENTORY_UNREADABLE/);
+  assert.match(fs.readFileSync(inv, 'utf8'), /"ffuf": $/, 'the corrupt file is left exactly as it was for a human to inspect');
+  assert.deepEqual(loadInventory(path.join(d, 'absent.json')).tools, {}, 'a missing inventory is an empty one (first record creates it)');
+  for (const bad of ['', '[]', '{"schema":"other/1","tools":{}}']) { fs.writeFileSync(inv, bad); assert.throws(() => readGateState(inv), /GATE_STATE_UNREADABLE/); }
+  assert.throws(() => readGateState(path.join(d, 'absent.json')), /GATE_STATE_UNREADABLE: .*fails closed/);
+});
+
+test('packaging admission: security + provenance + licence + owner admission (pinned key) are all required; a quarantined or licence-undecided tool is never admitted', () => {
+  const owner = generateKeyPairSync('ed25519'); const pem = owner.publicKey.export({ type: 'spki', format: 'pem' }); // TEST-ONLY key, in-memory
+  const art = 'a'.repeat(64); const licSha = 'b'.repeat(64);
+  const body = { schema: ADMISSION_SCHEMA, tool: 't', platform: 'darwin-arm64', artifact_sha256: art, licence_decision: 'yes', licence_evidence_sha256: [licSha], acknowledged_by: 'TEST OWNER', acknowledged_at: '2026-11-17T00:00:00Z', statement: 'test' };
+  const admission = { ...body, signature: sign(null, Buffer.from(canonicalJson(body)), owner.privateKey).toString('base64') };
+  const rec = (o = {}) => ({ tool: 't', origin: { sha256: art }, checksum: { status: 'verified' }, signatures: [{ kind: 'gh-attestation', status: 'verified' }], scans: [{ path: 't', sha256: art, scan: { verdict: 'pass' } }],
+    gate: { status: 'admitted' }, licence: { redistribution: 'yes', evidence: [{ path: 'LICENSE', sha256: licSha }] }, admission, ...o });
+  const adm = (r, key = pem) => packagingAdmission(r, { tool: 't', platform: 'darwin-arm64', sha256: art, ownerKeyPem: key });
+  assert.equal(adm(rec()).admitted, true);
+  assert.equal(adm(rec(), null).admitted, false, 'no owner key provisioned → nothing admitted');
+  assert.match(adm(rec({ gate: { status: 'quarantined' } })).reasons.join(), /not 'admitted'/);
+  assert.match(adm(rec({ licence: { redistribution: 'needs-owner-decision', evidence: [{ path: 'LICENSE', sha256: licSha }] } })).reasons.join(), /needs-owner-decision/);
+  assert.match(adm(rec({ licence: {} })).reasons.join(), /no licence redistribution decision/);
+  assert.match(adm(rec({ checksum: { status: 'not-verified' } })).reasons.join(), /security\/provenance do not clear/);
+  assert.match(adm(rec({ signatures: [{ kind: 'openpgp', status: 'weak-hash-rejected', publisherSigns: true }] })).reasons.join(), /security\/provenance do not clear/);
+  assert.match(adm(rec({ scans: [{ path: 't', sha256: art, scan: { verdict: 'warn', findings: [{ rule: 'x', severity: 'high', location: 'l' }] } }] })).reasons.join(), /security\/provenance do not clear/);
+  assert.match(adm(rec({ admission: { ...admission, statement: 'changed after signing' } })).reasons.join(), /does not verify/);
+  assert.equal(verifyAdmission(admission, { tool: 't', platform: 'darwin-arm64', artifactSha256: art, licence: { redistribution: 'yes', evidence: [{ sha256: 'c'.repeat(64) }] }, ownerKeyPem: pem }).valid, false, 'admission must name exactly the recorded licence evidence');
+});
+
+test('provenance blockers: SHA-1-only signatures, unpublished keys and unverified checksums are hard blockers; none-published (publisher never signs) is not', () => {
+  assert.deepEqual(provenanceBlockers({ checksum: { status: 'verified' }, signatures: [{ kind: 'gh-attestation', status: 'none-published' }] }), []);
+  assert.match(provenanceBlockers({ checksum: { status: 'verified' }, signatures: [{ kind: 'openpgp', status: 'weak-hash-rejected', publisherSigns: true }] }).join(), /SHA-1/);
+  assert.match(provenanceBlockers({ checksum: { status: 'verified' }, signatures: [{ kind: 'openpgp', status: 'unknown-signer', publisherSigns: true, signer: { keyID: 'F860001E7E0108E9' } }] }).join(), /F860001E7E0108E9.*not published/);
+  assert.match(provenanceBlockers({ checksum: { status: 'not-verified', detail: 'x' }, signatures: [] }).join(), /checksum not-verified/);
 });

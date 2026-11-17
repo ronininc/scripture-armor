@@ -1,0 +1,558 @@
+{
+ "schema": "scripture-armor.lb-supply-licence-matrix/1",
+ "generated": "2026-11-17",
+ "note": "Read from the licence files INSIDE the re-verified artifacts (path + sha256). Legal ambiguity is marked needs-owner-decision, never resolved here. A licence verdict alone never admits a tool.",
+ "tools": [
+  {
+   "tool": "nuclei",
+   "licence": "MIT (tool); 379 linked Go modules, licences not in artifact",
+   "evidence": [
+    {
+     "path": "LICENSE.md",
+     "sha256": "5fa6644d2dd1987a79c06f4af210d2cf8cfc4ee799999029d0f9980c9cf95a2c",
+     "size": 1079,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "MIT itself allows commercial redistribution, but the binary statically links 379 Go modules whose licence texts are absent; some module names are commonly MPL-2.0. Decision blocked until module notices are generated from the tag's go.sum and reviewed.",
+   "noticeObligations": "ship LICENSE.md + every linked module's licence/notice; MPL-2.0 modules: offer their source",
+   "goModules": {
+    "goVersion": "go1.26.5",
+    "modules": 379,
+    "modulesCommonlyMPL2": [
+     "github.com/go-sql-driver/mysql@v1.10.0",
+     "github.com/gosimple/slug@v1.15.0",
+     "github.com/gosimple/unidecode@v1.0.1",
+     "github.com/hashicorp/go-cleanhttp@v0.5.2",
+     "github.com/hashicorp/go-retryablehttp@v0.7.8",
+     "github.com/hashicorp/go-uuid@v1.0.3",
+     "github.com/hashicorp/go-version@v1.8.0",
+     "github.com/hashicorp/golang-lru/v2@v2.0.7"
+    ],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "subfinder",
+   "licence": "MIT (tool); 97 linked Go modules",
+   "evidence": [
+    {
+     "path": "LICENSE.md",
+     "sha256": "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb",
+     "size": 1079,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "as nuclei: module licences absent from the artifact",
+   "noticeObligations": "LICENSE.md + module notices",
+   "goModules": {
+    "goVersion": "go1.26.0",
+    "modules": 97,
+    "modulesCommonlyMPL2": [],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "httpx",
+   "licence": "MIT (tool); 150 linked Go modules",
+   "evidence": [
+    {
+     "path": "LICENSE.md",
+     "sha256": "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb",
+     "size": 1079,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "as nuclei (includes go-sql-driver/mysql, hashicorp/*, gosimple/slug)",
+   "noticeObligations": "LICENSE.md + module notices; MPL-2.0 source offer",
+   "goModules": {
+    "goVersion": "go1.26.0",
+    "modules": 150,
+    "modulesCommonlyMPL2": [
+     "github.com/go-sql-driver/mysql@v1.10.0",
+     "github.com/gosimple/slug@v1.15.0",
+     "github.com/gosimple/unidecode@v1.0.1",
+     "github.com/hashicorp/go-version@v1.9.0"
+    ],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "katana",
+   "licence": "MIT (tool); 164 linked Go modules",
+   "evidence": [
+    {
+     "path": "LICENSE.md",
+     "sha256": "49982116f64385bdf8582a379e591a19d6040dec22e50e29dc311596d357af23",
+     "size": 1073,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "as nuclei",
+   "noticeObligations": "LICENSE.md + module notices",
+   "goModules": {
+    "goVersion": "go1.26.0",
+    "modules": 164,
+    "modulesCommonlyMPL2": [
+     "github.com/gosimple/slug@v1.15.0",
+     "github.com/gosimple/unidecode@v1.0.1",
+     "github.com/hashicorp/go-version@v1.8.0",
+     "github.com/hashicorp/golang-lru/v2@v2.0.7"
+    ],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "ffuf",
+   "licence": "MIT (tool); 7 linked Go modules",
+   "evidence": [
+    {
+     "path": "LICENSE",
+     "sha256": "27efda573d21acd87c68e008a190c7456bcd93b510b8c35a1500088249d5d930",
+     "size": 1071,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "MIT + 7 modules whose licence texts are absent; small set, but not verified. (Provenance blocks ffuf regardless.)",
+   "noticeObligations": "LICENSE + module notices",
+   "goModules": {
+    "goVersion": "go1.27.1",
+    "modules": 7,
+    "modulesCommonlyMPL2": [],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "gobuster",
+   "licence": "Apache-2.0 (tool); 15 linked Go modules",
+   "evidence": [
+    {
+     "path": "LICENSE",
+     "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+     "size": 11357,
+     "detected": [
+      "Apache-2.0"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "Apache-2.0 permits commercial redistribution with the licence/NOTICE; module licences absent",
+   "noticeObligations": "LICENSE (+ any NOTICE) + module notices",
+   "goModules": {
+    "goVersion": "go1.25.1",
+    "modules": 15,
+    "modulesCommonlyMPL2": [],
+    "note": "Go build info lists every linked module; NONE of their licence texts is inside the release archive (only the tool's own LICENSE). Modules named here are commonly published under MPL-2.0 (file-level copyleft: their source must be offered) \u2014 not verified from the artifact."
+   }
+  },
+  {
+   "tool": "dalfox",
+   "licence": "MIT per upstream repository \u2014 NO licence file in the release archive (binary only); Rust crates linked",
+   "evidence": [],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "the artifact carries no licence text at all; MIT is asserted only by the upstream repository. Crate licences (upstream SBOM dalfox.cdx.xml) are not in the artifact.",
+   "noticeObligations": "obtain the exact LICENSE for v3.3.0 + crate notices before any decision"
+  },
+  {
+   "tool": "clamav",
+   "licence": "GPL-2.0 (pkg/Resources/License.txt); statically/dynamically includes OpenSSL, libcurl, libxml2, PCRE2, json-c, libmspack (LGPL-2.1), UnRAR (libclamunrar), Rust crates",
+   "evidence": [
+    {
+     "path": "pkg/Resources/License.txt",
+     "sha256": "0c4fd2fa9733fc9122503797648710851e4ee6d9e4969dd33fcbd8c63cd2f584",
+     "size": 18738,
+     "detected": [
+      "LGPL-2.0",
+      "GPL-2.0",
+      "GPL (version not stated in file)",
+      "OpenSSL-exception"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "GPL-2.0 program: redistribution in a paid bundle is possible only with source offer and GPL terms for ClamAV; whether Armor is \"mere aggregation\" is a legal question. libclamunrar is under the UnRAR licence, whose text is NOT in the pkg (only GPL-2.0 is).",
+   "noticeObligations": "GPL-2.0 text + written source offer; LGPL-2.1 (libmspack) relinking terms; UnRAR licence text (missing); OpenSSL/curl/libxml2/PCRE2 notices"
+  },
+  {
+   "tool": "exiftool",
+   "licence": "Perl terms: 'same terms as Perl itself (either the Perl Artistic License or GPL)' \u2014 stated in README; no separate LICENSE file",
+   "evidence": [
+    {
+     "path": "Image-ExifTool-13.64/README",
+     "sha256": "59f9e36a2c9b8872330011577645b2da4a7cb3e4a8513071c136bddd4d115611",
+     "line": 176,
+     "statement": "same terms as Perl itself (either the Perl Artistic License or GPL)"
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "Artistic-1.0-Perl OR GPL-1.0+: Artistic-1.0 permits aggregation in a commercial distribution, but its wording is widely considered ambiguous; choosing the Artistic path is an owner/legal decision.",
+   "noticeObligations": "ship the README licence statement (and Artistic/GPL texts); no modification without the Artistic conditions"
+  },
+  {
+   "tool": "testssl-sh",
+   "licence": "GPL-2.0 (LICENSE); bundles OpenSSL test binaries (bin/openssl.*)",
+   "evidence": [
+    {
+     "path": "testssl.sh-3.2.5/LICENSE",
+     "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+     "size": 18092,
+     "detected": [
+      "GPL-2.0",
+      "GPL (version not stated in file)"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "GPL-2.0 shell program + bundled OpenSSL 1.0.2-chacha binaries (OpenSSL/SSLeay licence, x86_64 only); aggregation question is legal",
+   "noticeObligations": "GPL-2.0 text + source offer; OpenSSL licence for bin/"
+  },
+  {
+   "tool": "sqlmap",
+   "licence": "GPL-2.0-or-later 'with the clarifications and exceptions described below'",
+   "evidence": [
+    {
+     "path": "sqlmap-1.10.11/sqlmap/LICENSE",
+     "sha256": "b1bbb62f5b272a6247d442d5e4f644a5bca7138e70776539ec84a5a90433fd13",
+     "size": 18886,
+     "detected": [
+      "GPL-2.0",
+      "GPL (version not stated in file)"
+     ]
+    },
+    {
+     "path": "sqlmap-1.10.11/sqlmap/doc/THIRD-PARTY.md",
+     "sha256": "d43a4139307da0af3cd89bd43a8830dc60198195a076990a122f6e9b7230824d",
+     "size": 14338,
+     "detected": [
+      "LGPL-3.0",
+      "MIT",
+      "BSD-3-Clause",
+      "Public-Domain"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "the licensor's own text says it treats as a derived work any application that 'Integrates/includes/aggregates sqlmap into a proprietary executable installer' or 'Executes sqlmap and parses the results', and sells alternative licences. Buying is out of scope; whether Armor's packaging/adapter falls under that interpretation is a legal decision.",
+   "noticeObligations": "GPL text + source; THIRD-PARTY.md components (BSD/MIT/LGPL-3.0/PSF)"
+  },
+  {
+   "tool": "ssh-audit",
+   "licence": "MIT",
+   "evidence": [
+    {
+     "path": "ssh-audit-3.9.0/LICENSE",
+     "sha256": "cf918955bf809645bb581e264f709d498a84cb55a0100806593cd27dc0d23e66",
+     "size": 1165,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "yes",
+   "why": "MIT, pure Python, no vendored third-party code in the source tree: commercial redistribution allowed with the notice. (It still needs a Python runtime, itself quarantined.)",
+   "noticeObligations": "ship LICENSE"
+  },
+  {
+   "tool": "nikto",
+   "licence": "GPL-3.0 (code; COPYING) \u2014 NOT GPL-2.0 as LB-TOOL-INVENTORY.md states; databases under separate CIRT.net terms; LibWhisker BSD",
+   "evidence": [
+    {
+     "path": "nikto-2.6.1/COPYING",
+     "sha256": "effcb7d17a1e83506bb6098b1c0b1aecc3bcda23474539bdfecc4b9b45a06ac1",
+     "size": 1132,
+     "detected": [
+      "GPL-3.0",
+      "GPL (version not stated in file)"
+     ]
+    },
+    {
+     "path": "nikto-2.6.1/COPYING.LibWhisker",
+     "sha256": "fd1a9c0e47fdc175c37e3f7449d4be398814d4cdf0e4a108771224e9f19b71e8",
+     "size": 1310,
+     "detected": [
+      "BSD-2-Clause/3-Clause"
+     ]
+    },
+    {
+     "path": "nikto-2.6.1/program/databases/db_tests",
+     "sha256": "496e2eeb7c6b27c24d813fe32427b7d1529497c406e843e7f07a22623de2f298",
+     "statement": "This file may only be distributed and used with the full Nikto package. This file may not be used with any software product without written permission from CIRT.net"
+    }
+   ],
+   "redistributionPaidCommercialBundle": "no",
+   "why": "COPYING: 'Database files are NOT licensed under the GPL and may only be distributed as part of the official Nikto package or installer, for use exclusively with Nikto'; db_tests: 'may not be used with any software product without written permission'. Nikto without its databases does not function. Explicit restriction \u2014 not admissible without written permission (contacting the vendor is out of scope).",
+   "noticeObligations": "GPL-3.0 text + source; CIRT.net database terms"
+  },
+  {
+   "tool": "yara",
+   "licence": "BSD-3-Clause (COPYING)",
+   "evidence": [
+    {
+     "path": "yara-4.6.0/COPYING",
+     "sha256": "efdabc1c1f655528b8c3a59b03668d446746d87273fab76f8af800b6e8891bd2",
+     "size": 1493,
+     "detected": [
+      "BSD-3-Clause"
+     ]
+    },
+    {
+     "path": "yara-4.6.0/AUTHORS",
+     "sha256": "d902a212df8c7fca01c3736b19f59396e4f3261c32619c3517c54db27186c043",
+     "size": 569,
+     "detected": []
+    }
+   ],
+   "redistributionPaidCommercialBundle": "yes",
+   "why": "BSD-3-Clause source: commercial redistribution allowed with the notice. Only a SOURCE tree was gated: a built binary would link libraries (OpenSSL/jansson/libmagic if enabled) that need their own evaluation.",
+   "noticeObligations": "ship COPYING; re-evaluate the build's linked libraries"
+  },
+  {
+   "tool": "john",
+   "licence": "GPL-2.0-or-later with OpenSSL/unRAR linking exception; jumbo components under mixed relaxed terms",
+   "evidence": [
+    {
+     "path": "john-1.9.0-jumbo-1/doc/LICENSE",
+     "sha256": "49717f6b9378ace82305048d146b6b274f806c60d8439679ebe535484afd0f6c",
+     "size": 2328,
+     "detected": [
+      "GPL (version not stated in file)",
+      "Public-Domain",
+      "UnRAR"
+     ]
+    },
+    {
+     "path": "john-1.9.0-jumbo-1/doc/COPYING",
+     "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+     "size": 18092,
+     "detected": [
+      "GPL-2.0",
+      "GPL (version not stated in file)"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "GPL program (source offer); mixed jumbo licences; links unRAR",
+   "noticeObligations": "GPL text + source offer; per-component notices"
+  },
+  {
+   "tool": "hydra",
+   "licence": "AGPL-3.0-only with OpenSSL exception",
+   "evidence": [
+    {
+     "path": "thc-hydra-9.7/LICENSE",
+     "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+     "size": 34523,
+     "detected": [
+      "AGPL-3.0",
+      "GPL (version not stated in file)"
+     ]
+    },
+    {
+     "path": "thc-hydra-9.7/LICENSE_OPENSSL",
+     "sha256": "afd7ad735bafdaf3f6c6d5f3d896786fc4c9ff5f04d9d2a99276d3824b3a0d5d",
+     "size": 8665,
+     "detected": [
+      "GPL (version not stated in file)",
+      "OpenSSL-exception",
+      "BSD-2-Clause/3-Clause",
+      "OpenSSL/SSLeay"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "AGPL-3.0: network-use source obligations; bundling in a paid product is a legal decision",
+   "noticeObligations": "AGPL-3.0 text + complete corresponding source"
+  },
+  {
+   "tool": "hashcat",
+   "licence": "MIT (docs/license.txt); deps: OpenCL-Headers Apache-2.0, litepcie BSD-2, argon2 CC0/Apache-2.0, sse2neon MIT, scrypt-jane / yescrypt / ztex-bitstreams without a licence file found by name",
+   "evidence": [
+    {
+     "path": "hashcat-8.0.0/docs/license.txt",
+     "sha256": "faa58914fe56af72641246b93c09aa52295c310cec6850634cc7eb992f457652",
+     "size": 1464,
+     "detected": [
+      "MIT"
+     ]
+    },
+    {
+     "path": "hashcat-8.0.0/deps/OpenCL-Headers/LICENSE",
+     "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "size": 11358,
+     "detected": [
+      "Apache-2.0"
+     ]
+    },
+    {
+     "path": "hashcat-8.0.0/deps/litepcie-2026.08/LICENSE",
+     "sha256": "3d7ed74ce182bd47f0762c1f02e6c1b44ccb7e08c87f77ae39ff934c8074526b",
+     "size": 1683,
+     "detected": [
+      "BSD-2-Clause/3-Clause"
+     ]
+    },
+    {
+     "path": "hashcat-8.0.0/deps/phc-winner-argon2-20190702/LICENSE",
+     "sha256": "220f8736a89ff51c92ef3d497f413b48e6cf1df3d6278bc909c6308c78e1718e",
+     "size": 17879,
+     "detected": [
+      "Apache-2.0",
+      "CC"
+     ]
+    },
+    {
+     "path": "hashcat-8.0.0/deps/sse2neon/LICENSE",
+     "sha256": "0ef2c9e065290d905293756f9d6e4d8f6052f51024af4dfa42a92a118f6602dd",
+     "size": 1083,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "tool is MIT and the identified deps are permissive, but three bundled deps (scrypt-jane, yescrypt, ztex-bitstreams) have no licence file found by name \u2014 incomplete evidence. Source tree only; no build exists.",
+   "noticeObligations": "MIT + every dependency notice"
+  },
+  {
+   "tool": "binwalk",
+   "licence": "MIT (LICENSE); 156 Rust crates in Cargo.lock, licences not in the tree",
+   "evidence": [
+    {
+     "path": "binwalk-3.1.0/LICENSE",
+     "sha256": "479efc8ae5488a8fa1c6718fe37713d0641f04d4069f37d4a09e727ed6febf3a",
+     "size": 1065,
+     "detected": [
+      "MIT"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "MIT itself is fine; a built binary would statically link 156 crates whose licences are not in the source archive. Source tree only; no build exists.",
+   "noticeObligations": "MIT + crate notices (cargo-about/cargo-deny report)"
+  },
+  {
+   "tool": "node",
+   "licence": "MIT (node) + bundled V8/ICU/OpenSSL/libuv/npm (Artistic-2.0)\u2026 per LICENSE",
+   "evidence": [
+    {
+     "path": "node-v26.4.0-darwin-arm64/LICENSE",
+     "sha256": "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5",
+     "size": 157606,
+     "detected": [
+      "GPL (version not stated in file)",
+      "Apache-2.0",
+      "MIT",
+      "BSD-3-Clause",
+      "ISC",
+      "Artistic-2.0",
+      "Zlib",
+      "Unicode",
+      "Public-Domain"
+     ]
+    },
+    {
+     "path": "node-v26.4.0-darwin-arm64/lib/node_modules/npm/LICENSE",
+     "sha256": "7610d223851f421d315df5e77974f1c68a04b97e02060e5bbbcf13d95e3ca257",
+     "size": 9742,
+     "detected": [
+      "Artistic-2.0"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "Node's LICENSE aggregates permissive licences plus npm's Artistic-2.0 and one GPL-mentioning section (detected 'GPL' text inside the aggregated LICENSE \u2014 needs reading by the owner/legal to confirm it is an exception notice, e.g. a build-tool clause, not a shipped GPL component).",
+   "noticeObligations": "ship LICENSE (157 KB aggregate) unchanged"
+  },
+  {
+   "tool": "temurin-jdk",
+   "licence": "GPL-2.0 WITH Classpath-exception-2.0 (legal/java.base/LICENSE + ASSEMBLY_EXCEPTION); 253 legal/* notices",
+   "evidence": [
+    {
+     "path": "jdk-25.0.5+8/Contents/Home/NOTICE",
+     "sha256": "c02756bcd9fa8191bf0fda4451bc018414dd44ee35bf09922c24377a475e4b5a",
+     "size": 2400,
+     "detected": [
+      "Classpath-exception-2.0"
+     ]
+    },
+    {
+     "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/LICENSE",
+     "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+     "size": 19274,
+     "detected": [
+      "LGPL-2.0",
+      "GPL (version not stated in file)",
+      "Classpath-exception-2.0"
+     ]
+    },
+    {
+     "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/ASSEMBLY_EXCEPTION",
+     "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+     "size": 1514,
+     "detected": [
+      "Classpath-exception-2.0"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "redistributing an unmodified JDK under GPL-2.0+CPE is common, but carries a source offer; one legal/ file matched an EULA-style phrase and must be read. Armor already ships a Temurin build for Ghidra \u2014 the same decision applies there.",
+   "noticeObligations": "ship legal/ tree unchanged + source offer"
+  },
+  {
+   "tool": "python-runtime",
+   "licence": "PSF-2.0 (python/lib/python3.13/LICENSE.txt) + bundled OpenSSL Apache-2.0, Tcl/Tk, SQLite, pip vendored packages (MIT/Apache/BSD/MPL-2.0 certifi)",
+   "evidence": [
+    {
+     "path": "python/lib/python3.13/LICENSE.txt",
+     "sha256": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb",
+     "size": 13809,
+     "detected": [
+      "GPL (version not stated in file)",
+      "ISC",
+      "PSF-2.0"
+     ]
+    },
+    {
+     "path": "python/lib/python3.13/site-packages/pip/_vendor/certifi/LICENSE",
+     "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7",
+     "size": 989,
+     "detected": [
+      "MPL-2.0"
+     ]
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "mostly permissive, but pip vendors certifi (MPL-2.0: source offer for that file set) and the CPython LICENSE text mentions GPL compatibility history (not a GPL grant) \u2014 owner/legal to confirm; or ship without pip.",
+   "noticeObligations": "PSF licence + every bundled notice; MPL-2.0 source for certifi"
+  },
+  {
+   "tool": "ghidra",
+   "licence": "Apache-2.0 + GPL-3.0 components under GPL/ (recorded at the gate; artifact not re-downloaded this pass)",
+   "evidence": [
+    {
+     "path": "ghidra_12.2_PUBLIC/GPL/DMG/LICENSE.txt",
+     "sha256": "1ba83a7e6ed93159a791bcbdd54ee1938d09c5ee38c0ef827e466d066c0c457c",
+     "source": "inventory.json notices (gate run), not re-read"
+    }
+   ],
+   "redistributionPaidCommercialBundle": "needs-owner-decision",
+   "why": "Apache-2.0 core is redistributable; the GPL/ components (DMG, DemanglerGnu) are GPL-3.0 \u2014 whether Armor ships them is an owner decision. Armor already ships Ghidra.",
+   "noticeObligations": "Apache-2.0 LICENSE/NOTICE; GPL-3.0 texts + source for GPL/"
+  }
+ ]
+}
