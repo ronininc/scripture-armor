@@ -9,8 +9,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { collectBundleRecords } from '../build-standalone.mjs';
-import { createLbEngine, createPackagedLbEngine } from '../lb-engine.mjs';
-import { LB_TOOLKIT_SCHEMA, devToolkit, lbBinDir, loadPackagedToolkit, platformKey, stageLbToolkit, validateToolkitManifest } from '../lb-toolkit.mjs';
+import { setupTestIssuer, provisionProfile } from './lb-test-trust.mjs';
+
+// 2026-11-17: runs need Armor entitlement (TEST issuer via the test trust anchor — NOT PRODUCTION) and a device-signed
+// scope record; packaged nuclei templates must be shipped in littlebrother/templates/.
+const issuer = setupTestIssuer();
+const { createLbEngine: rawEngine, createPackagedLbEngine: rawPackaged } = await import('../lb-engine.mjs');
+const { approveScope } = await import('../lb-scope.mjs');
+const { LB_TOOLKIT_SCHEMA, devToolkit, lbBinDir, loadPackagedToolkit, platformKey, stageLbToolkit, validateToolkitManifest } = await import('../lb-toolkit.mjs');
+const profileDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lb-toolkit-profile-'))); provisionProfile(profileDir, issuer);
+const createLbEngine = ({ authorization, ...o }) => rawEngine({ profileDir, scope: authorization, ...o });
+const createPackagedLbEngine = ({ authorization, ...o }) => rawPackaged({ profileDir, scope: authorization, ...o });
 
 const PLATFORM = platformKey();
 const sha = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -36,6 +45,7 @@ function prepareToolkitSource(root, { licence = 'MIT', extraBin = false, tools =
       licenceFile: `littlebrother/licenses/${name}.LICENSE`, sourceUrl: `https://example.invalid/${name}`, platforms: [PLATFORM], role: 'synthetic stub' };
   });
   if (extraBin) fs.writeFileSync(path.join(bin, 'stowaway'), '#!/bin/sh\n', { mode: 0o755 });
+  fs.mkdirSync(path.join(src, 'templates')); fs.writeFileSync(path.join(src, 'templates', 'stub.yaml'), 'id: stub\n');
   fs.writeFileSync(path.join(src, 'toolkit.json'), JSON.stringify({ schema: LB_TOOLKIT_SCHEMA, platform: PLATFORM, tools: entries }, null, 2));
   return src;
 }
@@ -56,7 +66,8 @@ async function fixture() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   return { origin: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
 }
-const auth = (origin) => ({ schema: 'scripture-armor.lb-authorization/1', targets: [origin], purpose: 'synthetic fixture test', approvedBy: 'test owner', expiresAt: new Date(Date.now() + 600000).toISOString() });
+const auth = (origin) => approveScope({ profileDir, targets: [origin], purpose: 'synthetic fixture test', approvedBy: 'test owner', expiresAt: Math.floor(Date.now() / 1000) + 600 });
+const shippedTemplate = (b) => path.join(b.out, 'littlebrother', 'templates', 'stub.yaml');
 
 test('packaged run: tools resolve only from the verified bundle; child PATH is the bundle bin dir; scope still enforced', async () => {
   const b = makeBundle(); const fx = await fixture();
@@ -66,7 +77,7 @@ test('packaged run: tools resolve only from the verified bundle; child PATH is t
     const engine = createPackagedLbEngine({ bundleRoot: b.out, authorization: auth(fx.origin) });
     const report = await engine.run([
       { adapter: 'http-probe', target: fx.origin },
-      { adapter: 'nuclei', target: fx.origin, template: '/dev/null', home: b.root },
+      { adapter: 'nuclei', target: fx.origin, template: shippedTemplate(b) },
       { adapter: 'http-probe', target: 'http://127.0.0.1:1' },
     ]);
     assert.equal(report.toolkit.packaged, true); assert.equal(report.toolkit.mode, 'packaged');
@@ -74,7 +85,7 @@ test('packaged run: tools resolve only from the verified bundle; child PATH is t
     assert.match(report.findings[0].detail, /x-powered-by: FixtureApp\/1.0/);
     assert.match(report.findings[0].detail, new RegExp(`stub-path=${b.binDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|;)`), 'no PATH fallback: the child sees only the bundle bin dir');
     assert(report.findings.some((f) => f.tool === 'nuclei' && f.severity === 'high'));
-    assert.equal(report.steps[2].status, 'refused'); assert.match(report.steps[2].reason, /outside the authorized scope/);
+    assert.equal(report.steps[2].status, 'refused'); assert.match(report.steps[2].reason, /outside the approved scope/);
     for (const s of report.steps.slice(0, 2)) { assert.equal(s.evidence.mode, 'packaged'); assert.match(s.evidence.source, /^packaged in Scripture Armor \(littlebrother\/bin\//); assert(s.evidence.binary.startsWith(b.binDir)); }
   } finally { await fx.close(); b.cleanup(); }
 });
@@ -82,7 +93,7 @@ test('packaged run: tools resolve only from the verified bundle; child PATH is t
 test('a tool missing from the bundle is unavailable — never looked up on PATH, even if installed on this machine', async () => {
   const b = makeBundle({ tools: ['curl'] }); const fx = await fixture();
   try {
-    const r = await createPackagedLbEngine({ bundleRoot: b.out, authorization: auth(fx.origin) }).run([{ adapter: 'nuclei', target: fx.origin, template: '/dev/null' }]);
+    const r = await createPackagedLbEngine({ bundleRoot: b.out, authorization: auth(fx.origin) }).run([{ adapter: 'nuclei', target: fx.origin, template: shippedTemplate(b) }]);
     assert.equal(r.steps[0].status, 'unavailable'); assert.match(r.steps[0].reason, /not in this Scripture Armor toolkit/);
   } finally { await fx.close(); b.cleanup(); }
 });
@@ -148,4 +159,13 @@ test('dev toolkit: explicit absolute paths only, labelled NOT packaged', () => {
   assert.throws(() => devToolkit({ curl: { path: 'curl' } }), /absolute path \(no PATH lookup\)/);
   const tk = devToolkit({ curl: { path: process.execPath } });
   assert.equal(tk.mode, 'dev'); assert.match(tk.tools.curl.source, /DEV MODE .* NOT packaged/);
+});
+
+test('packaged runs use only nuclei templates shipped in the bundle (a caller-supplied template path is refused before the tool starts)', async () => {
+  const b = makeBundle(); const fx = await fixture();
+  try {
+    const outside = path.join(b.root, 'caller-template.yaml'); fs.writeFileSync(outside, 'id: caller\n');
+    const r = await createPackagedLbEngine({ bundleRoot: b.out, authorization: auth(fx.origin) }).run([{ adapter: 'nuclei', target: fx.origin, template: outside }]);
+    assert.equal(r.steps[0].status, 'refused'); assert.match(r.steps[0].reason, /only templates shipped in littlebrother\/templates/);
+  } finally { await fx.close(); b.cleanup(); }
 });

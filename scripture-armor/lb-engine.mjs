@@ -1,81 +1,213 @@
-// lb-engine.mjs — Scripture Armor's Little Brother engine: one coordinated run of the toolkit's tools against an
-// EXPLICITLY AUTHORIZED scope (2026-11-16). Scripture Armor owns the toolkit; Kingmaker only presents/coordinates it.
+// lb-engine.mjs — Scripture Armor's Little Brother engine: one coordinated run of the toolkit's tools (2026-11-16;
+// entitlement, signed scope and the event stream added 2026-11-17). Scripture Armor owns the toolkit; Kingmaker only
+// presents/coordinates it.
 //
-//   authorization  { schema:'scripture-armor.lb-authorization/1', targets:[origin…], purpose, approvedBy, expiresAt,
-//                    allowNonLoopback:false } — every tool call's target must equal an authorized origin exactly, the
-//                    authorization must be unexpired, and non-loopback targets need allowNonLoopback:true. Anything else
-//                    is refused BEFORE a process starts.
-//   toolkit        from lb-toolkit.mjs ONLY: loadPackagedToolkit() (mode 'packaged' — the one canonical toolkit verified
-//                    in place inside Armor's bundle, littlebrother/bin/<platform>/) or devToolkit() (mode 'dev' — explicit
-//                    absolute paths on a developer machine, labelled NOT packaged in every report). An unlabelled or
-//                    unverified toolkit is refused. There is no PATH lookup in either mode; in packaged mode a tool path
-//                    outside the bundle's bin directory is refused, and the child's PATH is that bin directory only.
-//                    Every binary is re-hashed and must match its pin immediately before it runs.
-//   adapters       http-probe (curl), nuclei (local templates only, no update check, no interactsh, rate-limited).
-//   run(plan)      steps in order; combined findings + per-step evidence (binary, version, sha256, argv, exit, ms);
-//                  cancel() kills the running step's process group and marks the run cancelled.
+// Order of checks in run(plan) — nothing starts a process until all of 1-3 pass:
+//   1. ENTITLEMENT  lb-entitlement.mjs checkLbEntitlement({ profileDir }): Armor's signed, device-bound, offline
+//                   entitlement receipt, verified against the pinned issuer key set (lb-trust-anchor.mjs). There is no
+//                   parameter or environment variable that skips it. Checked once at run start: a run that started
+//                   entitled finishes; a lapse is applied to the NEXT run (per the lapse switch).
+//   2. SCOPE        lb-scope.mjs verifyScope(scope, { profileDir }): a device-signed scope record for THIS install,
+//                   unexpired. Every step's target, every redirect hop and every host a tool reports is re-checked
+//                   against it (hostnames resolved; every answer must be allowed; curl gets the answer pinned with
+//                   --resolve). An out-of-scope host reported by a tool mid-run kills that tool and aborts the run.
+//   3. TOOLKIT      from lb-toolkit.mjs ONLY: loadPackagedToolkit() (mode 'packaged', verified in place inside Armor's
+//                   bundle) or devToolkit() (mode 'dev', labelled NOT packaged in every report and event). No PATH
+//                   lookup; packaged tools must resolve inside the bundle bin dir; every binary is re-hashed against its
+//                   pin immediately before it runs. Packaged nuclei templates must live in the bundle's
+//                   littlebrother/templates/. Each run gets its own throwaway HOME.
+//   adapters        http-probe (curl; never follows redirects itself — the engine follows in-scope ones, max 3 hops),
+//                   nuclei (local templates only, -duc -ni -dr, rate-limited, JSON stats every second).
+//
+// Event stream (onEvent), schema LB_EVENT_SCHEMA = 'scripture-armor.lb-events/1'. Every event:
+//   { schema, runId, seq (1,2,3… per run), at (ISO time), type, … } with type one of
+//   start    { stepsTotal, plan:[{step,adapter,target}], entitlement, scope, toolkit }      — only after 1-3 passed
+//   progress { phase:'step-start'|'step-end'|'tool-stats'|'redirect'|'scope-refused', step, stepsTotal,
+//              stepsCompleted, findingsSoFar, … }   tool-stats carries counts:{requests,total,matched,errors,hosts,
+//              templates} exactly as the tool reported them (integers). There is NO percentage field: progress is
+//              steps completed of stepsTotal plus the tool's own request counts.
+//   output   { step, tool, stream:'stdout'|'stderr', line }   (at most MAX_OUTPUT_EVENTS lines per step are emitted;
+//              step-end reports outputLines/outputLinesEmitted so truncation is visible)
+//   finding  { step, finding:{ tool, target, severity, title, detail } }
+//   error    { stage:'entitlement'|'scope'|'plan'|'scope-mid-run'|'internal', code, message }
+//   done     { status:'completed'|'incomplete'|'cancelled'|'refused'|'aborted', stepsTotal, stepsCompleted,
+//              findings (count), durationMs }   — always the last event of a run.
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { checkLbEntitlement, publicEntitlementView } from './lb-entitlement.mjs';
+import { checkTargetInScope, isLoopbackAddress, resolveTargetInScope, verifyScope } from './lb-scope.mjs';
 import { loadPackagedToolkit } from './lb-toolkit.mjs';
 
+export const LB_EVENT_SCHEMA = 'scripture-armor.lb-events/1';
+export const LB_REPORT_SCHEMA = 'scripture-armor.lb-report/2';
+export const LB_EVENT_TYPES = Object.freeze(['start', 'progress', 'output', 'finding', 'done', 'error']);
+export const MAX_OUTPUT_EVENTS = 200;
+const MAX_STEPS = 50;
+const MAX_LINE = 2000;
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|\[::1\])$/;
+const int = (v) => { const n = Number(v); return Number.isSafeInteger(n) && n >= 0 ? n : null; };
 
-export function checkScope(authorization, target, now = Date.now()) {
-  const a = authorization;
-  if (!a || a.schema !== 'scripture-armor.lb-authorization/1') return { ok: false, reason: 'no valid authorization' };
-  if (!a.approvedBy || !a.purpose) return { ok: false, reason: 'authorization must name who approved it and why' };
-  if (!(Date.parse(a.expiresAt) > now)) return { ok: false, reason: 'authorization expired' };
-  let origin; try { origin = new URL(target).origin; } catch { return { ok: false, reason: `not a URL target: ${target}` }; }
-  if (!(a.targets ?? []).includes(origin)) return { ok: false, reason: `${origin} is outside the authorized scope (${(a.targets ?? []).join(', ')})` };
-  if (!LOOPBACK.test(new URL(target).hostname) && a.allowNonLoopback !== true) return { ok: false, reason: `${origin} is not loopback and the authorization does not allow non-local targets` };
-  return { ok: true, origin };
+function curlArgv(url, pin) {
+  const u = new URL(url);
+  const resolve = pin && !pin.literal ? ['--resolve', `${u.hostname}:${pin.port}:${pin.address.includes(':') ? `[${pin.address}]` : pin.address}`] : [];
+  return ['-q', '-sS', '-i', '-m', '5', '--max-redirs', '0', '--proto', '=http,https', '--noproxy', '*', ...resolve, url];
+}
+function parseHttpHead(out) {
+  const head = out.split(/\r?\n\r?\n/)[0] ?? '';
+  const status = Number(/^HTTP\/[\d.]+ (\d+)/m.exec(head)?.[1] ?? 0);
+  const banner = [...head.matchAll(/^(server|x-powered-by): (.+)$/gim)].map((m) => `${m[1]}: ${m[2].trim()}`);
+  const location = /^location: (.+)$/im.exec(head)?.[1]?.trim() ?? null;
+  return { status, banner, location };
 }
 
-const ADAPTERS = {
-  'http-probe': { tool: 'curl', argv: (s) => ['-sS', '-i', '-m', '5', '--max-redirs', '0', s.target + (s.path ?? '/')],
-    parse: (out, s) => { const status = Number(/^HTTP\/[\d.]+ (\d+)/m.exec(out)?.[1] ?? 0); const server = /^(server|x-powered-by): (.+)$/gim; const hdrs = [...out.matchAll(server)].map((m) => `${m[1]}: ${m[2].trim()}`);
-      return [{ tool: 'http-probe', target: s.target + (s.path ?? '/'), severity: 'info', title: `HTTP ${status}`, detail: hdrs.join('; ') || 'no server banner' }]; } },
-  nuclei: { tool: 'nuclei', argv: (s) => ['-duc', '-ni', '-silent', '-jsonl', '-rl', '5', '-t', s.template, '-u', s.target],
-    parse: (out) => out.split('\n').filter((l) => l.trim().startsWith('{')).map((l) => { const j = JSON.parse(l); return { tool: 'nuclei', target: j['matched-at'] ?? j.host, severity: j.info?.severity ?? 'unknown', title: j.info?.name ?? j['template-id'], detail: j['template-id'] }; }) },
-};
+export function createLbEngine({ toolkit, profileDir, scope, onEvent = () => {}, onOutput = () => {}, now = () => Date.now(), lookup, runId = `lbr-${randomBytes(8).toString('hex')}`, maxRedirects = 3, context = null } = {}) {
+  let current = null; let cancelled = false; let aborted = null; let seq = 0;
+  const emit = (type, fields) => { const e = Object.freeze({ schema: LB_EVENT_SCHEMA, runId, seq: ++seq, at: new Date().toISOString(), type, ...fields }); try { onEvent(e); } catch { /* a consumer's error never breaks the run */ } return e; };
+  const kill = () => { if (current) { const pid = current.pid; try { process.kill(-pid, 'SIGTERM'); } catch { /* gone */ } setTimeout(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }, 1500).unref?.(); } };
+  const toolkitView = () => ({ mode: toolkit?.mode ?? null, status: toolkit?.status ?? null, platform: toolkit?.platform ?? null, packaged: toolkit?.mode === 'packaged' && toolkit?.status === 'verified', label: toolkit?.mode === 'dev' ? 'DEV MODE — NOT packaged' : null });
 
-export function createLbEngine({ toolkit, authorization, onOutput = () => {}, now = () => Date.now() } = {}) {
-  let current = null; let cancelled = false;
-  async function step(s) {
-    const scope = checkScope(authorization, s.target, now());
-    if (!scope.ok) return { step: s.adapter, status: 'refused', reason: scope.reason };
-    const ad = ADAPTERS[s.adapter]; if (!ad) return { step: s.adapter, status: 'refused', reason: `unknown adapter ${s.adapter}` };
-    if (!['packaged', 'dev'].includes(toolkit?.mode) || toolkit.status !== 'verified') return { step: s.adapter, status: 'unavailable', reason: `no verified Little Brother toolkit (${toolkit?.status ?? 'none'}${toolkit?.reasons?.length ? ': ' + toolkit.reasons.join('; ') : ''})` };
-    const t = toolkit.tools?.[ad.tool]; if (!t?.path) return { step: s.adapter, status: 'unavailable', reason: `${ad.tool} is not in this Scripture Armor toolkit` };
-    if (toolkit.mode === 'packaged') { let real = null; try { real = realpathSync(t.path); } catch { /* missing */ }
-      if (!real || dirname(real) !== toolkit.binDir) return { step: s.adapter, status: 'refused', reason: `${ad.tool} is not inside the packaged toolkit (${toolkit.binDir})` }; }
-    let got = null; try { got = sha(t.path); } catch { return { step: s.adapter, status: 'unavailable', reason: `${ad.tool} binary is missing` }; } if (got !== t.sha256) return { step: s.adapter, status: 'refused', reason: `${ad.tool} binary does not match its pin (${got.slice(0, 12)}…)` };
-    const argv = ad.argv(s); const t0 = Date.now(); let out = '';
-    const code = await new Promise((resolve) => {
-      const child = spawn(t.path, argv, { shell: false, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: toolkit.mode === 'packaged' ? toolkit.binDir : '/usr/bin:/bin', HOME: s.home ?? '/tmp', LANG: 'C' } });
+  function exec(t, argv, home, onLine) {
+    return new Promise((resolve) => {
+      const t0 = Date.now(); let out = '';
+      const child = spawn(t.path, argv, { shell: false, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: toolkit.mode === 'packaged' ? toolkit.binDir : '/usr/bin:/bin', HOME: home, LANG: 'C' } });
       current = child;
-      const take = (stream) => (d) => { const text = d.toString(); if (stream === 'stdout') out += text; for (const line of text.split('\n').filter(Boolean)) onOutput(ad.tool, stream, line); };
+      const buf = { stdout: '', stderr: '' };
+      const take = (stream) => (d) => {
+        const text = d.toString(); if (stream === 'stdout') out += text;
+        buf[stream] += text; const lines = buf[stream].split('\n'); buf[stream] = lines.pop();
+        for (const line of lines) if (line.trim()) onLine(stream, line.replace(/\r$/, ''));
+      };
       child.stdout.on('data', take('stdout')); child.stderr.on('data', take('stderr'));
-      child.on('close', (c, sig) => resolve(sig ? 128 : c)); child.on('error', () => resolve(127));
+      child.on('error', () => { current = null; resolve({ code: 127, out, ms: Date.now() - t0 }); });
+      child.on('close', (c, sig) => { for (const s of ['stdout', 'stderr']) if (buf[s].trim()) onLine(s, buf[s]); current = null; resolve({ code: sig ? 128 : c, out, ms: Date.now() - t0 }); });
     });
-    current = null;
-    const evidence = { binary: t.path, mode: toolkit.mode, source: t.source, version: t.version, licence: t.licence, sha256: got, argv, exitCode: code, ms: Date.now() - t0 };
-    if (cancelled) return { step: s.adapter, status: 'cancelled', evidence };
-    return { step: s.adapter, status: code === 0 ? 'completed' : 'failed', evidence, findings: code === 0 ? ad.parse(out, s) : [] };
   }
+
+  async function step(s, i, ctx) {
+    const n = i + 1; const base = { step: n, adapter: s?.adapter ?? null, target: s?.target ?? null };
+    const target = String(s?.target ?? '') + (s?.path ?? '');
+    const pre = await resolveTargetInScope(ctx.scope, target, { now: now(), lookup });
+    if (!pre.ok) return { ...base, status: 'refused', reason: pre.reason };
+    const tool = s.adapter === 'http-probe' ? 'curl' : s.adapter === 'nuclei' ? 'nuclei' : null;
+    if (!tool) return { ...base, status: 'refused', reason: `unknown adapter ${s.adapter}` };
+    if (!['packaged', 'dev'].includes(toolkit?.mode) || toolkit.status !== 'verified') return { ...base, status: 'unavailable', reason: `no verified Little Brother toolkit (${toolkit?.status ?? 'none'}${toolkit?.reasons?.length ? ': ' + toolkit.reasons.join('; ') : ''})` };
+    const t = toolkit.tools?.[tool]; if (!t?.path) return { ...base, status: 'unavailable', reason: `${tool} is not in this Scripture Armor toolkit` };
+    if (toolkit.mode === 'packaged') { let real = null; try { real = realpathSync(t.path); } catch { /* missing */ }
+      if (!real || path.dirname(real) !== toolkit.binDir) return { ...base, status: 'refused', reason: `${tool} is not inside the packaged toolkit (${toolkit.binDir})` }; }
+    let template = null;
+    if (tool === 'nuclei') {
+      try { template = realpathSync(String(s.template ?? '')); } catch { return { ...base, status: 'refused', reason: 'nuclei template missing' }; }
+      if (!path.isAbsolute(String(s.template))) return { ...base, status: 'refused', reason: 'nuclei template must be an absolute path' };
+      if (toolkit.mode === 'packaged') { let tdir = null; try { tdir = realpathSync(path.join(toolkit.bundleRoot, 'littlebrother', 'templates')); } catch { /* none shipped */ }
+        if (!tdir || !template.startsWith(tdir + path.sep)) return { ...base, status: 'refused', reason: 'packaged runs use only templates shipped in littlebrother/templates/' }; }
+    }
+    let got = null; try { got = sha(t.path); } catch { return { ...base, status: 'unavailable', reason: `${tool} binary is missing` }; }
+    if (got !== t.sha256) return { ...base, status: 'refused', reason: `${tool} binary does not match its pin (${got.slice(0, 12)}…)` };
+
+    const findings = []; const invocations = []; const scopeRefusals = []; let outputLines = 0; let outputLinesEmitted = 0;
+    const output = (stream, line) => { outputLines++; onOutput(tool, stream, line); if (outputLinesEmitted < MAX_OUTPUT_EVENTS) { outputLinesEmitted++; emit('output', { step: n, tool, stream, line: line.slice(0, MAX_LINE) }); } };
+    const addFinding = (f) => { findings.push(f); ctx.findings++; emit('finding', { step: n, finding: f }); };
+    const progress = (phase, extra = {}) => emit('progress', { phase, step: n, stepsTotal: ctx.stepsTotal, stepsCompleted: ctx.stepsCompleted, findingsSoFar: ctx.findings, ...extra });
+    let failed = false;
+
+    if (tool === 'curl') {
+      let url = target; let pin = pre;
+      for (let hop = 0; hop <= maxRedirects && !cancelled; hop++) {
+        const argv = curlArgv(url, pin);
+        const r = await exec(t, argv, ctx.home, output);
+        invocations.push({ argv, exitCode: r.code, ms: r.ms });
+        if (r.code !== 0) { failed = true; break; }
+        const h = parseHttpHead(r.out);
+        addFinding({ tool: 'http-probe', target: url, severity: 'info', title: `HTTP ${h.status}`, detail: h.banner.join('; ') || 'no server banner' });
+        if (!(h.status >= 300 && h.status < 400 && h.location)) break;
+        let next; try { next = new URL(h.location, url).href; } catch { break; }
+        const c = await resolveTargetInScope(ctx.scope, next, { now: now(), lookup });
+        if (!c.ok) {
+          scopeRefusals.push({ from: url, to: next, reason: c.reason });
+          progress('scope-refused', { url: next, reason: c.reason });
+          addFinding({ tool: 'http-probe', target: url, severity: 'info', title: 'Redirect to an out-of-scope target was not followed', detail: `${next}: ${c.reason}` });
+          break;
+        }
+        if (hop === maxRedirects) { addFinding({ tool: 'http-probe', target: url, severity: 'info', title: 'Redirect limit reached', detail: next }); break; }
+        progress('redirect', { from: url, to: next }); url = next; pin = c;
+      }
+    } else {
+      const argv = ['-duc', '-ni', '-dr', '-silent', '-jsonl', '-rl', '5', '-stats', '-sj', '-si', '1', '-t', template, '-u', target];
+      const r = await exec(t, argv, ctx.home, (stream, line) => {
+        output(stream, line);
+        if (aborted || !line.trim().startsWith('{')) return;
+        let j; try { j = JSON.parse(line); } catch { return; }
+        if (stream === 'stderr' && 'requests' in j && 'total' in j) {
+          const counts = {}; for (const k of ['requests', 'total', 'matched', 'errors', 'hosts', 'templates']) { const v = int(j[k]); if (v !== null) counts[k] = v; }
+          progress('tool-stats', { tool: 'nuclei', counts });
+          return;
+        }
+        if (stream !== 'stdout' || !j['template-id']) return;
+        const at = j['matched-at'] ?? j.url ?? j.host ?? '';
+        let atUrl = null; try { atUrl = new URL(/^[a-z]+:\/\//i.test(at) ? at : `http://${at}`).href; } catch { /* unparsable */ }
+        const c = atUrl ? checkTargetInScope(ctx.scope, atUrl, now()) : { ok: false, reason: `nuclei reported an unparsable host ${JSON.stringify(at).slice(0, 80)}` };
+        const ipOk = !j.ip || isLoopbackAddress(j.ip) || (ctx.scope.allowNonLoopback && ctx.scope.addresses.includes(j.ip));
+        if (!c.ok || !ipOk) {
+          aborted = { stage: 'scope-mid-run', code: 'out-of-scope-mid-run', message: `nuclei reported ${at}${j.ip ? ` (${j.ip})` : ''} outside the approved scope; the tool was stopped and the run aborted` };
+          scopeRefusals.push({ to: at, ip: j.ip ?? null, reason: c.reason ?? 'address outside scope' }); kill(); return;
+        }
+        addFinding({ tool: 'nuclei', target: at, severity: j.info?.severity ?? 'unknown', title: j.info?.name ?? j['template-id'], detail: j['template-id'] });
+      });
+      invocations.push({ argv, exitCode: r.code, ms: r.ms });
+      failed = r.code !== 0;
+    }
+    const first = invocations[0];
+    const evidence = { binary: t.path, mode: toolkit.mode, source: t.source, version: t.version, licence: t.licence, sha256: got, argv: first?.argv, exitCode: invocations.at(-1)?.exitCode, ms: invocations.reduce((a, x) => a + x.ms, 0), invocations };
+    const status = aborted ? 'aborted' : cancelled ? 'cancelled' : failed ? 'failed' : 'completed';
+    return { ...base, status, evidence, findings, scopeRefusals, outputLines, outputLinesEmitted };
+  }
+
   return {
+    runId,
     async run(plan) {
+      const t0 = Date.now();
+      const stepsTotal = Array.isArray(plan) ? plan.length : 0;
+      const refuse = (stage, code, message, entitlement = null) => {
+        emit('error', { stage, code, message });
+        emit('done', { status: 'refused', stepsTotal, stepsCompleted: 0, findings: 0, durationMs: Date.now() - t0 });
+        return { schema: LB_REPORT_SCHEMA, runId, status: 'refused', refusal: { stage, code, reason: message }, entitlement, toolkit: toolkitView(), scope: null,
+          steps: (Array.isArray(plan) ? plan : []).map((s, i) => ({ step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null, status: 'not-run' })), findings: [] };
+      };
+      // 1. entitlement — before anything else, every run.
+      const ent = checkLbEntitlement({ profileDir, now: now() });
+      const entView = publicEntitlementView(ent);
+      if (!ent.allowed) return refuse('entitlement', `entitlement-${ent.state}`, ent.notice, entView);
+      // 2. scope record.
+      const sv = verifyScope(scope, { profileDir, now: now() });
+      if (!sv.ok) return refuse('scope', 'scope-refused', sv.reason, entView);
+      if (!stepsTotal || stepsTotal > MAX_STEPS) return refuse('plan', 'plan-invalid', `a plan needs 1-${MAX_STEPS} steps`, entView);
+      const sc = sv.scope;
+      const scopeView = { scopeId: sc.scopeId, targets: [...sc.targets], allowNonLoopback: sc.allowNonLoopback, purpose: sc.purpose, approvedBy: sc.approvedBy, expiresAt: sc.expiresAt };
+      // Recorded only: never consulted for scope (see lb-scope.mjs).
+      const ctxView = context?.businessVerification ? { businessVerification: { recorded: true, widensScope: false } } : null;
+      emit('start', { stepsTotal, plan: plan.map((s, i) => ({ step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null })), entitlement: entView, scope: scopeView, toolkit: toolkitView() });
+      const ctx = { scope: sc, stepsTotal, stepsCompleted: 0, findings: 0, home: mkdtempSync(path.join(tmpdir(), 'lb-run-home-')) };
       const results = [];
-      for (const s of plan) { if (cancelled) { results.push({ step: s.adapter, status: 'cancelled', reason: 'run cancelled before this step' }); continue; } results.push(await step(s)); }
+      try {
+        for (let i = 0; i < plan.length; i++) {
+          const s = plan[i];
+          if (cancelled || aborted) { results.push({ step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null, status: 'cancelled', reason: aborted ? 'run aborted: a tool reported an out-of-scope host' : 'run cancelled before this step' }); continue; }
+          emit('progress', { phase: 'step-start', step: i + 1, stepsTotal, stepsCompleted: ctx.stepsCompleted, findingsSoFar: ctx.findings, adapter: s?.adapter ?? null, target: s?.target ?? null });
+          let r; try { r = await step(s, i, ctx); } catch (e) { r = { step: i + 1, adapter: s?.adapter ?? null, target: s?.target ?? null, status: 'failed', reason: `internal: ${String(e?.message || e).slice(0, 200)}` }; emit('error', { stage: 'internal', code: 'step-crashed', message: r.reason }); }
+          results.push(r); ctx.stepsCompleted++;
+          if (r.status === 'aborted' && aborted) emit('error', aborted);
+          emit('progress', { phase: 'step-end', step: i + 1, stepsTotal, stepsCompleted: ctx.stepsCompleted, findingsSoFar: ctx.findings, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.outputLines !== undefined ? { outputLines: r.outputLines, outputLinesEmitted: r.outputLinesEmitted } : {}) });
+        }
+      } finally { rmSync(ctx.home, { recursive: true, force: true }); }
       const findings = results.flatMap((r) => r.findings ?? []);
-      return { schema: 'scripture-armor.lb-report/1', toolkit: { mode: toolkit?.mode ?? null, status: toolkit?.status ?? null, platform: toolkit?.platform ?? null, packaged: toolkit?.mode === 'packaged' && toolkit?.status === 'verified', label: toolkit?.mode === 'dev' ? 'DEV MODE — NOT packaged' : null },
-        authorization: { targets: authorization?.targets, purpose: authorization?.purpose, approvedBy: authorization?.approvedBy, expiresAt: authorization?.expiresAt },
-        status: cancelled ? 'cancelled' : results.every((r) => r.status === 'completed') ? 'completed' : 'incomplete', steps: results, findings };
+      const status = aborted ? 'aborted' : cancelled ? 'cancelled' : results.every((r) => r.status === 'completed') ? 'completed' : 'incomplete';
+      emit('done', { status, stepsTotal, stepsCompleted: ctx.stepsCompleted, findings: findings.length, durationMs: Date.now() - t0 });
+      return { schema: LB_REPORT_SCHEMA, runId, status, toolkit: toolkitView(), entitlement: entView, scope: scopeView, ...(ctxView ? { context: ctxView } : {}), steps: results, findings };
     },
-    cancel() { cancelled = true; if (current) { try { process.kill(-current.pid, 'SIGTERM'); } catch { /* gone */ } setTimeout(() => { try { process.kill(-current?.pid, 'SIGKILL'); } catch { /* gone */ } }, 1500); } },
+    cancel() { cancelled = true; kill(); },
   };
 }
 
