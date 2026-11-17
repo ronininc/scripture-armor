@@ -78,8 +78,9 @@ shared clock high-water mark (`trust-state.json`, owned by `firewall/trust.mjs`)
    defaults to `<identityDir>/firewall` (the firewall's profile). Inputs a caller controls: only which profile dir.
    **Production today:** no production issuer key has been provisioned, so every check returns
    `issuer-key-not-provisioned` and LB is refused. That is the honest state until a release pass pins the real key.
-   `entitlement-client.mjs` (online, unsigned JSON over HTTPS) is not used at this boundary: a local caller could
-   fabricate its answer. It still feeds the firewall's online lease.
+   `entitlement-client.mjs` (online) is not used at this boundary. *Update 1.2.4 (08c4579):* it no longer trusts
+   unsigned JSON either. It accepts only the signed, install-bound receipt envelope and refuses the unsigned
+   `ronin.armor-entitlement/v1` answer.
 2. **Scope** — `lb-scope.mjs`: a record `scripture-armor.lb-scope/1` signed by this install's device key (kind
    `lb-scope`), with `targets` (exact origins), `addresses`, `allowNonLoopback`, `purpose`, `approvedBy`,
    `approvedAt`, `expiresAt` (required). Stored in `<profileDir>/lb-scopes/<scopeId>.json`; callers name a `scopeId`.
@@ -168,6 +169,9 @@ is shipped; changing it is a one-line owner decision in `lb-trust-anchor.mjs`.
   plans only; no test ran a container.
 
 ### Packaging requirement (owned by the packaging work, not done here)
+
+*Update 1.2.4: done.* `build-standalone.mjs` now ships these modules and the firewall runtime, and requires them in
+release builds. The text below is kept as the original record.
 
 `build-standalone.mjs` `SOURCE_COMPONENTS` must add `lb-entitlement.mjs`, `lb-scope.mjs`, `lb-trust-anchor.mjs`,
 `lb-container-fallback.mjs`, and `firewall/signing.mjs`, `firewall/trust.mjs`, `firewall/profile-store.mjs` (or the

@@ -2,6 +2,15 @@
 
 ## 1.2.4 (candidate, 2026-11-17; not signed, not notarized, not published)
 
+This section is incomplete. It does not list:
+- the 2026-11-17 security-review fixes (F-1 … F-12; F-4 only partially fixed);
+- signed entitlements;
+- Little Brother ownership and its gates;
+- incidents;
+- the intentional compatibility breaks (v1–v3 packages refused, flow v2, unsigned receipts refused).
+
+See `docs/release/RELEASE-NOTES-1.2.4.md` and `docs/release/UPGRADE-FROM-1.2.3.md`.
+
 Version sources: `package.json` `version` (BUNDLE.json `version` and the
 native app's `CFBundleShortVersionString`/`CFBundleVersion` are now derived
 from it by `build-standalone.mjs` and `mac/build-native-app.sh`).
