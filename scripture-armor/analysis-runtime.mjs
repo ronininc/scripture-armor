@@ -3,8 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-// Ghidra creates .sla.lock files beside its language definitions. Never run it
-// from a signed .app resource tree: those writes invalidate the app signature.
+// Ghidra 12.2 creates <lang>.sla.lock beside every language definition in a
+// writable install tree. Never run it from a signed .app resource tree: those
+// writes invalidate the app signature. scan.mjs#runnableGhidraHome routes every
+// packaged engine through this verified per-user copy.
 // This cache contains public analysis tooling only, never identity material.
 function privateDirectory(dir) {
   try { fs.mkdirSync(dir,{mode:0o700}); } catch(e) { if(e.code!=='EEXIST')throw e; }
@@ -52,10 +54,14 @@ export function preparePackagedAnalysisRuntime({bundleRoot,cacheBase}={}) {
     verify(destination,records,{allowLocks:true});return destination;
   }
   const source=path.join(bundleRoot,'tools','ghidra');
-  verify(source,records);
+  // A bundle that an earlier release ran Ghidra from in place may already hold
+  // empty .sla.lock files (Ghidra 12.2 creates one beside every .sla it can).
+  // They are not signed content and carry no code: tolerate them in the
+  // source, but never copy them, so the cache matches BUNDLE.json exactly.
+  verify(source,records,{allowLocks:true});
   const stage=path.join(base,'.stage-'+crypto.randomUUID());
   try {
-    fs.cpSync(source,stage,{recursive:true,errorOnExist:true,verbatimSymlinks:true,mode:fs.constants.COPYFILE_FICLONE});
+    fs.cpSync(source,stage,{recursive:true,errorOnExist:true,verbatimSymlinks:true,mode:fs.constants.COPYFILE_FICLONE,filter:src=>!src.endsWith('.sla.lock')});
     // Ghidra compares .sla timestamps with .slaspec/includes. Copy order can
     // falsely make unchanged sources newer and trigger a rewrite of verified
     // compiled data. Normalize metadata only; every content hash stays pinned.

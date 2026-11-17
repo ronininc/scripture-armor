@@ -5,8 +5,10 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 import { stageLbToolkit, LB_TOOLKIT_MANIFEST } from './lb-toolkit.mjs';
+import { stageBundledNode, NODE_BIN_REL } from './node-runtime.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
 const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'daemon-hardening.mjs', 'bounded-lines.mjs', 'dock-proof.mjs', 'output-seal.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'breach-response.mjs', 'credential-vault.mjs',
@@ -36,7 +38,48 @@ const SOURCE_COMPONENTS = [
   // Little Brother native toolkit: the engine + the manifest verifier. The
   // binaries themselves are staged only with --lb-toolkit <dir> (below).
   'lb-engine.mjs', 'lb-toolkit.mjs',
+  // The bundled Node runtime's build/verify module (launchers import it).
+  'node-runtime.mjs',
 ];
+// Runtime trees imported by vaultd/airlock (vault/) and the firewall layer
+// (firewall/). They are staged FILTERED: runtime modules and the pinned
+// policy data only. Tests, evidence logs, the netns bench, native-extension
+// sources, reports and checksum sidecars never enter the bundle.
+// firewall/policy/test-blocklist-feed.json is NOT a test fixture despite its
+// name: firewall/baseline.mjs loads it at runtime under a pinned sha256.
+export const PACKAGED_RUNTIME_TREES = Object.freeze({
+  vault: { include: /\.mjs$/ },
+  firewall: { include: /(\.mjs|^policy\/[^/]+\.json)$/ },
+});
+const PACKAGED_TREE_EXCLUDED_DIRS = new Set(['test', 'tests', 'evidence', 'netns', 'native-macos', 'fixtures', 'node_modules']);
+export function packagedTreeFiles(tree, root = HERE) {
+  const rule = PACKAGED_RUNTIME_TREES[tree];
+  if (!rule) throw new Error('release refused: unknown packaged tree: ' + tree);
+  const base = path.join(root, tree), out = [];
+  (function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const abs = path.join(dir, ent.name), rel = path.relative(base, abs).split(path.sep).join('/');
+      if (ent.isSymbolicLink()) throw new Error('release refused: link in packaged runtime tree: ' + tree + '/' + rel);
+      if (ent.isDirectory()) { if (!PACKAGED_TREE_EXCLUDED_DIRS.has(ent.name)) walk(abs); continue; }
+      if (ent.isFile() && rule.include.test(rel) && !/\.test\.mjs$/.test(rel)) out.push(rel);
+    }
+  })(base);
+  if (!out.length) throw new Error('release refused: packaged runtime tree is empty: ' + tree);
+  return out;
+}
+
+// Content that must never ship: private keys, owner identity stores, test
+// trees. Checked over everything Armor itself stages (the third-party Ghidra,
+// JDK and Node runtimes are pinned by hash instead and are not ours to scan).
+const LEAK_PATH = /(^|\/)(test|tests|fixtures|evidence|__fixtures__)\/|\.test\.mjs$|(^|\/)(identity\.json|\.env|id_rsa|id_ed25519)$|\.(pem|key|p12|pfx|keychain|scripture)$/i;
+const LEAK_TEXT = /-----BEGIN ((RSA|EC|DSA|OPENSSH|ENCRYPTED) )?PRIVATE KEY-----/;
+export function assertNoBundleLeaks(out, records) {
+  for (const r of records) {
+    if (r.type || r.path.startsWith('tools/') || r.path.startsWith('runtime/')) continue;
+    if (LEAK_PATH.test(r.path)) throw new Error('release refused: test, fixture or key material would ship: ' + r.path);
+    if (r.size <= 8 * 1024 * 1024 && LEAK_TEXT.test(fs.readFileSync(path.join(out, r.path), 'latin1'))) throw new Error('release refused: private key material would ship: ' + r.path);
+  }
+}
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
 // line has always produced it. 'small' is the streaming flavor: the heavy
@@ -77,10 +120,20 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
+  // Bundled Node (1.2.4): the app carries its own runtime. --node-dist names a
+  // Node distribution directory (bin/node + LICENSE); --node-bin/--node-license
+  // name the files directly. A release build requires a self-contained
+  // (portable) binary; --allow-nonportable-node is for local test builds only
+  // and is recorded in BUNDLE.json as releaseEligible:false.
+  const nodeDist = opt('--node-dist') || process.env.SCRIPTURE_NODE_DIST;
+  const nodeBin = opt('--node-bin') || process.env.SCRIPTURE_NODE_BIN || (nodeDist ? path.join(nodeDist, 'bin', process.platform === 'win32' ? 'node.exe' : 'node') : null);
+  const nodeLicense = opt('--node-license') || (nodeDist ? path.join(nodeDist, 'LICENSE') : null);
+  const allowNonPortableNode = args.includes('--allow-nonportable-node');
+  if (!nodeBin) throw new Error('release refused: the Node runtime to bundle is required (--node-dist, --node-bin or SCRIPTURE_NODE_DIST)');
   const reuseManifest = opt('--verified-runtime-manifest');
   const reuseDigest = opt('--verified-runtime-sha256');
   if (reuseManifest || reuseDigest) verifyRuntimeReuse({ manifestPath: reuseManifest, sha256: reuseDigest, ghidraHome, jdkHome });
-  const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome });
+  const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome, nodeBin });
 
   if (flavor === 'full' && (!ghidraHome || !fs.existsSync(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless')))) {
     throw new Error('release refused: a runnable Ghidra home is required (--ghidra-home or SCRIPTURE_GHIDRA_HOME)');
@@ -104,6 +157,10 @@ export function buildStandalone(args = process.argv.slice(2)) {
     // The small flavor embeds no runtimes, so there is nothing to prune there.
     const prune = reuseManifest ? { removedFiles: 0, removedBytes: 0, entries: 0, skippedIfPresent: 0 } : applyGhidraPrune(path.join(out, 'tools', 'ghidra'));
     console.log(`ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
+    // A source home that Ghidra has ever run from in place carries empty
+    // <lang>.sla.lock files (Ghidra 12.2 creates one per language). They are
+    // runtime litter, not engine content: never ship or pin them.
+    console.log(`ghidra lock files dropped from staged copy: ${removeGhidraLockFiles(path.join(out, 'tools', 'ghidra'))}`);
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
   }
 
@@ -111,6 +168,8 @@ export function buildStandalone(args = process.argv.slice(2)) {
   // decisions land): a prepared, already-vetted directory — never a download.
   // Staging refuses any binary whose bytes differ from toolkit.json; the
   // records pass below then pins every staged file in BUNDLE.json.
+  const nodeRuntime = stageBundledNode({ nodeBin, licenseFile: nodeLicense, out, allowNonPortable: allowNonPortableNode });
+
   const lbToolkitDir = opt('--lb-toolkit');
   const lbStaged = lbToolkitDir ? stageLbToolkit(path.resolve(lbToolkitDir), out) : null;
 
@@ -123,10 +182,13 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
+  required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs');
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
+  assertNoBundleLeaks(out, records);
+  for (const f of nodeRuntime.files) if (!records.some((r) => r.path === f.path && r.sha256 === f.sha256 && r.size === f.size)) throw new Error('release refused: bundled Node runtime changed after staging: ' + f.path);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.2.3', product: 'standalone', ...(lbStaged ? { littleBrother: { schema: 'scripture-armor.lb-toolkit/1', manifest: LB_TOOLKIT_MANIFEST, platform: lbStaged.platform, tools: lbStaged.tools } } : {}), ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: PRODUCT_VERSION, product: 'standalone', runtime: { node: nodeRuntime }, ...(lbStaged ? { littleBrother: { schema: 'scripture-armor.lb-toolkit/1', manifest: LB_TOOLKIT_MANIFEST, platform: lbStaged.platform, tools: lbStaged.tools } } : {}), ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: ['node'] } } : { prerequisites: { ...readiness, node: { version: nodeRuntime.version, binary: nodeRuntime.binary, sha256: nodeRuntime.sha256, license: nodeRuntime.license, licenseSha256: nodeRuntime.licenseSha256, portable: nodeRuntime.portable, releaseEligible: nodeRuntime.releaseEligible } } }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`built ${out}: ${records.length} verified files`);
 
@@ -140,6 +202,12 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
     const source = path.join(HERE, rel);
     if (!fs.existsSync(source)) throw new Error(`release refused: mandatory component missing: ${rel}`);
     fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true });
+  }
+  for (const tree of Object.keys(PACKAGED_RUNTIME_TREES)) {
+    for (const rel of packagedTreeFiles(tree)) {
+      fs.mkdirSync(path.dirname(path.join(out, tree, rel)), { recursive: true });
+      fs.copyFileSync(path.join(HERE, tree, rel), path.join(out, tree, rel), fs.constants.COPYFILE_EXCL);
+    }
   }
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
@@ -275,6 +343,21 @@ export function applyGhidraPrune(stagedGhidraHome, { manifest = loadGhidraPruneM
     removeEntry(entry, { required: false });
   }
   return { entries: manifest.deny.length, removedFiles, removedBytes, skippedIfPresent };
+}
+
+export function removeGhidraLockFiles(stagedGhidraHome) {
+  let removed = 0;
+  (function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(file);
+      else if (ent.isFile() && ent.name.endsWith('.sla.lock')) {
+        if (fs.statSync(file).size !== 0 || !fs.existsSync(file.slice(0, -'.lock'.length))) throw new Error('release refused: unexpected Ghidra lock file content: ' + file);
+        fs.rmSync(file); removed += 1;
+      }
+    }
+  })(stagedGhidraHome);
+  return removed;
 }
 
 // Explicit reuse of a caller-reviewed, digest-pinned runtime inventory. Normal

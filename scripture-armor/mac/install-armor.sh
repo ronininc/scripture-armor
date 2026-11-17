@@ -58,7 +58,21 @@ else
 fi
 cd "$REPO_DIR"
 
-NODE_BIN="$(command -v node 2>/dev/null || true)"
+# A packaged bundle (BUNDLE.json) runs ONLY on its own verified Node runtime;
+# a source checkout keeps using the Node on PATH.
+. "$SCRIPT_DIR/bundled-node.sh"
+set +e
+BUNDLED_NODE="$(armor_bundled_node "$REPO_DIR")"
+BUNDLED_STATUS=$?
+set -e
+if [ "$BUNDLED_STATUS" = "0" ]; then
+  NODE_BIN="$BUNDLED_NODE"
+elif [ "$BUNDLED_STATUS" = "2" ]; then
+  NODE_BIN="$(command -v node 2>/dev/null || true)"
+else
+  echo "error: refusing to install: the bundled Node runtime could not be verified. Reinstall Scripture Armor." >&2
+  exit 1
+fi
 NODE_OK="no"
 if [ -n "$NODE_BIN" ]; then
   NODE_OK="$("$NODE_BIN" -e 'const [a]=process.versions.node.split(".").map(Number); console.log(a>=24?"yes":"no")' 2>/dev/null || echo no)"
