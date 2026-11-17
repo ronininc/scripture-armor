@@ -43,7 +43,7 @@ function readRetiredRecord(text,currentIdentity) {
   const {frame,body}=parseScriptureFile(text);
   if (frame.v!==4 || frame.sender_sign_fp!==currentIdentity.signFp ||
       frame.sender_mldsa_fp!==currentIdentity.mldsaFp || frame.recipient_seal_fp!==currentIdentity.sealFp ||
-      frame.recipient_kem_fp!==currentIdentity.kemFp || !verifyFrameSignature(frame,body)) throw Error('retired-key-recovery: authenticated current-generation package required');
+      frame.recipient_kem_fp!==currentIdentity.kemFp || !verifyFrameSignature(frame,body,{expectedSender:currentIdentity})) throw Error('retired-key-recovery: authenticated current-generation package required');
   const key=unsealFileKey(currentIdentity,frame);
   let clear;
   try {

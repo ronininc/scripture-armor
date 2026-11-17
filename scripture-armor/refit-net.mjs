@@ -23,7 +23,7 @@
 import crypto from 'node:crypto';
 import net from 'node:net';
 import {
-  signPayload, verifyPayload, sha256Hex, fingerprintOfRaw,
+  signPayload, verifyPayload, signPayloadDual, verifyPayloadDual, sha256Hex, fingerprintOfRaw,
 } from './armor.mjs';
 
 const b64 = (buf) => Buffer.from(buf).toString('base64');
@@ -58,10 +58,20 @@ export const chainStep = (head, packetDigest) =>
 //   receipt: signed doc type 'flow-receipt', body {flow_id, head, count}
 // ---------------------------------------------------------------------------
 
+// F-3 (security review 2026-11-17): hellos and receipts from a v4 identity
+// are DUAL-signed (Ed25519 + ML-DSA-65, armor.mjs signPayloadDual). A flow
+// opened with peerMldsaFp — the enrolled peer's ML-DSA-65 fingerprint, from
+// the local address book / fleet config, never from the wire — refuses a
+// hello or receipt that lacks the PQ signature or carries any other ML-DSA
+// key. Without a pin, a PQ signature that is present must still verify, and
+// the key seen in the accepted hello is then pinned for the flow's receipts.
+const signDoc = (me, doc) => (me && me.mldsaPriv && me.mldsa_pub ? signPayloadDual(me, doc) : signPayload(me, doc));
+
 export class Flow {
-  constructor(me, peerSignFp, { meshAddr = null } = {}) {
+  constructor(me, peerSignFp, { meshAddr = null, peerMldsaFp = null } = {}) {
     this.me = me;
     this.peerSignFp = peerSignFp;
+    this.peerMldsaFp = peerMldsaFp; // pinned enrolled ML-DSA-65 fingerprint (null: peer not PQ-pinned)
     this.meshAddr = meshAddr; // this endpoint's mesh address (M.9 identity)
     this.flowId = crypto.randomUUID();
     this.eph = crypto.generateKeyPairSync('x25519');
@@ -78,7 +88,7 @@ export class Flow {
   }
 
   hello() {
-    return signPayload(this.me, {
+    return signDoc(this.me, {
       type: 'flow-hello', to_seal_fp: null,
       body: {
         flow_id: this.flowId,
@@ -99,6 +109,9 @@ export class Flow {
     if (this.peerSignFp && doc.from_sign_fp !== this.peerSignFp) {
       return this.kill('flow-hello-wrong-peer');
     }
+    const pq = verifyPayloadDual(doc, { expectedMldsaFp: this.peerMldsaFp });
+    if (!pq.ok) return this.kill(`flow-hello-pq-refused: ${pq.reason}`);
+    if (pq.mldsaFp) this.peerMldsaFp = pq.mldsaFp;
     this.peerSignFp = doc.from_sign_fp;
     this.flowId = doc.body.flow_id;
     this.peerMeshAddr = doc.body.mesh_addr ?? null;
@@ -166,7 +179,7 @@ export class Flow {
   // A signed receipt over what THIS side received. The sender of the
   // data compares head/count against its own sent chain.
   receipt() {
-    return signPayload(this.me, {
+    return signDoc(this.me, {
       type: 'flow-receipt', to_seal_fp: null,
       body: { flow_id: this.flowId, head: this.recvHead, count: this.recvCounter },
     });
@@ -178,6 +191,8 @@ export class Flow {
       return { ok: false, error: 'receipt-invalid' };
     }
     if (doc.from_sign_fp !== this.peerSignFp) return { ok: false, error: 'receipt-wrong-peer' };
+    const pq = verifyPayloadDual(doc, { expectedMldsaFp: this.peerMldsaFp });
+    if (!pq.ok) return { ok: false, error: `receipt-pq-refused: ${pq.reason}` };
     if (doc.body.flow_id !== this.flowId) return { ok: false, error: 'receipt-wrong-flow' };
     if (doc.body.count !== this.sendCounter) {
       return { ok: false, error: `receipt-count-mismatch: peer has ${doc.body.count}, I sent ${this.sendCounter}` };
@@ -209,8 +224,10 @@ export function serveFlows(me, { port, host = '127.0.0.1', admit, onPacket, onBe
         let msg;
         try { msg = JSON.parse(line); } catch { conn.destroy(); return; }
         if (!flow) {
-          if (!admit || !admit(msg)) { conn.destroy(); return; }
-          flow = new Flow(me, msg.from_sign_fp, {});
+          const admitted = admit ? admit(msg) : null;
+          if (!admitted) { conn.destroy(); return; }
+          // admit() may return { peerMldsaFp } — the enrolled ML-DSA pin for this caller.
+          flow = new Flow(me, msg.from_sign_fp, { peerMldsaFp: (admitted && typeof admitted === 'object' && admitted.peerMldsaFp) || null });
           const acc = flow.acceptHello(msg);
           if (!acc.ok) { onBeacon && onBeacon(acc); conn.destroy(); return; }
           flows.set(flow.flowId, flow);
@@ -233,9 +250,9 @@ export function serveFlows(me, { port, host = '127.0.0.1', admit, onPacket, onBe
   });
 }
 
-export function openFlow(me, peerSignFp, { port, host = '127.0.0.1', meshAddr = null }) {
+export function openFlow(me, peerSignFp, { port, host = '127.0.0.1', meshAddr = null, peerMldsaFp = null }) {
   return new Promise((resolve, reject) => {
-    const flow = new Flow(me, peerSignFp, { meshAddr });
+    const flow = new Flow(me, peerSignFp, { meshAddr, peerMldsaFp });
     const conn = net.createConnection(port, host);
     const opener = setTimeout(() => {
       if (!opened) { try { conn.destroy(); } catch {} reject(new Error('flow-open-timeout: peer did not answer the hello (unenrolled or unreachable)')); }
