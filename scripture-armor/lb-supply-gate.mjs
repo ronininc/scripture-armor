@@ -412,7 +412,10 @@ export async function armorScan(abs, opts = {}) {
   // which stays 'unscanned-engine-error'; a partial record can never make a file pass.
   if (res.verdict === 'unscanned-engine-error' && opts.partialOnEngineError && ['macho', 'elf', 'pe'].includes(fileKind(abs))) {
     try {
-      const partialImpl = opts.partialScanImpl ?? (await import('./scan.mjs')).scanBinaryPartial;
+      // 'static' (scan-rules/3): no Ghidra at all — tables read by nm/otool inside the sandbox plus pure byte parsing.
+      const partialImpl = opts.partialScanImpl ?? (opts.partialMode === 'static'
+        ? async (file, o) => (await import('./scan.mjs')).scanBinaryStaticPartial(await binaryStaticTables(file, { scratch: opts.partialScratch }), o)
+        : (await import('./scan.mjs')).scanBinaryPartial);
       const rec = await partialImpl(abs, { policy: opts.policy, storeDir: opts.storeDir, targetSha: sha256File(abs), engineError: res.error });
       res.partial = { label: 'PARTIAL analysis (load-only) — not a scan result, never a pass', verdict: rec.verdict, confidence: rec.analysis_confidence, engine: `${rec.engine?.name ?? '?'} ${rec.engine?.version ?? ''} rules ${rec.engine?.rules ?? '?'}`.trim(), counts: rec.counts,
         findings: (rec.findings ?? []).map((f) => ({ rule: f.rule, severity: f.severity, location: f.location, detail: f.detail ?? null })), shortfalls: rec.shortfalls ?? [], durationMs: rec.duration_ms ?? null };
@@ -421,6 +424,42 @@ export async function armorScan(abs, opts = {}) {
     }
   }
   return res;
+}
+
+/** Execution / download / persistence texts searched for in a binary's bytes (static-string-indicator, inventory only). */
+export const STATIC_INDICATORS = Object.freeze([
+  ['process-execution', ['os/exec.(*Cmd).Start', 'syscall.Exec', 'syscall.forkExec', 'os.StartProcess', '/bin/sh', '/bin/bash', 'sh -c', 'bash -c', 'posix_spawn', 'std::process::Command']],
+  ['code-loading', ['plugin.Open', 'dlopen', 'NSCreateObjectFileImageFromMemory']],
+  ['download', ['curl ', 'wget ', 'net/http.(*Client).Do', 'chmod +x', 'chmod 755']],
+  ['persistence', ['LaunchAgents', 'LaunchDaemons', 'launchctl', 'crontab', '/etc/systemd', '/etc/init.d', 'osascript', 'CurrentVersion\\Run']],
+]);
+/**
+ * Read a binary's tables WITHOUT executing or disassembling it: the dynamic import table (`nm -u`) and linked libraries
+ * (`otool -L`), both run inside the gate sandbox (no network, writes only to a scratch dir); Go build information,
+ * indicator texts and URL strings by pure byte parsing in this process. Input to scan.mjs scanBinaryStaticPartial.
+ */
+export async function binaryStaticTables(abs, { scratch = null } = {}) {
+  const tmp = scratch ?? fs.mkdtempSync(path.join(os.tmpdir(), 'lb-static-'));
+  const own = !scratch;
+  try {
+    const nm = await runSandboxed(['/usr/bin/nm', '-u', abs], { writable: [tmp], timeoutMs: 300000 });
+    if (nm.code !== 0 || nm.timedOut) throw gateError('STATIC_TABLES', `nm -u failed (exit ${nm.code}${nm.timedOut ? ', timed out' : ''}): ${nm.stderr.slice(-300)}`);
+    const imports = [...new Set(nm.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !l.endsWith(':')))];
+    const ot = await runSandboxed(['/usr/bin/otool', '-L', abs], { writable: [tmp], timeoutMs: 300000 });
+    const libs = ot.code === 0 ? [...new Set(ot.stdout.split('\n').filter((l) => /^\s/.test(l)).map((l) => l.trim().split(' (')[0]).filter(Boolean))] : [];
+    const buf = fs.readFileSync(abs);
+    const { parseGoBuildInfo } = await import('./scan.mjs');
+    const indicators = [];
+    for (const [kind, tokens] of STATIC_INDICATORS) {
+      for (const token of tokens) {
+        const needle = Buffer.from(token, 'latin1'); let count = 0; let at = buf.indexOf(needle);
+        while (at >= 0 && count < 1000) { count++; at = buf.indexOf(needle, at + needle.length); }
+        if (count) indicators.push({ kind, token, count });
+      }
+    }
+    const urls = [...new Set((buf.toString('latin1').match(/https?:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[\x21-\x7e]{0,80})?/g) ?? []))].slice(0, 200);
+    return { imports, libs, goBuildInfo: parseGoBuildInfo(buf), indicators, urls, tools: 'nm/otool (Xcode cctools) in sandbox-exec' };
+  } finally { if (own) fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 async function armorScanOnce(abs, { policy, storeDir, scanFileImpl = null, executable = false, watchdogMs = null } = {}) {
@@ -559,8 +598,86 @@ export function linkedLibraries(file) {
   return { status: entries.some((e) => e.class === 'foreign') ? 'foreign-dependency' : 'ok', libs: entries };
 }
 
+/**
+ * Read the inventory. A MISSING file is an empty inventory (the gate's first record creates it); a file that exists but
+ * cannot be read or parsed throws INVENTORY_UNREADABLE — so a corrupt inventory is never silently replaced by
+ * recordInventory() and never read as "nothing recorded". readGateState() is the strict form the package step uses.
+ */
 export function loadInventory(file = INVENTORY_FILE) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { schema: INVENTORY_SCHEMA, updated: null, tools: {} }; }
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (e.code === 'ENOENT') return { schema: INVENTORY_SCHEMA, updated: null, tools: {} };
+    throw gateError('INVENTORY_UNREADABLE', `${file}: ${e.code ?? e.message}`);
+  }
+  try { return JSON.parse(text); } catch (e) { throw gateError('INVENTORY_UNREADABLE', `${file}: not JSON (${e.message})`); }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 8. Packaging admission (2026-11-17, owner requirement)
+// ---------------------------------------------------------------------------------------------------------------
+// The package step (lb-assemble-toolkit.mjs) includes a third-party tool ONLY when its gate state is 'admitted', which
+// requires ALL of: security (every scan clean, or every finding covered by a verified owner acknowledgement), provenance
+// (checksum + signatures verified; never acknowledgeable), licence (an evidence-backed decision that redistribution in a
+// paid commercial bundle is allowed — 'yes'; 'no' and 'needs-owner-decision' exclude), and an owner ADMISSION
+// acknowledgement: Ed25519-signed by the pinned owner key over the tool, platform, exact artifact sha256, the licence
+// decision and the sha256 of every licence file it rests on. The stored status string is never trusted alone: every
+// condition is recomputed from the record. Unreadable gate state fails the build closed.
+export const ADMISSION_SCHEMA = 'scripture-armor.lb-supply-admission/1';
+export const LICENCE_DECISIONS = Object.freeze(['yes', 'no', 'needs-owner-decision']);
+
+/** Strict read of the gate state for packaging: missing, unreadable, unparseable or wrong-schema state throws. */
+export function readGateState(file = INVENTORY_FILE) {
+  let inv;
+  try { inv = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw gateError('GATE_STATE_UNREADABLE', `supply-gate state ${file} is unreadable (${e.code ?? e.message}) — the package step fails closed`); }
+  if (!inv || inv.schema !== INVENTORY_SCHEMA || !inv.tools || typeof inv.tools !== 'object') throw gateError('GATE_STATE_UNREADABLE', `supply-gate state ${file} is not ${INVENTORY_SCHEMA} — the package step fails closed`);
+  return inv;
+}
+
+/** The owner key pinned for acknowledgements/admissions, or null when it has not been provisioned. */
+export function readOwnerKey(file = OWNER_ACK_KEY_FILE) {
+  try { return fs.readFileSync(file, 'utf8'); } catch { return null; }
+}
+
+/** Verify an owner ADMISSION acknowledgement for one tool/platform/artifact and licence decision. */
+export function verifyAdmission(adm, { tool, platform, artifactSha256, licence, ownerKeyPem }) {
+  const reasons = [];
+  if (!ownerKeyPem) return { valid: false, reasons: ['owner key not provisioned (littlebrother/supply/owner-ack-key.pub.pem): no tool can be admitted'] };
+  if (!adm || adm.schema !== ADMISSION_SCHEMA) return { valid: false, reasons: ['no owner admission acknowledgement'] };
+  if (adm.tool !== tool || adm.platform !== platform) reasons.push('admission names a different tool/platform');
+  if (adm.artifact_sha256 !== artifactSha256) reasons.push('admission names different artifact bytes');
+  if (adm.licence_decision !== 'yes' || adm.licence_decision !== licence?.redistribution) reasons.push('admission does not carry the recorded licence decision \'yes\'');
+  const want = (licence?.evidence ?? []).map((e) => e.sha256).sort();
+  if (JSON.stringify([...(adm.licence_evidence_sha256 ?? [])].sort()) !== JSON.stringify(want)) reasons.push('admission does not name exactly the recorded licence evidence files');
+  if (!adm.acknowledged_by || !adm.acknowledged_at || !adm.statement) reasons.push('admission must name who, when and what statement');
+  try {
+    const { signature, ...body } = adm;
+    if (!cryptoVerify(null, Buffer.from(canonicalJson(body)), createPublicKey(ownerKeyPem), Buffer.from(String(signature ?? ''), 'base64'))) reasons.push('owner signature on the admission does not verify');
+  } catch (e) { reasons.push(`owner signature unusable: ${e.message}`); }
+  return { valid: reasons.length === 0, reasons };
+}
+
+/**
+ * Packaging decision for one inventory record and the exact bytes the catalog pins. Returns { admitted, reasons }.
+ * admitted is true ONLY when the stored state is 'admitted' AND security, provenance, licence and the owner admission
+ * all re-verify from the record itself.
+ */
+export function packagingAdmission(rec, { tool, platform, sha256, ownerKeyPem = readOwnerKey() } = {}) {
+  if (!rec) return { admitted: false, reasons: [`no supply-gate record for ${tool}/${platform}`] };
+  const reasons = [];
+  if (rec.gate?.status !== 'admitted') reasons.push(`gate state is '${rec.gate?.status ?? 'unknown'}', not 'admitted'`);
+  let d;
+  try { d = decide(rec, { ack: rec.scanAck ?? null, ownerKeyPem }); } catch (e) { d = { status: 'error', reasons: [e.message] }; }
+  if (!['admitted', 'owner-released'].includes(d.status)) reasons.push(`security/provenance do not clear: ${(d.reasons ?? []).slice(0, 3).join('; ')}`);
+  const scanned = (rec.scans ?? []).find((s) => s.sha256 === sha256);
+  if (!scanned) reasons.push(`the catalog-pinned bytes (${String(sha256).slice(0, 12)}…) are not bytes the supply gate scanned`);
+  else if (!SCAN_OK(scanned.scan) && d.status !== 'owner-released') reasons.push(`the catalog-pinned bytes were not cleared by the scan (${scanned.scan?.verdict})`);
+  const lic = rec.licence ?? {};
+  if (!LICENCE_DECISIONS.includes(lic.redistribution)) reasons.push('no licence redistribution decision recorded');
+  else if (lic.redistribution !== 'yes') reasons.push(`licence redistribution in a paid commercial bundle: '${lic.redistribution}'`);
+  if (lic.redistribution === 'yes' && !(lic.evidence ?? []).length) reasons.push('licence decision has no licence-file evidence (path + sha256)');
+  const adm = verifyAdmission(rec.admission ?? null, { tool, platform, artifactSha256: rec.origin?.sha256, licence: lic, ownerKeyPem });
+  if (!adm.valid) reasons.push(...adm.reasons.map((r) => `owner admission: ${r}`));
+  return { admitted: reasons.length === 0, reasons };
 }
 /** Merge one tool/platform record into the inventory (atomic write). */
 export function recordInventory(tool, platform, record, file = INVENTORY_FILE) {

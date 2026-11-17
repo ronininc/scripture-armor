@@ -2,7 +2,7 @@
 // (1) The shipped pack is byte-identical to a fresh mechanical extraction
 //     from the pre-refactor scanner (the base commit's scan.mjs).
 // (2) The baseline pack + evaluator reproduce the pre-refactor scanner's
-//     digests on pinned probes; the product scanner (scan-rules/2 =
+//     digests on pinned probes; the product scanner (scan-rules/3 (was /2) =
 //     baseline + shield-packs/scan-calibration.json) reaches the same
 //     verdicts and drops no baseline finding.
 // (3) Pack-driven evaluation (shield-rulepack.scanWithPack) and the
@@ -67,15 +67,15 @@ test('B4: the scan-rules/1 baseline pack + evaluator still reproduce the pre-ref
     assert.equal(base.risk.score, p.score);
     assert.equal(base.engine.rules, 'scan-rules/1');
     const rec = scanSourceText(p.text, p.name, '0'.repeat(64));
-    assert.equal(rec.verdict, p.verdict, `${p.name} product verdict unchanged under scan-rules/2`);
-    assert.equal(rec.engine.rules, 'scan-rules/2');
+    assert.equal(rec.verdict, p.verdict, `${p.name} product verdict unchanged under scan-rules/3`);
+    assert.equal(rec.engine.rules, 'scan-rules/3');
     const delta = calibrationDelta(base, rec);
     assert.deepEqual(delta.dropped, [], `${p.name}: no baseline finding dropped`);
     assert.deepEqual(delta.changedSeverity, [], `${p.name}: severities only change by the labelled off-language path`);
   }
   assert.equal(RULE_PACK.rules_version, 'scan-rules/1');
   assert.equal(RULE_PACK.src_packs.length, 18);
-  assert.equal(CALIBRATION.rules_version, 'scan-rules/2');
+  assert.equal(CALIBRATION.rules_version, 'scan-rules/3');
   assert.equal(CALIBRATION.base_rules, RULE_PACK.rules_version);
 });
 
