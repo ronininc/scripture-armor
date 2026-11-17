@@ -25,6 +25,9 @@ const RULES = [
   ['github-token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g],
   ['slack-token', /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g],
   ['api-key', /\b(?:sk|pk|rk)-(?:ant-|live-|test-|proj-)?[A-Za-z0-9_-]{16,}\b/g],
+  // Stripe-style keys use underscores (sk_live_…, rk_test_…, whsec_…); the hyphen rule above never matched them and a
+  // lowercase/alphanumeric body escapes the high-entropy rule (release-gate product-flow finding 2026-11-17).
+  ['api-key-underscore', /\b(?:(?:sk|pk|rk)_(?:live|test)|whsec)_[A-Za-z0-9]{16,}\b/g],
   ['google-key', /\bAIza[0-9A-Za-z_-]{30,}\b/g],
   ['kv-secret', /\b(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key|seal_priv|sign_priv|kem_priv|mldsa_priv|session|otp|pin)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;&]+)/gi],
   ['url-credentials', /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi],
