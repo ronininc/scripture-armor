@@ -261,6 +261,14 @@ let store: Store
 switch backend {
 case "keychain-file":
     guard let p = args["keychain"], p.hasPrefix("/") else { refuse("bad-config", "--keychain <absolute path> required") }
+    // TEST backend: owner hold (2026-11-17) -- only in an owner-approved session with no graphic access, so no
+    // SecurityAgent prompt can ever reach the owner's screen.
+    do {
+        var sid = SecuritySessionId(); var attrs = SessionAttributeBits()
+        let gs = SessionGetInfo(callerSecuritySession, &sid, &attrs)
+        if ProcessInfo.processInfo.environment["SA_KEYCHAIN_TEST_HEADLESS_APPROVED"] != "1" { refuse("owner-approval-required", "keychain-file is a test backend; owner-approved headless runs only") }
+        if gs != errSecSuccess || attrs.contains(.sessionHasGraphicAccess) { refuse("graphic-session", "keychain-file refuses sessions that can show keychain prompts") }
+    }
     let s = FileKeychainStore(path: p)
     let st = s.open(create: cmd == "create-keychain")
     if cmd == "create-keychain" {

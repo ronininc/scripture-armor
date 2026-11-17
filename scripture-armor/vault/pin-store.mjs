@@ -80,9 +80,19 @@ export function repinPayload({ cmd = 'repin', kind, curDigestHex, newPin = null,
 export function packagedBuild(root = path.join(HERE, '..')) {
   return /\.app\/Contents\//.test(root + '/') || fs.existsSync(path.join(root, 'BUNDLE.json'));
 }
+// OWNER HOLD (2026-11-17, see proofs/.../KEYCHAIN-PROMPT-INCIDENT-2026-11-17.md): every Keychain-backed store is
+// SUSPENDED. A test run of the attacker client made securityd show a SecurityAgent prompt despite
+// SecKeychainSetUserInteractionAllowed(false), and the data-protection path reached the owner's real per-user
+// keychain service (refused -34018). Until the owner lifts the hold, the helper is never spawned: both
+// keychain-data-protection and keychain-file resolve to 'unavailable' (fail closed), and there is NO env switch to
+// re-enable them; lifting the hold is a reviewed code change to this constant. test-file is unaffected.
+export const KEYCHAIN_OPERATIONS_SUSPENDED = true;
+const SUSPENDED = { kind: 'unavailable', reason: 'keychain-operations-suspended: owner hold after the 2026-11-17 prompt incident; the pin helper is not spawned' };
+
 /** -> { kind, describe, ...ops } | { kind:'unavailable', reason }. Never throws. */
 export function selectPinStore({ env = process.env, root } = {}) {
   const spec = env.SCRIPTURE_ARMOR_PIN_STORE || 'keychain-data-protection';
+  if (KEYCHAIN_OPERATIONS_SUSPENDED && (spec === 'keychain-data-protection' || spec.startsWith('keychain-file:'))) return SUSPENDED;
   if (spec === 'keychain-data-protection') {
     const args = ['--backend', 'data-protection', ...(PRODUCTION_ACCESS_GROUP ? ['--access-group', PRODUCTION_ACCESS_GROUP] : [])];
     return helperStore({ helper: DEFAULT_HELPER, args, env: {}, describe: 'keychain-data-protection' });
@@ -106,6 +116,7 @@ export function selectPinStore({ env = process.env, root } = {}) {
 
 function helperStore({ helper, args, env, describe }) {
   const call = (req) => new Promise((resolve) => {
+    if (KEYCHAIN_OPERATIONS_SUSPENDED) { resolve({ ok: false, error: 'keychain-operations-suspended' }); return; } // second lock: never spawn
     if (!fs.existsSync(helper)) { resolve({ ok: false, error: 'pin-helper-missing', detail: `${helper} is not built (node vault/keychain-pin/build-helper.mjs)` }); return; }
     const child = execFile(helper, args, { env: { PATH: '/usr/bin:/bin', ...env }, timeout: 20000, maxBuffer: 1 << 20 }, (err, stdout) => {
       let j = null; try { j = JSON.parse(String(stdout).trim().split('\n').at(-1)); } catch {}
