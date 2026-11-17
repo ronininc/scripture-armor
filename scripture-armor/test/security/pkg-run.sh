@@ -19,7 +19,8 @@ trap cleanup EXIT
 log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$L/run.log"; }
 log "lock acquired; pressure=$(sysctl -n kern.memorystatus_vm_pressure_level) free=$(df -h / | tail -1 | awk '{print $4}')"
 P=$(sysctl -n kern.memorystatus_vm_pressure_level); if [ "$P" -ge 4 ]; then log "ABORT: memory pressure $P"; exit 75; fi
-FREEK=$(df -k / | tail -1 | awk '{print $4}'); if [ "$FREEK" -lt 6300000 ]; then log "ABORT: only ${FREEK} KiB free; a ~1 GB build would leave < 5 GB"; exit 75; fi
+# runtimes are APFS clones (SCRIPTURE_CLONE_RUNTIMES=1): real new data is ~0.3 GB; re-checked after the build
+FREEK=$(df -k / | tail -1 | awk '{print $4}'); if [ "$FREEK" -lt 5900000 ]; then log "ABORT: only ${FREEK} KiB free"; exit 75; fi
 
 rm -rf "$WT"; git -C "$REVIEW" worktree add --detach "$WT" "$COMMIT" >> "$L/run.log" 2>&1 || { log "ABORT: worktree"; exit 1; }
 log "building unsigned test app from $(git -C "$WT" rev-parse HEAD)"
@@ -29,6 +30,7 @@ mkdir -p "$PK"
   SCRIPTURE_ALLOW_NONPORTABLE_NODE=1 nice -n 10 sh mac/build-native-app.sh "$PK/Scripture Armor.app" ) > "$L/build.log" 2>&1
 BUILD_RC=$?; log "build exit=$BUILD_RC size=$(du -sh "$PK/Scripture Armor.app" 2>/dev/null | cut -f1) free=$(df -h / | tail -1 | awk '{print $4}')"
 [ $BUILD_RC -eq 0 ] || exit 1
+FREEK=$(df -k / | tail -1 | awk '{print $4}'); if [ "$FREEK" -lt 5242880 ]; then log "ABORT after build: ${FREEK} KiB free (< 5 GB); deleting the app"; exit 75; fi
 APP="$PK/Scripture Armor.app"; A="$APP/Contents/Resources/armor"; NODE="$A/runtime/node/bin/node"
 log "bundled node: $("$NODE" -p 'process.version+" openssl "+process.versions.openssl')"
 codesign -dv "$APP" > "$L/codesign.txt" 2>&1; echo "codesign exit $?" >> "$L/codesign.txt"
