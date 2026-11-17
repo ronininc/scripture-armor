@@ -80,41 +80,32 @@ async function fetchText(tool, url, dir, name) {
   return { rec, text: fs.readFileSync(dest, 'utf8'), file: dest };
 }
 
-export async function processRecipe(r, ctx) {
-  const dl = path.join(ctx.staging, 'dl', r.tool); const ex = path.join(ctx.staging, 'extract', r.tool);
-  if (fs.existsSync(dl) || fs.existsSync(ex)) throw new Error(`${r.tool}: staging dirs already exist (${dl}); use a fresh staging dir or remove your own previous run`);
-  fs.mkdirSync(dl, { recursive: true, mode: 0o700 });
-  const entry = { tool: r.tool, displayName: r.displayName ?? r.tool, version: r.version, platform: r.platform, kind: r.kind, recordedAt: new Date().toISOString(),
-    licence: r.licence, upstream: r.upstream ?? null, signatures: [], scans: [] };
-  const artifactFile = path.join(dl, r.artifact.name);
-
-  // 1. origin
-  await guard();
-  const big = (r.artifact.approxMB ?? 0) > 50;
-  log(`${r.tool}: fetching ${r.artifact.url}`);
-  entry.origin = await (big ? withLock(ctx.lock, `download ${r.tool}`, () => fetchArtifact(r.tool, r.artifact.url, artifactFile)) : fetchArtifact(r.tool, r.artifact.url, artifactFile));
-  entry.origin.file = r.artifact.name;
-
-  // 2. checksum
+/**
+ * Steps 2-3 of the gate for one recipe: publisher checksum and signatures/attestations, fetched fresh from the recipe's
+ * allow-listed official URLs into `dl`. Returns { checksum, signatures, _checksumFile }. git-tree / git-tag checks are
+ * completed after extraction by finishTreeProvenance(). Read-only with respect to the inventory.
+ */
+export async function verifyProvenance(r, { dl, artifactFile, origin, openpgp = null }) {
+  const entry = { origin, signatures: [] };
   const ck = r.checksum;
   if (ck.type === 'file') {
     const { rec, text, file } = await fetchText(r.tool, ck.url, dl, ck.name);
-    entry.checksum = { ...verifyChecksum(entry.origin, text, { name: r.artifact.name, checksumSource: ck.url }), checksumFileSha256: rec.sha256 };
+    entry.checksum = { ...verifyChecksum(origin, text, { name: r.artifact.name, checksumSource: ck.url }), checksumFileSha256: rec.sha256 };
     entry._checksumFile = file;
   } else if (ck.type === 'github-digest') {
     const a = ghJson([`repos/${ck.repo}/releases/tags/${ck.tag}`]).assets.find((x) => x.name === r.artifact.name);
     const want = a?.digest?.replace(/^sha256:/, '');
-    entry.checksum = want ? (want === entry.origin.sha256 ? { status: 'verified', algo: 'sha256', checksumSource: `GitHub release asset digest for ${ck.repo}@${ck.tag}/${r.artifact.name} (publisher has no checksum file; digest computed by GitHub at upload)`, expected: want } : { status: 'mismatch', expected: want, actual: entry.origin.sha256, checksumSource: 'GitHub release asset digest' }) : { status: 'not-listed', detail: 'no GitHub asset digest' };
+    entry.checksum = want ? (want === origin.sha256 ? { status: 'verified', algo: 'sha256', checksumSource: `GitHub release asset digest for ${ck.repo}@${ck.tag}/${r.artifact.name} (publisher has no checksum file; digest computed by GitHub at upload)`, expected: want } : { status: 'mismatch', expected: want, actual: origin.sha256, checksumSource: 'GitHub release asset digest' }) : { status: 'not-listed', detail: 'no GitHub asset digest' };
     if (ck.alsoReleaseNotes) {
       const body = ghJson([`repos/${ck.repo}/releases/tags/${ck.tag}`]).body ?? '';
-      entry.checksum.releaseNotesSha256 = body.includes(entry.origin.sha256) ? 'listed in release notes (matches)' : 'NOT found in release notes';
-      if (!body.includes(entry.origin.sha256)) entry.checksum.status = 'mismatch';
+      entry.checksum.releaseNotesSha256 = body.includes(origin.sha256) ? 'listed in release notes (matches)' : 'NOT found in release notes';
+      if (!body.includes(origin.sha256)) entry.checksum.status = 'mismatch';
       else entry.checksum.checksumSource = `publisher release notes of ${ck.repo}@${ck.tag} (SHA-256 line) + GitHub asset digest`;
     }
   } else if (ck.type === 'pypi') {
     const meta = await fetchText(r.tool, `https://pypi.org/pypi/${ck.project}/${r.version}/json`, dl, 'pypi.json');
     const u = JSON.parse(meta.text).urls.find((x) => x.filename === r.artifact.name);
-    entry.checksum = u ? (u.digests.sha256 === entry.origin.sha256 ? { status: 'verified', algo: 'sha256', checksumSource: `PyPI JSON API digest (pypi.org/pypi/${ck.project}/${r.version}/json)`, expected: u.digests.sha256 } : { status: 'mismatch', expected: u.digests.sha256, actual: entry.origin.sha256 }) : { status: 'not-listed' };
+    entry.checksum = u ? (u.digests.sha256 === origin.sha256 ? { status: 'verified', algo: 'sha256', checksumSource: `PyPI JSON API digest (pypi.org/pypi/${ck.project}/${r.version}/json)`, expected: u.digests.sha256 } : { status: 'mismatch', expected: u.digests.sha256, actual: origin.sha256 }) : { status: 'not-listed' };
   } else if (ck.type === 'git-tree') {
     entry.checksum = { status: 'pending-extraction', checksumSource: `git tree of ${ck.repo}@${ck.tag}` };
   } else if (ck.type === 'signature') {
@@ -133,7 +124,7 @@ export async function processRecipe(r, ctx) {
       }
       if (!keys.length) { entry.signatures.push({ kind: 'openpgp', status: 'key-unavailable', publisherSigns: true, signs: s.of, signatureUrl: s.sigUrl, expectFingerprints: s.expectFingerprints ?? null, keyFetchErrors, keyListSource: s.keyListSource ?? null }); continue; }
       const dataFile = s.of === 'checksum' ? entry._checksumFile : artifactFile;
-      const v = await verifyOpenPgp({ dataFile, signatureFile: path.join(dl, path.basename(new URL(s.sigUrl).pathname)), keys, openpgpModule: ctx.openpgp, cleartext: !!s.cleartext });
+      const v = await verifyOpenPgp({ dataFile, signatureFile: path.join(dl, path.basename(new URL(s.sigUrl).pathname)), keys, openpgpModule: openpgp, cleartext: !!s.cleartext });
       const expect = s.expectFingerprints ?? null;
       if (v.status === 'verified' && expect && !expect.includes(v.signer.signerFingerprint)) { v.status = 'failed'; v.detail = `signer ${v.signer.signerFingerprint} is not one of the publisher's listed keys`; }
       if (v.status === 'unknown-signer' && s.expectFingerprints) v.detail = `signature key ${v.signer?.keyID} = publisher fingerprint ${s.expectFingerprints.join(', ')}, but that public key is not published at any allow-listed key source (${s.keyUrls.join(', ')})`;
@@ -144,8 +135,44 @@ export async function processRecipe(r, ctx) {
 
   if (ck.type === 'signature') {
     const s = entry.signatures.find((x) => x.kind === 'openpgp' && x.signs === 'artifact');
-    entry.checksum = s?.status === 'verified' ? { status: 'verified', algo: 'openpgp-signature', checksumSource: `${s.signatureUrl} verified with key ${s.signer.signerFingerprint}`, sha256: entry.origin.sha256 } : { status: 'not-verified', detail: `artifact signature ${s?.status ?? 'missing'}` };
+    entry.checksum = s?.status === 'verified' ? { status: 'verified', algo: 'openpgp-signature', checksumSource: `${s.signatureUrl} verified with key ${s.signer.signerFingerprint}`, sha256: origin.sha256 } : { status: 'not-verified', detail: `artifact signature ${s?.status ?? 'missing'}` };
   }
+
+  return { checksum: entry.checksum, signatures: entry.signatures, _checksumFile: entry._checksumFile };
+}
+
+/** After sandboxed extraction: per-file git-tree verification and the git tag/commit signature (GitHub API). */
+export function finishTreeProvenance(r, entry, tree) {
+  const ck = r.checksum;
+  if (ck.type === 'git-tree') {
+    entry.checksum = verifyGitTree(tree, { repo: ck.repo, tag: ck.tag, stripPrefix: true });
+    const gs = entry.signatures.find((s) => s.kind === 'git-tag-signature');
+    if (gs) {
+      const ts = entry.checksum.tagSignature; const cs = entry.checksum.commitSignature;
+      if (ts?.verified) Object.assign(gs, { status: 'verified', detail: `annotated tag signed by ${ts.tagger}; GitHub verification: ${ts.reason}`, verifier: 'GitHub API tag verification' });
+      else if (cs?.verified) Object.assign(gs, { status: 'verified', detail: `tag commit signature verified by GitHub (${cs.reason})`, verifier: 'GitHub API commit verification', note: 'commit signed, tag itself unsigned/lightweight' });
+      else Object.assign(gs, { status: 'none-published', detail: `tag ${ts ? `unsigned (${ts.reason})` : 'lightweight'}; commit ${cs?.reason ?? 'unsigned'}` });
+    }
+  }
+}
+
+export async function processRecipe(r, ctx) {
+  const dl = path.join(ctx.staging, 'dl', r.tool); const ex = path.join(ctx.staging, 'extract', r.tool);
+  if (fs.existsSync(dl) || fs.existsSync(ex)) throw new Error(`${r.tool}: staging dirs already exist (${dl}); use a fresh staging dir or remove your own previous run`);
+  fs.mkdirSync(dl, { recursive: true, mode: 0o700 });
+  const entry = { tool: r.tool, displayName: r.displayName ?? r.tool, version: r.version, platform: r.platform, kind: r.kind, recordedAt: new Date().toISOString(),
+    licence: r.licence, upstream: r.upstream ?? null, signatures: [], scans: [] };
+  const artifactFile = path.join(dl, r.artifact.name);
+
+  // 1. origin
+  await guard();
+  const big = (r.artifact.approxMB ?? 0) > 50;
+  log(`${r.tool}: fetching ${r.artifact.url}`);
+  entry.origin = await (big ? withLock(ctx.lock, `download ${r.tool}`, () => fetchArtifact(r.tool, r.artifact.url, artifactFile)) : fetchArtifact(r.tool, r.artifact.url, artifactFile));
+  entry.origin.file = r.artifact.name;
+
+  // 2-3. checksum + signatures / attestations (shared with lb-supply-reverify.mjs)
+  Object.assign(entry, await verifyProvenance(r, { dl, artifactFile, origin: entry.origin, openpgp: ctx.openpgp }));
 
   // 4. sandboxed extraction
   await guard();
@@ -157,16 +184,7 @@ export async function processRecipe(r, ctx) {
     // A flat .pkg expands to <name>.pkg/Payload/... and Scripts; record install scripts (never run).
     entry.extraction.installerScripts = tree.files.filter((f) => /\/Scripts\//.test(f.path)).map((f) => f.path);
   }
-  if (ck.type === 'git-tree') {
-    entry.checksum = verifyGitTree(tree, { repo: ck.repo, tag: ck.tag, stripPrefix: true });
-    const gs = entry.signatures.find((s) => s.kind === 'git-tag-signature');
-    if (gs) {
-      const ts = entry.checksum.tagSignature; const cs = entry.checksum.commitSignature;
-      if (ts?.verified) Object.assign(gs, { status: 'verified', detail: `annotated tag signed by ${ts.tagger}; GitHub verification: ${ts.reason}`, verifier: 'GitHub API tag verification' });
-      else if (cs?.verified) Object.assign(gs, { status: 'verified', detail: `tag commit signature verified by GitHub (${cs.reason})`, verifier: 'GitHub API commit verification', note: 'commit signed, tag itself unsigned/lightweight' });
-      else Object.assign(gs, { status: 'none-published', detail: `tag ${ts ? `unsigned (${ts.reason})` : 'lightweight'}; commit ${cs?.reason ?? 'unsigned'}` });
-    }
-  }
+  finishTreeProvenance(r, entry, tree);
   entry.notices = tree.files.filter((f) => /(^|\/)(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT|THIRD[-_]PARTY|ACKNOWLEDG|AUTHORS)[^/]*$/i.test(f.path) || /\/legal\//.test(f.path)).map((f) => ({ path: f.path, sha256: f.sha256, size: f.size }));
 
   // 5. Armor scan: the archive itself, then every executable / library / script (or everything for source trees).

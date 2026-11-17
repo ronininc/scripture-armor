@@ -409,6 +409,36 @@ function computeVerdictRisk(findings, confidence) {
 const SRC_PACKS = [...RULE_PACK.src_packs, ...CALIBRATION.src_packs].map((p) => ({ ...p, re: packRegExp(p.re) }));
 const OFF_LANG = CALIBRATION.off_language;
 
+// scan-rules/3 (2026-11-17, supply-gate FP pass) — both data in
+// shield-packs/scan-calibration.json:
+//  * refinements: a rule whose baseline token also matches INSIDE a longer
+//    identifier (behavior-silent-persistence's 'systemd' in sybsystemdb,
+//    CoordinateSystemDataSetMapping, DisplaySubsystemDescription) scores only
+//    where the refined pattern matches too; otherwise the match is an info
+//    line naming the reason.
+//  * comment_lines: a whole-line '#' comment is not code — but only when
+//    EVERY detected language treats '#' as a comment (C's #define, PHP's #[,
+//    JS are excluded by construction; 'unknown' never qualifies), never on
+//    line 1 '#!' (env -S runs arguments), never on a parser directive or
+//    encoding cookie, and never when the line carries a marker that executes
+//    code from inside a multi-line string of one of those languages
+//    (sh `…` $( ${ — Perl @{ ${ — Python f-string { — Ruby #{).
+const COMMENT = CALIBRATION.comment_lines ?? null;
+const REFINE_BASIS = CALIBRATION.refinements?.basis ?? 'pattern-refined';
+const REFINED = new Map(Object.entries(CALIBRATION.refinements?.rules ?? {}).map(([rule, r]) => [rule, { re: packRegExp(r.re), reason: r.reason }]));
+const COMMENT_DIRECTIVES = (COMMENT?.directives ?? []).map((d) => ({ re: packRegExp(d.re), lines: d.first_lines ?? null }));
+export function commentInertLine(langs) {
+  const set = langs instanceof Set ? langs : new Set(langs);
+  if (!COMMENT || !set.size || [...set].some((l) => !COMMENT.langs.includes(l))) return () => false;
+  const guards = [...new Set([...set].flatMap((l) => COMMENT.guards[l] ?? []))];
+  return (line, i) => {
+    if (!/^\s*#/.test(line)) return false;
+    if (i === 0 && /^#!/.test(line)) return false;
+    if (COMMENT_DIRECTIVES.some((d) => (d.lines == null || i < d.lines) && d.re.test(line))) return false;
+    return !guards.some((g) => line.includes(g));
+  };
+}
+
 export function scanSourceText(text, name, targetSha) {
   const started = new Date().toISOString();
   const t0 = Date.now();
@@ -433,13 +463,28 @@ export function scanSourceText(text, name, targetSha) {
     location: name || '(source)',
     detail: `languages: ${detected.langs.join(', ')} (${detected.evidence.join('; ')}) — rules score only for these languages; off-language token matches are recorded as info`,
   });
+  // scan-rules/3: whole-line '#' comments (see commentInertLine) and
+  // token-boundary refinements (REFINED) are recorded as labelled info
+  // lines — never dropped, never scored. Off-language is decided first, so
+  // scan-rules/2 off-language records are unchanged.
+  const inert = commentInertLine(langSet);
   for (const pack of SRC_PACKS) {
     const applies = ruleApplies(pack, langSet);
+    const refined = REFINED.get(pack.rule);
     lines.forEach((line, i) => {
       if (pack.re.test(line)) {
-        findings.push(applies ? {
+        const was = capSeverity(pack.sev, 'high');
+        const why = !applies ? null
+          : refined && !refined.re.test(line) ? { basis: REFINE_BASIS, detail: `${pack.detail} — NOT SCORED: ${refined.reason}; token match recorded, not scored (was ${was} under scan-rules/2)` }
+          : inert(line, i) ? { basis: COMMENT.basis, detail: `${pack.detail} — NOT SCORED: whole-line # comment in a ${detected.langs.join('/')} file (every detected language treats # as a comment; the line carries no interpolation marker that could run code inside a string); token match recorded, not scored (was ${was} under scan-rules/2)` }
+          : null;
+        findings.push(applies && !why ? {
           rule: pack.rule, severity: capSeverity(pack.sev, 'high'), basis: 'pattern',
           location: `${name}:${i + 1}`, detail: pack.detail,
+          excerpt: line.trim().slice(0, 200),
+        } : why ? {
+          rule: pack.rule, severity: 'info', basis: why.basis,
+          location: `${name}:${i + 1}`, detail: why.detail,
           excerpt: line.trim().slice(0, 200),
         } : {
           rule: pack.rule, severity: OFF_LANG.severity, basis: OFF_LANG.basis,
@@ -533,13 +578,14 @@ export function scanSourceText(text, name, targetSha) {
 // (shield-rulepack scanWithPack over the baseline pack) with this scanner's
 // record for the same text. Every baseline pattern finding must still be
 // present (same rule, location, excerpt) — either at its baseline severity
-// or as an explicitly labelled off-language info line. Only the derived
+// or as an explicitly labelled info line (off-language; scan-rules/3: a
+// whole-line comment or a token-boundary refinement). Only the derived
 // composite may disappear (it is recomputed from the surviving highs).
 export function calibrationDelta(baseline, calibrated) {
   const key = (f) => `${f.rule}|${f.location}|${f.excerpt ?? ''}`;
   const have = new Map();
   for (const f of calibrated.findings || []) { const k = key(f); if (!have.has(k)) have.set(k, []); have.get(k).push(f); }
-  const out = { preserved: 0, offLanguage: 0, dropped: [], changedSeverity: [] };
+  const out = { preserved: 0, offLanguage: 0, comment: 0, refined: 0, dropped: [], changedSeverity: [] };
   for (const f of baseline.findings || []) {
     if (f.rule === 'source-composite-critical') continue;
     const hits = have.get(key(f));
@@ -547,6 +593,8 @@ export function calibrationDelta(baseline, calibrated) {
     const g = hits.shift();
     if (g.severity === f.severity && g.basis === f.basis) out.preserved++;
     else if (g.basis === OFF_LANG.basis && g.severity === OFF_LANG.severity) out.offLanguage++;
+    else if (COMMENT && g.basis === COMMENT.basis && g.severity === 'info') out.comment++;
+    else if (g.basis === REFINE_BASIS && g.severity === 'info') out.refined++;
     else out.changedSeverity.push({ rule: f.rule, location: f.location, from: f.severity, to: g.severity });
   }
   return out;
@@ -1167,6 +1215,82 @@ export async function scanBinaryPartial(targetAbs, { policy, storeDir, targetSha
     started, duration_ms: Date.now() - t0, analysis_confidence: 'partial',
     findings,
     shortfalls: [...(n.shortfalls || []), { kind: 'partial-analysis', what: 'auto-analysis, call graph, sink reachability, decompilation', disposition: 'not-performed', reason: String(engineError || 'full analysis failed').slice(0, 300) }],
+    counts, verdict: counts.critical > 0 ? 'critical' : 'partial', risk, override: null,
+  };
+}
+
+// Go build information (Go >= 1.18 inline format, as `go version -m`
+// reads it): toolchain version, main module, every linked dependency
+// module with version and go.sum hash, replacements and build settings.
+// Pure byte parsing of the '\xff Go buildinf:' blob — nothing is run.
+// Returns null when the file carries no Go build information.
+const GO_BUILDINFO_MAGIC = Buffer.from('\xff Go buildinf:', 'latin1');
+export function parseGoBuildInfo(buf) {
+  let at = buf.indexOf(GO_BUILDINFO_MAGIC);
+  while (at >= 0 && at % 16 !== 0) at = buf.indexOf(GO_BUILDINFO_MAGIC, at + 1);
+  if (at < 0 || at + 32 > buf.length) return null;
+  const flags = buf[at + 15];
+  if (!(flags & 0x2)) return { format: 'pointer (pre-Go 1.18)', parsed: false, goVersion: null, path: null, main: null, deps: [], settings: {} };
+  let p = at + 32;
+  const readStr = () => {
+    let n = 0; let shift = 0;
+    for (let i = 0; i < 10; i++) { const b = buf[p++]; if (b === undefined) return null; n += (b & 0x7f) * 2 ** shift; shift += 7; if (!(b & 0x80)) break; }
+    if (!Number.isSafeInteger(n) || p + n > buf.length || n > 16 * 1024 * 1024) return null;
+    const s = buf.subarray(p, p + n).toString('utf8'); p += n; return s;
+  };
+  const goVersion = readStr(); let mod = readStr();
+  if (goVersion == null || mod == null) return { format: 'inline', parsed: false, goVersion: goVersion ?? null, path: null, main: null, deps: [], settings: {} };
+  if (mod.length >= 33 && mod[mod.length - 17] === '\n') mod = mod.slice(16, -16);
+  const out = { format: 'inline', parsed: true, goVersion, path: null, main: null, deps: [], settings: {} };
+  let last = null;
+  for (const line of mod.split('\n')) {
+    const f = line.split('\t');
+    if (f[0] === 'path') out.path = f[1] ?? null;
+    else if (f[0] === 'mod') out.main = { path: f[1], version: f[2] ?? null, sum: f[3] ?? null };
+    else if (f[0] === 'dep') { last = { path: f[1], version: f[2] ?? null, sum: f[3] ?? null }; out.deps.push(last); }
+    else if (f[0] === '=>' && last) last.replace = { path: f[1], version: f[2] ?? null, sum: f[3] ?? null };
+    else if (f[0] === 'build' && f[1]) { const i = f[1].indexOf('='); if (i > 0) out.settings[f[1].slice(0, i)] = f[1].slice(i + 1); }
+  }
+  return out;
+}
+
+// Static-table PARTIAL analysis (scan-rules/3, opt-in by the caller): the
+// cheapest honest record for a binary whose Ghidra analysis cannot finish
+// on this host. Built ONLY from tables read without executing or
+// disassembling anything — the dynamic import table (nm -u), linked
+// libraries (otool -L), Go build information, embedded strings and
+// pclntab function names — and normalized by the SAME binary-lane rules
+// (network imports are inventory; network + process execution / code
+// loading composes into network-exec-capability). No call graph, no
+// sink reachability, no decompilation, no data flow: the verdict is
+// 'partial' (or 'critical' if a critical fact is found even so), never
+// 'pass', and it never replaces the file's own verdict.
+export function scanBinaryStaticPartial(tables, { targetSha, storeDir, engineError = null }) {
+  const started = new Date().toISOString();
+  const t0 = Date.now();
+  const imports = [...new Set((tables.imports ?? []).map((n) => String(n).replace(/^_/, '').replace(/\$.*$/, '')))];
+  const strings = (tables.urls ?? []).slice(0, 20).map((value, i) => ({ value, addr: `strtab#${i}` }));
+  const obs = { functions_count: null, imports: imports.map((name) => ({ name })), call_paths: [], call_sites: [], sections: [], strings };
+  const n = normalizeBinaryFindings(obs, targetSha, storeDir);
+  const extra = [];
+  const gi = tables.goBuildInfo;
+  if (gi) extra.push({ rule: 'go-build-info', severity: 'info', basis: 'inventory', location: '(whole file)',
+    detail: gi.parsed ? `Go ${gi.goVersion}; main module ${gi.main?.path ?? gi.path ?? '?'} ${gi.main?.version ?? ''}; ${gi.deps.length} dependency module(s)${gi.deps.some((d) => d.replace) ? ` (${gi.deps.filter((d) => d.replace).length} replaced)` : ''}; CGO_ENABLED=${gi.settings.CGO_ENABLED ?? '?'}; -ldflags ${gi.settings['-ldflags'] ?? '(none)'}` : `Go build information present (${gi.format}) but not parsed` });
+  for (const ind of tables.indicators ?? []) extra.push({ rule: 'static-string-indicator', severity: 'info', basis: 'inventory', location: '(string table)',
+    detail: `${ind.kind}: '${ind.token}' present ${ind.count}x in the file bytes — presence of the text only, no use is proven` });
+  if (tables.libs?.length) extra.push({ rule: 'linked-libraries', severity: 'info', basis: 'inventory', location: '(load commands)', detail: `linked: ${tables.libs.slice(0, 30).join(', ')}` });
+  extra.push({ rule: 'partial-analysis', severity: 'info', basis: 'coverage', location: '(whole file)',
+    detail: `PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (${String(engineError || 'engine error').slice(0, 300)}); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'` });
+  const findings = [...n.findings, ...extra.map(attachExplanation)];
+  const { counts, risk } = computeVerdictRisk(findings, 'low');
+  if (!risk.drivers.includes('partial-analysis')) risk.drivers.push('partial-analysis');
+  risk.tier = Math.max(risk.tier, 1);
+  return {
+    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'binary',
+    engine: { name: 'static-tables', version: `nm -u + otool -L + Go buildinfo + strings (${tables.tools ?? 'macOS cctools'})`, rules: SCAN_RULES_VERSION },
+    started, duration_ms: Date.now() - t0, analysis_confidence: 'partial',
+    findings,
+    shortfalls: [{ kind: 'partial-analysis', what: 'disassembly, call graph, sink reachability, decompilation, data flow', disposition: 'not-performed', reason: String(engineError || 'full analysis failed').slice(0, 300) }],
     counts, verdict: counts.critical > 0 ? 'critical' : 'partial', risk, override: null,
   };
 }
