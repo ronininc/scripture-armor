@@ -34,6 +34,8 @@ import { atomicWrite } from './checkpoint.mjs';
 export const FORMAT = Object.freeze({ manifest: 'scripture-armor.vault-manifest/1', entry: 'scripture-armor.vault-entry/5', wrap: 'scripture-armor.vault-wrap/1' });
 const ENTRY_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const PURPOSE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
+const RECORD_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const RECORD_MAX_BYTES = 16384;
 const OWNER_ENTRY = '_owner-signing';
 const ARGON_ALG = 'argon2id-v1';
 const GRANT_TTL_MAX_MS = 120_000;
@@ -226,7 +228,7 @@ export function createVault({ dir, checkpoint, passphrase, kdf = KDF_PROFILES.in
       format: FORMAT.manifest, vaultId, tier, kdfProfile: kdf.profile, wrap1Alg: ARGON_ALG, epoch, generation, createdAtMs: now(), prevDigest: null,
       ownerKeys: owner.pub, ownerFp: owner.fp, revokedOwnerFps: [], vkCommit: vkCommit(vk, vaultId, epoch),
       wraps: { 'wrap-1': { alg: ARGON_ALG, ...w1 }, 'wrap-2': { alg: ARGON_ALG, ...w2 } },
-      ownerEntry, entries: {}, policy: null, log: { count: 0, head: '0'.repeat(64) }, reanchor: null,
+      ownerEntry, entries: {}, policy: null, records: {}, log: { count: 0, head: '0'.repeat(64) }, reanchor: null,
     };
     commitManifest(L, checkpoint, body, owner.priv, vk, 0);
     return { vaultId, recoveryWords: rec.words, tier, kdfProfile: kdf.profile };
@@ -274,6 +276,8 @@ export function openVault({ dir, checkpoint, now = Date.now }) {
     status,
     /** Owner public keys from the verified, checkpoint-pinned manifest (usable while locked). */
     ownerPublicKeys: () => ({ ...v.body.ownerKeys, fp: v.body.ownerFp, revokedFps: [...v.body.revokedOwnerFps] }),
+    /** A PUBLIC record from the verified, checkpoint-pinned manifest (usable while locked), or null. */
+    record: (name) => readRecord(v.body, name),
     unlock(auth) { return unlockSession(L, checkpoint, v, auth, now); },
   });
 }
@@ -353,10 +357,35 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
     status: () => ({ state: locked ? 'locked' : 'unlocked', vaultId: body.vaultId, generation: body.generation, epoch: body.epoch, ownerFp: body.ownerFp, entries: Object.keys(body.entries).length, releases: body.log.count }),
     list() { live(); return Object.entries(body.entries).map(([id, e]) => ({ id, label: e.label, purposes: [...e.purposes], version: e.version })); },
     ownerPublicKeys: () => ({ ...body.ownerKeys, fp: body.ownerFp, revokedFps: [...body.revokedOwnerFps] }),
+    record: (name) => readRecord(body, name),
+    /**
+     * Set (or clear, value:null) a PUBLIC record in the signed, MACed, checkpointed manifest. For
+     * non-secret bindings that must survive restart and be checked while LOCKED (a firewall device
+     * PUBLIC key, a policy revision anchor, migration markers). Never put secrets here: records are
+     * plaintext metadata. Needs a fresh 'record' grant whose purpose is the record name.
+     */
+    setRecord({ name, value, grant }) {
+      live();
+      if (!RECORD_NAME.test(name || '')) fail('record-invalid', 'name must match ' + RECORD_NAME);
+      let bytes = null;
+      if (value !== null) {
+        try { bytes = Buffer.from(canonicalJson(value)); } catch { fail('record-invalid', 'value must be canonical JSON (safe integers, strings, bools, null, arrays, plain objects)'); }
+        if (bytes.length > RECORD_MAX_BYTES) fail('record-invalid', `value larger than ${RECORD_MAX_BYTES} bytes`);
+      }
+      consume(grant, { action: 'record', entryId: null, purpose: name, requester: null });
+      const b = nextBody((nb) => {
+        const recs = { ...(nb.records || {}) };
+        if (value === null) delete recs[name]; else recs[name] = JSON.parse(bytes.toString('utf8'));
+        nb.records = recs;
+        nb.log = appendLog({ event: value === null ? 'record-cleared' : 'record-set', entryId: null, purpose: name, requester: null });
+      });
+      commit(b);
+      return { name, generation: b.generation };
+    },
     /** Fresh local authorization -> single-use grant bound to action/entry/purpose/requester. */
     authorize({ action, entryId = null, purpose = null, requester = null, ttlMs = 30_000, ...authn }) {
       live();
-      if (!['release', 'add', 'delete', 'owner-sign', 'rotate'].includes(action)) fail('authorization-invalid', 'unknown action');
+      if (!['release', 'add', 'delete', 'owner-sign', 'rotate', 'record'].includes(action)) fail('authorization-invalid', 'unknown action');
       if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > GRANT_TTL_MAX_MS) fail('authorization-invalid', 'ttl');
       verifyFresh(authn);
       const id = crypto.randomBytes(16).toString('hex');
@@ -460,6 +489,11 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
     lock() { locked = true; wipe(vk); wipe(lk); ownerPriv = null; grants.clear(); },
   };
   return Object.freeze(session);
+}
+
+function readRecord(body, name) {
+  const r = (body.records || {})[name];
+  return r === undefined ? null : structuredClone(r);
 }
 
 function publicFromPrivate(priv) {
