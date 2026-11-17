@@ -1,0 +1,11 @@
+[2026-11-17T22:45:14Z] lock acquired (/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/heavy.lock); commit f22cca609bbb88f6b7f054f6349c24a9f178f60e; pressure=1 free=9.5Gi
+Preparing worktree (detached HEAD f22cca6)
+HEAD is now at f22cca6 Release gate: parse the canonical scan record (pretty-printed JSON) instead of a compact-JSON regex
+[2026-11-17T22:45:15Z] building UNSIGNED candidate from f22cca609bbb88f6b7f054f6349c24a9f178f60e
+[2026-11-17T22:45:35Z] build exit=0 size=954M free=8.5Gi
+[2026-11-17T22:45:35Z] bundled node: v26.4.0
+PASS    [1-integrity-after] KEYCHAIN TRIPWIRE: no Keychain tool was executed during the run — {"attemptsAfterSelfTest":0}
+
+PRODUCT-FLOW pass=152 fail=2 not-run=5 info=20 (76s) evidence=/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/armor-product-e2e/gate-f22cca6/product-flow.evidence.json
+[2026-11-17T22:46:52Z] product-flow exit=1 (0 = every check passed; 1 = failures recorded; 97 = Keychain tripwire abort)
+[2026-11-17T22:46:53Z] cleanup done; free: 9.5Gi
