@@ -70,7 +70,8 @@ export const RECIPES = [
   },
   {
     tool: 'exiftool', version: '13.64', platform: P, kind: 'upstream-source-release', upstream: 'https://exiftool.org',
-    artifact: { url: 'https://exiftool.org/Image-ExifTool-13.64.tar.gz', name: 'Image-ExifTool-13.64.tar.gz', extract: 'tar', approxMB: 30 },
+    // exiftool.org links the release to its SourceForge project; the trust anchor is exiftool.org/checksums.txt (SHA2-256).
+    artifact: { url: 'https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.64.tar.gz/download', name: 'Image-ExifTool-13.64.tar.gz', extract: 'tar', approxMB: 8 },
     checksum: { type: 'file', url: 'https://exiftool.org/checksums.txt', name: 'checksums.txt' },
     signatures: [{ type: 'none', kind: 'publisher-signature', detail: 'exiftool.org publishes checksums.txt (SHA1/SHA2-256/MD5) only; no OpenPGP signature or attestation exists for the Perl distribution' }],
     licence: { spdx: 'Artistic-1.0-Perl OR GPL-1.0-or-later', class: 'perl-terms' },

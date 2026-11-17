@@ -50,6 +50,8 @@ export const ORIGIN_KINDS = Object.freeze({
   'github-raw': { prefix: (o) => `https://raw.githubusercontent.com/${o.repo}/`, hosts: ['raw.githubusercontent.com'] },
   'nodejs-dist': { prefix: () => 'https://nodejs.org/dist/', hosts: ['nodejs.org'] },
   exiftool: { prefix: () => 'https://exiftool.org/', hosts: ['exiftool.org'] },
+  // exiftool.org links its release downloads to SourceForge (mirror network); the trust anchor is exiftool.org/checksums.txt.
+  sourceforge: { prefix: (o) => `https://sourceforge.net/projects/${o.project}/files/`, hosts: ['sourceforge.net', 'downloads.sourceforge.net', '*.dl.sourceforge.net'] },
   openwall: { prefix: () => 'https://www.openwall.com/', hosts: ['www.openwall.com'] },
   'github-user-keys': { prefix: (o) => `https://github.com/${o.user}.gpg`, hosts: ['github.com'] },
   // Public keyservers: KEYS ONLY, and only with the fingerprint pinned from the publisher's own page (expectFingerprints).
@@ -67,7 +69,7 @@ export const TOOL_ORIGINS = Object.freeze({
   gobuster: [{ kind: 'github-release', repo: 'OJ/gobuster' }],
   dalfox: [{ kind: 'github-release', repo: 'hahwul/dalfox' }],
   clamav: [{ kind: 'github-release', repo: 'Cisco-Talos/clamav' }, { kind: 'github-raw', repo: 'Cisco-Talos/clamav-documentation' }],
-  exiftool: [{ kind: 'exiftool' }],
+  exiftool: [{ kind: 'exiftool' }, { kind: 'sourceforge', project: 'exiftool' }],
   'testssl-sh': [{ kind: 'github-archive', repo: 'testssl/testssl.sh' }],
   sqlmap: [{ kind: 'pypi', project: 'sqlmap' }, { kind: 'pypi-json', project: 'sqlmap' }, { kind: 'github-archive', repo: 'sqlmapproject/sqlmap' }],
   'ssh-audit': [{ kind: 'github-release', repo: 'jtesta/ssh-audit' }],
@@ -109,7 +111,8 @@ export async function fetchArtifact(tool, url, dest, { maxBytes = 2 * 1024 ** 3,
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       const next = new URL(res.headers.get('location'), cur).toString();
       const nu = new URL(next);
-      if (nu.protocol !== 'https:' || !origin.hosts.includes(nu.hostname)) throw gateError('REDIRECT_REFUSED', `redirect to ${nu.protocol}//${nu.hostname} leaves the allow-listed hosts for ${tool}`);
+      const hostOk = origin.hosts.some((h) => (h.startsWith('*.') ? nu.hostname.endsWith(h.slice(1)) && /^[a-z0-9-]+$/.test(nu.hostname.slice(0, -h.length + 1)) : nu.hostname === h));
+      if (nu.protocol !== 'https:' || !hostOk) throw gateError('REDIRECT_REFUSED', `redirect to ${nu.protocol}//${nu.hostname} leaves the allow-listed hosts for ${tool}`);
       hops.push(next); cur = next; continue;
     }
     break;
@@ -139,7 +142,7 @@ export function parseChecksums(text, { algo = 'sha256' } = {}) {
     const line = raw.trim(); if (!line || line.startsWith('#')) continue;
     let m = line.match(new RegExp(`^([a-fA-F0-9]{${len}})\\s+\\*?(.+)$`));
     if (m) { out.set(path.posix.basename(m[2].trim()), m[1].toLowerCase()); continue; }
-    m = line.match(new RegExp(`^${algo.toUpperCase()}\\s*\\((.+)\\)\\s*=\\s*([a-fA-F0-9]{${len}})$`, 'i'));
+    m = line.match(new RegExp(`^(?:${algo.toUpperCase()}|SHA2-${algo.slice(3)})\\s*\\((.+)\\)\\s*=\\s*([a-fA-F0-9]{${len}})$`, 'i'));
     if (m) { out.set(path.posix.basename(m[1].trim()), m[2].toLowerCase()); continue; }
     m = line.match(new RegExp(`^([a-fA-F0-9]{${len}})$`));
     if (m) out.set('', m[1].toLowerCase()); // single-file .sha256
