@@ -367,6 +367,8 @@ No mechanism here is rollback-proof. Detection is only as strong as the checkpoi
 
 `test:vault` and `test:firewall` in `package.json` now include the new files.
 
+**Legacy dock behaviour unchanged** (no vault on the identity). `TMPDIR=/tmp/<short> node test/run-tests-v2-airlock.mjs` gives the same results on this branch and on base `fafa008` (exported with `git archive`): 47 checks, **39 PASS, 8 FAIL**, the PASS/FAIL lines are identical, and both runs end with the same harness ENOENT. All 8 failures are the binary-scan steps: `GHIDRA_NOT_FOUND`, because Ghidra is not installed and the binary scan fails closed. The harness leaked one test vaultd per run, on its temp identity; I killed both by PID.
+
 ### 9.5 Remaining blockers
 
 1. **Owner decision and approval: running the identity migration on a real store.** The command exists and refuses to run without explicit paths. It has never been run against `~/.scripture-armor`, `~/.kingmaker/scripture-armor` or any live identity. Retiring stops vaultd's unattended features until design §9 is built.
