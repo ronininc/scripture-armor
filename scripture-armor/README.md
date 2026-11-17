@@ -2,15 +2,21 @@
 
 **Seal any file — or an entire repository — inside a closed loop only its
 own machine can open, and know by hash if it ever comes back wrong.**
-Zero-dependency Node.js ≥ 24. No npm install, no network, no account.
-`node:crypto`, `node:fs`, `node:net`, and nothing else.
+The CLI and vault daemon are zero-dependency Node.js ≥ 24: no npm install,
+no network, no account — `node:crypto`, `node:fs`, `node:net`, and nothing
+else. The packaged app bundles its own verified Node runtime, and its
+dashboard needs an account and a signed membership receipt for paid features.
+
+> **1.2.4 candidate:** see `docs/release/` in the source repository for install, upgrade, recovery,
+> security-model and release notes, and `docs/release/CLAIMS-AUDIT.md` for
+> statements in this README that the candidate changed.
 
 Scripture Armor began as a design for one person's key vault. It is
 released on its own because the problem it answers is everyone's:
 public-key cryptography is under a closing window (see *Threat model*),
 recorded ciphertext is a time capsule for whoever breaks the math later,
 and most "encrypted file" tools still reduce to a password somebody can
-phish, reuse, or brute-force offline. Scripture Armor has no password.
+phish, reuse, or brute-force offline. A Scripture Armor package has no password.
 There is a *machine* instead: the copy you sealed to, a registry of the
 hashes that machine issued, and an owner who approves every opening.
 
@@ -24,7 +30,9 @@ hashes that machine issued, and an owner who approves every opening.
   *DNS: the agnostic-tracks surface for traffic*).
 - `dashboard.mjs` — the standalone Vanta-black owner UI: one governed
   activation, the protection feed, Scan and reversible Clean. It binds only
-  to loopback and its API requires a fresh per-process token.
+  to loopback; its API requires the session cookie from a one-time launch
+  redeem and, in the packaged app, the native per-launch proof (no token is
+  rendered into the page).
 - `credential-vault.mjs` — manifest-driven credential migration. Activation
   imports only entries explicitly listed by the Launcher, seals them to this
   device with the v4 hybrid X25519 + ML-KEM-768 package format, verifies a
@@ -51,7 +59,8 @@ manifest, the UI previews its item count and imports those named credentials
 on activation. Originals stay in place unless you separately consent to the
 disclosed private plaintext backup move. Scripture Armor never sweeps the device for unrelated passwords
 or prints secret values. After activation, the app surface contains the
-post-quantum vault status, the event feed, **Scan**, and **Clean**. Clean means
+credential-store status (v4 hybrid packages; activation does not create
+the v5 vault), the event feed, **Scan**, and **Clean**. Clean means
 quarantine with a recorded destination and rollback path; it never means
 unlogged deletion.
 
@@ -152,7 +161,7 @@ SCRIPTURE-ARMOR v1
 
   | Field | What it is / does |
   |---|---|
-  | `v` | Format version (1). |
+  | `v` | Format version. New packages are v4; frames below v4 are refused (FORMAT.md, *Version policy*). |
   | `canary` | Random UUID minted at wrap time. The packet's identity — the name the registry knows it by and the name a beacon event reports. |
   | `created` | Wrap timestamp (ISO 8601). |
   | `expiry` | Optional expiry timestamp, or null. Policy stated by the frame, enforced by an honest daemon. Registered at egress and compared at return, so editing it breaks the return-match even if the frame is re-signed. |
@@ -176,7 +185,10 @@ SCRIPTURE-ARMOR v1
   *and* ML-KEM-768 encapsulation, the two shared secrets concatenated
   into a single HKDF — an attacker must break both, so a future
   quantum machine that shatters X25519 still faces the ML-KEM secret,
-  and harvest-now/decrypt-later is closed for every v4 package. The
+  and harvest-now/decrypt-later is closed for every v4 package as long
+  as ML-KEM-768 holds (a design claim; the independent cryptographic
+  review is pending). This covers confidentiality; sender authenticity
+  needs the sender's enrolled ML-DSA key pinned (F-3, 1.2.4). The
   frame is **dual-signed**: Ed25519 *and* ML-DSA-65 over the same
   signed data; a v4 frame whose PQ signature or KEM block is stripped
   does not verify and does not open — downgrade is a refusal, never a
@@ -184,8 +196,10 @@ SCRIPTURE-ARMOR v1
   for the same reason. Pre-v4 identities gain PQ keys automatically,
   in place, the first time they are loaded — seal/sign fingerprints,
   trust relationships, and registry entries are untouched. Legacy
-  v1–v3 packages still open, under exactly the cryptography they were
-  honestly sealed with; re-seal them to move them under v4. The
+  v1–v3 packages are refused by default (1.2.4, F-3b); an owner can
+  read one old package at a time with the audited offline
+  `open-standalone.mjs --legacy-classical-read`, then re-seal it under
+  v4. The
   runtime requirement moved with the math: **Node ≥ 24** (ML-KEM /
   ML-DSA in the standard library), and the armor fails closed on a
   runtime that lacks them rather than sealing classical-only.
@@ -812,8 +826,12 @@ never carry confidentiality.
 Packages are `SCRIPTURE-ARMOR v1` — the same format as the original
 internal tools; this fix changes daemon behavior, not the package
 format. Identities are interchangeable via `--identity-dir`; an
-identity created by either tool works in both, and packages wrapped by
-either open in both. One operational consequence of the closed loop:
+identity created by either tool works in both. The header line stays
+`SCRIPTURE-ARMOR v1`, but since 1.2.4 the frame version must be v4 or
+higher: v1–v3 packages are refused by every verifier and open only
+through the audited offline `open-standalone.mjs
+--legacy-classical-read` (FORMAT.md, *Version policy*). One operational
+consequence of the closed loop:
 packages wrapped by an older tool that never registered issuances are
 refused by this daemon as never-issued until their issuances are
 recorded — `node armor.mjs register <file.scripture>` does exactly
@@ -852,9 +870,11 @@ The full battery across every suite — `run-tests.mjs`,
 `run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
 `run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
 `run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
-`run-tests-gemini-fix.mjs` — totals **431 checks** (53 + 83 + 94 +
-61 + 27 + 68 + 22 + 23; the scan suite additionally defers 4 checks
-to the cell suite).
+`run-tests-gemini-fix.mjs` — totalled **431 checks** when this section
+was written (2026-10). That count is historical; current counts are in
+`docs/release/RELEASE-NOTES-1.2.4.md` §1 (at 736ec5e: 568 node tests,
+544 pass, 0 fail, 23 skip, 1 todo; legacy harness 53/53; security suite
+54/54).
 
 ## License
 
@@ -863,8 +883,12 @@ commercial software: not free, and not open source. Access is
 application-gated — membership is arranged in direct conversation
 with Ronin Inc ($99 per month), and there is no self-serve
 checkout. Membership covers improvements: if a membership lapses,
-the version you already hold keeps working in full; only future
-upgrades stop. What you wrap in the armor stays yours.
+protection that is already running keeps running on its last verified
+rules, and your vault and sealed packages stay fully usable; updates
+and new paid features pause until renewal, including new Little
+Brother assessments (current policy `LB_LAPSE_POLICY =
+'refuse-new-assessments'`; owner decision pending). What you wrap in
+the armor stays yours.
 
 ## Origin
 
@@ -885,8 +909,9 @@ The independent frozen opener always requires an explicit absolute
 `--identity-dir`; it never guesses an installation or starts a daemon.
 
 The bundle records prerequisite versions, native hash and executable modes.
-It still requires a supported installed Node runtime and does not claim signing,
-notarization or operating-system service installation. Use the real Ghidra bad/clean
+Since 1.2.4 it carries its own verified Node runtime (v26.4.0, pinned in
+`BUNDLE.json`) and refuses any other; a source checkout needs Node ≥ 24. It does
+not claim signing, notarization or operating-system service installation. Use the real Ghidra bad/clean
 regressions in addition to prerequisite startup checks. Mac activation cells remain
 unavailable; static analysis and separate stores do not create an isolated VM
 or stop an unrestricted same-user process from reading owner-accessible files.
