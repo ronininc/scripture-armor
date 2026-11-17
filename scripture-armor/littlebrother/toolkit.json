@@ -2,8 +2,14 @@
   "schema": "scripture-armor.lb-toolkit/1",
   "kind": "catalog",
   "updated": "2026-11-17",
-  "note": "Source catalog for Scripture Armor's Little Brother native toolkit. It names every tool, per platform, with the exact bytes Armor may ship. It is NOT the per-platform manifest a packaged build carries: lb-assemble-toolkit.mjs turns this catalog plus LOCALLY PRESENT authorized binaries into that manifest (kind 'platform') and build-standalone --lb-toolkit stages it over this file. A bundle that carries only this catalog reports the toolkit as 'absent' (no binaries for this platform). Status values: 'local-build' = bytes present on the build Mac and pinned here; 'system-runtime-not-shippable' = a platform system binary that may be used at runtime but never copied into Armor; 'missing' = nothing authorized is present. A tool is only claimed to work where a test ran it ('tested').",
-  "platforms": ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win32-x64"],
+  "note": "Source catalog for Scripture Armor's Little Brother native toolkit. It names every tool, per platform, with the exact bytes Armor may ship. It is NOT the per-platform manifest a packaged build carries: lb-assemble-toolkit.mjs turns this catalog plus LOCALLY PRESENT authorized binaries into that manifest (kind 'platform') and build-standalone --lb-toolkit stages it over this file. A bundle that carries only this catalog reports the toolkit as 'absent' (no binaries for this platform). Status values: 'local-build' = bytes present on the build Mac and pinned here; 'system-runtime-not-shippable' = a platform system binary that may be used at runtime but never copied into Armor; 'missing' = nothing authorized is present. A tool is only claimed to work where a test ran it ('tested'). SUPPLY GATE (2026-11-17): only bytes admitted by lb-supply-gate.mjs (recorded in littlebrother/supply/inventory.json) may be shippable here; lb-assemble-toolkit.mjs re-checks that admission. Quarantined tools are not added.",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "linux-arm64",
+    "win32-x64"
+  ],
   "tools": [
     {
       "name": "nuclei",
@@ -11,9 +17,19 @@
       "version": "3.11.1",
       "licence": "MIT",
       "licenceFile": "littlebrother/licenses/nuclei.LICENSE",
-      "licenceSource": { "path": "/opt/homebrew/Cellar/nuclei/3.11.1/LICENSE.md", "sha256": "5fa6644d2dd1987a79c06f4af210d2cf8cfc4ee799999029d0f9980c9cf95a2c" },
-      "notices": { "status": "missing", "required": "Third-party Go module notices (nuclei links MPL-2.0 and other modules). The local Homebrew sbom.spdx.json lists 3 packages with NOASSERTION licences, so it cannot stand in for the module notices; generate them from the v3.11.1 go.sum (go-licenses or equivalent) before shipping." },
-      "adapter": { "preferred": "native", "native": "nuclei", "fallback": null },
+      "licenceSource": {
+        "path": "/opt/homebrew/Cellar/nuclei/3.11.1/LICENSE.md",
+        "sha256": "5fa6644d2dd1987a79c06f4af210d2cf8cfc4ee799999029d0f9980c9cf95a2c"
+      },
+      "notices": {
+        "status": "missing",
+        "required": "Third-party Go module notices (nuclei links MPL-2.0 and other modules). The local Homebrew sbom.spdx.json lists 3 packages with NOASSERTION licences, so it cannot stand in for the module notices; generate them from the v3.11.1 go.sum (go-licenses or equivalent) before shipping."
+      },
+      "adapter": {
+        "preferred": "native",
+        "native": "nuclei",
+        "fallback": null
+      },
       "linuxOnly": false,
       "source": {
         "project": "https://github.com/projectdiscovery/nuclei",
@@ -23,20 +39,36 @@
       },
       "platforms": {
         "darwin-arm64": {
-          "status": "local-build",
-          "binary": "nuclei",
-          "localPath": "/opt/homebrew/Cellar/nuclei/3.11.1/bin/nuclei",
-          "sha256": "3447153a639bf38065e94044140127a1872edc53d11a06a64472808f63659572",
-          "size": 134685330,
-          "provenance": "Homebrew homebrew/core bottle 3.11.1 (poured_from_bottle, built_as_bottle; formula source = the tag tarball above). Ad-hoc linker-signed (Identifier a.out), NOT an upstream ProjectDiscovery release artefact, so there is no upstream release sha256 to compare. Must be re-signed with Armor's Developer ID (hash changes; keep this sha256 as upstreamSha256) before a notarized build.",
-          "tested": "test/lb-engine.test.mjs runs it in dev mode against a 127.0.0.1 fixture only"
+          "status": "missing",
+          "need": "a supply-gate-ADMITTED nuclei darwin-arm64 binary. The official v3.11.1 macOS_arm64 release was fetched, checksum-verified and Armor-scanned by lb-supply-gate.mjs on 2026-11-17 and QUARANTINED (see littlebrother/supply/inventory.json tools.nuclei); it can only be released by an owner-signed acknowledgement of each finding. The previously pinned Homebrew bottle (/opt/homebrew/Cellar/nuclei/3.11.1/bin/nuclei, sha256 3447153a639bf38065e94044140127a1872edc53d11a06a64472808f63659572) is not an allow-listed official origin and was never gated, so it is no longer shippable.",
+          "previouslyPinned": {
+            "localPath": "/opt/homebrew/Cellar/nuclei/3.11.1/bin/nuclei",
+            "sha256": "3447153a639bf38065e94044140127a1872edc53d11a06a64472808f63659572",
+            "size": 134685330,
+            "provenance": "Homebrew homebrew/core bottle 3.11.1 (poured_from_bottle, built_as_bottle; formula source = the tag tarball above). Ad-hoc linker-signed (Identifier a.out), NOT an upstream ProjectDiscovery release artefact, so there is no upstream release sha256 to compare. Must be re-signed with Armor's Developer ID (hash changes; keep this sha256 as upstreamSha256) before a notarized build."
+          }
         },
-        "darwin-x64": { "status": "missing", "need": "nuclei 3.11.1 darwin-amd64 binary (upstream release zip + its sha256, or a reproducible local build from the tag tarball)" },
-        "linux-x64": { "status": "missing", "need": "nuclei 3.11.1 linux-amd64 binary (upstream release zip + its sha256)" },
-        "linux-arm64": { "status": "missing", "need": "nuclei 3.11.1 linux-arm64 binary (upstream release zip + its sha256)" },
-        "win32-x64": { "status": "missing", "need": "nuclei 3.11.1 windows-amd64 nuclei.exe (upstream release zip + its sha256); Authenticode signing; expect AV 'HackTool' flags" }
+        "darwin-x64": {
+          "status": "missing",
+          "need": "nuclei 3.11.1 darwin-amd64 binary (upstream release zip + its sha256, or a reproducible local build from the tag tarball)"
+        },
+        "linux-x64": {
+          "status": "missing",
+          "need": "nuclei 3.11.1 linux-amd64 binary (upstream release zip + its sha256)"
+        },
+        "linux-arm64": {
+          "status": "missing",
+          "need": "nuclei 3.11.1 linux-arm64 binary (upstream release zip + its sha256)"
+        },
+        "win32-x64": {
+          "status": "missing",
+          "need": "nuclei 3.11.1 windows-amd64 nuclei.exe (upstream release zip + its sha256); Authenticode signing; expect AV 'HackTool' flags"
+        }
       },
-      "templates": { "status": "missing", "need": "a curated, owner-approved subset of nuclei-templates (MIT) with its LICENSE, staged under littlebrother/templates/. A full local checkout exists at ~/nuclei-templates (not curated, not staged)." }
+      "templates": {
+        "status": "missing",
+        "need": "a curated, owner-approved subset of nuclei-templates (MIT) with its LICENSE, staged under littlebrother/templates/. A full local checkout exists at ~/nuclei-templates (not curated, not staged)."
+      }
     },
     {
       "name": "curl",
@@ -45,22 +77,51 @@
       "licence": "curl",
       "licenceFile": "littlebrother/licenses/curl.LICENSE",
       "licenceSource": null,
-      "notices": { "status": "n/a until a shippable build exists", "required": "curl COPYING plus the licences of the TLS library (e.g. OpenSSL Apache-2.0, LibreSSL ISC/BSD) and zlib it is built with" },
-      "adapter": { "preferred": "native", "native": "http-probe", "fallback": null },
+      "notices": {
+        "status": "n/a until a shippable build exists",
+        "required": "curl COPYING plus the licences of the TLS library (e.g. OpenSSL Apache-2.0, LibreSSL ISC/BSD) and zlib it is built with"
+      },
+      "adapter": {
+        "preferred": "native",
+        "native": "http-probe",
+        "fallback": null
+      },
       "linuxOnly": false,
-      "source": { "project": "https://curl.se", "sourceUrl": "https://curl.se/download.html", "upstreamRelease": false },
+      "source": {
+        "project": "https://curl.se",
+        "sourceUrl": "https://curl.se/download.html",
+        "upstreamRelease": false
+      },
       "platforms": {
         "darwin-arm64": {
           "status": "system-runtime-not-shippable",
           "runtimePath": "/usr/bin/curl",
-          "observed": { "version": "curl 8.7.1 (Apple build, libcurl SecureTransport/LibreSSL 3.3.6)", "sha256": "b636262803922ee1dd0fbf614818473ffa53c811e44fd3278c2270d3af4759d3", "signature": "Apple platform binary (com.apple.curl)" },
+          "observed": {
+            "version": "curl 8.7.1 (Apple build, libcurl SecureTransport/LibreSSL 3.3.6)",
+            "sha256": "b636262803922ee1dd0fbf614818473ffa53c811e44fd3278c2270d3af4759d3",
+            "signature": "Apple platform binary (com.apple.curl)"
+          },
           "note": "Apple system binary: part of macOS, not Armor's to redistribute, and its bytes change with OS updates. Either use the platform's own /usr/bin/curl at runtime (needs a 'platform-system' toolkit entry the packaged verifier does not support yet: it only runs binaries inside the bundle bin dir) or ship a separately licensed curl build (static build from curl.se source under the curl licence, plus its TLS and zlib licences).",
           "tested": "test/lb-engine.test.mjs runs /usr/bin/curl in dev mode against a 127.0.0.1 fixture only"
         },
-        "darwin-x64": { "status": "system-runtime-not-shippable", "runtimePath": "/usr/bin/curl", "note": "same as darwin-arm64; untested on Intel" },
-        "linux-x64": { "status": "missing", "need": "a separately licensed static curl build (curl licence + TLS/zlib licences); distro /usr/bin/curl is not guaranteed present" },
-        "linux-arm64": { "status": "missing", "need": "a separately licensed static curl build (curl licence + TLS/zlib licences)" },
-        "win32-x64": { "status": "system-runtime-not-shippable", "runtimePath": "C:\\Windows\\System32\\curl.exe", "note": "Windows 10 1803+ ships curl.exe as an OS component (not redistributable); untested" }
+        "darwin-x64": {
+          "status": "system-runtime-not-shippable",
+          "runtimePath": "/usr/bin/curl",
+          "note": "same as darwin-arm64; untested on Intel"
+        },
+        "linux-x64": {
+          "status": "missing",
+          "need": "a separately licensed static curl build (curl licence + TLS/zlib licences); distro /usr/bin/curl is not guaranteed present"
+        },
+        "linux-arm64": {
+          "status": "missing",
+          "need": "a separately licensed static curl build (curl licence + TLS/zlib licences)"
+        },
+        "win32-x64": {
+          "status": "system-runtime-not-shippable",
+          "runtimePath": "C:\\Windows\\System32\\curl.exe",
+          "note": "Windows 10 1803+ ships curl.exe as an OS component (not redistributable); untested"
+        }
       }
     }
   ],
