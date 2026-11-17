@@ -24,6 +24,7 @@ import { loadIdentity, createIdentity, publicBlock, defaultIdentityDir } from '.
 import { assertProductIdentityDir } from './product-paths.mjs';
 import { resolveEndpoint } from './daemon-transport.mjs';
 import { TERMS_TEXT, hasCurrentAcceptance, recordAcceptance } from './terms.mjs';
+import { assertBundledNodeRuntime } from './node-runtime.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +65,9 @@ function daemonAnswers(socketPath) {
 }
 
 async function main() {
+  // From a packaged bundle, refuse any Node but the verified bundled runtime
+  // (BUNDLE.json runtime.node); the daemon below inherits process.execPath.
+  assertBundledNodeRuntime(HERE);
   const flags = parseFlags(process.argv.slice(2));
   const dir = assertProductIdentityDir(flags['identity-dir'] ? path.resolve(flags['identity-dir']) : defaultIdentityDir());
   const socketPath = resolveEndpoint(flags.socket, dir);

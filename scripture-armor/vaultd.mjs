@@ -66,6 +66,8 @@ import {
   ownerDirFor, ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor, readOwnerConfirm,
 } from './armor.mjs';
 import { loadPolicy, classifyBuffer, scanDigestOf, scanFile, tierParams } from './scan.mjs';
+import { assertBundledNodeRuntime } from './node-runtime.mjs';
+import { fileURLToPath } from 'node:url';
 import {
   probeCells, createStaging, stagePayload, writeMarker, readMarker,
   listCellMarkers, destroyStaging, runSoftCell, runHardCell,
@@ -3652,8 +3654,12 @@ function main() {
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status'];
   try {
-    if (!cmd || cmd === 'serve') serve(flags);
-    else if (clientCmds.includes(cmd)) {
+    if (!cmd || cmd === 'serve') {
+      // A daemon served from a packaged bundle runs only on that bundle's
+      // verified Node runtime (no-op in a source checkout).
+      assertBundledNodeRuntime(path.dirname(fileURLToPath(import.meta.url)));
+      serve(flags);
+    } else if (clientCmds.includes(cmd)) {
       clientMain(cmd, flags, pos).catch((err) => {
         console.error(`error: ${err.message}`);
         process.exit(1);

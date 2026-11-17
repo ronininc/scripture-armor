@@ -6,6 +6,16 @@ ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
 OUT=${1:-"$ARMOR/../dist/Scripture Armor.app"}
 GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
 JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
+# The app carries its own Node runtime (1.2.4). SCRIPTURE_NODE_DIST names a
+# self-contained Node distribution directory (bin/node + LICENSE); for a local
+# test build only, SCRIPTURE_NODE_BIN plus SCRIPTURE_ALLOW_NONPORTABLE_NODE=1
+# accepts a binary that still loads libraries from outside the bundle.
+if [ -z "${SCRIPTURE_NODE_DIST:-}" ] && [ -z "${SCRIPTURE_NODE_BIN:-}" ]; then
+  echo "release refused: set SCRIPTURE_NODE_DIST to the verified Node distribution to bundle" >&2; exit 1
+fi
+# Version source of truth: package.json (plutil reads JSON; no Node needed).
+VERSION=$(/usr/bin/plutil -extract version raw -o - "$ARMOR/package.json")
+case "$VERSION" in *[!0-9.]*|'') echo "release refused: invalid package.json version: $VERSION" >&2; exit 1 ;; esac
 
 test ! -e "$OUT" || { echo "release refused: output already exists: $OUT" >&2; exit 1; }
 APP_CONTENTS="$OUT/Contents"
@@ -44,9 +54,13 @@ if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
 if [ -n "${SCRIPTURE_VERIFIED_RUNTIME_MANIFEST:-}" ]; then
   set -- "$@" --verified-runtime-manifest "$SCRIPTURE_VERIFIED_RUNTIME_MANIFEST" --verified-runtime-sha256 "${SCRIPTURE_VERIFIED_RUNTIME_SHA256:?runtime inventory pin required}"
 fi
+if [ -n "${SCRIPTURE_NODE_DIST:-}" ]; then set -- "$@" --node-dist "$SCRIPTURE_NODE_DIST"; fi
+if [ -n "${SCRIPTURE_NODE_BIN:-}" ]; then set -- "$@" --node-bin "$SCRIPTURE_NODE_BIN"; fi
+if [ -n "${SCRIPTURE_NODE_LICENSE:-}" ]; then set -- "$@" --node-license "$SCRIPTURE_NODE_LICENSE"; fi
+if [ "${SCRIPTURE_ALLOW_NONPORTABLE_NODE:-0}" = "1" ]; then set -- "$@" --allow-nonportable-node; fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 
-cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
+cat > "$APP_CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -56,14 +70,20 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Scripture Armor</string>
 <key>CFBundleIconFile</key><string>ScriptureArmor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.2.3</string>
-<key>CFBundleVersion</key><string>1.2.3</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$VERSION</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 
 plutil -lint "$APP_CONTENTS/Info.plist"
+# SCRIPTURE_NO_SIGN=1 leaves the bundle completely unsigned (no ad-hoc
+# signature either) for local verification; release signing happens elsewhere.
+if [ "${SCRIPTURE_NO_SIGN:-0}" = "1" ]; then
+  echo "built native pane (UNSIGNED, SCRIPTURE_NO_SIGN=1): $OUT"
+  exit 0
+fi
 codesign --force --deep --sign - "$OUT"
 codesign --verify --deep --strict --verbose=2 "$OUT"
 echo "built native pane: $OUT"

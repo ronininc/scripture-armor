@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import WebKit
 
 #if ARMOR_REVIEW_UI_TESTS
@@ -200,13 +201,43 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     return url
   }
 
+  // 1.2.4: the app carries its own Node runtime (armor/runtime/node). Every file
+  // of it must match both BUNDLE.json's runtime.node record and its file
+  // records before it runs. There is no fallback to a Node on PATH, Homebrew or
+  // an environment override: an unverified runtime is refused.
   private func nodeExecutable() throws -> String {
-    let candidates = [
-      ProcessInfo.processInfo.environment["SCRIPTURE_NODE"],
-      "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node"
-    ].compactMap { $0 }
-    if let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) { return node }
-    throw NSError(domain: "ScriptureArmor", code: 3, userInfo: [NSLocalizedDescriptionKey: "Node 24 or newer is required. Install Node, then reopen Scripture Armor."])
+    func refuse(_ message: String) -> NSError {
+      NSError(domain: "ScriptureArmor", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+    let reinstall = "Reinstall Scripture Armor."
+    guard let data = try? Data(contentsOf: try bundled("armor/BUNDLE.json")),
+          let manifest = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          let runtime = (manifest["runtime"] as? [String: Any])?["node"] as? [String: Any],
+          runtime["schema"] as? String == "scripture-armor.node-runtime/1",
+          let binary = runtime["binary"] as? String, binary == "runtime/node/bin/node",
+          let files = runtime["files"] as? [[String: Any]], !files.isEmpty,
+          let records = manifest["files"] as? [[String: Any]]
+    else { throw refuse("This copy of Scripture Armor carries no verified Node runtime. \(reinstall)") }
+    var pinned: [String: String] = [:]
+    for record in records { if let p = record["path"] as? String, let h = record["sha256"] as? String { pinned[p] = h } }
+    var sawBinary = false
+    for file in files {
+      guard let rel = file["path"] as? String, rel.hasPrefix("runtime/node/"),
+            !rel.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+            let expected = file["sha256"] as? String, pinned[rel] == expected
+      else { throw refuse("Scripture Armor's Node runtime record is invalid. \(reinstall)") }
+      let url = try bundled("armor/" + rel)
+      guard let handle = try? FileHandle(forReadingFrom: url) else { throw refuse("Scripture Armor's Node runtime is unreadable. \(reinstall)") }
+      defer { try? handle.close() }
+      var hasher = SHA256()
+      while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+      let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+      guard actual == expected else { throw refuse("Scripture Armor's Node runtime failed verification (\(rel)). \(reinstall)") }
+      if rel == binary { sawBinary = true }
+    }
+    let node = try bundled("armor/" + binary).path
+    guard sawBinary, FileManager.default.isExecutableFile(atPath: node) else { throw refuse("Scripture Armor's Node runtime is not executable. \(reinstall)") }
+    return node
   }
 
   private func startDashboard() throws {

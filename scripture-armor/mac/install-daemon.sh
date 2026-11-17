@@ -86,6 +86,23 @@ if [ -z "$OWNER_HOME" ]; then
 fi
 OWNER_UID="$(id -u "$OWNER_USER" 2>/dev/null || echo "")"
 
+# A packaged bundle's daemon runs only on that bundle's verified Node runtime
+# (vaultd.mjs serve refuses any other); an explicit --node-bin must be it.
+. "$SCRIPT_DIR/bundled-node.sh"
+set +e
+BUNDLED_NODE="$(armor_bundled_node "$REPO_DIR")"
+BUNDLED_STATUS=$?
+set -e
+if [ "$BUNDLED_STATUS" = "1" ]; then
+  echo "error: the bundled Node runtime could not be verified; refusing to install the daemon" >&2
+  exit 1
+elif [ "$BUNDLED_STATUS" = "0" ]; then
+  if [ -n "$NODE_BIN" ] && [ "$(cd "$(dirname "$NODE_BIN")" && pwd -P)/$(basename "$NODE_BIN")" != "$(cd "$(dirname "$BUNDLED_NODE")" && pwd -P)/node" ]; then
+    echo "error: --node-bin must be the bundled runtime ($BUNDLED_NODE) for a packaged install" >&2
+    exit 1
+  fi
+  NODE_BIN="$BUNDLED_NODE"
+fi
 if [ -z "$NODE_BIN" ]; then
   NODE_BIN="$(command -v node 2>/dev/null || true)"
 fi
