@@ -1,7 +1,9 @@
 // TEST-ONLY. Every OWNER act of the release gate — vault create, vaultd start/stop, vault-bind, approve, dock
 // profile authorization — lives in this ONE module, and each act is performed the way an owner performs it:
-//   * vault create : two-phase (recovery words shown, typed back, then commit) through the bundle's vault module
-//                    (the product ships no vault-create CLI; recorded by the gate as a finding, see product-flow)
+//   * vault create : `<bundled node> <app>/vaultd.mjs vault-create --passphrase-stdin` — the product's owner CLI:
+//                    passphrase on stdin, the recovery words are shown ONCE on stdout, typed back on stdin, and only a
+//                    matching re-entry commits (two-phase). The library path (vault-op.mjs 'create') remains only for
+//                    the SIGKILL-at-operation-N crash matrix, which needs the crash hook inside the vault module.
 //   * vaultd       : `<bundled node> <app>/vaultd.mjs serve` on the default socket of the identity store
 //   * owner acts   : `<bundled node> <app>/vaultd.mjs vault-bind|approve … --passphrase-stdin` (passphrase on stdin)
 // ADAPT HERE after the F-4 merge (Keychain pin helper; docks require a bound vault; owner acts need
@@ -9,7 +11,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { runSync, startProcess, stopProcess, socketRpc, lastJson, sleep } from './harness.mjs';
+import { runSync, runInteractive, startProcess, stopProcess, socketRpc, lastJson, jsonLines, sleep } from './harness.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const VAULT_OP = path.join(HERE, 'vault-op.mjs');
@@ -42,7 +44,40 @@ export function ownerVault({ node, A, identityDir, env, stateFile }) {
   return {
     ID, vdir, cpFile, sock, ownerSock, tokenFile, op, vaultdCli,
     get daemon() { return daemon; },
-    create: ({ typedBack = 'exact', kdf = 'interactive', discardInterrupted = false } = {}) => op('create', { typedBack, kdf, discardInterrupted }),
+    /**
+     * Owner vault create through the PRODUCT CLI (vaultd.mjs vault-create). typedBack: 'exact' | 'one-word-wrong' |
+     * 'decline' (stdin closed instead of typing the words back). The words are "written down" into the state file
+     * (pendingWords) before they are typed back, and kept as `words` once the vault committed. The CLI creates
+     * production-strength (interactive Argon2id) vaults only.
+     */
+    async create({ typedBack = 'exact', discardInterrupted = false, passphrase = state().passphrase } = {}) {
+      const s = state();
+      const save = () => fs.writeFileSync(stateFile, JSON.stringify(s), { mode: 0o600 });
+      const r = await runInteractive(node, [path.join(A, 'vaultd.mjs'), 'vault-create', '--identity-dir', ID, '--passphrase-stdin', ...(discardInterrupted ? ['--discard-interrupted'] : [])], {
+        env, timeout: 300000,
+        answer: ({ index, words }) => {
+          if (index === 0) return passphrase;
+          if (index === 1 && words) {
+            s.pendingWords = [...words]; save();
+            if (typedBack === 'decline') return null;
+            const typed = [...words]; if (typedBack === 'one-word-wrong') typed[5] = typed[5] === 'baba' ? 'babe' : 'baba';
+            return typed.join(' ');
+          }
+          return null;
+        },
+      });
+      const j = jsonLines(r.stdout).filter((m) => 'ok' in m).at(-1) ?? null; // the result line (not the words display)
+      const ok = r.code === 0 && j?.ok === true && j?.created === true;
+      if (ok) { s.words = r.words; delete s.pendingWords; save(); }
+      const err = r.stderr.split('\n').reverse().find((l) => l.startsWith('error: ')) || null;
+      return {
+        ok, vaultId: j?.vault_id ?? null, kdfProfile: j?.kdf_profile ?? null, wordsConfirmed: j?.words_confirmed ?? false,
+        wordCount: r.words ? r.words.length : 0, wordsShown: r.words ? r.words.length : 0, wordsShownTimes: r.wordsShownTimes,
+        resultRepeatsWords: Boolean(r.words && JSON.stringify(j ?? {}).includes(r.words.slice(0, 2).join('","'))),
+        passphraseEchoed: r.stdout.includes(passphrase) || r.stderr.includes(passphrase),
+        code: ok ? null : (/^error: ([a-z0-9-]+)/.exec(err || '')?.[1] ?? null), error: ok ? null : (err || r.stderr.slice(-300)), exit: r.code, signal: r.signal, ms: r.ms, prompts: r.prompts,
+      };
+    },
     status: (extra = {}) => op('status', extra),
     signDockProfile: (name, profile) => op('sign-dock-profile', { name, profile }),
     token: () => fs.readFileSync(tokenFile, 'utf8').trim(),

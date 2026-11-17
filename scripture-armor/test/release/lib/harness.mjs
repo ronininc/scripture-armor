@@ -90,6 +90,33 @@ export function runSync(cmd, args, { env, input, timeout = 120000, cwd } = {}) {
   return { code: r.status, signal: r.signal, stdout: r.stdout ?? '', stderr: r.stderr ?? '', ms: Date.now() - t0, error: r.error ? String(r.error.message) : null };
 }
 
+/**
+ * Run a product CLI that reads its answers one line at a time from stdin (`--passphrase-stdin`; it announces each
+ * read on stderr with "(reading one line from stdin)"). answer({ index, words, stdout, stderr }) returns the next
+ * line, or null to close stdin. `words` is the recovery-word list the CLI showed on stdout ({"state":"recovery-words"}),
+ * if any. Resolves with { code, signal, stdout, stderr, ms, prompts, words, wordsShownTimes }.
+ */
+export function runInteractive(cmd, args, { env, answer, timeout = 300000, cwd } = {}) {
+  const t0 = Date.now();
+  return new Promise((resolve) => {
+    const p = spawn(cmd, guardArgs(cmd, args), { env: guardEnv(env), cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '', prompts = 0, words = null, closed = false;
+    const to = setTimeout(() => p.kill('SIGKILL'), timeout);
+    const feed = () => {
+      const n = stderr.split('(reading one line from stdin)').length - 1;
+      while (!closed && prompts < n) {
+        const a = answer({ index: prompts++, words, stdout, stderr });
+        if (a === null || a === undefined) { closed = true; p.stdin.end(); return; }
+        p.stdin.write(`${a}\n`);
+      }
+    };
+    p.stdout.on('data', (d) => { stdout += d; if (!words) for (const m of jsonLines(stdout)) if (m.state === 'recovery-words') words = m.words; });
+    p.stderr.on('data', (d) => { stderr += d; feed(); });
+    p.stdin.on('error', () => {});
+    p.on('close', (code, signal) => { clearTimeout(to); resolve({ code, signal, stdout, stderr, ms: Date.now() - t0, prompts, words, wordsShownTimes: stdout.split('"state":"recovery-words"').length - 1 }); });
+  });
+}
+
 export function lastJson(text) {
   const lines = String(text || '').trim().split('\n').reverse();
   for (const l of lines) { const t = l.trim(); if (t.startsWith('{') || t.startsWith('[')) { try { return JSON.parse(t); } catch {} } }

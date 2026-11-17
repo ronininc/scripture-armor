@@ -32,7 +32,7 @@ Status at `0c144ec`. Severities are from the security report.
 - SE blobs are usable by any same-user binary (SE not wired);
 - a full vault + checkpoint restore cannot be detected (no hardware counter);
 - recovery cannot revoke the old device;
-- `dock-close` is served on the requester socket.
+- `dock-close` on the requester socket is limited to the opening connection (owner channel otherwise).
 
 **Verification at `736ec5e`** (`0c144ec` changes only the regenerated boundary attestations). Logs are in
 `proofs/release-readiness-2026-11-17/logs/final-736ec5e-*`:
@@ -108,8 +108,8 @@ These were already in `CHANGELOG.md`:
   is same-uid readable for non-dock approvals; code is user-writable in source installs.
 - **No hardware monotonic counter.** A full vault + checkpoint rollback is undetectable.
 - **`identity.json` stays plaintext** unless migrated. Retiring it stops unattended `vaultd` features until rollback.
-- **Vault-binding incidents** are not yet collected by the `incidents` CLI or dashboard. They appear in
-  `vaultd.mjs status` and `vaultd.log`.
+- **Vault create / recover / rotate are CLI only** (`vaultd.mjs vault-create|vault-recover|vault-rotate`); no
+  dashboard or native-app screen.
 - **Flows:** v1 and v2 refit-net peers are incompatible. Cross-version behaviour was not run.
 - **Windows** installer never run. `vaultd`'s socket behaviour on Windows is unverified.
 - **Installed 1.2.3 remains vulnerable** (F-1, token scrape, unsigned entitlement trust, broken seal) until a signed

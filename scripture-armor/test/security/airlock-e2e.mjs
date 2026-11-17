@@ -148,8 +148,10 @@ try {
   info('dock-send of a text file carrying the synthetic secret', JSON.stringify(snd));
   const otherSnd = (await rpc(sock, { cmd: 'dock-send', session: sess1.session, path: path.join(ID, 'identity.json') }, (x) => x.delivered !== undefined || x.ok === false))[0];
   check('requester-socket dock-send cannot push the identity store into a dock (any path the daemon can read)', !(otherSnd?.delivered), JSON.stringify(otherSnd));
-  const cls = (await rpc(sock, { cmd: 'dock-close', session: sess1.session }))[0];
-  info('dock-close is accepted on the requester socket without the owner token', JSON.stringify(cls));
+  const foreign = (await rpc(sock, { cmd: 'dock-close', session: sess1.session }))[0];
+  check('dock-close from another requester-socket client is refused (only the opener or the owner may close a dock)', foreign?.ok === false && /dock-close-refused/.test(foreign?.error || ''), JSON.stringify(foreign));
+  const cls = (await rpc(ownerSock, { cmd: 'dock-close', session: sess1.session, owner_token: token() }))[0];
+  check('the owner closes the dock over the owner channel', cls?.ok === true, JSON.stringify(cls));
   await sleep(1500);
   check('airlock child exits after dock-close', airlockPids().length === 0, `pids=${airlockPids()}`);
 
@@ -182,7 +184,7 @@ try {
   await startDaemon();
   check('restart after SIGKILL: daemon serves again', true);
   check('restart rotates the owner token (old stolen token is dead)', oldTok === null || token() !== oldTok);
-  const cls2 = (await rpc(sock, { cmd: 'dock-close', session: sess2 }))[0];
+  const cls2 = (await rpc(ownerSock, { cmd: 'dock-close', session: sess2, owner_token: token() }))[0];
   check('restart after crash: the pre-crash session is not resurrected', cls2?.ok === false, JSON.stringify(cls2));
   // crash while pending
   const d3 = dockOpen('review'); const m3 = await d3.pend; daemon.kill('SIGKILL'); await sleep(500); await startDaemon();

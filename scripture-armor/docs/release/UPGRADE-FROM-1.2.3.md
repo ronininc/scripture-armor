@@ -12,7 +12,7 @@ The installed 1.2.3 and the 1.2.4 candidate differ materially (security report �
 | Node runtime | External Node required (`requiresExternalNode: true`) | Bundled, hash-verified Node v26.4.0. Every other Node is refused. |
 | Ghidra inside the app | Writes 135 `*.sla.lock` files into the app and breaks its code signature | Runs only from a hash-verified per-user copy. The app tree stays byte-identical after a scan. |
 | Dashboard local API | One per-process token rendered into the page. Any local process can scrape it (`logs/token-scrape-installed-1.2.3.json`). | No token in the page. HttpOnly session cookie plus a per-launch native proof. Replay from a separate process is refused (8/8). |
-| v5 vault (`vault/`) | Absent | Present: software tier, Argon2id, recovery words, owner keys (no user-facing creation command yet; see `INSTALL.md` §3.2) |
+| v5 vault (`vault/`) | Absent | Present: software tier, Argon2id, recovery words, owner keys. Created by the owner with `vaultd.mjs vault-create` (`INSTALL.md` §3.2); recovered / rotated with `vault-recover` / `vault-rotate` (`RECOVERY.md` §1). CLI only. |
 | Firewall (`firewall/`) | Absent | Present. Status shows "not attached" on macOS. |
 | Little Brother | Not owned by Armor | Owned by Armor (`littlebrother/`, `lb-host.mjs`, interface `scripture-armor.lb-host/2`). Gated by a signed entitlement and a signed scope. |
 | Entitlement | Unsigned `ronin.armor-entitlement/v1` JSON, trusted over TLS | Only signed, install-bound receipts (`ronin.armor-entitlement/v2` envelope). Production issuer key **not provisioned**. |
@@ -35,7 +35,7 @@ unsigned entitlement trust and the Ghidra seal breakage.
 
 ### 2.2 After installing: optional identity migration into the vault
 `identity.json` stays a plaintext 0600 file unless **you** migrate it. Migration is explicit, has no default paths
-and is reversible. It needs an existing v5 vault (`INSTALL.md` §3.2: 1.2.4 itself cannot create one).
+and is reversible. It needs an existing v5 vault: create it first with `node vaultd.mjs vault-create` (`INSTALL.md` §3.2).
 
 ```sh
 D=~/.scripture-armor
@@ -60,8 +60,18 @@ node vault/migrate-cli.mjs identity rollback ...same flags...               # pa
 - In 1.2.3-era builds, `status` crashed when no vault existed (F-12). In 1.2.4 it reports `not-migrated` and creates
   nothing.
 
-### 2.3 Vault binding
-If you have a vault and use docks, run `node vaultd.mjs vault-bind` once (see `INSTALL.md` §3.3).
+### 2.3 Vault creation and binding
+1.2.3 had no v5 vault, so an upgraded store has none. To use one (identity migration, vault-bound docks), create it
+once with `node vaultd.mjs vault-create` (`INSTALL.md` §3.2), then run `node vaultd.mjs vault-bind` once with
+`vaultd` running (`INSTALL.md` §3.3).
+
+### 2.4 Your 1.2.3 testimony log
+At the first 1.2.4 start, `vaultd` seals the existing 1.2.3 `vaultd.log` into `log-segments/vaultd-<time>.scripture`
+(a v4 package sealed to and signed by this identity) and starts a new live log chained to it. `incidents collect`
+reads those segments too: each one is opened read-only, and only after its frame, sender (this identity) and
+commitment verify, so 1.2.3-era refusals become incidents. A segment that fails verification is reported as an
+`integrity-mismatch` incident and its records are not used. Segments older than v4 frames are reported as not
+verifiable and skipped. `vaultd.mjs log-verify` still checks only the live log.
 
 ## 3. Compatibility breaks (intentional)
 
@@ -98,7 +108,8 @@ Without a pin, a valid frame means only "self-consistent dual signature".
 - New words are committed only after confirmation (F-7). A crash leaves both the old and the new words working
   until the rotation finishes.
 - Interrupted create or recover is a distinct `interrupted` state with an explicit discard (F-8; `RECOVERY.md` §3).
-- These are API changes. No 1.2.3 user flow used them.
+- These are API changes. No 1.2.3 user flow used them. The 1.2.4 owner commands (`vault-create`, `vault-recover`,
+  `vault-rotate`) always confirm the words.
 
 ### 3.5 Unsigned entitlement receipts are refused
 - The unsigned `ronin.armor-entitlement/v1` answer is refused. The HTTPS response is only a transport for a signed
@@ -126,7 +137,10 @@ you rely on this.
 ### 3.7 Other changes you may notice
 - `vaultd serve` exits 78 (EX_CONFIG) with a named error for an over-long socket path instead of crashing.
 - Dashboard API requests from outside the native app's per-launch proof are refused (403).
-- `dock-close` is still served on the requester socket (unchanged; see `SECURITY-MODEL.md`).
+- `dock-close` on the requester socket is now accepted only from the connection that opened the dock. Any other
+  requester gets `dock-close-refused` (the same answer for an unknown session). `vaultd.mjs dock-close --session <id>`
+  now closes over the owner channel with the owner token, so it needs `vaultd` running under the same user. Scripts
+  that closed docks from a separate requester connection must use the owner channel or keep the opening connection.
 
 ## 4. Rollback and downgrade
 
