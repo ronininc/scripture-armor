@@ -151,7 +151,8 @@ export async function verifyArmorEntitlement(input, { fetchImpl = globalThis.fet
         if (!rev.accepted && rev.reason !== 'revocation-epoch-rollback') throw refusal('invalid', `revocation-list-${rev.reason}`);
       }
       const at = now();
-      const v = verifyReceipt(body.signedReceipt, { keyset: ISSUER_KEYSET, mode: VERIFY_MODE, deviceFingerprint: device.fingerprint, wallNowMs: at * 1000, profileDir: dir });
+      // online: a fresh, server-signed answer is in hand, so a lost offline trust state (F-5) is re-established here.
+      const v = verifyReceipt(body.signedReceipt, { keyset: ISSUER_KEYSET, mode: VERIFY_MODE, deviceFingerprint: device.fingerprint, wallNowMs: at * 1000, profileDir: dir, online: true });
       // A signature-valid receipt for this install is kept even when lapsed/revoked, so every reader agrees.
       if (['valid', 'lapsed', 'revoked'].includes(v.state)) storeIfNotOlder(dir, body.signedReceipt, v.receipt);
       if (v.state !== 'valid') throw refusal(REFUSAL_CODE[v.state] || 'invalid', v.reason);
