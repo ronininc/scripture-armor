@@ -191,3 +191,18 @@ test('OpenPGP detached signature verification against a locally generated key', 
 });
 
 test.todo('owner-ack key provisioning: littlebrother/supply/owner-ack-key.pub.pem is the owner\'s to create; until then no quarantined tool can be released');
+
+test('bundle-vs-official comparison: identical, pruned (manifest-covered), unexpected missing, extra and differing files are separated', async () => {
+  const { compareTrees, machoSegmentHashes } = await import('../littlebrother/supply/compare-bundle.mjs');
+  const d = tmp(); const a = path.join(d, 'official'); const b = path.join(d, 'bundle');
+  for (const r of [a, b]) fs.mkdirSync(path.join(r, 'support'), { recursive: true });
+  fs.mkdirSync(path.join(a, 'docs')); fs.writeFileSync(path.join(a, 'docs', 'help.html'), 'h');
+  for (const r of [a, b]) fs.writeFileSync(path.join(r, 'support', 'same.txt'), 'same');
+  fs.writeFileSync(path.join(a, 'support', 'gone.txt'), 'x'); fs.writeFileSync(path.join(a, 'support', 'changed.txt'), 'a'); fs.writeFileSync(path.join(b, 'support', 'changed.txt'), 'b');
+  fs.writeFileSync(path.join(b, 'support', 'added.txt'), 'n');
+  const r = compareTrees(a, b, { pruneDeny: ['docs'] });
+  assert.deepEqual(r.summary, { officialFiles: 4, bundleFiles: 3, identical: 1, pruned: 1, machoResigned: 0, differs: 1, missingUnexpected: 1, extraInBundle: 1 });
+  assert.equal(r.verdict, 'unexplained-differences');
+  assert.equal(machoSegmentHashes(Buffer.from('not a mach-o file at all, really')), null);
+  if (process.platform === 'darwin') { const h = machoSegmentHashes(fs.readFileSync('/bin/ls')); assert.ok(h.length >= 1 && Object.keys(h[0].segs).some((k) => k.startsWith('__TEXT,__text'))); }
+});
