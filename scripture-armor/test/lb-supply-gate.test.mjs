@@ -118,6 +118,8 @@ test('armorScan maps scanner output; scanner errors and executable data files ar
   assert.equal(err.verdict, 'unscanned-engine-error'); assert.match(err.error, /GHIDRA_NOT_FOUND/); assert.equal(SCAN_OK(err), false);
   assert.equal((await armorScan('/x', { scanFileImpl: scanStub('not-applicable', [], 'data'), executable: true })).verdict, 'executable-not-analysed');
   assert.equal((await armorScan('/x', { scanFileImpl: scanStub('not-applicable', [], 'data') })).verdict, 'not-applicable');
+  const hung = await armorScan('/x', { scanFileImpl: () => new Promise(() => {}), watchdogMs: 50 });
+  assert.equal(hung.verdict, 'unscanned-engine-error'); assert.match(hung.error, /gate watchdog/);
 });
 
 test('decision: provenance failures are hard quarantine; scan findings quarantine; clean entries are admitted', async () => {
