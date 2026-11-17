@@ -237,7 +237,9 @@ export async function verifyOpenPgp({ dataFile, signatureFile, keys, openpgpModu
     results.push({ keyID, signerFingerprint: signer ? signer.getFingerprint().toUpperCase() : null, signerUser: signer ? signer.getUserIDs()[0] ?? null : null, ok, error: err });
   }
   const good = results.find((x) => x.ok);
-  return { kind: 'openpgp', status: good ? 'verified' : results.some((x) => x.signerFingerprint) ? 'failed' : 'unknown-signer', signer: good ?? results[0] ?? null, keyFingerprints, results, verifier: `OpenPGP.js ${openpgp.config?.versionString ?? ''}`.trim() };
+  // A signature by the right key but over a SHA-1 (or MD5) message digest is rejected by policy, not "verified".
+  const weak = !good && results.some((x) => x.signerFingerprint && /Insecure message hash algorithm/i.test(x.error ?? ''));
+  return { kind: 'openpgp', status: good ? 'verified' : weak ? 'weak-hash-rejected' : results.some((x) => x.signerFingerprint) ? 'failed' : 'unknown-signer', signer: good ?? results[0] ?? null, keyFingerprints, results, verifier: `OpenPGP.js ${openpgp.config?.versionString ?? ''}`.trim() };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
