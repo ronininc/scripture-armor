@@ -46,7 +46,13 @@ export function createVaultFirewallBinding({ vaultDir, checkpoint = null, checkp
   return Object.freeze({
     getVault, deviceKey, ownerVerifier, policyAnchor, checkpoint: cp,
     /** A policy store bound to this vault (device key, owner verifier, anchor). */
-    policyStore: (opts) => createPolicyStore({ ...opts, deviceFingerprint: opts.deviceFingerprint ?? deviceKey.publicKey().fingerprint, deviceKey, verifyOwnerAuthorization: ownerVerifier, policyAnchor }),
+    // Never throws at boot: if the vault cannot be opened (rolled back / tampered), the fingerprint is
+    // unknown, nothing stored verifies, and restore() enforces the bundled baseline with an alert.
+    policyStore: (opts) => {
+      let fp = opts.deviceFingerprint ?? null;
+      if (fp === null) { try { fp = deviceKey.publicKey().fingerprint; } catch { fp = null; } }
+      return createPolicyStore({ ...opts, deviceFingerprint: fp, deviceKey, verifyOwnerAuthorization: ownerVerifier, policyAnchor });
+    },
     writeAnchor(session, store, grant) {
       const value = store.anchorCandidate();
       if (!value) throw Error('policy-anchor: no verified current policy to anchor');

@@ -92,8 +92,8 @@
   "scripts": {
     "test": "node test/run-tests.mjs && node --test test/credential-vault.test.mjs test/dashboard-checkout.test.mjs test/entitlement-client.test.mjs test/activation-flow.test.mjs test/paid-activation.test.mjs test/standalone-package.test.mjs test/account-session.test.mjs test/dashboard-account.test.mjs test/product-boundaries.test.mjs test/binary-analysis-confidence.test.mjs test/installation-quota.test.mjs test/native-pane.test.mjs test/lb-toolkit.test.mjs test/lb-engine.test.mjs",
     "test:runtime": "node --test test/ghidra-symbol-normalization.test.mjs test/standalone-package.test.mjs",
-    "test:vault": "node --test vault/test/vault.test.mjs vault/test/vault-firewall.test.mjs vault/test/combiner.test.mjs test/daemon-hardening.test.mjs",
-    "test:firewall": "node --test firewall/test/first-install.test.mjs firewall/test/entitlement.test.mjs firewall/test/coverage-and-production.test.mjs firewall/test/trust.test.mjs firewall/test/policy-and-store.test.mjs firewall/test/platform-adapters.test.mjs firewall/test/status-view.test.mjs firewall/foundation/firewall-core.test.mjs firewall/foundation/policy-issuer.test.mjs firewall/foundation/platform-adapters/compile.test.mjs"
+    "test:vault": "node --test vault/test/vault.test.mjs vault/test/vault-firewall.test.mjs vault/test/combiner.test.mjs test/daemon-hardening.test.mjs vault/test/records-airlock.test.mjs vault/test/legacy-migration.test.mjs vault/test/vaultd-dock-vault.test.mjs",
+    "test:firewall": "node --test firewall/test/first-install.test.mjs firewall/test/entitlement.test.mjs firewall/test/coverage-and-production.test.mjs firewall/test/trust.test.mjs firewall/test/policy-and-store.test.mjs firewall/test/platform-adapters.test.mjs firewall/test/status-view.test.mjs firewall/foundation/firewall-core.test.mjs firewall/foundation/policy-issuer.test.mjs firewall/foundation/platform-adapters/compile.test.mjs firewall/test/vault-binding.test.mjs"
   },
   "type": "module",
   "version": "1.2.3",
