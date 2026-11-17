@@ -66,7 +66,8 @@ export function previewMigration(file, options = {}) {
 
 function verifyOwnPackage(text, identity, expected) {
   const { frame, body } = parseScriptureFile(text);
-  if (!verifyFrameSignature(frame, body)) throw new Error('vault import signature verification failed');
+  // F-3: our own package — pinned to this identity's Ed25519 AND ML-DSA-65 keys.
+  if (!verifyFrameSignature(frame, body, { expectedSender: identity })) throw new Error('vault import signature verification failed');
   if (frame.recipient_seal_fp !== identity.sealFp || frame.recipient_kem_fp !== identity.kemFp) {
     throw new Error('vault import recipient mismatch');
   }

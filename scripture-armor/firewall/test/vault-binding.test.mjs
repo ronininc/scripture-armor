@@ -196,14 +196,20 @@ test('rollback (software tier, file checkpoint): policy files alone -> DETECTED;
   s.lock();
   copyDir(savedPolicy, path.join(w.profileDir, 'policy'));
   assert.equal(st.restore({ adapter: fakeAdapter() }).anchor.state, 'ok');
-  // (B) revocation state restored alone (un-revokes): detected
-  const trust = path.join(w.profileDir, 'trust-state.json');
-  const savedTrust = fs.readFileSync(trust);
-  const oldTrust = path.join(old, 'profile', 'trust-state.json');
-  if (fs.existsSync(oldTrust)) fs.copyFileSync(oldTrust, trust); else fs.rmSync(trust); // the older state had no revocation list yet
+  // (B) revocation state restored alone (un-revokes): detected.
+  // F-5 (2026-11-17): the trust state now has two copies (trust-state.json + trust-anchor.json) read as their
+  // merge, so restoring ONE copy no longer rolls anything back (asserted first); rolling back BOTH copies is
+  // the rollback the vault anchor must still detect.
+  const trustFiles = ['trust-state.json', 'trust-anchor.json'];
+  const saved = Object.fromEntries(trustFiles.map((f) => [f, fs.readFileSync(path.join(w.profileDir, f))]));
+  const rollBack = (f) => { const o = path.join(old, 'profile', f); if (fs.existsSync(o)) fs.copyFileSync(o, path.join(w.profileDir, f)); else fs.rmSync(path.join(w.profileDir, f)); }; // the older state had no revocation list yet
+  rollBack('trust-state.json');
+  r = st.restore({ adapter: fakeAdapter() });
+  assert.ok(!(r.anchor.problems || []).some((p) => p.startsWith('revocation-rollback-detected')), `one copy alone cannot roll back: ${JSON.stringify(r.anchor)}`);
+  rollBack('trust-anchor.json');
   r = st.restore({ adapter: fakeAdapter() });
   assert.ok(r.anchor.problems.some((p) => p.startsWith('revocation-rollback-detected')), JSON.stringify(r.anchor));
-  fs.writeFileSync(trust, savedTrust);
+  for (const f of trustFiles) fs.writeFileSync(path.join(w.profileDir, f), saved[f]);
   // (C) vault files restored alone (older generation) -> vault refuses (checkpoint ahead) -> firewall alerts, baseline enforced
   const savedVault = path.join(tmp(t), 'v'); copyDir(w.v.dir, savedVault);
   copyDir(path.join(old, 'vault'), w.v.dir);

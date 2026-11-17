@@ -78,8 +78,9 @@ test('explicit-add-only: bytes only, no paths, no discovery/import API; ids and 
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: [], grant: g() }), /purpose/);
   assert.throws(() => s.addEntry({ id: '../a', secret: Buffer.from('x'), purposes: ['x'], grant: s.authorize({ action: 'add', entryId: '../a', passphrase: PASS }) }), /entry-invalid/);
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: ['x'] }), /authorization-required/);
-  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'VaultError', 'createVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
+  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'VaultError', 'createVault', 'discardInterruptedVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
   assert.deepEqual(Object.keys(s).sort(), ['addEntry', 'authorize', 'deleteEntry', 'list', 'lock', 'ownerPublicKeys', 'ownerSign', 'record', 'release', 'rotateOwnerKeys', 'rotateVaultKey', 'setRecord', 'status', 'unlockedWith']);
+  // 2026-11-17 (F-7/F-8): + discardInterruptedVault; recoverVault/rotateVaultKey(newRecovery) take confirmWords.
   // 2026-11-17: record/setRecord hold PUBLIC, non-secret bindings only (records-airlock.test.mjs).
   for (const f of fs.readdirSync(VAULT_SRC).filter((x) => x.endsWith('.mjs'))) {
     const src = fs.readFileSync(path.join(VAULT_SRC, f), 'utf8');
@@ -264,7 +265,7 @@ test('restart + offline: a separate node process with network DENIED unlocks, re
     const s = openVault({ dir, checkpoint: createFileCheckpoint(cp) }).unlock({ passphrase: ${JSON.stringify(PASS)} });
     const g = s.authorize({ action: 'release', entryId: 'tok', purpose: 'git-push', requester: 'child', passphrase: ${JSON.stringify(PASS)} });
     const out = s.release({ id: 'tok', purpose: 'git-push', requester: 'child', grant: g }).toString();
-    const r = recoverVault({ sourceDir: dir, dir: path.join(root, 'recovered'), checkpoint: createFileCheckpoint(path.join(root, 'cp-new.json')), recoveryWords: words, newPassphrase: 'new device passphrase', confirm: () => true });
+    const r = recoverVault({ sourceDir: dir, dir: path.join(root, 'recovered'), checkpoint: createFileCheckpoint(path.join(root, 'cp-new.json')), recoveryWords: words, newPassphrase: 'new device passphrase', confirmWords: () => true, confirm: () => true });
     process.stdout.write(JSON.stringify({ out, netDenied, recovered: r.generation > 0 }));
   `);
   const cp = path.join(v.root, 'checkpoint', 'vault-checkpoint.json');
@@ -290,7 +291,7 @@ test('recovery: device loss with words -> new device, VK rotated, new words; old
   const dev2 = tmp(t);
   const cp2 = createFileCheckpoint(path.join(dev2, 'cp.json'));
   let shown = null;
-  const r = recoverVault({ sourceDir: backup, dir: path.join(dev2, 'vault'), checkpoint: cp2, recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirm: (x) => { shown = x; return true; } });
+  const r = recoverVault({ sourceDir: backup, dir: path.join(dev2, 'vault'), checkpoint: cp2, recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirmWords: () => true, confirm: (x) => { shown = x; return true; } });
   assert.equal(shown.generation, r.restoredGeneration); assert.equal(typeof shown.createdAtMs, 'number');
   assert.equal(r.recoveryWords.length, 24); assert.notDeepEqual(r.recoveryWords, v.recoveryWords);
   const o = openVault({ dir: path.join(dev2, 'vault'), checkpoint: cp2 });
@@ -314,10 +315,10 @@ test('recovery: refused when not confirmed, when it would roll a device back, an
   addSecret(s, 'b', '2');
   const dev2 = tmp(t);
   const mk = () => ({ dir: path.join(dev2, 'vault'), checkpoint: createFileCheckpoint(path.join(dev2, 'cp.json')) });
-  assert.throws(() => recoverVault({ sourceDir: v.dir, ...mk(), recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirm: () => false }), /recovery-not-confirmed/);
+  assert.throws(() => recoverVault({ sourceDir: v.dir, ...mk(), recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirmWords: () => true, confirm: () => false }), /recovery-not-confirmed/);
   // same device, checkpoint at generation N; presenting older files would roll it back
-  assert.throws(() => recoverVault({ sourceDir: old, dir: v.dir, checkpoint: v.cp, recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirm: () => true }), /recovery-would-roll-back/);
-  assert.throws(() => recoverVault({ sourceDir: v.dir, ...mk(), recoveryWords: entropyToWords(crypto.randomBytes(32)), newPassphrase: 'brand new device passphrase', confirm: () => true }), /unlock-failed: wrong recovery words/);
+  assert.throws(() => recoverVault({ sourceDir: old, dir: v.dir, checkpoint: v.cp, recoveryWords: v.recoveryWords, newPassphrase: 'brand new device passphrase', confirmWords: () => true, confirm: () => true }), /recovery-would-roll-back/);
+  assert.throws(() => recoverVault({ sourceDir: v.dir, ...mk(), recoveryWords: entropyToWords(crypto.randomBytes(32)), newPassphrase: 'brand new device passphrase', confirmWords: () => true, confirm: () => true }), /unlock-failed: wrong recovery words/);
   // same device, lost passphrase, current files: allowed (re-anchors at N+1, sets a new passphrase)
   const r = recoverVault({ sourceDir: v.dir, dir: v.dir, checkpoint: v.cp, recoveryWords: v.recoveryWords, newPassphrase: 'a replacement passphrase', confirm: () => true, rotate: false });
   assert.equal(r.recoveryWords, null);

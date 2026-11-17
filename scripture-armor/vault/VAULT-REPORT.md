@@ -376,3 +376,24 @@ No mechanism here is rollback-proof. Detection is only as strong as the checkpoi
 3. **Signed helper / SE device key** (blocker 1). The firewall device key and the identity in the vault are software-tier: Argon2id passphrase wrap, and they sit in Node memory while signing.
 4. **Packaging.** `vault/` and `firewall/` are not in `package.json` `files` or the standalone bundle. vaultd imports the vault lazily and fails closed (refuses docks) only when an identity actually has a vault.
 5. **Human cryptographer review** (blocker 5) now also covers the record and anchor composition and the dock-profile payload.
+
+## 10. Addendum 2026-11-17 (security review F-7, F-8): crash-safe word issuance and interrupted initialisation
+
+- **F-7, VK rotation with new recovery words is two-phase.** `rotateVaultKey({ newRecovery: true, confirmWords })`
+  (1) commits `wrap-2-next` = the CURRENT VK under the NEW words (old words still open the vault),
+  (2) calls `confirmWords(words)`, which must return `true` (otherwise the staged wrap is withdrawn by a commit and
+  `recovery-words-not-confirmed` is thrown), (3) commits the rotation (new VK, `wrap-2` under the new words,
+  `wrap-2-next` removed). Unlock, fresh authorisation and recovery accept either set of words while `wrap-2-next`
+  exists; `status().pendingRecoveryWords` reports it (finish by rotating again). `confirmWords` is required with
+  `newRecovery:true` and with `recoverVault` when it rotates (`confirmation-required`, nothing written).
+  `recoverVault` records `reanchor.vkRotation: 'pending' | 'done'`; a crash between the re-anchor and the rotation
+  leaves a working recovered vault (new passphrase; old words still valid) that says so.
+- **F-8, interrupted create/recover.** Both write `.init-in-progress.json` before their first file and remove it at
+  the checkpoint commit. Files + marker + no checkpoint = `openVault().status().state === 'interrupted'` (still
+  fail-closed). ONE explicit action — `discardInterruptedVault({ dir, checkpoint })`, or `discardInterrupted: true`
+  on create/recover — MOVES the leftovers to `<dir>.interrupted-<ts>-<rand>` (never deletes, so a forged marker
+  cannot destroy a real vault), then create/recover can run again. Files without a marker remain the hard
+  `checkpoint-missing` error (H4). `createVault({ confirmWords })` (optional, recommended for any UI) confirms the
+  words before the commit; a declined confirmation commits nothing and leaves nothing behind.
+- **Crash matrices** (SIGKILL before every mutating fs call, `test/security/f7-f8-vault-crash.test.mjs` and
+  `test/security/vault-e2e.mjs`): create, rotate-vk and recover now have no stuck or stale-words outcome.

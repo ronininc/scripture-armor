@@ -219,8 +219,9 @@ SCRIPTURE-ARMOR v1
 - **No orphan packages (adoption).** `FORMAT.md` specifies the
   package format (v1–v4) completely, and `open-standalone.mjs` — a
   single file importing nothing from this codebase — opens every
-  version. If this project died tomorrow, your packages would not
-  die with it.
+  version (v1–v3, classical-only, only under the explicit, logged
+  `--legacy-classical-read` flag; see FORMAT.md "Version policy").
+  If this project died tomorrow, your packages would not die with it.
 
 ## The closed loop in operation
 
