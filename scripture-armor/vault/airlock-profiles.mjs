@@ -13,10 +13,14 @@
 // Verification needs only the owner PUBLIC keys from the checkpoint-pinned manifest, so docks open
 // while the vault is LOCKED, offline. A profile signed by a revoked (rotated-out) owner key is refused.
 //
-// Honest limits: this authenticates the airlock's POLICY, not the peer or the bytes; it does not
-// replace the per-dock owner_token approval (still C2); same-user code with the vault unlocked can
-// obtain signatures (C1). The child's own re-check (verifyHandoff) guards the daemon->child config
-// handoff in a 0700 temp dir; it is not an independent trust anchor.
+// Honest limits: this authenticates the airlock's POLICY, not the peer or the bytes. On its own it
+// verified against WHATEVER vault was on disk (review F-4: a same-user vault swap passed it); vaultd
+// now also checks the vault against the owner-signed identity binding and requires an owner-signature
+// approval per dock (vault/owner-approval.mjs), so the owner token alone no longer opens a vault-bound
+// dock (C2). Same-user code with the vault unlocked can obtain signatures (C1), and a same-user process
+// willing to kill and restart vaultd can still re-pin it (see vault/F4-APPROVAL-OPTIONS.md). The
+// child's own re-check (verifyHandoff) guards the daemon->child config handoff in a 0700 temp dir; it
+// is not an independent trust anchor.
 import { canonicalJson, sha256hex } from './primitives.mjs';
 import { verifyOwnerSignature, ownerKeysFp } from './vault.mjs';
 

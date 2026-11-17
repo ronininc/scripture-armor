@@ -91,7 +91,7 @@ function parseFlags(args) {
 // Client modes (status / pending / approve / unwrap)
 // ---------------------------------------------------------------------------
 
-function rpc(socketPath, obj, { stream = false } = {}) {
+function rpc(socketPath, obj, { stream = false, quiet = false } = {}) {
   return new Promise((resolve, reject) => {
     const tooLong = endpointPathProblem(socketPath);
     if (tooLong) return reject(new Error(tooLong));
@@ -107,7 +107,7 @@ function rpc(socketPath, obj, { stream = false } = {}) {
         if (!line.trim()) continue;
         const msg = JSON.parse(line);
         lines.push(msg);
-        console.log(JSON.stringify(msg));
+        if (!quiet) console.log(JSON.stringify(msg));
         if (!stream) { conn.end(); resolve(lines); return; }
         if (msg.state === 'unwrapped' || msg.state === 'activation-complete'
           || msg.state === 'session-open' || msg.ok === false) { conn.end(); resolve(lines); return; }
@@ -116,6 +116,40 @@ function rpc(socketPath, obj, { stream = false } = {}) {
     conn.on('error', reject);
     conn.on('close', () => resolve(lines));
   });
+}
+
+// F-4/C2 owner side: the vault passphrase is read HERE (TTY without echo, or --passphrase-stdin),
+// opens the identity's vault in this process, and only an owner signature leaves it. The daemon
+// never sees the passphrase.
+async function readVaultPassphrase(flags) {
+  if (flags['passphrase-stdin']) {
+    const chunks = [];
+    for await (const c of process.stdin) chunks.push(c);
+    return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
+  }
+  if (!process.stdin.isTTY) throw new Error('the vault passphrase is required: run in a terminal, or pass --passphrase-stdin');
+  return new Promise((resolve, reject) => {
+    process.stderr.write('vault passphrase: ');
+    const input = process.stdin; let buf = '';
+    input.setRawMode(true); input.resume(); input.setEncoding('utf8');
+    const onData = (ch) => {
+      for (const c of ch) {
+        if (c === '\r' || c === '\n') { done(); resolve(buf); return; }
+        if (c === '\u0003') { done(); reject(new Error('cancelled')); return; }
+        if (c === '\u007f' || c === '\b') buf = buf.slice(0, -1); else buf += c;
+      }
+    };
+    const done = () => { input.off('data', onData); input.setRawMode(false); input.pause(); process.stderr.write('\n'); };
+    input.on('data', onData);
+  });
+}
+async function withIdentityVault(dir, flags, fn) {
+  const [{ openVault }, { createFileCheckpoint }] = await Promise.all([import('./vault/vault.mjs'), import('./vault/checkpoint.mjs')]);
+  const v = openVault({ dir: path.join(dir, 'vault'), checkpoint: createFileCheckpoint(path.join(dir, 'vault-checkpoint', 'vault-checkpoint.json')) });
+  if (v.status().state === 'absent') throw new Error(`no vault in ${path.join(dir, 'vault')}`);
+  const passphrase = await readVaultPassphrase(flags);
+  const s = v.unlock({ passphrase });
+  try { return await fn(s, passphrase); } finally { s.lock(); }
 }
 
 async function clientMain(cmd, flags, pos) {
@@ -165,8 +199,68 @@ async function clientMain(cmd, flags, pos) {
   else if (cmd === 'recovery') {
     await orpc({ cmd: 'recovery' });
   }
+  else if (cmd === 'vault-bind') {
+    // Bind this identity to its vault (once), or re-confirm the binding after an incident.
+    const approval = flags.approval ? String(flags.approval) : 'owner-signature';
+    const oa = await import('./vault/owner-approval.mjs');
+    if (flags.offline) {
+      // Replace / create the binding with the daemon STOPPED (a running daemon never re-pins).
+      if (fs.existsSync(ownerSocketFor(dir))) {
+        const alive = await new Promise((res) => { const c = net.connect(ownerSocketFor(dir)); c.on('connect', () => { c.destroy(); res(true); }); c.on('error', () => res(false)); });
+        if (alive) throw new Error('vault-bind --offline refused: vaultd is running for this identity; stop it first (a running daemon never re-pins its vault)');
+      }
+      const idv = loadIdentity(dir);
+      if (!idv) throw new Error(`no identity in ${dir}`);
+      const key = oa.bindingTagKey(idv.seal_priv);
+      const file = oa.bindingPath(dir);
+      const existing = oa.readBindingFile(file, key, { identitySignFp: idv.signFp });
+      const now = new Date().toISOString();
+      const out = await withIdentityVault(dir, flags, (s, passphrase) => {
+        const st = s.status();
+        const same = existing.state === 'ok' && existing.binding.body.vaultId === st.vaultId && existing.binding.body.ownerFp === st.ownerFp;
+        const oldId = existing.state === 'ok' ? existing.binding.body.vaultId : existing.state === 'invalid' ? 'unreadable' : null;
+        if (oldId && !same && flags.replace !== oldId) throw new Error(`vault-bind --offline refused: this identity is bound to ${oldId}${existing.state === 'ok' ? ` (owner ${existing.binding.body.ownerFp.slice(0, 16)}…)` : ` (${existing.reason})`}; to replace it pass --replace ${oldId}`);
+        const nonce = crypto.randomBytes(16).toString('hex');
+        const binding = oa.signBinding(s, { identitySignFp: idv.signFp, nonce, approval, grant: s.authorize({ action: 'owner-sign', purpose: oa.BINDING_CONTEXT, passphrase }) });
+        const v = oa.verifyBindingProposal(binding, { identitySignFp: idv.signFp, current: { vaultId: st.vaultId, ownerFp: st.ownerFp }, nonce });
+        if (!v.ok) throw new Error(`vault-bind --offline: ${v.reason}`);
+        const prior = existing.state === 'ok' ? existing.incidents : [];
+        // A REPLACEMENT is recorded as an OPEN incident: the next serve refuses docks until the owner
+        // re-confirms online (vault-bind) — the swap is visible, never silent.
+        const incidents = oldId && !same
+          ? [...prior, { kind: 'vault-binding-replaced', at: now, detail: `binding replaced offline: ${oldId} -> ${st.vaultId}/${st.ownerFp.slice(0, 16)}`, resolvedAt: null }]
+          : prior;
+        oa.writeBindingFile(file, { binding, incidents }, key);
+        return { ok: true, bound: oldId && !same ? 'replaced (offline; re-confirm online after start: vaultd.mjs vault-bind)' : 'written (offline)', vault_id: st.vaultId, owner_fp: st.ownerFp, approval };
+      });
+      console.log(JSON.stringify(out));
+      return;
+    }
+    const ch = (await orpc({ cmd: 'vault-bind-challenge' }, { quiet: true }))[0];
+    if (!ch?.ok) throw new Error(ch?.error || 'no challenge from vaultd');
+    const binding = await withIdentityVault(dir, flags, (s, passphrase) => oa.signBinding(s, {
+      identitySignFp: ch.identity_sign_fp, nonce: ch.nonce, approval,
+      grant: s.authorize({ action: 'owner-sign', purpose: oa.BINDING_CONTEXT, passphrase }),
+    }));
+    await orpc({ cmd: 'vault-bind', binding });
+  }
   else if (cmd === 'approve') {
-    const lines = await orpc({ cmd: 'approve', id: flags.id || pos[0] || null, confirm: flags.confirm || null });
+    // A vault-bound dock is approved by the vault owner: sign exactly this request (passphrase).
+    let ownerApproval;
+    const wantId = flags.id || pos[0] || null;
+    if (!flags.confirm) {
+      const list = (await orpc({ cmd: 'pending' }, { quiet: true }))[0]?.pending || [];
+      const target = wantId ? list.find((e) => e.id === wantId) : (list.length === 1 ? list[0] : null);
+      if (target && target.kind === 'dock' && target.approval_required === 'owner-signature') {
+        const oa = await import('./vault/owner-approval.mjs');
+        console.error(`approving dock "${target.profile}" (${target.id}): ${(target.notices || []).slice(1, 3).join(' | ')}`);
+        ownerApproval = await withIdentityVault(dir, flags, (s, passphrase) => oa.signDockApproval(s, {
+          requestId: target.id, challenge: target.approval_challenge, profileName: target.profile, profile: target.profile_body,
+          grant: s.authorize({ action: 'owner-sign', purpose: oa.DOCK_APPROVAL_CONTEXT, passphrase }),
+        }));
+      }
+    }
+    const lines = await orpc({ cmd: 'approve', id: wantId, confirm: flags.confirm || null, owner_approval: ownerApproval });
     const stage1 = lines.find((m) => m.approved_stage === 1);
     if (stage1) {
       // The code never travels a socket: the owner's own CLI reads it
@@ -1637,6 +1731,17 @@ function serve(flags) {
       }
       log({ event: 'approve', result: 'stage-2 confirmed (dual approval)', id: entry.id, canary: entry.frame.canary });
     }
+    // F-4/C2: a dock on a vault-bound identity is approved by the vault OWNER, not by the token alone:
+    // the request must carry an owner signature by the PINNED owner keys over exactly this request,
+    // and the vault on disk must still be the bound one (a swap after dock-open is caught here too).
+    if (entry.kind === 'dock' && entry.profileMode === 'vault-owner-signed') {
+      const v = verifyDockOwnerApproval(entry, req);
+      if (!v.ok) {
+        log({ event: 'approve', result: `refused: ${v.reason}`, id: entry.id, kind: 'dock', profile: entry.profileName });
+        send(conn, { ok: false, error: `owner-approval-refused: ${v.reason} — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough`, id: entry.id });
+        return;
+      }
+    }
     pending.delete(entry.id);
     clearTimeout(entry.timer);
     try { fs.unlinkSync(ownerConfirmPathFor(dir, entry.id)); } catch {}
@@ -2561,22 +2666,153 @@ function serve(flags) {
     try { if (fs.readdirSync(IDENTITY_VAULT_DIR).length > 0) return true; } catch {}
     return fs.existsSync(IDENTITY_VAULT_CHECKPOINT);
   }
+  // F-4 / C2 (2026-11-17, vault/owner-approval.mjs): with a vault, vaultd also PINS the vault's
+  // identity (vault id + owner public keys) from the owner-signed binding <identity>/vault-binding.json
+  // at serve start. dock-open and dock approval check the vault on disk against the pin: a swapped,
+  // re-keyed or vanished vault refuses the dock, is logged as an incident, recorded in the binding
+  // file and keeps docks refused until the owner re-confirms with the passphrase (vault-bind). The
+  // live daemon never re-pins to a different vault over its sockets. A dock approval needs, besides
+  // the owner token, an owner signature by the PINNED keys over the exact request (the owner's
+  // passphrase opens the real vault in the owner's CLI; it never reaches the daemon).
+  // Honest limit: a same-user process that kills vaultd can rewrite the binding (its HMAC key derives
+  // from identity.json) and restart it — see vault/F4-APPROVAL-OPTIONS.md.
+  const VAULT_BINDING_FILE = path.join(dir, 'vault-binding.json');
+  let vaultMods = null;
+  async function vaultModules() {
+    if (!vaultMods) {
+      const [gate, vault, cp, oa] = await Promise.all([import('./vault/airlock-profiles.mjs'), import('./vault/vault.mjs'), import('./vault/checkpoint.mjs'), import('./vault/owner-approval.mjs')]);
+      vaultMods = { gate, vault, cp, oa };
+    }
+    return vaultMods;
+  }
+  // state: 'absent' (never bound) | 'ok' (pin set) | 'invalid' (file present but unverifiable) | 'modules-unavailable'
+  const vaultBinding = { state: 'loading', pin: null, binding: null, incidents: [], reason: null, nonces: new Map() };
+  let vaultBindingLoaded = null;
+  function loadVaultBinding() {
+    if (!vaultBindingLoaded) vaultBindingLoaded = (async () => {
+      let m;
+      try { m = await vaultModules(); } catch (e) {
+        vaultBinding.state = fs.existsSync(VAULT_BINDING_FILE) ? 'invalid' : 'modules-unavailable';
+        vaultBinding.reason = `vault-modules-unavailable:${String(e.message).slice(0, 80)}`;
+        return;
+      }
+      const r = m.oa.readBindingFile(VAULT_BINDING_FILE, m.oa.bindingTagKey(id.seal_priv), { identitySignFp: id.signFp });
+      vaultBinding.state = r.state;
+      if (r.state === 'ok') {
+        vaultBinding.pin = r.binding.body; vaultBinding.binding = r.binding; vaultBinding.incidents = r.incidents;
+        log({ event: 'vault-binding', result: 'pinned', vault_id: vaultBinding.pin.vaultId, owner_fp: vaultBinding.pin.ownerFp, approval: vaultBinding.pin.approval });
+        const open = r.incidents.filter((i) => !i.resolvedAt);
+        if (open.length) {
+          log({ event: 'incident', kind: 'vault-identity-incident-open', count: open.length, first: open[0].kind, at: open[0].at });
+          console.error(`vault-binding: ${open.length} unresolved vault identity incident(s) (first: ${open[0].kind} at ${open[0].at}) — docks stay refused until the owner re-confirms (vaultd.mjs vault-bind)`);
+        }
+      } else if (r.state === 'invalid') {
+        vaultBinding.reason = r.reason;
+        log({ event: 'incident', kind: 'vault-binding-invalid', detail: r.reason });
+        console.error(`vault-binding: vault-binding.json is INVALID (${r.reason}) — docks are refused until the owner replaces it with the daemon stopped (vaultd.mjs vault-bind --offline --replace unreadable)`);
+      }
+    })();
+    return vaultBindingLoaded;
+  }
+  loadVaultBinding();
+  function vaultBindingSummary() {
+    const p = vaultBinding.pin;
+    return {
+      state: vaultBinding.state, reason: vaultBinding.reason,
+      vault_id: p?.vaultId ?? null, owner_fp: p?.ownerFp ?? null, approval: p?.approval ?? null,
+      open_incidents: vaultBinding.incidents.filter((i) => !i.resolvedAt),
+    };
+  }
+  function persistVaultBinding(m) {
+    m.oa.writeBindingFile(VAULT_BINDING_FILE, { binding: vaultBinding.binding, incidents: vaultBinding.incidents }, m.oa.bindingTagKey(id.seal_priv));
+  }
+  function recordVaultIncident(m, kind, detail) {
+    const open = vaultBinding.incidents.find((i) => !i.resolvedAt && i.kind === kind && i.detail === detail);
+    if (open) return;
+    vaultBinding.incidents = [...vaultBinding.incidents, { kind, at: new Date().toISOString(), detail, resolvedAt: null }].slice(-50);
+    log({ event: 'incident', kind, detail, bound_vault_id: vaultBinding.pin?.vaultId ?? null });
+    console.error(`INCIDENT ${kind}: ${detail} — docks refused until the owner re-confirms the binding (vaultd.mjs vault-bind)`);
+    try { persistVaultBinding(m); } catch (e) { log({ event: 'vault-binding', result: `incident-persist-failed: ${e.message}` }); }
+  }
+  // The vault on disk, LOCKED: null when there is none; THROWS on rollback / tamper.
+  function currentVaultIdentity(m) {
+    if (!identityVaultPresent()) return null;
+    const v = m.vault.openVault({ dir: IDENTITY_VAULT_DIR, checkpoint: m.cp.createFileCheckpoint(IDENTITY_VAULT_CHECKPOINT) });
+    const st = v.status();
+    if (st.state === 'absent') return null;
+    return { vaultId: st.vaultId, ownerFp: st.ownerFp, keys: v.ownerPublicKeys() };
+  }
+  // Check the vault on disk against the pin. Sync (modules already loaded). -> { ok, reason?, current? }
+  function checkBoundVault(m) {
+    if (vaultBinding.state === 'invalid') return { ok: false, reason: `vault-binding-invalid:${vaultBinding.reason}` };
+    if (!vaultBinding.pin) return { ok: false, reason: 'vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase)' };
+    let current;
+    try { current = currentVaultIdentity(m); } catch (e) { return { ok: false, reason: `vault-unavailable:${String(e.message).slice(0, 120)}` }; }
+    const c = m.oa.checkVaultAgainstPin(vaultBinding.pin, current);
+    if (!c.ok) { recordVaultIncident(m, c.reason, c.detail); return { ok: false, reason: `${c.reason}: ${c.detail}` }; }
+    const open = vaultBinding.incidents.filter((i) => !i.resolvedAt);
+    if (open.length) return { ok: false, reason: `vault-identity-incident-unresolved: ${open[0].kind} at ${open[0].at} — the owner must re-confirm the binding with the vault passphrase (vaultd.mjs vault-bind)` };
+    return { ok: true, current };
+  }
   async function dockGate(policy, name) {
-    if (!identityVaultPresent()) {
+    await loadVaultBinding();
+    const bound = vaultBinding.pin !== null || vaultBinding.state === 'invalid';
+    if (!identityVaultPresent() && !bound) {
       const profile = policy.airlock?.profiles?.[name];
       return profile ? { ok: true, mode: 'legacy-unsigned', profile, authorization: null, ownerKeys: null } : { ok: false, reason: 'unknown-profile' };
     }
     let m;
-    try {
-      const [gate, vault, cp] = await Promise.all([import('./vault/airlock-profiles.mjs'), import('./vault/vault.mjs'), import('./vault/checkpoint.mjs')]);
-      m = { gate, vault, cp };
-    } catch (e) { return { ok: false, reason: `vault-modules-unavailable:${String(e.message).slice(0, 80)}` }; }
-    const getOwnerKeys = () => {
-      const v = m.vault.openVault({ dir: IDENTITY_VAULT_DIR, checkpoint: m.cp.createFileCheckpoint(IDENTITY_VAULT_CHECKPOINT) });
-      if (v.status().state === 'absent') throw new Error('vault-absent');
-      return v.ownerPublicKeys();
-    };
-    return m.gate.dockProfileGate({ policy, name, getOwnerKeys });
+    try { m = await vaultModules(); } catch (e) { return { ok: false, reason: `vault-modules-unavailable:${String(e.message).slice(0, 80)}` }; }
+    const pc = checkBoundVault(m);
+    if (!pc.ok) return { ok: false, reason: pc.reason };
+    const g = m.gate.dockProfileGate({ policy, name, getOwnerKeys: () => pc.current.keys });
+    return g.ok ? { ...g, approval: vaultBinding.pin.approval } : g;
+  }
+  // Owner approval of ONE dock pending when the identity is vault-bound (sync; modules are loaded
+  // because the dock-open gate ran). -> { ok, reason? }
+  function verifyDockOwnerApproval(entry, req) {
+    const m = vaultMods;
+    if (!m) return { ok: false, reason: 'vault-modules-unavailable' };
+    const pc = checkBoundVault(m);
+    if (!pc.ok) return pc;
+    return m.oa.verifyDockApproval(req.owner_approval, {
+      pin: vaultBinding.pin,
+      request: { id: entry.id, challenge: entry.approvalChallenge, profileName: entry.profileName, profile: entry.profile },
+    });
+  }
+  async function handleVaultBind(conn, req) {
+    let m;
+    try { m = await vaultModules(); } catch (e) { send(conn, { ok: false, error: `vault-modules-unavailable:${String(e.message).slice(0, 80)}` }); return; }
+    await loadVaultBinding();
+    for (const [n, exp] of vaultBinding.nonces) if (exp < Date.now()) vaultBinding.nonces.delete(n);
+    if (req.cmd === 'vault-bind-challenge') {
+      const nonce = crypto.randomBytes(16).toString('hex');
+      vaultBinding.nonces.set(nonce, Date.now() + 5 * 60_000);
+      send(conn, { ok: true, nonce, identity_sign_fp: id.signFp, binding: vaultBindingSummary(), providers: Object.fromEntries(Object.entries(m.oa.APPROVAL_PROVIDERS).map(([k, v]) => [k, v.describe])) });
+      return;
+    }
+    const proposal = req.binding;
+    const nonce = proposal?.body?.nonce;
+    if (!nonce || !vaultBinding.nonces.has(nonce)) { send(conn, { ok: false, error: 'vault-bind-refused: unknown or expired nonce (ask vault-bind-challenge first)' }); return; }
+    vaultBinding.nonces.delete(nonce);
+    let current;
+    try { current = currentVaultIdentity(m); } catch (e) { send(conn, { ok: false, error: `vault-bind-refused: vault-unavailable:${String(e.message).slice(0, 120)}` }); return; }
+    const v = m.oa.verifyBindingProposal(proposal, { identitySignFp: id.signFp, current, nonce });
+    if (!v.ok) { log({ event: 'vault-binding', result: `refused: ${v.reason}` }); send(conn, { ok: false, error: `vault-bind-refused: ${v.reason}` }); return; }
+    const b = proposal.body;
+    if (vaultBinding.state === 'invalid' || (vaultBinding.pin && (vaultBinding.pin.vaultId !== b.vaultId || vaultBinding.pin.ownerFp !== b.ownerFp))) {
+      const was = vaultBinding.pin ? `${vaultBinding.pin.vaultId}/${vaultBinding.pin.ownerFp.slice(0, 16)}` : `unreadable binding (${vaultBinding.reason})`;
+      recordVaultIncident(m, 'vault-rebind-refused', `a re-bind to vault ${b.vaultId}/${b.ownerFp.slice(0, 16)} was refused: this daemon is bound to ${was}`);
+      send(conn, { ok: false, error: `vault-bind-refused: vault-binding-pinned — this daemon is bound to ${was}; a running vaultd never re-pins to another vault. Replacing the bound vault needs the daemon stopped: vaultd.mjs vault-bind --offline --replace <old vault id>` });
+      return;
+    }
+    const first = !vaultBinding.pin;
+    const now = new Date().toISOString();
+    vaultBinding.binding = proposal; vaultBinding.pin = b; vaultBinding.state = 'ok'; vaultBinding.reason = null;
+    vaultBinding.incidents = vaultBinding.incidents.map((i) => (i.resolvedAt ? i : { ...i, resolvedAt: now }));
+    try { persistVaultBinding(m); } catch (e) { send(conn, { ok: false, error: `vault-bind-failed: ${e.message}` }); return; }
+    log({ event: 'vault-binding', result: first ? 'bound' : 're-confirmed', vault_id: b.vaultId, owner_fp: b.ownerFp, approval: b.approval });
+    send(conn, { ok: true, bound: first ? 'new' : 're-confirmed', binding: vaultBindingSummary() });
   }
 
   async function handleDockOpen(conn, req) {
@@ -2600,11 +2836,17 @@ function serve(flags) {
         : 'programs crossing OUT travel as .scripture packages, never plaintext code',
       'inbound executable-class content is scanned inside the chamber before it crosses; everything that crosses IN exists inside the shell only as an armored package (origin airlock-in)',
       'Strip Outside Influence: nothing crosses unless this dock is opened and its profile allows it — approval opens exactly this profile, not a class of future docks',
+      gate.mode === 'vault-owner-signed'
+        ? `approval needs the vault owner (${gate.approval}): the owner token alone does not open this dock — vaultd.mjs approve asks for the vault passphrase and signs this request with the bound owner keys`
+        : 'approval: owner token on the owner channel (no vault bound: legacy, same-user readable token — review C2)',
     ];
     const entry = {
       kind: 'dock', claimCanary: null, frame: null, filePath: null,
       profileName: String(req.profile), profile, conn,
       profileMode: gate.mode, profileAuthorization: gate.authorization, profileOwnerKeys: gate.ownerKeys,
+      // F-4/C2: a vault-bound dock needs an owner approval by the pinned owner keys over this challenge
+      approvalProvider: gate.mode === 'vault-owner-signed' ? gate.approval : null,
+      approvalChallenge: gate.mode === 'vault-owner-signed' ? crypto.randomBytes(16).toString('hex') : null,
       notices, requiredApprovals: 1, approvalStage: 0, confirmCode: null,
       context: null, purpose: null, registryStatus: null, tierSnapshot: null,
       createdAt: Date.now(), id: crypto.randomUUID(),
@@ -2614,6 +2856,7 @@ function serve(flags) {
     log({ event: 'dock', result: 'pending-approval', id: entry.id, profile: entry.profileName });
     send(conn, {
       ok: true, state: 'pending-approval', id: entry.id, profile: entry.profileName,
+      approval_required: entry.approvalProvider || 'owner-token',
       notices, note: 'owner approval required: vaultd.mjs approve (the streaming dock-open call stays open)',
     });
   }
@@ -2643,10 +2886,13 @@ function serve(flags) {
       const bh = path.join(dir, 'badhashes.txt');
       if (fs.existsSync(bh)) fs.writeFileSync(path.join(sdir, 'badhashes.txt'), fs.readFileSync(bh), { mode: 0o600 });
     } catch {}
-    const proc = spawn(process.execPath, [path.join(HERE, 'airlock.mjs'), 'serve', '--session-dir', sdir], {
+    // F-9: the child is SUPERVISED through its stdin pipe: vaultd never writes to it, so it reaches
+    // EOF exactly when vaultd dies (SIGKILL included) and the child closes and exits on its own.
+    const proc = spawn(process.execPath, [path.join(HERE, 'airlock.mjs'), 'serve', '--session-dir', sdir, '--supervised'], {
       env: { PATH: process.env.PATH || '/usr/bin:/bin', HOME: sdir },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
+    proc.stdin.on('error', () => {});
     const dock = {
       id: sessionId, dir: sdir, proc, profile: entry.profile, profileName: entry.profileName,
       conn: entry.conn, ctrl: null, closed: false, deliverSeq: 0,
@@ -3321,7 +3567,7 @@ function serve(flags) {
   const ownerToken = crypto.randomBytes(24).toString('hex');
   fs.writeFileSync(ownerTokenPathFor(dir), `${ownerToken}\n`, { mode: 0o600 });
   try { fs.chmodSync(ownerTokenPathFor(dir), 0o600); } catch {}
-  const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status']);
+  const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status', 'vault-bind', 'vault-bind-challenge']);
   function ownerGate(conn, req, channel) {
     if (channel !== 'owner') {
       send(conn, { ok: false, error: 'owner-channel-required: this is an owner act — it is served only on the owner socket (the owner/ directory beside the requester socket), never on the requester channel' });
@@ -3410,6 +3656,7 @@ function serve(flags) {
               reseal_overdue: regEntries.filter((e) => resealOverdue(e)).map((e) => e.canary),
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
+              vault_binding: vaultBindingSummary(),
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
               // byte-identical to v1 here (JSON drops undefined).
@@ -3476,6 +3723,9 @@ function serve(flags) {
               context: e.context ?? null,
               tier: e.tierSnapshot?.tier ?? null, notices: e.notices ?? [],
               approvals_required: e.requiredApprovals ?? 1, approval_stage: e.approvalStage ?? 0,
+              approval_required: e.kind === 'dock' ? (e.approvalProvider || 'owner-token') : undefined,
+              approval_challenge: e.approvalChallenge ?? undefined,
+              profile_body: e.kind === 'dock' ? e.profile : undefined,
             })),
           });
         } else if (req.cmd === 'approve') {
@@ -3506,6 +3756,9 @@ function serve(flags) {
           });
         }
         else if (req.cmd === 'revoke-grant') { if (ownerGate(conn, req, channel)) handleRevokeGrant(conn, req); }
+        else if (req.cmd === 'vault-bind' || req.cmd === 'vault-bind-challenge') {
+          if (ownerGate(conn, req, channel)) handleVaultBind(conn, req).catch((e) => send(conn, { ok: false, error: `vault-bind error: ${e.message}` }));
+        }
         else if (req.cmd === 'dock-open') handleDockOpen(conn, req).catch((e) => send(conn, { ok: false, error: `dock-open error: ${e.message}` }));
         else if (req.cmd === 'dock-send') handleDockSend(conn, req);
         else if (req.cmd === 'dock-close') handleDockClose(conn, req);
@@ -3650,7 +3903,7 @@ function serve(flags) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
-  const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
+  const clientCmds = ['status', 'pending', 'approve', 'vault-bind', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status'];
   try {
@@ -3665,7 +3918,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
+      console.error('usage: vaultd.mjs <serve|status|pending|approve|vault-bind|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
       process.exit(2);
     }
   } catch (err) {
