@@ -1,0 +1,467 @@
+// lb-supply-gate.mjs — Little Brother SUPPLY-CHAIN GATE (2026-11-17, owner requirement).
+//
+// Every third-party artifact Little Brother may package (tool archives, source tarballs, runtimes, build outputs) goes
+// through this gate BEFORE it is packaged, and nothing is executed before the static scan has passed:
+//
+//   1. ORIGIN     the URL (and every redirect hop) must match the tool's allow-listed official origin; the gate records
+//                 url, final url, hops, size and sha256.
+//   2. CHECKSUM   the bytes must match the publisher's checksum file fetched from the same official release (the record
+//                 names that file). No publisher checksum => not verified => quarantine.
+//   3. SIGNATURE  GitHub attestation (gh attestation verify), Apple pkg signature (pkgutil --check-signature), code
+//                 signature (codesign/spctl, read-only) or OpenPGP (.asc/.sig against the publisher's published keys,
+//                 verified with OpenPGP.js from a scratch dir). A publisher signature that cannot be verified, or a
+//                 failed one => quarantine. "none-published" is recorded as such, never as "verified".
+//   4. EXTRACT    only inside a sandbox-exec profile: network denied, writes only to the staging dir; tar / unzip /
+//                 pkgutil --expand-full; installers are never run. Links that leave the tree are refused.
+//   5. SCAN       Scripture Armor's own scan.mjs (Ghidra headless for binaries, lexical/REA rules for scripts) over the
+//                 archive and every extracted executable / library / script and any build output. Any verdict other
+//                 than 'pass' (or 'not-applicable' for a NON-executable data file), a scanner error or a missing scanner
+//                 => quarantine with the exact findings. A clean result is recorded as
+//                 "no findings by Armor scan <version>" — never as "malware-free".
+//   6. DECISION   admitted only when 1-5 hold. Scan findings (never provenance failures) may be released ONLY by an
+//                 owner acknowledgement file that names every finding and is Ed25519-signed by the owner key pinned in
+//                 littlebrother/supply/owner-ack-key.pub.pem. The gate never acknowledges anything itself.
+//   7. BEHAVIOUR  (callers) run admitted tools only inside behaviourSandbox(): network denied or limited to one
+//                 127.0.0.1 fixture port, writes only to a temp dir.
+//
+// Records go to littlebrother/supply/inventory.json (schema scripture-armor.lb-supply-inventory/1).
+import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const INVENTORY_SCHEMA = 'scripture-armor.lb-supply-inventory/1';
+export const OWNER_ACK_SCHEMA = 'scripture-armor.lb-supply-owner-ack/1';
+export const INVENTORY_FILE = path.join(HERE, 'littlebrother', 'supply', 'inventory.json');
+export const OWNER_ACK_KEY_FILE = path.join(HERE, 'littlebrother', 'supply', 'owner-ack-key.pub.pem');
+const HEX64 = /^[a-f0-9]{64}$/;
+
+// ---------------------------------------------------------------------------------------------------------------
+// 1. Origins
+// ---------------------------------------------------------------------------------------------------------------
+const GITHUB_HOSTS = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'codeload.github.com'];
+/** Origin kinds: an initial-URL prefix builder and the hosts a redirect chain may pass through. */
+export const ORIGIN_KINDS = Object.freeze({
+  'github-release': { prefix: (o) => `https://github.com/${o.repo}/releases/download/`, hosts: GITHUB_HOSTS },
+  'github-archive': { prefix: (o) => `https://github.com/${o.repo}/archive/refs/tags/`, hosts: GITHUB_HOSTS },
+  'github-raw': { prefix: (o) => `https://raw.githubusercontent.com/${o.repo}/`, hosts: ['raw.githubusercontent.com'] },
+  'nodejs-dist': { prefix: () => 'https://nodejs.org/dist/', hosts: ['nodejs.org'] },
+  exiftool: { prefix: () => 'https://exiftool.org/', hosts: ['exiftool.org'] },
+  openwall: { prefix: () => 'https://www.openwall.com/john/', hosts: ['www.openwall.com', 'openwall.com'] },
+  pypi: { prefix: () => 'https://files.pythonhosted.org/packages/', hosts: ['files.pythonhosted.org'] },
+  'pypi-json': { prefix: (o) => `https://pypi.org/pypi/${o.project}/`, hosts: ['pypi.org'] },
+});
+/** Allow-list: tool -> the official origins its artifacts may come from. Anything else is refused. */
+export const TOOL_ORIGINS = Object.freeze({
+  nuclei: [{ kind: 'github-release', repo: 'projectdiscovery/nuclei' }],
+  subfinder: [{ kind: 'github-release', repo: 'projectdiscovery/subfinder' }],
+  httpx: [{ kind: 'github-release', repo: 'projectdiscovery/httpx' }],
+  katana: [{ kind: 'github-release', repo: 'projectdiscovery/katana' }],
+  ffuf: [{ kind: 'github-release', repo: 'ffuf/ffuf' }],
+  gobuster: [{ kind: 'github-release', repo: 'OJ/gobuster' }],
+  dalfox: [{ kind: 'github-release', repo: 'hahwul/dalfox' }],
+  clamav: [{ kind: 'github-release', repo: 'Cisco-Talos/clamav' }],
+  exiftool: [{ kind: 'exiftool' }],
+  'testssl-sh': [{ kind: 'github-archive', repo: 'testssl/testssl.sh' }],
+  sqlmap: [{ kind: 'pypi', project: 'sqlmap' }, { kind: 'pypi-json', project: 'sqlmap' }, { kind: 'github-archive', repo: 'sqlmapproject/sqlmap' }],
+  'ssh-audit': [{ kind: 'github-release', repo: 'jtesta/ssh-audit' }],
+  nikto: [{ kind: 'github-archive', repo: 'sullo/nikto' }],
+  yara: [{ kind: 'github-archive', repo: 'VirusTotal/yara' }, { kind: 'github-release', repo: 'VirusTotal/yara' }],
+  john: [{ kind: 'openwall' }],
+  hydra: [{ kind: 'github-archive', repo: 'vanhauser-thc/thc-hydra' }],
+  hashcat: [{ kind: 'github-release', repo: 'hashcat/hashcat' }],
+  binwalk: [{ kind: 'github-archive', repo: 'ReFirmLabs/binwalk' }],
+  node: [{ kind: 'nodejs-dist' }, { kind: 'github-raw', repo: 'nodejs/release-keys' }],
+  ghidra: [{ kind: 'github-release', repo: 'NationalSecurityAgency/ghidra' }],
+  'temurin-jdk': [{ kind: 'github-release', repo: 'adoptium/temurin25-binaries' }],
+  'python-runtime': [{ kind: 'github-release', repo: 'astral-sh/python-build-standalone' }],
+});
+
+/** Is `url` an allow-listed official origin for `tool`? Returns the matching origin or null. */
+export function originFor(tool, url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+  if (/\/\.\.?(\/|$)|%2e%2e|%2f|\\/i.test(url) || u.href !== url) return null; // traversal / non-canonical URLs
+  for (const o of TOOL_ORIGINS[tool] ?? []) {
+    const k = ORIGIN_KINDS[o.kind];
+    if (k && url.startsWith(k.prefix(o))) return { ...o, hosts: k.hosts };
+  }
+  return null;
+}
+
+/**
+ * Download `url` to `dest` (which must not exist), following redirects manually so every hop is checked against the
+ * origin's host allow-list. Returns the origin record: { url, finalUrl, hops, size, sha256, fetchedAt, origin }.
+ */
+export async function fetchArtifact(tool, url, dest, { maxBytes = 2 * 1024 ** 3, fetchImpl = fetch } = {}) {
+  const origin = originFor(tool, url);
+  if (!origin) throw gateError('ORIGIN_REFUSED', `${url} is not an allow-listed official origin for ${tool}`);
+  if (fs.existsSync(dest)) throw gateError('DEST_EXISTS', `${dest} already exists`);
+  const hops = [url]; let cur = url; let res;
+  for (let i = 0; i < 10; i++) {
+    res = await fetchImpl(cur, { redirect: 'manual', headers: { 'user-agent': 'scripture-armor-lb-supply-gate/1' } });
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      const next = new URL(res.headers.get('location'), cur).toString();
+      const nu = new URL(next);
+      if (nu.protocol !== 'https:' || !origin.hosts.includes(nu.hostname)) throw gateError('REDIRECT_REFUSED', `redirect to ${nu.protocol}//${nu.hostname} leaves the allow-listed hosts for ${tool}`);
+      hops.push(next); cur = next; continue;
+    }
+    break;
+  }
+  if (!res || res.status !== 200) throw gateError('FETCH_FAILED', `GET ${cur} -> HTTP ${res?.status}`);
+  const h = createHash('sha256'); let size = 0;
+  const fd = fs.openSync(dest, 'wx', 0o600);
+  try {
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      if (size > maxBytes) throw gateError('TOO_LARGE', `${url} exceeds ${maxBytes} bytes`);
+      h.update(chunk); fs.writeSync(fd, chunk);
+    }
+  } catch (e) { fs.closeSync(fd); fs.rmSync(dest, { force: true }); throw e; }
+  fs.closeSync(fd);
+  return { url, finalUrl: cur, hops, size, sha256: h.digest('hex'), fetchedAt: new Date().toISOString(), origin: { kind: origin.kind, ...(origin.repo ? { repo: origin.repo } : {}), ...(origin.project ? { project: origin.project } : {}) } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 2. Checksums
+// ---------------------------------------------------------------------------------------------------------------
+/** Parse a publisher checksum file. Returns Map(filename -> lowercase hex). Supports GNU/BSD/openssl styles. */
+export function parseChecksums(text, { algo = 'sha256' } = {}) {
+  const len = { sha256: 64, sha512: 128 }[algo];
+  const out = new Map();
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim(); if (!line || line.startsWith('#')) continue;
+    let m = line.match(new RegExp(`^([a-fA-F0-9]{${len}})\\s+\\*?(.+)$`));
+    if (m) { out.set(path.posix.basename(m[2].trim()), m[1].toLowerCase()); continue; }
+    m = line.match(new RegExp(`^${algo.toUpperCase()}\\s*\\((.+)\\)\\s*=\\s*([a-fA-F0-9]{${len}})$`, 'i'));
+    if (m) { out.set(path.posix.basename(m[1].trim()), m[2].toLowerCase()); continue; }
+    m = line.match(new RegExp(`^([a-fA-F0-9]{${len}})$`));
+    if (m) out.set('', m[1].toLowerCase()); // single-file .sha256
+  }
+  return out;
+}
+
+/** Verify a fetched artifact against a publisher checksum text. */
+export function verifyChecksum(record, checksumText, { name, checksumSource, algo = 'sha256', fileSha512 = null }) {
+  const sums = parseChecksums(checksumText, { algo });
+  const expected = sums.get(name) ?? (sums.size === 1 && sums.has('') ? sums.get('') : undefined);
+  const actual = algo === 'sha256' ? record.sha256 : fileSha512;
+  if (!expected) return { status: 'not-listed', algo, checksumSource, detail: `${name} is not listed in ${checksumSource}` };
+  return expected === actual ? { status: 'verified', algo, checksumSource, expected } : { status: 'mismatch', algo, checksumSource, expected, actual };
+}
+
+export const sha256File = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+export const sha512File = (p) => createHash('sha512').update(fs.readFileSync(p)).digest('hex');
+
+// ---------------------------------------------------------------------------------------------------------------
+// 3. Signatures / attestations (all read-only)
+// ---------------------------------------------------------------------------------------------------------------
+const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 300000, ...opts });
+
+/** gh attestation verify <file> --repo <owner/repo>. */
+export function verifyGhAttestation(file, repo, { gh = 'gh' } = {}) {
+  const r = run(gh, ['attestation', 'verify', file, '--repo', repo, '--format', 'json']);
+  if (r.error) return { kind: 'gh-attestation', status: 'verifier-unavailable', detail: String(r.error.message) };
+  if (r.status === 0) {
+    let n = 0; let predicate = null; let signer = null;
+    try { const j = JSON.parse(r.stdout); n = j.length; predicate = j[0]?.verificationResult?.statement?.predicateType ?? null; signer = j[0]?.verificationResult?.signature?.certificate?.subjectAlternativeName ?? null; } catch {}
+    return { kind: 'gh-attestation', status: 'verified', repo, attestations: n, predicateType: predicate, signerWorkflow: signer };
+  }
+  const text = `${r.stderr}${r.stdout}`.trim();
+  if (/no attestations found|HTTP 404/i.test(text)) return { kind: 'gh-attestation', status: 'none-published', repo, detail: text.split('\n').slice(-2).join(' ') };
+  return { kind: 'gh-attestation', status: 'failed', repo, detail: text.split('\n').slice(-3).join(' ') };
+}
+
+/** pkgutil --check-signature <pkg> (read-only; never installs). */
+export function verifyPkgSignature(pkg) {
+  const r = run('/usr/sbin/pkgutil', ['--check-signature', pkg]);
+  const text = `${r.stdout}${r.stderr}`;
+  const status = /Status: signed by a (developer certificate issued by Apple for distribution|certificate trusted by)/.test(text) ? 'verified' : /Status: no signature/.test(text) ? 'unsigned' : 'failed';
+  const chain = [...text.matchAll(/^\s*\d+\.\s+(.+)$/gm)].map((m) => m[1].trim());
+  return { kind: 'apple-pkg-signature', status, notarized: /Notarization: trusted by the Apple notary service/.test(text), signer: chain[0] ?? null, chain, raw: text.trim().split('\n').slice(0, 12).join('\n') };
+}
+
+/** codesign -dv --verbose=4 + spctl --assess (read-only) for a Mach-O. */
+export function inspectCodeSignature(file) {
+  const r = run('/usr/bin/codesign', ['-dv', '--verbose=4', file]);
+  const text = `${r.stdout}${r.stderr}`;
+  const authority = [...text.matchAll(/^Authority=(.+)$/gm)].map((m) => m[1]);
+  const team = text.match(/^TeamIdentifier=(.+)$/m)?.[1] ?? null;
+  const adhoc = /Signature=adhoc/.test(text);
+  const linker = /flags=.*linker-signed/.test(text);
+  const s = run('/usr/sbin/spctl', ['--assess', '-vv', '--type', 'execute', file]);
+  const spctl = `${s.stdout}${s.stderr}`.trim().split('\n').slice(0, 3).join(' | ');
+  const status = r.status !== 0 ? (/not signed at all/.test(text) ? 'unsigned' : 'failed') : adhoc ? 'adhoc' : authority.length ? 'developer-id' : 'unknown';
+  return { kind: 'codesign', status, adhoc, linkerSigned: linker, authority, teamIdentifier: team, identifier: text.match(/^Identifier=(.+)$/m)?.[1] ?? null, spctl };
+}
+
+/**
+ * Verify an OpenPGP detached signature with OpenPGP.js loaded from `openpgpModule` (a scratch path; Armor does not
+ * ship it). `keys` = armored public key texts from the publisher. Returns fingerprints of the keys and the signer.
+ */
+export async function verifyOpenPgp({ dataFile, signatureFile, keys, openpgpModule, cleartext = false }) {
+  if (!openpgpModule || !fs.existsSync(openpgpModule)) return { kind: 'openpgp', status: 'verifier-unavailable', detail: 'OpenPGP.js not provided' };
+  const openpgp = await import(pathToFileURL(openpgpModule).href);
+  const verificationKeys = [];
+  for (const k of keys) { try { verificationKeys.push(...(await openpgp.readKeys({ armoredKeys: k }))); } catch (e) { verificationKeys.push(await openpgp.readKey({ binaryKey: Buffer.from(k, 'binary') })); } }
+  const keyFingerprints = verificationKeys.map((k) => k.getFingerprint().toUpperCase());
+  let message; let signature;
+  if (cleartext) {
+    message = await openpgp.readCleartextMessage({ cleartextMessage: fs.readFileSync(dataFile, 'utf8') });
+  } else {
+    const sigBytes = fs.readFileSync(signatureFile);
+    signature = sigBytes.toString('latin1').includes('-----BEGIN PGP SIGNATURE-----')
+      ? await openpgp.readSignature({ armoredSignature: sigBytes.toString('utf8') })
+      : await openpgp.readSignature({ binarySignature: new Uint8Array(sigBytes) });
+    message = await openpgp.createMessage({ binary: new Uint8Array(fs.readFileSync(dataFile)) });
+  }
+  const res = await openpgp.verify({ message, ...(signature ? { signature } : {}), verificationKeys, format: 'binary' });
+  const results = [];
+  for (const s of res.signatures) {
+    const keyID = s.keyID.toHex().toUpperCase();
+    const signer = verificationKeys.find((k) => k.getKeys(s.keyID).length);
+    let ok = false; let err = null;
+    try { ok = await s.verified; } catch (e) { err = e.message; }
+    results.push({ keyID, signerFingerprint: signer ? signer.getFingerprint().toUpperCase() : null, signerUser: signer ? signer.getUserIDs()[0] ?? null : null, ok, error: err });
+  }
+  const good = results.find((x) => x.ok);
+  return { kind: 'openpgp', status: good ? 'verified' : results.some((x) => x.signerFingerprint) ? 'failed' : 'unknown-signer', signer: good ?? results[0] ?? null, keyFingerprints, results, verifier: `OpenPGP.js ${openpgp.config?.versionString ?? ''}`.trim() };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 4. Sandboxed extraction / execution
+// ---------------------------------------------------------------------------------------------------------------
+const q = (s) => JSON.stringify(s);
+/**
+ * sandbox-exec profile: everything readable, NO network (or only 127.0.0.1:<port> for a fixture), and file writes
+ * confined to `writable` (+ /dev/null, /dev/tty, /dev/fd). Used for extraction and behavioural tests.
+ */
+export function sandboxProfile({ writable, loopbackPort = null }) {
+  if (!Array.isArray(writable) || !writable.length || writable.some((w) => !path.isAbsolute(w) || w === '/' || w === os.homedir())) throw gateError('SANDBOX_SCOPE', 'sandbox writable roots must be absolute, narrow directories');
+  const port = loopbackPort == null ? null : Number(loopbackPort);
+  if (port !== null && !(Number.isInteger(port) && port > 1024 && port < 65536)) throw gateError('SANDBOX_SCOPE', 'fixture port must be an unprivileged port');
+  return `(version 1)
+(allow default)
+(deny network*)
+${port ? `(allow network-outbound (remote ip "localhost:${port}"))\n(allow network-inbound (local ip "localhost:${port}"))\n` : ''}(deny file-write*)
+(allow file-write* ${writable.map((w) => `(subpath ${q(fs.realpathSync(w))})`).join(' ')} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))
+(deny file-write-setugid)
+(deny process-exec (literal "/usr/sbin/installer") (literal "/usr/bin/sudo") (literal "/usr/bin/open"))`;
+}
+
+/** Run argv inside the sandbox. Resolves { code, signal, stdout, stderr, timedOut, ms }. */
+export function runSandboxed(argv, { writable, loopbackPort = null, env = {}, cwd, timeoutMs = 120000, input = null } = {}) {
+  const profile = sandboxProfile({ writable, loopbackPort });
+  const home = fs.realpathSync(writable[0]);
+  const baseEnv = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: home, TMPDIR: home, LANG: 'C', LC_ALL: 'C' };
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const child = spawn('/usr/bin/sandbox-exec', ['-p', profile, ...argv], { cwd: cwd ?? home, env: { ...baseEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+    let stdout = ''; let stderr = ''; let timedOut = false;
+    const cap = (s, c) => (s.length > 2e6 ? s : s + c);
+    child.stdout.on('data', (c) => { stdout = cap(stdout, c.toString()); });
+    child.stderr.on('data', (c) => { stderr = cap(stderr, c.toString()); });
+    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timeoutMs);
+    child.on('close', (code, signal) => { clearTimeout(timer); resolve({ code, signal, stdout, stderr, timedOut, ms: Date.now() - t0 }); });
+    if (input != null) child.stdin.end(input); else child.stdin.end();
+  });
+}
+
+const EXTRACTORS = {
+  zip: (a, d) => ['/usr/bin/unzip', '-q', '-o', a, '-d', d],
+  tar: (a, d) => ['/usr/bin/tar', '-x', '-f', a, '-C', d],
+  '7z': (a, d) => ['/usr/bin/tar', '-x', '-f', a, '-C', d], // bsdtar (libarchive) reads 7-Zip
+  pkg: (a, d) => ['/usr/sbin/pkgutil', '--expand-full', a, path.join(d, 'pkg')],
+};
+/** Extract `archive` into a NEW `destDir` inside the sandbox. Returns the file list (see listTree). */
+export async function extractInSandbox(archive, destDir, kind) {
+  if (!EXTRACTORS[kind]) throw gateError('EXTRACT_KIND', `unsupported archive kind ${kind}`);
+  if (fs.existsSync(destDir)) throw gateError('DEST_EXISTS', `${destDir} already exists`);
+  fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
+  const r = await runSandboxed(EXTRACTORS[kind](archive, destDir), { writable: [destDir], timeoutMs: 900000 });
+  if (r.code !== 0) throw gateError('EXTRACT_FAILED', `${kind} extraction failed (exit ${r.code}${r.timedOut ? ', timed out' : ''}): ${(r.stderr || r.stdout).slice(-400)}`);
+  return listTree(destDir);
+}
+
+/** Walk a tree: regular files (sha256, size, mode, executable), links (refused if they leave the root). */
+export function listTree(root) {
+  const realRoot = fs.realpathSync(root); const files = []; const links = []; const problems = [];
+  const walk = (d) => {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, ent.name); const rel = path.relative(realRoot, p);
+      const st = fs.lstatSync(p);
+      if (st.isSymbolicLink()) {
+        const target = fs.readlinkSync(p); const resolved = path.resolve(path.dirname(p), target);
+        const inside = resolved === realRoot || resolved.startsWith(realRoot + path.sep);
+        links.push({ path: rel, target, inside }); if (!inside) problems.push(`link ${rel} -> ${target} leaves the extraction root`);
+      } else if (st.isDirectory()) walk(p);
+      else if (st.isFile()) files.push({ path: rel, size: st.size, mode: (st.mode & 0o7777).toString(8), executable: (st.mode & 0o111) !== 0, setuid: (st.mode & 0o6000) !== 0, sha256: sha256File(p) });
+      else problems.push(`special file ${rel}`);
+    }
+  };
+  walk(realRoot);
+  for (const f of files) if (f.setuid) problems.push(`setuid/setgid bit on ${f.path}`);
+  return { root: realRoot, files, links, problems };
+}
+
+/** Mach-O / ELF / PE / script detection by content (for choosing which extracted files must be scanned). */
+export function fileKind(abs) {
+  const fd = fs.openSync(abs, 'r'); const b = Buffer.alloc(4); const n = fs.readSync(fd, b, 0, 4, 0); fs.closeSync(fd);
+  if (n < 2) return 'other';
+  if (n === 4) {
+    const m = b.readUInt32BE(0);
+    if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xcafebabf].includes(m)) return 'macho';
+    if (m === 0x7f454c46) return 'elf';
+  }
+  if (b[0] === 0x4d && b[1] === 0x5a) return 'pe';
+  if (b[0] === 0x23 && b[1] === 0x21) return 'script';
+  return 'other';
+}
+const SCRIPT_EXT = /\.(sh|bash|zsh|pl|pm|py|rb|js|mjs|cjs|php|lua|ps1|bat|cmd|command)$/i;
+/** Which files of an extracted tree the gate must scan: executables, libraries, scripts. */
+export function mustScan(root, f) {
+  const k = fileKind(path.join(root, f.path));
+  return k === 'macho' || k === 'elf' || k === 'pe' || k === 'script' || f.executable || SCRIPT_EXT.test(f.path) || /\.(dylib|so|jnilib|node)$/i.test(f.path);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 5. Static scan with Scripture Armor itself
+// ---------------------------------------------------------------------------------------------------------------
+/** Scan one file with Armor's scan.mjs. Never throws: a scanner failure is a recorded 'unscanned-engine-error'. */
+export async function armorScan(abs, { policy, storeDir, scanFileImpl = null, executable = false } = {}) {
+  let scanFile = scanFileImpl; let rulesVersion = null;
+  try {
+    if (!scanFile) { const m = await import('./scan.mjs'); scanFile = m.scanFile; rulesVersion = m.SCAN_RULES_VERSION; }
+  } catch (e) { return { verdict: 'scanner-unavailable', error: String(e.message) }; }
+  try {
+    const { cls, record } = await scanFile(abs, { policy, storeDir });
+    const findings = (record.findings ?? []).map((f) => ({ rule: f.rule, severity: f.severity, location: f.location, detail: f.detail ?? null }));
+    const engine = `${record.engine?.name ?? 'unknown'} ${record.engine?.version ?? ''} rules ${record.engine?.rules ?? rulesVersion ?? '?'}`.replace(/\s+/g, ' ').trim();
+    let verdict = record.verdict;
+    // A data-class verdict means "not code": acceptable only for a file that is not executable.
+    if (cls === 'data' && executable) verdict = 'executable-not-analysed';
+    return { cls, verdict, engine, confidence: record.analysis_confidence ?? null, counts: record.counts ?? null, findings, shortfalls: (record.shortfalls ?? []).map((s) => ({ kind: s.kind, what: s.what ?? s.packer ?? null, disposition: s.disposition ?? null })), durationMs: record.duration_ms ?? null,
+      summary: verdict === 'pass' ? `no findings by Armor scan (${engine}) at or above the gate threshold` : verdict === 'not-applicable' ? `data class (not code) per Armor scan (${engine})` : `flagged by Armor scan (${engine}): ${verdict}` };
+  } catch (e) {
+    return { verdict: 'unscanned-engine-error', error: String(e.code ? `${e.code}: ${e.message}` : e.message).slice(0, 600) };
+  }
+}
+export const SCAN_OK = (s) => s && (s.verdict === 'pass' || s.verdict === 'not-applicable');
+
+// ---------------------------------------------------------------------------------------------------------------
+// 6. Decision, owner acknowledgement, quarantine
+// ---------------------------------------------------------------------------------------------------------------
+/** Canonical JSON (sorted keys) for signing acknowledgements. */
+export function canonicalJson(v) {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+/** The exact findings an owner would have to acknowledge for an entry (scan findings only). */
+export function findingsToAcknowledge(scans) {
+  const out = [];
+  for (const s of scans) {
+    if (SCAN_OK(s.scan)) continue;
+    if (!s.scan?.findings?.length || !['warn', 'critical'].includes(s.scan.verdict)) { out.push({ file_sha256: s.sha256, path: s.path, rule: `verdict:${s.scan?.verdict}`, severity: 'gate', location: '(whole file)' }); continue; }
+    for (const f of s.scan.findings) if (f.severity !== 'info' || s.scan.verdict === 'warn') out.push({ file_sha256: s.sha256, path: s.path, rule: f.rule, severity: f.severity, location: f.location });
+  }
+  return out;
+}
+const findingKey = (f) => `${f.file_sha256}|${f.rule}|${f.severity}|${f.location}`;
+
+/**
+ * Verify an owner acknowledgement: schema, tool, artifact sha256, an Ed25519 signature by the pinned owner key over the
+ * canonical JSON of everything but `signature`, and coverage of EVERY finding. Returns { valid, reasons }.
+ */
+export function verifyOwnerAck(ack, { tool, artifactSha256, findings, ownerKeyPem }) {
+  const reasons = [];
+  if (!ownerKeyPem) return { valid: false, reasons: ['owner-ack key not provisioned (littlebrother/supply/owner-ack-key.pub.pem): no owner release is possible'] };
+  if (!ack || ack.schema !== OWNER_ACK_SCHEMA) return { valid: false, reasons: ['not an owner acknowledgement'] };
+  if (ack.tool !== tool) reasons.push('acknowledgement names a different tool');
+  if (ack.artifact_sha256 !== artifactSha256) reasons.push('acknowledgement names different artifact bytes');
+  if (!ack.acknowledged_by || !ack.acknowledged_at || !ack.statement) reasons.push('acknowledgement must name who, when and what statement');
+  try {
+    const { signature, ...body } = ack;
+    const ok = cryptoVerify(null, Buffer.from(canonicalJson(body)), createPublicKey(ownerKeyPem), Buffer.from(String(signature ?? ''), 'base64'));
+    if (!ok) reasons.push('owner signature does not verify');
+  } catch (e) { reasons.push(`owner signature unusable: ${e.message}`); }
+  const acked = new Set((ack.findings ?? []).map(findingKey));
+  const missing = findings.filter((f) => !acked.has(findingKey(f)));
+  if (missing.length) reasons.push(`${missing.length} finding(s) not acknowledged, e.g. ${missing.slice(0, 3).map((f) => `${f.path}: ${f.rule} @ ${f.location}`).join('; ')}`);
+  return { valid: reasons.length === 0, reasons };
+}
+
+/**
+ * Gate decision for one artifact entry. Provenance / checksum / signature failures quarantine and can NEVER be
+ * acknowledged away; scan findings quarantine unless a valid owner acknowledgement covers every one.
+ */
+export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
+  const hard = []; const scanReasons = [];
+  if (!entry.origin?.sha256 || !HEX64.test(entry.origin.sha256)) hard.push('origin not recorded');
+  if (entry.checksum?.status !== 'verified') hard.push(`checksum ${entry.checksum?.status ?? 'missing'}${entry.checksum?.detail ? `: ${entry.checksum.detail}` : ''}`);
+  const sigs = entry.signatures?.length ? entry.signatures : [{ kind: 'none', status: 'not-checked' }];
+  for (const sig of sigs) {
+    if (sig.status === 'verified' || (sig.status === 'none-published' && !sig.publisherSigns)) continue;
+    hard.push(sig.publisherSigns ? `publisher signs (${sig.kind}) but the signature was not verified (${sig.status})` : `signature/attestation ${sig.kind}: ${sig.status}${sig.detail ? ` (${String(sig.detail).slice(0, 200)})` : ''}`);
+  }
+  if (entry.extraction?.problems?.length) hard.push(...entry.extraction.problems.map((p) => `extraction: ${p}`));
+  const scans = entry.scans ?? [];
+  if (!scans.length) scanReasons.push('no Armor scan recorded');
+  for (const s of scans) if (!SCAN_OK(s.scan)) scanReasons.push(`${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}`);
+  if (hard.length) return { status: 'quarantined', releasable: false, reasons: [...hard, ...scanReasons] };
+  if (!scanReasons.length) return { status: 'admitted', releasable: null, reasons: [] };
+  const toAck = findingsToAcknowledge(scans);
+  if (ack) {
+    const v = verifyOwnerAck(ack, { tool: entry.tool, artifactSha256: entry.origin.sha256, findings: toAck, ownerKeyPem });
+    if (v.valid) return { status: 'owner-released', releasable: true, reasons: scanReasons, ownerAck: { by: ack.acknowledged_by, at: ack.acknowledged_at, digest: createHash('sha256').update(canonicalJson(ack)).digest('hex') } };
+    return { status: 'quarantined', releasable: true, reasons: [...scanReasons, ...v.reasons.map((r) => `owner acknowledgement rejected: ${r}`)], findingsToAcknowledge: toAck.length };
+  }
+  return { status: 'quarantined', releasable: true, reasons: scanReasons, findingsToAcknowledge: toAck.length, ownerRelease: 'requires an owner-signed acknowledgement of every finding (none supplied)' };
+}
+
+/** Move files into <staging>/quarantine/<tool>/ with a reason record. Never deletes. */
+export function quarantine(staging, tool, absPaths, decision) {
+  const qdir = path.join(staging, 'quarantine', tool);
+  fs.mkdirSync(qdir, { recursive: true, mode: 0o700 });
+  const moved = [];
+  for (const p of absPaths) {
+    if (!fs.existsSync(p)) continue;
+    const dest = path.join(qdir, path.basename(p));
+    if (fs.existsSync(dest)) throw gateError('QUARANTINE_EXISTS', `${dest} already exists`);
+    fs.renameSync(p, dest); moved.push(dest);
+  }
+  fs.writeFileSync(path.join(qdir, 'QUARANTINE.json'), `${JSON.stringify({ tool, at: new Date().toISOString(), decision, moved }, null, 2)}\n`);
+  return { dir: qdir, moved };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 7. Behaviour helpers + inventory
+// ---------------------------------------------------------------------------------------------------------------
+/** otool -L: classify every linked library as system, bundled (@rpath/@loader_path/@executable_path) or foreign. */
+export function linkedLibraries(file) {
+  const r = run('/usr/bin/otool', ['-L', file]);
+  if (r.status !== 0) return { status: 'error', detail: r.stderr.trim() };
+  const libs = r.stdout.split('\n').slice(1).map((l) => l.trim().split(' (')[0]).filter(Boolean);
+  const cls = (l) => (/^\/(usr\/lib|System)\//.test(l) ? 'system' : /^@(rpath|loader_path|executable_path)\//.test(l) ? 'bundled' : 'foreign');
+  const entries = [...new Set(libs)].map((l) => ({ lib: l, class: cls(l) }));
+  return { status: entries.some((e) => e.class === 'foreign') ? 'foreign-dependency' : 'ok', libs: entries };
+}
+
+export function loadInventory(file = INVENTORY_FILE) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { schema: INVENTORY_SCHEMA, updated: null, tools: {} }; }
+}
+/** Merge one tool/platform record into the inventory (atomic write). */
+export function recordInventory(tool, platform, record, file = INVENTORY_FILE) {
+  const inv = loadInventory(file);
+  if (inv.schema !== INVENTORY_SCHEMA) throw gateError('INVENTORY_SCHEMA', `${file} is not ${INVENTORY_SCHEMA}`);
+  inv.tools[tool] ??= {}; inv.tools[tool][platform] = record; inv.updated = new Date().toISOString();
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(tmp, `${JSON.stringify(inv, null, 2)}\n`); fs.renameSync(tmp, file);
+  return inv;
+}
+
+export function gateError(code, message) { const e = new Error(`${code}: ${message}`); e.code = code; return e; }
