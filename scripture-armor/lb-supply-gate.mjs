@@ -298,6 +298,8 @@ export async function extractInSandbox(archive, destDir, kind, { include = [] } 
   if (fs.existsSync(destDir)) throw gateError('DEST_EXISTS', `${destDir} already exists`);
   fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
   const r = await runSandboxed(EXTRACTORS[kind](archive, destDir, include), { writable: [destDir], timeoutMs: 900000 });
+  // unzip exits 11 when one of several include patterns matched nothing; the members that matched were extracted.
+  if (kind === 'zip' && include.length && r.code === 11 && /filename not matched/.test(r.stdout + r.stderr)) r.code = 0;
   if (r.code !== 0) throw gateError('EXTRACT_FAILED', `${kind} extraction failed (exit ${r.code}${r.timedOut ? ', timed out' : ''}): ${(r.stderr || r.stdout).slice(-400)}`);
   return listTree(destDir);
 }
