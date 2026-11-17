@@ -107,7 +107,7 @@ test('a bundle carrying only the catalog reports the toolkit absent (not verifie
 
 test('container fallback: opt-in, images.json tools only, content-id pinned, --network none, fixture-only, labelled NOT NATIVE', () => {
   // 2026-11-17: the fallback now names the real Linux arm64 tools already on the build Mac (littlebrother/fallback/images.json).
-  // No scoped-egress mechanism exists for the container, so a real target is refused; only a loopback fixture plan is built.
+  // Fixture plans stay --network none; real targets need the proven boundary (test/lb-exec-boundary.test.mjs).
   const images = loadFallbackImages();
   assert.equal(images.tools.length, 30); assert.ok(images.tools.every((t) => t.linuxOnly === true));
   for (const im of Object.values(images.images)) assert.match(im.ref, /^sha256:[a-f0-9]{64}$/);
@@ -116,7 +116,8 @@ test('container fallback: opt-in, images.json tools only, content-id pinned, --n
   assert.match(planContainerFallback({ optIn: true, tool: 'not-a-tool', images, fixture: true, target: 'http://127.0.0.1:8000' }).reason, /not a Linux-only fallback tool/);
   const tagged = structuredClone(images); tagged.images['kali-bench'].ref = 'ronin-kali-bench:latest';
   assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images: tagged, fixture: true, target: 'http://127.0.0.1:8000' }).reason, /pinned by content id or digest/);
-  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, scope, target: 'http://10.0.0.5:8080' }).reason, /container-egress-scoping-not-implemented/);
+  // 2026-11-17: a real target is planned only inside the PROVEN container egress boundary (lb-exec-boundary.mjs); unproven → refused.
+  assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, scope, target: 'http://10.0.0.5:8080', restrictBoundary: () => 'not proven in this test' }).reason, /container-egress-scoping-not-proven/);
   assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, scope, target: 'http://10.0.0.9:8080' }).reason, /outside the approved scope/);
   assert.match(planContainerFallback({ optIn: true, tool: 'nuclei', images, fixture: true, target: 'http://192.168.1.1' }).reason, /fixture target must be/);
   const ok = planContainerFallback({ optIn: true, tool: 'nuclei', images, fixture: true, target: 'http://127.0.0.1:8000', toolArgs: ['-duc', '-u'] });

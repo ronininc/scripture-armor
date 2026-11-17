@@ -30,7 +30,7 @@ const nowS = () => Math.floor(Date.now() / 1000);
 function stubCurl(dir) {
   const marker = path.join(dir, 'TOOL-RAN');
   const file = path.join(dir, 'curl-stub');
-  fs.writeFileSync(file, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(marker)}, 'ran\\n');\nprocess.stdout.write('HTTP/1.1 200 OK\\r\\nserver: stub\\r\\n\\r\\nok');\n`, { mode: 0o755 });
+  fs.writeFileSync(file, `#!${process.execPath}\ntry { require('fs').appendFileSync(${JSON.stringify(marker)}, 'ran\\n'); } catch { /* denied inside the macOS boundary */ }\nprocess.stdout.write('HTTP/1.1 200 OK\\r\\nserver: stub\\r\\n\\r\\nok');\n`, { mode: 0o755 });
   return { marker, toolkit: devToolkit({ curl: { path: file, version: 'stub', licence: 'curl' } }) };
 }
 async function fixture() {
@@ -43,7 +43,9 @@ const scopeFor = (profileDir, origin) => approveScope({ profileDir, targets: [or
 async function runOnce(profileDir, origin, { scope } = {}) {
   const dir = tmp(); const { marker, toolkit } = stubCurl(dir); const events = [];
   const report = await createLbEngine({ toolkit, profileDir, scope: scope ?? (fs.existsSync(path.join(profileDir, 'device-key')) ? scopeFor(profileDir, origin) : null), onEvent: (e) => events.push(e) }).run([{ adapter: 'http-probe', target: origin }]);
-  return { report, events, ran: fs.existsSync(marker) };
+  // On macOS the tool runs inside the execution boundary (lb-exec-boundary.mjs), where it cannot write outside its own
+  // per-run dir — so the marker file is only written off macOS; the stub's own answer in the report proves it ran.
+  return { report, events, ran: fs.existsSync(marker) || (report.findings ?? []).some((f) => /server: stub/.test(f.detail ?? '')) };
 }
 
 test('entitled install: the gate allows and the tool runs', async () => {

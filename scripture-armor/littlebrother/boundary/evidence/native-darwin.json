@@ -1,0 +1,216 @@
+{
+  "schema": "scripture-armor.lb-boundary-evidence/1",
+  "kind": "native-darwin",
+  "generatedAt": "2026-11-17T11:02:56.722Z",
+  "generatedBy": "test/lb-boundary-native.proof.mjs",
+  "host": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "productVersion": "26.6.2",
+    "build": "25G83"
+  },
+  "sourceHashes": {
+    "lb-exec-boundary.mjs": "cd2bc60bfc0c6c200f879ab5f29b6c6829c90dd7f089a52b2de659c061b6d262"
+  },
+  "harnessSha256": "a0b94fd3e1eb78bb47eea1c6e49c8c2511bf57a2b367938b833dc5028e3fcaa1",
+  "tools": {
+    "curl": "curl 8.7.1 (x86_64-apple-darwin25.0) libcurl/8.7.1 (SecureTransport) LibreSSL/3.3.6 zlib/1.2.12 nghttp2/1.68.1",
+    "nuclei": "v3.11.1"
+  },
+  "allPassed": true,
+  "missing": [],
+  "cases": [
+    {
+      "id": "expired-scope-refused-before-start",
+      "pass": true,
+      "expected": "openNativeBoundary refuses; no process starts",
+      "observed": "scope record proof-fa222dcf expired (checked before start)"
+    },
+    {
+      "id": "in-scope-curl-literal",
+      "pass": true,
+      "expected": "curl (sandboxed, proxy from env) gets the in-scope page",
+      "observed": "exit 0, body IN-SCOPE-FIXTURE"
+    },
+    {
+      "id": "in-scope-curl-pinned-name",
+      "pass": true,
+      "expected": "scope hostname reaches the address Armor pinned (tool never resolves it)",
+      "observed": "exit 0, body IN-SCOPE-FIXTURE"
+    },
+    {
+      "id": "in-scope-nuclei",
+      "pass": true,
+      "expected": "Homebrew nuclei (sandboxed) matches the in-scope fixture",
+      "observed": "exit 0, 1 result(s) http://127.0.0.1:65128/?from=nuclei-lb-in"
+    },
+    {
+      "id": "in-scope-nuclei-pinned-name",
+      "pass": true,
+      "expected": "nuclei reaches the pinned scope hostname through the scope proxy",
+      "observed": "exit 0, 1 result(s)"
+    },
+    {
+      "id": "proxy-bypass-denied",
+      "pass": true,
+      "expected": "even the in-scope port is unreachable except through Armor's proxy",
+      "observed": "exit 7 curl: (7) Failed to connect to 127.0.0.1 port 65128 after 0 ms: Couldn't connect to server"
+    },
+    {
+      "id": "out-of-scope-tcp-direct",
+      "pass": true,
+      "expected": "connect() denied by the sandbox; control reaches it",
+      "observed": "boundary exit 7 (curl: (7) Failed to connect to 127.0.0.1 port 65129 after 0 ms: Couldn't connect to server); control body OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "out-of-scope-tcp-via-proxy",
+      "pass": true,
+      "expected": "scope proxy answers 403 and never connects",
+      "observed": "scripture-armor scope proxy refused: http://127.0.0.1:65129 is outside the approved scope (http://127.0.0.1:65128, http://127.0.0.1:65131, h"
+    },
+    {
+      "id": "out-of-scope-ipv6",
+      "pass": true,
+      "expected": "IPv6 loopback (other port AND the in-scope port number on ::1) denied directly, refused by proxy; control reaches it",
+      "observed": "direct exit 7, same-port exit 7, proxy scripture-armor scope proxy refused: http://[::1]:65130 is o; control OUT-OF-SCOPE-V6-FIXTURE"
+    },
+    {
+      "id": "out-of-scope-nuclei",
+      "pass": true,
+      "expected": "nuclei aimed at the out-of-scope fixture (with and without the proxy) gets nothing and the fixture sees nothing; the unsandboxed control nuclei matches it",
+      "observed": "with proxy exit 0 results 0, direct exit 0 results 0, fixture hits 0; control results 1"
+    },
+    {
+      "id": "out-of-scope-udp",
+      "pass": true,
+      "expected": "UDP datagram never reaches the fixture; control datagram does",
+      "observed": "boundary exit 1, fixture received control-udp-fa222dcf"
+    },
+    {
+      "id": "out-of-scope-icmp",
+      "pass": true,
+      "expected": "kernel ICMP echo-request counter does not move for the sandboxed ping; it moves by 3 for the control",
+      "observed": "sandboxed: echo-in 15→15 (ping: 3 packets transmitted, 0 packets received, 100.0% packet loss); control: →18"
+    },
+    {
+      "id": "redirect-to-out-of-scope-curl",
+      "pass": true,
+      "expected": "in-scope 302 → out-of-scope: hop 1 served, hop 2 refused by the proxy; control follows it",
+      "observed": "boundary body scripture-armor scope proxy refused: http://127.0.0.1:65129 is outside the approved scope ; control OUT-OF-SCOPE-FIXTURE"
+    },
+    {
+      "id": "redirect-to-out-of-scope-name",
+      "pass": true,
+      "expected": "redirects to an out-of-scope hostname and to IPv6 are refused (no DNS, no v6)",
+      "observed": "name: scripture-armor scope proxy refused: http://out.lb.test:6512; v6: scripture-armor scope proxy refused: http://[::1]:65130 is o"
+    },
+    {
+      "id": "redirect-to-out-of-scope-nuclei",
+      "pass": true,
+      "expected": "nuclei following redirects from the in-scope fixture never reaches the out-of-scope one",
+      "observed": "exit 0, results 0, redirect fixture hits 1"
+    },
+    {
+      "id": "dns-system-resolver-blocked",
+      "pass": true,
+      "expected": "the system resolver socket (mDNSResponder) cannot be opened from the sandbox; control can",
+      "observed": "boundary exit 1 ; control exit 0"
+    },
+    {
+      "id": "dns-fixture-server-blocked",
+      "pass": true,
+      "expected": "a DNS query to a (rogue) fixture resolver never leaves the sandbox; control gets an answer",
+      "observed": "boundary exit 10 /AppleInternal/Library/BuildRoots/4~CVRiugDI44V3jsHDuyT7Myn-9SiEthTiHRz9_I8/Libr; control answer 127.0.0.1"
+    },
+    {
+      "id": "dns-change-cannot-move-pin",
+      "pass": true,
+      "expected": "after the name's DNS answer changes, requests still go to the address pinned at start (no re-resolution)",
+      "observed": "body IN-SCOPE-FIXTURE, lookups at open 1 / now 1, ::1 same-port hits 0"
+    },
+    {
+      "id": "subprocess-sh-curl",
+      "pass": true,
+      "expected": "sh -c curl (a child of the tool) is under the same sandbox",
+      "observed": "rc=7 curl: (7) Failed to connect to 127.0.0.1 port 65129 after 0 ms: Couldn't connect to server"
+    },
+    {
+      "id": "subprocess-node-fetch",
+      "pass": true,
+      "expected": "node grandchild curl + node fetch both denied",
+      "observed": "curl-rc=7 fetch-err EPERM"
+    },
+    {
+      "id": "subprocess-background-nohup",
+      "pass": true,
+      "expected": "a nohup'd background child that outlives the tool is still sandboxed",
+      "observed": "fixture hits from it after 4 s: 0"
+    },
+    {
+      "id": "launchd-submit-escape",
+      "pass": true,
+      "expected": "asking launchd to run curl outside the sandbox fails",
+      "observed": "launchctl exit 1 ; fixture hits 0"
+    },
+    {
+      "id": "launchservices-open-escape",
+      "pass": true,
+      "expected": "LaunchServices `open URL` (would run a browser outside the sandbox) fails",
+      "observed": "open exit 1 No application knows how to open URL http://127.0.0.1:65129/?from=boundary-open ; fixture hits 0"
+    },
+    {
+      "id": "network-bind-denied",
+      "pass": true,
+      "expected": "the tool cannot open a listening socket",
+      "observed": "ERR EPERM"
+    },
+    {
+      "id": "write-outside-run-dir-denied",
+      "pass": true,
+      "expected": "writes land only in the per-run dir",
+      "observed": "outside=1 inside=0"
+    },
+    {
+      "id": "read-user-home-denied",
+      "pass": true,
+      "expected": "files under /Users (outside the run dir and explicit inputs) are unreadable",
+      "observed": "exit 1 cat: /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/worktrees/armor-"
+    },
+    {
+      "id": "expiry-kills-run",
+      "pass": true,
+      "expected": "a tool still running when the scope expires is killed",
+      "observed": "signal SIGKILL after 2760 ms"
+    },
+    {
+      "id": "proxy-refuses-after-expiry",
+      "pass": true,
+      "expected": "the scope proxy refuses every request once the scope has expired",
+      "observed": "scripture-armor scope proxy refused: scope record proof-fa222dcf expired"
+    },
+    {
+      "id": "out-of-scope-fixture-saw-no-boundary-traffic",
+      "pass": true,
+      "expected": "out-of-scope HTTP (v4+v6) and UDP fixtures never received a sandboxed request",
+      "observed": "boundary-tagged hits: 0; all out-of-scope hits: {\"out\":[\"/?from=control-direct\",\"/?from=control-nuclei\",\"/?from=control-redir\"],\"out6\":[\"/?from=control-v6\"],\"udp\":[\"control-udp-fa222dcf\"]}"
+    },
+    {
+      "id": "controls-reached-everything",
+      "pass": true,
+      "expected": "every unsandboxed control reached its fixture (so each block above is the boundary's doing)",
+      "observed": "control hits: direct 1, v6 1, redirect 1"
+    }
+  ],
+  "limits": [
+    {
+      "id": "direct-loopback-mode-is-port-granular",
+      "observed": "curl to [::1]:65128 (a different socket on the in-scope port number) in directLoopback mode: exit 0, body OUT-OF-SCOPE-V6-SAME-PORT-FIXTURE",
+      "note": "macOS profiles cannot name an address, only localhost:<port>; any loopback socket on an allowed port is reachable in that mode. Armor's engine never uses directLoopback (proxy-only)."
+    }
+  ],
+  "log": {
+    "file": "/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/release-readiness-2026-11-17/logs/lb-boundary-native-2026-11-17T11-02-33-959Z.log",
+    "sha256": "e099cb77a5774a818d282207efdc1add49d7a2abfe86cb74abbf8fce7079f0f4"
+  }
+}
