@@ -9,7 +9,7 @@ import { adapters as foundationAdapters } from './foundation/firewall-core.mjs';
 export const DIRECTIONS = Object.freeze(['inbound', 'outbound']);
 export const TRAFFIC_CLASSES = Object.freeze([
   'ipv4-tcp', 'ipv4-udp', 'ipv6-tcp', 'ipv6-udp', 'icmp', 'dns', 'quic',
-  'loopback', 'vpn', 'forwarded', 'containers-vms', 'raw-ip',
+  'loopback', 'vpn', 'forwarded', 'containers-vms', 'raw-ip', 'alternate-interface',
 ]);
 export const PLATFORMS = Object.freeze(['darwin', 'win32', 'linux', 'android', 'ios']);
 
@@ -98,36 +98,37 @@ const DECLARATIONS = {
   },
   linux: {
     adapterId: 'linux-netfilter',
-    mechanism: 'Dedicated nftables inet table (candidate batch compiler only; nft never executed)',
+    implementation: { outbound: 'implemented (iptables-restore, netns-bench tested)', inbound: 'implemented (iptables-restore, netns-bench tested)' },
+    mechanism: 'Dedicated ARMOR-IN/ARMOR-OUT/ARMOR-FWD chains via atomic iptables-restore/ip6tables-restore (adapters/linux-netfilter.mjs). Real packets verified in Linux network namespaces in a disposable container (evidence/linux-netns), NOT on a user device.',
     outbound: {
-      'ipv4-tcp': C('inet output hook, host network namespace'),
-      'ipv4-udp': C('inet output hook, host network namespace'),
-      'ipv6-tcp': C('inet output hook, host network namespace'),
-      'ipv6-udp': C('inet output hook, host network namespace'),
-      icmp: C('meta l4proto { icmp, ipv6-icmp }'),
-      dns: C('as UDP/TCP 53; no DNS-name identity'),
-      quic: C('as UDP 443; no content inspection'),
-      loopback: U('lo traffic traverses output; no explicit rules written/tested'),
-      'raw-ip': U('not designed'),
-      vpn: U('tunnel interfaces not assessed'),
-      forwarded: U('forward hook chain not implemented'),
-      'containers-vms': X('other network namespaces (containers) are not covered by host output chain'),
+      'ipv4-tcp': C('OUTPUT hook, all interfaces (netns bench: verified)'),
+      'ipv4-udp': C('OUTPUT hook, all interfaces (netns bench: verified)'),
+      'ipv6-tcp': C('OUTPUT hook, all interfaces (netns bench: verified)'),
+      'ipv6-udp': C('OUTPUT hook, all interfaces (netns bench: verified)'),
+      icmp: C('ICMP/ICMPv6 by address (netns bench: verified)'),
+      dns: C('as UDP/TCP 53 to resolver addresses; no DNS-name identity; DoH/DoT only as opaque flows (netns bench: verified)'),
+      quic: C('as UDP 443 flows; no content inspection'),
+      loopback: C('lo allowed by policy (netns bench: verified)'),
+      'raw-ip': C('every IP protocol (no -p predicate on blocklist/default rules); GRE 47 and 253 probed in netns bench'),
+      vpn: C('tun interfaces are covered by the same OUTPUT hook (netns bench); a VPN client rule placed ABOVE Armor\'s hook bypasses it and is detected as hook-present-not-first'),
+      forwarded: C('opt-in: policy defaults.forward="blocklist" installs FORWARD blocklist (netns bench: verified); baseline leaves forward unmanaged'),
+      'containers-vms': X('other network namespaces (containers) have their own netfilter state; only traffic routed through the host FORWARD path is covered'),
     },
     inbound: {
-      'ipv4-tcp': U('inet input hook chain not implemented'),
-      'ipv4-udp': U('inet input hook chain not implemented'),
-      'ipv6-tcp': U('inet input hook chain not implemented'),
-      'ipv6-udp': U('inet input hook chain not implemented'),
-      icmp: U('not implemented'),
-      dns: U('not implemented'),
-      quic: U('not implemented'),
-      loopback: U('not implemented'),
-      'raw-ip': U('not designed'),
-      vpn: U('not assessed'),
-      forwarded: U('forward hook chain not implemented'),
+      'ipv4-tcp': C('INPUT hook default-deny, replies via conntrack (netns bench: verified)'),
+      'ipv4-udp': C('INPUT hook default-deny (netns bench: verified)'),
+      'ipv6-tcp': C('INPUT hook default-deny (netns bench: verified)'),
+      'ipv6-udp': C('INPUT hook default-deny (netns bench: verified)'),
+      icmp: C('unsolicited ICMP echo dropped; ICMP errors RELATED; NDP allowed with hop limit 255 (netns bench: verified)'),
+      dns: C('inbound DNS to local listeners dropped unless solicited (as UDP/TCP)'),
+      quic: C('as UDP'),
+      loopback: C('lo allowed by policy (netns bench: verified)'),
+      'raw-ip': C('default drop applies to every IP protocol (GRE 47 probed)'),
+      vpn: C('INPUT hook applies to tun interfaces'),
+      forwarded: C('opt-in FORWARD blocklist'),
       'containers-vms': X('other network namespaces not covered'),
     },
-    osNotes: ['Requires root/CAP_NET_ADMIN; must never flush other firewall tables (ufw/firewalld/docker).'],
+    osNotes: ['Requires root/CAP_NET_ADMIN via a privileged service (not built). Never flushes other firewall rules (ufw/firewalld/docker); Armor only DROP/REJECT/RETURNs, never ACCEPTs.'],
   },
   android: {
     adapterId: 'android-vpnservice',
@@ -163,6 +164,8 @@ for (const platform of PLATFORMS) {
   const d = DECLARATIONS[platform];
   const foundation = foundationAdapters.find((a) => a.platform === platform);
   if (!foundation || foundation.id !== d.adapterId || foundation.enforcement !== 'unimplemented') throw Error(`adapter declaration drift for ${platform}`);
+  // 'alternate-interface': same mechanism applies on every interface unless declared otherwise.
+  for (const dir of DIRECTIONS) d[dir]['alternate-interface'] ??= { ...d[dir]['ipv4-tcp'], reason: `every interface: ${d[dir]['ipv4-tcp'].reason}` };
   for (const dir of DIRECTIONS) for (const cls of TRAFFIC_CLASSES) {
     if (!d[dir][cls] || !['candidate', 'unimplemented', 'excluded'].includes(d[dir][cls].declared)) throw Error(`missing ${platform}/${dir}/${cls}`);
   }
@@ -176,7 +179,7 @@ export function adapterRegistry(platform) {
   const foundation = foundationAdapters.find((a) => a.platform === platform);
   return Object.freeze({
     platform, supported: true, adapterId: d.adapterId, mechanism: d.mechanism,
-    implementation: Object.freeze({ outbound: foundation.enforcement, inbound: 'unimplemented' }),
+    implementation: Object.freeze(d.implementation || { outbound: foundation.enforcement, inbound: 'unimplemented' }),
     foundationDeclaration: foundation, declarations: Object.freeze({ inbound: d.inbound, outbound: d.outbound }), osNotes: d.osNotes,
   });
 }
