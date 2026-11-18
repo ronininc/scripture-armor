@@ -1,0 +1,119 @@
+{
+  "schema": "scripture-armor.tool-calls/1",
+  "notes": "Local tool-call manifest for Scripture Armor. Every tool runs an existing Armor command with the bundled node, as an argument array (no shell). Interactive tools read passphrases and recovery words from the terminal; the dispatcher never sees them. No network interface, no remote control.",
+  "tools": {
+    "identity.create": {
+      "description": "Create this system's Armor identity (signing and sealing keys) in the identity directory.",
+      "mutates": true,
+      "input": { "label": { "type": "string", "required": true, "max": 80 } },
+      "argv": ["armor.mjs", "identity", "--label", "{label}", "--identity-dir", "{identity_dir}"]
+    },
+    "vault.create": {
+      "description": "Create the owner's vault (new passphrase twice, recovery words shown once and typed back).",
+      "mutates": true, "interactive": true, "input": {},
+      "argv": ["vaultd.mjs", "vault-create", "--identity-dir", "{identity_dir}"]
+    },
+    "vault.add_secret": {
+      "description": "Import one key or token file into the vault, encrypted; the source file is read only and left unchanged.",
+      "mutates": true, "interactive": true,
+      "input": { "id": { "type": "string", "required": true, "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }, "file": { "type": "path", "required": true }, "purpose": { "type": "string", "required": true, "pattern": "^[a-z0-9][a-z0-9._,-]{0,120}$" }, "label": { "type": "string", "max": 120 } },
+      "argv": ["vaultd.mjs", "vault-add-secret", "--identity-dir", "{identity_dir}", "--id", "{id}", "--file", "{file}", "--purpose", "{purpose}", ["--label", "{label}"]]
+    },
+    "vault.list_entries": {
+      "description": "List vault entry names and purposes (never values).",
+      "interactive": true, "input": {},
+      "argv": ["vaultd.mjs", "vault-list-entries", "--identity-dir", "{identity_dir}"]
+    },
+    "vault.rotate": {
+      "description": "Rotate the vault key and issue new recovery words.",
+      "mutates": true, "interactive": true, "input": {},
+      "argv": ["vaultd.mjs", "vault-rotate", "--identity-dir", "{identity_dir}"]
+    },
+    "vault.recover": {
+      "description": "Recover the vault with the recovery words and a new passphrase (vaultd must be stopped).",
+      "mutates": true, "interactive": true, "input": { "from": { "type": "path" } },
+      "argv": ["vaultd.mjs", "vault-recover", "--identity-dir", "{identity_dir}", ["--from", "{from}"]]
+    },
+    "vault.bind": {
+      "description": "Bind this identity to its vault (passphrase-backed owner signature).",
+      "mutates": true, "interactive": true, "input": {},
+      "argv": ["vaultd.mjs", "vault-bind", "--identity-dir", "{identity_dir}"]
+    },
+    "protection.start": {
+      "description": "Start the protection daemon (vaultd) for this identity in the background.",
+      "mutates": true, "daemon": true, "input": {},
+      "argv": ["vaultd.mjs", "serve", "--identity-dir", "{identity_dir}"]
+    },
+    "protection.stop": {
+      "description": "Stop the protection daemon this dispatcher started for this identity.",
+      "mutates": true, "builtin": "stop-daemon", "input": {}
+    },
+    "protection.status": {
+      "description": "Protection daemon status (owner channel).",
+      "input": {},
+      "argv": ["vaultd.mjs", "status", "--identity-dir", "{identity_dir}"]
+    },
+    "protection.pending": {
+      "description": "Requests waiting for the owner's approval (owner channel).",
+      "input": {},
+      "argv": ["vaultd.mjs", "pending", "--identity-dir", "{identity_dir}"]
+    },
+    "protection.approve": {
+      "description": "Approve one pending request (passphrase-backed when the identity is bound).",
+      "mutates": true, "interactive": true, "input": { "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$" } },
+      "argv": ["vaultd.mjs", "approve", "--identity-dir", "{identity_dir}", ["--id", "{id}"]]
+    },
+    "protection.log_verify": {
+      "description": "Verify the protection log's hash chain.",
+      "input": {},
+      "argv": ["vaultd.mjs", "log-verify", "--identity-dir", "{identity_dir}"]
+    },
+    "scan.file": {
+      "description": "Scan one file with Armor's scanner (source rules, binary analysis where available).",
+      "input": { "file": { "type": "path", "required": true } },
+      "argv": ["scan.mjs", "{file}", "--identity-dir", "{identity_dir}"]
+    },
+    "incidents.collect": {
+      "description": "Collect incidents from Armor's own telemetry into the local incident store.",
+      "mutates": true, "input": {},
+      "argv": ["incidents/cli.mjs", "collect", "--identity-dir", "{identity_dir}"]
+    },
+    "incidents.list": {
+      "description": "List collected incidents.",
+      "input": { "limit": { "type": "string", "pattern": "^[0-9]{1,4}$" } },
+      "argv": ["incidents/cli.mjs", "list", "--json", ["--limit", "{limit}"]]
+    },
+    "incidents.export_preview": {
+      "description": "Build a redacted incident export and show its preview and sha256 (nothing is saved or sent).",
+      "input": { "format": { "type": "string", "enum": ["markdown", "json"] } },
+      "argv": ["incidents/cli.mjs", "export", ["--format", "{format}"]]
+    },
+    "firewall.status": {
+      "description": "Firewall status for a firewall profile directory.",
+      "input": { "profile_dir": { "type": "path", "required": true } },
+      "argv": ["firewall/status-cli.mjs", "{profile_dir}"]
+    },
+    "lb.describe": {
+      "description": "Describe Little Brother's interface and tool catalogue.",
+      "input": {},
+      "argv": ["lb-host.mjs", "describe"]
+    },
+    "lb.access": {
+      "description": "Check whether this identity may run Little Brother (entitlement).",
+      "input": {},
+      "argv": ["lb-host.mjs", "access", "--identity-dir", "{identity_dir}"]
+    },
+    "lb.run": {
+      "description": "Run a Little Brother plan inside a scope the owner approved (refused without entitlement, scope, or an admitted toolkit).",
+      "mutates": true,
+      "input": { "scope_id": { "type": "string", "required": true, "pattern": "^[A-Za-z0-9_.-]{1,100}$" }, "plan": { "type": "path", "required": true } },
+      "argv": ["lb-host.mjs", "run", "--identity-dir", "{identity_dir}", "--scope-id", "{scope_id}", "--plan", "{plan}"]
+    }
+  },
+  "groups": {
+    "protect": { "description": "Load protection onto this system: start the protection daemon, confirm it, collect incidents.", "tools": ["protection.start", "protection.status", "incidents.collect"] },
+    "status": { "description": "Everything Armor can report without changing anything.", "tools": ["protection.status", "protection.log_verify", "lb.access", "incidents.list"] },
+    "assess": { "description": "Little Brother assessment inside an approved scope.", "tools": ["lb.access", "lb.run"] },
+    "unload": { "description": "Stop protection started from this card.", "tools": ["protection.stop"] }
+  }
+}
