@@ -28,7 +28,7 @@ import {
   ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor,
 } from '../armor.mjs';
 import { scanFile, scanDigestOf, tierParams, loadPolicy, canonicalScanRecord } from '../scan.mjs';
-import { dockOwner, chooseLegacyOwnerActs } from './dock-owner.mjs'; // F-4 D5: docks need a bound vault + owner signatures
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // F-4 D5: docks need a bound vault + owner signatures
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
@@ -91,7 +91,7 @@ function vaultLog(storeDir) {
 }
 async function startDaemon(storeDir, { mesh = false } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
-  chooseLegacyOwnerActs(storeDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
+  dockOwner(storeDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });

@@ -26,7 +26,7 @@ import {
 import { scanFile, scanDigestOf } from '../scan.mjs';
 const scanRec = async (f, opts) => (await scanFile(f, opts)).record;
 import { TERMS_VERSION, termsSha256 } from '../terms.mjs';
-import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
 
 const execFileP = promisify(execFile);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -80,7 +80,7 @@ function clearPolicy(storeDir) { try { fs.unlinkSync(path.join(storeDir, 'policy
 
 async function startDaemon(storeDir, { windowS = 120 } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
-  chooseLegacyOwnerActs(storeDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
+  dockOwner(storeDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir], {
     env: { ...process.env, VAULTD_WINDOW_S: String(windowS) },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -134,7 +134,9 @@ function present(socket, pkgPath, outName, purpose = null) {
 // Phase 4 (FIX 1): approvals are owner acts — they ride the owner
 // socket with the daemon's owner token, and the dual-approval code is
 // read from the owner channel state (it is never in a socket response).
-function ownerRpc(socket, obj) {
+// C2: owner acts are signed by the store's test owner (dock-owner.mjs); refusal at the gate fails fast
+function ownerRpc(socket, obj) { return dockOwner(path.dirname(socket)).ownerAct(ownerRpcRaw, socket, obj); }
+function ownerRpcRaw(socket, obj) {
   let token = '';
   try { token = fs.readFileSync(ownerTokenPathFor(path.dirname(socket)), 'utf8').trim(); } catch {}
   return rpcOnce(ownerSocketFor(path.dirname(socket)), { ...obj, owner_token: token });

@@ -298,3 +298,27 @@ export function rootPinSummary(r) {
   return { state: r.state, reason: r.reason ?? null, root: r.root ?? null, trust: r.trust ?? null, override_ignored: !!r.overrideIgnored,
     vault_id: r.pin?.vaultId ?? null, owner_fp: r.pin?.ownerFp ?? null, approval: r.pin?.approval ?? null, epoch: r.pin?.epoch ?? null, code: r.code ?? null };
 }
+
+/**
+ * What the OPTIONAL host-installed pin tier does for this process, in plain words (owner status, vault-pin-status,
+ * vaultd start). The tier is never on by default and never required (portable / session mode runs without it).
+ * -> { tier, enforced, closes[], open[] }
+ */
+export function pinTierSummary(r, prot = installProtection(), env = process.env) {
+  const session = !!env.ARMOR_RUNTIME_DIR;
+  const always = ['token-only owner acts and docks (refused: owner signature by the bound vault keys required)', 'live vault swap under a running vaultd (refused)'];
+  if (r?.state === 'ok' && prot.protected) {
+    return { tier: 'host-pinned (root-owned install + admin-installed root pin)', enforced: true,
+      closes: [...always, 'forge vault-binding.json + restart vaultd', 'delete vault + binding + restart (downgrade / attacker first-bind)', 'vault substitution across restart', 're-pin without the admin'],
+      open: ['a user-owned COPY of the code run against the identity dir (needs peer verification, D3)', 'passphrase capture', 'process-memory reads where the OS allows'] };
+  }
+  if (r?.state === 'ok') {
+    return { tier: 'root pin present, but this code/runtime is USER-WRITABLE (C1)', enforced: false,
+      closes: [...always, 'forge + restart / delete + restart against THIS code as long as it is not patched'],
+      open: ['patching or replacing vaultd / vault / node (user-writable)', 'a user-owned copy of the code', 'passphrase capture'] };
+  }
+  if (r?.state === 'invalid') return { tier: 'root pin INVALID: docks and owner acts refused', enforced: true, closes: ['everything (fail closed) until the admin re-installs the pin'], open: [] };
+  return { tier: session ? 'portable session (no host install; host pin tier not available)' : 'unpinned user install (host pin tier not installed)', enforced: false,
+    closes: always,
+    open: ['forge vault-binding.json + restart vaultd (attacker pins its own vault)', 'delete vault + binding, then first-bind the attacker\'s vault', 'patching user-writable code (C1)', 'passphrase capture'] };
+}

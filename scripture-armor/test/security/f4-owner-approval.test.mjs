@@ -270,6 +270,11 @@ test('UNPINNED: deleting the vault AND the binding no longer downgrades to token
   await f.start();
   const m2 = await f.dockPending('evil');
   assert.equal(m2.ok, false, JSON.stringify(m2)); assert.match(m2.error, /create and bind a vault first/);
+  // the unpinned mode SAYS what it cannot enforce (owner status + vault-pin-status), instead of implying protection
+  const st = (await rpc(f.ownerSock, { cmd: 'status', owner_token: f.token() }))[0];
+  assert.equal(st.f4_protection.enforced, false, JSON.stringify(st.f4_protection));
+  assert.ok(st.f4_protection.open.some((x) => /first-bind/.test(x)), JSON.stringify(st.f4_protection));
+  assert.match(f.out, /F-4 host pin tier: NOT ENFORCED/);
   // KNOWN LIMIT without a root pin: the attacker creates its own vault, binds it (first bind) and signs+approves
   createVault({ dir: f.vdir, checkpoint: f.cp, passphrase: ATTACKER_PASS, kdf: KDF_PROFILES.test });
   const ATT = { dir: f.vdir, checkpoint: f.cp, pass: ATTACKER_PASS };
@@ -446,4 +451,30 @@ test('F-9: an UNSUPERVISED airlock (no --supervised, stdin ignored) keeps the ol
   p.kill('SIGTERM');
   for (let i = 0; i < 30 && p.exitCode === null; i++) await sleep(100);
   assert.notEqual(p.exitCode, null);
+});
+
+test('ROOT_PIN_IGNORE: exported once from vault/vault.mjs, frozen, honoured only as that exact object; every consumer takes it from vault.mjs', { timeout: 60000 }, async (t) => {
+  const vm = await import('../../vault/vault.mjs');
+  assert.ok(Object.isFrozen(vm.ROOT_PIN_IGNORE));
+  // a look-alike object does NOT bypass the root pin; only the exported token does
+  const f = fixture(t, { pinned: true });
+  f.pin();
+  const saved = { a: process.env.SCRIPTURE_ARMOR_PIN_ROOT, b: process.env.SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST };
+  process.env.SCRIPTURE_ARMOR_PIN_ROOT = f.env.SCRIPTURE_ARMOR_PIN_ROOT; process.env.SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST = '1';
+  t.after(() => { for (const [k, v] of [['SCRIPTURE_ARMOR_PIN_ROOT', saved.a], ['SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST', saved.b]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+  const A = path.join(f.T, 'att'); const acp = createFileCheckpoint(path.join(A, 'cp.json'));
+  createVault({ dir: path.join(A, 'vault'), checkpoint: acp, passphrase: ATTACKER_PASS, kdf: KDF_PROFILES.test });
+  fs.rmSync(f.vdir, { recursive: true }); fs.cpSync(path.join(A, 'vault'), f.vdir, { recursive: true }); fs.copyFileSync(path.join(A, 'cp.json'), f.cpFile);
+  assert.throws(() => openVault({ dir: f.vdir, checkpoint: f.cp, rootPin: { ...vm.ROOT_PIN_IGNORE } }), (e) => e.code === 'vault-pin-mismatch');
+  assert.throws(() => openVault({ dir: f.vdir, checkpoint: f.cp, rootPin: true }), (e) => e.code === 'vault-pin-mismatch');
+  assert.equal(openVault({ dir: f.vdir, checkpoint: f.cp, rootPin: vm.ROOT_PIN_IGNORE }).status().rootPin, 'ignored');
+  // consumers: every file that uses ROOT_PIN_IGNORE obtains it from vault/vault.mjs (no second definition anywhere)
+  const files = ['vaultd.mjs', 'test/security/f4-rootpin-container-steps.mjs', 'vault/root-pin.mjs', 'vault/owner-approval.mjs', 'vault/vault.mjs'];
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (rel === 'vault/vault.mjs') { assert.equal((src.match(/export const ROOT_PIN_IGNORE\b/g) || []).length, 1); continue; }
+    assert.doesNotMatch(src, /(const|let|var)\s+ROOT_PIN_IGNORE\s*=/, `${rel} must not define its own ROOT_PIN_IGNORE`);
+    for (const m of src.matchAll(/\{([^}]*\bROOT_PIN_IGNORE\b[^}]*)\}\s*(?:,\s*\{[^}]*\})?\]?\s*=\s*await Promise\.all\(\[import\('([^']+)'\)/g)) assert.match(m[2], /vault\/vault\.mjs$/, `${rel} takes ROOT_PIN_IGNORE from ${m[2]}`);
+  }
+  assert.match(fs.readFileSync(path.join(ROOT, 'test/security/f4-rootpin-container-steps.mjs'), 'utf8'), /'vault\/vault\.mjs'/);
 });
