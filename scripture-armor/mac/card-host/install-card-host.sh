@@ -17,6 +17,11 @@ WPLIST="$HOME/Library/LaunchAgents/$WLABEL.plist"
 mkdir -p "$H/bin" "$H/pinned" "$HOME/Library/Logs/ScriptureArmorCardHost" "$HOME/Library/LaunchAgents"
 chmod 700 "$H"
 install -m 755 "$HERE/card-host-watch.zsh" "$H/bin/card-host-watch.zsh"
+# the firewall trigger (fired by the watcher for a firewall-opt-in card) and the scripts it calls, plus the status/
+# capture tools, must live beside the watcher ($H/bin): the watcher invokes "$HERE/firewall-card-trigger.sh".
+for f in firewall-card-trigger.sh firewall-pf-install.sh firewall-pf-uninstall.sh firewall-pf-verify.sh firewall-capture.sh device-protection-status.sh; do
+  [ -f "$HERE/$f" ] && install -m 755 "$HERE/$f" "$H/bin/$f"
+done
 install -m 644 "$PUBSRC" "$H/pinned/card-signing.pub.pem"
 cat > "$WPLIST.tmp" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
