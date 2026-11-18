@@ -158,8 +158,14 @@ test('wrong passphrase, wrong recovery words, typos, and normalisation', (t) => 
   assert.throws(() => v.open().unlock({ passphrase: 'short' }), /passphrase-too-weak/);
   const other = entropyToWords(crypto.randomBytes(32));
   assert.throws(() => v.open().unlock({ recoveryWords: other }), /unlock-failed: wrong recovery words/);
-  const typo = [...v.recoveryWords]; typo[3] = typo[3] === 'baba' ? 'babe' : 'baba';
-  assert.throws(() => v.open().unlock({ recoveryWords: typo }), /recovery-words-(checksum|unknown)/);
+  // A one-word typo is caught by the 8-bit checksum unless (p≈1/256) it happens to be checksum-valid; then it decodes
+  // to different entropy and must be refused as wrong words. Test BOTH cases deterministically (was flaky at ~1/256).
+  const variants = WORDLIST.filter((w) => w !== v.recoveryWords[3]).map((w) => { const x = [...v.recoveryWords]; x[3] = w; return x; });
+  const isChecksumBad = (x) => { try { wordsToEntropy(x); return false; } catch (e) { return /checksum/.test(e.message); } };
+  const badSum = variants.find(isChecksumBad), goodSum = variants.find((x) => !isChecksumBad(x));
+  assert.ok(badSum && goodSum, 'both a checksum-failing and a checksum-valid typo exist in the wordlist');
+  assert.throws(() => v.open().unlock({ recoveryWords: badSum }), /recovery-words-checksum/);
+  assert.throws(() => v.open().unlock({ recoveryWords: goodSum }), /unlock-failed: wrong recovery words/);
   assert.throws(() => v.open().unlock({ recoveryWords: v.recoveryWords.slice(1) }), /recovery-words-count/);
   assert.throws(() => v.open().unlock({ recoveryWords: [...v.recoveryWords.slice(0, 23), 'zzzz'] }), /recovery-words-unknown/);
   const messy = `  ${v.recoveryWords.map((w, i) => (i % 2 ? w.toUpperCase() : w)).join(' ,\n ')}  `;
