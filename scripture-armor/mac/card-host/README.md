@@ -26,6 +26,10 @@ remove with `uninstall-card-host.sh`.
 Owner acts on the host identity need a vault: `vaultd.mjs vault-create`, then `vault-bind` (interactive passphrase).
 Until then, owner approvals are refused by design (C2).
 
+## Tests
+`test/release/card-host-service.e2e.sh` and `test/release/card-host-reinsert-cycles.e2e.sh` (disposable images only;
+they refuse the real card's VolumeUUID). They are kept outside `mac/`, which ships in the app bundle.
+
 ## Limits found in testing
 - A remount faster than one 0.5 s poll is not noticed. That cannot happen with a physical card. Such a remount would
   only matter if the card's contents changed in that window, and every new insertion is fully re-hashed.
