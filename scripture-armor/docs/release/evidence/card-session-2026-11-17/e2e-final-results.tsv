@@ -1,0 +1,143 @@
+phase	step	exit	expect	seconds	maxrss_bytes	result	note
+A	copy-package-to-card	0	0	1.42	2244608	ok	
+A	assemble	0	0	5.02	55148544	ok	
+A	check-cold	0	0	2.54	14630912	ok	
+A	begin-cold	0	0	3.01	139182080	ok	
+A	identity	0	0	0.37	57393152	ok	
+A	protect-refused	67	67	0.21	6946816	ok	
+A	scan-suspicious	0	0	0.35	56131584	ok	
+A	scan-64MiB	0	0	1.64	328220672	ok	
+A	incidents	0	0	0.42	59670528	ok	
+A	status	0	0	0.50	58081280	ok	
+A	scope	0	0	0.25	7012352	ok	
+A	end	0	0	0.81	7012352	ok	
+A	no-active-record	-	-	-	-	ok	
+A	no-runtime-dirs	-	-	-	-	ok	
+A	no-session-processes	-	-	-	-	ok	
+A	package-detached	-	-	-	-	ok	
+A	begin-warm	0	0	2.94	139329536	ok	
+A	status-warm	0	0	0.50	57802752	ok	
+A	end-warm	0	0	0.63	7012352	ok	
+A-warm	no-active-record	-	-	-	-	ok	
+A-warm	no-runtime-dirs	-	-	-	-	ok	
+A-warm	no-session-processes	-	-	-	-	ok	
+A-warm	package-detached	-	-	-	-	ok	
+fsck	ARMORE2E-after-A	0	0	-	-	ok	Warning: 41 files, 239364 KiB free (59841 clusters) 
+L	kali-begin	68	68	0.29	30900224	ok	
+L	openssl-host-check	67	67	1.35	28442624	ok	
+L	openssl-host-begin	67	67	1.28	30048256	ok	
+L	openssl-image	-	-	-	-	info	searxng/searxng:latest
+L	portable-data-unchanged	-	-	-	-	ok	the Linux host refused before writing anything
+L	no-active-session-left	-	-	-	-	ok	
+M	begin	0	0	3.00	139198464	ok	
+M	identity-loaded	0	0	0.30	56344576	ok	
+M	same-identity	-	-	-	-	ok	
+M	status	0	0	0.54	57901056	ok	
+M	end	0	0	0.86	6995968	ok	
+M	no-active-record	-	-	-	-	ok	
+M	no-runtime-dirs	-	-	-	-	ok	
+M	no-session-processes	-	-	-	-	ok	
+M	package-detached	-	-	-	-	ok	
+M	sessions-on-card	-	-	-	-	ok	s-20261118T052158Z-a6df5c5b s-20261118T052206Z-3eb1f1f7 s-20261118T052219Z-0e4a8447 
+fsck	ARMORE2E-after-M	0	0	-	-	ok	Warning: 55 files, 239308 KiB free (59827 clusters) MARK FILE SYSTEM CLEAN? no Warning:  ***** FILE SYSTEM IS LEFT MARKED AS DIRTY ***** 
+B	assemble	0	0	4.86	54935552	ok	
+B	check-cold	0	0	1.91	14696448	ok	
+B	begin-cold	0	0	2.60	139722752	ok	
+B	identity	0	0	0.43	57524224	ok	
+B	protect	0	0	0.75	59555840	ok	
+B	daemon-sockets-in-host-runtime	-	-	-	-	ok	armor-tools.vaultd.pid owner-982c3f28 vaultd-982c3f28.sock  ./owner-982c3f28: vaultd.sock.owner vaultd.sock.owner.token 
+B	no-socket-or-token-on-card	-	-	-	-	ok	
+B	scan-suspicious	0	0	0.36	56082432	ok	
+B	scan-64MiB	0	0	1.64	328237056	ok	
+B	incidents	0	0	0.44	59588608	ok	
+B	status	0	0	0.46	57835520	ok	
+B	protection-status-ok	-	-	-	-	ok	
+B	daemon-rss	-	-	-	51232768	info	vaultd pid 4679 RSS after status
+B	end	0	0	0.99	54542336	ok	
+B	daemon-stopped	-	-	-	-	ok	
+B	no-active-record	-	-	-	-	ok	
+B	no-runtime-dirs	-	-	-	-	ok	
+B	no-session-processes	-	-	-	-	ok	
+B	package-detached	-	-	-	-	ok	
+B	begin-warm	0	0	2.54	139247616	ok	
+B	end-warm	0	0	0.64	6946816	ok	
+fsck	ARMORE2B-after-B	0	0	-	-	ok	Warning: 46 files, 171111 KiB free (342223 clusters) 
+K	k1-begin	0	0	2.47	139198464	ok	
+K	k1-protect	0	0	0.62	60162048	ok	
+K	k1-daemon-at-removal	-	-	-	-	info	vaultd 6870 still running
+K	k1-watchdog-stopped-processes	-	-	-	-	ok	
+K	k1-watchdog-removed-runtime	-	-	-	-	ok	
+K	k1-watchdog-detached-package	-	-	-	-	ok	
+K	k1-left-running	-	-	-	-	info	
+K	k1-left-in-tmp	-	-	-	-	info	
+K	k1-nothing-created-at-mount-path	-	-	-	-	ok	ls: /Volumes/ARMORE2B: No such file or directory 
+fsck	ARMORE2B-k1	0	0	-	-	ok	Warning: 59 files, 171088 KiB free (342176 clusters) 
+K	k1-portable-json-integrity	0	0	-	-	ok	{"files":9,"bad":[]}
+K	k1-begin-refuses-unfinished	64	64	1.87	14680064	ok	
+K	k1-recover	0	0	0.48	7012352	ok	
+K-k1	no-active-record	-	-	-	-	ok	
+K-k1	no-runtime-dirs	-	-	-	-	ok	
+K-k1	no-session-processes	-	-	-	-	ok	
+K-k1	package-detached	-	-	-	-	ok	
+K	k1-begin-after-recovery	0	0	2.62	139247616	ok	
+K	k1-identity-after-recovery	0	0	0.32	56442880	ok	
+K	k1-end-after-recovery	0	0	0.62	7012352	ok	
+K	k2-begin	0	0	2.43	138887168	ok	
+K	k2-scan-result	-	-	-	-	info	exit 137
+K	k2-watchdog-stopped-processes	-	-	-	-	ok	
+K	k2-watchdog-removed-runtime	-	-	-	-	ok	
+K	k2-watchdog-detached-package	-	-	-	-	ok	
+K	k2-left-running	-	-	-	-	info	
+K	k2-left-in-tmp	-	-	-	-	info	
+K	k2-nothing-created-at-mount-path	-	-	-	-	ok	ls: /Volumes/ARMORE2B: No such file or directory 
+fsck	ARMORE2B-k2	0	0	-	-	ok	Warning: 69 files, 171071 KiB free (342142 clusters) 
+K	k2-portable-json-integrity	0	0	-	-	ok	{"files":15,"bad":[]}
+K	k2-begin-refuses-unfinished	64	64	1.84	14712832	ok	
+K	k2-recover	0	0	0.35	6946816	ok	
+K-k2	no-active-record	-	-	-	-	ok	
+K-k2	no-runtime-dirs	-	-	-	-	ok	
+K-k2	no-session-processes	-	-	-	-	ok	
+K-k2	package-detached	-	-	-	-	ok	
+K	k2-begin-after-recovery	0	0	2.56	139116544	ok	
+K	k2-identity-after-recovery	0	0	0.32	56377344	ok	
+K	k2-end-after-recovery	0	0	0.99	6930432	ok	
+K	k3-begin-result	-	-	-	-	info	armor:       measured sha256 2794 MB/s (openssl speed, 1 s, one core) => performance tier 3 full (+ binary analysis where the package carries it) exit 0 
+K	k3-no-session-started	-	-	-	-	ok	
+fsck	ARMORE2E-k3	0	0	-	-	ok	Warning: 49 files, 239332 KiB free (59833 clusters) 
+K	k3-no-active-record	-	-	-	-	ok	
+K	k3-check-after	0	0	2.02	14712832	ok	
+K	k4-begin	0	0	3.04	139247616	ok	
+K	k4-identity	0	0	0.89	56442880	ok	
+K	k4-package-mount-after-removal	-	-	-	-	info	image-path      : /Volumes/ARMORE2E/ScriptureArmor/platform/darwin-arm64/ScriptureArmor-1.2.4-763f6e8-UNSIGNED.dmg shadow-path     : <none> icon-path       : /System/Library/PrivateFrameworks/DiskImag
+K	k4-watchdog-stopped-processes	-	-	-	-	ok	
+K	k4-watchdog-removed-runtime	-	-	-	-	ok	
+K	k4-watchdog-detached-package	-	-	-	-	ok	
+K	k4-left-running	-	-	-	-	info	
+K	k4-left-in-tmp	-	-	-	-	info	
+K	k4-nothing-created-at-mount-path	-	-	-	-	ok	ls: /Volumes/ARMORE2E: No such file or directory 
+fsck	ARMORE2E-k4	0	0	-	-	ok	Warning: 60 files, 239288 KiB free (59822 clusters) 
+K	k4-portable-json-integrity	0	0	-	-	ok	{"files":12,"bad":[]}
+K	k4-begin-refuses-unfinished	64	64	2.15	14696448	ok	
+K	k4-recover	0	0	0.31	7012352	ok	
+K-k4	no-active-record	-	-	-	-	ok	
+K-k4	no-runtime-dirs	-	-	-	-	ok	
+K-k4	no-session-processes	-	-	-	-	ok	
+K-k4	package-detached	-	-	-	-	ok	
+K	k4-begin-after-recovery	0	0	3.39	139231232	ok	
+K	k4-identity-after-recovery	0	0	0.36	56393728	ok	
+K	k4-end-after-recovery	0	0	0.85	7012352	ok	
+F	tampered-manifest	65	65	0.37	14680064	ok	
+F	unsigned-manifest	65	65	0.43	14680064	ok	
+F	forged-signature	65	65	0.36	14680064	ok	
+F	missing-package	66	66	1.55	14663680	ok	
+F	damaged-package	72	72	1.50	14680064	ok	
+F	package-restored	0	0	1.59	14663680	ok	
+F	wrong-arch	67	67	1.83	14663680	ok	
+F	card-restored	0	0	1.69	14696448	ok	
+F	wrong-card	71	71	1.56	14663680	ok	
+F	no-verifier	68	68	0.33	14696448	ok	
+F	read-only-begin	69	69	1.88	14663680	ok	
+F	read-only-check	0	0	1.68	14680064	ok	
+fsck	ARMORE2B-after-F	0	0	-	-	ok	Warning: 76 files, 171055 KiB free (342111 clusters) 
+P	palace-driver	0	0	-	124633088	ok	see palace-removal.jsonl
+tripwire	keychain	0	0	-	-	ok	no keychain tool was executed

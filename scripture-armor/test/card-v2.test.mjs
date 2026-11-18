@@ -130,6 +130,18 @@ test('no Ed25519 verifier: refuses and lists exactly what the host has', { skip 
   assert.equal(r.code, 68, r.out); assert.match(r.out, /ACCEPTS A WRONG SIGNATURE/);
 });
 
+test('the entry script survives losing its own file mid-run (the card is pulled): parsed up front, it completes or fails visibly', { skip }, async () => {
+  const c = card();
+  const slow = path.join(T, 'slow-openssl'); fs.writeFileSync(slow, '#!/bin/sh\ncase "$1" in speed) sleep 2;; esac\nexec /opt/homebrew/bin/openssl "$@"\n', { mode: 0o755 });
+  const { spawn } = await import('node:child_process');
+  const p = spawn('sh', [path.join(c, 'start'), 'check'], { env: { ...process.env, ARMOR_OPENSSL: slow } });
+  let out = ''; p.stderr.on('data', (d) => { out += d; }); p.stdout.on('data', (d) => { out += d; });
+  await new Promise((r) => setTimeout(r, 800));
+  fs.truncateSync(path.join(c, 'start'), 0); // the file the shell is reading disappears from under it
+  const code = await new Promise((r) => p.on('close', r));
+  assert.equal(code, 0, out); assert.match(out, /check passed/);
+});
+
 test('an unstamped entry script (the repo template) refuses to verify anything', () => {
   const r = spawnSync('sh', [path.join(HERE, '..', 'card', 'start'), 'check'], { encoding: 'utf8' });
   assert.equal(r.status, 68, r.stderr); assert.match(r.stderr, /never stamped/);
