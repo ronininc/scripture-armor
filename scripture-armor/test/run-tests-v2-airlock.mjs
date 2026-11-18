@@ -125,7 +125,7 @@ function rpcOnce(socket, obj, timeoutMs = 15000) {
 function dockOpenStream(socket, profile) {
   const msgs = [];
   let openedResolve; const opened = new Promise((r) => { openedResolve = r; });
-  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; });
+  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; setTimeout(() => r(null), 60000).unref(); }); // bounded: fail fast, never hang the battery
   const conn = net.createConnection(socket);
   let buf = '';
   conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'dock-open', profile }) + '\n'));

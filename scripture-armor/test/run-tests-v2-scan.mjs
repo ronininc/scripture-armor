@@ -110,7 +110,7 @@ function rpcOnce(socket, obj) {
 // Present a package; returns handles: .pending resolves with the pending
 // message, .final resolves with all messages once the daemon concludes.
 function present(socket, pkgPath, outName, purpose = null) {
-  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; });
+  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; setTimeout(() => r(null), 60000).unref(); }); // bounded: fail fast, never hang the battery
   const final = new Promise((resolve) => {
     const conn = net.createConnection(socket);
     let buf = ''; const msgs = [];
