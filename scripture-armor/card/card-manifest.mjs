@@ -34,7 +34,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const TEST_LABEL = 'TEST KEY — NOT PRODUCTION';
 export const SCHEMA = 'scripture-armor.card-manifest/2';
 export const KAT_MSG = 'scripture-armor card verifier self-test v1';
-const SUPPORT = ['start', 'start.cmd', 'START-HERE.txt', 'SESSION-TRACES.txt', 'host-capabilities.mjs'];
+const SUPPORT = ['start', 'start.cmd', 'START-HERE.txt', 'SESSION-TRACES.txt', 'LIMITS.txt', 'host-capabilities.mjs'];
 
 // What is NOT on the card, and why — signed into every manifest so the entry points can explain it exactly.
 const RUNTIME_GATE = 'the Node runtime it needs is not admitted: Armor\'s supply-chain gate examined the official Node 26.13.1 for darwin-arm64, darwin-x64, linux-x64, linux-arm64 and win-x64 (provenance verified: SHASUMS256 + release-key OpenPGP) and QUARANTINED every one (56-57 findings each awaiting an owner-signed acknowledgement; bin/node not Ghidra-analysed on an 8 GB host, static partial only)';
@@ -237,7 +237,7 @@ export function assemble({ out, keyFile, label = TEST_LABEL, cardId = `card-${cr
   fs.mkdirSync(path.join(out, 'portable'), { recursive: true });
   const verifiers = Object.entries(stagedRuntimes).filter(([id]) => id.startsWith('runtime:node:')).map(([id, r]) => `${id.slice('runtime:node:'.length)}=${r.binSha256}`).join(' ');
   stampStart(path.join(HERE, 'start'), path.join(out, 'start'), privPem, label, verifiers);
-  for (const f of ['start.cmd', 'START-HERE.txt', 'SESSION-TRACES.txt', 'host-capabilities.mjs']) fs.copyFileSync(path.join(HERE, f), path.join(out, f));
+  for (const f of ['start.cmd', 'START-HERE.txt', 'SESSION-TRACES.txt', 'LIMITS.txt', 'host-capabilities.mjs']) fs.copyFileSync(path.join(HERE, f), path.join(out, f));
   // The version-1 loader stays on the card (a Mac with the v1 instructions keeps working); SHA256SUMS below feeds it.
   fs.copyFileSync(path.join(HERE, '..', 'mac', 'card', 'armor-card.sh'), path.join(out, 'armor')); fs.chmodSync(path.join(out, 'armor'), 0o755);
   fs.copyFileSync(path.join(HERE, '..', 'mac', 'card', 'README-CARD.txt'), path.join(out, 'README-v1.txt'));

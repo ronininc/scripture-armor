@@ -1,0 +1,34 @@
+SCRIPTURE ARMOR — WHAT THIS KIT DOES NOT ENFORCE (read before scoping any engagement)
+
+Never sell, scope or report an engagement on a control listed here as not enforced. Each line says what was
+tested, where, and what is missing. Platform support means: tested on the hosts named here, nothing more.
+
+NOT ENFORCED / BLOCKED
+  * F-4, portable (card) mode: NOT ENFORCED against an attacker running as the same macOS user. Such a process
+    can replace the vault and its checkpoint; the vault end-to-end test for this case stays FAILING by design
+    (49 pass / 1 fail). The enforced option is the optional, owner-authorized, root-owned host pin tier; it is
+    host-installed, off by default, and portable mode never claims it.
+  * macOS outbound firewall: NOT ENFORCED. The pf rules are parse-checked only. (On Linux, the network-namespace
+    exfiltration demo passed 18/18; that proves Linux, not macOS.)
+  * Cell confinement (S5): BLOCKED on every host tried. macOS has no cell substrate; the local Linux container
+    denies user namespaces and bubblewrap; no KVM or Firecracker host was available. Only the pre-execution
+    refusals are proven (v2-cell --refusal-only, 15/15). Confinement is not relaxed to force a pass.
+  * Production entitlement issuer: NOT PROVISIONED. Paid features and Little Brother refuse on a card build
+    until the owner provisions it.
+  * Third-party red-team tools and the portable Node / Python runtimes: QUARANTINED. Ten runtime acknowledgement
+    drafts (Node v26.13.1 x5, CPython 3.15.2 x5) are unsigned; signing them is the owner's act. Nothing is
+    admitted silently, and Homebrew binaries are rejected.
+  * Release signing: the app image on this card is an UNSIGNED candidate; the card manifest is signed with a
+    TEST key, not a production key.
+
+WHAT A SESSION LEAVES ON A HOST
+  See SESSION-TRACES.txt. A card session is not traceless; host logs are the host's and are never edited.
+
+CRYPTOGRAPHY WORDING
+  Every ACVP vector gradeable through the Node/OpenSSL interface passed (150 of 150 cases for ML-KEM-768 and
+  ML-DSA-65, ACVP-Server 975de31). 135 ML-DSA cases test internal interfaces Node/OpenSSL does not expose
+  (draft-celi-acvp-ml-dsa). This is not CAVP validation and not FIPS 140-3.
+
+TESTED HOSTS
+  macOS 26.6.2 on Apple silicon (darwin-arm64) with disposable FAT32 images and the physical card; a Linux
+  container on that Mac for the boundary proofs. No Windows, no Intel Mac, no phone, no other Linux host.

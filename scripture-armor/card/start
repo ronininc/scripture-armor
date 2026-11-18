@@ -211,7 +211,7 @@ verify_manifest() {
   say "manifest signature verified: card $M_CARD, key \"$PINNED_KEY_LABEL\" $PINNED_KEY_FPR"
   [ "$M_LABEL" = "$PINNED_KEY_LABEL" ] || say "note: the manifest names its key \"$M_LABEL\"; the pinned key's label is what counts"
   # The card's own support files are listed in the signed manifest too.
-  for f in host-capabilities.mjs start.cmd START-HERE.txt SESSION-TRACES.txt; do
+  for f in host-capabilities.mjs start.cmd START-HERE.txt SESSION-TRACES.txt LIMITS.txt; do
     line=$(printf '%s\n' "$M_TEXT" | grep "^    {\"file\":\"$f\"" | head -1)
     [ -n "$line" ] || continue
     [ -f "$HERE/$f" ] || die $EX_MISSING "card file $f is listed in the manifest but missing"

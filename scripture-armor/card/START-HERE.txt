@@ -13,6 +13,7 @@ What is on the card
   portable/                session identity, evidence and session records (stays on the card)
   host-capabilities.mjs    the deep host probe the entry point runs with the verified runtime
   SESSION-TRACES.txt       what a session can still leave on a host (read it: a session is not traceless)
+  LIMITS.txt               what this kit does NOT enforce (read before scoping any engagement)
   armor, README-v1.txt     the version-1 loader (Mac only, sha256 checks only), kept for compatibility
   ../Kingmaker/<id>/armor-palace/   the librarian's knowledge store, if the owner approved this card for it
 
