@@ -15,6 +15,30 @@ Version sources: `package.json` `version` (BUNDLE.json `version` and the
 native app's `CFBundleShortVersionString`/`CFBundleVersion` are now derived
 from it by `build-standalone.mjs` and `mac/build-native-app.sh`).
 
+### OroSolu demo gaps (2026-11-17, branch build/armor-demo-gaps)
+- **Scanner `scan-rules/4`.**
+  - New rule `hardcoded-credential`. Its token shapes are shared with the incident redactor through
+    `shield-packs/credential-shapes.json`. It also matches a secret-name assignment holding a long, high-entropy
+    literal, and it reassembles concatenated, array-joined and base64-wrapped tokens.
+  - A value marked as a placeholder is info. This covers AWS's documented example keys.
+  - Test fixtures and templates are capped at low.
+  - The value itself is never copied into a scan record.
+  - Config-shaped data files (`.env`, JSON, YAML, INI) are checked too. They keep the unchanged not-applicable record
+    unless a credential scores.
+- **Scanner: `install-script-exec-network` (high).** Applies when a `package.json` preinstall, install, postinstall or
+  prepare script combines process execution with a network channel. The check covers the script's command, its
+  target file, and the relative modules that file imports inside the package.
+- **Incidents.** The collector now also turns these into incidents:
+  - vaultd `refused:` log records, which were already written but never mapped;
+  - dashboard scan and device findings;
+  - warn and critical scan records. `scan.mjs --identity-dir` and the wrap path now write these to the ledger.
+  - guarded-install refusals;
+  - the v5 vault's new refusal journal: wrong passphrase, forged, replayed or mismatched grants, and a summary when
+    5 or more guesses land within 10 minutes. The journal is unauthenticated, and the vault has no lockout.
+  Owner-gate refusals in vaultd are still not logged; changing that would touch the approval path.
+- **Guarded npm install** (`guarded-install.mjs`, tool `install.npm`). See `docs/GUARDED-NPM-INSTALL.md`. A plain
+  `npm install` outside Armor is not intercepted.
+
 ### Security fixes carried since 1.2.3
 - **Dashboard F02 replay (fafa008, caf9ab9).** A harvested session cookie
   replayed as `x-scripture-armor-token` no longer skips the native per-launch

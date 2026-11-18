@@ -32,6 +32,8 @@ const SOURCE_COMPONENTS = [
   'littlebrother-integration.mjs', 'lb-host.mjs',
   // Local tool calls (armor-tools.mjs + its manifest): Armor's own commands, individually or as groups.
   'armor-tools.mjs', 'armor-tools.json',
+  // Armor-guarded npm install (armor-tools tool install.npm): pinned digest + full scan before npm runs.
+  'guarded-install.mjs', 'lb-supply-gate.mjs',
   // Armor's canonical governed Little Brother module (Solomon cut; see
   // LB-OWNERSHIP.md). lb-host.mjs#armorLbModulePath() resolves here. The
   // native toolkit staged by --lb-toolkit shares the littlebrother/ dir

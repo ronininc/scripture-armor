@@ -11,24 +11,36 @@
 // Structured fields whose NAME says secret/payload are dropped entirely.
 import { sha256Hex } from './model.mjs';
 import os from 'node:os';
+import fs from 'node:fs';
+
+// Token SHAPES (private keys, JWTs, AWS/GitHub/Slack/Stripe/Google keys) live in ONE place,
+// shield-packs/credential-shapes.json, shared with the scanner's hardcoded-credential rule (scan-rules/4).
+// The regex sources and flags there are exactly the ones this file carried inline before; order is unchanged.
+export const CREDENTIAL_SHAPES = JSON.parse(fs.readFileSync(new URL('../shield-packs/credential-shapes.json', import.meta.url), 'utf8'));
+if (CREDENTIAL_SHAPES.format !== 'scripture-armor-credential-shapes/1' || !Array.isArray(CREDENTIAL_SHAPES.shapes)) throw new Error('invalid credential shapes');
+const shape = (id) => {
+  const s = CREDENTIAL_SHAPES.shapes.find((x) => x.id === id);
+  if (!s) throw new Error(`credential shape ${id} missing`);
+  return [id, new RegExp(s.source, s.flags)];
+};
 
 export const REDACTION_RULES_VERSION = 'incident-redaction/1';
 
 const RULES = [
-  ['private-key', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g],
-  ['jwt', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
+  shape('private-key'),
+  shape('jwt'),
   ['auth-header', /\b(?:authorization|proxy-authorization)\s*[:=]\s*(?:bearer|basic|token)?\s*[^\s,;"']+/gi],
   ['bearer', /\bbearer\s+[A-Za-z0-9._~+/=-]{12,}/gi],
   ['cookie', /\b(?:set-)?cookie\s*[:=]\s*[^\n"']+/gi],
   ['session-cookie', /\barmor_ui_session=[^\s;"']+/gi],
-  ['aws-key', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g],
-  ['github-token', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g],
-  ['slack-token', /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g],
-  ['api-key', /\b(?:sk|pk|rk)-(?:ant-|live-|test-|proj-)?[A-Za-z0-9_-]{16,}\b/g],
+  shape('aws-key'),
+  shape('github-token'),
+  shape('slack-token'),
+  shape('api-key'),
   // Stripe-style keys use underscores (sk_live_…, rk_test_…, whsec_…); the hyphen rule above never matched them and a
   // lowercase/alphanumeric body escapes the high-entropy rule (release-gate product-flow finding 2026-11-17).
-  ['api-key-underscore', /\b(?:(?:sk|pk|rk)_(?:live|test)|whsec)_[A-Za-z0-9]{16,}\b/g],
-  ['google-key', /\bAIza[0-9A-Za-z_-]{30,}\b/g],
+  shape('api-key-underscore'),
+  shape('google-key'),
   ['kv-secret', /\b(?:password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|private[_-]?key|seal_priv|sign_priv|kem_priv|mldsa_priv|session|otp|pin)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;&]+)/gi],
   ['url-credentials', /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/:@]+:[^\s/@]+@/gi],
   ['url-query-secret', /([?&](?:token|key|sig|signature|code|auth|session|password|secret|access_token)=)[^&\s#"']+/gi],

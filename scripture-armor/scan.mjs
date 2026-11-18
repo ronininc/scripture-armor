@@ -439,7 +439,7 @@ export function commentInertLine(langs) {
   };
 }
 
-export function scanSourceText(text, name, targetSha) {
+export function scanSourceText(text, name, targetSha, { pathHint = null } = {}) {
   const started = new Date().toISOString();
   const t0 = Date.now();
   const findings = [];
@@ -506,6 +506,8 @@ export function scanSourceText(text, name, targetSha) {
       detail: 'outbound network channel co-occurs with bulk local data/environment access in one file [behavior: covert-exfiltration]',
     });
   }
+  // scan-rules/4: credentials written into the text (see credentialFindings).
+  findings.push(...credentialFindings(text, name || '(source)', { pathHint }));
   // Manifest inventory (SPEC §1.5): dependency lists are recorded, never judged.
   const base = path.basename(name || '');
   if (base === 'package.json') {
@@ -521,6 +523,8 @@ export function scanSourceText(text, name, targetSha) {
         rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
         location: name, detail: `install/run scripts present: ${Object.keys(pkg.scripts).join(', ')} (inventory only)`,
       });
+      // scan-rules/4: lifecycle scripts are resolved inside the package (pathHint's directory).
+      findings.push(...lifecycleFindings(pkg, name, pathHint ? path.dirname(pathHint) : null));
     } catch { /* unparseable manifest: no inventory, no invention */ }
   }
   if (base === 'requirements.txt') {
@@ -572,6 +576,329 @@ export function scanSourceText(text, name, targetSha) {
     // its fixed key set, so sealed records and digests are unchanged.
     findings: findings.map(attachExplanation), counts, verdict, risk, override: null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// scan-rules/4 (2026-11-17, OroSolu demo gaps s1/s2) — two source-lane rules.
+//
+// hardcoded-credential: a credential written into source or config. Token
+// SHAPES come from shield-packs/credential-shapes.json, the same file the
+// incident redactor builds its token rules from (one source of truth). On top
+// of the shapes: a secret-NAME assignment (FOO_API_TOKEN=, "clientSecret":)
+// with a long, high-entropy literal; Shannon-entropy floors; and evasion
+// normalisation (string concatenation, ['a','b'].join(''), base64 wrapping).
+// Comments are NOT exempt (a key in a comment is still leaked). Placeholders
+// are judged on the VALUE only (example/xxxx/<your-key>/${VAR}/AWS's documented
+// example keys): recorded as info, never scored. Files named as test fixtures
+// or templates (.env.example, test/, *.spec.js) are capped at low — still
+// recorded. The excerpt NEVER carries the value: only its shape prefix,
+// length and a sha256 prefix.
+//
+// install-script-exec-network: a package.json lifecycle script (preinstall,
+// install, postinstall, prepare) whose command or resolved target file — and
+// the relative modules that file pulls in, inside the package only — combines
+// process execution with a network channel. That runs automatically on
+// `npm install`; it scores high. A builder that only executes (node-gyp
+// rebuild, tsc) or only reads files is an info inventory line.
+// ---------------------------------------------------------------------------
+export const CREDENTIAL_SHAPES_PATH = path.join(HERE, 'shield-packs', 'credential-shapes.json');
+export const CREDENTIAL_SHAPES = (() => {
+  const c = JSON.parse(fs.readFileSync(CREDENTIAL_SHAPES_PATH, 'utf8'));
+  if (c.format !== 'scripture-armor-credential-shapes/1' || !Array.isArray(c.shapes) || !c.named_secret || !c.placeholder) throw Error(`invalid credential shapes: ${CREDENTIAL_SHAPES_PATH}`);
+  return c;
+})();
+const CRED_SHAPES = CREDENTIAL_SHAPES.shapes.map((s) => ({
+  ...s, re: new RegExp(s.source, s.flags.includes('g') ? s.flags : s.flags + 'g'),
+  prefixRe: s.scan.prefix_re ? new RegExp(s.scan.prefix_re) : null,
+  publicRe: s.scan.public_re ? new RegExp(s.scan.public_re) : null,
+}));
+const NAMED = CREDENTIAL_SHAPES.named_secret;
+// name ends in a secret word, then an assignment; value quoted (any lane) or bare (config/env/yaml)
+const NAMED_RE = new RegExp(`(^|[^A-Za-z0-9_])([A-Za-z0-9_.-]*?${NAMED.name_source})["']?\\s*(?::=|=>|[:=])(?!=)\\s*(?:(["'\`])([^"'\`\\n]{1,512})\\3|([^\\s"'\`#;,]{1,512}))`, 'gi');
+const PLACEHOLDER = new RegExp(CREDENTIAL_SHAPES.placeholder.source, CREDENTIAL_SHAPES.placeholder.flags);
+const DOC_EXAMPLES = new Set(CREDENTIAL_SHAPES.placeholder.documented_examples);
+const ND = CREDENTIAL_SHAPES.non_deployable;
+const ND_DIR = new RegExp(ND.dir_source, 'i');
+const ND_NAME = new RegExp(ND.name_source, 'i');
+const REFERENCE = /^(?:\$|%|<|\{|~|\.{0,2}\/|[a-z][a-z0-9+.-]*:\/\/|op:\/\/|arn:|vault:|ssm:|env:)|process\.env|os\.environ|getenv|ENV\[|secretsmanager/i;
+const CONFIG_EXT = /(?:^\.env(?:\..*)?$|\.(?:env|json|jsonc|json5|ya?ml|toml|ini|cfg|conf|config|properties|tfvars|hcl|tf|xml|plist|npmrc|netrc|pypirc|txt)$|^\.(?:npmrc|netrc|pypirc|git-credentials|dockercfg)$)/i;
+
+export function shannonEntropy(s) {
+  const str = String(s ?? '');
+  if (!str.length) return 0;
+  const m = new Map();
+  for (const ch of str) m.set(ch, (m.get(ch) || 0) + 1);
+  let h = 0;
+  for (const n of m.values()) { const p = n / str.length; h -= p * Math.log2(p); }
+  return h;
+}
+const charClasses = (s) => [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(s)).length;
+const sha8 = (v) => crypto.createHash('sha256').update(String(v)).digest('hex').slice(0, 8);
+function maskValue(value, prefix = '') {
+  return `${prefix ? `${prefix}…` : ''}[redacted ${String(value).length} chars, sha256 ${sha8(value)}]`;
+}
+/** Is the scanned path named as a test fixture or template (non-deployable)? */
+export function nonDeployablePath(p) {
+  const s = String(p ?? '');
+  return ND_DIR.test(s) || ND_NAME.test(path.basename(s));
+}
+export function isPlaceholderValue(v) {
+  const s = String(v ?? '');
+  if (DOC_EXAMPLES.has(s)) return 'documented provider example key';
+  if (PLACEHOLDER.test(s)) return 'placeholder mark in the value';
+  if (/^(.)\1+$/.test(s.replace(/[^A-Za-z0-9]/g, ''))) return 'one repeated character';
+  return null;
+}
+
+// Evasion normalisation: the same text with string concatenations and array joins collapsed.
+function joinedVariants(text) {
+  const out = [];
+  const concat = text.replace(/(['"`])\s*\+\s*(?:\r?\n\s*)?(['"`])/g, '').replace(/(['"])[ \t]+(['"])/g, '');
+  if (concat !== text) out.push({ how: 'string concatenation collapsed', text: concat });
+  const joined = text.replace(/\[((?:\s*(['"`])[^'"`\n]*\2\s*,?)+)\]\s*\.join\(\s*(['"`])\3\s*\)/g, (m, inner) => `'${[...inner.matchAll(/(['"`])([^'"`\n]*)\1/g)].map((x) => x[2]).join('')}'`);
+  if (joined !== text) out.push({ how: 'array join collapsed', text: joined });
+  return out;
+}
+function base64Variants(text) {
+  const out = [];
+  const re = /(?<![A-Za-z0-9+/_-])([A-Za-z0-9+/_-]{24,}={0,2})(?![A-Za-z0-9+/_=-])/g;
+  let m; let n = 0;
+  while ((m = re.exec(text)) && n < 400) {
+    n++;
+    let dec;
+    try { dec = Buffer.from(m[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('latin1'); } catch { continue; }
+    if (dec.length < 16) continue;
+    const printable = [...dec].filter((c) => c >= ' ' && c <= '~').length / dec.length;
+    if (printable < 0.95) continue;
+    out.push({ how: 'base64-decoded', text: dec, at: m.index });
+  }
+  return out;
+}
+const lineOf = (text, idx) => text.slice(0, Math.max(0, idx)).split('\n').length;
+
+/**
+ * hardcoded-credential findings for one text. `name` labels locations (basename, as
+ * every other source finding); `pathHint` (optional, the full path) is consulted ONLY
+ * to recognise test fixtures / templates.
+ */
+export function credentialFindings(text, name, { pathHint = null } = {}) {
+  const findings = [];
+  const seen = new Set();
+  const cap = nonDeployablePath(pathHint || name) ? ND.cap : null;
+  const awsIds = [];
+  const add = ({ value, prefix, severity, label, line, how, why }) => {
+    const key = `${line}|${sha8(value)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const ph = isPlaceholderValue(value);
+    let sev = ph ? 'info' : severity;
+    if (!ph && cap && SEV_ORDER.indexOf(sev) > SEV_ORDER.indexOf(cap)) sev = cap;
+    const notes = [how ? `found after ${how}` : null, why, ph ? `NOT SCORED: ${ph} — a placeholder, not a credential` : null,
+      !ph && cap ? `capped ${severity} -> ${cap}: the path is named as a test fixture or template (still recorded)` : null].filter(Boolean);
+    findings.push({
+      rule: 'hardcoded-credential', severity: sev, basis: 'pattern',
+      location: `${name}:${line}`,
+      detail: `${label} written into ${name}${notes.length ? ` — ${notes.join('; ')}` : ''} [the value is never copied into this record]`,
+      excerpt: maskValue(value, prefix),
+    });
+  };
+  const scanText = (t, how, lineAt) => {
+    for (const s of CRED_SHAPES) {
+      s.re.lastIndex = 0;
+      let m;
+      while ((m = s.re.exec(t))) {
+        const value = m[0];
+        if (s.re.lastIndex === m.index) s.re.lastIndex++;
+        const line = lineAt(m.index, value);
+        if (s.publicRe && s.publicRe.test(value)) {
+          add({ value, prefix: value.match(s.publicRe)?.[0] ?? '', severity: 'info', label: `${s.scan.label} (publishable, not a secret)`, line, how });
+          continue;
+        }
+        const prefix = s.scan.body === 'pem' ? '-----BEGIN' : s.prefixRe ? (value.match(s.prefixRe)?.[0] ?? '') : value.slice(0, s.scan.prefix_len ?? 0);
+        const body = s.scan.body === 'pem' ? value.replace(/-----[A-Z0-9 ]+-----/g, '').replace(/\s+/g, '') : value.slice(prefix.length);
+        if (s.scan.body === 'pem' && body.length < 64) { add({ value, prefix, severity: 'info', label: s.scan.label, line, how, why: 'NOT SCORED: no key body (header/footer only)' }); continue; }
+        if (shannonEntropy(body) < s.scan.min_body_entropy) { add({ value, prefix, severity: 'info', label: s.scan.label, line, how, why: `NOT SCORED: low-entropy body (${shannonEntropy(body).toFixed(2)} bits/char < ${s.scan.min_body_entropy}) — not a generated token` }); continue; }
+        if (s.id === 'aws-key') awsIds.push({ value, prefix, line, how });
+        else add({ value, prefix, severity: s.scan.severity, label: s.scan.label, line, how });
+      }
+    }
+    NAMED_RE.lastIndex = 0;
+    let m;
+    while ((m = NAMED_RE.exec(t))) {
+      const value = m[4] ?? m[5];
+      if (NAMED_RE.lastIndex === m.index) NAMED_RE.lastIndex++;
+      if (!value) continue;
+      const quoted = m[4] !== undefined;
+      // Bare (unquoted) values only count in config-shaped files (.env, YAML, INI, ...): in code a bare value is an identifier.
+      if (!quoted && !CONFIG_EXT.test(path.basename(pathHint || name))) continue;
+      if (/\s/.test(value) || REFERENCE.test(value) || value.length < NAMED.min_len) continue;
+      if (CRED_SHAPES.some((s) => { s.re.lastIndex = 0; return s.re.test(value); })) continue; // a shape already judged it
+      const line = lineAt(m.index + m[1].length, value);
+      const ent = shannonEntropy(value);
+      if (ent < NAMED.min_entropy || charClasses(value) < NAMED.min_classes) {
+        if (isPlaceholderValue(value)) add({ value, severity: 'info', label: `value of ${m[2]}`, line, how });
+        continue;
+      }
+      if (/^(?:aws_?)?secret_?access_?key$/i.test(m[2].replace(/[.-]/g, '_')) || /^[A-Za-z0-9/+]{40}$/.test(value) && awsIds.length) {
+        add({ value, severity: 'high', label: `AWS secret access key (${m[2]})`, line, how });
+        continue;
+      }
+      add({ value, severity: NAMED.severity, label: `secret-named literal ${m[2]} (${value.length} chars, entropy ${ent.toFixed(2)} bits/char)`, line, how });
+    }
+  };
+  scanText(text, null, (idx) => lineOf(text, idx));
+  // Variants: map a hit back to the first original line containing its leading characters.
+  const locate = (value) => {
+    for (const n of [8, 6, 4]) {
+      const probe = String(value).slice(0, n);
+      const i = probe.length === n ? text.indexOf(probe) : -1;
+      if (i >= 0) return lineOf(text, i);
+    }
+    return 1;
+  };
+  for (const v of joinedVariants(text)) scanText(v.text, v.how, (idx, value) => locate(value));
+  for (const v of base64Variants(text)) scanText(v.text, v.how, () => lineOf(text, v.at));
+  for (const a of awsIds) {
+    const paired = findings.some((f) => /AWS secret access key/.test(f.detail) && f.severity !== 'info');
+    add({ ...a, severity: paired ? 'high' : 'medium', label: paired ? 'AWS access key id (with a secret access key in the same file)' : 'AWS access key id', why: paired ? null : 'an access key id alone does not authenticate; with its secret it does' });
+  }
+  return findings;
+}
+
+/** Config-shaped text in the data lane: only the credential rule applies. */
+export function isConfigText(name) { return CONFIG_EXT.test(path.basename(String(name ?? ''))); }
+
+// --- lifecycle scripts ------------------------------------------------------
+export const LIFECYCLE_HOOKS = Object.freeze(['preinstall', 'install', 'postinstall', 'prepare']);
+const LC_EXEC = /\bchild_process\b|\bexecSync\b|\bexecFileSync\b|\bspawnSync\b|\bexecFile\s*\(|\bspawn\s*\(|(?<![.\w])exec\s*\(|\bos\.system\b|\bos\.popen\b|\bsubprocess\b|\bpty\.spawn\b|\bRuntime\.getRuntime\b|\bBun\.spawn\b|\bDeno\.Command\b/;
+const LC_NET = /\bhttps?\.(?:request|get)\b|require\(\s*['"](?:node:)?(?:https?|net|dgram|tls|http2)['"]\s*\)|from\s+['"](?:node:)?(?:https?|net|dgram|tls|http2)['"]|\bfetch\s*\(|\bnet\.(?:connect|createConnection|Socket)\b|\bdgram\b|\bXMLHttpRequest\b|\bWebSocket\b|\baxios\b|\bundici\b|\brequests\.(?:get|post|put)\b|\burllib\b|\bsocket\.(?:socket|connect|create_connection)\b|\bcurl\b|\bwget\b|\/dev\/(?:tcp|udp)\/|\bnc\s+-|\bInvoke-WebRequest\b/;
+const SHELL_NET = /\bcurl\b|\bwget\b|\/dev\/(?:tcp|udp)\/|\bnc\s|\bncat\b|\bInvoke-WebRequest\b|\bhttps?:\/\//;
+const INTERP = /^(?:node|nodejs|bun|deno|python[0-9.]*|py|ruby|perl|sh|bash|zsh|dash|ksh)$/;
+const LC_MAX_FILES = 24;
+const LC_MAX_BYTES = 1024 * 1024;
+
+function insideDir(dir, p) {
+  try {
+    const realDir = fs.realpathSync(dir);
+    const real = fs.realpathSync(p);
+    return (real === realDir || real.startsWith(realDir + path.sep)) ? real : null;
+  } catch { return null; }
+}
+function resolveModule(fromDir, spec, pkgDir) {
+  const base = path.resolve(fromDir, spec);
+  for (const c of [base, `${base}.js`, `${base}.cjs`, `${base}.mjs`, `${base}.ts`, `${base}.py`, `${base}.sh`, path.join(base, 'index.js'), path.join(base, 'index.cjs'), path.join(base, 'index.mjs')]) {
+    try {
+      const st = fs.lstatSync(c);
+      if (st.isFile() || st.isSymbolicLink()) { const r = insideDir(pkgDir, c); return r && fs.statSync(r).isFile() ? { file: r } : { outside: true }; }
+    } catch {}
+  }
+  const out = !path.resolve(base).startsWith(path.resolve(pkgDir) + path.sep);
+  return out ? { outside: true } : { missing: true };
+}
+const IMPORT_RE = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)|\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]|import\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)|import\s+['"](\.{1,2}\/[^'"]+)['"]|(?:^|\s)(?:source|\.)\s+(\.{1,2}\/\S+)/gm;
+function closureSignals(startFile, pkgDir) {
+  const files = [];
+  const queue = [startFile];
+  const seen = new Set();
+  const sig = { exec: [], net: [], files };
+  while (queue.length && files.length < LC_MAX_FILES) {
+    const f = queue.shift();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    let text;
+    try { const st = fs.statSync(f); if (!st.isFile() || st.size > LC_MAX_BYTES) continue; text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const rel = path.relative(pkgDir, f) || path.basename(f);
+    files.push(rel);
+    const isShell = /\.(?:sh|bash|zsh)$/.test(f) || /^#!.*\b(?:ba|z|da|k)?sh\b/.test(text.slice(0, 120));
+    const e = isShell ? 'shell script (every line is a command)' : (text.match(LC_EXEC) || [])[0];
+    const n = (text.match(isShell ? SHELL_NET : LC_NET) || [])[0];
+    if (e) sig.exec.push(`${rel}: ${e}`);
+    if (n) sig.net.push(`${rel}: ${n}`);
+    IMPORT_RE.lastIndex = 0;
+    let m;
+    while ((m = IMPORT_RE.exec(text))) {
+      const spec = m[1] || m[2] || m[3] || m[4] || m[5];
+      const r = resolveModule(path.dirname(f), spec, pkgDir);
+      if (r.file) queue.push(r.file);
+    }
+  }
+  return sig;
+}
+const unquote = (t) => t.replace(/^(['"])(.*)\1$/, '$2');
+function analyzeLifecycleCommand(cmd, pkgDir) {
+  const res = { exec: [], net: [], files: [], unresolved: [], outside: [] };
+  for (const seg of String(cmd).split(/&&|\|\||;|\|/)) {
+    const toks = (seg.trim().match(/"[^"]*"|'[^']*'|\S+/g) || []).map(unquote);
+    while (toks.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(toks[0])) toks.shift(); // FOO=bar node x.js
+    if (!toks.length) continue;
+    const prog = path.basename(toks[0]);
+    if (SHELL_NET.test(seg)) res.net.push(`command: ${seg.trim().slice(0, 80)}`);
+    let target = null;
+    if (INTERP.test(prog)) {
+      const evalIdx = toks.findIndex((t) => t === '-e' || t === '--eval' || t === '-c' || t === '-p');
+      if (evalIdx >= 0 && toks[evalIdx + 1]) {
+        const code = toks[evalIdx + 1];
+        res.exec.push(`inline ${prog} ${toks[evalIdx]}`);
+        if (LC_NET.test(code)) res.net.push(`inline ${prog} code: ${(code.match(LC_NET) || [])[0]}`);
+        if (LC_EXEC.test(code)) res.exec.push(`inline ${prog} code: ${(code.match(LC_EXEC) || [])[0]}`);
+        continue;
+      }
+      for (let i = 1; i < toks.length; i++) {
+        if (/^-/.test(toks[i])) { if (/^(?:-r|--require|--import|--loader)$/.test(toks[i])) i++; continue; }
+        if (prog === 'deno' && toks[i] === 'run') continue;
+        target = toks[i]; break;
+      }
+    } else if (/^\.{0,2}\//.test(toks[0])) target = toks[0];
+    if (!target) continue;
+    const r = resolveModule(pkgDir, target.startsWith('.') || target.startsWith('/') ? target : `./${target}`, pkgDir);
+    if (r.outside) { res.outside.push(target); continue; }
+    if (r.missing) { res.unresolved.push(target); continue; }
+    const s = closureSignals(r.file, pkgDir);
+    res.files.push(...s.files);
+    res.exec.push(...s.exec);
+    res.net.push(...s.net);
+  }
+  return res;
+}
+/** package.json lifecycle-script findings; pkgDir null = the scan has no directory context. */
+export function lifecycleFindings(pkg, name, pkgDir) {
+  const out = [];
+  const scripts = pkg && typeof pkg.scripts === 'object' && pkg.scripts ? pkg.scripts : {};
+  for (const hook of LIFECYCLE_HOOKS) {
+    const cmd = scripts[hook];
+    if (typeof cmd !== 'string' || !cmd.trim()) continue;
+    const loc = `${name}:scripts.${hook}`;
+    const excerpt = `"${hook}": ${JSON.stringify(cmd).slice(0, 180)}`;
+    if (!pkgDir) {
+      out.push({ rule: 'install-script-inventory', severity: 'info', basis: 'inventory', location: loc, excerpt,
+        detail: `${hook} lifecycle script present; its target was NOT resolved (the scan had no package directory) — scan the package directory to judge it` });
+      continue;
+    }
+    const a = analyzeLifecycleCommand(cmd, pkgDir);
+    if (a.outside.length) out.push({ rule: 'install-script-outside-package', severity: 'medium', basis: 'pattern', location: loc, excerpt,
+      detail: `${hook} lifecycle script runs ${a.outside.join(', ')}, which resolves OUTSIDE the package — not analysed; an install script reaching out of its own package is unusual` });
+    if (a.exec.length && a.net.length) {
+      out.push({ rule: 'install-script-exec-network', severity: 'high', basis: 'pattern', location: loc, excerpt,
+        detail: `${hook} lifecycle script (runs automatically on npm install) combines process execution [${[...new Set(a.exec)].slice(0, 3).join('; ')}] with a network channel [${[...new Set(a.net)].slice(0, 3).join('; ')}]${a.files.length ? ` across ${[...new Set(a.files)].slice(0, 6).join(', ')}` : ''} [behavior: remote-activation shape]` });
+    } else {
+      out.push({ rule: 'install-script-inventory', severity: 'info', basis: 'inventory', location: loc, excerpt,
+        detail: `${hook} lifecycle script: ${a.exec.length ? 'executes' : 'no execution construct'}, ${a.net.length ? 'network channel' : 'no network channel'}${a.files.length ? ` (${[...new Set(a.files)].slice(0, 6).join(', ')})` : ''}${a.unresolved.length ? `; target(s) not found in the package: ${a.unresolved.join(', ')}` : ''} — inventory only (both together score high)` });
+    }
+  }
+  return out;
+}
+
+/**
+ * Persist a warn/critical scan record into the identity's shield ledger (the incident
+ * collector reads it). Best effort: never throws, never changes the record.
+ */
+export async function recordScanToLedger(storeDir, record, sourceId) {
+  try {
+    if (!storeDir || !record || !['warn', 'critical'].includes(record.verdict)) return { recorded: false };
+    const { emitScanRecord } = await import('./shield-ledger.mjs');
+    const entry = emitScanRecord(storeDir, JSON.parse(canonicalScanRecord(record)), sourceId ?? record.target_sha256);
+    return { recorded: true, seq: entry.seq };
+  } catch (e) { return { recorded: false, error: String(e.message || e).slice(0, 200) }; }
 }
 
 // No-silent-drop invariant (scan-rules/2): compare a scan-rules/1 record
@@ -1306,6 +1633,22 @@ export function dataRecord(targetSha) {
   };
 }
 
+// Data lane + credential check (scan-rules/4): returns null when nothing scores.
+export function dataCredentialRecord(text, name, targetSha, pathHint = null) {
+  const t0 = Date.now();
+  const creds = credentialFindings(text, name, { pathHint });
+  if (!creds.some((f) => f.severity !== 'info')) return null;
+  const findings = [{ rule: 'data-lane-credential-check', severity: 'info', basis: 'pattern', location: name,
+    detail: 'config-shaped data (not code): only the hardcoded-credential rule applies; absence of other findings is not a code review' }, ...creds];
+  const { counts, verdict, risk } = computeVerdictRisk(findings, 'full');
+  return {
+    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'data',
+    engine: { name: 'scripture-lexical', version: 'scripture-lexical/1', rules: SCAN_RULES_VERSION },
+    started: new Date().toISOString(), duration_ms: Date.now() - t0, analysis_confidence: 'full',
+    findings: findings.map(attachExplanation), counts, verdict, risk, override: null,
+  };
+}
+
 // One entry point for callers: classify + scan a file on disk.
 // Returns { cls, record|null } — record is null only when the caller
 // explicitly declines scanning (data class under --no-scan semantics).
@@ -1326,10 +1669,19 @@ export async function scanFile(targetAbs, { policy, storeDir }) {
     rs.on('error', reject);
   });
   const targetSha = sha.digest('hex');
-  if (cls === 'data') return { cls, record: dataRecord(targetSha) };
+  if (cls === 'data') {
+    // scan-rules/4: config-shaped text (.env, JSON, YAML, INI, ...) is still data, but a credential
+    // written into it is recorded. With no scored credential finding the record is the unchanged
+    // canonical data record (same digest as before).
+    if (isConfigText(targetAbs) && !head.includes(0) && fs.statSync(targetAbs).size <= 4 * 1024 * 1024) {
+      const rec = dataCredentialRecord(fs.readFileSync(targetAbs, 'utf8'), path.basename(targetAbs), targetSha, targetAbs);
+      if (rec) return { cls, record: rec };
+    }
+    return { cls, record: dataRecord(targetSha) };
+  }
   if (cls === 'source') {
     const text = fs.readFileSync(targetAbs, 'utf8');
-    return { cls, record: scanSourceText(text, path.basename(targetAbs), targetSha) };
+    return { cls, record: scanSourceText(text, path.basename(targetAbs), targetSha, { pathHint: targetAbs }) };
   }
   return { cls, record: await scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) };
 }
@@ -1348,6 +1700,9 @@ async function cliMain() {
   const policy = loadPolicy(storeDir);
   try {
     const { record } = await scanFile(path.resolve(file), { policy, storeDir });
+    // scan-rules/4: with an EXPLICIT --identity-dir, a warn/critical record is also written to that
+    // identity's shield ledger so the incident collector sees it (stdout is unchanged).
+    if (idIdx >= 0) await recordScanToLedger(storeDir, record, record.target_sha256);
     console.log(canonicalScanRecord(record));
   } catch (err) {
     console.error(`error: ${err.message}`);

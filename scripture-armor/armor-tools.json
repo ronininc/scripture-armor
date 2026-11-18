@@ -73,6 +73,18 @@
       "input": { "file": { "type": "path", "required": true } },
       "argv": ["scan.mjs", "{file}", "--identity-dir", "{identity_dir}"]
     },
+    "install.npm": {
+      "description": "Armor-guarded npm install of ONE package into a project: the tarball (a local file, or npm pack of name@version with scripts off) must match a pinned digest, every file is scanned, and on any refusal nothing is installed and an incident is recorded. Admitted packages install with --ignore-scripts; their lifecycle scripts run only with run_scripts=yes. A plain npm install outside Armor is NOT intercepted.",
+      "mutates": true,
+      "input": {
+        "project": { "type": "path", "required": true }, "tarball": { "type": "path" },
+        "spec": { "type": "string", "max": 260, "pattern": "^(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*@[0-9A-Za-z.+-]{1,64}$" },
+        "registry": { "type": "string", "max": 300, "pattern": "^https?://[A-Za-z0-9.:\\[\\]-]+(?:/[A-Za-z0-9._~/-]*)?$" },
+        "expect_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$", "max": 64 }, "expect_integrity": { "type": "string", "pattern": "^sha512-[A-Za-z0-9+/]{86}==$" },
+        "run_scripts": { "type": "string", "enum": ["yes"] }
+      },
+      "argv": ["guarded-install.mjs", "--project", "{project}", "--identity-dir", "{identity_dir}", ["--tarball", "{tarball}"], ["--spec", "{spec}"], ["--registry", "{registry}"], ["--expect-sha256", "{expect_digest}"], ["--expect-integrity", "{expect_integrity}"], ["--run-scripts", "{run_scripts}"]]
+    },
     "incidents.collect": {
       "description": "Collect incidents from Armor's own telemetry into the local incident store.",
       "mutates": true, "input": {},

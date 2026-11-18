@@ -318,7 +318,9 @@ for (const fp of FALSE_POSITIVES_V3) {
     assert.deepEqual(d.changedSeverity, [], 'severities change only via labelled info paths');
     const labelled = now.findings.filter((f) => f.basis === fp.basis);
     assert.ok(labelled.length >= 1 && labelled.every((f) => f.severity === 'info' && /NOT (SCORED|APPLICABLE)/.test(f.detail)), `kept as a labelled ${fp.basis} info line`);
-    assert.equal(now.engine.rules, 'scan-rules/3');
+    // scan-rules/4 (2026-11-17) only ADDS hardcoded-credential / install-script rules; these texts carry neither, so the
+    // scan-rules/3 calibration verdict above is what is still being asserted. The pin follows the shipped lineage.
+    assert.equal(now.engine.rules, 'scan-rules/4');
   });
 }
 

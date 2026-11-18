@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripture-armor incidents CLI (local only; nothing here sends, fixes, or changes firewall rules).
 //
-//   incidents collect   [--identity-dir D] [--beacons FILE]
+//   incidents collect   [--identity-dir D] [--beacons FILE] [--vault-dir DIR]
 //   incidents list      [--limit N] [--json]
 //   incidents show      <id>
 //   incidents export    [--format markdown|json] [--ids a,b] [--out DIR]
@@ -46,7 +46,7 @@ export async function runIncidentsCli(argv, io = {}) {
   const cmd = pos[0];
 
   if (cmd === 'collect') {
-    const rep = collectIncidents({ identityDir, store, beaconsFile: typeof opt.beacons === 'string' ? opt.beacons : null });
+    const rep = collectIncidents({ identityDir, store, beaconsFile: typeof opt.beacons === 'string' ? opt.beacons : null, vaultDir: typeof opt['vault-dir'] === 'string' ? path.resolve(opt['vault-dir']) : null });
     for (const [name, r] of Object.entries(rep)) out(`${name.padEnd(16)} read ${String(r.read).padStart(5)}  new/updated ${String(r.recorded).padStart(4)}  suppressed ${r.suppressed}  ${r.status}${r.chain ? `  chain: ${r.chain}` : ''}`);
     const st = store.state();
     if (st.degraded) out(`WARNING: incident store degraded since ${st.degraded.since} (${st.degraded.code}); ${st.degraded.failed_writes} write(s) failed.`);
