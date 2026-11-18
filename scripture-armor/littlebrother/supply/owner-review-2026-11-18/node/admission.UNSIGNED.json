@@ -1,0 +1,13 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "node",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

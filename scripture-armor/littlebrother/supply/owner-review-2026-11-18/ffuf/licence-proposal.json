@@ -1,0 +1,62 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "ffuf",
+  "platform": "darwin-arm64",
+  "version": "2.3.0",
+  "kind": "upstream-binary-release",
+  "upstream": "https://github.com/ffuf/ffuf",
+  "artifact_url": "https://github.com/ffuf/ffuf/releases/download/v2.3.0/ffuf_2.3.0_macOS_arm64.tar.gz",
+  "artifact_sha256": "891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/ffuf/ffuf_2.3.0_macOS_arm64.tar.gz",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT (tool); 7 linked Go modules",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "MIT + 7 modules whose licence texts are absent; small set, but not verified. (Provenance blocks ffuf regardless.)"
+  },
+  "evidence": [
+    {
+      "path": "LICENSE",
+      "sha256": "27efda573d21acd87c68e008a190c7456bcd93b510b8c35a1500088249d5d930",
+      "size": 1071,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/ffuf/ffuf/LICENSE"
+    }
+  ],
+  "linked_modules": {
+    "source": "go version -m (offline, go version go1.27.1 darwin/arm64) on the gated binary",
+    "goVersion": "go1.27.1",
+    "main": "github.com/ffuf/ffuf/v2@v2.3.0",
+    "count": 7,
+    "modules": [
+      "github.com/PuerkitoBio/goquery@v1.8.0",
+      "github.com/adrg/xdg@v0.4.0",
+      "github.com/andybalholm/brotli@v1.0.5",
+      "github.com/andybalholm/cascadia@v1.3.1",
+      "github.com/ffuf/pencode@v0.0.0-20230421231718-2cea7e60a693",
+      "github.com/pelletier/go-toml@v1.9.5",
+      "golang.org/x/net@v0.7.0"
+    ],
+    "commonlyMPL2": []
+  },
+  "obligations": [
+    "MIT: ship ffuf's copyright + licence text (LICENSE.md from the release archive). It is a statically linked Go binary: the third-party Go modules' notices (MIT/BSD/Apache-2.0, and MPL-2.0 modules whose source must be made available — link the exact module versions from go.sum of the tag) must also ship; generate them from the tag's go.sum before release. No source-offer obligation for the MIT code itself.",
+    "licence matrix: LICENSE + module notices",
+    "Go: statically linked Go binary: every linked module's licence/notice must ship; modules under MPL-2.0 need their source (or a written offer) made available"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a verifiable publisher signature: ffuf signs its checksum file with key F860001E7E0108E9, which is not published at any allow-listed key source"
+  ],
+  "stageable_today": "single binary — but refused by provenance",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend NOT signing. Provenance cannot be verified, and the gate refuses provenance failures whatever is signed (apply-batch will refuse it). Only the publisher publishing that key, then a fresh gate run, can change this.",
+  "not_admissible_by_signature": [
+    "publisher signs (openpgp) but the signature was not verified (unknown-signer)"
+  ],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

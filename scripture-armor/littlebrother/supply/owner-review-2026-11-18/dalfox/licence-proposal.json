@@ -1,0 +1,37 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "dalfox",
+  "platform": "darwin-arm64",
+  "version": "3.3.0",
+  "kind": "upstream-binary-release",
+  "upstream": "https://github.com/hahwul/dalfox",
+  "artifact_url": "https://github.com/hahwul/dalfox/releases/download/v3.3.0/dalfox-v3.3.0-macos-aarch64.tar.gz",
+  "artifact_sha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/dalfox/dalfox-v3.3.0-macos-aarch64.tar.gz",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT per upstream repository — NO licence file in the release archive (binary only); Rust crates linked",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "the artifact carries no licence text at all; MIT is asserted only by the upstream repository. Crate licences (upstream SBOM dalfox.cdx.xml) are not in the artifact."
+  },
+  "evidence": [],
+  "linked_modules": null,
+  "obligations": [
+    "MIT: ship LICENSE. dalfox v3 is Rust: the statically linked crates' licences (dalfox.cdx.xml SBOM on the release lists them) must ship as notices.",
+    "licence matrix: obtain the exact LICENSE for v3.3.0 + crate notices before any decision"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a licence text: the v3.3.0 macOS release archive contains NO licence file (MIT is asserted only by the upstream repository)",
+    "Rust crate notices (the release's dalfox.cdx.xml SBOM lists them; not in the artifact)"
+  ],
+  "stageable_today": "single binary — stageable once a licence text exists",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend NOT shipping this artifact yet. There is no licence file in it, so there is no evidence an admission could rest on: no admission draft was produced. The scan acknowledgement may be signed (5 high import facts + info rows), but it admits nothing on its own.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

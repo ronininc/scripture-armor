@@ -1,0 +1,13 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "ssh-audit",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "cf918955bf809645bb581e264f709d498a84cb55a0100806593cd27dc0d23e66"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

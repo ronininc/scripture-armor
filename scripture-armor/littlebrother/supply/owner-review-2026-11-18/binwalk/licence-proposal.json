@@ -1,0 +1,53 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "binwalk",
+  "platform": "darwin-arm64",
+  "version": "3.1.0",
+  "kind": "source-build",
+  "upstream": "https://github.com/ReFirmLabs/binwalk",
+  "artifact_url": "https://github.com/ReFirmLabs/binwalk/archive/refs/tags/v3.1.0.tar.gz",
+  "artifact_sha256": "06f595719417b70a592580258ed980237892eadc198e02363201abe6ca59e49a",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/binwalk/binwalk-3.1.0.tar.gz",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT (LICENSE); 156 Rust crates in Cargo.lock, licences not in the tree",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "MIT itself is fine; a built binary would statically link 156 crates whose licences are not in the source archive. Source tree only; no build exists."
+  },
+  "evidence": [
+    {
+      "path": "binwalk-3.1.0/LICENSE",
+      "sha256": "479efc8ae5488a8fa1c6718fe37713d0641f04d4069f37d4a09e727ed6febf3a",
+      "size": 1065,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/binwalk/binwalk/binwalk-3.1.0/LICENSE"
+    },
+    {
+      "path": "binwalk-3.1.0/src/signatures/copyright.rs",
+      "sha256": "2ea66e6a8fa80e97c60a1389a2b745e830571a6870b9859a4fe7cd6f6a6393ec",
+      "size": 1303,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/binwalk/binwalk/binwalk-3.1.0/src/signatures/copyright.rs"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "MIT: ship LICENSE + the licences of every statically linked crate (cargo about / Cargo.lock).",
+    "licence matrix: MIT + crate notices (cargo-about/cargo-deny report)"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a build",
+    "notices for the 156 Rust crates in Cargo.lock (cargo-about or equivalent)",
+    "runtime dependency: binwalk v3 extraction relies on external extractors (7z, sasquatch, jefferson, unblob tools...) for most formats; signature identification works without them"
+  ],
+  "stageable_today": "SOURCE tree (Rust) — nothing built",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend holding. MIT tool, but source only, crate licences not yet in evidence, and one critical row (its Dockerfile) plus one suspicious-owner-review row (a plain-HTTP download in dependencies/src.sh).",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

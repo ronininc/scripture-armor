@@ -1,0 +1,73 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "hashcat",
+  "platform": "darwin-arm64",
+  "version": "8.0.0",
+  "kind": "source-build",
+  "upstream": "https://hashcat.net/hashcat/",
+  "artifact_url": "https://hashcat.net/files/hashcat-8.0.0.tar.gz",
+  "artifact_sha256": "d6a7533e1e250a236a8b99d0b725cdd76d8fdce744c7eeacb2bf42210fe4761b",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT (docs/license.txt); deps: OpenCL-Headers Apache-2.0, litepcie BSD-2, argon2 CC0/Apache-2.0, sse2neon MIT, scrypt-jane / yescrypt / ztex-bitstreams without a licence file found by name",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "tool is MIT and the identified deps are permissive, but three bundled deps (scrypt-jane, yescrypt, ztex-bitstreams) have no licence file found by name — incomplete evidence. Source tree only; no build exists."
+  },
+  "evidence": [
+    {
+      "path": "hashcat-8.0.0/deps/OpenCL-Headers/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size": 11358,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "hashcat-8.0.0/deps/litepcie-2026.08/LICENSE",
+      "sha256": "3d7ed74ce182bd47f0762c1f02e6c1b44ccb7e08c87f77ae39ff934c8074526b",
+      "size": 1683,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "hashcat-8.0.0/deps/phc-winner-argon2-20190702/LICENSE",
+      "sha256": "220f8736a89ff51c92ef3d497f413b48e6cf1df3d6278bc909c6308c78e1718e",
+      "size": 17879,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "hashcat-8.0.0/deps/sse2neon/LICENSE",
+      "sha256": "0ef2c9e065290d905293756f9d6e4d8f6052f51024af4dfa42a92a118f6602dd",
+      "size": 1083,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "hashcat-8.0.0/docs/license.txt",
+      "sha256": "faa58914fe56af72641246b93c09aa52295c310cec6850634cc7eb992f457652",
+      "size": 1464,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "MIT: ship docs/license.txt; bundled deps (deps/: LZMA SDK public domain, zlib, xxHash BSD-2, unrar licence for the optional unrar module) keep their notices.",
+    "licence matrix: MIT + every dependency notice"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a build (Metal backend)",
+    "licence files for three bundled deps (scrypt-jane, yescrypt, ztex-bitstreams)"
+  ],
+  "stageable_today": "SOURCE tree — nothing built",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend holding. Source only; 11 critical rows (Docker recipes, CI and tools/install_dependencies.sh — pipe-to-interpreter installers, classified suspicious-owner-review, which must never run); dependency licence evidence incomplete.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

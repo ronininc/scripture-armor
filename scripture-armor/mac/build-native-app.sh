@@ -67,6 +67,10 @@ if [ -n "${SCRIPTURE_NODE_DIST:-}" ]; then set -- "$@" --node-dist "$SCRIPTURE_N
 if [ -n "${SCRIPTURE_NODE_BIN:-}" ]; then set -- "$@" --node-bin "$SCRIPTURE_NODE_BIN"; fi
 if [ -n "${SCRIPTURE_NODE_LICENSE:-}" ]; then set -- "$@" --node-license "$SCRIPTURE_NODE_LICENSE"; fi
 if [ "${SCRIPTURE_ALLOW_NONPORTABLE_NODE:-0}" = "1" ]; then set -- "$@" --allow-nonportable-node; fi
+# Little Brother native toolkit: SCRIPTURE_LB_TOOLKIT names a directory made by lb-assemble-toolkit.mjs from the
+# supply-gate-ADMITTED tools only. build-standalone re-verifies every staged binary against this tree's inventory and
+# pinned owner key (packagingAdmission, exact bytes) and refuses the build otherwise. Unset = catalog only (no tools).
+if [ -n "${SCRIPTURE_LB_TOOLKIT:-}" ]; then set -- "$@" --lb-toolkit "$SCRIPTURE_LB_TOOLKIT"; fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 
 cat > "$APP_CONTENTS/Info.plist" <<PLIST

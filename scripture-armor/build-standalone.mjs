@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 import { stageLbToolkit, LB_TOOLKIT_MANIFEST } from './lb-toolkit.mjs';
 import { stageBundledNode, NODE_BIN_REL, PINNED_NODE_VERSION } from './node-runtime.mjs';
-import { assertAdmittedNodeDist, assertPortableMachO, machoLinkage } from './runtime-admission.mjs';
+import { assertAdmittedNodeDist, assertPortableMachO, assertToolkitAdmitted, machoLinkage } from './runtime-admission.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
@@ -191,6 +191,9 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (testOnlyNode) { nodeRuntime.testOnly = true; nodeRuntime.releaseEligible = false; } else nodeRuntime.supplyGate = nodeAdmission;
 
   const lbToolkitDir = opt('--lb-toolkit');
+  // The supply gate is re-verified HERE, at build time, for the exact staged bytes against this tree's inventory and
+  // pinned owner key (2026-11-18): a toolkit directory is never trusted because it exists.
+  if (lbToolkitDir) assertToolkitAdmitted(path.resolve(lbToolkitDir));
   const lbStaged = lbToolkitDir ? stageLbToolkit(path.resolve(lbToolkitDir), out) : null;
 
   const records = collectBundleRecords(out);
@@ -221,6 +224,14 @@ export function buildStandalone(args = process.argv.slice(2)) {
 
 }
 
+// Build-time-only trust anchors inside a shipped source component (2026-11-18). The owner's PINNED supply-gate public
+// key (littlebrother/supply/owner-ack-key.pub.pem) is read by the build (lb-supply-gate / runtime-admission) to verify
+// acknowledgements and admissions; nothing in the bundle reads it at run time. Shipping it would also (rightly) trip
+// assertNoBundleLeaks (*.pem), so a build made after the owner pins the key failed. It is not copied; the leak check is
+// unchanged and still refuses any .pem/.key that reaches the bundle.
+export const BUILD_TIME_ONLY_FILES = Object.freeze(['littlebrother/supply/owner-ack-key.pub.pem']);
+export const stagedSourceFilter = (absSource) => !BUILD_TIME_ONLY_FILES.includes(path.relative(HERE, absSource).split(path.sep).join('/'));
+
 export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full' } = {}) {
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
   if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
@@ -228,7 +239,7 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   for (const rel of SOURCE_COMPONENTS) {
     const source = path.join(HERE, rel);
     if (!fs.existsSync(source)) throw new Error(`release refused: mandatory component missing: ${rel}`);
-    fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true });
+    fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, filter: stagedSourceFilter });
   }
   for (const tree of Object.keys(PACKAGED_RUNTIME_TREES)) {
     for (const rel of packagedTreeFiles(tree)) {

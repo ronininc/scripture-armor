@@ -1,0 +1,410 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "node",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559",
+  "findings": [
+    {
+      "file_sha256": "266dec4dce3a6cdcf5cdc38722a00cf5ae6a12cc51068d2a227655bbb75751ec",
+      "path": "node-v26.13.1-darwin-arm64/bin/node",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "266dec4dce3a6cdcf5cdc38722a00cf5ae6a12cc51068d2a227655bbb75751ec",
+      "path": "node-v26.13.1-darwin-arm64/bin/node",
+      "rule": "partial:network-exec-capability",
+      "severity": "high",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "62981579b1a60c7816338927c02e8f2389cdb44323577a7f3254bfe3b7e32cf4",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/lib/utils/oidc.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "oidc.js"
+    },
+    {
+      "file_sha256": "62981579b1a60c7816338927c02e8f2389cdb44323577a7f3254bfe3b7e32cf4",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/lib/utils/oidc.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "oidc.js"
+    },
+    {
+      "file_sha256": "62981579b1a60c7816338927c02e8f2389cdb44323577a7f3254bfe3b7e32cf4",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/lib/utils/oidc.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "oidc.js"
+    },
+    {
+      "file_sha256": "3178e109aa75b45d6970a51a718f01e5b5b8f87150563ee6cb4c0e75ec215617",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/commonjs/index.min.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "3178e109aa75b45d6970a51a718f01e5b5b8f87150563ee6cb4c0e75ec215617",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/commonjs/index.min.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "3178e109aa75b45d6970a51a718f01e5b5b8f87150563ee6cb4c0e75ec215617",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/commonjs/index.min.js",
+      "rule": "src-perl-system-interp",
+      "severity": "info",
+      "location": "index.min.js:1"
+    },
+    {
+      "file_sha256": "3178e109aa75b45d6970a51a718f01e5b5b8f87150563ee6cb4c0e75ec215617",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/commonjs/index.min.js",
+      "rule": "src-perl-system-interp",
+      "severity": "info",
+      "location": "index.min.js:3"
+    },
+    {
+      "file_sha256": "3178e109aa75b45d6970a51a718f01e5b5b8f87150563ee6cb4c0e75ec215617",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/commonjs/index.min.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "9eff492e16fdf9ea47a5f3c3d64784f9238b607f95a278101eb5a4e882f6ea85",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/esm/index.min.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "9eff492e16fdf9ea47a5f3c3d64784f9238b607f95a278101eb5a4e882f6ea85",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/esm/index.min.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "9eff492e16fdf9ea47a5f3c3d64784f9238b607f95a278101eb5a4e882f6ea85",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/esm/index.min.js",
+      "rule": "src-perl-system-interp",
+      "severity": "info",
+      "location": "index.min.js:1"
+    },
+    {
+      "file_sha256": "9eff492e16fdf9ea47a5f3c3d64784f9238b607f95a278101eb5a4e882f6ea85",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/esm/index.min.js",
+      "rule": "src-perl-system-interp",
+      "severity": "info",
+      "location": "index.min.js:3"
+    },
+    {
+      "file_sha256": "9eff492e16fdf9ea47a5f3c3d64784f9238b607f95a278101eb5a4e882f6ea85",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/glob/dist/esm/index.min.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "index.min.js"
+    },
+    {
+      "file_sha256": "13c9006c1af1bf40389eadbb1f303221544a37bcb4615be8e3d227856c40280c",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/MSVSSettings.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "MSVSSettings.py"
+    },
+    {
+      "file_sha256": "13c9006c1af1bf40389eadbb1f303221544a37bcb4615be8e3d227856c40280c",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/MSVSSettings.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "MSVSSettings.py"
+    },
+    {
+      "file_sha256": "13c9006c1af1bf40389eadbb1f303221544a37bcb4615be8e3d227856c40280c",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/MSVSSettings.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "info",
+      "location": "MSVSSettings.py:1070"
+    },
+    {
+      "file_sha256": "13c9006c1af1bf40389eadbb1f303221544a37bcb4615be8e3d227856c40280c",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/MSVSSettings.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "MSVSSettings.py:1071"
+    },
+    {
+      "file_sha256": "327da16f225f0b25ad0468b3b1e5cad5e5b5f7943adae943345647796835a2ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/gypd.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "gypd.py"
+    },
+    {
+      "file_sha256": "327da16f225f0b25ad0468b3b1e5cad5e5b5f7943adae943345647796835a2ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/gypd.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "gypd.py"
+    },
+    {
+      "file_sha256": "327da16f225f0b25ad0468b3b1e5cad5e5b5f7943adae943345647796835a2ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/gypd.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "gypd.py:26"
+    },
+    {
+      "file_sha256": "327da16f225f0b25ad0468b3b1e5cad5e5b5f7943adae943345647796835a2ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/gypd.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "gypd.py:26"
+    },
+    {
+      "file_sha256": "327da16f225f0b25ad0468b3b1e5cad5e5b5f7943adae943345647796835a2ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/gypd.py",
+      "rule": "src-perl-eval-dynamic",
+      "severity": "info",
+      "location": "gypd.py:26"
+    },
+    {
+      "file_sha256": "0ce6c09023c2cf4fa48f2c5d17d0f6c96ff6debc44df5d8477bbee6eb33dc0ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/make.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "make.py"
+    },
+    {
+      "file_sha256": "0ce6c09023c2cf4fa48f2c5d17d0f6c96ff6debc44df5d8477bbee6eb33dc0ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/make.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "make.py"
+    },
+    {
+      "file_sha256": "0ce6c09023c2cf4fa48f2c5d17d0f6c96ff6debc44df5d8477bbee6eb33dc0ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/make.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "make.py:540"
+    },
+    {
+      "file_sha256": "0ce6c09023c2cf4fa48f2c5d17d0f6c96ff6debc44df5d8477bbee6eb33dc0ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/generator/make.py",
+      "rule": "src-perl-eval-dynamic",
+      "severity": "info",
+      "location": "make.py:540"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "input.py"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "input.py"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "input.py:176"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "input.py:237"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "input.py:902"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "input.py:1179"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-shell-eval",
+      "severity": "info",
+      "location": "input.py:173"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "input.py:176"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "input.py:237"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "input.py:902"
+    },
+    {
+      "file_sha256": "4030bc4af92103bd4fa31412185e0a647871042a5f0b0705f30e9499f33f20c9",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/input.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "input.py:1179"
+    },
+    {
+      "file_sha256": "dcedafe9e280dd6de3ddc11632a5e690fcac3c68f9020a203a60c3dd4c7970ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/msvs_emulation.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "msvs_emulation.py"
+    },
+    {
+      "file_sha256": "dcedafe9e280dd6de3ddc11632a5e690fcac3c68f9020a203a60c3dd4c7970ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/msvs_emulation.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "msvs_emulation.py"
+    },
+    {
+      "file_sha256": "dcedafe9e280dd6de3ddc11632a5e690fcac3c68f9020a203a60c3dd4c7970ca",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/msvs_emulation.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "msvs_emulation.py:1214"
+    },
+    {
+      "file_sha256": "601401e4e26c3f6211943b4062f9e72dbe8b21870c8b8e0ecdc66ac4152a7c27",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/win_tool.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "win_tool.py"
+    },
+    {
+      "file_sha256": "601401e4e26c3f6211943b4062f9e72dbe8b21870c8b8e0ecdc66ac4152a7c27",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/win_tool.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "win_tool.py"
+    },
+    {
+      "file_sha256": "601401e4e26c3f6211943b4062f9e72dbe8b21870c8b8e0ecdc66ac4152a7c27",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/win_tool.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "win_tool.py:355"
+    },
+    {
+      "file_sha256": "601401e4e26c3f6211943b4062f9e72dbe8b21870c8b8e0ecdc66ac4152a7c27",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/gyp/pylib/gyp/win_tool.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "win_tool.py:367"
+    },
+    {
+      "file_sha256": "e136afe6ae2828114abf0ddae296d1fdd0c8e418922f7f6f6363bc51761db5fe",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/download.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "download.js"
+    },
+    {
+      "file_sha256": "e136afe6ae2828114abf0ddae296d1fdd0c8e418922f7f6f6363bc51761db5fe",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/download.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "download.js"
+    },
+    {
+      "file_sha256": "e136afe6ae2828114abf0ddae296d1fdd0c8e418922f7f6f6363bc51761db5fe",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/download.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "download.js"
+    },
+    {
+      "file_sha256": "43ebfc0fb75165c46218d16d441de1da7898ca5339452a65aca0cb291aaa160e",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/find-python.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "find-python.js"
+    },
+    {
+      "file_sha256": "43ebfc0fb75165c46218d16d441de1da7898ca5339452a65aca0cb291aaa160e",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/find-python.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "find-python.js"
+    },
+    {
+      "file_sha256": "43ebfc0fb75165c46218d16d441de1da7898ca5339452a65aca0cb291aaa160e",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/find-python.js",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "find-python.js:14"
+    },
+    {
+      "file_sha256": "43ebfc0fb75165c46218d16d441de1da7898ca5339452a65aca0cb291aaa160e",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/find-python.js",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "find-python.js:16"
+    },
+    {
+      "file_sha256": "43ebfc0fb75165c46218d16d441de1da7898ca5339452a65aca0cb291aaa160e",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/node-gyp/lib/find-python.js",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "find-python.js:18"
+    },
+    {
+      "file_sha256": "7466eb52c49ded9b200ce54949882d479ad07aad7181af443c299088f80d2fff",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/tuf-js/dist/fetcher.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "fetcher.js"
+    },
+    {
+      "file_sha256": "7466eb52c49ded9b200ce54949882d479ad07aad7181af443c299088f80d2fff",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/tuf-js/dist/fetcher.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "fetcher.js"
+    },
+    {
+      "file_sha256": "7466eb52c49ded9b200ce54949882d479ad07aad7181af443c299088f80d2fff",
+      "path": "node-v26.13.1-darwin-arm64/lib/node_modules/npm/node_modules/tuf-js/dist/fetcher.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "fetcher.js"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

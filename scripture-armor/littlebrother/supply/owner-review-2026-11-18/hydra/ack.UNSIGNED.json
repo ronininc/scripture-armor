@@ -1,0 +1,32 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "hydra",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "8dbe11e5858b8c1aab7bd670bc39a3483accd09e147d3dd981fe11a7fa0d10de",
+  "findings": [
+    {
+      "file_sha256": "446c769e896f90d1e47df9681e671283dbe65e480affd998ee8faa1096bfe1da",
+      "path": "thc-hydra-9.7/hydra.c",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "hydra.c"
+    },
+    {
+      "file_sha256": "446c769e896f90d1e47df9681e671283dbe65e480affd998ee8faa1096bfe1da",
+      "path": "thc-hydra-9.7/hydra.c",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "hydra.c:1277"
+    },
+    {
+      "file_sha256": "446c769e896f90d1e47df9681e671283dbe65e480affd998ee8faa1096bfe1da",
+      "path": "thc-hydra-9.7/hydra.c",
+      "rule": "behavior-removal-resistance",
+      "severity": "medium",
+      "location": "hydra.c:1232"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

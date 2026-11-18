@@ -1,0 +1,18 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "httpx",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+  "findings": [
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

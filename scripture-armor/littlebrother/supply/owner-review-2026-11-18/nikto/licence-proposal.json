@@ -1,0 +1,59 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "nikto",
+  "platform": "darwin-arm64",
+  "version": "2.6.1",
+  "kind": "upstream-source-tag",
+  "upstream": "https://github.com/sullo/nikto",
+  "artifact_url": "https://github.com/sullo/nikto/archive/refs/tags/2.6.1.tar.gz",
+  "artifact_sha256": "d1ca1acb05d81a5a6f374c0afdd76b33afa0089278631a20673c0210a71d992f",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/nikto/nikto-2.6.1.tar.gz",
+  "licence": {
+    "spdx": "GPL-2.0-only (code); databases under separate CIRT.net terms",
+    "class": "copyleft+restricted-data",
+    "matrix": "GPL-3.0 (code; COPYING) — NOT GPL-2.0 as LB-TOOL-INVENTORY.md states; databases under separate CIRT.net terms; LibWhisker BSD",
+    "matrixVerdict": "no",
+    "matrixWhy": "COPYING: 'Database files are NOT licensed under the GPL and may only be distributed as part of the official Nikto package or installer, for use exclusively with Nikto'; db_tests: 'may not be used with any software product without written permission'. Nikto without its databases does not function. Explicit restriction — not admissible without written permission (contacting the vendor is out of scope)."
+  },
+  "evidence": [
+    {
+      "path": "nikto-2.6.1/COPYING",
+      "sha256": "effcb7d17a1e83506bb6098b1c0b1aecc3bcda23474539bdfecc4b9b45a06ac1",
+      "size": 1132,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/nikto/nikto/nikto-2.6.1/COPYING"
+    },
+    {
+      "path": "nikto-2.6.1/COPYING.LibWhisker",
+      "sha256": "fd1a9c0e47fdc175c37e3f7449d4be398814d4cdf0e4a108771224e9f19b71e8",
+      "size": 1310,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/nikto/nikto/nikto-2.6.1/COPYING.LibWhisker"
+    },
+    {
+      "path": "nikto-2.6.1/program/databases/db_tests",
+      "sha256": "496e2eeb7c6b27c24d813fe32427b7d1529497c406e843e7f07a22623de2f298",
+      "source": "licence matrix 2026-11-17 (file scanned in this artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/nikto/nikto/nikto-2.6.1/program/databases/db_tests"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "GPL-2.0 for the Perl code (ship COPYING + COPYING.LibWhisker; it is its own source). The databases are NOT GPL: program/databases/db_* (2.6.1) state \"(c) 2001 Chris Sullo, All Rights Reserved. This file may only be distributed and used with the full Nikto package. This file may not be used with any software product without written permission from Chris Sullo (sullo@cirt.net)\" — shipping or driving them from Armor needs that written permission.",
+    "licence matrix: GPL-3.0 text + source; CIRT.net database terms",
+    "Code: GPL-3.0 per COPYING (the inventory's SPDX \"GPL-2.0-only\" disagrees with the file — the file says GPL-3.0). Databases: NOT GPL — \"may only be distributed as part of the official Nikto package or installer\"; db_tests \"may not be used with any software product without written permission\"."
+  ],
+  "source_offer": "Code: GPL-3.0 per COPYING (the inventory's SPDX \"GPL-2.0-only\" disagrees with the file — the file says GPL-3.0). Databases: NOT GPL — \"may only be distributed as part of the official Nikto package or installer\"; db_tests \"may not be used with any software product without written permission\".",
+  "missing_before_release": [
+    "written permission from CIRT.net for the databases",
+    "runtime dependency: Net::SSLeay / IO::Socket::SSL for HTTPS targets (not in macOS system perl)"
+  ],
+  "stageable_today": "Perl source tree — NOT stageable today",
+  "proposed_decision": "no",
+  "recommendation": "Recommend NOT shipping. The database terms forbid exactly this use without written permission from CIRT.net, and Nikto does not work without its databases. Do not sign the admission.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

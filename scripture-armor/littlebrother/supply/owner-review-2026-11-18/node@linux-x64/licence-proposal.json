@@ -1,0 +1,44 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "node",
+  "platform": "linux-x64",
+  "version": "26.13.1",
+  "kind": "runtime",
+  "upstream": "https://nodejs.org",
+  "artifact_url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz",
+  "artifact_sha256": "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "thirdParty": "node LICENSE lists bundled V8 (BSD-3), OpenSSL (Apache-2.0), ICU (Unicode), libuv (MIT), llhttp, nghttp2, zlib, brotli, sqlite (public domain), npm (Artistic-2.0) ...",
+    "matrix": "MIT (node) + bundled V8/ICU/OpenSSL/libuv/npm (Artistic-2.0)… per LICENSE",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "Node's LICENSE aggregates permissive licences plus npm's Artistic-2.0 and one GPL-mentioning section (detected 'GPL' text inside the aggregated LICENSE — needs reading by the owner/legal to confirm it is an exception notice, e.g. a build-tool clause, not a shipped GPL component)."
+  },
+  "evidence": [
+    {
+      "path": "node-v26.13.1-linux-x64/LICENSE",
+      "sha256": "8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c",
+      "source": "gate record licence.evidence (Armor ships only bin/node + LICENSE)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "MIT + bundled components: ship node's LICENSE file (it aggregates every bundled component's licence). Armor ships ONLY the node binary + LICENSE (npm/corepack are not shipped), so npm's Artistic-2.0 does not apply to the shipped set. No source obligation.",
+    "licence matrix: ship LICENSE (157 KB aggregate) unchanged"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "out of this review's darwin-arm64 scope: no admission drafted; the acknowledgement is the existing 2026-11-18 draft"
+  ],
+  "stageable_today": "n/a (other platform)",
+  "proposed_decision": null,
+  "recommendation": null,
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

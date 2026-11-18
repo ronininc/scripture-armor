@@ -1,0 +1,2853 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "temurin-jdk",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857",
+  "findings": [
+    {
+      "file_sha256": "39181d4ebd23e022acee99387a8c7d5df87a7674ac767029558569c051ea7a2c",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/jspawnhelper",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "entry -> execvp @ 100003880"
+    },
+    {
+      "file_sha256": "39181d4ebd23e022acee99387a8c7d5df87a7674ac767029558569c051ea7a2c",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/jspawnhelper",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "entry -> execvp @ 100003ac4"
+    },
+    {
+      "file_sha256": "39181d4ebd23e022acee99387a8c7d5df87a7674ac767029558569c051ea7a2c",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/jspawnhelper",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> execve @ 100003a14"
+    },
+    {
+      "file_sha256": "39181d4ebd23e022acee99387a8c7d5df87a7674ac767029558569c051ea7a2c",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/jspawnhelper",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> execve @ 100003a70"
+    },
+    {
+      "file_sha256": "fa6f215b21aa703ea297f1c695f857756f9b060a779b784a1002ec3bbee69590",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libattach.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "fa6f215b21aa703ea297f1c695f857756f9b060a779b784a1002ec3bbee69590",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libattach.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "fa6f215b21aa703ea297f1c695f857756f9b060a779b784a1002ec3bbee69590",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libattach.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_attach -> strcpy @ 00002efc"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_attach -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_attach -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_attach -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_close -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_close -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_close -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_startListening -> strcpy @ 00001418"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_startListening -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_startListening -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_startListening -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_readPacket -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_readPacket -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_readPacket -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_stopListening -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_stopListening -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_stopListening -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_accept -> strcpy @ 00001884"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_accept -> strcpy @ 00002efc"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_accept -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_accept -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_accept -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_writePacket -> strcpy @ 00002900"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_writePacket -> strcpy @ 00002950"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_writePacket -> strcat @ 00002920"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "socketTransport_getLastError -> strcpy @ 00002108"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "setLastError -> strcat"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "setLastError -> strcpy"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "handshake -> strcpy"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "socketTransport_accept -> strcpy"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "socketTransport_getLastError -> strcpy"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "socketTransport_startListening -> strcpy"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 00003c51"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ccc35ffb65f9cbb274802fae942017a421a8959fb5746e9c7cf34fd17f98cfe8",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libdt_socket.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "0b45ebb6a6fe48d618d29ffc3be06f9ce8d4e6dcbc0e07b9a0fb537e16fa76ca",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libextnet.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "0b45ebb6a6fe48d618d29ffc3be06f9ce8d4e6dcbc0e07b9a0fb537e16fa76ca",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libextnet.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "sfnt_get_ps_name -> strcpy @ 00040cbc"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "sfnt_get_ps_name -> strcpy @ 00040d54"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "raccess_guess_linux_cap -> strcat @ 00029e78"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "raccess_guess_linux_cap -> strcat @ 00029e80"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_New_Face -> strcat @ 00029e78"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_New_Face -> strcat @ 00029e80"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_New_Memory_Face -> strcat @ 00029e78"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_New_Memory_Face -> strcat @ 00029e80"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_Open_Face -> strcat @ 00029e78"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FT_Open_Face -> strcat @ 00029e80"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "raccess_guess_vfat -> strcat @ 00029e78"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "raccess_guess_vfat -> strcat @ 00029e80"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "raccess_make_file_name -> strcat"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "sfnt_get_ps_name -> strcpy"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "745d1ed06dbf3a75cbf41ec488c714f198a4ca05f950210a7c451b8464b3d413",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libfreetype.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnAttach -> strcpy @ 00001aac"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 00002cb8"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 00002cc4"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 00002cdc"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 00001aac"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "parseArgumentTail -> strcpy"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "recordCommandLineData -> strcpy"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "4a724d39dfbf011cded4a8753d7826999e338f9945a748d87722d41a81a866e0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libinstrument.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1VerifyInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1VerifyInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1VerifyRecoverInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1VerifyRecoverInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GenerateKeyPair -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GenerateKeyPair -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SignRecoverInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SignRecoverInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1CreateObject -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1CreateObject -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1Initialize -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1Initialize -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1FindObjectsInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1FindObjectsInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GCMEncryptInitWithRetry -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GCMEncryptInitWithRetry -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1UnwrapKey -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1UnwrapKey -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DigestSingle -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DigestSingle -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_connect -> strcat @ 00009448"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_connect -> strcpy @ 00009440"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_getNativeKeyInfo -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_getNativeKeyInfo -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GCMDecryptInitWithRetry -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GCMDecryptInitWithRetry -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GetAttributeValue -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GetAttributeValue -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1EncryptInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1EncryptInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1CopyObject -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1CopyObject -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DeriveKey -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DeriveKey -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DigestInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DigestInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DecryptInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1DecryptInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_createNativeKey -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_createNativeKey -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1WrapKey -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1WrapKey -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SetAttributeValue -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SetAttributeValue -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SignInit -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1SignInit -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GenerateKey -> strcat @ 0000df2c"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_C_1GenerateKey -> strcpy @ 0000cdc8"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "jObjectToPrimitiveCKObjectPtr -> strcat"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_connect -> strcat"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "jStringToCKUTF8CharArray -> strcpy"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Java_sun_security_pkcs11_wrapper_PKCS11_connect -> strcpy"
+    },
+    {
+      "file_sha256": "a8ddd8a42dc0ce703b9c159f5c27e6ac10275276e60f1bb79f1c78ed75c582fd",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libj2pkcs11.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_io_UnixFileSystem_canonicalize0 -> strcpy @ 0000a660"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_io_UnixFileSystem_canonicalize0 -> strcpy @ 0000a6ec"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_unload -> strcpy @ 00004924"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_unload -> strcat @ 00004944"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000cb68"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000cc34"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000cd00"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000cdcc"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d26c"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d298"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d2f0"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d370"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d3bc"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d508"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_util_SystemProps_00024Raw_platformProperties -> strcpy @ 0000d5d8"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JDK_Canonicalize -> strcpy @ 0000a660"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JDK_Canonicalize -> strcpy @ 0000a6ec"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_load -> strcpy @ 00004924"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_load -> strcat @ 00004944"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_util_TimeZone_getSystemTimeZoneID -> strcpy @ 00009184"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_util_TimeZone_getSystemTimeZoneID -> strcpy @ 000091dc"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_util_TimeZone_getSystemTimeZoneID -> strcpy @ 0000923c"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_util_TimeZone_getSystemTimeZoneID -> strcat @ 00009198"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_findBuiltinLib -> strcpy @ 00004c3c"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_findBuiltinLib -> strcpy @ 00004924"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_jdk_internal_loader_NativeLibraries_findBuiltinLib -> strcat @ 00004944"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "Java_java_lang_ProcessImpl_forkAndExec -> execvp @ 0000b1ec"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "Java_java_lang_ProcessImpl_forkAndExec -> execvp @ 0000b430"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_lang_ProcessImpl_forkAndExec -> execve @ 0000b380"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_java_lang_ProcessImpl_forkAndExec -> execve @ 0000b3dc"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "findJniFunction -> strcat"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "findZoneinfoFile -> strcat"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "findJniFunction -> strcpy"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Java_jdk_internal_loader_NativeLibraries_findBuiltinLib -> strcpy"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "setProxyProperties -> strcpy"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ParseLocale -> strcpy"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "findZoneinfoFile -> strcpy"
+    },
+    {
+      "file_sha256": "32dc275c514388f3a5e1ecc82975e8b0645f160168246ad1c2e045dd03241cd3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjava.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "JDK_Canonicalize -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "cbEarlyVMInit -> strcpy @ 00026eec"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 0000cda0"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcpy @ 0000cde8"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Agent_OnLoad -> strcat @ 0000cdb8"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 00023f04"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 00023f28"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 0002411c"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 00024284"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcat @ 0002429c"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 000248f4"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcat @ 0002490c"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcat @ 00024920"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 000191b0"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "startTransport -> execvp @ 000194c4"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "startTransport -> strcpy @ 0001c310"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "cbTrackingObjectFree -> strcpy @ 000125e4"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "cbTrackingObjectFree -> strcpy @ 000126e0"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "cbEarlyException -> strcpy @ 00026eec"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Agent_OnLoad -> strcat"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "transport_startTransport -> strcat"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "launch -> strcat"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Agent_OnLoad -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "eventHandler_synthesizeUnloadEvent -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "getPropertyUTF8 -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "transport_startTransport -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "launch -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dbgsysExec -> strcpy"
+    },
+    {
+      "file_sha256": "84f009617f1db975a40eb4e5bcbbc3f87f66df8febb906f69ef65cde57416543",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjdwp.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dbgsysBuildLibName -> strcpy"
+    },
+    {
+      "file_sha256": "d338502b8362e5b7fea6d46aafea2729d22b164ab1c97d4e984241c9b3123429",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjimage.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JIMAGE_PackageToModule -> strcat @ 000027e0"
+    },
+    {
+      "file_sha256": "d338502b8362e5b7fea6d46aafea2729d22b164ab1c97d4e984241c9b3123429",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjimage.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "package_to_module -> strcat"
+    },
+    {
+      "file_sha256": "d338502b8362e5b7fea6d46aafea2729d22b164ab1c97d4e984241c9b3123429",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjimage.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a40"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a48"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a50"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006610"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 000067d0"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006808"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006cb8"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006cdc"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcpy @ 0000924c"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcpy @ 000093e8"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "JLI_Launch -> strcat"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "SetJavaCommandLineProp -> strcat"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FindExecName -> strcpy"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Resolve -> strcpy"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ffabc392b7d4b4f1f8eed8a435f77f577ab3d8dc82baefbc993bf27f4122dc47",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libjli.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_NamedColor_Write -> strcpy @ 0001a6ec"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_NamedColor_Write -> strcpy @ 0001a6fc"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_NamedColor_Write -> strcpy @ 0001a70c"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_ColorantTable_Write -> strcpy @ 0001a6ec"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_ColorantTable_Write -> strcpy @ 0001a6fc"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Type_ColorantTable_Write -> strcpy @ 0001a70c"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "cmsNamedColorInfo -> strcpy"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "1eba264dc0895192b6259d2364f7edd2507822562e2293548f1c0aa451b9fa9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/liblcms.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "425fbf82925f2c040a0ec369d4af5d218a12e04f8948f012805c6a4d09bc6ab3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnet.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "425fbf82925f2c040a0ec369d4af5d218a12e04f8948f012805c6a4d09bc6ab3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnet.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "425fbf82925f2c040a0ec369d4af5d218a12e04f8948f012805c6a4d09bc6ab3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnet.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "425fbf82925f2c040a0ec369d4af5d218a12e04f8948f012805c6a4d09bc6ab3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnet.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "10ee1b6cbe9129e61c2479629b32d4885aa736b20e16e0e421b262425259a9ab",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libnio.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: ptrace"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_jvm_hotspot_debugger_bsd_BsdDebuggerLocal_attach0__Ljava_lang_String_2Ljava_lang_String_2 -> strcpy @ 000082a0"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Java_sun_jvm_hotspot_debugger_bsd_BsdDebuggerLocal_attach0__Ljava_lang_String_2Ljava_lang_String_2 -> strcpy @ 00009304"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "get_real_path_jdk_subdir -> strcpy"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "build_search_table -> strcpy"
+    },
+    {
+      "file_sha256": "b420178bfc19e7f662125b6df14eb5cbfae39efd5482df078eed11ccdafa02c0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsaproc.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "9755e7bc718f04f1d0b033800f34e4fc27cc3d2add0d09ff7bfb7c29fd7bbc9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsyslookup.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "9755e7bc718f04f1d0b033800f34e4fc27cc3d2add0d09ff7bfb7c29fd7bbc9f",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libsyslookup.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "50e2d853dafef0b4b21c54fd2ff0ebbbfc3fbbeac54f199e334c3b8228693fbc",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libverify.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "VerifyClassForMajorVersion -> strcpy @ 000060bc"
+    },
+    {
+      "file_sha256": "50e2d853dafef0b4b21c54fd2ff0ebbbfc3fbbeac54f199e334c3b8228693fbc",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libverify.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "VerifyClassForMajorVersion -> strcpy @ 000062ac"
+    },
+    {
+      "file_sha256": "50e2d853dafef0b4b21c54fd2ff0ebbbfc3fbbeac54f199e334c3b8228693fbc",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libverify.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "make_class_info_from_name -> strcpy"
+    },
+    {
+      "file_sha256": "50e2d853dafef0b4b21c54fd2ff0ebbbfc3fbbeac54f199e334c3b8228693fbc",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libverify.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "class_to_ID -> strcpy"
+    },
+    {
+      "file_sha256": "50e2d853dafef0b4b21c54fd2ff0ebbbfc3fbbeac54f199e334c3b8228693fbc",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libverify.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "63571d1b05b99ce3a6e9c2ec34e723b3d42d727f536b5744b7bf6729a5d0b1a3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libzip.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "ZIP_ReadEntry -> strcpy @ 0000d424"
+    },
+    {
+      "file_sha256": "63571d1b05b99ce3a6e9c2ec34e723b3d42d727f536b5744b7bf6729a5d0b1a3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libzip.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ZIP_ReadEntry -> strcpy"
+    },
+    {
+      "file_sha256": "63571d1b05b99ce3a6e9c2ec34e723b3d42d727f536b5744b7bf6729a5d0b1a3",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/libzip.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcat @ 00385450"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 008a6160"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 008adbb0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 0051cd1c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834e14"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834e34"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834e54"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 008b1a24"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 008b1a5c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcat @ 008b198c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcat @ 008b199c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcat @ 008b1a78"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834ed8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834ef8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00834f18"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 0089f8f0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcat @ 004a4d6c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 00281824"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "WB_isObjectInOldGen -> strcpy @ 002818b4"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 00385450"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008a6160"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008adbb0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 0051cd1c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e14"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e34"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e54"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008b1a24"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008b1a5c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b198c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b199c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b1a78"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834ed8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834ef8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834f18"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 0089f8f0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 004a4d6c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00281824"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 002818b4"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 00385450"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008a6160"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008adbb0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 0051cd1c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e14"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e34"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834e54"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008b1a24"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 008b1a5c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b198c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b199c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 008b1a78"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834ed8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834ef8"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00834f18"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 0089f8f0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcat @ 004a4d6c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 00281824"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "emit -> strcpy @ 002818b4"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcat @ 00385450"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 008a6160"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 008adbb0"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 0051cd1c"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 00834e14"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 00834e34"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "collect -> strcpy @ 00834e54"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "process_options -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dump_heap -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "make_log_name -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "append_value -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "register_native -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "to_string -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "search_prefix_name_space -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "attach -> strcat"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "create_emergency_dump_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "name_and_sig_as_C_string -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "split_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "realpath -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "make_log_name -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "create_class_path_entry -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "set_value -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "init_system_properties -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "init_version_specific_system_properties -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "append_value -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "SystemProperty -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ModulePatchPath -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "fix_appclasspath -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "setup_bootstrap_search_path_impl -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "addOption -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "make_file_name -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "build_agent_function_name -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "set_boot_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "PerfData -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "create_entry -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "create_memory_region -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "allocate -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "create_class_path_zip_entry -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "register_native -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "jvm_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "PropertyList_unique_add -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "get_header_version<256> -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "PathString -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "init -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "CSpaceCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ClassPathZipEntry -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ClassPathImageEntry -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "CollectorCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "CompileLog -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GenerationCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "populate -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "EpsilonSpaceCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "G1GCPhaseTimes -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "HSpaceCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "system_processes -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "register_method -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "get_events -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetSystemProperty -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetThreadInfo -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetThreadGroupInfo -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetClassSignature -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetSourceFileName -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetSourceDebugExtension -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetFieldName -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetMethodName -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetLocalVariableTable -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "get_functions -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "GetSystemProperties -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "search_prefix_name_space -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "format_boot_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "SpaceCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "attach -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ShenandoahHeapRegionCounters -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "ro_strdup -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "copy -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "copy_path -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "initialize -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "strdup -> strcpy"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 00c657d2"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "c6721c8b330da5cf17890d385f0786a322ef986fbaf7e975d91b5461711426f0",
+      "path": "jdk-25.0.5+8/Contents/Home/lib/server/libjvm.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a40"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a48"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00005a50"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006610"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 000067d0"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006808"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006cb8"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcat @ 00006cdc"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcpy @ 0000924c"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JLI_Launch -> strcpy @ 000093e8"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "JLI_Launch -> strcat"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "SetJavaCommandLineProp -> strcat"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FindExecName -> strcpy"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "Resolve -> strcpy"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "ddb103d6dd973dd3dd9c0cd80e5da7adc3a37b3e4ee0f57044fd64223b102ddc",
+      "path": "jdk-25.0.5+8/Contents/MacOS/libjli.dylib",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

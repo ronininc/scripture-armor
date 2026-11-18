@@ -1,0 +1,74 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "sqlmap",
+  "platform": "darwin-arm64",
+  "version": "1.10.11",
+  "kind": "upstream-source-release",
+  "upstream": "https://github.com/sqlmapproject/sqlmap",
+  "artifact_url": "https://files.pythonhosted.org/packages/47/db/8a61684d95050ba8b89388d7d8f3851b289e8be1c762118c7a7114a2c2bb/sqlmap-1.10.11.tar.gz",
+  "artifact_sha256": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap-1.10.11.tar.gz",
+  "licence": {
+    "spdx": "GPL-2.0-or-later",
+    "class": "copyleft",
+    "matrix": "GPL-2.0-or-later 'with the clarifications and exceptions described below'",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "the licensor's own text says it treats as a derived work any application that 'Integrates/includes/aggregates sqlmap into a proprietary executable installer' or 'Executes sqlmap and parses the results', and sells alternative licences. Buying is out of scope; whether Armor's packaging/adapter falls under that interpretation is a legal decision."
+  },
+  "evidence": [
+    {
+      "path": "sqlmap-1.10.11/sqlmap/LICENSE",
+      "sha256": "b1bbb62f5b272a6247d442d5e4f644a5bca7138e70776539ec84a5a90433fd13",
+      "size": 18886,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap/sqlmap-1.10.11/sqlmap/LICENSE"
+    },
+    {
+      "path": "sqlmap-1.10.11/sqlmap/doc/AUTHORS",
+      "sha256": "0f5a9c84cb57809be8759f483c7d05f54847115e715521ac0ecf390c0aa68465",
+      "size": 183,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap/sqlmap-1.10.11/sqlmap/doc/AUTHORS"
+    },
+    {
+      "path": "sqlmap-1.10.11/sqlmap/doc/THIRD-PARTY.md",
+      "sha256": "d43a4139307da0af3cd89bd43a8830dc60198195a076990a122f6e9b7230824d",
+      "size": 14338,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap/sqlmap-1.10.11/sqlmap/doc/THIRD-PARTY.md"
+    },
+    {
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/identywaf/LICENSE",
+      "sha256": "d846fdc47a11a58da9e463a948200f69265181f3dbc38148bfe4141fade10347",
+      "size": 1078,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap/sqlmap-1.10.11/sqlmap/thirdparty/identywaf/LICENSE"
+    },
+    {
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/socks/LICENSE",
+      "sha256": "7027e214e014eb78b7adcc1ceda5aca713a79fc4f6a0c52c9da5b3e707e6ffe9",
+      "size": 1401,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/sqlmap/sqlmap/sqlmap-1.10.11/sqlmap/thirdparty/socks/LICENSE"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "GPL-2.0+: ship LICENSE + doc/THIRD-PARTY.md, keep notices; it is distributed as source (satisfies the source obligation for sqlmap itself). Per sqlmap's licence interpretation, integrating it into proprietary Armor requires an owner/legal decision or a commercial licence from the sqlmap authors. Needs a Python 3 runtime (see python-runtime).",
+    "licence matrix: GPL text + source; THIRD-PARTY.md components (BSD/MIT/LGPL-3.0/PSF)",
+    "GPL-2.0-or-later \"with clarifications\": the licensor states that a product which integrates/aggregates sqlmap into a proprietary executable installer, or executes sqlmap and parses its results, is a derived work that must be GPL unless a commercial licence is bought."
+  ],
+  "source_offer": "GPL-2.0-or-later \"with clarifications\": the licensor states that a product which integrates/aggregates sqlmap into a proprietary executable installer, or executes sqlmap and parses its results, is a derived work that must be GPL unless a commercial licence is bought.",
+  "missing_before_release": [
+    "a legal opinion, or a commercial licence from the sqlmap authors (buying is outside this work)",
+    "runtime dependency: Python 3 runtime (python-runtime recipe or user-supplied)"
+  ],
+  "stageable_today": "Python source tree — NOT stageable today (needs python-runtime and a script-tree layout)",
+  "proposed_decision": "no",
+  "recommendation": "Recommend NOT shipping. The licensor's own text describes exactly Armor's use (packaged in a paid installer, executed with its results parsed) as a derived work. Also 5 critical rows, 4 of them classified suspicious-owner-review (a self-update path through pip/git via a shell).",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

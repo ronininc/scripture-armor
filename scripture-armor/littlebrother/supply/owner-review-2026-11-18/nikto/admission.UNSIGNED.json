@@ -1,0 +1,15 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "nikto",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "d1ca1acb05d81a5a6f374c0afdd76b33afa0089278631a20673c0210a71d992f",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "496e2eeb7c6b27c24d813fe32427b7d1529497c406e843e7f07a22623de2f298",
+    "effcb7d17a1e83506bb6098b1c0b1aecc3bcda23474539bdfecc4b9b45a06ac1",
+    "fd1a9c0e47fdc175c37e3f7449d4be398814d4cdf0e4a108771224e9f19b71e8"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}
