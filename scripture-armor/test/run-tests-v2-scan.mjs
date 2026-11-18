@@ -163,8 +163,8 @@ async function presentAndApprove(socket, pkgPath, outName, { dual = false } = {}
   const p = present(socket, pkgPath, outName);
   const pend = await p.pending;
   const appr = await approveFlow(socket, pend, { dual });
-  const msgs = await p.final;
-  return { pend, appr, msgs, last: msgs[msgs.length - 1] };
+  const msgs = (await Promise.race([p.final, new Promise((r) => setTimeout(() => r(null), 60000).unref())])) ?? [];
+  return { pend, appr, msgs, last: msgs[msgs.length - 1] ?? { state: 'NO-FINAL-STATE-60s' } };
 }
 // Flip one character in a package's armor body (line 3+). Any body-text
 // change invalidates the frame signature, which hashes the body text.
@@ -425,11 +425,12 @@ async function main() {
       check('v1 package registers at the v2 daemon (owner relay)', reg.ok === true && reg.registered === 1,
         JSON.stringify(reg).slice(0, 160));
       const pa = await presentAndApprove(D2.socket, `${v1Pkg}.scripture`, 'v1doc.out');
-      check('v1 package pends with the unscanned/untiered notice',
-        (pa.pend.notices || []).some((n) => /v1 package/.test(n) && /untiered/.test(n)),
-        JSON.stringify(pa.pend.notices));
-      check('v1 package unwraps byte-identical',
-        pa.last?.state === 'unwrapped' && fs.readFileSync(path.join(R, 'out', 'v1doc.out'), 'utf8') === 'a document from the v1 era\n');
+      // F-3 (2026-11-17): classical-only (v1–v3) frames are refused by default at the v2 daemon; only the explicit,
+      // logged `open-standalone --legacy-classical-read` may read them (covered by the release gate's upgrade section).
+      check('v1 package is REFUSED by default (F-3): it never pends, and no plaintext is written',
+        !pa.pend && pa.last?.ok === false && /bad-frame-signature|legacy|classical/.test(String(pa.last?.error ?? ''))
+        && !fs.existsSync(path.join(R, 'out', 'v1doc.out')),
+        JSON.stringify(pa.last).slice(0, 200));
       D2.proc.kill('SIGTERM');
     } else {
       check('v1 package could be produced with the v1 tool', false, `trust=${rt.code} wrap=${wv1.code} ${wv1.err.slice(0, 160)}`);
