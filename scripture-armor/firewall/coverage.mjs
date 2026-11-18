@@ -58,6 +58,11 @@ const DECLARATIONS = {
     osNotes: [
       'macOS Application Firewall (socketfilterfw) is an OS-owned inbound control; Armor does not read or change it.',
       'Requires Apple Developer team provisioning, signed+notarized system extension and user approval in System Settings.',
+      'A SEPARATE, real per-FLOW enforcement path exists on macOS via a pf anchor (adapters/macos-pf.mjs compiles '
+        + 'com.ronininc.scripture-armor; mac/card-host/firewall-pf-install.sh loads it with pfctl -a/-f, references it, '
+        + 'enables pf with pfctl -E, and installs a boot LaunchDaemon). That path enforces by IP/port/CIDR/protocol and '
+        + 'is owner-installed + root-verified (firewall-pf-verify.sh). It does NOT provide per-application attribution, so '
+        + 'the per-app NEFilterDataProvider declarations above remain unimplemented and are not upgraded by it.',
     ],
   },
   win32: {
