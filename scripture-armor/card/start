@@ -42,7 +42,9 @@ ACTIVE="$PORTABLE/ACTIVE-SESSION"
 EX_USAGE=64 EX_SIG=65 EX_MISSING=66 EX_INCOMPAT=67 EX_NOVERIFIER=68 EX_READONLY=69 EX_LAUNCH=70 EX_WRONGCARD=71 EX_INTEGRITY=72
 
 say() { printf '%s\n' "armor: $*" >&2; }
-die() { code=$1; shift; printf '%s\n' "armor: REFUSED: $*" >&2; exit "$code"; }
+die() { code=$1; shift; printf '%s\n' "armor: REFUSED: $*" >&2
+  [ -d "$HERE" ] || printf '%s\n' "armor: (the card itself is gone: it was removed while this command ran; nothing further was started)" >&2
+  exit "$code"; }
 clean() { printf '%s' "$1" | tr -d '"\\' | tr -c '[:print:]' ' ' | cut -c1-200; }   # safe for our hand-written JSON
 jf() { printf '%s\n' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; }          # field of a signed manifest line
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -432,6 +434,11 @@ EOF
 }
 
 # ---- main ---------------------------------------------------------------------------------------------------------------
+# Everything below runs inside main(), which the shell must read to its closing brace before it starts. This script
+# lives on the card: if the card is pulled mid-run, a shell reading the file line by line would hit end-of-file and
+# exit 0 at whatever point it had reached (measured: an interrupted `begin` reported exit 0). Parsed up front, the
+# running command fails visibly instead.
+main() {
 cmd=${1:-help}; [ $# -gt 0 ] && shift
 case "$cmd" in help|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 VT=""
@@ -477,3 +484,6 @@ case "$cmd" in
   recover) session_recover ;;
   *) die $EX_USAGE "unknown command \"$cmd\" (./start help)" ;;
 esac
+}
+main "$@"
+exit $?

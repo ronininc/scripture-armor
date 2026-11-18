@@ -1,0 +1,19 @@
+armor: manifest signature verified: card card-de4b1fd2d7bd8e80, key "TEST KEY — NOT PRODUCTION" sha256:9c7713225ec406527b3c3564f13482fbfa980518fec140e751574219d5b4d91b
+armor: host: Void Linux, kernel 6.12.76-linuxkit, linux-arm64
+armor:       model unknown; CPU implementer 0x61 part 0x000; 8 cores; RAM 3918 MiB; GPU none visible to this OS
+armor:       free: host temp 396751 MiB, card 6238 MiB; card filesystem fakeowner (rw,nosuid,nodev,relatime,fakeowner), writable yes
+armor:       account: no; Gatekeeper: n/a
+armor:       measured sha256 2797 MB/s (openssl speed, 1 s, one core) => performance tier 1 basic (identity, scan rules, incidents, status)
+armor: REFUSED: the linux-arm64 package is "not-built", so nothing runs on this host.
+  Why: no Linux package exists; the Node runtime it needs is not admitted: Armor's supply-chain gate quarantined the only Node 26.4.0 distribution it has examined (darwin-arm64: 298 findings awaiting an owner-signed acknowledgement; bin/node unscanned after a 900 s Ghidra timeout on an 8 GB host), and the other distributions have not been examined
+  What is needed: 1) the official node-v26.4.0-linux-arm64.tar.xz with SHASUMS256.txt and its signature, OpenPGP-verified against the Node release keys; 2) Armor's gate scan to a releasable result (bin/node needs a host that can finish Ghidra analysis, or an owner policy for partial scans); 3) an owner-signed acknowledgement of every finding (no owner acknowledgement key exists yet); 4) a build for this platform; 5) this manifest re-signed; plus a Linux launch path in this entry script (package kind tar: not written)
+  It will not run another platform's build and never downloads one. Packages on this card:
+      darwin-arm64: verified
+      darwin-x64: not-built
+      linux-x64: not-built
+      linux-arm64: not-built
+      windows-x64: not-built
+      windows-arm64: not-built
+      android-arm64: not-built
+      ios-arm64: not-built
+      component:littlebrother-toolkit:darwin-arm64: quarantined-not-shipped

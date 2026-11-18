@@ -1,0 +1,41 @@
+# traces A at 2026-11-18T05:22:08Z (session window from 2026-11-17 22:21:41)
+## Armor runtime dirs left in /private/tmp
+none
+## processes naming a session runtime dir
+none
+## hdiutil info: images still attached from the card
+none
+## card metadata created by macOS (AppleDouble, Spotlight, FSEvents, Trashes, .DS_Store)
+/.fseventsd
+/ScriptureArmor/platform/darwin-arm64/._ScriptureArmor-1.2.4-763f6e8-UNSIGNED.dmg
+## extended attributes on the card's package and session files
+/ScriptureArmor/platform/darwin-arm64/ScriptureArmor-1.2.4-763f6e8-UNSIGNED.dmg: com.apple.FinderInfo com.apple.diskimages.recentcksum 
+/ScriptureArmor/portable/identity/identity.json: 
+/ScriptureArmor/portable/sessions/s-20261118T052158Z-a6df5c5b/session.json: 
+/ScriptureArmor/portable/sessions/s-20261118T052206Z-3eb1f1f7/session.json: 
+## unified log lines since session start mentioning the card, the package or the runtime dirs
+count: 50
+2026-11-17 22:21:46.175 Df storagekitd[74441:aea918] [com.apple.cache_delete:client] CacheDeleteCopyPurgeableSpaceWithInfo result for unknown!! : {
+    "CACHE_DELETE_ERROR" = "Bad volume: /Volumes/ARMORE2E";
+}
+2026-11-17 22:21:46.374 Df mscamerad-xpc[40148:ae918e] [com.apple.imagecapture:mscamerad-xpc]            -> Volume | ⛔️ : file:///Volumes/ARMORE2E/
+2026-11-17 22:21:51.293 Df Finder[659:ae8fc2] [com.apple.cache_delete:client] CacheDeleteCopyPurgeableSpaceWithInfo result for unknown!! : {
+    "CACHE_DELETE_ERROR" = "Bad volume: /Volumes/ARMORE2E";
+}
+2026-11-17 22:21:52.153 Df Finder[659:aea9f3] [com.apple.cache_delete:client] CacheDeleteCopyPurgeableSpaceWithInfo result for unknown!! : {
+    "CACHE_DELETE_ERROR" = "Bad volume: /Volumes/ARMORE2E";
+}
+2026-11-17 22:21:52.818 Df SimLaunchHost.arm64[66815:aab01e] Disk unmount requested at /Volumes/ARMORE2E, unloading any liblaunch instances
+2026-11-17 22:21:52.819 Df SimLaunchHost.arm64[66815:aab01e] Disk unmount at /Volumes/ARMORE2E approved
+## unified log lines since session start from the disk-image and disk-arbitration services
+count: 1184
+## DiskImages preference / history files (mtime)
+-rw-------@ 1 robbiebrown  staff  182 2026-11-09 15:57:12 /Users/robbiebrown/Library/Preferences/com.apple.frameworks.diskimages.diuiagent.plist
+none
+## crash reports since session start (node / Armor)
+## host Armor stores (mtime only; contents never read)
+/Users/robbiebrown/.scripture-armor mtime 2026-11-14T00:21:15
+/Users/robbiebrown/.kingmaker/scripture-armor absent
+/Users/robbiebrown/Library/Application Support/Ronin Inc/Scripture Armor mtime 2026-11-04T05:13:43
+## shell history: lines naming the card entry point (this test's shells are non-interactive; a person typing in Terminal IS recorded)
+/Users/robbiebrown/.zsh_history: 0 line(s) (at test start: 0)

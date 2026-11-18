@@ -1,0 +1,139 @@
+=== card-session-e2e 2026-11-18T05:21:44Z phases=ALMBKFP; host Mac15,3 26.6.2 Apple M3
+card A: /dev/disk10 at /Volumes/ARMORE2E (msdos, local, nodev, nosuid, noowners, noatime, fskit, mounted by robbiebrown)
+[ok] A copy-package-to-card exit=0 (want 0) 1.42s peakRSS=2MiB
+[ok] A assemble exit=0 (want 0) 5.02s peakRSS=52MiB
+[ok] A check-cold exit=0 (want 0) 2.54s peakRSS=13MiB
+[ok] A begin-cold exit=0 (want 0) 3.01s peakRSS=132MiB
+[ok] A identity exit=0 (want 0) 0.37s peakRSS=54MiB
+[ok] A protect-refused exit=67 (want 67) 0.21s peakRSS=6MiB
+[ok] A scan-suspicious exit=0 (want 0) 0.35s peakRSS=53MiB
+[ok] A scan-64MiB exit=0 (want 0) 1.64s peakRSS=313MiB
+[ok] A incidents exit=0 (want 0) 0.42s peakRSS=56MiB
+[ok] A status exit=0 (want 0) 0.50s peakRSS=55MiB
+[ok] A scope exit=0 (want 0) 0.25s peakRSS=6MiB
+[ok] A end exit=0 (want 0) 0.81s peakRSS=6MiB
+[ok] A no-active-record: 
+[ok] A no-runtime-dirs: 
+[ok] A no-session-processes: 
+[ok] A package-detached: 
+[ok] A begin-warm exit=0 (want 0) 2.94s peakRSS=132MiB
+[ok] A status-warm exit=0 (want 0) 0.50s peakRSS=55MiB
+[ok] A end-warm exit=0 (want 0) 0.63s peakRSS=6MiB
+[ok] A-warm no-active-record: 
+[ok] A-warm no-runtime-dirs: 
+[ok] A-warm no-session-processes: 
+[ok] A-warm package-detached: 
+[traces] A -> /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/armor-platform/e2e-final/traces-A.txt
+[fsck] ARMORE2E after-A exit=0 Warning: 41 files, 239364 KiB free (59841 clusters) 
+linux image kalilinux/kali-rolling:latest: openssl: none
+linux image postgres:16-alpine: openssl: none
+linux image searxng/searxng:latest: openssl: OpenSSL 3.6.5 29 Sep 2026 (Library: OpenSSL 3.6.5 29 Sep 2026)
+linux image ghcr.io/zaproxy/zaproxy:stable: openssl: OpenSSL 3.0.22 25 Aug 2026 (Library: OpenSSL 3.0.22 25 Aug 2026)
+[ok] L kali-begin exit=68 (want 68) 0.29s peakRSS=29MiB
+[ok] L openssl-host-check exit=67 (want 67) 1.35s peakRSS=27MiB
+[ok] L openssl-host-begin exit=67 (want 67) 1.28s peakRSS=28MiB
+[ok] L portable-data-unchanged: the Linux host refused before writing anything
+[ok] L no-active-session-left: 
+[ok] M begin exit=0 (want 0) 3.00s peakRSS=132MiB
+[ok] M identity-loaded exit=0 (want 0) 0.30s peakRSS=53MiB
+[ok] M same-identity: 
+[ok] M status exit=0 (want 0) 0.54s peakRSS=55MiB
+[ok] M end exit=0 (want 0) 0.86s peakRSS=6MiB
+[ok] M no-active-record: 
+[ok] M no-runtime-dirs: 
+[ok] M no-session-processes: 
+[ok] M package-detached: 
+[ok] M sessions-on-card: s-20261118T052158Z-a6df5c5b s-20261118T052206Z-3eb1f1f7 s-20261118T052219Z-0e4a8447 
+[traces] M -> /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/armor-platform/e2e-final/traces-M.txt
+[fsck] ARMORE2E after-M exit=0 Warning: 55 files, 239308 KiB free (59827 clusters) MARK FILE SYSTEM CLEAN? no Warning:  ***** FILE SYSTEM IS LEFT MARKED AS DIRTY ***** 
+[ok] B assemble exit=0 (want 0) 4.86s peakRSS=52MiB
+[ok] B check-cold exit=0 (want 0) 1.91s peakRSS=14MiB
+[ok] B begin-cold exit=0 (want 0) 2.60s peakRSS=133MiB
+[ok] B identity exit=0 (want 0) 0.43s peakRSS=54MiB
+[ok] B protect exit=0 (want 0) 0.75s peakRSS=56MiB
+[ok] B daemon-sockets-in-host-runtime: armor-tools.vaultd.pid owner-982c3f28 vaultd-982c3f28.sock  ./owner-982c3f28: vaultd.sock.owner vaultd.sock.owner.token 
+[ok] B no-socket-or-token-on-card: 
+[ok] B scan-suspicious exit=0 (want 0) 0.36s peakRSS=53MiB
+[ok] B scan-64MiB exit=0 (want 0) 1.64s peakRSS=313MiB
+[ok] B incidents exit=0 (want 0) 0.44s peakRSS=56MiB
+[ok] B status exit=0 (want 0) 0.46s peakRSS=55MiB
+[ok] B protection-status-ok: 
+vaultd RSS 50032 KiB
+[ok] B end exit=0 (want 0) 0.99s peakRSS=52MiB
+[ok] B daemon-stopped: 
+[ok] B no-active-record: 
+[ok] B no-runtime-dirs: 
+[ok] B no-session-processes: 
+[ok] B package-detached: 
+[ok] B begin-warm exit=0 (want 0) 2.54s peakRSS=132MiB
+[ok] B end-warm exit=0 (want 0) 0.64s peakRSS=6MiB
+[traces] B -> /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/armor-platform/e2e-final/traces-B.txt
+[fsck] ARMORE2B after-B exit=0 Warning: 46 files, 171111 KiB free (342223 clusters) 
+[ok] K k1-begin exit=0 (want 0) 2.47s peakRSS=132MiB
+[ok] K k1-protect exit=0 (want 0) 0.62s peakRSS=57MiB
+K1: card pulled with vaultd 6870 running
+[ok] K k1-watchdog-stopped-processes: 
+[ok] K k1-watchdog-removed-runtime: 
+[ok] K k1-watchdog-detached-package: 
+[ok] K k1-nothing-created-at-mount-path: ls: /Volumes/ARMORE2B: No such file or directory 
+[fsck] ARMORE2B k1 exit=0 Warning: 59 files, 171088 KiB free (342176 clusters) 
+[ok] K k1-begin-refuses-unfinished exit=64 (want 64) 1.87s peakRSS=14MiB
+[ok] K k1-recover exit=0 (want 0) 0.48s peakRSS=6MiB
+[ok] K-k1 no-active-record: 
+[ok] K-k1 no-runtime-dirs: 
+[ok] K-k1 no-session-processes: 
+[ok] K-k1 package-detached: 
+[ok] K k1-begin-after-recovery exit=0 (want 0) 2.62s peakRSS=132MiB
+[ok] K k1-identity-after-recovery exit=0 (want 0) 0.32s peakRSS=53MiB
+[ok] K k1-end-after-recovery exit=0 (want 0) 0.62s peakRSS=6MiB
+[ok] K k2-begin exit=0 (want 0) 2.43s peakRSS=132MiB
+K2: card pulled mid-scan: exit 137
+[ok] K k2-watchdog-stopped-processes: 
+[ok] K k2-watchdog-removed-runtime: 
+[ok] K k2-watchdog-detached-package: 
+[ok] K k2-nothing-created-at-mount-path: ls: /Volumes/ARMORE2B: No such file or directory 
+[fsck] ARMORE2B k2 exit=0 Warning: 69 files, 171071 KiB free (342142 clusters) 
+[ok] K k2-begin-refuses-unfinished exit=64 (want 64) 1.84s peakRSS=14MiB
+[ok] K k2-recover exit=0 (want 0) 0.35s peakRSS=6MiB
+[ok] K-k2 no-active-record: 
+[ok] K-k2 no-runtime-dirs: 
+[ok] K-k2 no-session-processes: 
+[ok] K-k2 package-detached: 
+[ok] K k2-begin-after-recovery exit=0 (want 0) 2.56s peakRSS=132MiB
+[ok] K k2-identity-after-recovery exit=0 (want 0) 0.32s peakRSS=53MiB
+[ok] K k2-end-after-recovery exit=0 (want 0) 0.99s peakRSS=6MiB
+[ok] K k3-no-session-started: 
+[fsck] ARMORE2E k3 exit=0 Warning: 49 files, 239332 KiB free (59833 clusters) 
+[ok] K k3-no-active-record: 
+[ok] K k3-check-after exit=0 (want 0) 2.02s peakRSS=14MiB
+[ok] K k4-begin exit=0 (want 0) 3.04s peakRSS=132MiB
+[ok] K k4-identity exit=0 (want 0) 0.89s peakRSS=53MiB
+K4: card pulled with the package attached from it
+[ok] K k4-watchdog-stopped-processes: 
+[ok] K k4-watchdog-removed-runtime: 
+[ok] K k4-watchdog-detached-package: 
+[ok] K k4-nothing-created-at-mount-path: ls: /Volumes/ARMORE2E: No such file or directory 
+[fsck] ARMORE2E k4 exit=0 Warning: 60 files, 239288 KiB free (59822 clusters) 
+[ok] K k4-begin-refuses-unfinished exit=64 (want 64) 2.15s peakRSS=14MiB
+[ok] K k4-recover exit=0 (want 0) 0.31s peakRSS=6MiB
+[ok] K-k4 no-active-record: 
+[ok] K-k4 no-runtime-dirs: 
+[ok] K-k4 no-session-processes: 
+[ok] K-k4 package-detached: 
+[ok] K k4-begin-after-recovery exit=0 (want 0) 3.39s peakRSS=132MiB
+[ok] K k4-identity-after-recovery exit=0 (want 0) 0.36s peakRSS=53MiB
+[ok] K k4-end-after-recovery exit=0 (want 0) 0.85s peakRSS=6MiB
+[ok] F tampered-manifest exit=65 (want 65) 0.37s peakRSS=14MiB
+[ok] F unsigned-manifest exit=65 (want 65) 0.43s peakRSS=14MiB
+[ok] F forged-signature exit=65 (want 65) 0.36s peakRSS=14MiB
+[ok] F missing-package exit=66 (want 66) 1.55s peakRSS=13MiB
+[ok] F damaged-package exit=72 (want 72) 1.50s peakRSS=14MiB
+[ok] F package-restored exit=0 (want 0) 1.59s peakRSS=13MiB
+[ok] F wrong-arch exit=67 (want 67) 1.83s peakRSS=13MiB
+[ok] F card-restored exit=0 (want 0) 1.69s peakRSS=14MiB
+[ok] F wrong-card exit=71 (want 71) 1.56s peakRSS=13MiB
+[ok] F no-verifier exit=68 (want 68) 0.33s peakRSS=14MiB
+[ok] F read-only-begin exit=69 (want 69) 1.88s peakRSS=13MiB
+[ok] F read-only-check exit=0 (want 0) 1.68s peakRSS=14MiB
+[fsck] ARMORE2B after-F exit=0 Warning: 76 files, 171055 KiB free (342111 clusters) 
+=== done: 130 ok, 0 FAIL
