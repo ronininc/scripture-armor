@@ -164,7 +164,7 @@ fi
 
 # ---- B: the Mac, session-runtime-dir package (protection daemon on a FAT32 card) -------------------------------------
 if [[ $PHASES == *B* ]]; then
-  make_card ARMORE2B 200m; connect ARMORE2B; C=${MP[ARMORE2B]}
+  make_card ARMORE2B ${CARD_B_SIZE:-200m}; connect ARMORE2B; C=${MP[ARMORE2B]}
   step B assemble 0 node $SA/card/card-manifest.mjs assemble --out $C/ScriptureArmor --key $KEYS/card-signing-TEST.key.pem \
     --package "darwin-arm64=$PKG_SESSION,build=TEST small build of this branch (unsigned; non-portable runtime)"
   sync; disconnect ARMORE2B; connect ARMORE2B; C=${MP[ARMORE2B]}
