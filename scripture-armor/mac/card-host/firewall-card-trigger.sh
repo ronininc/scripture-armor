@@ -50,6 +50,14 @@ if [[ -f "$MARKER" ]]; then
   exit 0
 fi
 
+# Single-flight: the watcher can fire this twice for one insertion (double-mount events). Only one offer at a time.
+LOCK="$H/firewall-trigger.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [[ -n "$(find "$LOCK" -maxdepth 0 -mmin +5 2>/dev/null)" ]]; then rm -rf "$LOCK"; mkdir "$LOCK" 2>/dev/null || { log "firewall offer already in progress; skipping this pass"; exit 0; }
+  else log "firewall offer already in progress; skipping this pass"; exit 0; fi
+fi
+trap 'rm -rf "$LOCK"' EXIT
+
 # Resolve node + the anchor compiler from the installed armor bundle (falls back to this repo's copy).
 NODE="${ARMOR_PF_NODE:-}"
 CLI=""
@@ -63,8 +71,15 @@ fi
 # Compile the anchor the install will load (non-privileged generation).
 STAGE="$H/firewall-stage"; mkdir -p "$STAGE"
 AF="$STAGE/armor-anchor.conf"
-if ! "$NODE" "$CLI" --out "$AF" 2>>"$LOG"; then log "REFUSED: anchor compile failed; firewall not offered"; exit 1; fi
-ANCHOR_SHA=$(shasum -a 256 "$AF" | cut -d' ' -f1)
+COMPILE_OUT=$("$NODE" "$CLI" --out "$AF" 2>&1); COMPILE_RC=$?
+print -r -- "$COMPILE_OUT" >>"$LOG"
+# Fail CLOSED before any admin prompt: the compiler must have exited 0 AND written a non-empty, real pf anchor whose
+# sha256 is 64 hex. (The host path can silently no-op if the CLI's main-guard misfires; never prompt on an empty anchor.)
+ANCHOR_SHA=$([[ -s "$AF" ]] && shasum -a 256 "$AF" | cut -d' ' -f1 || echo "")
+if (( COMPILE_RC != 0 )) || [[ ! -s "$AF" ]] || ! grep -q "table <armor_block4>" "$AF" 2>/dev/null || [[ ! "$ANCHOR_SHA" == [0-9a-f](#c64) ]]; then
+  log "REFUSED: anchor did not compile to a valid pf anchor (rc=$COMPILE_RC, file=$AF, sha='$ANCHOR_SHA'); firewall NOT offered. Compiler output: ${COMPILE_OUT:0:300}"
+  exit 1
+fi
 CARDID=$(plutil -extract cardId raw -o - "$CARD/ScriptureArmor/manifest.json" 2>/dev/null || echo "unknown-card")
 INSTALLER="$HERE/firewall-pf-install.sh"
 

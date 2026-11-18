@@ -7,6 +7,10 @@ setopt no_unset
 H="$HOME/Library/Application Support/ScriptureArmorCardHost"
 VL=org.ronininc.scripture-armor-cardhost.vaultd
 WL=org.ronininc.scripture-armor-cardhost.watch
+# The daemon runs in the console (logged-in GUI) user's launchd domain. Under sudo, $UID is 0 and gui/0 is the wrong
+# domain — it would falsely read NOT LIVE. Resolve the console user's uid so the probe is correct whether run as the
+# user or via sudo (root may query another user's gui domain).
+GUI_UID=$(stat -f %u /dev/console 2>/dev/null); [[ -n "$GUI_UID" && "$GUI_UID" != 0 ]] || GUI_UID=${SUDO_UID:-$UID}
 line() { printf '%s\n' "------------------------------------------------------------------------"; }
 yn() { [[ $1 == yes ]] && printf 'LIVE    ' || printf 'NOT LIVE'; }
 print -r -- "Scripture Armor — device protection status   $(date -u +%FT%TZ)   host $(scutil --get LocalHostName 2>/dev/null || hostname -s)"
@@ -18,7 +22,7 @@ if [[ -n $card ]]; then print -r -- "CARD          : a Scripture Armor card IS m
 else print -r -- "CARD          : no Scripture Armor card is mounted (card is OUT)"; fi
 
 # 2. Host-installed protection daemon (runs from a HOST copy, not the card)
-pid=$(launchctl print "gui/$UID/$VL" 2>/dev/null | awk '/pid =/{print $3; exit}')
+pid=$(launchctl print "gui/$GUI_UID/$VL" 2>/dev/null | awk '/pid =/{print $3; exit}')
 sock="$H/identity/vaultd.sock"
 if [[ -n ${pid:-} ]] && kill -0 ${pid:-0} 2>/dev/null; then
   exe=$(ps -o comm= -p $pid 2>/dev/null)

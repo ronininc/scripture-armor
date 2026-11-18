@@ -10,6 +10,7 @@
 //   node firewall/adapters/pf-anchor-cli.mjs --meta     # print {anchor, revisionTag, sha256, blocks}
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { effectivePolicy, decide } from '../policy-v2.mjs';
 import { bundledBaseline } from '../baseline.mjs';
 import { compilePfAnchor, ANCHOR } from './macos-pf.mjs';
@@ -51,4 +52,12 @@ function main(argv) {
   process.stdout.write(compiled.text);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));
+// Run main() when invoked directly. Robust to the host install path: `import.meta.url` is the resolved `versions/<sha>`
+// path while argv[1] is the as-typed `current/` symlink, and the path contains a space ("Application Support") that a
+// raw `file://${argv[1]}` template leaves unencoded. Resolve BOTH sides to real paths and compare them.
+let invokedDirectly = false;
+try {
+  invokedDirectly = Boolean(process.argv[1])
+    && fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1]);
+} catch { /* not the entry module */ }
+if (invokedDirectly) main(process.argv.slice(2));
