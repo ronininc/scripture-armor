@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scripture Armor</title>
+<style>
+/* =========================================================================
+   Scripture Armor — home surface PROTOTYPE (design-first mockup, not wired)
+   Neon-HUD luxury: near-black, ONE glow colour per state. Vanilla, offline.
+   ========================================================================= */
+:root{
+  --bg:#05070b; --bg2:#080b11; --panel:#0d1119; --panel2:#11161f;
+  --line:#1d2634; --line2:#283346;
+  --ink:#eef3fb; --ink-dim:#9fb0c6; --ink-faint:#6b7c93;
+  --cyan:#30e6ff; --violet:#9b73ff; --amber:#ff9d45; --green:#36e3a1; --red:#ff6b6b;
+  /* --glow is re-pointed per screen state. ONE glow colour at a time. */
+  --glow:#30e6ff; --glow-soft:#30e6ff2e;
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 700px at 50% -10%, #0e1726 0%, transparent 60%),
+    radial-gradient(900px 600px at 110% 120%, #120e22 0%, transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font:400 16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+/* ---- prototype-only chrome (hidden in screenshots via body.shot) ---- */
+.proto-bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px;
+  padding:8px 12px;background:#020306ee;border-bottom:1px solid var(--line);
+  backdrop-filter:blur(6px);font-size:12px}
+.proto-bar b{color:var(--ink-faint);margin-right:6px;align-self:center;letter-spacing:.08em;text-transform:uppercase;font-size:10px}
+.proto-bar button{background:#10151e;border:1px solid var(--line2);color:var(--ink-dim);
+  border-radius:7px;padding:5px 9px;font-size:11px;cursor:pointer}
+.proto-bar button:hover{color:var(--ink);border-color:var(--glow)}
+body.shot .proto-bar{display:none}
+
+/* ---- device surface ---- */
+.surface{max-width:720px;margin:0 auto;padding:22px 16px 56px;position:relative}
+.topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.wordmark{display:flex;align-items:center;gap:11px}
+.wordmark img{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 0 10px var(--glow-soft))}
+.wordmark .nm{font-weight:650;letter-spacing:.14em;font-size:13px;text-transform:uppercase;color:var(--ink)}
+.wordmark .sub{display:block;font-weight:400;letter-spacing:.02em;font-size:11px;text-transform:none;color:var(--ink-faint)}
+.pill{font-size:11px;letter-spacing:.06em;color:var(--ink-dim);border:1px solid var(--line2);
+  border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:7px}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--glow);box-shadow:0 0 9px var(--glow)}
+
+h1.screen-title{font-size:26px;font-weight:650;letter-spacing:-.01em;margin:4px 0 6px}
+.screen-lead{color:var(--ink-dim);margin:0 0 22px;max-width:46ch}
+.back{background:none;border:0;color:var(--ink-dim);font-size:14px;cursor:pointer;
+  padding:6px 0;margin-bottom:8px;display:inline-flex;align-items:center;gap:8px}
+.back:hover{color:var(--glow)}
+.back span{font-size:18px;line-height:1}
+
+/* ---- luxury buttons ---- */
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+.lux{position:relative;text-align:left;cursor:pointer;color:var(--ink);
+  background:linear-gradient(160deg,var(--panel2),var(--panel));
+  border:1px solid var(--line2);border-radius:var(--radius);padding:20px 18px;
+  transition:border-color .15s,transform .08s,box-shadow .2s;min-height:112px;
+  display:flex;flex-direction:column;justify-content:space-between;gap:14px;width:100%;font:inherit}
+.lux:hover{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow-soft),0 14px 40px -22px var(--glow)}
+.lux:active{transform:translateY(1px)}
+.lux .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:#0a0e15;border:1px solid var(--line2);color:var(--glow);
+  box-shadow:inset 0 0 14px var(--glow-soft)}
+.lux .ico svg{width:21px;height:21px;stroke:var(--glow);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lux .ttl{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.lux .cap{font-size:12.5px;color:var(--ink-faint);margin-top:3px;font-weight:400}
+.lux.full{grid-column:1 / -1;min-height:120px}
+.lux.primary{background:
+  linear-gradient(160deg,color-mix(in srgb,var(--glow) 16%,var(--panel2)),var(--panel));
+  border-color:var(--glow)}
+.lux.primary .ico{background:var(--glow);color:#02141a;box-shadow:0 0 22px var(--glow-soft)}
+.lux.primary .ico svg{stroke:#02141a}
+.lux.primary .ttl{font-size:20px}
+.lux .arrow{align-self:flex-end;color:var(--ink-faint);font-size:17px}
+.lux:hover .arrow{color:var(--glow)}
+
+/* ---- panels / cards ---- */
+.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:var(--radius);padding:20px 20px}
+.card + .card{margin-top:14px}
+.card h3{margin:0 0 4px;font-size:15px;letter-spacing:.02em}
+.muted{color:var(--ink-dim)}
+.faint{color:var(--ink-faint)}
+.small{font-size:13px}
+
+/* ---- status rows ---- */
+.statrow{display:flex;align-items:flex-start;gap:13px;padding:14px 0;border-bottom:1px solid var(--line)}
+.statrow:last-child{border-bottom:0}
+.badge{flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  padding:5px 9px;border-radius:7px;margin-top:1px;min-width:66px;text-align:center}
+.badge.on{color:#02140d;background:var(--green);box-shadow:0 0 16px #36e3a140}
+.badge.off{color:#1a0b00;background:var(--amber)}
+.badge.info{color:var(--cyan);background:#0a1620;border:1px solid #16415a}
+.statrow .b{font-weight:600;font-size:14.5px}
+.statrow .d{color:var(--ink-dim);font-size:13.5px;margin-top:3px;max-width:52ch}
+
+/* ---- local AI single line ---- */
+.localai{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;color:var(--ink-dim)}
+.localai .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
+
+/* ---- progress ring board ---- */
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:6px 0 26px}
+@media(max-width:560px){.board{grid-template-columns:repeat(2,1fr)}}
+.ringbtn{background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:11px;padding:8px 4px;font:inherit;color:var(--ink);border-radius:14px}
+.ringbtn:hover{background:#ffffff06}
+.ring{position:relative;width:124px;height:124px}
+.ring svg{transform:rotate(-90deg);display:block}
+.ring .track{stroke:#141b26;fill:none;stroke-width:9}
+.ring .fill{fill:none;stroke-width:9;stroke-linecap:round;transition:none}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-size:27px;font-weight:650;letter-spacing:-.02em}
+.ring .pct small{font-size:13px;color:var(--ink-faint);font-weight:500}
+.ringbtn .jobname{font-size:13px;font-weight:600;text-align:center;line-height:1.3;max-width:15ch}
+.ringbtn .verdict{font-size:12px;color:var(--ink-dim);text-align:center;max-width:16ch}
+.ring.running .fill{stroke:var(--cyan);filter:drop-shadow(0 0 7px #30e6ff80)}
+.ring.done-good .fill{stroke:var(--green);filter:drop-shadow(0 0 6px #36e3a170)}
+.ring.done-issues .fill{stroke:var(--amber);filter:drop-shadow(0 0 6px #ff9d4570)}
+.ring .x{position:absolute;top:-2px;right:-2px;width:24px;height:24px;border-radius:50%;
+  background:#0c121b;border:1px solid var(--line2);color:var(--ink-faint);font-size:14px;
+  display:grid;place-items:center;cursor:pointer;line-height:1}
+.ring .x:hover{color:var(--ink);border-color:var(--glow)}
+.boardhint{color:var(--ink-faint);font-size:12.5px;margin:-10px 0 22px}
+
+/* ---- segmented tool bars (progress popup) ---- */
+.toolbar-row{margin:18px 0}
+.toolbar-row .lbl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.toolbar-row .lbl .nm{font-weight:600;font-size:14px}
+.toolbar-row .lbl .pc{font-variant-numeric:tabular-nums;color:var(--glow);font-weight:650;font-size:14px}
+.seg{--n:28;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:3px;height:16px}
+.seg i{background:#161d29;border-radius:2px}
+.seg i.on{background:var(--glow);box-shadow:0 0 6px var(--glow-soft)}
+.toolbar-row .state{font-size:12.5px;color:var(--ink-dim);margin-top:7px}
+.toolcount{font-size:11px;color:var(--ink-faint)}
+
+/* ---- modal / popup ---- */
+.scrim{position:fixed;inset:0;background:#02040799;backdrop-filter:blur(3px);z-index:40;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.scrim.open{display:flex}
+.modal{position:relative;width:100%;max-width:440px;background:
+  linear-gradient(160deg,var(--panel2),#090d13);border:1px solid var(--line2);
+  border-radius:20px;padding:24px 22px 22px;box-shadow:0 30px 80px -30px var(--glow),0 0 0 1px var(--glow-soft)}
+.modal h2{margin:0 0 2px;font-size:18px;letter-spacing:.01em}
+.modal .sub{color:var(--ink-dim);font-size:13.5px;margin:0 0 6px}
+.modal .x{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:9px;
+  background:#0b1017;border:1px solid var(--line2);color:var(--ink-dim);font-size:18px;
+  cursor:pointer;display:grid;place-items:center;line-height:1}
+.modal .x:hover{color:var(--ink);border-color:var(--glow)}
+
+/* ---- actions ---- */
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.act{flex:1 1 auto;min-width:140px;border-radius:13px;padding:15px 18px;font:inherit;font-weight:600;
+  font-size:15px;cursor:pointer;border:1px solid var(--line2);background:#0c121b;color:var(--ink);text-align:center}
+.act:hover{border-color:var(--glow)}
+.act.go{background:var(--glow);border-color:var(--glow);color:#03141a;box-shadow:0 0 22px var(--glow-soft)}
+.act.danger{background:#1c0d0b;border-color:#5e2a24;color:#ff9a88}
+.act.danger:hover{border-color:var(--red)}
+.act.ghost{background:transparent}
+
+/* ---- toggle (protect) ---- */
+.protwrap{text-align:center;padding:14px 0 6px}
+.bigring{width:210px;height:210px;margin:8px auto 18px;position:relative}
+.bigring svg{transform:rotate(-90deg)}
+.bigring .track{stroke:#131a26;fill:none;stroke-width:10}
+.bigring .fill{fill:none;stroke-width:10;stroke-linecap:round;stroke:var(--glow);filter:drop-shadow(0 0 12px var(--glow-soft))}
+.bigring .mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px}
+.bigring .mid .state{font-size:22px;font-weight:650}
+.bigring .mid .shield{width:42px;height:42px;stroke:var(--glow);fill:none;stroke-width:1.6}
+.statusword{font-size:20px;font-weight:600;margin:4px 0 2px}
+
+/* ---- authorize step ---- */
+.authstep{display:flex;gap:12px;align-items:flex-start;background:#0b1017;border:1px solid var(--line2);
+  border-radius:13px;padding:15px;margin:16px 0}
+.authstep input{margin-top:3px;width:18px;height:18px;accent-color:var(--amber)}
+.authstep label{font-size:13.5px;color:var(--ink-dim);line-height:1.5}
+
+/* ---- reports list ---- */
+.rep{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.rep:last-child{border-bottom:0}
+.rep:hover .rep-nm{color:var(--glow)}
+.rep .rep-ico{width:40px;height:40px;border-radius:11px;flex:0 0 auto;display:grid;place-items:center;
+  background:#0a0e15;border:1px solid var(--line2)}
+.rep .rep-ico.good{color:var(--green);border-color:#17402f}
+.rep .rep-ico.issues{color:var(--amber);border-color:#4a3418}
+.rep .rep-ico.cert{color:var(--cyan);border-color:#16415a}
+.rep .rep-nm{font-weight:600;font-size:14.5px}
+.rep .rep-meta{font-size:12.5px;color:var(--ink-faint);margin-top:2px}
+.rep .rep-when{margin-left:auto;font-size:12px;color:var(--ink-faint);white-space:nowrap}
+
+/* ---- first-install readout ---- */
+.probe{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:18px 0}
+.probe div{background:var(--panel);padding:14px 15px}
+.probe .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+.probe .v{font-size:15px;font-weight:600;margin-top:3px}
+.adjust{background:#12100a;border:1px solid #4a3a18;border-radius:12px;padding:14px 16px;margin:4px 0 2px}
+.adjust b{color:var(--amber)}
+.adjust p{margin:6px 0 0;color:var(--ink-dim);font-size:13.5px}
+
+.guide ul{padding-left:18px;margin:10px 0;color:var(--ink-dim)}
+.guide li{margin:8px 0;line-height:1.55}
+.guide .step{display:flex;gap:13px;margin:14px 0}
+.guide .step .n{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#0a0e15;
+  border:1px solid var(--glow);color:var(--glow);display:grid;place-items:center;font-weight:700;font-size:13px}
+.note{font-size:12.5px;color:var(--ink-faint);margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.placeholder-tag{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--amber);border:1px dashed var(--amber);border-radius:6px;padding:3px 7px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="proto-bar" id="protoBar"><b>Prototype scenes</b></div>
+<div class="surface" id="surface"></div>
+<div class="scrim" id="scrim"><div id="modalHost"></div></div>
+
+<script>
+"use strict";
+/* ===========================================================================
+   DATA MODEL  (the single source of truth for the mockup)
+   ---------------------------------------------------------------------------
+   Percentages are COMPUTED from done/total — never animated, never faked.
+   A ring that lies is worse than no ring.
+
+   >>> REAL-WIRING DATA HOOK <<<
+   Replace MODEL.jobs with live job records from the running protection
+   service. Each job = { id, name, status, tools:[...] }. Each tool carries
+   explicit progress counts:
+         { name, done, total, line }
+   - done / total are integer work units (files checked / total files,
+     checks run / total checks). The UI derives every % from these:
+         toolPct = round(100 * done / total)
+         jobPct  = round(100 * sum(all done) / sum(all total))
+   - `line` is the plain-language state sentence (no machinery words).
+   - status: "running" -> ring fills live;  "done" -> solid ring + verdict.
+   Push a fresh MODEL + call renderHome() on each update tick. No setInterval
+   dressed as progress; the number only moves when done/total move.
+   =========================================================================== */
+const MODEL = {
+  device: {
+    os:"macOS 26.6", chip:"Apple M-series", ram:"8 GB memory", disk:"5.8 GB free",
+    build:"Streaming build", model:"Local AI — small model (fits 8 GB)"
+  },
+  protection:{ on:true },
+  card:{ present:true },
+  membership:{ plan:"Free trial", daysLeft:11, endsOn:"29 Nov 2026" },
+  jobs:[
+    { id:"j1", name:"Henderson Law — office Mac", status:"running", tools:[
+        {name:"Scanner",     done:412, total:980, line:"Checking files for risky code"},
+        {name:"Test runner", done:7,   total:20,  line:"Testing who can reach what"},
+        {name:"Vault",       done:2,   total:3,   line:"Sealing results so they can't be changed"},
+        {name:"Local AI",    done:1,   total:4,   line:"Explaining findings in plain words"},
+    ]},
+    { id:"j2", name:"Personal — backup drive", status:"running", tools:[
+        {name:"Scanner",     done:700, total:980, line:"Checking files for risky code"},
+        {name:"Test runner", done:14,  total:20,  line:"Testing who can reach what"},
+        {name:"Vault",       done:2,   total:3,   line:"Sealing results so they can't be changed"},
+        {name:"Local AI",    done:2,   total:4,   line:"Explaining findings in plain words"},
+    ]},
+    { id:"j3", name:"Riverside Clinic — audit", status:"done", verdict:"Done — 3 issues found", issues:3, tools:[
+        {name:"Scanner",     done:1240,total:1240,line:"All files checked"},
+        {name:"Test runner", done:32,  total:32,  line:"All tests run"},
+        {name:"Vault",       done:4,   total:4,   line:"Results sealed"},
+        {name:"Local AI",    done:6,   total:6,   line:"Plain-language summary written"},
+    ]},
+  ],
+  reports:[
+    {kind:"issues", name:"Riverside Clinic — security test", meta:"3 issues found · full report + fixes", when:"Today, 9:12 AM"},
+    {kind:"good",   name:"Henderson Law — monthly check",   meta:"Everything held · nothing to fix",      when:"Yesterday"},
+    {kind:"cert",   name:"Certificate of protection",       meta:"Signed record for your files",           when:"14 Nov 2026"},
+    {kind:"good",   name:"Personal Mac — security test",    meta:"Everything held",                        when:"8 Nov 2026"},
+    {kind:"issues", name:"Old laptop — security test",      meta:"2 issues found · fixed on 2 Nov",        when:"1 Nov 2026"},
+  ],
+};
+const toolPct = t => Math.round(100 * t.done / t.total);
+const jobPct  = j => { const s=j.tools.reduce((a,t)=>({d:a.d+t.done,t:a.t+t.total}),{d:0,t:0});
+                       return Math.round(100 * s.d / s.t); };
+
+/* ---- the exact approved cancel wording (membership-trial.mjs TRIAL_CANCEL_NOTICE) ---- */
+const TRIAL_CANCEL_NOTICE = "Cancelling ends your free trial now. You will not be charged. No payment or repayment will be requested — not now and not later. Your trial membership access ends immediately when you confirm.";
+
+/* ---- tiny helpers ---- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const C=2*Math.PI*54;          // small-ring circumference (r=54)
+const BC=2*Math.PI*96;         // big-ring circumference (r=96)
+function setGlow(col){document.documentElement.style.setProperty('--glow',col);
+  document.documentElement.style.setProperty('--glow-soft',col+'2e');}
+
+const ICON={
+  shield:'<path d="M12 3 5 6v5c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>',
+  test:'<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  card:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 16h6"/>',
+};
+
+/* ===========================================================================
+   SCREENS
+   =========================================================================== */
+const app={screen:'home'};
+
+function header(glowOn){
+  return `<div class="topline">
+    <div class="wordmark"><img src="assets/crest.png" alt="Scripture Armor crest">
+      <span class="nm">Scripture Armor<span class="sub">by Ronin Inc</span></span></div>
+    <span class="pill"><span class="dot"></span>${MODEL.protection.on?'Protected':'Off'}</span>
+  </div>`;
+}
+function backBtn(){return `<button class="back" onclick="go('home')"><span>&#8592;</span>Home</button>`;}
+
+/* ---- HOME ---- */
+function screenHome(){
+  setGlow('var(--violet)');
+  const running=MODEL.jobs.filter(j=>j.status==='running'||j.status==='done');
+  const boardHtml = running.length ? `
+    <div class="board">${MODEL.jobs.map(ringCard).join('')}</div>
+    <p class="boardhint">Tap a ring to see what each tool is doing. Finished jobs stay here until you tap the &times; to clear them.</p>
+  ` : '';
+  const b=(id,icon,ttl,cap,extra='')=>`
+    <button class="lux ${extra}" onclick="go('${id}')">
+      <div class="ico">${svg(icon)}</div>
+      <div><div class="ttl">${ttl}</div><div class="cap">${cap}</div></div>
+    </button>`;
+  return header()+`
+    ${boardHtml}
+    <div class="btn-grid">
+      ${b('protect','shield','Protect This Device','Turn protection on or off','full primary')}
+      ${b('test','test','Run a Security Test','Check this device for weak spots')}
+      ${b('status','check','Am I Protected?','See exactly what is on right now')}
+      ${b('membership','card','My Membership','Trial, plan and cancel')}
+      ${b('vault','lock','Stronger Vault Protection','Add administrator-level protection')}
+      ${b('reports','doc','My Reports','Test reports and certificates')}
+    </div>`;
+}
+function svg(k){return `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;}
+
+function ringCard(j){
+  const pct = j.status==='done' ? 100 : jobPct(j);
+  const cls = j.status==='done' ? (j.issues?'done-issues':'done-good') : 'running';
+  const off = C*(1-pct/100);
+  const center = j.status==='done'
+      ? `<div class="pct"><svg viewBox="0 0 24 24" style="width:30px;height:30px;transform:none;stroke:currentColor;fill:none;stroke-width:2"><path d="M5 12l4 4 10-11"/></svg></div>`
+      : `<div class="pct">${pct}<small>%</small></div>`;
+  const label = j.status==='done'
+      ? `<div class="verdict">${esc(j.verdict)}</div>`
+      : `<div class="verdict faint">Working&hellip;</div>`;
+  const x = j.status==='done'
+      ? `<div class="x" title="Clear from board" onclick="event.stopPropagation()">&times;</div>` : '';
+  return `<button class="ringbtn" onclick="openProgress('${j.id}')">
+    <div class="ring ${cls}">${x}
+      <svg width="124" height="124" viewBox="0 0 124 124">
+        <circle class="track" cx="62" cy="62" r="54"></circle>
+        <circle class="fill" cx="62" cy="62" r="54"
+          stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"></circle>
+      </svg>${center}</div>
+    <div class="jobname">${esc(j.name)}</div>${label}
+  </button>`;
+}
+
+/* ---- PROGRESS POPUP ---- */
+function openProgress(id){
+  const j=MODEL.jobs.find(x=>x.id===id); if(!j)return;
+  setGlow(j.status==='done'?(j.issues?'var(--amber)':'var(--green)'):'var(--cyan)');
+  const rows=j.tools.map(t=>{
+    const p=toolPct(t), n=28, on=Math.round(n*p/100);
+    const segs=Array.from({length:n},(_,i)=>`<i class="${i<on?'on':''}"></i>`).join('');
+    return `<div class="toolbar-row">
+      <div class="lbl"><span class="nm">${esc(t.name)}</span><span class="pc">${p}%</span></div>
+      <div class="seg" style="--n:${n}">${segs}</div>
+      <div class="state">${esc(t.line)} — ${p}% <span class="toolcount">(${t.done} of ${t.total})</span></div>
+    </div>`;
+  }).join('');
+  const verdict = j.status==='done'
+     ? `<p class="sub" style="color:var(--glow);font-weight:600">${esc(j.verdict)}</p>`
+     : `<p class="sub">Overall ${jobPct(j)}% &mdash; ${esc(j.name)}</p>`;
+  showModal(`<button class="x" onclick="closeModal()" aria-label="Close">&times;</button>
+    <h2>Progress</h2>${verdict}${rows}`);
+}
+
+/* ---- PROTECT ---- */
+function screenProtect(){
+  const on=MODEL.protection.on;
+  setGlow(on?'var(--cyan)':'var(--amber)');
+  const off=BC*(1-(on?1:0.0));
+  return backBtn()+`
+  <h1 class="screen-title">Protect This Device</h1>
+  <p class="screen-lead">One switch. When it is on, Scripture Armor guards the files and work on this Mac.</p>
+  <div class="card protwrap">
+    <div class="bigring">
+      <svg width="210" height="210" viewBox="0 0 210 210">
+        <circle class="track" cx="105" cy="105" r="96"></circle>
+        <circle class="fill" cx="105" cy="105" r="96"
+          stroke-dasharray="${BC.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"></circle>
+      </svg>
+      <div class="mid">
+        <svg class="shield" viewBox="0 0 24 24">${ICON.shield}${on?'<path d="M9 12l2 2 4-5"/>':''}</svg>
+        <div class="state">${on?'On':'Off'}</div>
+      </div>
+    </div>
+    <div class="statusword">${on?'Protection is on.':'Protection is off.'}</div>
+    <p class="muted small">${on?'Guarding this Mac now. You can turn it off any time.':'This Mac is not being guarded right now.'}</p>
+    <div class="actions">
+      ${on
+        ? `<button class="act danger" onclick="toggleProtect(false)">Turn Protection Off</button>`
+        : `<button class="act go" onclick="toggleProtect(true)">Turn Protection On</button>`}
+    </div>
+  </div>`;
+}
+function toggleProtect(v){MODEL.protection.on=v;go('protect');}
+
+/* ---- SECURITY TEST (authorization step) ---- */
+function screenTest(){
+  setGlow('var(--amber)');
+  return backBtn()+`
+  <h1 class="screen-title">Run a Security Test</h1>
+  <p class="screen-lead">Scripture Armor safely tries to reach out from this device, the way an attacker would, and shows you what got through. Nothing runs until you authorize it.</p>
+  <div class="card">
+    <h3>Before anything runs</h3>
+    <p class="muted small">A security test sends real traffic out of this device. It only runs on devices and networks you own or have written permission to test.</p>
+    <div class="authstep">
+      <input type="checkbox" id="authbox">
+      <label for="authbox"><b style="color:var(--ink)">I authorize this test.</b> I own this device, or I have written permission to test it. I understand the test sends real outbound traffic from this Mac.</label>
+    </div>
+    <div class="actions">
+      <button class="act go" onclick="openAuthConfirm()">Authorize &amp; Start Test</button>
+      <button class="act ghost" onclick="go('home')">Not now</button>
+    </div>
+  </div>`;
+}
+function openAuthConfirm(){
+  setGlow('var(--amber)');
+  showModal(`<button class="x" onclick="closeModal()" aria-label="Close">&times;</button>
+    <h2>Authorize this test</h2>
+    <p class="sub">This is the one step that lets a test run. Without it, nothing starts.</p>
+    <div class="authstep"><input type="checkbox" checked disabled>
+      <label>I own this device or have written permission to test it, and I authorize real outbound traffic from this Mac for this test.</label></div>
+    <div class="actions">
+      <button class="act go" onclick="startTest()">Start the test</button>
+      <button class="act ghost" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+function startTest(){closeModal();go('home');openProgress('j1');}
+
+/* ---- AM I PROTECTED ---- */
+function screenStatus(){
+  const card=MODEL.card.present, on=MODEL.protection.on;
+  setGlow(card&&on?'var(--cyan)':'var(--amber)');
+  const row=(state,ttl,desc)=>`<div class="statrow">
+      <span class="badge ${state}">${state==='on'?'On':state==='off'?'Off':'Info'}</span>
+      <div><div class="b">${ttl}</div><div class="d">${desc}</div></div></div>`;
+  const cardToggle=`<div class="actions"><button class="act ghost" onclick="toggleCard()">
+      Prototype: show card ${card?'removed':'in'}</button></div>`;
+  return backBtn()+`
+  <h1 class="screen-title">Am I Protected?</h1>
+  <p class="screen-lead">The honest answer, right now. Nothing here is guessed or faked.</p>
+  <div class="card">
+    ${row(on?'on':'off','Protection', on?'On. Scripture Armor is guarding this Mac.':'Off. This Mac is not being guarded.')}
+    ${row(card?'on':'off','Membership card', card
+        ? 'In. Your card is connected to this Mac.'
+        : 'Removed. Your card is not connected right now.')}
+    ${row(card?'on':'off','If your card leaves', card
+        ? 'The protection you installed on this Mac keeps running even after you remove the card: it keeps custody of your vault and your approval log.'
+        : 'The protection you installed on this Mac is still running: it keeps custody of your vault and your approval log. A session run only from the card leaves nothing running once the card is out.')}
+    ${row('off','Mac firewall', 'Not turned on by Scripture Armor. Armor does not control this Mac&rsquo;s built-in firewall, so it is not filtering this Mac&rsquo;s traffic.')}
+    ${row('off','Device scanning', 'Off right now. It runs only when you are signed in with an active paid membership.')}
+    <div class="localai"><span class="dot"></span>Local AI: Ready.</div>
+  </div>
+  ${cardToggle}`;
+}
+function toggleCard(){MODEL.card.present=!MODEL.card.present;go('status');}
+
+/* ---- MEMBERSHIP ---- */
+function screenMembership(){
+  setGlow('var(--violet)');
+  const m=MODEL.membership;
+  return backBtn()+`
+  <h1 class="screen-title">My Membership</h1>
+  <p class="screen-lead">Your plan and your free trial, in plain terms.</p>
+  <div class="card">
+    <h3>${esc(m.plan)}</h3>
+    <p class="muted">${m.daysLeft} day${m.daysLeft===1?'':'s'} left (ends ${esc(m.endsOn)}). Nothing is charged automatically. Membership continues after the trial only if you choose to pay.</p>
+    <div class="actions">
+      <button class="act danger" onclick="openCancel()">Cancel Free Trial</button>
+    </div>
+    <p class="note">Cancelling the trial never charges you &mdash; not now, not later.</p>
+  </div>`;
+}
+function openCancel(){
+  setGlow('var(--amber)');
+  showModal(`<button class="x" onclick="closeModal()" aria-label="Close">&times;</button>
+    <h2>Cancel your free trial?</h2>
+    <p class="sub" style="color:var(--ink);line-height:1.6;margin:10px 0 2px">${esc(TRIAL_CANCEL_NOTICE)}</p>
+    <div class="actions">
+      <button class="act danger" onclick="confirmCancel()">Yes, cancel my free trial now</button>
+      <button class="act ghost" onclick="closeModal()">Keep my trial</button>
+    </div>`);
+}
+function confirmCancel(){
+  MODEL.membership.plan='Free trial cancelled';MODEL.membership.daysLeft=0;
+  closeModal();go('membership');
+}
+
+/* ---- STRONGER VAULT (host-tier guide) ---- */
+function screenVault(){
+  setGlow('var(--cyan)');
+  return backBtn()+`
+  <h1 class="screen-title">Stronger Vault Protection</h1>
+  <p class="screen-lead">An optional extra layer. It stops another program on this Mac from quietly swapping your vault for a fake one. Off by default.</p>
+  <div class="card guide">
+    <h3>What this adds</h3>
+    <p class="muted">Normally, anything running under your own Mac account could try to replace your vault. This adds a protected setting that only an administrator can change &mdash; so your protection will refuse any vault but yours.</p>
+    <div class="step"><div class="n">1</div><div><b>Install Scripture Armor onto this Mac</b><div class="muted small">So the protection lives on the Mac itself, not only on the card.</div></div></div>
+    <div class="step"><div class="n">2</div><div><b>Turn on the extra protection</b><div class="muted small">You confirm it with your vault password, then enter your Mac administrator password once.</div></div></div>
+    <div class="step"><div class="n">3</div><div><b>Check it&rsquo;s on</b><div class="muted small">Armor shows you a green confirmation when the extra protection is active.</div></div></div>
+    <div class="actions"><button class="act go" onclick="alert('Prototype: opens the plain-language setup guide.')">Open the Setup Guide</button></div>
+    <p class="note"><b>Honest limits:</b> this does not turn on the Mac&rsquo;s firewall, and it cannot stop someone who copies Armor elsewhere and runs a changed copy against your files. It guarantees the protection installed on this Mac will never accept a vault that isn&rsquo;t yours.</p>
+  </div>`;
+}
+
+/* ---- MY REPORTS ---- */
+function screenReports(){
+  setGlow('var(--violet)');
+  const ico={good:'<path d="M5 12l4 4 10-11"/>',issues:'<path d="M12 8v5M12 16v.5"/><circle cx="12" cy="12" r="9"/>',cert:ICON.doc};
+  const rows=MODEL.reports.map(r=>`
+    <div class="rep" onclick="alert('Prototype: opens this report.')">
+      <div class="rep-ico ${r.kind}"><svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">${ico[r.kind]}</svg></div>
+      <div><div class="rep-nm">${esc(r.name)}</div><div class="rep-meta">${esc(r.meta)}</div></div>
+      <div class="rep-when">${esc(r.when)}</div>
+    </div>`).join('');
+  return backBtn()+`
+  <h1 class="screen-title">My Reports</h1>
+  <p class="screen-lead">Your test reports and certificates, newest first.</p>
+  <div class="card" style="padding-top:4px;padding-bottom:4px">${rows}</div>`;
+}
+
+/* ---- FIRST INSTALL ---- */
+function screenInstall(){
+  setGlow('var(--cyan)');
+  const d=MODEL.device;
+  return `${header()}
+  <h1 class="screen-title">You&rsquo;re set up.</h1>
+  <p class="screen-lead">Scripture Armor read this Mac and configured itself. There is nothing to fill in.</p>
+  <div class="card">
+    <div class="probe">
+      <div><div class="k">This Mac</div><div class="v">${esc(d.os)}</div></div>
+      <div><div class="k">Chip</div><div class="v">${esc(d.chip)}</div></div>
+      <div><div class="k">Memory</div><div class="v">${esc(d.ram)}</div></div>
+      <div><div class="k">Free disk</div><div class="v">${esc(d.disk)}</div></div>
+    </div>
+    <div class="adjust">
+      <b>What Armor adjusted for this Mac</b>
+      <p>&bull; Installed the <b>streaming build</b> &mdash; your free disk is below what the full build needs, so Armor loads parts as needed instead of leaving them out. Nothing was skipped silently.</p>
+      <p>&bull; Set the <b>Local AI to the small model</b> that fits ${esc(d.ram)}.</p>
+    </div>
+    <div style="text-align:center;margin-top:8px">
+      <div class="statusword" style="color:var(--green)">Set up for this Mac. Protection is on.</div>
+    </div>
+    <div class="actions">
+      <button class="act go" onclick="go('home')">Protect This Device</button>
+    </div>
+  </div>`;
+}
+
+/* ---- F-4 approve-once popup (restyled only; wording is owner-approved copy) ---- */
+function openF4(){
+  setGlow('var(--violet)');
+  showModal(`<button class="x" onclick="closeModal()" aria-label="Close">&times;</button>
+    <span class="placeholder-tag">Placeholder wording</span>
+    <h2>One thing to know about card mode</h2>
+    <p class="sub" style="color:var(--ink);line-height:1.6">In card (portable) mode, another program running under your own Mac account could try to swap your vault. For the strongest guarantee, add the optional administrator-level protection &mdash; it&rsquo;s off by default.</p>
+    <p class="sub" style="color:var(--ink-faint);line-height:1.5;font-size:12.5px">You only see this once. Approving it does not stop anything from starting, and it changes nothing on its own.</p>
+    <div class="actions">
+      <button class="act go" onclick="closeModal()">Got it</button>
+      <button class="act ghost" onclick="go('vault')">Stronger Vault Protection</button>
+    </div>
+    <p class="note">Design note: this pop-up is <b>restyle-only</b>. The exact wording ships from the signed <code>card/f4-notice.json</code>; as of 2026-11-18 that file is marked <code>approved: "no"</code> with empty copy, so the text above is a clearly-labelled placeholder. Behaviour is unchanged: shown once, approve-once, never blocks start.</p>`);
+}
+
+/* ===========================================================================
+   ROUTER + MODAL
+   =========================================================================== */
+const SCREENS={home:screenHome,protect:screenProtect,test:screenTest,status:screenStatus,
+  membership:screenMembership,vault:screenVault,reports:screenReports,install:screenInstall};
+function go(name){app.screen=name;closeModal();render();window.scrollTo(0,0);}
+function render(){$('#surface').innerHTML=(SCREENS[app.screen]||screenHome)();}
+function showModal(html){$('#modalHost').innerHTML=`<div class="modal" role="dialog" aria-modal="true">${html}</div>`;$('#scrim').classList.add('open');}
+function closeModal(){$('#scrim').classList.remove('open');$('#modalHost').innerHTML='';}
+$('#scrim').addEventListener('click',e=>{if(e.target===$('#scrim'))closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+/* ---- prototype scene nav (hidden in screenshots) ---- */
+const SCENES=[
+  ['install','First install',()=>go('install')],
+  ['home-idle','Home (idle)',()=>{const s=MODEL.jobs;MODEL.jobs=[];go('home');MODEL.jobs=s;}],
+  ['home-rings','Home (rings)',()=>go('home')],
+  ['progress','Progress pop-up',()=>{go('home');openProgress('j1');}],
+  ['protect-on','Protect (on)',()=>{MODEL.protection.on=true;go('protect');}],
+  ['protect-off','Protect (off)',()=>{MODEL.protection.on=false;go('protect');}],
+  ['test','Security test',()=>go('test')],
+  ['status-in','Protected? (card in)',()=>{MODEL.card.present=true;MODEL.protection.on=true;go('status');}],
+  ['status-out','Protected? (card out)',()=>{MODEL.card.present=false;MODEL.protection.on=true;go('status');}],
+  ['membership','Membership',()=>{MODEL.membership={plan:'Free trial',daysLeft:11,endsOn:'29 Nov 2026'};go('membership');}],
+  ['cancel','Cancel confirm',()=>{MODEL.membership={plan:'Free trial',daysLeft:11,endsOn:'29 Nov 2026'};go('membership');openCancel();}],
+  ['vault','Stronger Vault',()=>go('vault')],
+  ['reports','My Reports',()=>go('reports')],
+  ['f4','F-4 pop-up',()=>{go('home');openF4();}],
+];
+const bar=$('#protoBar');
+SCENES.forEach(([id,label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;bar.appendChild(b);});
+
+/* ---- screenshot hook: window.__scene(id) sets up an exact state ---- */
+window.__scene=function(id){const s=SCENES.find(x=>x[0]===id);if(s){s[2]();}document.body.classList.add('shot');};
+
+/* default view */
+render();
+</script>
+</body>
+</html>
