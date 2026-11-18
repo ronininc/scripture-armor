@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "trivy",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "aed9bc6dab87c6f6567d20bf0f5c0433a8ccd3ad7873322cf79b9244eb720a1f",
+    "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

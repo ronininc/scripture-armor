@@ -1,0 +1,25 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "semgrep",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "ece35c3762a403a85645b12ff7c65f6a5c613a8c9692e63544538c475043975d",
+  "findings": [
+    {
+      "file_sha256": "aba4d61fedb1cd491c8d4a39664dfe8410925b0869b322edd8b924072aaf963c",
+      "path": "libexec/.../semgrep/bin/semgrep-core",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "aba4d61fedb1cd491c8d4a39664dfe8410925b0869b322edd8b924072aaf963c",
+      "path": "libexec/.../semgrep/bin/semgrep-core",
+      "rule": "partial:network-exec-capability",
+      "severity": "high",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

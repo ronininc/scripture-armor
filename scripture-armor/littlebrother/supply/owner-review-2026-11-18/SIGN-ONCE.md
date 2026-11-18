@@ -18,17 +18,19 @@ Keep `~/scripture-owner-key/owner-ack.key` off the repository and off any shared
 
 The command shows a summary (every tool, its finding counts, and every licence decision being made), then asks you to type one confirmation line. One passphrase entry signs the whole batch.
 
-As recommended (leaves the tools recommended NOT to ship unsigned: ffuf, dalfox, sqlmap, nikto, john, hydra, clamav):
+As recommended (leaves the tools recommended NOT to ship unsigned: ffuf, dalfox, sqlmap, nikto, john, hydra, clamav, and — added 2026-11-18 — chromium-headless-shell, whose bytes are not on this host so it cannot be admitted):
 
 ```sh
 node littlebrother/supply/owner-ack.mjs sign-batch --dir littlebrother/supply/owner-review-2026-11-18 \
   --private ~/scripture-owner-key/owner-ack.key --by "<your name>" \
   --statement "I reviewed REVIEW.md and every finding listed in each acknowledgement; I accept the licence obligations in each licence-proposal.json" \
-  --exclude ffuf,dalfox,sqlmap,nikto,john,hydra,clamav
-#   type at the prompt exactly: SIGN 36 DRAFTS FOR 22 ENTRIES
+  --exclude ffuf,dalfox,sqlmap,nikto,john,hydra,clamav,chromium-headless-shell
+#   type at the prompt exactly: SIGN 42 DRAFTS FOR 25 ENTRIES
 ```
 
-To sign everything instead, drop the `--exclude` line (the prompt then asks for `SIGN 49 DRAFTS FOR 29 ENTRIES`). Signing an admission IS the licence decision 'yes' for that tool; signing ffuf, john or clamav changes nothing (provenance refuses them).
+To sign everything instead, drop the `--exclude` line (the prompt then asks for `SIGN 57 DRAFTS FOR 33 ENTRIES`). Signing an admission IS the licence decision 'yes' for that tool; signing ffuf, john, clamav or chromium-headless-shell changes nothing (provenance refuses them at apply).
+
+**Added 2026-11-18 — PenClaw card package.** This batch now also covers `penclaw` (MIT), `trivy` (Apache-2.0) and `semgrep` (**LGPL-2.1 — ship the licence text and a written source offer**); `nuclei` was already here and is part of the same package. Signing `semgrep`'s admission commits you to the LGPL-2.1 obligations in its licence-proposal.json. `chromium-headless-shell` cannot be admitted until its pinned revision-1208 binary is on disk and scanned (apply-batch refuses it meanwhile). See the "PenClaw card package" section of REVIEW.md. Note: `trivy` is now a second single-binary tool with admissible evidence and local bytes (like gobuster), though it belongs to the PenClaw package, which the card layout cannot assemble yet (see REVIEW.md "Card layout").
 
 ## 2. Apply (records only what verifies under your pinned key)
 

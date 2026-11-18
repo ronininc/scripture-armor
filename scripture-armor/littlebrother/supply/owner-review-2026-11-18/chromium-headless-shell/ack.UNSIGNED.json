@@ -1,0 +1,10 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "chromium-headless-shell",
+  "platform": "darwin-arm64",
+  "artifact_sha256": null,
+  "findings": [],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

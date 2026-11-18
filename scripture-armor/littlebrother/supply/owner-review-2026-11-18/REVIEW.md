@@ -6,6 +6,8 @@
 
 **What signing can and cannot do.** Three tools cannot be admitted by any signature because their provenance fails (ffuf, john, clamav): apply-batch refuses them. A signed admission records a licence 'yes' only with the exact evidence listed in that tool's licence-proposal.json. Only single-binary tools can be packaged in today's toolkit layout, and of those only gobuster has both local bytes and admissible evidence (see "Stageable today").
 
+**Added 2026-11-18 — the PenClaw card package (4 new entries).** This folder now also carries `penclaw`, `trivy`, `semgrep` and `chromium-headless-shell` (nuclei was already in the batch — it is part of the PenClaw package too, not duplicated). See the section **"PenClaw card package"** at the end for their findings, licences, recommendations and the card-layout limitation. The one-sitting batch is now **33 entries / 57 drafts** (was 29 / 49). The recommended command (which leaves the not-shippable tools unsigned) now also excludes `chromium-headless-shell`, giving **42 drafts / 25 entries** — see `SIGN-ONCE.md`.
+
 ## Summary
 
 | # | Tool | Version | Provenance | Findings to acknowledge | Licence (SPDX / class) | Admission drafted | Stageable today | Recommendation |
@@ -471,3 +473,44 @@ Severity "gate" = a coverage fact (file not analysed / not fully analysed), not 
 
 Signing these releases the scan findings only (state owner-released); without an admission none of them is admitted for packaging.
 
+
+## PenClaw card package (added 2026-11-18, penclaw-card agent)
+
+**What this is.** The PenClaw engagement setup staged as a card package: the PenClaw tool at its pinned commit, its three engines (Trivy, Semgrep, Nuclei), the headless browser, the `.penclaw.yml` config and the `penclaw-scan` skill. Each new component has a quarantined supply-gate record, a licence proposal with evidence hashes, and UNSIGNED ack + admission drafts — exactly like the other 16 tools. **nuclei is already in this batch and is part of this package; it is not duplicated.** All bytes stay quarantined until you sign.
+
+| # | Component | Version | Provenance | Findings to ack | Licence (SPDX / class) | Admission drafted | Stageable today | Recommendation |
+|---|---|---|---|---|---|---|---|---|
+| P1 | penclaw | 0.1.0 @6ce1c55 | verified (pinned git commit; archive sha256 e0f6fc72…) | 20 (high 5, info 11, gate 4) | MIT / permissive | yes (1 file) | no — Node app + 114 MB node_modules | sign (ship) after dependency notices are generated |
+| P2 | trivy | 0.76.2 | verified (Homebrew bottle digest 976d8d64… in the signed JWS manifest) | 3 (high 1, medium 1, gate 1) | Apache-2.0 / permissive | yes (2 files) | single 211 MB binary (part of a package) | sign (ship); add Go-module notices |
+| P3 | semgrep | 1.185.0 | verified (Homebrew bottle digest ece35c37…) | 2 (high 1, gate 1) | **LGPL-2.1-only / weak-copyleft** | yes (2 files) | no — multi-file Python package + semgrep-core | sign WITH LGPL compliance (ship licence + source offer) |
+| P4 | chromium-headless-shell | playwright-1208 | **FAILS — bytes not on this host (no origin sha256, no scan)** | 0 | BSD-3-Clause (+ bundled LGPL) / permissive | yes (2 files) | no — binary absent; no browser-staging path | **do not sign yet** — apply-batch will refuse it |
+
+### penclaw 0.1.0 (@6ce1c55)
+- **Provenance:** the pinned git commit `6ce1c55071e791df3a9bdaa3c4903ac5ac71c476` is the anchor; origin sha256 = sha256 of `git archive --format=tar <commit>` = `e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73`. No upstream signatures/tags exist. `dist/` and `node_modules/` are build outputs (gitignored); node_modules is pinned by `package-lock.json` (sha256 978a72fe…).
+- **Armor scan (shipped bytes):** `dist/**` + `data/**` + the 4 native `.node` addons = 97 files: **56 pass, 34 not-applicable, 3 warn, 4 unscanned-engine-error**. The 3 warn files are expected for a pentest tool: `dist/crawl/browser-crawler.js` (2× `src-eval-call` = Playwright `page.evaluate`), `dist/triage/providers.js` (1× `behavior-covert-exfiltration` = the AI-provider HTTP POST — the engagement `.penclaw.yml` pins triage to a **local Ollama**, no finding JSON to any cloud), `data/payloads/xss.json` (XSS attack-payload corpus; the eval strings are the payloads). The 4 native addons (fsevents×2, lightningcss, @rolldown) are `unscanned-engine-error` — this 8 GB host cannot finish Ghidra, static-tables partial only (same limit as nuclei/node); full Ghidra decompile is deferred to a larger host. No critical.
+- **Licence:** MIT (LICENSE sha256 77fcdc07…, Copyright 2026 Andrei Petcu). The bundled node_modules deps carry their own permissive licences (MIT/Apache-2.0/ISC/BSD); their notices must be generated from package-lock.json before release (`matrixVerdict: needs-owner-decision`).
+- **Data files of the package (recorded, hashes pinned):** `.penclaw.yml` (sha256 8131fb98…, engagement config, outside the repo), `penclaw-scan/SKILL.md` (sha256 077dcbbc…, the Kingmaker method file), `.penclawrc.yml` repo default (sha256 79b6c404…). These are recorded in the gate record's `dataFiles`.
+- **Recommendation:** sign (ship) the MIT licence after dependency notices are added. **Even signed, today's card cannot carry it** (see "card layout" below).
+
+### trivy 0.76.2
+- **Provenance:** Homebrew `homebrew/core` bottle `0.76.2.arm64_tahoe`; bottle sha256 `976d8d64…` taken from the signed JWS manifest (`sh.brew.bottle.digest`) and re-hashed to the cached bottle; installed binary sha256 `f1df5812…`.
+- **Armor scan:** `bin/trivy` (211 MB Go binary) = `unscanned-engine-error` (Ghidra cap) + static-tables partial — the partial shows network/exec capability + a `ptrace` import + embedded endpoints, all expected for a scanner. Bottle archive = not-applicable. 3 findings to acknowledge.
+- **Licence:** Apache-2.0 (LICENSE c71d239d… + NOTICE aed9bc6d…). Go-module notices must ship (generate from v0.76.2 go.sum).
+- **Recommendation:** sign (ship).
+
+### semgrep 1.185.0
+- **Provenance:** Homebrew bottle `1.185.0.arm64_tahoe`, bottle sha256 `ece35c37…` (JWS manifest). It is a **multi-file install**: `bin/semgrep` (Python wrapper, scan = pass) + a libexec Python venv + `semgrep-core` (218 MB Mach-O, `unscanned-engine-error` + static partial). 2 findings to acknowledge.
+- **Licence:** **LGPL-2.1-only** (LICENSE 20c17d8b… + COPYRIGHT 0f90eaca…; Homebrew manifest annotation `sh.brew.license=LGPL-2.1-only`). Armor runs semgrep as a separate subprocess (not linked) → aggregation, not a derivative; obligation is to ship the LGPL text and offer the corresponding source of this version. Confirm no proprietary Semgrep Pro/Registry components are bundled.
+- **Recommendation:** sign only with LGPL-2.1 compliance in place (licence text + written source offer). Not a single binary → not stageable in the one-executable layout.
+
+### chromium-headless-shell (playwright build 1208)
+- **Provenance FAILS:** the `headless_shell` binary is **not materialised on this host** — only `ABOUT` and `LICENSE.headless_shell` are present in `~/Library/Caches/ms-playwright/chromium_headless_shell-1208`. The gate records no origin sha256 and no Armor scan, so the record is quarantined-**not-releasable**: **apply-batch WILL REFUSE it** whatever is signed (this is the gate working as designed). AGENT-RULES forbid fetching the binary.
+- **Licence:** Chromium core BSD-3-Clause; the build bundles many third-party components (some LGPL, e.g. FFmpeg). LICENSE.headless_shell (sha256 3dd0b721…) is the aggregate.
+- **Recommendation:** do not sign for admission yet. To make it admissible: put the pinned revision-1208 darwin-arm64 build on disk, record its sha256, run the Armor scan, then re-draft; and verify bundled-component terms.
+
+### Runtime included or verified
+- **penclaw needs a Node runtime** — already a batch entry (`node` 26.13.1, quarantined, acknowledgement + admission drafts present). trivy/semgrep/nuclei/chromium are its engines.
+- **Rides as bytes (if ever staged):** penclaw `dist` + a production `node_modules`, trivy binary, semgrep package, nuclei binary — all currently quarantined. **Verified-but-not-present:** nuclei bytes (official release, recorded earlier, not on this Mac) and **chromium-headless-shell** (binary absent). **Size reality:** penclaw node_modules ≈ 114 MB (5945 files, incl. devDependencies a prod install omits), trivy 211 MB, semgrep ≈ 218 MB core, chromium ≈ 150 MB — a single PenClaw package is well over half a gigabyte.
+
+### Card layout — can it carry PenClaw today? **No.**
+Card manifest layout v2 (`card/card-manifest.mjs`) stages bytes only two ways: a single **runtime** tree (node/python, copied file-by-file with a `FILES.sha256`, admitted-only) and a darwin **`.dmg`** package. Everything else is a signed **component row** that says "not on the card, here is why" (like `component:littlebrother-toolkit`). There is **no path** to stage a Node CLI app with a 114 MB node_modules, three engine binaries and a browser. A `component:penclaw-toolkit:darwin-arm64` row has been added to COMPONENTS as `quarantined-not-shipped`. **Minimal honest change (no gate weakening):** add a multi-file component-staging path mirroring `stageRuntime` — copy an admitted tool-package tree, write a per-component `FILES.sha256`, sign each file's hash into the manifest, and set the row to `admitted` **only** when `packagingAdmission` admits every constituent (penclaw, trivy, semgrep, nuclei, chromium-headless-shell, node). Until then the row stays quarantined-not-shipped.

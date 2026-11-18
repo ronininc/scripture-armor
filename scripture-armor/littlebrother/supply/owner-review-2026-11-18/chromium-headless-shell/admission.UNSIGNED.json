@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "chromium-headless-shell",
+  "platform": "darwin-arm64",
+  "artifact_sha256": null,
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "34d078ce3003087a8374e7c6156fda374769b8047d6ddaf419d66414aa48edfb",
+    "3dd0b721fdd8bf47701d0af44afac5089046c2f44ecada1c526c73661051115a"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

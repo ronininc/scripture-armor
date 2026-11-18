@@ -128,6 +128,12 @@ export function runtimeRows({ inventory, ownerKeyPem, staged = {} }) {
 
 export const COMPONENTS = [
   { id: 'component:littlebrother-toolkit:darwin-arm64', os: 'darwin', arch: 'arm64', status: 'quarantined-not-shipped', reason: 'all 18 native toolkit tools and their runtimes are quarantined by the supply-chain gate', needs: 'owner review and a signed acknowledgement per tool, then a toolkit build; Little Brother refuses without it and without an entitlement' },
+  // The PenClaw engagement package is a card component like the LB toolkit: a signed "not on the card, here is why" row,
+  // never staged as bytes by layout v2. v2 can stage only single runtime trees (node/python) and darwin .dmg packages;
+  // it has NO path to carry a Node CLI app with a ~114 MB node_modules, three engine binaries (trivy/semgrep/nuclei) and
+  // a browser. So even after the owner admits every component (owner-review-2026-11-18), the package stays off the card
+  // until an assembler change adds multi-file component staging (FILES.sha256 per component, admitted-only — no gate change).
+  { id: 'component:penclaw-toolkit:darwin-arm64', os: 'darwin', arch: 'arm64', status: 'quarantined-not-shipped', reason: 'the PenClaw package (penclaw @6ce1c55 Node app + node_modules, trivy 0.76.2, semgrep 1.185.0, nuclei 3.11.1, chromium-headless-shell, on the Node runtime) is quarantined by the supply-chain gate, and card layout v2 can stage only single runtime trees and DMG packages — not a Node app with node_modules plus a browser', needs: 'owner review + a signed acknowledgement and admission per component (littlebrother/supply/owner-review-2026-11-18); then a multi-file component-staging path in this assembler (not built today); chromium-headless-shell also needs its pinned revision-1208 bytes on disk (absent) before it can be admitted' },
 ];
 
 const parseArgs = (argv) => { const o = { _: [], package: [], runtime: [] }; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a.startsWith('--')) { const k = a.slice(2); const v = argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[++i] : true; if (k === 'package') o.package.push(v); else if (k === 'runtime') o.runtime.push(v); else o[k] = v; } else o._.push(a); } return o; };

@@ -1,0 +1,43 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "penclaw",
+  "platform": "darwin-arm64",
+  "version": "0.1.0",
+  "kind": "git-source-build (Node.js CLI at a pinned commit)",
+  "upstream": "https://github.com/andupetcu/penclaw",
+  "artifact_url": "git+https://github.com/andupetcu/penclaw@6ce1c55071e791df3a9bdaa3c4903ac5ac71c476",
+  "artifact_sha256": "e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73",
+  "artifact_local": "git archive of the pinned commit (dist/ + data/ scanned; node_modules via lockfile)",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT (penclaw own code); prod node_modules deps (@anthropic-ai/sdk MIT, openai Apache-2.0, playwright Apache-2.0, commander/chalk/ora MIT, yaml ISC, undici MIT, cosmiconfig MIT, fast-glob/ignore MIT)",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "MIT itself allows commercial redistribution with the notice kept; the bundled dependency licences are not yet collected into a notices file. Generate the dependency notices from the pinned package-lock.json and review before release."
+  },
+  "evidence": [
+    {
+      "path": "LICENSE",
+      "sha256": "77fcdc0779232f17d431f35f992901e46bbffc79b3b6cf09876950bc24c44602",
+      "size": 1069,
+      "source": "gate record notices (read from the installed artifact)",
+      "localCheck": "re-hashed OK (installed/vetted bytes present)"
+    }
+  ],
+  "obligations": [
+    "MIT: ship LICENSE (Copyright 2026 Andrei Petcu). It is a Node app: the bundled node_modules carry their own licences (MIT / Apache-2.0 / ISC / BSD-3 for the prod deps); the third-party dependency notices must ship — generate them from the pinned package-lock.json before release. No source-offer obligation for the MIT code itself."
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "node_modules dependency notices (generate from the pinned package-lock.json, e.g. license-checker / npm-license-crawler)",
+    "a full Ghidra scan of the 4 native .node addons on a larger host (static-tables partial only here)"
+  ],
+  "stageable_today": "no — a Node app (dist + a 114 MB node_modules) plus its engines and a browser; not a single executable",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend signing the MIT licence (ship), AFTER the node_modules dependency notices are generated from the pinned package-lock.json and added. penclaw's own code is MIT and its provenance is the pinned commit 6ce1c55. The 3 warn files are expected for a pentest tool: dist/crawl/browser-crawler.js uses page.evaluate (two src-eval-call rows), dist/triage/providers.js has a behavior-covert-exfiltration row (the AI-provider HTTP POST; the engagement .penclaw.yml pins triage to a LOCAL Ollama, no finding JSON to any cloud), and data/payloads/xss.json is an attack-payload corpus (eval strings are the payloads). The 4 native node_modules addons are unscanned-engine-error (this 8 GB host cannot finish Ghidra; static-tables partial only) — the same host limit as nuclei/node. NOTE: even signed, today's card layout cannot carry penclaw (see REVIEW 'card').",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "penclaw-card agent (hand-built to match owner-ack.mjs draftAck/admissionDraftFor; read-only on the real inventory decision)"
+}

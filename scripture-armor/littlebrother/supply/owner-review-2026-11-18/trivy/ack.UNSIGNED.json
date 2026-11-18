@@ -1,0 +1,32 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "trivy",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+  "findings": [
+    {
+      "file_sha256": "f1df5812e35a16cca9947b975697fa23c6175eb23041272827ae11e34f45fef9",
+      "path": "bin/trivy",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "f1df5812e35a16cca9947b975697fa23c6175eb23041272827ae11e34f45fef9",
+      "path": "bin/trivy",
+      "rule": "partial:dangerous-import",
+      "severity": "medium",
+      "location": "import: ptrace"
+    },
+    {
+      "file_sha256": "f1df5812e35a16cca9947b975697fa23c6175eb23041272827ae11e34f45fef9",
+      "path": "bin/trivy",
+      "rule": "partial:network-exec-capability",
+      "severity": "high",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

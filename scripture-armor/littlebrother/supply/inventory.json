@@ -1,6 +1,6 @@
 {
   "schema": "scripture-armor.lb-supply-inventory/1",
-  "updated": "2026-11-18T08:35:10.063Z",
+  "updated": "2026-11-18T15:37:10.297Z",
   "tools": {
     "gobuster": {
       "darwin-arm64": {
@@ -745209,6 +745209,4281 @@
           "reasons": []
         },
         "note": "Armor already ships this tree; this record is evidence for the owner, not a packaging decision. Nothing in the app bundle was modified or executed in place."
+      }
+    },
+    "penclaw": {
+      "darwin-arm64": {
+        "tool": "penclaw",
+        "displayName": "PenClaw (Andrei Petcu)",
+        "version": "0.1.0",
+        "platform": "darwin-arm64",
+        "kind": "git-source-build (Node.js CLI app at a pinned commit)",
+        "recordedAt": "2026-11-18T09:00:00.000Z",
+        "pinnedCommit": "6ce1c55071e791df3a9bdaa3c4903ac5ac71c476",
+        "licence": {
+          "spdx": "MIT",
+          "class": "permissive",
+          "obligations": "MIT: ship LICENSE (Copyright 2026 Andrei Petcu). It is a Node app: the bundled node_modules carry their own licences (MIT / Apache-2.0 / ISC / BSD-3 for the prod deps); the third-party dependency notices must ship — generate them from the pinned package-lock.json before release. No source-offer obligation for the MIT code itself."
+        },
+        "upstream": "https://github.com/andupetcu/penclaw",
+        "signatures": [
+          {
+            "kind": "none",
+            "status": "none-published",
+            "publisherSigns": false,
+            "detail": "upstream publishes no release signatures and no tags; provenance is the pinned git commit 6ce1c55071e791df3a9bdaa3c4903ac5ac71c476 (penclaw-scan skill confirms MIT verified 2026-11-18)"
+          }
+        ],
+        "scans": [
+          {
+            "path": "dist/cli/index.d.ts",
+            "sha256": "43e818adf60173644896298637f47b01d5819b17eda46eaa32d0c7d64724d012",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "index.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "index.d.ts",
+                  "detail": "languages: js (extension .ts -> js; shebang -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 3,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/cli/index.js",
+            "sha256": "9031bd95d992b945e83a624bcd25abd20aae5dc4d6a58c8f2799c64af919385e",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "index.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "index.js",
+                  "detail": "languages: js (extension .js -> js; shebang -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/cli/index.js.map",
+            "sha256": "7233c9f2f060b2bab760849fc79b94e8d72bec2bd07abbba2616e49c33878f99",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/cli/scan.d.ts",
+            "sha256": "dfd51941225f6d6ef25d12942a1aedda57499e246f8a8ac154dfe6225a998c71",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "scan.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "scan.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/cli/scan.js",
+            "sha256": "a10d116e4391140714b4fe6d3d1429523ee26f25d2d52688bb9648581a7149c7",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "scan.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "scan.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 6,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/cli/scan.js.map",
+            "sha256": "727dcfd51eaaee51112338413dfce45f731f14c7afc5b7953d05d21423e2be50",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/config/load-config.d.ts",
+            "sha256": "2027d48fd1301218ef7f7b15c26ae416586e009d75b373e42e56d29a7fd8c6e7",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "load-config.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "load-config.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/config/load-config.js",
+            "sha256": "3de25ca618754333fa26d509985ca05355b427d551c8da1e8021bb3d261a5e49",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "load-config.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "load-config.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/config/load-config.js.map",
+            "sha256": "254220dbeede4d6a8dc97d9814386a1401997b85898823b90775dbfab0d12845",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/crawl/api-fuzzer.d.ts",
+            "sha256": "6a1cf519f95159124bdb84e25aa9a6d1430efa76a5eceefa73b05c0b3da8f80c",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "api-fuzzer.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "api-fuzzer.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/crawl/api-fuzzer.js",
+            "sha256": "21fd057a055a5fca60c56dba308554c3b70f9879e05839bd4b76b77bbffb94f0",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "api-fuzzer.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "api-fuzzer.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 2,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/crawl/api-fuzzer.js.map",
+            "sha256": "025ab5142115eaea5e82af50255f63de0e6a909346b07ce83105347f6009ac38",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/crawl/browser-crawler.d.ts",
+            "sha256": "9df3d04625a3c920b7aa42e7f429dfd4f5c4f53ee7504c5969a1f3a79f27726c",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "browser-crawler.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "browser-crawler.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/crawl/browser-crawler.js",
+            "sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+            "scan": {
+              "cls": "source",
+              "verdict": "warn",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 2,
+                "medium": 0,
+                "low": 0,
+                "info": 4
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "browser-crawler.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "browser-crawler.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "src-eval-call",
+                  "severity": "high",
+                  "location": "browser-crawler.js:250",
+                  "detail": "eval() executes a string as code"
+                },
+                {
+                  "rule": "src-eval-call",
+                  "severity": "high",
+                  "location": "browser-crawler.js:263",
+                  "detail": "eval() executes a string as code"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "browser-crawler.js:250",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "browser-crawler.js:263",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "flagged by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4): warn"
+            }
+          },
+          {
+            "path": "dist/crawl/browser-crawler.js.map",
+            "sha256": "2d4a56714b9aec5fd852c9816d72cca15a74c6207bb7f03a76bd3b8b0da5ef2f",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/dynamic/directory-scanner.d.ts",
+            "sha256": "27f9e42a78ee330114fd4f2cd0c77c88201f681a43c6e03c6fd89c05134c5e06",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "directory-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "directory-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/directory-scanner.js",
+            "sha256": "6b67a47017499f412ffe68d069215084712ca755b78644065fd61d0151f8fdfa",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "directory-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "directory-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/directory-scanner.js.map",
+            "sha256": "076bc932cab829ad19213178ff13b62809e553afdd75141778bce2f9a440e744",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/dynamic/jwt-scanner.d.ts",
+            "sha256": "379b11390197ccf5c3723749fe1b913391fb6f20b7ad8808ed940c68b6419e0f",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "jwt-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "jwt-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/jwt-scanner.js",
+            "sha256": "901f21896fd495583e9252f25e05acf70304608c42f3f069a782e9eeb99bd7c8",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "jwt-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "jwt-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/jwt-scanner.js.map",
+            "sha256": "b34c6a33106d26535d80873899aebdf254eff1b7424b44b71dd2ebc2485aebd6",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/dynamic/nuclei-scanner.d.ts",
+            "sha256": "ca116895d2f8fcffcd9bdfa8293787b59bfa5cf115b6309186ff60798fd7b7e6",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "nuclei-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "nuclei-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/nuclei-scanner.js",
+            "sha256": "b35b04e2e41003c3ca7b293a697d43187a1722e981ec1141cb76856a468d6ddb",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "nuclei-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "nuclei-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/nuclei-scanner.js.map",
+            "sha256": "ee32b80c7b79d58f6f0f12487c71dc6a9b6942f3d52f2b78d4db5ad35ab0e55e",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/dynamic/owasp-checks.d.ts",
+            "sha256": "23fb7b896fea1a5a229be6ca055f19aae4a348e2142520359acbc601260e42fe",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "owasp-checks.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "owasp-checks.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/owasp-checks.js",
+            "sha256": "6ddd9f5c4d1e2a7d189fbca4d7b230511f901021c9c8fd702dfda977f8302327",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "owasp-checks.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "owasp-checks.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/dynamic/owasp-checks.js.map",
+            "sha256": "d8f52a6dde34d7ff07f2ae6d3c41b68f929a271cc8f093d7e50ec7b7caaecf2c",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/profiler/profile-target.d.ts",
+            "sha256": "7ebc049b8edca5822785ccaa0706442900639a30148b95309971000e3be1a417",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "profile-target.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "profile-target.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/profiler/profile-target.js",
+            "sha256": "335ad6784838d8bc9078ac23938edba780cbe0cda027de5a206f5ddfe44e2158",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "profile-target.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "profile-target.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/profiler/profile-target.js.map",
+            "sha256": "4ed90b9f70803f5fad3ae202fefbb3f0142bcd255906be2b1ad3b8c121d9d5e3",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/profiler/url-profiler.d.ts",
+            "sha256": "241095dc5e5e7ca0f7f4da298b8385942e90d09d473d888ad61336a7f3337601",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "url-profiler.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "url-profiler.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/profiler/url-profiler.js",
+            "sha256": "0df595667826d37204b9fc5f996cdd1bebe84db1a5ea8624a39a1a9e5b632296",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "url-profiler.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "url-profiler.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/profiler/url-profiler.js.map",
+            "sha256": "906bb3a2aae03b2e6e19c9ae3674e7bdf30e27093769eedeb29212f2ae68cae1",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/reporters/html.d.ts",
+            "sha256": "f744dcbff130a798b179c0e070c64e31fadb94445f211f46a40be363569aa07f",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "html.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "html.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/html.js",
+            "sha256": "7266377e49f793862445bed12fa92b2ec0263ebc064852d956d7f93f22bca73f",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "html.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "html.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/html.js.map",
+            "sha256": "bbfc8fb3cc253abf450abe074d04f002a1f2f0f6ef3887470252dc4e29c77efa",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/reporters/json.d.ts",
+            "sha256": "d9fb849dd97172546cb098066ce1031765013ca0e4722ab2c0f22a0370b1e60d",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "json.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "json.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/json.js",
+            "sha256": "34fdc8884a2d8491334ffa8ffb7bc8364246e9f98d36c18f7463ac09bfb3e7da",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "json.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "json.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/json.js.map",
+            "sha256": "a2e2161041ed3664948f3c3c069b8d3aa91d13f4e5646df48936cb4091b6ba05",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/reporters/markdown.d.ts",
+            "sha256": "0f5c2987cb2d4f17fe562cc754ccdafc266f50c53922b655c33e8b08ab9bb457",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "markdown.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "markdown.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/markdown.js",
+            "sha256": "f7886bcd84eb397fe254bf7a6e7a8edb48c5735c5fb34a96ce8eee37adbc2269",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "markdown.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "markdown.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/markdown.js.map",
+            "sha256": "b1baffa285eb9b2cae0ecf9c89ff8a8d97cb35e1e50f5b8e2d5aecbfbd2ceb61",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/reporters/sarif.d.ts",
+            "sha256": "07efc1f9f70b677bd6b88977238df9f513564515a2aeda11c9ba1e1a3253f300",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "sarif.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "sarif.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/sarif.js",
+            "sha256": "20eb905691eab48e8415afa593f5731722b7c1534f8cd80718424e479fb24877",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "sarif.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "sarif.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/reporters/sarif.js.map",
+            "sha256": "a89de8bc518fa2023cc06dcfbf957839dfdbf04bddc7523fb741a90505f10294",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/scanners/secret-scanner.d.ts",
+            "sha256": "48c0537eccdf7882a947b18c05db1ad7d7fa45e47f84ef303400a1c093abedaa",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "secret-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "secret-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/secret-scanner.js",
+            "sha256": "5dd8aec238abf9883afcff91c941dea068b3127356b3ff9ccd3724be12297360",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 3
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "secret-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "secret-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "secret-scanner.js:124",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/secret-scanner.js.map",
+            "sha256": "7a768eeb9231bca1a6e52652a7f6fbd72f3b817f8f3ec456b5065ab7c34bd945",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/scanners/semgrep-scanner.d.ts",
+            "sha256": "6fe42553186802fd88fe80c7d84f19d5e384f532eb2fc55d5598ecf7af3d6905",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "semgrep-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "semgrep-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/semgrep-scanner.js",
+            "sha256": "a4b43866d30b4fdcef83b8c4289b2e2cbf8de6ad58cdedf9a1e3d7312deb310c",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "semgrep-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "semgrep-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/semgrep-scanner.js.map",
+            "sha256": "e07cc5e2615a4aac255c8f340ecd6499538e77e5be4684e89f72878ebd1f34b4",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/scanners/trivy-scanner.d.ts",
+            "sha256": "6b85c6897a7e809eda222db6fce3cdd7197a3c5338cb698d61e4c1dbd7ebad66",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "trivy-scanner.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "trivy-scanner.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/trivy-scanner.js",
+            "sha256": "8014102faa161e9264746dee064729307ab8de0d5f5848f9914e90cf9f687842",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "trivy-scanner.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "trivy-scanner.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/scanners/trivy-scanner.js.map",
+            "sha256": "001ca2f7371f7713eef8ed186d2c530876b660cbfe916f4912af5ddc62daf13b",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/triage/providers.d.ts",
+            "sha256": "ebd98218437d9b724ea6c85b2dfafc804d104822d1b7c73627b0fe6db35cb294",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "providers.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "providers.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/triage/providers.js",
+            "sha256": "1b5598d9476c1ffa4105d2a7690a2aad7f7d6adb1d35f8b8f311f48c072978bb",
+            "scan": {
+              "cls": "source",
+              "verdict": "warn",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 1,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "providers.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "providers.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "behavior-covert-exfiltration",
+                  "severity": "high",
+                  "location": "providers.js",
+                  "detail": "outbound network channel co-occurs with bulk local data/environment access in one file [behavior: covert-exfiltration]"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "flagged by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4): warn"
+            }
+          },
+          {
+            "path": "dist/triage/providers.js.map",
+            "sha256": "c440eddcbd614f9d1bee647accc14abead81c7e9ac393dc1efbef376604c0dff",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/triage/triage-findings.d.ts",
+            "sha256": "2bb1d36c75e1a37ce78eec34bf4c84d0d9807695816b43c143146f2e8ed03bdf",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "triage-findings.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "triage-findings.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/triage/triage-findings.js",
+            "sha256": "d5c2bbf8863ad903431900c353b33ef6aadb6ad6f65b6533a906892cb8ea341a",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 3
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "triage-findings.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "triage-findings.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "triage-findings.js:177",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/triage/triage-findings.js.map",
+            "sha256": "9f17172feed3413c77696a15d65cf9daa90619228221b450889ba91e1894cf7e",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/types/index.d.ts",
+            "sha256": "74411eb22ddc5c90653aad2dc6091a9c45389399bd701c76ab81d3e4671f6076",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "index.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "index.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 1,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/types/index.js",
+            "sha256": "827c148a2159c5d098f9fe33185b555382ad63931193dda5f41f6af38a6a4445",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "index.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "index.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/types/index.js.map",
+            "sha256": "c4ac53ade294b76aa27a4b8b63477beeecc81827655f68f64c9bc4c7bbeeb817",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/constants.d.ts",
+            "sha256": "52f50c8436c2233480e0381444bdfc97c95c9d458620d504d9c473865dd776a4",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "constants.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "constants.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/constants.js",
+            "sha256": "0343badc97828f69bc1399958c921d60629d81f7b95ed5d18e14d04d25608b1d",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "constants.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "constants.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/constants.js.map",
+            "sha256": "888a45494993e05928f8078bb2de2de24d7400e44f3da40839b021015857f5df",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/errors.d.ts",
+            "sha256": "bedaa244edbe499c1effaec3d2a388662667335c746f735b587820df6916d40d",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "errors.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "errors.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/errors.js",
+            "sha256": "b38e9bd539d89c45d93031128ed67b972b9b0c92571be4eef9f3598d44e85d42",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "errors.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "errors.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/errors.js.map",
+            "sha256": "0f1a3cb300524922d2fb757edece9beeb18aa432b50d2515db4c52e1e770410b",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/fs.d.ts",
+            "sha256": "23699869a1c6e7a9d51dabed333e6e931f0db3aa1872a97f49b619fd382ebea2",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "fs.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "fs.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/fs.js",
+            "sha256": "3d03504f4bfbebf86a4bad7e2c602295d9e2701b9e18ad3bd27c2bf65acf05cd",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "fs.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "fs.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/fs.js.map",
+            "sha256": "09ebadd8d3a20fdb67d46a8b9755bb301145c700117e63a047a9e36199f9dd50",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/http.d.ts",
+            "sha256": "704a15e787291f49c46a10bca298455674b1bff0204d2394349c80d92f9b7227",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "http.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "http.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/http.js",
+            "sha256": "39295ee8be5893828018193b53bb6731a1f37771e1de7156fe337d98634e2ca4",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "http.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "http.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/http.js.map",
+            "sha256": "47f56255b934c20b249ecbc01e21f5ba7898b739f63f58b6c293a192c8a9ca80",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/payloads.d.ts",
+            "sha256": "a63a6de34a10c315b88fe1d630753c568870d70f85ae200d147a41a160ccd6c7",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "payloads.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "payloads.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/payloads.js",
+            "sha256": "9841f7b0fa3b2a7cb8a168bbc82886d6858586abd8f25403f953a4e14b9c5bd9",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "payloads.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "payloads.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/payloads.js.map",
+            "sha256": "c324c0655c0d5008d14708ce5ff95f1cb22e8eebad3cd6eb297b6ed15025902d",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/process.d.ts",
+            "sha256": "fd6b20e190725e6f977bcc2177aa5cac0a3cbd00362404118380183269d2ff3c",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "process.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "process.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/process.js",
+            "sha256": "d54b263573f6a540513c4f210424453c0ea0c6d8d7ee3283c63f6c0f4ce7f394",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 1,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "process.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "process.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "src-child-process",
+                  "severity": "medium",
+                  "location": "process.js:1",
+                  "detail": "child_process import — process execution surface (inventory)"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/process.js.map",
+            "sha256": "99dde7e66895f2b8a1ca8030855f45ca94a0585fece6d97a68f19adde687105c",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/severity.d.ts",
+            "sha256": "bd5f24b966ed9790f986c47bb6e41a2e9dd0cf1c2250e005ac57ff08955cd792",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "severity.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "severity.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/severity.js",
+            "sha256": "59471c154524ead23d52348138769594eeb9f7e2164067cc6c18b461965f2ecd",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "severity.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "severity.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/severity.js.map",
+            "sha256": "567564a77e4baf404b24006d1710757a042846e312bde1d0ab53280e486e4e5d",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "dist/utils/ssrf-guard.d.ts",
+            "sha256": "46374f2135856b0fa01aaee133374cdac8e0fca6f97948489a084f598e7d19c4",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "ssrf-guard.d.ts",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "ssrf-guard.d.ts",
+                  "detail": "languages: js (extension .ts -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/ssrf-guard.js",
+            "sha256": "e9daeba49536fe6c66a0e6de4e756ea48b4662f8c3b6b90345bb8590704e5402",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "ssrf-guard.js",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "ssrf-guard.js",
+                  "detail": "languages: js (extension .js -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "dist/utils/ssrf-guard.js.map",
+            "sha256": "af1678c544035dd226db2d52b29c1a41f606b4cd8cbd615ce59fd8b729e038ce",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/directories.json",
+            "sha256": "90f401f4543f793b1852d764a78dc94c2dbbb2f9d2640db7927a382df67bdf67",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/open-redirect.json",
+            "sha256": "717280bad725bf08653bb96ea7c045b1fe47cca9bd711d522fd16fb4c3a9d7e0",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/path-traversal.json",
+            "sha256": "0366a9eb629fbbe64684199feedda40f7d03e0e105b1eb8065bbd167ec222db0",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/sqli.json",
+            "sha256": "309af7207c13518d97382a154c5eb1c1d7781031f076fbc4823add381aeee85d",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/ssrf.json",
+            "sha256": "532a0742e6ab40107084e0d55f2e91d421dc9361054c804b36c11a5c6c8448b4",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          },
+          {
+            "path": "data/payloads/xss.json",
+            "sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+            "scan": {
+              "cls": "source",
+              "verdict": "warn",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 2,
+                "medium": 0,
+                "low": 0,
+                "info": 5
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "xss.json",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "xss.json",
+                  "detail": "languages: js (extension .json -> config; content -> js) — rules score only for these languages; off-language token matches are recorded as info"
+                },
+                {
+                  "rule": "src-eval-call",
+                  "severity": "high",
+                  "location": "xss.json:21",
+                  "detail": "eval() executes a string as code"
+                },
+                {
+                  "rule": "src-eval-call",
+                  "severity": "high",
+                  "location": "xss.json:369",
+                  "detail": "eval() executes a string as code"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "xss.json:21",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                },
+                {
+                  "rule": "src-py-eval-exec",
+                  "severity": "info",
+                  "location": "xss.json:369",
+                  "detail": "eval/exec of a string as code — NOT APPLICABLE here: the rule is for py, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                },
+                {
+                  "rule": "src-perl-eval-dynamic",
+                  "severity": "info",
+                  "location": "xss.json:21",
+                  "detail": "Perl string-eval of a runtime value (eval $code / eval(&fn) / eval get(...)) — the value is compiled and run as Perl — NOT APPLICABLE here: the rule is for perl, this file is js; token match recorded, not scored (was high under scan-rules/1)"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 2,
+              "summary": "flagged by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4): warn"
+            }
+          },
+          {
+            "path": "node_modules/fsevents/fsevents.node",
+            "sha256": "40f2f51199e4f5fc46fa6b985fb3461bb63e6cd86c62bfa9bcee45ed4438d5fb",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 163626 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 0,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 3
+                },
+                "findings": [
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation, /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices, /usr/lib/libc++.1.dylib, /usr/lib/libSystem.B.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 163626 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 163626 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 0
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "fsevents.node",
+              "spctl": "rejected | source=no usable signature"
+            },
+            "linked": {
+              "status": "ok",
+              "libs": [
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libc++.1.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          },
+          {
+            "path": "node_modules/lightningcss-darwin-arm64/lightningcss.darwin-arm64.node",
+            "sha256": "6ac4ba1cce8aca75dbcafafa1951955dd30d99ca9953fa81020d0c5246cbd317",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 8516384 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 0,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 3
+                },
+                "findings": [
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /Users/runner/work/lightningcss/lightningcss/target/aarch64-apple-darwin/release/deps/liblightningcss_node.dylib, /usr/lib/libSystem.B.dylib, /usr/lib/libiconv.2.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 8516384 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 8516384 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 0
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "lightningcss.darwin-arm64.node",
+              "spctl": "rejected"
+            },
+            "linked": {
+              "status": "foreign-dependency",
+              "libs": [
+                {
+                  "lib": "/Users/runner/work/lightningcss/lightningcss/target/aarch64-apple-darwin/release/deps/liblightningcss_node.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libiconv.2.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          },
+          {
+            "path": "node_modules/@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node",
+            "sha256": "949b6950713cd17cfb1e787699fe261624b20591a364409f966ccda191d2f9bb",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 19455328 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 0,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 24
+                },
+                "findings": [
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#0",
+                    "detail": "embedded endpoint string: https://vitejs.dev/guide/features.html#webassembly"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#1",
+                    "detail": "embedded endpoint string: https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#2",
+                    "detail": "embedded endpoint string: https://github.com/rolldown/rolldown/issues/new?template=panic_report.yml"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#3",
+                    "detail": "embedded endpoint string: https://github.com/rolldown/rolldown/issues/4271"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#4",
+                    "detail": "embedded endpoint string: https://rolldown.rs/reference/InputOptions.resolve#alias"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#5",
+                    "detail": "embedded endpoint string: https://rolldown.rs/reference/TypeAlias.CodeSplittingGroup#entriesaware"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#6",
+                    "detail": "embedded endpoint string: https://rolldown.rs/in-depth/bundling-cjs#require-external-modules"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#7",
+                    "detail": "embedded endpoint string: https://rolldown.rs/in-depth/bundling-cjs"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#8",
+                    "detail": "embedded endpoint string: https://github.com/microsoft/TypeScript/blob/d85767abfd83880cea17cea70f9913e9c4496dcc/src/compiler/"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#9",
+                    "detail": "embedded endpoint string: https://github.com/facebook/regenerator/blob/main/LICENSE"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#10",
+                    "detail": "embedded endpoint string: https://rolldown.rs/guide/troubleshooting#avoiding-direct-evalCommonJsVariableInEsmesm_export_spancj"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#11",
+                    "detail": "embedded endpoint string: https://rollupjs.org/plugin-development/#this-emitfile)"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#12",
+                    "detail": "embedded endpoint string: https://rolldown.rs/options/checks#plugintimingsMissingNameOptionForIifeExportis_umd"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#13",
+                    "detail": "embedded endpoint string: https://rolldown.rs/in-depth/non-esm-output-formats#well-known-import-meta-propertiesDiagnostic"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#14",
+                    "detail": "embedded endpoint string: https://oxc.rs/docs/guide/usage/transformer/typescript.html#partial-namespace-supportNamespaces"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#15",
+                    "detail": "embedded endpoint string: https://oxc.rs/docs/guide/usage/transformer/typescript.html#partial-namespace-supportImport"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#16",
+                    "detail": "embedded endpoint string: https://rolldown.rs/reference/OutputOptions.codeSplitting"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#17",
+                    "detail": "embedded endpoint string: https://github.com/rolldown/rolldown/issues."
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#18",
+                    "detail": "embedded endpoint string: https://github.com/rolldown/rolldown/issues"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#19",
+                    "detail": "embedded endpoint string: https://rolldown.rs/reference/"
+                  },
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "code-loading: 'dlopen' present 4x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /Users/runner/work/rolldown/rolldown/target/aarch64-apple-darwin/release/deps/librolldown_binding.dylib, /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices, /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation, /usr/lib/libiconv.2.dylib, /usr/lib/libSystem.B.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 19455328 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 19455328 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 1
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "librolldown_binding.dylib",
+              "spctl": "rejected"
+            },
+            "linked": {
+              "status": "foreign-dependency",
+              "libs": [
+                {
+                  "lib": "/Users/runner/work/rolldown/rolldown/target/aarch64-apple-darwin/release/deps/librolldown_binding.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libiconv.2.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          },
+          {
+            "path": "node_modules/playwright/node_modules/fsevents/fsevents.node",
+            "sha256": "8e6e4ac89bec65903c90bc6ed7f17f45ecb2464d56fe4bf203620f75b6224292",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 147128 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 0,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 3
+                },
+                "findings": [
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation, /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices, /usr/lib/libc++.1.dylib, /usr/lib/libSystem.B.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 147128 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 147128 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 0
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "-928abb.out",
+              "spctl": "rejected | source=no usable signature"
+            },
+            "linked": {
+              "status": "ok",
+              "libs": [
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libc++.1.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          }
+        ],
+        "origin": {
+          "kind": "git-commit",
+          "repo": "andupetcu/penclaw",
+          "url": "https://github.com/andupetcu/penclaw",
+          "commit": "6ce1c55071e791df3a9bdaa3c4903ac5ac71c476",
+          "sha256": "e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73",
+          "anchor": "sha256 of `git archive --format=tar 6ce1c55071e791df3a9bdaa3c4903ac5ac71c476` (reproducible from the pinned commit; node_modules + dist are build outputs, gitignored)",
+          "file": "penclaw@6ce1c55 (git archive)"
+        },
+        "checksum": {
+          "status": "verified",
+          "algo": "sha256",
+          "checksumSource": "pinned git commit 6ce1c55071e791df3a9bdaa3c4903ac5ac71c476 (local vetted clone)",
+          "expected": "e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73",
+          "detail": "sha256 of the git archive of the pinned commit equals the recorded anchor; the dist/ scanned here was built from this commit"
+        },
+        "extraction": {
+          "tool": "git (local clone)",
+          "files": 97,
+          "problems": []
+        },
+        "notices": [
+          {
+            "path": "LICENSE",
+            "sha256": "77fcdc0779232f17d431f35f992901e46bbffc79b3b6cf09876950bc24c44602",
+            "size": 1069
+          }
+        ],
+        "dataFiles": [
+          {
+            "path": ".penclaw.yml",
+            "role": "engagement config (data file of the card package)",
+            "sha256": "8131fb988cff377f6d8caa6b6cbd6eb32aa22865ccf7e7ba267dbbe0b91812ea",
+            "size": 652,
+            "source": "~/Documents/Codex/2026-11-16/grok-handoff/proofs/pentest-2026-11-18/config/.penclaw.yml",
+            "note": "local-only Ollama triage, guards on; lives outside the repo (engagement-specific)"
+          },
+          {
+            "path": "penclaw-scan/SKILL.md",
+            "role": "penclaw-scan skill (data file of the card package)",
+            "sha256": "077dcbbc6efaaef6fe679502c01f163cc8d34a4f290c0a587fabffda9e4dd6af",
+            "size": 5856,
+            "source": "~/.claude/skills/penclaw-scan/SKILL.md",
+            "note": "Kingmaker method file; confirms MIT verified 2026-11-18 + pinned commit"
+          },
+          {
+            "path": ".penclawrc.yml (repo default)",
+            "role": "repo default config (in the git archive)",
+            "sha256": "79b6c404f626ec6c42e91762216ebea37d9c392f24b84bdecfd35055165f7611",
+            "size": 26
+          }
+        ],
+        "nodeModules": {
+          "source": "package-lock.json (pinned, integrity-locked)",
+          "lockfileSha256": "978a72fe65152c4e0e4d5f91140674da734f60e2388979fde60d306c4d1a2747",
+          "files": 5945,
+          "sizeKiB": 116388,
+          "prodDependencies": [
+            "@anthropic-ai/sdk",
+            "chalk",
+            "commander",
+            "cosmiconfig",
+            "fast-glob",
+            "ignore",
+            "openai",
+            "ora",
+            "playwright",
+            "undici",
+            "yaml"
+          ],
+          "nativeAddons": [
+            "fsevents (x2)",
+            "lightningcss-darwin-arm64 (dev)",
+            "@rolldown/binding-darwin-arm64 (dev)"
+          ],
+          "note": "runtime deps are reconstructed from the pinned package-lock.json; the vetted node_modules on disk also carries devDependencies (vitest, rolldown, lightningcss, tsx) that a production install (npm ci --omit=dev) would not ship. The 4 native .node addons were scanned (static-tables partial; this 8 GB host cannot finish Ghidra). Per-file Armor scan of all 5945 node_modules files is not done here (host capacity); dependency integrity is the lockfile."
+        },
+        "scanSummary": {
+          "pass": 56,
+          "not-applicable": 34,
+          "warn": 3,
+          "unscanned-engine-error": 4
+        },
+        "gate": {
+          "status": "quarantined",
+          "releasable": true,
+          "reasons": [
+            "dist/crawl/browser-crawler.js: warn",
+            "dist/triage/providers.js: warn",
+            "data/payloads/xss.json: warn",
+            "node_modules/fsevents/fsevents.node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 163626 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]",
+            "node_modules/lightningcss-darwin-arm64/lightningcss.darwin-arm64.node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 8516384 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]",
+            "node_modules/@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 19455328 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]",
+            "node_modules/playwright/node_modules/fsevents/fsevents.node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 147128 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]"
+          ],
+          "findingsToAcknowledge": 20,
+          "ownerRelease": "requires an owner-signed acknowledgement of every finding (none supplied)"
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate before execution; the gate never executes a quarantined artifact"
+        }
+      }
+    },
+    "trivy": {
+      "darwin-arm64": {
+        "tool": "trivy",
+        "displayName": "Trivy (Aqua Security)",
+        "version": "0.76.2",
+        "platform": "darwin-arm64",
+        "kind": "homebrew-bottle (single Go binary)",
+        "recordedAt": "2026-11-18T09:00:00.000Z",
+        "licence": {
+          "spdx": "Apache-2.0",
+          "class": "permissive",
+          "obligations": "Apache-2.0: ship the LICENSE text and the NOTICE file unchanged; state changes if modified. Statically linked Go binary: the linked Go modules' notices must also ship (generate from the v0.76.2 go.sum). No source obligation."
+        },
+        "upstream": "https://github.com/aquasecurity/trivy",
+        "signatures": [
+          {
+            "kind": "none",
+            "status": "none-published",
+            "publisherSigns": false,
+            "detail": "Homebrew bottles are not individually publisher-signed; integrity is the bottle sha256 (sh.brew.bottle.digest) in the homebrew/core signed JWS manifest (packages.arm64_tahoe.jws.json), verified here to equal the cached bottle bytes"
+          }
+        ],
+        "scans": [
+          {
+            "path": "bin/trivy",
+            "sha256": "f1df5812e35a16cca9947b975697fa23c6175eb23041272827ae11e34f45fef9",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 211476578 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 1,
+                  "medium": 1,
+                  "low": 0,
+                  "info": 40
+                },
+                "findings": [
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: accept",
+                    "detail": "network-control capability present (import accept) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: bind",
+                    "detail": "network-control capability present (import bind) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: connect",
+                    "detail": "network-control capability present (import connect) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: listen",
+                    "detail": "network-control capability present (import listen) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: socket",
+                    "detail": "network-control capability present (import socket) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "medium",
+                    "location": "import: ptrace",
+                    "detail": "removal-resistance capability present (import ptrace) [behavior: removal-resistance] — presence is a fact; reachability is scored separately"
+                  },
+                  {
+                    "rule": "network-exec-capability",
+                    "severity": "high",
+                    "location": "(whole file)",
+                    "detail": "network capability (accept, bind, connect, listen, socket) together with process execution (execve) and runtime code loading (dlopen) in one binary; fd duplication (dup2) is also imported, so every step of a reverse shell is within reach — the static shape of a remote shell or download-and-execute [behavior: remote-activation]; composition of imports only, no data flow from the network to the executed program is proven"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#0",
+                    "detail": "embedded endpoint string: http://upgradeUpgradechunkednosniffCreatedIM"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#1",
+                    "detail": "embedded endpoint string: https://Basic"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#2",
+                    "detail": "embedded endpoint string: https://s3-fips.AWS4-HMAC-SHA256X-Amz-CredentialX-Amz-Grant-Read/?requestPaymentresponse-expiresupload-id-markerObjectEn"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#3",
+                    "detail": "embedded endpoint string: http://trivy.dev"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#4",
+                    "detail": "embedded endpoint string: https://api.ecr.RepositoryFilterTagResourceInputfailed"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#5",
+                    "detail": "embedded endpoint string: https://ec2-fips.LambdaFunctionArnTrustProviderTypeCustomerGatewayIdImportManifestUrlExportImageTaskIdCapacityRebalanceS"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#6",
+                    "detail": "embedded endpoint string: https://ebs-fips.X-Amz-Data-LengthACCOUNT"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#7",
+                    "detail": "embedded endpoint string: https://sts-fips.TransitiveTagKeysquoted"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#8",
+                    "detail": "embedded endpoint string: https://ecr-fips.RepositoryFiltersSigningProfileArnSubjectIdentifiertoken"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#9",
+                    "detail": "embedded endpoint string: https://oidc-fips.requestedTokenTypemarshal"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#10",
+                    "detail": "embedded endpoint string: https://portal.sso.GetWebIdentityTokenunable"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#11",
+                    "detail": "embedded endpoint string: http://localhost"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#12",
+                    "detail": "embedded endpoint string: http://169.254.170.2EnvConfigCredentialsinvalid"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#13",
+                    "detail": "embedded endpoint string: https://signin-fips./get-resource-policyAWS_ENDPOINT_URL_SSO/assignment/accountsPackedPolicyTooLargeA"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#14",
+                    "detail": "embedded endpoint string: http://localhost:4954"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#15",
+                    "detail": "embedded endpoint string: http://www.debian.orghttp"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#16",
+                    "detail": "embedded endpoint string: https://www.npmjs.comhttps"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#17",
+                    "detail": "embedded endpoint string: http://localhost:8080"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#18",
+                    "detail": "embedded endpoint string: https://s3.dualstack.X-Amz-Checksum-Crc32cX-Amz-Checksum-Sha256X-Amz-Checksum-Sha512X-Amz-Grant-Write-AcpMetadataConfigu"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#19",
+                    "detail": "embedded endpoint string: https://api.ecr-fips.BatchDeleteImageInputCreateRepositoryInputDeleteRepositoryInputin"
+                  },
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "go-build-info",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "Go go1.27.3; main module github.com/aquasecurity/trivy (devel); 381 dependency module(s); CGO_ENABLED=1; -ldflags (none)"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: 'os/exec.(*Cmd).Start' present 5x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: 'syscall.forkExec' present 2x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: 'os.StartProcess' present 1x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: '/bin/sh' present 4x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: 'sh -c' present 2x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "code-loading: 'plugin.Open' present 2x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "code-loading: 'dlopen' present 5x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "download: 'curl ' present 32x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "download: 'wget ' present 14x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "download: 'net/http.(*Client).Do' present 1x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "persistence: '/etc/systemd' present 17x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /usr/lib/libresolv.9.dylib, /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation, /System/Library/Frameworks/Security.framework/Versions/A/Security, /usr/lib/libSystem.B.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 211476578 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 211476578 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 1
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": true,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "a.out",
+              "spctl": "rejected"
+            },
+            "linked": {
+              "status": "ok",
+              "libs": [
+                {
+                  "lib": "/usr/lib/libresolv.9.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+                  "class": "system"
+                },
+                {
+                  "lib": "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          },
+          {
+            "path": "(archive) trivy--0.76.2.arm64_tahoe.bottle.tar.gz",
+            "sha256": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          }
+        ],
+        "origin": {
+          "kind": "homebrew-bottle",
+          "tap": "homebrew/core",
+          "formula": "trivy",
+          "bottle": "0.76.2.arm64_tahoe",
+          "sha256": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+          "size": 59824070,
+          "installedBinarySha256": "f1df5812e35a16cca9947b975697fa23c6175eb23041272827ae11e34f45fef9",
+          "installedBinary": "/opt/homebrew/Cellar/trivy/0.76.2/bin/trivy",
+          "cachedBottle": "~/Library/Caches/Homebrew/downloads/...--trivy--0.76.2.arm64_tahoe.bottle.tar.gz"
+        },
+        "checksum": {
+          "status": "verified",
+          "algo": "sha256",
+          "checksumSource": "homebrew/core signed bottle manifest (sh.brew.bottle.digest for 0.76.2.arm64_tahoe)",
+          "expected": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+          "detail": "cached bottle tarball re-hashed to the manifest digest (976d8d64…); bin/trivy is the Go binary extracted from this bottle"
+        },
+        "extraction": {
+          "tool": "homebrew (tar bottle)",
+          "problems": []
+        },
+        "notices": [
+          {
+            "path": "LICENSE",
+            "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+            "size": 11357
+          },
+          {
+            "path": "NOTICE",
+            "sha256": "aed9bc6dab87c6f6567d20bf0f5c0433a8ccd3ad7873322cf79b9244eb720a1f",
+            "size": 137
+          }
+        ],
+        "scanSummary": {
+          "unscanned-engine-error": 1,
+          "not-applicable": 1
+        },
+        "gate": {
+          "status": "quarantined",
+          "releasable": true,
+          "reasons": [
+            "bin/trivy: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 211476578 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]"
+          ],
+          "findingsToAcknowledge": 3,
+          "ownerRelease": "requires an owner-signed acknowledgement of every finding (none supplied)"
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate before execution"
+        }
+      }
+    },
+    "semgrep": {
+      "darwin-arm64": {
+        "tool": "semgrep",
+        "displayName": "Semgrep OSS CLI (Semgrep Inc.)",
+        "version": "1.185.0",
+        "platform": "darwin-arm64",
+        "kind": "homebrew-bottle (multi-file Python package + OCaml semgrep-core)",
+        "recordedAt": "2026-11-18T09:00:00.000Z",
+        "licence": {
+          "spdx": "LGPL-2.1-only",
+          "class": "weak-copyleft",
+          "obligations": "LGPL-2.1-only (semgrep LICENSE + COPYRIGHT; Homebrew manifest annotation sh.brew.license=LGPL-2.1-only). Armor invokes semgrep as a separate subprocess (it is NOT linked into Armor), so bundling it is an aggregation, not a derivative work: ship the LGPL-2.1 licence text and make the corresponding source of this semgrep version available (a written offer, or include it). semgrep-core (OCaml) ships under the same terms. The Semgrep Registry rules and Semgrep Pro engine are proprietary and are NOT part of the OSS CLI and NOT shipped."
+        },
+        "upstream": "https://github.com/semgrep/semgrep",
+        "signatures": [
+          {
+            "kind": "none",
+            "status": "none-published",
+            "publisherSigns": false,
+            "detail": "Homebrew bottles are not individually publisher-signed; integrity is the bottle sha256 in the homebrew/core signed JWS manifest, verified here to equal the cached bottle bytes"
+          }
+        ],
+        "scans": [
+          {
+            "path": "bin/semgrep",
+            "sha256": "523f1a403c9359d466be2bc44a171872c79b0a87b59e4d695f01d9f7d64f2306",
+            "scan": {
+              "cls": "source",
+              "verdict": "pass",
+              "engine": "scripture-lexical scripture-lexical/1 rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 2
+              },
+              "findings": [
+                {
+                  "rule": "source-lane-notice",
+                  "severity": "info",
+                  "location": "semgrep",
+                  "detail": "pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only"
+                },
+                {
+                  "rule": "source-language",
+                  "severity": "info",
+                  "location": "semgrep",
+                  "detail": "languages: py (shebang -> py) — rules score only for these languages; off-language token matches are recorded as info"
+                }
+              ],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "no findings by Armor scan (scripture-lexical scripture-lexical/1 rules scan-rules/4) at or above the gate threshold"
+            }
+          },
+          {
+            "path": "libexec/.../semgrep/bin/semgrep-core",
+            "sha256": "aba4d61fedb1cd491c8d4a39664dfe8410925b0869b322edd8b924072aaf963c",
+            "scan": {
+              "verdict": "unscanned-engine-error",
+              "error": "ENGINE_NOT_ATTEMPTED: 218014192 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)",
+              "partial": {
+                "label": "PARTIAL analysis (load-only) — not a scan result, never a pass",
+                "verdict": "partial",
+                "confidence": "partial",
+                "engine": "static-tables nm -u + otool -L + Go buildinfo + strings (nm/otool (Xcode cctools) in sandbox-exec) rules scan-rules/4",
+                "counts": {
+                  "critical": 0,
+                  "high": 1,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 32
+                },
+                "findings": [
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: accept",
+                    "detail": "network-control capability present (import accept) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: bind",
+                    "detail": "network-control capability present (import bind) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: connect",
+                    "detail": "network-control capability present (import connect) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: listen",
+                    "detail": "network-control capability present (import listen) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "dangerous-import",
+                    "severity": "info",
+                    "location": "import: socket",
+                    "detail": "network-control capability present (import socket) [behavior: remote-activation] — presence is a fact; reachability is scored separately — calibrated high -> info (scan-rules/2): an ordinary networking import that every network client links; it is scored only in composition with process execution or code loading (network-exec-capability)"
+                  },
+                  {
+                    "rule": "network-exec-capability",
+                    "severity": "high",
+                    "location": "(whole file)",
+                    "detail": "network capability (accept, bind, connect, listen, socket) together with process execution (execv, execve, execvp, system, posix_spawn, posix_spawnp) and runtime code loading (dlopen) in one binary; fd duplication (dup2) is also imported, so every step of a reverse shell is within reach — the static shape of a remote shell or download-and-execute [behavior: remote-activation]; composition of imports only, no data flow from the network to the executed program is proven"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#0",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/cli-reference"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#1",
+                    "detail": "embedded endpoint string: https://semgrep.dev/r"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#2",
+                    "detail": "embedded endpoint string: https://semgrep.dev"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#3",
+                    "detail": "embedded endpoint string: https://semgrep.dev/products/pro-engine/"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#4",
+                    "detail": "embedded endpoint string: https://github.com"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#5",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/metrics."
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#6",
+                    "detail": "embedded endpoint string: https://semgrep.dev."
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#7",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/writing-rules/pattern-syntax"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#8",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/writing-rules/rule-syntax"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#9",
+                    "detail": "embedded endpoint string: https://git-scm.com/docs/gitignore#_pattern_format"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#10",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/metrics"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#11",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/writing-rules/testing-rules#validating-rules"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#12",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/writing-rules/testing-rules/"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#13",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/writing-rules/testing-rules"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#14",
+                    "detail": "embedded endpoint string: http://proxy.example.com:8080"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#15",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/support/"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#16",
+                    "detail": "embedded endpoint string: https://semgrep.dev/docs/running-rules/"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#17",
+                    "detail": "embedded endpoint string: https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#18",
+                    "detail": "embedded endpoint string: https://gitlab.com/gitlab-org/security-products/security-report-schemas/-/blob/master/dist/secret-d"
+                  },
+                  {
+                    "rule": "embedded-endpoint",
+                    "severity": "info",
+                    "location": "string @ strtab#19",
+                    "detail": "embedded endpoint string: https://gitlab.com/gitlab-org/security-products/security-report-schemas/-/blob/master/dist/sast-rep"
+                  },
+                  {
+                    "rule": "static-analysis-limited",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "static analysis is limited: no analyzed functions were reported; missing or malformed observation coverage counters; missing or inconsistent decompiler coverage — verdict capped at warn; an opaque binary cannot earn pass from a blind scan"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: '/bin/sh' present 3x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "process-execution: 'posix_spawn' present 13x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "code-loading: 'dlopen' present 3x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "static-string-indicator",
+                    "severity": "info",
+                    "location": "(string table)",
+                    "detail": "download: 'curl ' present 4x in the file bytes — presence of the text only, no use is proven"
+                  },
+                  {
+                    "rule": "linked-libraries",
+                    "severity": "info",
+                    "location": "(load commands)",
+                    "detail": "linked: /usr/lib/libc++.1.dylib, /usr/lib/libcurl.4.dylib, /opt/homebrew/opt/gmp/lib/libgmp.10.dylib, /opt/homebrew/opt/tree-sitter/lib/libtree-sitter.0.27.dylib, /opt/homebrew/opt/pcre2/lib/libpcre2-8.0.dylib, /opt/homebrew/opt/dwarfutils/lib/libdwarf.2.dylib, /opt/homebrew/opt/zstd/lib/libzstd.1.dylib, /opt/homebrew/opt/libev/lib/libev.4.dylib, /usr/lib/libSystem.B.dylib"
+                  },
+                  {
+                    "rule": "partial-analysis",
+                    "severity": "info",
+                    "location": "(whole file)",
+                    "detail": "PARTIAL ANALYSIS (static tables), not a scan result: full analysis did not complete (ENGINE_NOT_ATTEMPTED: 218014192 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)); only the dynamic import table, linked libraries, Go build information and embedded strings/function names were read — no disassembly, no call graph, no sink reachability, no decompilation, no data flow. Findings are a lower bound and their absence proves nothing; the verdict is 'partial', never 'pass'"
+                  }
+                ],
+                "shortfalls": [
+                  {
+                    "kind": "partial-analysis",
+                    "what": "disassembly, call graph, sink reachability, decompilation, data flow",
+                    "disposition": "not-performed",
+                    "reason": "ENGINE_NOT_ATTEMPTED: 218014192 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)"
+                  }
+                ],
+                "durationMs": 1
+              }
+            },
+            "codesign": {
+              "kind": "codesign",
+              "status": "adhoc",
+              "adhoc": true,
+              "linkerSigned": false,
+              "authority": [],
+              "teamIdentifier": "not set",
+              "identifier": "semgrep-core-5555494481b3445578ee3ebfa1a9f8c4b6967d9b",
+              "spctl": "rejected"
+            },
+            "linked": {
+              "status": "foreign-dependency",
+              "libs": [
+                {
+                  "lib": "/usr/lib/libc++.1.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/usr/lib/libcurl.4.dylib",
+                  "class": "system"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/gmp/lib/libgmp.10.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/tree-sitter/lib/libtree-sitter.0.27.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/pcre2/lib/libpcre2-8.0.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/dwarfutils/lib/libdwarf.2.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/zstd/lib/libzstd.1.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/opt/homebrew/opt/libev/lib/libev.4.dylib",
+                  "class": "foreign"
+                },
+                {
+                  "lib": "/usr/lib/libSystem.B.dylib",
+                  "class": "system"
+                }
+              ]
+            }
+          },
+          {
+            "path": "(archive) semgrep--1.185.0.arm64_tahoe.bottle.tar.gz",
+            "sha256": "ece35c3762a403a85645b12ff7c65f6a5c613a8c9692e63544538c475043975d",
+            "scan": {
+              "cls": "data",
+              "verdict": "not-applicable",
+              "engine": "none none rules scan-rules/4",
+              "confidence": "full",
+              "counts": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              },
+              "findings": [],
+              "shortfalls": [],
+              "durationMs": 0,
+              "summary": "data class (not code) per Armor scan (none none rules scan-rules/4)"
+            }
+          }
+        ],
+        "origin": {
+          "kind": "homebrew-bottle",
+          "tap": "homebrew/core",
+          "formula": "semgrep",
+          "bottle": "1.185.0.arm64_tahoe",
+          "sha256": "ece35c3762a403a85645b12ff7c65f6a5c613a8c9692e63544538c475043975d",
+          "size": 55022280,
+          "wrapperSha256": "523f1a403c9359d466be2bc44a171872c79b0a87b59e4d695f01d9f7d64f2306",
+          "semgrepCoreSha256": "aba4d61fedb1cd491c8d4a39664dfe8410925b0869b322edd8b924072aaf963c",
+          "note": "multi-file install: bin/semgrep (Python wrapper) + libexec Python venv + semgrep-core (Mach-O arm64). NOT a single binary."
+        },
+        "checksum": {
+          "status": "verified",
+          "algo": "sha256",
+          "checksumSource": "homebrew/core signed bottle manifest (sh.brew.bottle.digest for 1.185.0.arm64_tahoe)",
+          "expected": "ece35c3762a403a85645b12ff7c65f6a5c613a8c9692e63544538c475043975d",
+          "detail": "cached bottle tarball re-hashed to the manifest digest (ece35c37…)"
+        },
+        "extraction": {
+          "tool": "homebrew (tar bottle)",
+          "problems": []
+        },
+        "notices": [
+          {
+            "path": "LICENSE",
+            "sha256": "20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331",
+            "size": 26526
+          },
+          {
+            "path": "COPYRIGHT",
+            "sha256": "0f90eaca8e598c6c67a6cda7beb4470518fb2dababc996b3898344d380769aca",
+            "size": 694
+          }
+        ],
+        "scanSummary": {
+          "pass": 1,
+          "unscanned-engine-error": 1,
+          "not-applicable": 1
+        },
+        "gate": {
+          "status": "quarantined",
+          "releasable": true,
+          "reasons": [
+            "libexec/.../semgrep/bin/semgrep-core: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 218014192 bytes exceeds this host's Ghidra cap (1 bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)) [partial: partial]"
+          ],
+          "findingsToAcknowledge": 2,
+          "ownerRelease": "requires an owner-signed acknowledgement of every finding (none supplied)"
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate before execution"
+        }
+      }
+    },
+    "chromium-headless-shell": {
+      "darwin-arm64": {
+        "tool": "chromium-headless-shell",
+        "displayName": "Chromium headless shell (Playwright build 1208)",
+        "version": "playwright-1208",
+        "platform": "darwin-arm64",
+        "kind": "playwright-browser",
+        "recordedAt": "2026-11-18T09:00:00.000Z",
+        "licence": {
+          "spdx": "BSD-3-Clause",
+          "class": "permissive",
+          "obligations": "Chromium core is BSD-3-Clause; the build bundles many third-party components under their own licences (chrome://credits; LICENSE.headless_shell aggregates them). Ship LICENSE.headless_shell. Some bundled components (e.g. FFmpeg) are LGPL — verify and meet their terms before release."
+        },
+        "upstream": "https://www.chromium.org / https://playwright.dev",
+        "signatures": [
+          {
+            "kind": "none",
+            "status": "none-published",
+            "publisherSigns": false,
+            "detail": "Playwright browser builds are served from the Playwright CDN pinned by revision (1208); per-build publisher signatures are not published"
+          }
+        ],
+        "scans": [],
+        "origin": {
+          "kind": "playwright-browser",
+          "revision": "1208",
+          "product": "chrome-headless-shell-mac-arm64",
+          "downloadSource": "https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1208/chromium-headless-shell-mac-arm64.zip (pinned revision 1208; NOT fetched — bytes not on this host)",
+          "sha256": null,
+          "note": "the headless_shell binary is NOT materialized on this host (only ABOUT + LICENSE.headless_shell are present in ~/Library/Caches/ms-playwright/chromium_headless_shell-1208). Its sha256 cannot be recorded, and no Armor scan is possible, until the pinned build is on disk. AGENT-RULES forbid fetching tool binaries."
+        },
+        "checksum": {
+          "status": "absent",
+          "detail": "binary not present on this host; nothing to verify"
+        },
+        "extraction": {
+          "tool": "(none — bytes not present)",
+          "problems": [
+            "artifact binary not present on this host"
+          ]
+        },
+        "notices": [
+          {
+            "path": "LICENSE.headless_shell",
+            "sha256": "3dd0b721fdd8bf47701d0af44afac5089046c2f44ecada1c526c73661051115a",
+            "size": 1555654
+          },
+          {
+            "path": "ABOUT",
+            "sha256": "34d078ce3003087a8374e7c6156fda374769b8047d6ddaf419d66414aa48edfb",
+            "size": 248
+          }
+        ],
+        "scanSummary": {},
+        "gate": {
+          "status": "quarantined",
+          "releasable": false,
+          "reasons": [
+            "origin not recorded",
+            "checksum absent: binary not present on this host; nothing to verify",
+            "extraction: artifact binary not present on this host",
+            "no Armor scan recorded"
+          ],
+          "findingsToAcknowledge": 0
+        },
+        "behaviour": {
+          "result": "blocked",
+          "evidence": "quarantined by the supply gate (bytes not present; provenance incomplete)"
+        }
       }
     }
   }

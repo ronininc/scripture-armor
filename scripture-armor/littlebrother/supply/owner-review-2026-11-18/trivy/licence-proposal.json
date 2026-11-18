@@ -1,0 +1,50 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "trivy",
+  "platform": "darwin-arm64",
+  "version": "0.76.2",
+  "kind": "homebrew-bottle (single Go binary)",
+  "upstream": "https://github.com/aquasecurity/trivy",
+  "artifact_url": "homebrew/core bottle trivy 0.76.2 arm64_tahoe",
+  "artifact_sha256": "976d8d64e7bb0e9a8083545c12e3faa7c2c742148c0d8125f02d85e005cb7e1d",
+  "artifact_local": "installed Homebrew bottle (re-hashed to the signed manifest digest)",
+  "licence": {
+    "spdx": "Apache-2.0",
+    "class": "permissive",
+    "matrix": "Apache-2.0 (tool); statically linked Go modules (licences absent from the binary)",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "Apache-2.0 permits commercial redistribution with the LICENSE + NOTICE; the Go module notices are not yet collected."
+  },
+  "evidence": [
+    {
+      "path": "LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "size": 11357,
+      "source": "gate record notices (read from the installed artifact)",
+      "localCheck": "re-hashed OK (installed/vetted bytes present)"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "aed9bc6dab87c6f6567d20bf0f5c0433a8ccd3ad7873322cf79b9244eb720a1f",
+      "size": 137,
+      "source": "gate record notices (read from the installed artifact)",
+      "localCheck": "re-hashed OK (installed/vetted bytes present)"
+    }
+  ],
+  "obligations": [
+    "Apache-2.0: ship the LICENSE text and the NOTICE file unchanged; state changes if modified. Statically linked Go binary: the linked Go modules' notices must also ship (generate from the v0.76.2 go.sum). No source obligation."
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "Go module third-party notices (generate from the v0.76.2 go.sum)",
+    "a full Ghidra scan on a larger host (static-tables partial only here)"
+  ],
+  "stageable_today": "single binary (211 MB) — but only as part of a multi-binary package the card layout cannot assemble today",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend signing (ship). Apache-2.0; provenance is a VERIFIED Homebrew bottle digest (976d8d64…, from the homebrew/core signed JWS manifest, re-hashed to the cached bottle). The binary is 211 MB and this 8 GB host cannot finish Ghidra, so the verdict is unscanned-engine-error with a static-tables partial; the partial's facts (network/exec capability, ptrace import, embedded endpoints) are expected for a vulnerability scanner. Generate the Go module notices from the v0.76.2 go.sum before release.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "penclaw-card agent (hand-built to match owner-ack.mjs draftAck/admissionDraftFor; read-only on the real inventory decision)"
+}

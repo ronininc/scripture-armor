@@ -1,0 +1,52 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "chromium-headless-shell",
+  "platform": "darwin-arm64",
+  "version": "playwright-1208",
+  "kind": "playwright-browser",
+  "upstream": "https://www.chromium.org / https://playwright.dev",
+  "artifact_url": "https://cdn.playwright.dev/.../builds/chromium/1208/chromium-headless-shell-mac-arm64.zip (pinned revision 1208; NOT fetched)",
+  "artifact_sha256": null,
+  "artifact_local": "bytes NOT present on this host",
+  "licence": {
+    "spdx": "BSD-3-Clause",
+    "class": "permissive",
+    "matrix": "BSD-3-Clause (Chromium core) + many bundled third-party components (incl. LGPL FFmpeg)",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "BSD core permits redistribution; bundled components (e.g. FFmpeg LGPL) have their own terms that must be met."
+  },
+  "evidence": [
+    {
+      "path": "LICENSE.headless_shell",
+      "sha256": "3dd0b721fdd8bf47701d0af44afac5089046c2f44ecada1c526c73661051115a",
+      "size": 1555654,
+      "source": "gate record notices (read from the installed artifact)",
+      "localCheck": "re-hashed OK (installed/vetted bytes present)"
+    },
+    {
+      "path": "ABOUT",
+      "sha256": "34d078ce3003087a8374e7c6156fda374769b8047d6ddaf419d66414aa48edfb",
+      "size": 248,
+      "source": "gate record notices (read from the installed artifact)",
+      "localCheck": "re-hashed OK (metadata present; the browser binary is NOT present)"
+    }
+  ],
+  "obligations": [
+    "Chromium core is BSD-3-Clause; the build bundles many third-party components under their own licences (chrome://credits; LICENSE.headless_shell aggregates them). Ship LICENSE.headless_shell. Some bundled components (e.g. FFmpeg) are LGPL — verify and meet their terms before release."
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "the pinned chromium-headless-shell revision-1208 binary on disk (its sha256 + an Armor scan)",
+    "bundled-component licence verification (FFmpeg LGPL etc.)"
+  ],
+  "stageable_today": "no — bytes not present on this host; and the card layout has no browser-staging path",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend NOT signing for admission yet — it CANNOT be admitted. The headless_shell binary is NOT on this host (only ABOUT + LICENSE.headless_shell are present); the gate records no origin sha256 and no scan, so the record is quarantined-not-releasable and apply-batch WILL REFUSE it (provenance). To make it admissible: obtain the pinned Playwright revision-1208 build for darwin-arm64, record its sha256, run the Armor scan, then re-draft. Also confirm bundled-component terms (e.g. FFmpeg LGPL). AGENT-RULES forbid fetching the binary here.",
+  "not_admissible_by_signature": [
+    "provenance: the binary is not present, so origin sha256 and the Armor scan are missing; the gate refuses it whatever is signed (apply-batch refuses)"
+  ],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "penclaw-card agent (hand-built to match owner-ack.mjs draftAck/admissionDraftFor; read-only on the real inventory decision)"
+}

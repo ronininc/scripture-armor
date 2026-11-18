@@ -1,0 +1,151 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "penclaw",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73",
+  "findings": [
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "browser-crawler.js"
+    },
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "browser-crawler.js"
+    },
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "browser-crawler.js:250"
+    },
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "browser-crawler.js:263"
+    },
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "browser-crawler.js:250"
+    },
+    {
+      "file_sha256": "a8d958a00545e1c9a7a1d72ea504d030984dc75be037310cb5c17b71a7fa83de",
+      "path": "dist/crawl/browser-crawler.js",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "browser-crawler.js:263"
+    },
+    {
+      "file_sha256": "1b5598d9476c1ffa4105d2a7690a2aad7f7d6adb1d35f8b8f311f48c072978bb",
+      "path": "dist/triage/providers.js",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "providers.js"
+    },
+    {
+      "file_sha256": "1b5598d9476c1ffa4105d2a7690a2aad7f7d6adb1d35f8b8f311f48c072978bb",
+      "path": "dist/triage/providers.js",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "providers.js"
+    },
+    {
+      "file_sha256": "1b5598d9476c1ffa4105d2a7690a2aad7f7d6adb1d35f8b8f311f48c072978bb",
+      "path": "dist/triage/providers.js",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "providers.js"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "xss.json"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "xss.json"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "xss.json:21"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "xss.json:369"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "xss.json:21"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "xss.json:369"
+    },
+    {
+      "file_sha256": "37421fb9b446b79b2fafbdd4d06fe95154f165043212749d289d7de8dd4e842d",
+      "path": "data/payloads/xss.json",
+      "rule": "src-perl-eval-dynamic",
+      "severity": "info",
+      "location": "xss.json:21"
+    },
+    {
+      "file_sha256": "40f2f51199e4f5fc46fa6b985fb3461bb63e6cd86c62bfa9bcee45ed4438d5fb",
+      "path": "node_modules/fsevents/fsevents.node",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "6ac4ba1cce8aca75dbcafafa1951955dd30d99ca9953fa81020d0c5246cbd317",
+      "path": "node_modules/lightningcss-darwin-arm64/lightningcss.darwin-arm64.node",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "949b6950713cd17cfb1e787699fe261624b20591a364409f966ccda191d2f9bb",
+      "path": "node_modules/@rolldown/binding-darwin-arm64/rolldown-binding.darwin-arm64.node",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "8e6e4ac89bec65903c90bc6ed7f17f45ecb2464d56fe4bf203620f75b6224292",
+      "path": "node_modules/playwright/node_modules/fsevents/fsevents.node",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

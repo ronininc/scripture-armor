@@ -1,0 +1,13 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "penclaw",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "e0f6fc72f4a06b4eedeeeee3452772e0bc3965f729b3b50d7debdb3f96c95a73",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "77fcdc0779232f17d431f35f992901e46bbffc79b3b6cf09876950bc24c44602"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}
