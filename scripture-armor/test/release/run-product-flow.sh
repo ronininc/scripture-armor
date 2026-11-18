@@ -10,6 +10,8 @@
 #          LEGACY_NODE      node used to run 1.2.3 from source (default /opt/homebrew/bin/node)
 #          HEAVY_LOCK       shared heavy-job lock dir (default <scratch-dir>/heavy.lock)
 #          GHIDRA_HOME / JDK_HOME / BUILD_NODE   build inputs (defaults: the Homebrew ones used by prior runs)
+#          SCRIPTURE_LB_TOOLKIT  optional: an assembled Little Brother toolkit dir (lb-assemble-toolkit.mjs) to stage;
+#                                the build re-verifies it against the commit's own supply-gate inventory + pinned key
 set -u
 S="$(cd "$1" && pwd)"; E="$2"; COMMIT="${3:-HEAD}"; EXTRA="${4:-}"
 mkdir -p "$E"; E="$(cd "$E" && pwd)"
@@ -33,11 +35,12 @@ P=$(sysctl -n kern.memorystatus_vm_pressure_level); if [ "$P" -ge 4 ]; then log 
 FREEK=$(df -k / | tail -1 | awk '{print $4}'); if [ "$FREEK" -lt 5900000 ]; then log "ABORT: only ${FREEK} KiB free (need >= 5.9 GB before the build)"; exit 75; fi
 rm -rf "$WT" "$PK"; git -C "$REPO" worktree add --detach "$WT" "$SHA" >> "$L" 2>&1 || { log "ABORT: worktree"; exit 1; }
 mkdir -p "$PK"
-log "building UNSIGNED candidate from $SHA"
+log "building UNSIGNED candidate from $SHA (LB toolkit: ${SCRIPTURE_LB_TOOLKIT:-none staged})"
 ( cd "$WT/scripture-armor" && SCRIPTURE_NO_SIGN=1 SCRIPTURE_CLONE_RUNTIMES=1 \
   SCRIPTURE_GHIDRA_HOME="${GHIDRA_HOME:-/opt/homebrew/Cellar/ghidra/12.2/libexec}" \
   SCRIPTURE_JDK_HOME="${JDK_HOME:-/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home}" \
   SCRIPTURE_NODE_BIN="${BUILD_NODE:-/opt/homebrew/bin/node}" SCRIPTURE_ALLOW_NONPORTABLE_NODE=1 \
+  SCRIPTURE_LB_TOOLKIT="${SCRIPTURE_LB_TOOLKIT:-}" \
   nice -n 10 sh mac/build-native-app.sh "$PK/Scripture Armor.app" ) > "$E/build.log" 2>&1
 RC=$?; log "build exit=$RC size=$(du -sh "$PK/Scripture Armor.app" 2>/dev/null | cut -f1) free=$(df -h / | tail -1 | awk '{print $4}')"
 [ $RC -eq 0 ] || exit 1

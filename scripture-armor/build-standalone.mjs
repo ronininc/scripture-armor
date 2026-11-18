@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 import { stageLbToolkit, LB_TOOLKIT_MANIFEST } from './lb-toolkit.mjs';
 import { stageBundledNode, NODE_BIN_REL, PINNED_NODE_VERSION } from './node-runtime.mjs';
-import { assertAdmittedNodeDist, assertPortableMachO, machoLinkage } from './runtime-admission.mjs';
+import { assertAdmittedNodeDist, assertPortableMachO, assertToolkitAdmitted, machoLinkage } from './runtime-admission.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
@@ -191,6 +191,9 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (testOnlyNode) { nodeRuntime.testOnly = true; nodeRuntime.releaseEligible = false; } else nodeRuntime.supplyGate = nodeAdmission;
 
   const lbToolkitDir = opt('--lb-toolkit');
+  // The supply gate is re-verified HERE, at build time, for the exact staged bytes against this tree's inventory and
+  // pinned owner key (2026-11-18): a toolkit directory is never trusted because it exists.
+  if (lbToolkitDir) assertToolkitAdmitted(path.resolve(lbToolkitDir));
   const lbStaged = lbToolkitDir ? stageLbToolkit(path.resolve(lbToolkitDir), out) : null;
 
   const records = collectBundleRecords(out);

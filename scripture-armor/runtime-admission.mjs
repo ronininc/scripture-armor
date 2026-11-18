@@ -11,6 +11,8 @@
 //                                                 condition re-verified (packagingAdmission), and the dist's bin/node
 //                                                 and LICENSE bytes must be bytes the gate scanned/recorded.
 //                                                 Runs BEFORE anything executes the candidate binary.
+//   assertToolkitAdmitted(dir)                    every Little Brother toolkit binary staged by --lb-toolkit must be
+//                                                 admitted (packagingAdmission) for exactly its staged bytes.
 //   machoLinkage(root) / assertPortableMachO(root) every Mach-O under root may load only /usr/lib, /System or a
 //                                                 path that resolves inside root (@rpath/@loader_path/@executable_path);
 //                                                 an absolute LC_RPATH outside root is also refused.
@@ -111,4 +113,27 @@ export function assertPortableMachO(root, { what = 'bundle' } = {}) {
     throw new Error(`release refused: ${r.violations.length} Mach-O load(s) in the ${what} reach outside /usr/lib, /System and the bundle:\n  - ${shown.join('\n  - ')}${r.violations.length > 25 ? `\n  … ${r.violations.length - 25} more` : ''}`);
   }
   return r;
+}
+
+/**
+ * LITTLE BROTHER TOOLKIT build-time re-verification (2026-11-18): build-standalone calls this before staging a prepared toolkit directory, so
+ * a toolkit directory that did not come out of lb-assemble-toolkit.mjs (or whose gate state changed since) cannot be packaged.
+ * Every manifest tool must be admitted by packagingAdmission for exactly its manifest bytes, against the BUILD TREE's
+ * own inventory and pinned owner key. Throws 'release refused: …' listing every refusal.
+ */
+export function assertToolkitAdmitted(toolkitDir, { platform = `${process.platform}-${process.arch}`, inventoryFile = INVENTORY_FILE, ownerKeyPem = readOwnerKey() } = {}) {
+  const m = JSON.parse(fs.readFileSync(path.join(toolkitDir, 'toolkit.json'), 'utf8'));
+  let inventory;
+  try { inventory = readGateState(inventoryFile); } catch (e) { throw new Error(`release refused: Little Brother toolkit: ${e.message}`); }
+  const refused = [];
+  for (const t of m.tools ?? []) {
+    const bin = path.join(toolkitDir, 'bin', platform, path.posix.basename(String(t.path)));
+    let got = null;
+    try { const st = fs.lstatSync(bin); if (st.isSymbolicLink() || !st.isFile()) throw new Error('not a regular file (links are refused)'); got = sha256File(bin); } catch (e) { refused.push(`${t.name}: ${e.message}`); continue; }
+    if (got !== t.sha256) { refused.push(`${t.name}: staged bytes do not match the manifest`); continue; }
+    const a = packagingAdmission(inventory?.tools?.[t.name]?.[platform] ?? null, { tool: t.name, platform, sha256: got, ownerKeyPem });
+    if (!a.admitted) refused.push(`${t.name}: ${a.reasons.slice(0, 6).join('; ')}`);
+  }
+  if (refused.length) throw new Error(`release refused: Little Brother toolkit not admitted by the supply gate: ${refused.join(' | ')}`);
+  return { platform, tools: (m.tools ?? []).map((t) => t.name) };
 }
