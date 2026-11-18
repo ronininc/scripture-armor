@@ -1,0 +1,1593 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "john",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "f5d123f82983c53d8cc598e174394b074be7a77756f5fb5ed8515918c81e7f3b",
+  "findings": [
+    {
+      "file_sha256": "bf71c778cba1adcae7cd0ffdb9f91ba1a5317defd749589e8191d9e868cb14cb",
+      "path": "john-1.9.0-jumbo-1/run/1password2john.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "1password2john.py"
+    },
+    {
+      "file_sha256": "bf71c778cba1adcae7cd0ffdb9f91ba1a5317defd749589e8191d9e868cb14cb",
+      "path": "john-1.9.0-jumbo-1/run/1password2john.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "1password2john.py:128"
+    },
+    {
+      "file_sha256": "6c599c2b9d52f19c09e8248258002752c3d1d7e72aeed457449ae490e59d0563",
+      "path": "john-1.9.0-jumbo-1/run/codepage.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "codepage.pl"
+    },
+    {
+      "file_sha256": "6c599c2b9d52f19c09e8248258002752c3d1d7e72aeed457449ae490e59d0563",
+      "path": "john-1.9.0-jumbo-1/run/codepage.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "codepage.pl:37"
+    },
+    {
+      "file_sha256": "3fc1ded397d8f7cf819247a2e70a485162cf5e2e225cf89d52320c04af068927",
+      "path": "john-1.9.0-jumbo-1/run/dmg2john.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "dmg2john.py"
+    },
+    {
+      "file_sha256": "3fc1ded397d8f7cf819247a2e70a485162cf5e2e225cf89d52320c04af068927",
+      "path": "john-1.9.0-jumbo-1/run/dmg2john.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "dmg2john.py:24"
+    },
+    {
+      "file_sha256": "3fc1ded397d8f7cf819247a2e70a485162cf5e2e225cf89d52320c04af068927",
+      "path": "john-1.9.0-jumbo-1/run/dmg2john.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "dmg2john.py:25"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "ExifTool.pm:4948"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:1781"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:1787"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:1788"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:2782"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:3625"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:3746"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4230"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4383"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4384"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4452"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4454"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4455"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4832"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4833"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4887"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4888"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4946"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4964"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4965"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "ExifTool.pm:4995"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "ExifTool.pm:4948"
+    },
+    {
+      "file_sha256": "e8993a1fdefe187c01b955ecd07614cc2de3801c6095ba9ceb928b63e2cb7163",
+      "path": "john-1.9.0-jumbo-1/run/lib/ExifTool.pm",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "ExifTool.pm"
+    },
+    {
+      "file_sha256": "06ffae7c9d29046ea485713aa9d3e6bde7907b5cbb80d4e0aae2d2af504ae157",
+      "path": "john-1.9.0-jumbo-1/run/netntlm.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "netntlm.pl"
+    },
+    {
+      "file_sha256": "06ffae7c9d29046ea485713aa9d3e6bde7907b5cbb80d4e0aae2d2af504ae157",
+      "path": "john-1.9.0-jumbo-1/run/netntlm.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "netntlm.pl:183"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "pass_gen.pl"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:555"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:557"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:559"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:561"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:563"
+    },
+    {
+      "file_sha256": "8269157caf2600a774661df2870b1ffb706a918e1f52057c2623afff6ded3e4a",
+      "path": "john-1.9.0-jumbo-1/run/pass_gen.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pass_gen.pl:565"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "pdf2john.pl:692"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:292"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:397"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:892"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:893"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:1272"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:1450"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "pdf2john.pl:1451"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdf2john.pl:692"
+    },
+    {
+      "file_sha256": "c05d0c614e2bf7768f2b6dd1a68b570cc6c6a66fa22e95cee92fcc3e8b771f6f",
+      "path": "john-1.9.0-jumbo-1/run/pdf2john.pl",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "pdf2john.pl"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "config.guess"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:141"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:152"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:185"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:361"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:454"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:551"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:631"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:671"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:697"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:911"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:954"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:969"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:1259"
+    },
+    {
+      "file_sha256": "e0c1d7ef8ce964fb57c35e7704ae8661d7e4ca87d6a3c18950e503ae26b62319",
+      "path": "john-1.9.0-jumbo-1/src/config.guess",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "config.guess:1374"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "configure"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:121"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:199"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:293"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:324"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:357"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:377"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:379"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:384"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:394"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:470"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:857"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:920"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:946"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1150"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1166"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1197"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1230"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1235"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1328"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1329"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1330"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1331"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1546"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1567"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1584"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1613"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1629"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1650"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1667"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1677"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1692"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1825"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1875"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1889"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1898"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1900"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1904"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1907"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1919"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1922"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1925"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1989"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1992"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1994"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:1998"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2010"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2055"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2057"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2062"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2065"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2078"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2081"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2110"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2116"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2119"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2132"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2135"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2177"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2179"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2185"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2192"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2195"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2208"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2211"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2233"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2235"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2239"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2246"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2249"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2374"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2383"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2384"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2409"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2424"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2540"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2541"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2542"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2543"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:2566"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4130"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4183"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4253"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4309"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4320"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4366"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:4915"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7378"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7389"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7391"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7395"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7607"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7616"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:7617"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:8335"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:12634"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13013"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13068"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13214"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13248"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13257"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13258"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:13967"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:14259"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:14386"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:14395"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:14396"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:14825"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:15034"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:15061"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:15093"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:15102"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:15103"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16512"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16521"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16522"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16730"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16787"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16797"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16799"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16804"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16814"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16921"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:16954"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:17254"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:17510"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:17705"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:17731"
+    },
+    {
+      "file_sha256": "f37b90ee99620c94a761519e5b0a47a590302284f9a2882a633c929091c3cb6e",
+      "path": "john-1.9.0-jumbo-1/src/configure",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "configure:17744"
+    },
+    {
+      "file_sha256": "608b76d735bb2ec2bcb1271644c3d5e7a428fb8d2338e114e8a48ebf91ccfd23",
+      "path": "john-1.9.0-jumbo-1/src/install-sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "install-sh"
+    },
+    {
+      "file_sha256": "608b76d735bb2ec2bcb1271644c3d5e7a428fb8d2338e114e8a48ebf91ccfd23",
+      "path": "john-1.9.0-jumbo-1/src/install-sh",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "install-sh:399"
+    },
+    {
+      "file_sha256": "608b76d735bb2ec2bcb1271644c3d5e7a428fb8d2338e114e8a48ebf91ccfd23",
+      "path": "john-1.9.0-jumbo-1/src/install-sh",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "install-sh:438"
+    },
+    {
+      "file_sha256": "608b76d735bb2ec2bcb1271644c3d5e7a428fb8d2338e114e8a48ebf91ccfd23",
+      "path": "john-1.9.0-jumbo-1/src/install-sh",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "install-sh:478"
+    },
+    {
+      "file_sha256": "34c953f9d341a8b282285b2e13f02d65d55d90c237aa629d5a2f53cb10dd14fe",
+      "path": "john-1.9.0-jumbo-1/src/packaging/com.openwall.John.desktop",
+      "rule": "verdict:executable-not-analysed",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "truth.pl"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:39"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:40"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:51"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:52"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:61"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:62"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:71"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:72"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:81"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:82"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:91"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "truth.pl:92"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:39"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:40"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:51"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:52"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:61"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:62"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:71"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:72"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:81"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:82"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:91"
+    },
+    {
+      "file_sha256": "778586ca5b8c7922054be0f6916221b74fef15d9a776e3141e7f917f9cbbba79",
+      "path": "john-1.9.0-jumbo-1/src/truth.pl",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "truth.pl:92"
+    },
+    {
+      "file_sha256": "4d49c4ec4c5803895e242632259afa5a642ec20c5b8ac1e2e3a326e1e6acd683",
+      "path": "john-1.9.0-jumbo-1/src/unused/SHA512_qnx.pm",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "SHA512_qnx.pm"
+    },
+    {
+      "file_sha256": "4d49c4ec4c5803895e242632259afa5a642ec20c5b8ac1e2e3a326e1e6acd683",
+      "path": "john-1.9.0-jumbo-1/src/unused/SHA512_qnx.pm",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "SHA512_qnx.pm:74"
+    },
+    {
+      "file_sha256": "4d49c4ec4c5803895e242632259afa5a642ec20c5b8ac1e2e3a326e1e6acd683",
+      "path": "john-1.9.0-jumbo-1/src/unused/SHA512_qnx.pm",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "SHA512_qnx.pm:74"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

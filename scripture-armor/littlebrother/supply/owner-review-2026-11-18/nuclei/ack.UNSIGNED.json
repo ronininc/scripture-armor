@@ -1,0 +1,18 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "nuclei",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "7d7e291addd1fc29a9bf8d089afe878a9799b20229cbea2fb1693fc40fd4c5f0",
+  "findings": [
+    {
+      "file_sha256": "f427ae885dcd60be25cf27c34a416ef18a803b29e153d5568057d7b6012a454d",
+      "path": "nuclei",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

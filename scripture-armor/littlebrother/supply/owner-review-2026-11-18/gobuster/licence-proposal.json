@@ -1,0 +1,68 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "gobuster",
+  "platform": "darwin-arm64",
+  "version": "3.8.2",
+  "kind": "upstream-binary-release",
+  "upstream": "https://github.com/OJ/gobuster",
+  "artifact_url": "https://github.com/OJ/gobuster/releases/download/v3.8.2/gobuster_Darwin_arm64.tar.gz",
+  "artifact_sha256": "dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/gobuster/gobuster_Darwin_arm64.tar.gz",
+  "licence": {
+    "spdx": "Apache-2.0",
+    "class": "permissive",
+    "matrix": "Apache-2.0 (tool); 15 linked Go modules",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "Apache-2.0 permits commercial redistribution with the licence/NOTICE; module licences absent"
+  },
+  "evidence": [
+    {
+      "path": "LICENSE",
+      "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+      "size": 11357,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/gobuster/gobuster/LICENSE"
+    }
+  ],
+  "linked_modules": {
+    "source": "go version -m (offline, go version go1.27.1 darwin/arm64) on the gated binary",
+    "goVersion": "go1.25.1",
+    "main": "github.com/OJ/gobuster/v3@v3.8.2",
+    "count": 15,
+    "modules": [
+      "github.com/cpuguy83/go-md2man/v2@v2.0.7",
+      "github.com/fatih/color@v1.18.0",
+      "github.com/google/uuid@v1.6.0",
+      "github.com/mattn/go-colorable@v0.1.14",
+      "github.com/mattn/go-isatty@v0.0.20",
+      "github.com/pin/tftp/v3@v3.1.0",
+      "github.com/russross/blackfriday/v2@v2.1.0",
+      "github.com/urfave/cli/v2@v2.27.7",
+      "github.com/xrash/smetrics@v0.0.0-20250705151800-55b8f293f342",
+      "go.uber.org/automaxprocs@v1.6.0",
+      "golang.org/x/crypto@v0.41.0",
+      "golang.org/x/net@v0.43.0",
+      "golang.org/x/sys@v0.35.0",
+      "golang.org/x/term@v0.34.0",
+      "software.sslmate.com/src/go-pkcs12@v0.6.0"
+    ],
+    "commonlyMPL2": []
+  },
+  "obligations": [
+    "Apache-2.0: ship the LICENSE text and any NOTICE file unchanged; state changes if modified. Go module notices (as for the other Go tools) must ship. No source obligation.",
+    "licence matrix: LICENSE (+ any NOTICE) + module notices",
+    "Go: statically linked Go binary: every linked module's licence/notice must ship; modules under MPL-2.0 need their source (or a written offer) made available"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "third-party notices for the linked Go modules (generate from the v3.8.2 go.sum, e.g. go-licenses)"
+  ],
+  "stageable_today": "single binary — stageable (bytes present locally)",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend signing, after the Go module notices are generated and added. Apache-2.0 tool; provenance is a same-release checksum (unsigned upstream). The one critical row is the Go runtime's own start-up shim (runtime.osinit_hack_trampoline -> execve), classified false-positive-not-fixed; the five high rows are ordinary socket imports.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

@@ -1,0 +1,4323 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "python-runtime",
+  "platform": "win-x64",
+  "artifact_sha256": "ecd90d78accb906e3d47f6cdb409a610da10475f94d15ebdd8cb2e0561b71df6",
+  "findings": [
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18000dc54 -> strcpy @ 180003b0b"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18000dc54 -> strcpy @ 18000ee8b"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18000dc54 -> strcpy @ 180008cd9"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180003110 -> strcpy @ 1800032b7"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180003110 -> strcpy @ 180003554"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002af0 -> strcpy @ 180013952"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18000152c -> strcpy @ 180008cd9"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002c70 -> strcpy @ 180003b0b"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002c70 -> strcpy @ 18000ee8b"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002c70 -> strcpy @ 180008cd9"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180001770 -> strcpy"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180013808 -> strcpy"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180003a20 -> strcpy"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18000ee30 -> strcpy"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180003110 -> strcpy"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "17e5d29185878827ce98ccab0506fb6789cef375f8e7d5071fafe2f8664532a9",
+      "path": "python/DLLs/_ctypes.pyd",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "2e8dce389d511bce20423dbe1f71486643d8df6b780f9d1d0b0819761f131ddb",
+      "path": "python/DLLs/_ctypes_test.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "my_strdup -> strcpy @ 1800175f5"
+    },
+    {
+      "file_sha256": "2e8dce389d511bce20423dbe1f71486643d8df6b780f9d1d0b0819761f131ddb",
+      "path": "python/DLLs/_ctypes_test.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "my_strdup -> strcpy"
+    },
+    {
+      "file_sha256": "2e8dce389d511bce20423dbe1f71486643d8df6b780f9d1d0b0819761f131ddb",
+      "path": "python/DLLs/_ctypes_test.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "b163b9117df00583a877d6a36cd46e845a39e715b127363da7ead2dfa20a6e60",
+      "path": "python/DLLs/_multiprocessing.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18000283c -> strcpy @ 180002906"
+    },
+    {
+      "file_sha256": "b163b9117df00583a877d6a36cd46e845a39e715b127363da7ead2dfa20a6e60",
+      "path": "python/DLLs/_multiprocessing.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002524 -> strcpy @ 180002c4a"
+    },
+    {
+      "file_sha256": "b163b9117df00583a877d6a36cd46e845a39e715b127363da7ead2dfa20a6e60",
+      "path": "python/DLLs/_multiprocessing.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180002bcc -> strcpy"
+    },
+    {
+      "file_sha256": "b163b9117df00583a877d6a36cd46e845a39e715b127363da7ead2dfa20a6e60",
+      "path": "python/DLLs/_multiprocessing.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800028b0 -> strcpy"
+    },
+    {
+      "file_sha256": "b163b9117df00583a877d6a36cd46e845a39e715b127363da7ead2dfa20a6e60",
+      "path": "python/DLLs/_multiprocessing.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "564abda332aa5bbd1b7b24bab59ba4f65a03381188fa3d49038201892190a6ec",
+      "path": "python/DLLs/_remote_debugging.pyd",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: WriteProcessMemory"
+    },
+    {
+      "file_sha256": "564abda332aa5bbd1b7b24bab59ba4f65a03381188fa3d49038201892190a6ec",
+      "path": "python/DLLs/_remote_debugging.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "564abda332aa5bbd1b7b24bab59ba4f65a03381188fa3d49038201892190a6ec",
+      "path": "python/DLLs/_remote_debugging.pyd",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002ea0 -> strcpy @ 180002743"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180002cd0 -> strcpy @ 180002743"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800045c0 -> strcpy @ 1800046e1"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800020a0 -> strcpy"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800045c0 -> strcpy"
+    },
+    {
+      "file_sha256": "8a13581b29fbcc324ad0e774dcae06e612da9a37573c6ec5615e8bd16576d209",
+      "path": "python/DLLs/_testbuffer.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "6b8ad022eff920e558263079ed682999605cc88f87b32066ed5231b1d9ee83bd",
+      "path": "python/DLLs/_testcapi.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180017590 -> strcpy @ 1800177a5"
+    },
+    {
+      "file_sha256": "6b8ad022eff920e558263079ed682999605cc88f87b32066ed5231b1d9ee83bd",
+      "path": "python/DLLs/_testcapi.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180017590 -> strcpy"
+    },
+    {
+      "file_sha256": "6b8ad022eff920e558263079ed682999605cc88f87b32066ed5231b1d9ee83bd",
+      "path": "python/DLLs/_testcapi.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "e22abb77feb59c295d3d7a8e88127ab13dd6281bdf6a19311694ab4810fc4ada",
+      "path": "python/DLLs/_tkinter.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180005054 -> strcpy @ 18000437a"
+    },
+    {
+      "file_sha256": "e22abb77feb59c295d3d7a8e88127ab13dd6281bdf6a19311694ab4810fc4ada",
+      "path": "python/DLLs/_tkinter.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18000412c -> strcpy"
+    },
+    {
+      "file_sha256": "e22abb77feb59c295d3d7a8e88127ab13dd6281bdf6a19311694ab4810fc4ada",
+      "path": "python/DLLs/_tkinter.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "9bc754aa32cdc7726a43a883d45203eceea55d50cb4bbd8cf1de4a2521221b73",
+      "path": "python/DLLs/libcrypto-3-x64.dll",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18011d0f0 -> strcpy @ 180119c64"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18011d0f0 -> strcpy @ 180119c7f"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18011f6a0 -> strcpy @ 180119c64"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18011f6a0 -> strcpy @ 180119c7f"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180119bc0 -> strcpy"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "85c1954fd0c2032562b345e89689effe8fb016c89c39161900eca146b78ba106",
+      "path": "python/DLLs/libssl-3-x64.dll",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800ed460 -> CreateProcessW"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TclCreatePipeline -> CreateProcessW"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TclpCreateProcess -> CreateProcessW"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "Tcl_OpenCommandChannel -> CreateProcessW"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800ec880 -> CreateProcessW"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "a1fb45f963b05cb083a97df1449c2023b484eb921d40a463da7501b0f60e0f70",
+      "path": "python/DLLs/tcl90.dll",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: BitBlt"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: GetDC"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18013a3f0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18013a570"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18013a870"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18013aa90"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015a7b0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015a8c0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015aa90"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015b1a0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015bb80"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015be80"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015c000"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015c7f0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015cdf0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015ced0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015cf80"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015d250"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015d6a0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015d9b0"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18015db80"
+    },
+    {
+      "file_sha256": "31f625c52e65d29d126e710ed8bab2ec964cb770e4fc59bc329dfff02cb6ddcf",
+      "path": "python/DLLs/tcl9tk90.dll",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800054dc -> strcpy @ 180003e8c"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800054dc -> strcpy @ 180003ece"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800054dc -> strcpy @ 180003f0b"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180001e30 -> strcpy @ 180003e8c"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180001e30 -> strcpy @ 180003ece"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180001e30 -> strcpy @ 180003f0b"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180003deb -> strcpy"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "44d866d96164484a0f9fe02eedb66d8fc763fcb1560eb5907123e350ca9e01fb",
+      "path": "python/DLLs/unicodedata.pyd",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "0982f187c62fbfc1e8d368c8eb4104b56df71009a6b2823565a699e7b4cd945c",
+      "path": "python/Lib/_aix_support.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_aix_support.py"
+    },
+    {
+      "file_sha256": "0982f187c62fbfc1e8d368c8eb4104b56df71009a6b2823565a699e7b4cd945c",
+      "path": "python/Lib/_aix_support.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_aix_support.py"
+    },
+    {
+      "file_sha256": "0982f187c62fbfc1e8d368c8eb4104b56df71009a6b2823565a699e7b4cd945c",
+      "path": "python/Lib/_aix_support.py",
+      "rule": "src-py-os-system",
+      "severity": "info",
+      "location": "_aix_support.py:10"
+    },
+    {
+      "file_sha256": "0982f187c62fbfc1e8d368c8eb4104b56df71009a6b2823565a699e7b4cd945c",
+      "path": "python/Lib/_aix_support.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "_aix_support.py:23"
+    },
+    {
+      "file_sha256": "038de9860881d8d9852fd73e846b62d79347731c1158b210ec1728f76446f637",
+      "path": "python/Lib/_osx_support.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_osx_support.py"
+    },
+    {
+      "file_sha256": "038de9860881d8d9852fd73e846b62d79347731c1158b210ec1728f76446f637",
+      "path": "python/Lib/_osx_support.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_osx_support.py"
+    },
+    {
+      "file_sha256": "038de9860881d8d9852fd73e846b62d79347731c1158b210ec1728f76446f637",
+      "path": "python/Lib/_osx_support.py",
+      "rule": "src-py-os-system",
+      "severity": "info",
+      "location": "_osx_support.py:58"
+    },
+    {
+      "file_sha256": "038de9860881d8d9852fd73e846b62d79347731c1158b210ec1728f76446f637",
+      "path": "python/Lib/_osx_support.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "_osx_support.py:75"
+    },
+    {
+      "file_sha256": "038de9860881d8d9852fd73e846b62d79347731c1158b210ec1728f76446f637",
+      "path": "python/Lib/_osx_support.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "_osx_support.py:293"
+    },
+    {
+      "file_sha256": "657fa302b8d219a9ec3fe8997cfe1195b6eaa35e9cabbf402c2aa87f07e0ecec",
+      "path": "python/Lib/_pydatetime.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_pydatetime.py"
+    },
+    {
+      "file_sha256": "657fa302b8d219a9ec3fe8997cfe1195b6eaa35e9cabbf402c2aa87f07e0ecec",
+      "path": "python/Lib/_pydatetime.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_pydatetime.py"
+    },
+    {
+      "file_sha256": "657fa302b8d219a9ec3fe8997cfe1195b6eaa35e9cabbf402c2aa87f07e0ecec",
+      "path": "python/Lib/_pydatetime.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "_pydatetime.py:1020"
+    },
+    {
+      "file_sha256": "657fa302b8d219a9ec3fe8997cfe1195b6eaa35e9cabbf402c2aa87f07e0ecec",
+      "path": "python/Lib/_pydatetime.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "_pydatetime.py:1457"
+    },
+    {
+      "file_sha256": "657fa302b8d219a9ec3fe8997cfe1195b6eaa35e9cabbf402c2aa87f07e0ecec",
+      "path": "python/Lib/_pydatetime.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "_pydatetime.py:1813"
+    },
+    {
+      "file_sha256": "9d2dbd4bdef4128f3f0e4958a68921e33dfaa3886e495e381e1e4fffebe4a626",
+      "path": "python/Lib/_pyrepl/console.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "console.py"
+    },
+    {
+      "file_sha256": "9d2dbd4bdef4128f3f0e4958a68921e33dfaa3886e495e381e1e4fffebe4a626",
+      "path": "python/Lib/_pyrepl/console.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "console.py"
+    },
+    {
+      "file_sha256": "9d2dbd4bdef4128f3f0e4958a68921e33dfaa3886e495e381e1e4fffebe4a626",
+      "path": "python/Lib/_pyrepl/console.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "console.py:235"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "fancycompleter.py"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "fancycompleter.py"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "fancycompleter.py:121"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "fancycompleter.py:157"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "fancycompleter.py:121"
+    },
+    {
+      "file_sha256": "4c15537f1c17e97a1c0f92c747a741fb26daca07d5e0d6a216e159dedea222f0",
+      "path": "python/Lib/_pyrepl/fancycompleter.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "fancycompleter.py:157"
+    },
+    {
+      "file_sha256": "6bf86e18aea5d678a1c7c32fc3fae3c2c421bebf81b519130dbc2886ecc8900f",
+      "path": "python/Lib/_pyrepl/main.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "main.py"
+    },
+    {
+      "file_sha256": "6bf86e18aea5d678a1c7c32fc3fae3c2c421bebf81b519130dbc2886ecc8900f",
+      "path": "python/Lib/_pyrepl/main.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "main.py"
+    },
+    {
+      "file_sha256": "6bf86e18aea5d678a1c7c32fc3fae3c2c421bebf81b519130dbc2886ecc8900f",
+      "path": "python/Lib/_pyrepl/main.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "main.py:46"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "pager.py:39"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "pager.py:41"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "pager.py:48"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "pager.py:175"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "pager.py:142"
+    },
+    {
+      "file_sha256": "e5f5d0eb4fc8e6e35915e7346a0ddffa77492c60a614cf24ac4905c08082c8b7",
+      "path": "python/Lib/_pyrepl/pager.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "pager.py"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "annotationlib.py"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "annotationlib.py"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:151"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:173"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:222"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:237"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:964"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:978"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:980"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:983"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:984"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:1108"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "annotationlib.py:1116"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:151"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:173"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "annotationlib.py:222"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "annotationlib.py:237"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:964"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:978"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:980"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:983"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:984"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "annotationlib.py:1108"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "annotationlib.py:1116"
+    },
+    {
+      "file_sha256": "6d56359e05c4995b23ee5a4c105702bad67925eae076f9950dd9522fe2fcfe76",
+      "path": "python/Lib/annotationlib.py",
+      "rule": "src-perl-eval-dynamic",
+      "severity": "info",
+      "location": "annotationlib.py:1116"
+    },
+    {
+      "file_sha256": "48951daceebe910de89278eec8ee0d5b6537922b02844ad07963a2d6d3787a26",
+      "path": "python/Lib/asyncio/__main__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__main__.py"
+    },
+    {
+      "file_sha256": "48951daceebe910de89278eec8ee0d5b6537922b02844ad07963a2d6d3787a26",
+      "path": "python/Lib/asyncio/__main__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__main__.py"
+    },
+    {
+      "file_sha256": "48951daceebe910de89278eec8ee0d5b6537922b02844ad07963a2d6d3787a26",
+      "path": "python/Lib/asyncio/__main__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__main__.py:108"
+    },
+    {
+      "file_sha256": "b9c40e077d5c00dd22a1058ffd3fad8e21c8753b0710f02d97ade7bfdad03493",
+      "path": "python/Lib/asyncio/windows_utils.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "windows_utils.py"
+    },
+    {
+      "file_sha256": "b9c40e077d5c00dd22a1058ffd3fad8e21c8753b0710f02d97ade7bfdad03493",
+      "path": "python/Lib/asyncio/windows_utils.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "windows_utils.py"
+    },
+    {
+      "file_sha256": "b9c40e077d5c00dd22a1058ffd3fad8e21c8753b0710f02d97ade7bfdad03493",
+      "path": "python/Lib/asyncio/windows_utils.py",
+      "rule": "behavior-sensor-access",
+      "severity": "high",
+      "location": "windows_utils.py:56"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "bdb.py"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "bdb.py"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "bdb.py:920"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "bdb.py:932"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "bdb.py:1157"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-shell-eval",
+      "severity": "info",
+      "location": "bdb.py:1167"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "bdb.py:898"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bdb.py:912"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "bdb.py:920"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bdb.py:932"
+    },
+    {
+      "file_sha256": "4424591274df9355ca445c39263eea56dfcc994f02eeb5cb3d11122a9427a8a2",
+      "path": "python/Lib/bdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bdb.py:1157"
+    },
+    {
+      "file_sha256": "69c888362e47838ffbe9e5d31af204fcf2b23e614d629f4e343402b4c8a0f66b",
+      "path": "python/Lib/code.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "code.py"
+    },
+    {
+      "file_sha256": "69c888362e47838ffbe9e5d31af204fcf2b23e614d629f4e343402b4c8a0f66b",
+      "path": "python/Lib/code.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "code.py"
+    },
+    {
+      "file_sha256": "69c888362e47838ffbe9e5d31af204fcf2b23e614d629f4e343402b4c8a0f66b",
+      "path": "python/Lib/code.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "code.py:91"
+    },
+    {
+      "file_sha256": "7a9fbd993f9d43231729980689ec0860fd560690a3399571f216331c32e37abd",
+      "path": "python/Lib/collections/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "7a9fbd993f9d43231729980689ec0860fd560690a3399571f216331c32e37abd",
+      "path": "python/Lib/collections/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "7a9fbd993f9d43231729980689ec0860fd560690a3399571f216331c32e37abd",
+      "path": "python/Lib/collections/__init__.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "__init__.py:447"
+    },
+    {
+      "file_sha256": "7a9fbd993f9d43231729980689ec0860fd560690a3399571f216331c32e37abd",
+      "path": "python/Lib/collections/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:447"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "__init__.py:38"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "__init__.py:106"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:203"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:221"
+    },
+    {
+      "file_sha256": "b1a6276ee15bcb7b820553a5447aa6b792869e51b6aab814e3b92e737aea0ee5",
+      "path": "python/Lib/concurrent/interpreters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "__init__.py:242"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "dataclasses.py"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "dataclasses.py"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "dataclasses.py:789"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "dataclasses.py:791"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-shell-eval",
+      "severity": "info",
+      "location": "dataclasses.py:849"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "dataclasses.py:499"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "dataclasses.py:789"
+    },
+    {
+      "file_sha256": "85284c01e378472f3f431bb699c73cf1ccaaff10d122d72c3bd1b75b548dd813",
+      "path": "python/Lib/dataclasses.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "dataclasses.py:791"
+    },
+    {
+      "file_sha256": "822e293ae054f1bfc3daaa4ccbe45d523314a26845a10d1be5c6c393b04621cb",
+      "path": "python/Lib/doctest.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "doctest.py"
+    },
+    {
+      "file_sha256": "822e293ae054f1bfc3daaa4ccbe45d523314a26845a10d1be5c6c393b04621cb",
+      "path": "python/Lib/doctest.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "doctest.py"
+    },
+    {
+      "file_sha256": "822e293ae054f1bfc3daaa4ccbe45d523314a26845a10d1be5c6c393b04621cb",
+      "path": "python/Lib/doctest.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "doctest.py:1428"
+    },
+    {
+      "file_sha256": "822e293ae054f1bfc3daaa4ccbe45d523314a26845a10d1be5c6c393b04621cb",
+      "path": "python/Lib/doctest.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "doctest.py:2834"
+    },
+    {
+      "file_sha256": "822e293ae054f1bfc3daaa4ccbe45d523314a26845a10d1be5c6c393b04621cb",
+      "path": "python/Lib/doctest.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "doctest.py:2841"
+    },
+    {
+      "file_sha256": "5883d7898b8b0600bdc817ac054b54612e19659485f6cb3ddfc42a912ad45ffd",
+      "path": "python/Lib/gettext.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "gettext.py"
+    },
+    {
+      "file_sha256": "5883d7898b8b0600bdc817ac054b54612e19659485f6cb3ddfc42a912ad45ffd",
+      "path": "python/Lib/gettext.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "gettext.py"
+    },
+    {
+      "file_sha256": "5883d7898b8b0600bdc817ac054b54612e19659485f6cb3ddfc42a912ad45ffd",
+      "path": "python/Lib/gettext.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "gettext.py:223"
+    },
+    {
+      "file_sha256": "5883d7898b8b0600bdc817ac054b54612e19659485f6cb3ddfc42a912ad45ffd",
+      "path": "python/Lib/gettext.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "gettext.py:231"
+    },
+    {
+      "file_sha256": "0378e0b986a11d171ee50ee6dc94913df574ae15a58b0c606c4b60599b58a4dd",
+      "path": "python/Lib/hashlib.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "hashlib.py"
+    },
+    {
+      "file_sha256": "0378e0b986a11d171ee50ee6dc94913df574ae15a58b0c606c4b60599b58a4dd",
+      "path": "python/Lib/hashlib.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "hashlib.py"
+    },
+    {
+      "file_sha256": "0378e0b986a11d171ee50ee6dc94913df574ae15a58b0c606c4b60599b58a4dd",
+      "path": "python/Lib/hashlib.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "hashlib.py:291"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "autocomplete.py"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "autocomplete.py"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "autocomplete.py:189"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "autocomplete.py:193"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "autocomplete.py:225"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "autocomplete.py:189"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "autocomplete.py:193"
+    },
+    {
+      "file_sha256": "753e0337f4f96c3ae74dc6175ba655da2479b439f57e7285630dc631762e581e",
+      "path": "python/Lib/idlelib/autocomplete.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "autocomplete.py:225"
+    },
+    {
+      "file_sha256": "3a723fdf88c0018dfadd19757142a643b01b785c6df17a50bbe21463663ab590",
+      "path": "python/Lib/idlelib/calltip.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "calltip.py"
+    },
+    {
+      "file_sha256": "3a723fdf88c0018dfadd19757142a643b01b785c6df17a50bbe21463663ab590",
+      "path": "python/Lib/idlelib/calltip.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "calltip.py"
+    },
+    {
+      "file_sha256": "3a723fdf88c0018dfadd19757142a643b01b785c6df17a50bbe21463663ab590",
+      "path": "python/Lib/idlelib/calltip.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "calltip.py:140"
+    },
+    {
+      "file_sha256": "3a723fdf88c0018dfadd19757142a643b01b785c6df17a50bbe21463663ab590",
+      "path": "python/Lib/idlelib/calltip.py",
+      "rule": "src-shell-eval",
+      "severity": "info",
+      "location": "calltip.py:142"
+    },
+    {
+      "file_sha256": "3a723fdf88c0018dfadd19757142a643b01b785c6df17a50bbe21463663ab590",
+      "path": "python/Lib/idlelib/calltip.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "calltip.py:140"
+    },
+    {
+      "file_sha256": "aae9e2468a3d05366480864dc56689c65896757faf3b0364b8eef9feb4876a43",
+      "path": "python/Lib/idlelib/debugobj.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "debugobj.py"
+    },
+    {
+      "file_sha256": "aae9e2468a3d05366480864dc56689c65896757faf3b0364b8eef9feb4876a43",
+      "path": "python/Lib/idlelib/debugobj.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "debugobj.py"
+    },
+    {
+      "file_sha256": "aae9e2468a3d05366480864dc56689c65896757faf3b0364b8eef9feb4876a43",
+      "path": "python/Lib/idlelib/debugobj.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "debugobj.py:37"
+    },
+    {
+      "file_sha256": "aae9e2468a3d05366480864dc56689c65896757faf3b0364b8eef9feb4876a43",
+      "path": "python/Lib/idlelib/debugobj.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "debugobj.py:37"
+    },
+    {
+      "file_sha256": "01225c2819a2dc118b252acef97df67d869d2826d25bf8340e51fd48864dc9a9",
+      "path": "python/Lib/idlelib/iomenu.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "iomenu.py"
+    },
+    {
+      "file_sha256": "01225c2819a2dc118b252acef97df67d869d2826d25bf8340e51fd48864dc9a9",
+      "path": "python/Lib/idlelib/iomenu.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "iomenu.py"
+    },
+    {
+      "file_sha256": "01225c2819a2dc118b252acef97df67d869d2826d25bf8340e51fd48864dc9a9",
+      "path": "python/Lib/idlelib/iomenu.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "iomenu.py:363"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "pyshell.py"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "pyshell.py"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pyshell.py:286"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pyshell.py:286"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pyshell.py:790"
+    },
+    {
+      "file_sha256": "358a1a5ee2d2a9935b62dad640187b7540a1ecb2642785c61be9a249186aa7de",
+      "path": "python/Lib/idlelib/pyshell.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pyshell.py:807"
+    },
+    {
+      "file_sha256": "c48fd015bbb50acc4f7555374064cc045f74205a3c7ef05de06b1b162111078f",
+      "path": "python/Lib/idlelib/rpc.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "rpc.py"
+    },
+    {
+      "file_sha256": "c48fd015bbb50acc4f7555374064cc045f74205a3c7ef05de06b1b162111078f",
+      "path": "python/Lib/idlelib/rpc.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "rpc.py"
+    },
+    {
+      "file_sha256": "c48fd015bbb50acc4f7555374064cc045f74205a3c7ef05de06b1b162111078f",
+      "path": "python/Lib/idlelib/rpc.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "rpc.py:542"
+    },
+    {
+      "file_sha256": "c48fd015bbb50acc4f7555374064cc045f74205a3c7ef05de06b1b162111078f",
+      "path": "python/Lib/idlelib/rpc.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "rpc.py:396"
+    },
+    {
+      "file_sha256": "c48fd015bbb50acc4f7555374064cc045f74205a3c7ef05de06b1b162111078f",
+      "path": "python/Lib/idlelib/rpc.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "rpc.py:540"
+    },
+    {
+      "file_sha256": "702f1facff0e9794bcac2240b022f87cd630194e2039047fd81cbd7706a3c660",
+      "path": "python/Lib/idlelib/run.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "run.py"
+    },
+    {
+      "file_sha256": "702f1facff0e9794bcac2240b022f87cd630194e2039047fd81cbd7706a3c660",
+      "path": "python/Lib/idlelib/run.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "run.py"
+    },
+    {
+      "file_sha256": "702f1facff0e9794bcac2240b022f87cd630194e2039047fd81cbd7706a3c660",
+      "path": "python/Lib/idlelib/run.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "run.py:113"
+    },
+    {
+      "file_sha256": "702f1facff0e9794bcac2240b022f87cd630194e2039047fd81cbd7706a3c660",
+      "path": "python/Lib/idlelib/run.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "run.py:113"
+    },
+    {
+      "file_sha256": "702f1facff0e9794bcac2240b022f87cd630194e2039047fd81cbd7706a3c660",
+      "path": "python/Lib/idlelib/run.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "run.py:650"
+    },
+    {
+      "file_sha256": "c9781100756b2d1f79e9cb52390c473fef9defdcbe44436226378b9fbf403465",
+      "path": "python/Lib/importlib/_bootstrap.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_bootstrap.py"
+    },
+    {
+      "file_sha256": "c9781100756b2d1f79e9cb52390c473fef9defdcbe44436226378b9fbf403465",
+      "path": "python/Lib/importlib/_bootstrap.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_bootstrap.py"
+    },
+    {
+      "file_sha256": "c9781100756b2d1f79e9cb52390c473fef9defdcbe44436226378b9fbf403465",
+      "path": "python/Lib/importlib/_bootstrap.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "_bootstrap.py:1464"
+    },
+    {
+      "file_sha256": "c9781100756b2d1f79e9cb52390c473fef9defdcbe44436226378b9fbf403465",
+      "path": "python/Lib/importlib/_bootstrap.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "_bootstrap.py:1095"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "inspect.py"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "inspect.py"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "inspect.py:2204"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "inspect.py:2207"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inspect.py:2204"
+    },
+    {
+      "file_sha256": "c658688867700378d174d2e01c6bfa7419dcbc44f185190c1b37faf037054647",
+      "path": "python/Lib/inspect.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inspect.py:2207"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "config.py"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "config.py"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "config.py:133"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "config.py:155"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "config.py:159"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "config.py:161"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "config.py:133"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "config.py:155"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "config.py:159"
+    },
+    {
+      "file_sha256": "7c04cd5fa3036f462c01b4f4ef00415c68647b7435505c7ac20bf6a985ee3f61",
+      "path": "python/Lib/logging/config.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "config.py:161"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:596"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:598"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:743"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:896"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:907"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "handlers.py:949"
+    },
+    {
+      "file_sha256": "413517dcfddc937bc3ba92ea0d015b5502781fef6e4e9187fbb289f4f886f84c",
+      "path": "python/Lib/logging/handlers.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "connection.py"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "connection.py"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "connection.py:652"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "behavior-sensor-access",
+      "severity": "high",
+      "location": "connection.py:86"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "connection.py:644"
+    },
+    {
+      "file_sha256": "1d660d6518b098ffca5b3f9a0173cf9dd9b50f1fa8cf3cdadf644b3e318b5bd1",
+      "path": "python/Lib/multiprocessing/connection.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "connection.py:688"
+    },
+    {
+      "file_sha256": "6698920db7bfab5ee8ef377525a14c8581c1a7181ce770b30d017768d1933daa",
+      "path": "python/Lib/multiprocessing/managers.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "managers.py"
+    },
+    {
+      "file_sha256": "6698920db7bfab5ee8ef377525a14c8581c1a7181ce770b30d017768d1933daa",
+      "path": "python/Lib/multiprocessing/managers.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "managers.py"
+    },
+    {
+      "file_sha256": "6698920db7bfab5ee8ef377525a14c8581c1a7181ce770b30d017768d1933daa",
+      "path": "python/Lib/multiprocessing/managers.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "managers.py:978"
+    },
+    {
+      "file_sha256": "bf97c6a75e61c67303bb77007369771fe0feb562897fc655a7e74b35ce731391",
+      "path": "python/Lib/multiprocessing/sharedctypes.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "sharedctypes.py"
+    },
+    {
+      "file_sha256": "bf97c6a75e61c67303bb77007369771fe0feb562897fc655a7e74b35ce731391",
+      "path": "python/Lib/multiprocessing/sharedctypes.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "sharedctypes.py"
+    },
+    {
+      "file_sha256": "bf97c6a75e61c67303bb77007369771fe0feb562897fc655a7e74b35ce731391",
+      "path": "python/Lib/multiprocessing/sharedctypes.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "sharedctypes.py:158"
+    },
+    {
+      "file_sha256": "e38307ad8d7a6107ca90a943e2d7a01c9a16fbe4cbac6d0f5087a8bfef4ebf2a",
+      "path": "python/Lib/multiprocessing/spawn.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "spawn.py"
+    },
+    {
+      "file_sha256": "e38307ad8d7a6107ca90a943e2d7a01c9a16fbe4cbac6d0f5087a8bfef4ebf2a",
+      "path": "python/Lib/multiprocessing/spawn.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "spawn.py"
+    },
+    {
+      "file_sha256": "e38307ad8d7a6107ca90a943e2d7a01c9a16fbe4cbac6d0f5087a8bfef4ebf2a",
+      "path": "python/Lib/multiprocessing/spawn.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "spawn.py:130"
+    },
+    {
+      "file_sha256": "e38307ad8d7a6107ca90a943e2d7a01c9a16fbe4cbac6d0f5087a8bfef4ebf2a",
+      "path": "python/Lib/multiprocessing/spawn.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "spawn.py:132"
+    },
+    {
+      "file_sha256": "632248c623b68e40332762c27712154ec25cd34d3965a53e2d2f3286e89a10b3",
+      "path": "python/Lib/optparse.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "optparse.py"
+    },
+    {
+      "file_sha256": "632248c623b68e40332762c27712154ec25cd34d3965a53e2d2f3286e89a10b3",
+      "path": "python/Lib/optparse.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "optparse.py"
+    },
+    {
+      "file_sha256": "632248c623b68e40332762c27712154ec25cd34d3965a53e2d2f3286e89a10b3",
+      "path": "python/Lib/optparse.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "optparse.py:862"
+    },
+    {
+      "file_sha256": "5aa0c2ede47406f28d38c02c82fc573270fd6fab2744c1d9b3ff9b28d8f0d8fd",
+      "path": "python/Lib/pathlib/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "5aa0c2ede47406f28d38c02c82fc573270fd6fab2744c1d9b3ff9b28d8f0d8fd",
+      "path": "python/Lib/pathlib/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "5aa0c2ede47406f28d38c02c82fc573270fd6fab2744c1d9b3ff9b28d8f0d8fd",
+      "path": "python/Lib/pathlib/__init__.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "pdb.py"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "pdb.py"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pdb.py:1598"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pdb.py:2269"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pdb.py:2277"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pdb.py:2279"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "pdb.py:2862"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:233"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:1038"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:1046"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:1075"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:1145"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:1598"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:2269"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:2277"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:2279"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "pdb.py:2862"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pdb.py:3223"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "pdb.py:3025"
+    },
+    {
+      "file_sha256": "be06b7afe04ba87383df002e80de3db5077af53a26dc0d85f8f14388956ec763",
+      "path": "python/Lib/pdb.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "pdb.py:3615"
+    },
+    {
+      "file_sha256": "81cacb01915af5ae1d7162c9d40031bbce2d273044bb02cb3e457149fca0c0e4",
+      "path": "python/Lib/profile.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "profile.py"
+    },
+    {
+      "file_sha256": "81cacb01915af5ae1d7162c9d40031bbce2d273044bb02cb3e457149fca0c0e4",
+      "path": "python/Lib/profile.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "profile.py"
+    },
+    {
+      "file_sha256": "81cacb01915af5ae1d7162c9d40031bbce2d273044bb02cb3e457149fca0c0e4",
+      "path": "python/Lib/profile.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "profile.py:433"
+    },
+    {
+      "file_sha256": "c901de1525a3137f938e077b3faddda0ecdb5031ba0b134104c356777e0bb34d",
+      "path": "python/Lib/profiling/sampling/_sync_coordinator.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_sync_coordinator.py"
+    },
+    {
+      "file_sha256": "c901de1525a3137f938e077b3faddda0ecdb5031ba0b134104c356777e0bb34d",
+      "path": "python/Lib/profiling/sampling/_sync_coordinator.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_sync_coordinator.py"
+    },
+    {
+      "file_sha256": "c901de1525a3137f938e077b3faddda0ecdb5031ba0b134104c356777e0bb34d",
+      "path": "python/Lib/profiling/sampling/_sync_coordinator.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "_sync_coordinator.py:201"
+    },
+    {
+      "file_sha256": "c901de1525a3137f938e077b3faddda0ecdb5031ba0b134104c356777e0bb34d",
+      "path": "python/Lib/profiling/sampling/_sync_coordinator.py",
+      "rule": "src-py-socket",
+      "severity": "medium",
+      "location": "_sync_coordinator.py:96"
+    },
+    {
+      "file_sha256": "d6b03aefc9f6c44c7bc78713679c78c295028fa914319119e5cc4b4954855b1c",
+      "path": "python/Lib/profiling/sampling/_vendor/d3/7.8.5/d3.min.js",
+      "rule": "src-dynamic-function",
+      "severity": "high",
+      "location": "d3.min.js:2"
+    },
+    {
+      "file_sha256": "d6b03aefc9f6c44c7bc78713679c78c295028fa914319119e5cc4b4954855b1c",
+      "path": "python/Lib/profiling/sampling/_vendor/d3/7.8.5/d3.min.js",
+      "rule": "src-child-process-exec-interp",
+      "severity": "high",
+      "location": "d3.min.js:2"
+    },
+    {
+      "file_sha256": "d6b03aefc9f6c44c7bc78713679c78c295028fa914319119e5cc4b4954855b1c",
+      "path": "python/Lib/profiling/sampling/_vendor/d3/7.8.5/d3.min.js",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "d3.min.js"
+    },
+    {
+      "file_sha256": "b941954883268391363ad5e6265485398966d9e5601fe9942a0e69af1c7846dd",
+      "path": "python/Lib/profiling/tracing/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b941954883268391363ad5e6265485398966d9e5601fe9942a0e69af1c7846dd",
+      "path": "python/Lib/profiling/tracing/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b941954883268391363ad5e6265485398966d9e5601fe9942a0e69af1c7846dd",
+      "path": "python/Lib/profiling/tracing/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:117"
+    },
+    {
+      "file_sha256": "09eff763617617141b23af2f6483640787ebbefde042dbc6e5bd2ca989c5c2d1",
+      "path": "python/Lib/pydoc.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "pydoc.py:2070"
+    },
+    {
+      "file_sha256": "09eff763617617141b23af2f6483640787ebbefde042dbc6e5bd2ca989c5c2d1",
+      "path": "python/Lib/pydoc.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "pydoc.py"
+    },
+    {
+      "file_sha256": "09eff763617617141b23af2f6483640787ebbefde042dbc6e5bd2ca989c5c2d1",
+      "path": "python/Lib/pydoc.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "pydoc.py"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "topics.py"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "topics.py"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:1146"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:4287"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5032"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5036"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5117"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5235"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5399"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:5403"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:6506"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:8048"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:8212"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "topics.py:8216"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:1146"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:4287"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5032"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5036"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5117"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5118"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5235"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5399"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:5403"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:6503"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:6506"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:7103"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:8048"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:8212"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:8216"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "topics.py:10082"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "topics.py:10083"
+    },
+    {
+      "file_sha256": "71e51b4ad1f5d8b9b093156f049911cf53da5e6a304ff839aebd632b10751601",
+      "path": "python/Lib/pydoc_data/topics.py",
+      "rule": "src-py-os-system",
+      "severity": "info",
+      "location": "topics.py:13852"
+    },
+    {
+      "file_sha256": "e611fa1cb5378df52e42439000baa85b5ecc67ba77e9dbae147a1f3a9a302050",
+      "path": "python/Lib/rlcompleter.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "rlcompleter.py"
+    },
+    {
+      "file_sha256": "e611fa1cb5378df52e42439000baa85b5ecc67ba77e9dbae147a1f3a9a302050",
+      "path": "python/Lib/rlcompleter.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "rlcompleter.py"
+    },
+    {
+      "file_sha256": "e611fa1cb5378df52e42439000baa85b5ecc67ba77e9dbae147a1f3a9a302050",
+      "path": "python/Lib/rlcompleter.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "rlcompleter.py:158"
+    },
+    {
+      "file_sha256": "e611fa1cb5378df52e42439000baa85b5ecc67ba77e9dbae147a1f3a9a302050",
+      "path": "python/Lib/rlcompleter.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "rlcompleter.py:158"
+    },
+    {
+      "file_sha256": "6d8112c4e30f0e4e1c28e7aebd8191c238c5ba14dad66371803c511bdd882e4f",
+      "path": "python/Lib/runpy.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "runpy.py"
+    },
+    {
+      "file_sha256": "6d8112c4e30f0e4e1c28e7aebd8191c238c5ba14dad66371803c511bdd882e4f",
+      "path": "python/Lib/runpy.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "runpy.py"
+    },
+    {
+      "file_sha256": "6d8112c4e30f0e4e1c28e7aebd8191c238c5ba14dad66371803c511bdd882e4f",
+      "path": "python/Lib/runpy.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "runpy.py:87"
+    },
+    {
+      "file_sha256": "bb103e976d7f6f3b65b03f029831de815cf8ccc9c57e913e274d3217fef95d17",
+      "path": "python/Lib/site-packages/pip/_internal/cli/index_command.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "index_command.py"
+    },
+    {
+      "file_sha256": "bb103e976d7f6f3b65b03f029831de815cf8ccc9c57e913e274d3217fef95d17",
+      "path": "python/Lib/site-packages/pip/_internal/cli/index_command.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "index_command.py"
+    },
+    {
+      "file_sha256": "bb103e976d7f6f3b65b03f029831de815cf8ccc9c57e913e274d3217fef95d17",
+      "path": "python/Lib/site-packages/pip/_internal/cli/index_command.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "index_command.py"
+    },
+    {
+      "file_sha256": "4c1a707bbcdc68fb8174195d8c039985fdb496691a729220180f80a8b72bf1e5",
+      "path": "python/Lib/site-packages/pip/_internal/network/auth.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "auth.py"
+    },
+    {
+      "file_sha256": "4c1a707bbcdc68fb8174195d8c039985fdb496691a729220180f80a8b72bf1e5",
+      "path": "python/Lib/site-packages/pip/_internal/network/auth.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "auth.py"
+    },
+    {
+      "file_sha256": "4c1a707bbcdc68fb8174195d8c039985fdb496691a729220180f80a8b72bf1e5",
+      "path": "python/Lib/site-packages/pip/_internal/network/auth.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "auth.py"
+    },
+    {
+      "file_sha256": "eb56730fd1c99b8483626a19b8423afa3f3c71c108c3effb8956efc3095c2f63",
+      "path": "python/Lib/site-packages/pip/_internal/network/session.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "session.py"
+    },
+    {
+      "file_sha256": "eb56730fd1c99b8483626a19b8423afa3f3c71c108c3effb8956efc3095c2f63",
+      "path": "python/Lib/site-packages/pip/_internal/network/session.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "session.py"
+    },
+    {
+      "file_sha256": "eb56730fd1c99b8483626a19b8423afa3f3c71c108c3effb8956efc3095c2f63",
+      "path": "python/Lib/site-packages/pip/_internal/network/session.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "session.py"
+    },
+    {
+      "file_sha256": "a64913f416b2e08d562e72eb7096c2d6379962c4977170e8eac70d566a8dd8c7",
+      "path": "python/Lib/site-packages/pip/_internal/operations/install/wheel.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "wheel.py"
+    },
+    {
+      "file_sha256": "a64913f416b2e08d562e72eb7096c2d6379962c4977170e8eac70d566a8dd8c7",
+      "path": "python/Lib/site-packages/pip/_internal/operations/install/wheel.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "wheel.py"
+    },
+    {
+      "file_sha256": "a64913f416b2e08d562e72eb7096c2d6379962c4977170e8eac70d566a8dd8c7",
+      "path": "python/Lib/site-packages/pip/_internal/operations/install/wheel.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "wheel.py"
+    },
+    {
+      "file_sha256": "fdbe7d497a1030f21dc4e6e4b438020c1a635b092be3cf73089cdec3d970cf98",
+      "path": "python/Lib/site-packages/pip/_internal/req/req_install.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "req_install.py"
+    },
+    {
+      "file_sha256": "fdbe7d497a1030f21dc4e6e4b438020c1a635b092be3cf73089cdec3d970cf98",
+      "path": "python/Lib/site-packages/pip/_internal/req/req_install.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "req_install.py"
+    },
+    {
+      "file_sha256": "fdbe7d497a1030f21dc4e6e4b438020c1a635b092be3cf73089cdec3d970cf98",
+      "path": "python/Lib/site-packages/pip/_internal/req/req_install.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "req_install.py"
+    },
+    {
+      "file_sha256": "12eddb05ca16db358346387a018db25d517a2dd3c4ea2c9990bb39b4360740c0",
+      "path": "python/Lib/site-packages/pip/_internal/utils/misc.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "misc.py"
+    },
+    {
+      "file_sha256": "12eddb05ca16db358346387a018db25d517a2dd3c4ea2c9990bb39b4360740c0",
+      "path": "python/Lib/site-packages/pip/_internal/utils/misc.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "misc.py"
+    },
+    {
+      "file_sha256": "12eddb05ca16db358346387a018db25d517a2dd3c4ea2c9990bb39b4360740c0",
+      "path": "python/Lib/site-packages/pip/_internal/utils/misc.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "misc.py"
+    },
+    {
+      "file_sha256": "2f9daba8937ef8aab4923011f3ff528bc44911c36550b25d93a562a60f1995f0",
+      "path": "python/Lib/site-packages/pip/_internal/vcs/git.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "git.py"
+    },
+    {
+      "file_sha256": "2f9daba8937ef8aab4923011f3ff528bc44911c36550b25d93a562a60f1995f0",
+      "path": "python/Lib/site-packages/pip/_internal/vcs/git.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "git.py"
+    },
+    {
+      "file_sha256": "2f9daba8937ef8aab4923011f3ff528bc44911c36550b25d93a562a60f1995f0",
+      "path": "python/Lib/site-packages/pip/_internal/vcs/git.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "git.py"
+    },
+    {
+      "file_sha256": "ed98ba02214ac9a4b532d5cd3ba07fa1e6ae4358f52eb004e01db7ec9f987ce2",
+      "path": "python/Lib/site-packages/pip/_vendor/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "ed98ba02214ac9a4b532d5cd3ba07fa1e6ae4358f52eb004e01db7ec9f987ce2",
+      "path": "python/Lib/site-packages/pip/_vendor/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "ed98ba02214ac9a4b532d5cd3ba07fa1e6ae4358f52eb004e01db7ec9f987ce2",
+      "path": "python/Lib/site-packages/pip/_vendor/__init__.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "compat.py"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "compat.py"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "compat.py:27"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "compat.py:36"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "compat.py:69"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "compat.py:70"
+    },
+    {
+      "file_sha256": "530e4a52eb4e2b910c0c1d613dcdf570487c650fc63e4ab4297c3a3823e5441d",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/compat.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "compat.py"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_00401a4e -> CreateProcessW"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 0041b0f4"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 0041b240"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "5fd873e09786a1eaabaa44261e9e30609d88745da040ebb702c1a5069ab345ca",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "81f7936c6d05cadd4a185bb9a8a64abe9a72c937ad979ea5afe672de59123fcc",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_140002da0 -> CreateProcessW"
+    },
+    {
+      "file_sha256": "81f7936c6d05cadd4a185bb9a8a64abe9a72c937ad979ea5afe672de59123fcc",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 1400300f4"
+    },
+    {
+      "file_sha256": "81f7936c6d05cadd4a185bb9a8a64abe9a72c937ad979ea5afe672de59123fcc",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 140030240"
+    },
+    {
+      "file_sha256": "81f7936c6d05cadd4a185bb9a8a64abe9a72c937ad979ea5afe672de59123fcc",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "81f7936c6d05cadd4a185bb9a8a64abe9a72c937ad979ea5afe672de59123fcc",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> CreateProcessW"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14001f0f4"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14001f240"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "acd47a82dc01132e3b8414f683c2e117c18aedbf650a370249fe9fdbc445cda1",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> CreateProcessW"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 004190f4"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 00419240"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "f27b3724964ff524e837374847d2856f7d10a884516fc34200d0a2332a739789",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "f6704d3a1022f69ad6b7e604a927d00ce2f9dae515bfad5a7df9a2e3e4bd2448",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> CreateProcessW"
+    },
+    {
+      "file_sha256": "f6704d3a1022f69ad6b7e604a927d00ce2f9dae515bfad5a7df9a2e3e4bd2448",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14002d0f4"
+    },
+    {
+      "file_sha256": "f6704d3a1022f69ad6b7e604a927d00ce2f9dae515bfad5a7df9a2e3e4bd2448",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14002d240"
+    },
+    {
+      "file_sha256": "f6704d3a1022f69ad6b7e604a927d00ce2f9dae515bfad5a7df9a2e3e4bd2448",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "f6704d3a1022f69ad6b7e604a927d00ce2f9dae515bfad5a7df9a2e3e4bd2448",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> CreateProcessW"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14001e0f4"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 14001e240"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "55b21889fd3d28799b834fba3d29482e7aa1b0519864b790e3914af7cdda666b",
+      "path": "python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "5ea6de7da7008434f8cebfedae76c0d79798f2f74ae064e08609af506ac433fe",
+      "path": "python/Lib/site-packages/pip/_vendor/distro/distro.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "distro.py"
+    },
+    {
+      "file_sha256": "5ea6de7da7008434f8cebfedae76c0d79798f2f74ae064e08609af506ac433fe",
+      "path": "python/Lib/site-packages/pip/_vendor/distro/distro.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "distro.py"
+    },
+    {
+      "file_sha256": "5ea6de7da7008434f8cebfedae76c0d79798f2f74ae064e08609af506ac433fe",
+      "path": "python/Lib/site-packages/pip/_vendor/distro/distro.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "distro.py:442"
+    },
+    {
+      "file_sha256": "bdb4c9d3faee5201b1423944aacaee16688d3d5ca1dadf6afb3c930d3d39df12",
+      "path": "python/Lib/site-packages/pip/_vendor/pkg_resources/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "bdb4c9d3faee5201b1423944aacaee16688d3d5ca1dadf6afb3c930d3d39df12",
+      "path": "python/Lib/site-packages/pip/_vendor/pkg_resources/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "bdb4c9d3faee5201b1423944aacaee16688d3d5ca1dadf6afb3c930d3d39df12",
+      "path": "python/Lib/site-packages/pip/_vendor/pkg_resources/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:1714"
+    },
+    {
+      "file_sha256": "bdb4c9d3faee5201b1423944aacaee16688d3d5ca1dadf6afb3c930d3d39df12",
+      "path": "python/Lib/site-packages/pip/_vendor/pkg_resources/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:1725"
+    },
+    {
+      "file_sha256": "1182c30888011cbfc392e84d4506651e94b6fd4139f8c7ec18bd6131c39af79c",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/formatters/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "1182c30888011cbfc392e84d4506651e94b6fd4139f8c7ec18bd6131c39af79c",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/formatters/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "1182c30888011cbfc392e84d4506651e94b6fd4139f8c7ec18bd6131c39af79c",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/formatters/__init__.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "__init__.py:91"
+    },
+    {
+      "file_sha256": "1182c30888011cbfc392e84d4506651e94b6fd4139f8c7ec18bd6131c39af79c",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/formatters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "__init__.py:91"
+    },
+    {
+      "file_sha256": "1182c30888011cbfc392e84d4506651e94b6fd4139f8c7ec18bd6131c39af79c",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/formatters/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:103"
+    },
+    {
+      "file_sha256": "b3c23fb55968b6b33c7054c69678f0e39518e6c8f98e10f0750cce3a387380d8",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b3c23fb55968b6b33c7054c69678f0e39518e6c8f98e10f0750cce3a387380d8",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "b3c23fb55968b6b33c7054c69678f0e39518e6c8f98e10f0750cce3a387380d8",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/__init__.py",
+      "rule": "src-shell-eval",
+      "severity": "info",
+      "location": "__init__.py:144"
+    },
+    {
+      "file_sha256": "b3c23fb55968b6b33c7054c69678f0e39518e6c8f98e10f0750cce3a387380d8",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:154"
+    },
+    {
+      "file_sha256": "a6d6f97f112c157d3c13bd49e77d6eedc89d53bd4d932721cb6bc128c4678d99",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/_mapping.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "_mapping.py"
+    },
+    {
+      "file_sha256": "a6d6f97f112c157d3c13bd49e77d6eedc89d53bd4d932721cb6bc128c4678d99",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/_mapping.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "_mapping.py"
+    },
+    {
+      "file_sha256": "a6d6f97f112c157d3c13bd49e77d6eedc89d53bd4d932721cb6bc128c4678d99",
+      "path": "python/Lib/site-packages/pip/_vendor/pygments/lexers/_mapping.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "_mapping.py:515"
+    },
+    {
+      "file_sha256": "96fbb30bbbf06a59a5268d13b57885149756aa3f31695b5c15e41dd7bb2f67a6",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/sessions.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "sessions.py"
+    },
+    {
+      "file_sha256": "96fbb30bbbf06a59a5268d13b57885149756aa3f31695b5c15e41dd7bb2f67a6",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/sessions.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "sessions.py"
+    },
+    {
+      "file_sha256": "96fbb30bbbf06a59a5268d13b57885149756aa3f31695b5c15e41dd7bb2f67a6",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/sessions.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "sessions.py:39"
+    },
+    {
+      "file_sha256": "96fbb30bbbf06a59a5268d13b57885149756aa3f31695b5c15e41dd7bb2f67a6",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/sessions.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "sessions.py:48"
+    },
+    {
+      "file_sha256": "96fbb30bbbf06a59a5268d13b57885149756aa3f31695b5c15e41dd7bb2f67a6",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/sessions.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "sessions.py"
+    },
+    {
+      "file_sha256": "bbb3080b2cd04ef7d46b76ac83d9c1bdcae785220f11ceaa8494b18861b04ce9",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/utils.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "utils.py"
+    },
+    {
+      "file_sha256": "bbb3080b2cd04ef7d46b76ac83d9c1bdcae785220f11ceaa8494b18861b04ce9",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/utils.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "utils.py"
+    },
+    {
+      "file_sha256": "bbb3080b2cd04ef7d46b76ac83d9c1bdcae785220f11ceaa8494b18861b04ce9",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/utils.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "utils.py:39"
+    },
+    {
+      "file_sha256": "bbb3080b2cd04ef7d46b76ac83d9c1bdcae785220f11ceaa8494b18861b04ce9",
+      "path": "python/Lib/site-packages/pip/_vendor/requests/utils.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "utils.py"
+    },
+    {
+      "file_sha256": "72c779c13f6e2afa22149d75f98a5fab0cdc886193515d9dae62e12354fd61c4",
+      "path": "python/Lib/site-packages/pip/_vendor/urllib3/util/ssl_.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "ssl_.py"
+    },
+    {
+      "file_sha256": "72c779c13f6e2afa22149d75f98a5fab0cdc886193515d9dae62e12354fd61c4",
+      "path": "python/Lib/site-packages/pip/_vendor/urllib3/util/ssl_.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "ssl_.py"
+    },
+    {
+      "file_sha256": "72c779c13f6e2afa22149d75f98a5fab0cdc886193515d9dae62e12354fd61c4",
+      "path": "python/Lib/site-packages/pip/_vendor/urllib3/util/ssl_.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "ssl_.py:58"
+    },
+    {
+      "file_sha256": "72c779c13f6e2afa22149d75f98a5fab0cdc886193515d9dae62e12354fd61c4",
+      "path": "python/Lib/site-packages/pip/_vendor/urllib3/util/ssl_.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "ssl_.py"
+    },
+    {
+      "file_sha256": "687f54712e5df424dccdb399cd2b73be88507797801db7ee38f17dd79de62666",
+      "path": "python/Lib/site.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "site.py"
+    },
+    {
+      "file_sha256": "687f54712e5df424dccdb399cd2b73be88507797801db7ee38f17dd79de62666",
+      "path": "python/Lib/site.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "site.py"
+    },
+    {
+      "file_sha256": "687f54712e5df424dccdb399cd2b73be88507797801db7ee38f17dd79de62666",
+      "path": "python/Lib/site.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "site.py:503"
+    },
+    {
+      "file_sha256": "687f54712e5df424dccdb399cd2b73be88507797801db7ee38f17dd79de62666",
+      "path": "python/Lib/site.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "site.py:539"
+    },
+    {
+      "file_sha256": "18b3f766e34f183a7bef17975238feb1fa35defaa694877a5a86b1b2e63984c2",
+      "path": "python/Lib/subprocess.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "subprocess.py"
+    },
+    {
+      "file_sha256": "18b3f766e34f183a7bef17975238feb1fa35defaa694877a5a86b1b2e63984c2",
+      "path": "python/Lib/subprocess.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "subprocess.py"
+    },
+    {
+      "file_sha256": "18b3f766e34f183a7bef17975238feb1fa35defaa694877a5a86b1b2e63984c2",
+      "path": "python/Lib/subprocess.py",
+      "rule": "src-dynamic-import",
+      "severity": "info",
+      "location": "subprocess.py:82"
+    },
+    {
+      "file_sha256": "18b3f766e34f183a7bef17975238feb1fa35defaa694877a5a86b1b2e63984c2",
+      "path": "python/Lib/subprocess.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "subprocess.py:824"
+    },
+    {
+      "file_sha256": "18b3f766e34f183a7bef17975238feb1fa35defaa694877a5a86b1b2e63984c2",
+      "path": "python/Lib/subprocess.py",
+      "rule": "src-py-subprocess-shell-alias",
+      "severity": "high",
+      "location": "subprocess.py:792"
+    },
+    {
+      "file_sha256": "70b6223460556d89eb9455f8c79d8c8d3de993189f31e3e586621d4f7e2465a3",
+      "path": "python/Lib/timeit.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "timeit.py"
+    },
+    {
+      "file_sha256": "70b6223460556d89eb9455f8c79d8c8d3de993189f31e3e586621d4f7e2465a3",
+      "path": "python/Lib/timeit.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "timeit.py"
+    },
+    {
+      "file_sha256": "70b6223460556d89eb9455f8c79d8c8d3de993189f31e3e586621d4f7e2465a3",
+      "path": "python/Lib/timeit.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "timeit.py:105"
+    },
+    {
+      "file_sha256": "6f96549006489fdc10241788f426242f6d692b4b8d220f488f0577f5f46b52f0",
+      "path": "python/Lib/tkinter/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "6f96549006489fdc10241788f426242f6d692b4b8d220f488f0577f5f46b52f0",
+      "path": "python/Lib/tkinter/__init__.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "6f96549006489fdc10241788f426242f6d692b4b8d220f488f0577f5f46b52f0",
+      "path": "python/Lib/tkinter/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:2638"
+    },
+    {
+      "file_sha256": "6f96549006489fdc10241788f426242f6d692b4b8d220f488f0577f5f46b52f0",
+      "path": "python/Lib/tkinter/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:2643"
+    },
+    {
+      "file_sha256": "6f96549006489fdc10241788f426242f6d692b4b8d220f488f0577f5f46b52f0",
+      "path": "python/Lib/tkinter/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:2648"
+    },
+    {
+      "file_sha256": "16f8fb22c0ba333bdb92a7a4ce603197e316c4481284c01dae6602a51c807bd4",
+      "path": "python/Lib/tkinter/ttk.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "ttk.py"
+    },
+    {
+      "file_sha256": "16f8fb22c0ba333bdb92a7a4ce603197e316c4481284c01dae6602a51c807bd4",
+      "path": "python/Lib/tkinter/ttk.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "ttk.py"
+    },
+    {
+      "file_sha256": "16f8fb22c0ba333bdb92a7a4ce603197e316c4481284c01dae6602a51c807bd4",
+      "path": "python/Lib/tkinter/ttk.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "ttk.py:502"
+    },
+    {
+      "file_sha256": "16f8fb22c0ba333bdb92a7a4ce603197e316c4481284c01dae6602a51c807bd4",
+      "path": "python/Lib/tkinter/ttk.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "ttk.py:502"
+    },
+    {
+      "file_sha256": "16f8fb22c0ba333bdb92a7a4ce603197e316c4481284c01dae6602a51c807bd4",
+      "path": "python/Lib/tkinter/ttk.py",
+      "rule": "src-perl-eval-string",
+      "severity": "info",
+      "location": "ttk.py:502"
+    },
+    {
+      "file_sha256": "914775ca3a1ddc86c3bbdeadeb0389d553c8d672517a8555fb70c494722e7839",
+      "path": "python/Lib/trace.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "trace.py:453"
+    },
+    {
+      "file_sha256": "914775ca3a1ddc86c3bbdeadeb0389d553c8d672517a8555fb70c494722e7839",
+      "path": "python/Lib/trace.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "trace.py:173"
+    },
+    {
+      "file_sha256": "914775ca3a1ddc86c3bbdeadeb0389d553c8d672517a8555fb70c494722e7839",
+      "path": "python/Lib/trace.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "trace.py"
+    },
+    {
+      "file_sha256": "c2cc84a05b824df79840c98729a0e94ef8909b11c528a1b2c5a00aa436b97b25",
+      "path": "python/Lib/tracemalloc.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "tracemalloc.py"
+    },
+    {
+      "file_sha256": "c2cc84a05b824df79840c98729a0e94ef8909b11c528a1b2c5a00aa436b97b25",
+      "path": "python/Lib/tracemalloc.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "tracemalloc.py"
+    },
+    {
+      "file_sha256": "c2cc84a05b824df79840c98729a0e94ef8909b11c528a1b2c5a00aa436b97b25",
+      "path": "python/Lib/tracemalloc.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "tracemalloc.py:439"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "turtle.py"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "turtle.py"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "turtle.py:122"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "turtle.py:3946"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "turtle.py:3949"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "turtle.py:3976"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-eval-call",
+      "severity": "info",
+      "location": "turtle.py:3977"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "turtle.py:1419"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "turtle.py:1451"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "turtle.py:1472"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:122"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:268"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:3946"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:3949"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "info",
+      "location": "turtle.py:3976"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:3977"
+    },
+    {
+      "file_sha256": "c6b3d51cfb2c6cd43041da6f6032cc640fde2b2a47b2caf1a5f82c98a743f606",
+      "path": "python/Lib/turtle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "turtle.py:4080"
+    },
+    {
+      "file_sha256": "6fb14a6d9516c2b622b02fc29211e302b6efb24eb0044de03c618e97d8f556e1",
+      "path": "python/Lib/unittest/mock.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "mock.py"
+    },
+    {
+      "file_sha256": "6fb14a6d9516c2b622b02fc29211e302b6efb24eb0044de03c618e97d8f556e1",
+      "path": "python/Lib/unittest/mock.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "mock.py"
+    },
+    {
+      "file_sha256": "6fb14a6d9516c2b622b02fc29211e302b6efb24eb0044de03c618e97d8f556e1",
+      "path": "python/Lib/unittest/mock.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "mock.py:206"
+    },
+    {
+      "file_sha256": "6fb14a6d9516c2b622b02fc29211e302b6efb24eb0044de03c618e97d8f556e1",
+      "path": "python/Lib/unittest/mock.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "mock.py:227"
+    },
+    {
+      "file_sha256": "f6d78eb641e716a8e9ca0093d0969547089d36e67e2bae9022c55b4f99788c02",
+      "path": "python/Lib/urllib/request.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "request.py"
+    },
+    {
+      "file_sha256": "f6d78eb641e716a8e9ca0093d0969547089d36e67e2bae9022c55b4f99788c02",
+      "path": "python/Lib/urllib/request.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "request.py"
+    },
+    {
+      "file_sha256": "f6d78eb641e716a8e9ca0093d0969547089d36e67e2bae9022c55b4f99788c02",
+      "path": "python/Lib/urllib/request.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "request.py"
+    },
+    {
+      "file_sha256": "4865590a76e419afba809f3f6cefd1b8d0928db1840868041cf41e7f6343efe9",
+      "path": "python/Lib/venv/scripts/nt/venvlauncher.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "4865590a76e419afba809f3f6cefd1b8d0928db1840868041cf41e7f6343efe9",
+      "path": "python/Lib/venv/scripts/nt/venvlauncher.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_140001800 -> CreateProcessW"
+    },
+    {
+      "file_sha256": "4865590a76e419afba809f3f6cefd1b8d0928db1840868041cf41e7f6343efe9",
+      "path": "python/Lib/venv/scripts/nt/venvlauncher.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "4865590a76e419afba809f3f6cefd1b8d0928db1840868041cf41e7f6343efe9",
+      "path": "python/Lib/venv/scripts/nt/venvlauncher.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "4f1d4d15925ddd8f5af4ca2a9f187769e3b87e274130673596821def59519d03",
+      "path": "python/Lib/venv/scripts/nt/venvwlauncher.exe",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: IsDebuggerPresent"
+    },
+    {
+      "file_sha256": "4f1d4d15925ddd8f5af4ca2a9f187769e3b87e274130673596821def59519d03",
+      "path": "python/Lib/venv/scripts/nt/venvwlauncher.exe",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "entry -> CreateProcessW"
+    },
+    {
+      "file_sha256": "4f1d4d15925ddd8f5af4ca2a9f187769e3b87e274130673596821def59519d03",
+      "path": "python/Lib/venv/scripts/nt/venvwlauncher.exe",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "4f1d4d15925ddd8f5af4ca2a9f187769e3b87e274130673596821def59519d03",
+      "path": "python/Lib/venv/scripts/nt/venvwlauncher.exe",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "723aa8f2cfe4838d3710a448e821c7863caaf98f699e078a51a2c47f07a4f3cd",
+      "path": "python/Lib/webbrowser.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "webbrowser.py"
+    },
+    {
+      "file_sha256": "723aa8f2cfe4838d3710a448e821c7863caaf98f699e078a51a2c47f07a4f3cd",
+      "path": "python/Lib/webbrowser.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "webbrowser.py"
+    },
+    {
+      "file_sha256": "723aa8f2cfe4838d3710a448e821c7863caaf98f699e078a51a2c47f07a4f3cd",
+      "path": "python/Lib/webbrowser.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "webbrowser.py:738"
+    },
+    {
+      "file_sha256": "723aa8f2cfe4838d3710a448e821c7863caaf98f699e078a51a2c47f07a4f3cd",
+      "path": "python/Lib/webbrowser.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "info",
+      "location": "webbrowser.py:537"
+    },
+    {
+      "file_sha256": "23c282e39c41231f90ef122558f8454652e5459ba61c6edb5032a22e87d9f69b",
+      "path": "python/Lib/wsgiref/handlers.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "23c282e39c41231f90ef122558f8454652e5459ba61c6edb5032a22e87d9f69b",
+      "path": "python/Lib/wsgiref/handlers.py",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "23c282e39c41231f90ef122558f8454652e5459ba61c6edb5032a22e87d9f69b",
+      "path": "python/Lib/wsgiref/handlers.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "handlers.py"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: WriteProcessMemory"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18030f14c -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18030f14c -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18030f14c -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyErr_SyntaxLocationObject -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyErr_SyntaxLocationObject -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyErr_SyntaxLocationObject -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180339cb0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180339cb0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180339cb0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b63a0 -> strcpy @ 1800b649b"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b63a0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b63a0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b63a0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180217310 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180217310 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180217310 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801b2dc7 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801b2dc7 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801b2dc7 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802dda88 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802dda88 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802dda88 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801c06a4 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801c06a4 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801c06a4 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18009ae30 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18009ae30 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_18009ae30 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800dfdc0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800dfdc0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800dfdc0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyBytes_Join -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyBytes_Join -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyBytes_Join -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802ce208 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802ce208 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1802ce208 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b69d0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b69d0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1800b69d0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180214ca0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180214ca0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180214ca0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f8780 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f8780 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f8780 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_GC_Track -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_GC_Track -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_GC_Track -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_HasAttrWithError -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_HasAttrWithError -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "PyObject_HasAttrWithError -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801dd740 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801dd740 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801dd740 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801ee5d0 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801ee5d0 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801ee5d0 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f3370 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f3370 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_1801f3370 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180208210 -> strcpy @ 180255669"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180208210 -> strcpy @ 18033724c"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "FUN_180208210 -> strcpy @ 180337293"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800da360 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1803370bc -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "PyCodec_NameReplaceErrors -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800b63a0 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800b6780 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800b68a8 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800b6be4 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1800b6d0c -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18013c7a0 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18013a5a0 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18016c190 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18016c570 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18020e7d8 -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1802ed39c -> strcpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_180028870 -> wcscpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18018e280 -> wcscpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18006b310 -> wcscpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_18010b42c -> wcscpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "FUN_1802dcf90 -> wcscpy"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "e110d1fac2783393af909934fe3d7139644a68b46590ccfa00d3dab67fda0bad",
+      "path": "python/python315.dll",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "2311493fe4bddfdf5f5065adcd1979d4c9f8913217a7136ab83787ab8e3381fb",
+      "path": "python/tcl/tk9.0/demos/browse",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "browse"
+    },
+    {
+      "file_sha256": "2311493fe4bddfdf5f5065adcd1979d4c9f8913217a7136ab83787ab8e3381fb",
+      "path": "python/tcl/tk9.0/demos/browse",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "browse"
+    },
+    {
+      "file_sha256": "2311493fe4bddfdf5f5065adcd1979d4c9f8913217a7136ab83787ab8e3381fb",
+      "path": "python/tcl/tk9.0/demos/browse",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "browse:37"
+    },
+    {
+      "file_sha256": "2311493fe4bddfdf5f5065adcd1979d4c9f8913217a7136ab83787ab8e3381fb",
+      "path": "python/tcl/tk9.0/demos/browse",
+      "rule": "src-perl-system-interp",
+      "severity": "info",
+      "location": "browse:37"
+    },
+    {
+      "file_sha256": "51f41d68ebdf0600a87bc375a2bc5888d6c455135e72a9c15164a8e448907ed4",
+      "path": "python/tcl/tk9.0/demos/tcolor",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "tcolor"
+    },
+    {
+      "file_sha256": "51f41d68ebdf0600a87bc375a2bc5888d6c455135e72a9c15164a8e448907ed4",
+      "path": "python/tcl/tk9.0/demos/tcolor",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "tcolor"
+    },
+    {
+      "file_sha256": "51f41d68ebdf0600a87bc375a2bc5888d6c455135e72a9c15164a8e448907ed4",
+      "path": "python/tcl/tk9.0/demos/tcolor",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "tcolor:351"
+    },
+    {
+      "file_sha256": "51f41d68ebdf0600a87bc375a2bc5888d6c455135e72a9c15164a8e448907ed4",
+      "path": "python/tcl/tk9.0/demos/tcolor",
+      "rule": "src-perl-eval-dynamic",
+      "severity": "info",
+      "location": "tcolor:351"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

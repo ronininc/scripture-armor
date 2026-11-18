@@ -1,0 +1,51 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "clamav",
+  "platform": "darwin-arm64",
+  "version": "1.5.4",
+  "kind": "upstream-binary-release",
+  "upstream": "https://github.com/Cisco-Talos/clamav",
+  "artifact_url": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.macos.universal.pkg",
+  "artifact_sha256": "df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "GPL-2.0-only",
+    "class": "copyleft",
+    "thirdParty": "statically linked: OpenSSL (Apache-2.0), libcurl (curl), zlib, bzip2, libxml2 (MIT), PCRE2 (BSD-3), json-c (MIT), ncurses (MIT-X11), libmspack (LGPL-2.1), UnRAR (unRAR licence: may not be used to re-create the RAR compression algorithm), Rust crates",
+    "matrix": "GPL-2.0 (pkg/Resources/License.txt); statically/dynamically includes OpenSSL, libcurl, libxml2, PCRE2, json-c, libmspack (LGPL-2.1), UnRAR (libclamunrar), Rust crates",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "GPL-2.0 program: redistribution in a paid bundle is possible only with source offer and GPL terms for ClamAV; whether Armor is \"mere aggregation\" is a legal question. libclamunrar is under the UnRAR licence, whose text is NOT in the pkg (only GPL-2.0 is)."
+  },
+  "evidence": [
+    {
+      "path": "pkg/Resources/License.txt",
+      "sha256": "0c4fd2fa9733fc9122503797648710851e4ee6d9e4969dd33fcbd8c63cd2f584",
+      "size": 18738,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "GPL-2.0: ship COPYING + every third-party licence in the pkg (COPYING/ directory); accompany the binaries with the complete corresponding source (clamav-1.5.4.tar.gz from the same release, which includes libclamav, libclammspack (LGPL-2.1) and libclamunrar) or a written offer valid 3 years; same for any modification. The pkg is NOT installed — only its payload is extracted. NO SIGNATURE DATABASE is shipped: the ClamAV databases (main/daily/bytecode .cvd) are distributed by Cisco-Talos separately under their own terms and must be fetched by the user with freshclam (rate-limited, mirror terms) or supplied by the user; Armor must not redistribute them.",
+    "licence matrix: GPL-2.0 text + written source offer; LGPL-2.1 (libmspack) relinking terms; UnRAR licence text (missing); OpenSSL/curl/libxml2/PCRE2 notices",
+    "GPL-2.0-only: complete corresponding source (clamav-1.5.4.tar.gz) or a 3-year written offer; libmspack LGPL-2.1; UnRAR licence."
+  ],
+  "source_offer": "GPL-2.0-only: complete corresponding source (clamav-1.5.4.tar.gz) or a 3-year written offer; libmspack LGPL-2.1; UnRAR licence.",
+  "missing_before_release": [
+    "a SHA-256 OpenPGP signature from Talos (or an owner POLICY change, which is a gate change, not a signature)",
+    "the UnRAR licence text (not in the pkg)",
+    "a source offer (GPL-2.0)",
+    "runtime dependency: ClamAV signature database (freshclam download or user-supplied; never bundled)"
+  ],
+  "stageable_today": "multi-binary pkg payload — and refused by provenance",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend NOT signing. Talos signs with SHA-1, which the gate rejects; apply-batch will refuse ClamAV whatever is signed.",
+  "not_admissible_by_signature": [
+    "publisher signs (openpgp) but the signature was not verified (weak-hash-rejected)"
+  ],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

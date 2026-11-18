@@ -1,0 +1,1810 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "temurin-jdk",
+  "platform": "darwin-arm64",
+  "version": "25.0.5+8",
+  "kind": "armor-engine",
+  "upstream": "https://adoptium.net",
+  "artifact_url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5_8.tar.gz",
+  "artifact_sha256": "36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "GPL-2.0-only WITH Classpath-exception-2.0",
+    "class": "copyleft-with-exception",
+    "matrix": "GPL-2.0 WITH Classpath-exception-2.0 (legal/java.base/LICENSE + ASSEMBLY_EXCEPTION); 253 legal/* notices",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "redistributing an unmodified JDK under GPL-2.0+CPE is common, but carries a source offer; one legal/ file matched an EULA-style phrase and must be read. Armor already ships a Temurin build for Ghidra — the same decision applies there."
+  },
+  "evidence": [
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/NOTICE",
+      "sha256": "c02756bcd9fa8191bf0fda4451bc018414dd44ee35bf09922c24377a475e4b5a",
+      "size": 2400,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/aes.md",
+      "sha256": "45c6d4da48325edfbff3dcf71c704e504c057904435ed23c6d57046d551eb69d",
+      "size": 1444,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/c-libutl.md",
+      "sha256": "bef40679922d6fdfb7e4ddb223ad6722300f6054ba737bbf6188d60fcec517f9",
+      "size": 1556,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/cldr.md",
+      "sha256": "472e341c36efc1136860ed7a6461a2af4a53ae95d55d1126726340f5ba62b06a",
+      "size": 8790,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/icu.md",
+      "sha256": "be23ad20a8231d2241b37fcf401548febd8597de8373f89268882020cb7c8818",
+      "size": 4147,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/public_suffix.md",
+      "sha256": "861de1e4992a7d28f1de25c73cd50d26a94779ebd749c0643fecfa56442c3429",
+      "size": 17783,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/siphash.md",
+      "sha256": "5a792b5a74ad2a5f3d6a7ad8b7a841116e58a772c18bc6e392320a365b222c76",
+      "size": 8256,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/unicode.md",
+      "sha256": "5194d6760f2e7eccc07804196cc619f84e730fa9d10c0529b71416186f4d12dc",
+      "size": 15098,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.base/zlib.md",
+      "sha256": "c9c70c36a1f0325e8788771906202d42ba6ab4205caca44ec0f665707e83226b",
+      "size": 1010,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.compiler/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.compiler/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.compiler/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.datatransfer/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.datatransfer/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.datatransfer/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/colorimaging.md",
+      "sha256": "04d61e3e8e71dd452ebe52008af5378d9f6640d14578aeb515dc5375973b0189",
+      "size": 167,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/freetype.md",
+      "sha256": "e1f43089a3d7f846ac72709ba3f5e3dfe4a07955cbb1f5b580c3c41cf93792dd",
+      "size": 30570,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/giflib.md",
+      "sha256": "206aab89ec75968e48a6a1ed6df7d8b9bfb7aea12cbe4c9345d93e5d97460a25",
+      "size": 1689,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/harfbuzz.md",
+      "sha256": "5ec7cba7f8e7fc3a089213140aab6fa1b3bd5bf8a91bf8bddb3b8d315fc5f7d0",
+      "size": 3629,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/jpeg.md",
+      "sha256": "c1dfb9719a71ad9f861f8728550542d681e25c8ef40e6393606e6e2a0c1d653a",
+      "size": 3474,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/lcms.md",
+      "sha256": "6d409e73a4ce3c25479b4fb01d05fe79c0458bcd1dccc07f72d3e211d64ac8ce",
+      "size": 2655,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/libpng.md",
+      "sha256": "f73afb394792f3aeecd959e89487603677a430e56b44eba596d8b572accfd540",
+      "size": 7519,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/mesa3d.md",
+      "sha256": "63f4e6f75caebbccb95d903fb43e46ac7111b3624d0a34f146b276d7d9e7b152",
+      "size": 5732,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/pipewire.md",
+      "sha256": "56a8fb1652c70ac204d13bb52ca4d678162e7d21a97d10209c2a633de8082de0",
+      "size": 1479,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.desktop/xwd.md",
+      "sha256": "1d4ffa93c87f35084b02a7aa90a21084b4019db4fe1003c2e5ce775b4a384f59",
+      "size": 1348,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.instrument/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.instrument/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.instrument/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.logging/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.logging/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.logging/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management.rmi/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management.rmi/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.management.rmi/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.naming/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.naming/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.naming/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.net.http/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.net.http/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.net.http/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.prefs/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.prefs/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.prefs/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.rmi/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.rmi/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.rmi/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.scripting/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.scripting/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.scripting/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.se/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.se/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.se/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.jgss/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.jgss/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.jgss/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.sasl/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.sasl/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.security.sasl/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.smartcardio/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.smartcardio/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.smartcardio/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.smartcardio/pcsclite.md",
+      "sha256": "3ad4c89f51e0c79170a6e5eaaae1429db25745dbe5a84fc61804caeec2fec54f",
+      "size": 2155,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql.rowset/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql.rowset/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.sql.rowset/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.transaction.xa/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.transaction.xa/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.transaction.xa/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/bcel.md",
+      "sha256": "cd578186ad93de46cca29ec8ace2b11f9da751987f3f140e6095c528596cc8c1",
+      "size": 11196,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/dom.md",
+      "sha256": "6686e8877667584a3a7c07344baadca1a03e29f677162d87c3c0811e990d1148",
+      "size": 3761,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/jcup.md",
+      "sha256": "8d5dcfdf50455a3c34c753a98f21e953248af200415a9084e3f102cb6c43b8bf",
+      "size": 1448,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/schema10part1.md",
+      "sha256": "b220f891e5bfa3aa4b2a4b34dfab53a291553c2ae0fd0b15a4cb1116d4e97770",
+      "size": 2138,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/schema10part2.md",
+      "sha256": "2350e35e91866d5ee5bd7ee7c303b3e424bbca335d36c71452588aac494eaa3e",
+      "size": 2136,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xalan.md",
+      "sha256": "02bd013fc3f438dbb8fa41fa57888177e015efa6431d37fce6e794c6f353a6a1",
+      "size": 13477,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xerces.md",
+      "sha256": "4a6bf6b367193ee68681cb2d9fed30ffc5d62dd2d477bd62e0271707d71b3244",
+      "size": 11848,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xhtml10.md",
+      "sha256": "9a5cde47073ca80cf59127891420f4aed603eb65070738ad027bb19e76fb9319",
+      "size": 2634,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xhtml10schema.md",
+      "sha256": "7bc51d884aaae6ef27551ee78d404ba3116356790da3d06b665679eb2e1cc002",
+      "size": 7521,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xhtml11.md",
+      "sha256": "4f99a390896f0f55a0b78376de89bfd2ac845713de85e67e37f884b77e0c3122",
+      "size": 3258,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xhtml11schema.md",
+      "sha256": "8cd69b1392e286538008f4cb003f85caea3a375c619e697813d820b69857cf74",
+      "size": 3224,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xmlspec.md",
+      "sha256": "afec263bf5dc67697ee33734ee243f86a878161335ef6298273e4041673b0544",
+      "size": 2719,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml/xmlxsd.md",
+      "sha256": "498a5fec63509a8f3949983bb6878ac5c95aaf1d5e3679272d93314371aa0211",
+      "size": 1951,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml.crypto/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml.crypto/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml.crypto/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/java.xml.crypto/santuario.md",
+      "sha256": "d08690d25f660f145c73365d260ed522cd0aace8a0e1396706551b7a1ae8c9a3",
+      "size": 11505,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.accessibility/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.accessibility/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.accessibility/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.attach/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.attach/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.attach/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.charsets/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.charsets/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.charsets/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.compiler/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.compiler/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.compiler/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.cryptoki/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.cryptoki/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.cryptoki/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.cryptoki/pkcs11cryptotoken.md",
+      "sha256": "1f36ff1342a581142c858f90064e20633d43529ac82adb85345bd902a14e18b2",
+      "size": 4095,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.cryptoki/pkcs11wrapper.md",
+      "sha256": "371974b1fca3744a3892c7ee1fcc593b8b4281fc218f4cafd2f709e9df5fd81d",
+      "size": 2131,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.ec/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.ec/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.crypto.ec/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.dynalink/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.dynalink/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.dynalink/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.dynalink/dynalink.md",
+      "sha256": "17312591cabee3ef6c34ed8897d92e4e361ba9cea41ec00dcd61a322a8fc2cdb",
+      "size": 1502,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.editpad/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.editpad/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.editpad/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler.management/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler.management/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.graal.compiler.management/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.hotspot.agent/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.hotspot.agent/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.hotspot.agent/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.httpserver/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.httpserver/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.httpserver/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.incubator.vector/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.incubator.vector/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.incubator.vector/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.ed/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.ed/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.ed/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.jvmstat/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.jvmstat/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.jvmstat/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.le/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.le/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.le/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.le/jline.md",
+      "sha256": "a6fb63a226b77b03cbd7559cce6cdc3e1ea8563af960b1dce2330c8e1dce1abf",
+      "size": 1579,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.md/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.md/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.md/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.md/commonmark.md",
+      "sha256": "23a6f08218b13b6dbe16410d11104d56d14861316dd3a064e1fbd5054b6f470c",
+      "size": 1354,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.opt/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.opt/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.opt/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.opt/jopt-simple.md",
+      "sha256": "99bc67f93cf57d6d20e6047731c93fbb267d70fbdd4115d119e0f85c6efe5c05",
+      "size": 1122,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.vm.ci/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.vm.ci/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.internal.vm.ci/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jartool/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jartool/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jartool/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/dejavufonts.md",
+      "sha256": "bcec55913c89822a8292af4e97a5ad7a07aa920dbc49524439ff7c70638dd1e8",
+      "size": 8841,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/highlightjs.md",
+      "sha256": "3e153ecf41179d31916d1e478e432541df8be58250624cab3a0e77c9b872e90d",
+      "size": 1573,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/jquery.md",
+      "sha256": "b68f454c2bd58959c862d94bf0f16c3f78a2d537388ca060d354344db80ee695",
+      "size": 1157,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.javadoc/jqueryUI.md",
+      "sha256": "7854d2d568992ae25ff65867bd9021d655f70670142f0796b29a3b0621f19530",
+      "size": 1871,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jcmd/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jcmd/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jcmd/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jconsole/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jconsole/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jconsole/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdeps/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdeps/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdeps/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdi/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdi/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdi/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdwp.agent/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdwp.agent/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jdwp.agent/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jfr/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jfr/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jfr/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jlink/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jlink/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jlink/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jpackage/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jpackage/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jpackage/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jshell/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jshell/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jshell/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jsobject/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jsobject/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jsobject/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jstatd/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jstatd/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.jstatd/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.localedata/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.localedata/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.localedata/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.localedata/cldr.md",
+      "sha256": "472e341c36efc1136860ed7a6461a2af4a53ae95d55d1126726340f5ba62b06a",
+      "size": 8790,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.localedata/thaidict.md",
+      "sha256": "c326144a2351c9608fa708b5d7d3c5a3da03e82b66479b128e9db4969539824a",
+      "size": 1346,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.agent/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.agent/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.agent/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.jfr/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.jfr/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.management.jfr/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.dns/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.dns/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.dns/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.rmi/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.rmi/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.naming.rmi/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.net/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.net/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.net/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.nio.mapmode/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.nio.mapmode/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.nio.mapmode/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.sctp/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.sctp/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.sctp/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.auth/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.auth/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.auth/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.jgss/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.jgss/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.security.jgss/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported.desktop/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported.desktop/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.unsupported.desktop/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.xml.dom/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.xml.dom/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.xml.dom/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.zipfs/ADDITIONAL_LICENSE_INFO",
+      "sha256": "a69bce275ba7a3570af6579cb0f55682cd75fedfcd49e0e8e9022270c447c916",
+      "size": 2114,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.zipfs/ASSEMBLY_EXCEPTION",
+      "sha256": "75292f03bf23d3db7c985aecc191029b93883200721ed23ed34a2e601463df33",
+      "size": 1514,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "jdk-25.0.5+8/Contents/Home/legal/jdk.zipfs/LICENSE",
+      "sha256": "4b9abebc4338048a7c2dc184e9f800deb349366bdf28eb23c2677a77b4c87726",
+      "size": 19274,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "GPL-2.0 + Classpath Exception: ship legal/ (all module notices, incl. third-party) and the LICENSE; accompany with corresponding source or a written offer — Adoptium publishes it (OpenJDK25U-jdk-sources_25.0.5_8.tar.gz in the same release).",
+    "licence matrix: ship legal/ tree unchanged + source offer",
+    "GPL-2.0-only WITH Classpath-exception-2.0: ship legal/ unchanged and offer the corresponding source."
+  ],
+  "source_offer": "GPL-2.0-only WITH Classpath-exception-2.0: ship legal/ unchanged and offer the corresponding source.",
+  "missing_before_release": [
+    "a source offer: point to Adoptium's OpenJDK25U-jdk-sources_25.0.5_8.tar.gz (same release)",
+    "reading the one legal/ file that matched an EULA-like phrase"
+  ],
+  "stageable_today": "Armor's own engine JDK (Ghidra) — not a Little Brother toolkit tool; the app build takes it via SCRIPTURE_JDK_HOME",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend signing if you accept GPL-2.0+Classpath-exception with Adoptium's published source as the source offer. The critical rows are the JDK's own process-launch code (jspawnhelper, ProcessImpl.forkAndExec, JDWP transport) — expected for a JVM.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

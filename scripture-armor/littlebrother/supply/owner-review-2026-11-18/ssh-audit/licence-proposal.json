@@ -1,0 +1,45 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "ssh-audit",
+  "platform": "darwin-arm64",
+  "version": "3.9.0",
+  "kind": "upstream-source-release",
+  "upstream": "https://github.com/jtesta/ssh-audit",
+  "artifact_url": "https://github.com/jtesta/ssh-audit/releases/download/v3.9.0/v3.9.0.tar.gz",
+  "artifact_sha256": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/ssh-audit/v3.9.0.tar.gz",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "matrix": "MIT",
+    "matrixVerdict": "yes",
+    "matrixWhy": "MIT, pure Python, no vendored third-party code in the source tree: commercial redistribution allowed with the notice. (It still needs a Python runtime, itself quarantined.)"
+  },
+  "evidence": [
+    {
+      "path": "ssh-audit-3.9.0/LICENSE",
+      "sha256": "cf918955bf809645bb581e264f709d498a84cb55a0100806593cd27dc0d23e66",
+      "size": 1165,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/ssh-audit/ssh-audit/ssh-audit-3.9.0/LICENSE"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "MIT: ship LICENSE. Needs a Python 3 runtime (see python-runtime).",
+    "licence matrix: ship LICENSE"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a Python runtime (python-runtime, itself in this batch)",
+    "runtime dependency: Python 3 runtime (python-runtime recipe or user-supplied)"
+  ],
+  "stageable_today": "Python source tree — NOT stageable today (needs python-runtime and a script-tree layout)",
+  "proposed_decision": "yes",
+  "recommendation": "Recommend signing. MIT, OpenPGP-signed release (verified), one high row in a test/container script. Admission makes it admissible; it still cannot be packaged until a Python runtime and a script-tree layout exist.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

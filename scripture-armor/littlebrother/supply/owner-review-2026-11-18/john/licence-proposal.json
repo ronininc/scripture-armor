@@ -1,0 +1,76 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "john",
+  "platform": "darwin-arm64",
+  "version": "1.9.0-jumbo-1",
+  "kind": "source-build",
+  "upstream": "https://www.openwall.com/john/",
+  "artifact_url": "https://www.openwall.com/john/k/john-1.9.0-jumbo-1.tar.xz",
+  "artifact_sha256": "f5d123f82983c53d8cc598e174394b074be7a77756f5fb5ed8515918c81e7f3b",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "GPL-2.0-or-later (core) + mixed jumbo licences",
+    "class": "copyleft",
+    "matrix": "GPL-2.0-or-later with OpenSSL/unRAR linking exception; jumbo components under mixed relaxed terms",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "GPL program (source offer); mixed jumbo licences; links unRAR"
+  },
+  "evidence": [
+    {
+      "path": "john-1.9.0-jumbo-1/doc/COPYING",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "size": 18092,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "john-1.9.0-jumbo-1/doc/LICENSE",
+      "sha256": "49717f6b9378ace82305048d146b6b274f806c60d8439679ebe535484afd0f6c",
+      "size": 2328,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "john-1.9.0-jumbo-1/doc/LICENSE.mpi",
+      "sha256": "99ead42943d13310977523b04e03d5d8d6263b22a3e3ea639f4a13c1f32f84d8",
+      "size": 260,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "john-1.9.0-jumbo-1/src/LICENSE.gost",
+      "sha256": "d79b92af0a15cc68205ab4c8b32ac815e8c1fb30a910f6f3a9bcb96ba90bacf6",
+      "size": 1305,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    },
+    {
+      "path": "john-1.9.0-jumbo-1/src/aes/aesni/LICENSE",
+      "sha256": "51849f3c02c9206209e4854cf0c5a0566f917416e411d454606fb84ad9476686",
+      "size": 1825,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "GPL-2.0+: ship doc/LICENSE + doc/COPYING; jumbo files carry relaxed/BSD/public-domain notices (doc/LICENSE.mpi etc.) that must be kept; corresponding source (this tarball) must accompany binaries or a written offer. Linking OpenSSL needs the GPL OpenSSL exception stated in doc/LICENSE.",
+    "licence matrix: GPL text + source offer; per-component notices",
+    "GPL-2.0-or-later with OpenSSL/unRAR linking exception; jumbo components under mixed relaxed terms."
+  ],
+  "source_offer": "GPL-2.0-or-later with OpenSSL/unRAR linking exception; jumbo components under mixed relaxed terms.",
+  "missing_before_release": [
+    "a SHA-256 publisher signature or checksum from Openwall"
+  ],
+  "stageable_today": "SOURCE tree — and refused by provenance",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "Recommend NOT signing. Openwall publishes only a SHA-1 OpenPGP signature and no checksum: provenance is unverifiable and the gate refuses it whatever is signed.",
+  "not_admissible_by_signature": [
+    "checksum not-verified: artifact signature uses SHA-1 (rejected by policy); no checksum file is published by Openwall",
+    "publisher signs (openpgp) but the signature was not verified (weak-hash-rejected)"
+  ],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

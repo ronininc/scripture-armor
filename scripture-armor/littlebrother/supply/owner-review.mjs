@@ -255,9 +255,10 @@ function writeReviewMd(out, S, { date, unknown }) {
     L.push(`- **Artifact sha256:** \`${rec.origin?.sha256}\` (${proposal.artifact_local})`);
     L.push(`- **Provenance:** checksum ${prov.checksum}; signatures: ${prov.sigs}. ${prov.hard ? `**Not acknowledgeable — the gate refuses this tool whatever is signed:** ${prov.hardReasons.join('; ')}` : 'Clears the provenance part of the gate.'}`);
     L.push(`- **Scan findings to acknowledge:** ${s.withClass.length} — ${fmtCounts(s.counts)}. By class: ${Object.entries(s.classCounts).map(([c, n]) => `${c} ${n}`).join(', ')}.`);
-    const crit = s.withClass.filter((f) => f.severity === 'critical' || f.class === 'suspicious-owner-review');
-    if (crit.length) { L.push(`- **Critical / owner-review rows (read these):**`); for (const f of crit.slice(0, 15)) L.push(`  - ${f.severity} \`${f.rule}\` in \`${f.path}\` at \`${String(f.location).slice(0, 120)}\`${f.class ? ` — ${f.class}` : ''}`); if (crit.length > 15) L.push(`  - … ${crit.length - 15} more in findings.md`); }
-    const notCrit = s.withClass.filter((f) => f.severity !== 'critical' && f.class !== 'suspicious-owner-review');
+    const isGateBin = (f) => f.severity === 'gate' && /^verdict:(unscanned|executable-not-analysed)/.test(f.rule) && !(/\/(test|tests|t|fuzz|corpus|testdata)\//.test(f.path));
+    const crit = s.withClass.filter((f) => f.severity === 'critical' || f.class === 'suspicious-owner-review' || isGateBin(f));
+    if (crit.length) { L.push(`- **Critical / owner-review / not-analysed rows (read these):**`); for (const f of crit.slice(0, 15)) L.push(`  - ${f.severity} \`${f.rule}\` in \`${f.path}\` at \`${String(f.location).slice(0, 120)}\`${f.class ? ` — ${f.class}` : ''}`); if (crit.length > 15) L.push(`  - … ${crit.length - 15} more in findings.md`); }
+    const notCrit = s.withClass.filter((f) => !crit.includes(f));
     if (notCrit.length) L.push(`- **Other rows:** ${notCrit.length}, e.g. ${notCrit.slice(0, 3).map((f) => `${f.severity} \`${f.rule}\` @ \`${String(f.path).split('/').pop()}\`:\`${String(f.location).slice(0, 60)}\``).join('; ')} — full list in \`${e.name}/findings.md\`.`);
     L.push(`- **Licence:** ${rec.licence?.spdx ?? '?'} (class ${rec.licence?.class ?? '?'}).${proposal.licence.matrix ? ` Licence matrix: ${proposal.licence.matrix} — verdict ${proposal.licence.matrixVerdict}.` : ''}`);
     if (proposal.source_offer) L.push(`- **Source-offer / copyleft duty:** ${proposal.source_offer}`);

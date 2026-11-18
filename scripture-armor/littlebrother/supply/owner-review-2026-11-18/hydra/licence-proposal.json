@@ -1,0 +1,67 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "hydra",
+  "platform": "darwin-arm64",
+  "version": "9.7",
+  "kind": "source-build",
+  "upstream": "https://github.com/vanhauser-thc/thc-hydra",
+  "artifact_url": "https://github.com/vanhauser-thc/thc-hydra/archive/refs/tags/v9.7.tar.gz",
+  "artifact_sha256": "8dbe11e5858b8c1aab7bd670bc39a3483accd09e147d3dd981fe11a7fa0d10de",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/hydra/thc-hydra-9.7.tar.gz",
+  "licence": {
+    "spdx": "AGPL-3.0-only WITH OpenSSL-exception",
+    "class": "network-copyleft",
+    "matrix": "AGPL-3.0-only with OpenSSL exception",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "AGPL-3.0: network-use source obligations; bundling in a paid product is a legal decision"
+  },
+  "evidence": [
+    {
+      "path": "thc-hydra-9.7/LICENSE",
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+      "size": 34523,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/hydra/hydra/thc-hydra-9.7/LICENSE"
+    },
+    {
+      "path": "thc-hydra-9.7/LICENSE_OPENSSL",
+      "sha256": "afd7ad735bafdaf3f6c6d5f3d896786fc4c9ff5f04d9d2a99276d3824b3a0d5d",
+      "size": 8665,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/hydra/hydra/thc-hydra-9.7/LICENSE_OPENSSL"
+    },
+    {
+      "path": "thc-hydra-9.7/hydra-gtk/AUTHORS",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/hydra/hydra/thc-hydra-9.7/hydra-gtk/AUTHORS"
+    },
+    {
+      "path": "thc-hydra-9.7/hydra-gtk/COPYING",
+      "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+      "size": 17992,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/hydra/hydra/thc-hydra-9.7/hydra-gtk/COPYING"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "AGPL-3.0 (+ OpenSSL linking exception): ship LICENSE; corresponding source must accompany binaries or be offered; AGPL §13: if users interact with a modified hydra over a network, that source must be offered to them too. Bundling in proprietary Armor is aggregation only if hydra stays a separate program — owner/legal decision recorded as required.",
+    "licence matrix: AGPL-3.0 text + complete corresponding source",
+    "AGPL-3.0-only (with OpenSSL exception): every recipient must be offered the complete corresponding source; the network clause also applies to anyone interacting with a modified version over a network."
+  ],
+  "source_offer": "AGPL-3.0-only (with OpenSSL exception): every recipient must be offered the complete corresponding source; the network clause also applies to anyone interacting with a modified version over a network.",
+  "missing_before_release": [
+    "a build",
+    "a decision to accept AGPL-3.0 obligations",
+    "runtime dependency: optional protocol libs (libssh, mysql, postgres, freerdp...) absent; a minimal build would cover fewer protocols"
+  ],
+  "stageable_today": "SOURCE tree — nothing built",
+  "proposed_decision": "no",
+  "recommendation": "Recommend NOT shipping in the paid bundle. AGPL-3.0 carries the strongest source-offer duty here, and the artifact is source only (nothing to package).",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}

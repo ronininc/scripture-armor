@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "yara",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "61ab80084e3f83e1b73a95057058e2ae1db5f87f291e32654e191d410297f0e5",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "d902a212df8c7fca01c3736b19f59396e4f3261c32619c3517c54db27186c043",
+    "efdabc1c1f655528b8c3a59b03668d446746d87273fab76f8af800b6e8891bd2"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

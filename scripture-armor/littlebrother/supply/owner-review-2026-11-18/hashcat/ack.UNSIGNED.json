@@ -1,0 +1,1110 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "hashcat",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "d6a7533e1e250a236a8b99d0b725cdd76d8fdce744c7eeacb2bf42210fe4761b",
+  "findings": [
+    {
+      "file_sha256": "712c1e117f66b54eef9f328ea51dc67bc54314dce27f746f50b6ced0dbad7cfc",
+      "path": "hashcat-8.0.0/.appveyor.yml.old",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": ".appveyor.yml.old:40"
+    },
+    {
+      "file_sha256": "712c1e117f66b54eef9f328ea51dc67bc54314dce27f746f50b6ced0dbad7cfc",
+      "path": "hashcat-8.0.0/.appveyor.yml.old",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": ".appveyor.yml.old:40"
+    },
+    {
+      "file_sha256": "712c1e117f66b54eef9f328ea51dc67bc54314dce27f746f50b6ced0dbad7cfc",
+      "path": "hashcat-8.0.0/.appveyor.yml.old",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": ".appveyor.yml.old"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "eval.rs"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:42"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:49"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:57"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:110"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:111"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:151"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:153"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:192"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:209"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:211"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "eval.rs:252"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:42"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:49"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:57"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:110"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:111"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:151"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:153"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:192"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:209"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:211"
+    },
+    {
+      "file_sha256": "885cdfcc9e2a31828ba03ebb5c96dc3b270fbeb22ade43324389ebe146874328",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/eval.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "eval.rs:252"
+    },
+    {
+      "file_sha256": "b970e3e61011219d7822fcda7c75107b4bc405efc552ffee158bff8f5cb42395",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/interop.rs",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "interop.rs"
+    },
+    {
+      "file_sha256": "b970e3e61011219d7822fcda7c75107b4bc405efc552ffee158bff8f5cb42395",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/interop.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "interop.rs:158"
+    },
+    {
+      "file_sha256": "b970e3e61011219d7822fcda7c75107b4bc405efc552ffee158bff8f5cb42395",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/interop.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "interop.rs:158"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "tests.rs"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:15"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:28"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:29"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:45"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:58"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:75"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:89"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:103"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:116"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:126"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:135"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:144"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:154"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:165"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:178"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:188"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:198"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:208"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:218"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:228"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:238"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:248"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:258"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:268"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:278"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:291"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:304"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:317"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:330"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:340"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:353"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:366"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:379"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:399"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:411"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:423"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:434"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:444"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:454"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:468"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:485"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:502"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:519"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "tests.rs:532"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:15"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:28"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:29"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:45"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:58"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:75"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:89"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:103"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:116"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:126"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:135"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:144"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:154"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:165"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:178"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:188"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:198"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:208"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:218"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:228"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:238"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:248"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:258"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:268"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:278"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:291"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:304"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:317"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:330"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:340"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:353"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:366"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:379"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:399"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:411"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:423"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:434"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:444"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:454"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:468"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:485"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:502"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:519"
+    },
+    {
+      "file_sha256": "e382893c058e72220ef34a008fbf58abc046baf9723b093ef444fb5741b9e97f",
+      "path": "hashcat-8.0.0/Rust/bridges/dynamic_hash/src/tests.rs",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "tests.rs:532"
+    },
+    {
+      "file_sha256": "804de5911d7ff48ddd0a12718b106c5e815c9677612601c8fd9ffa68887a341f",
+      "path": "hashcat-8.0.0/docker/BinaryPackage.ubuntu20",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "BinaryPackage.ubuntu20:78"
+    },
+    {
+      "file_sha256": "804de5911d7ff48ddd0a12718b106c5e815c9677612601c8fd9ffa68887a341f",
+      "path": "hashcat-8.0.0/docker/BinaryPackage.ubuntu20",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "BinaryPackage.ubuntu20:64"
+    },
+    {
+      "file_sha256": "804de5911d7ff48ddd0a12718b106c5e815c9677612601c8fd9ffa68887a341f",
+      "path": "hashcat-8.0.0/docker/BinaryPackage.ubuntu20",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "BinaryPackage.ubuntu20:78"
+    },
+    {
+      "file_sha256": "804de5911d7ff48ddd0a12718b106c5e815c9677612601c8fd9ffa68887a341f",
+      "path": "hashcat-8.0.0/docker/BinaryPackage.ubuntu20",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "BinaryPackage.ubuntu20"
+    },
+    {
+      "file_sha256": "bd245cdbf6a9da7a6a3f49b2ce4e7b9ceb08356a60ebd8c9a2e618a65b35dd72",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.beta",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu24.beta:19"
+    },
+    {
+      "file_sha256": "bd245cdbf6a9da7a6a3f49b2ce4e7b9ceb08356a60ebd8c9a2e618a65b35dd72",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.beta",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu24.beta:19"
+    },
+    {
+      "file_sha256": "bd245cdbf6a9da7a6a3f49b2ce4e7b9ceb08356a60ebd8c9a2e618a65b35dd72",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.beta",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.amd.ubuntu24.beta"
+    },
+    {
+      "file_sha256": "8596b23a523ea2f76ccf2d6f75c742f3612c2a5ccf49bcc00d5682e2f55386c8",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.release",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu24.release:18"
+    },
+    {
+      "file_sha256": "8596b23a523ea2f76ccf2d6f75c742f3612c2a5ccf49bcc00d5682e2f55386c8",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu24.release:18"
+    },
+    {
+      "file_sha256": "8596b23a523ea2f76ccf2d6f75c742f3612c2a5ccf49bcc00d5682e2f55386c8",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu24.release:23"
+    },
+    {
+      "file_sha256": "8596b23a523ea2f76ccf2d6f75c742f3612c2a5ccf49bcc00d5682e2f55386c8",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu24.release",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.amd.ubuntu24.release"
+    },
+    {
+      "file_sha256": "9fb4fc44a51fb2a5f90d408d60a982bbca4f850ba269dc1a5f08f4ff9b7854e5",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.beta",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu26.beta:30"
+    },
+    {
+      "file_sha256": "9fb4fc44a51fb2a5f90d408d60a982bbca4f850ba269dc1a5f08f4ff9b7854e5",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.beta",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu26.beta:30"
+    },
+    {
+      "file_sha256": "9fb4fc44a51fb2a5f90d408d60a982bbca4f850ba269dc1a5f08f4ff9b7854e5",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.beta",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.amd.ubuntu26.beta"
+    },
+    {
+      "file_sha256": "f911d25c916de26dab465a515932d86631a2416dedcf3bc8d549973cf58d4c75",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.release",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu26.release:29"
+    },
+    {
+      "file_sha256": "f911d25c916de26dab465a515932d86631a2416dedcf3bc8d549973cf58d4c75",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu26.release:29"
+    },
+    {
+      "file_sha256": "f911d25c916de26dab465a515932d86631a2416dedcf3bc8d549973cf58d4c75",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.amd.ubuntu26.release:34"
+    },
+    {
+      "file_sha256": "f911d25c916de26dab465a515932d86631a2416dedcf3bc8d549973cf58d4c75",
+      "path": "hashcat-8.0.0/docker/runtime.amd.ubuntu26.release",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.amd.ubuntu26.release"
+    },
+    {
+      "file_sha256": "4b5e3526083269dd4949a44bfd282b4a35e36d9965e42c3253946ad1d131e5f9",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.beta",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu24.beta:28"
+    },
+    {
+      "file_sha256": "4b5e3526083269dd4949a44bfd282b4a35e36d9965e42c3253946ad1d131e5f9",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.beta",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu24.beta:28"
+    },
+    {
+      "file_sha256": "4b5e3526083269dd4949a44bfd282b4a35e36d9965e42c3253946ad1d131e5f9",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.beta",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.cuda.ubuntu24.beta"
+    },
+    {
+      "file_sha256": "6e70b933b46ed5740250630fc2a81790f4c2a0e6b3a31eff7c1c8fd9a2ae24c0",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.release",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu24.release:27"
+    },
+    {
+      "file_sha256": "6e70b933b46ed5740250630fc2a81790f4c2a0e6b3a31eff7c1c8fd9a2ae24c0",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu24.release:27"
+    },
+    {
+      "file_sha256": "6e70b933b46ed5740250630fc2a81790f4c2a0e6b3a31eff7c1c8fd9a2ae24c0",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu24.release:32"
+    },
+    {
+      "file_sha256": "6e70b933b46ed5740250630fc2a81790f4c2a0e6b3a31eff7c1c8fd9a2ae24c0",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu24.release",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.cuda.ubuntu24.release"
+    },
+    {
+      "file_sha256": "587a61fc902f6e844384972802f37055fdd7b0dc3f8d1eb67c21abb5c60d8ebc",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.beta",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu26.beta:28"
+    },
+    {
+      "file_sha256": "587a61fc902f6e844384972802f37055fdd7b0dc3f8d1eb67c21abb5c60d8ebc",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.beta",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu26.beta:28"
+    },
+    {
+      "file_sha256": "587a61fc902f6e844384972802f37055fdd7b0dc3f8d1eb67c21abb5c60d8ebc",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.beta",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.cuda.ubuntu26.beta"
+    },
+    {
+      "file_sha256": "c3f2021863b20d6b3c78e985169befa90f0c0875327389d2f63f27dad6e10d7f",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.release",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu26.release:27"
+    },
+    {
+      "file_sha256": "c3f2021863b20d6b3c78e985169befa90f0c0875327389d2f63f27dad6e10d7f",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu26.release:27"
+    },
+    {
+      "file_sha256": "c3f2021863b20d6b3c78e985169befa90f0c0875327389d2f63f27dad6e10d7f",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.release",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "runtime.cuda.ubuntu26.release:32"
+    },
+    {
+      "file_sha256": "c3f2021863b20d6b3c78e985169befa90f0c0875327389d2f63f27dad6e10d7f",
+      "path": "hashcat-8.0.0/docker/runtime.cuda.ubuntu26.release",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "runtime.cuda.ubuntu26.release"
+    },
+    {
+      "file_sha256": "310fe75dda35672c651744344c69c4d032a134ed65b9c82695cadcaae9160178",
+      "path": "hashcat-8.0.0/tools/install_dependencies.sh",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "install_dependencies.sh:119"
+    },
+    {
+      "file_sha256": "310fe75dda35672c651744344c69c4d032a134ed65b9c82695cadcaae9160178",
+      "path": "hashcat-8.0.0/tools/install_dependencies.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "install_dependencies.sh:95"
+    },
+    {
+      "file_sha256": "310fe75dda35672c651744344c69c4d032a134ed65b9c82695cadcaae9160178",
+      "path": "hashcat-8.0.0/tools/install_dependencies.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "install_dependencies.sh:119"
+    },
+    {
+      "file_sha256": "310fe75dda35672c651744344c69c4d032a134ed65b9c82695cadcaae9160178",
+      "path": "hashcat-8.0.0/tools/install_dependencies.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "install_dependencies.sh:191"
+    },
+    {
+      "file_sha256": "310fe75dda35672c651744344c69c4d032a134ed65b9c82695cadcaae9160178",
+      "path": "hashcat-8.0.0/tools/install_dependencies.sh",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "install_dependencies.sh"
+    },
+    {
+      "file_sha256": "82708425562c8b8e8db91f1e19c6ad3c3ef354e7e3cdc70698d7805e2b0d524a",
+      "path": "hashcat-8.0.0/tools/recursivefiles2sha256sum.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "recursivefiles2sha256sum.pl"
+    },
+    {
+      "file_sha256": "82708425562c8b8e8db91f1e19c6ad3c3ef354e7e3cdc70698d7805e2b0d524a",
+      "path": "hashcat-8.0.0/tools/recursivefiles2sha256sum.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "recursivefiles2sha256sum.pl:57"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "yara",
+  "platform": "darwin-arm64",
+  "version": "4.6.0",
+  "kind": "source-build",
+  "upstream": "https://github.com/VirusTotal/yara",
+  "artifact_url": "https://github.com/VirusTotal/yara/archive/refs/tags/v4.6.0.tar.gz",
+  "artifact_sha256": "61ab80084e3f83e1b73a95057058e2ae1db5f87f291e32654e191d410297f0e5",
+  "artifact_local": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/yara/yara-4.6.0.tar.gz",
+  "licence": {
+    "spdx": "BSD-3-Clause",
+    "class": "permissive",
+    "matrix": "BSD-3-Clause (COPYING)",
+    "matrixVerdict": "yes",
+    "matrixWhy": "BSD-3-Clause source: commercial redistribution allowed with the notice. Only a SOURCE tree was gated: a built binary would link libraries (OpenSSL/jansson/libmagic if enabled) that need their own evaluation."
+  },
+  "evidence": [
+    {
+      "path": "yara-4.6.0/AUTHORS",
+      "sha256": "d902a212df8c7fca01c3736b19f59396e4f3261c32619c3517c54db27186c043",
+      "size": 569,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/yara/yara/yara-4.6.0/AUTHORS"
+    },
+    {
+      "path": "yara-4.6.0/COPYING",
+      "sha256": "efdabc1c1f655528b8c3a59b03668d446746d87273fab76f8af800b6e8891bd2",
+      "size": 1493,
+      "source": "gate record notices (read from the artifact)",
+      "localCheck": "re-hashed OK: /private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/lb-supply/stage/quarantine/yara/yara/yara-4.6.0/COPYING"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "BSD-3-Clause: ship COPYING; no endorsement. If built with OpenSSL/jansson/libmagic, their licences ship too.",
+    "licence matrix: ship COPYING; re-evaluate the build's linked libraries"
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "a build (needs autoconf/automake/GNU libtool, absent) and a gate run on the built binary",
+    "licences of whatever the build links (OpenSSL/jansson/libmagic if enabled)",
+    "runtime dependency: autoconf, automake (bootstrap.sh); libtoolize — absent on this Mac (Apple /usr/bin/libtool is not GNU libtool)",
+    "runtime dependency: autoconf + automake + GNU libtool for bootstrap.sh (absent; brew install is not allowed)"
+  ],
+  "stageable_today": "SOURCE tree — nothing packageable until a sandboxed build's output passes the gate on its own",
+  "proposed_decision": "yes",
+  "recommendation": "Recommend signing if you want the source tree admitted (BSD-3-Clause, signed tag commit). Note it admits SOURCE only; the 37 \"unscanned\" rows are test-corpus binaries. No yara binary can ship from this signature.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)"
+}
