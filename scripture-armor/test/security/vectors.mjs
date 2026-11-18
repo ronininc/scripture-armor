@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Security review 2026-11-17: official test vectors through the EXACT node:crypto primitives Armor calls.
-//   usage: node test/security/vectors.mjs <dir-with-acvp/-and-wycheproof/> [--json out.json]
+//   usage: node test/security/vectors.mjs <dir-with-acvp/-and-wycheproof/> [--json out.json] [--cases cases.json]
 // The vector files are downloaded data (see SHA256SUMS in the vector dir); this script only reads them.
 // Results: per suite pass / fail / skip with reasons. A self-run vector pass is NOT CAVP validation and
 // NOT FIPS 140-3 (see SECURITY-TEST-REPORT-2026-11-17.md section 7).
@@ -11,12 +11,16 @@ import path from 'node:path';
 const root = process.argv[2];
 if (!root) { console.error('usage: vectors.mjs <vector-dir> [--json out]'); process.exit(2); }
 const jsonOut = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;
+// --cases <file>: also write every case outcome {suite,id,outcome,note} (for per-case diffs between vector copies)
+const casesOut = process.argv.includes('--cases') ? process.argv[process.argv.indexOf('--cases') + 1] : null;
+const cases = [];
 const H = (s) => Buffer.from(s || '', 'hex');
 const load = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 const suites = {};
 function rec(suite, outcome, id, note = '') {
   const s = (suites[suite] ||= { pass: 0, fail: 0, skip: 0, failures: [], skips: {}, notes: {} });
   s[outcome] += 1;
+  if (casesOut) cases.push({ suite, id, outcome, note });
   if (outcome === 'fail' && s.failures.length < 40) s.failures.push(`${id}: ${note}`);
   if (outcome === 'skip') s.skips[note] = (s.skips[note] || 0) + 1;
   if (outcome === 'pass' && note) s.notes[note] = (s.notes[note] || 0) + 1;
@@ -317,5 +321,6 @@ for (const [n, s] of Object.entries(suites)) {
   for (const [k, v] of Object.entries(s.notes)) console.log(`       note x${v}: ${k}`);
 }
 console.log(`TOTAL pass=${tp} fail=${tf} skip=${ts}`);
+if (casesOut) fs.writeFileSync(casesOut, JSON.stringify({ env, cases }, null, 1));
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ env, suites, total: { pass: tp, fail: tf, skip: ts } }, null, 2));
 process.exit(tf ? 1 : 0);
