@@ -27,6 +27,8 @@ import { scanFile, scanDigestOf } from '../scan.mjs';
 const scanRec = async (f, opts) => (await scanFile(f, opts)).record;
 import { TERMS_VERSION, termsSha256 } from '../terms.mjs';
 import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
+process.on('unhandledRejection', (e) => { console.error(`BATTERY ERROR (unhandled): ${e?.stack ?? e}`); process.exit(1); });
+process.on('uncaughtException', (e) => { console.error(`BATTERY ERROR (uncaught): ${e?.stack ?? e}`); process.exit(1); });
 
 const execFileP = promisify(execFile);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -145,6 +147,9 @@ function readConfirm(socket, id) {
   try { return JSON.parse(fs.readFileSync(ownerConfirmPathFor(path.dirname(socket), id), 'utf8')); } catch { return null; }
 }
 async function approveFlow(socket, pendingMsg, { dual = false } = {}) {
+  // bounded pending resolves null when the request never reached pending-approval (refused, or 60 s): report it as a
+  // visible failure for the calling check — never throw and leave the battery hanging on its daemons
+  if (!pendingMsg) return { ok: false, error: 'no-pending: the request never reached pending-approval (refused or timed out)', noPending: true, ...(dual ? { stage1: { ok: false, error: 'no-pending' } } : {}) };
   const a1 = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id });
   if (!dual) return a1;
   const code = readConfirm(socket, pendingMsg.id)?.code ?? null;
@@ -711,4 +716,4 @@ async function main() {
   process.exitCode = failed ? 1 : 0;
 }
 
-main().catch((err) => { console.error(`battery error: ${err.stack || err.message}`); process.exitCode = 1; });
+main().catch((err) => { console.error(`battery error: ${err.stack || err.message}`); process.exit(1); }); // exit: daemon children must not keep a failed battery alive
