@@ -1,0 +1,44 @@
+{
+ "tool": "node",
+ "platform": "win-x64",
+ "archive": {
+  "name": "node-v26.13.1-win-x64.zip",
+  "size": 41166246,
+  "sha256": "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"
+ },
+ "extracted": {
+  "files": 1938,
+  "bytes": 112902128
+ },
+ "root": "node-v26.13.1-win-x64",
+ "ship": [
+  {
+   "path": "node.exe",
+   "size": 100089160,
+   "sha256": "f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb"
+  },
+  {
+   "path": "LICENSE",
+   "size": 159309,
+   "sha256": "cbc91dba25c546898544155e1c0fce897f00e3f1df0afc795b8da891d38f92d9"
+  }
+ ],
+ "shipBytes": 100248469,
+ "linkage": [
+  "CRYPT32.dll",
+  "WS2_32.dll",
+  "USER32.dll",
+  "dbghelp.dll",
+  "ntdll.dll",
+  "ADVAPI32.dll",
+  "IPHLPAPI.DLL",
+  "USERENV.dll",
+  "SHELL32.dll",
+  "ole32.dll",
+  "WINMM.dll",
+  "api-ms-win-core-synch-l1-2-0.dll",
+  "KERNEL32.dll",
+  "bcrypt.dll"
+ ],
+ "glibc": null
+}

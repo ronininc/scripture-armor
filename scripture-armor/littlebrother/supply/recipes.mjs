@@ -21,6 +21,65 @@ const projectdiscovery = (tool, version, approxMB) => ({
   licence: MIT_GO(tool), obligations: MIT_GO(tool).obligations, binaries: [tool], behaviour: behaviourFor(tool),
 });
 
+
+// ---- Portable runtimes (2026-11-17, owner request: official Node + a verified Python for every desktop OS/arch) ----------
+// Node: v26.13.1 = the current Active LTS ("Lithium") and a security release (nodejs.org/dist/index.json, 2026-11-10);
+// Armor's engines field is ">=24" and it needs node:sqlite + ML-KEM/ML-DSA in node:crypto (Node 24+). v27 is alpha only.
+// v26.4.0 (the version first gated) predates fifteen later 26.x releases, three of them security releases.
+export const NODE_VERSION = '26.13.1';
+const NODE_KEYS = ['5BE8A3F6C8A5C01D106C0AD820B1A390B168D356', 'DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7', 'CC68F5A3106FF448322E48ED27F5E38D5B0A215F', '890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4', 'C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C', '108F52B48DB57BB0CC439B2997B01419BD92F80A', '655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD', 'A363A499291CBBC940DD62E41F10027AF002F8B0'];
+/** Gate platform id -> official Node distribution file (nodejs.org naming). */
+export const NODE_PLATFORMS = [
+  { platform: 'darwin-arm64', file: `node-v${NODE_VERSION}-darwin-arm64.tar.xz`, extract: 'tar', approxMB: 30, bin: 'bin/node' },
+  { platform: 'darwin-x64', file: `node-v${NODE_VERSION}-darwin-x64.tar.xz`, extract: 'tar', approxMB: 32, bin: 'bin/node' },
+  { platform: 'linux-x64', file: `node-v${NODE_VERSION}-linux-x64.tar.xz`, extract: 'tar', approxMB: 32, bin: 'bin/node' },
+  { platform: 'linux-arm64', file: `node-v${NODE_VERSION}-linux-arm64.tar.xz`, extract: 'tar', approxMB: 31, bin: 'bin/node' },
+  { platform: 'win-x64', file: `node-v${NODE_VERSION}-win-x64.zip`, extract: 'zip', approxMB: 36, bin: 'node.exe' },
+];
+function nodeRecipe(p) {
+  const dist = `https://nodejs.org/dist/v${NODE_VERSION}/`;
+  return {
+    tool: 'node', displayName: 'Node.js runtime', version: NODE_VERSION, platform: p.platform, kind: 'runtime',
+    upstream: 'https://nodejs.org',
+    artifact: { url: `${dist}${p.file}`, name: p.file, extract: p.extract, approxMB: p.approxMB },
+    checksum: { type: 'file', url: `${dist}SHASUMS256.txt`, name: 'SHASUMS256.txt' },
+    signatures: [{ type: 'openpgp', of: 'checksum', sigUrl: `${dist}SHASUMS256.txt.sig`,
+      keyUrls: NODE_KEYS.map((fpr) => `https://raw.githubusercontent.com/nodejs/release-keys/HEAD/keys/${fpr}.asc`),
+      expectFingerprints: NODE_KEYS,
+      keyListSource: 'nodejs/node README "Release keys" (8 active releasers) + nodejs/release-keys keys/<fpr>.asc' }],
+    licence: { spdx: 'MIT', class: 'permissive', thirdParty: 'node LICENSE lists bundled V8 (BSD-3), OpenSSL (Apache-2.0), ICU (Unicode), libuv (MIT), llhttp, nghttp2, zlib, brotli, sqlite (public domain), npm (Artistic-2.0) ...' },
+    obligations: 'MIT + bundled components: ship node\'s LICENSE file (it aggregates every bundled component\'s licence). Armor ships ONLY the node binary + LICENSE (npm/corepack are not shipped), so npm\'s Artistic-2.0 does not apply to the shipped set. No source obligation.',
+    binaries: [p.bin], shipSubset: [p.bin, 'LICENSE'],
+    notes: [`Portable runtime for Armor on ${p.platform}: official nodejs.org bytes (statically linked libuv/OpenSSL/ICU/sqlite; links only OS libraries), SHASUMS256.txt + OpenPGP signature by a Node release key`],
+  };
+}
+
+// Python: CPython 3.15.2 (latest stable, python.org 2026-11) from python-build-standalone release 20261110 —
+// relocatable "install_only_stripped" builds (python.org's macOS/Linux builds are not relocatable; see PORTABLE-RUNTIMES.md).
+export const PYTHON_VERSION = '3.15.2';
+export const PBS_TAG = '20261110';
+export const PYTHON_PLATFORMS = [
+  { platform: 'darwin-arm64', triple: 'aarch64-apple-darwin', approxMB: 28, bin: 'python/bin/python3' },
+  { platform: 'darwin-x64', triple: 'x86_64-apple-darwin', approxMB: 28, bin: 'python/bin/python3' },
+  { platform: 'linux-x64', triple: 'x86_64-unknown-linux-gnu', approxMB: 37, bin: 'python/bin/python3' },
+  { platform: 'linux-arm64', triple: 'aarch64-unknown-linux-gnu', approxMB: 31, bin: 'python/bin/python3' },
+  { platform: 'win-x64', triple: 'x86_64-pc-windows-msvc', approxMB: 24, bin: 'python/python.exe' },
+];
+function pythonRecipe(p) {
+  const name = `cpython-${PYTHON_VERSION}+${PBS_TAG}-${p.triple}-install_only_stripped.tar.gz`;
+  return {
+    tool: 'python-runtime', displayName: 'CPython (python-build-standalone)', version: `${PYTHON_VERSION}+${PBS_TAG}`, platform: p.platform, kind: 'runtime',
+    upstream: 'https://github.com/astral-sh/python-build-standalone',
+    artifact: { url: GH('astral-sh/python-build-standalone', PBS_TAG, name.replace('+', '%2B')), name, extract: 'tar', approxMB: p.approxMB },
+    checksum: { type: 'file', url: GH('astral-sh/python-build-standalone', PBS_TAG, 'SHA256SUMS'), name: 'SHA256SUMS' },
+    signatures: [{ type: 'gh-attestation', repo: 'astral-sh/python-build-standalone' }],
+    licence: { spdx: 'PSF-2.0', class: 'permissive', thirdParty: 'OpenSSL (Apache-2.0), SQLite (public domain), libffi/xz/zlib/bzip2/zstd/mpdecimal (permissive), Tcl/Tk (BSD-style), ncurses (MIT-X11), libedit (BSD) — see python/share/licenses or the PSF LICENSE.txt' },
+    obligations: 'PSF-2.0: retain the PSF licence and copyright notice; ship the bundled libraries\' notices. No source obligation. pip vendors certifi (MPL-2.0): ship without pip, or ship certifi\'s source files unmodified.',
+    binaries: [p.bin],
+    notes: ['Portable Python for the card: no host Python, no Homebrew. Decision basis: relocatable build (python.org macOS/Linux installers are not relocatable), SHA256SUMS + GitHub SLSA build-provenance attestation by the release workflow'],
+  };
+}
+
 export const RECIPES = [
   projectdiscovery('nuclei', '3.11.1', 44),
   projectdiscovery('subfinder', '2.17.0', 10),
@@ -172,19 +231,7 @@ export const RECIPES = [
     scanAll: true, binaries: ['binwalk'], build: 'cargo build --release --locked (crates.io dependencies, checksum-pinned by Cargo.lock) — only after the source tree is admitted',
     missingDependencies: ['binwalk v3 extraction relies on external extractors (7z, sasquatch, jefferson, unblob tools...) for most formats; signature identification works without them'],
   },
-  {
-    tool: 'node', displayName: 'Node.js runtime', version: '26.4.0', platform: P, kind: 'runtime',
-    upstream: 'https://nodejs.org',
-    artifact: { url: 'https://nodejs.org/dist/v26.4.0/node-v26.4.0-darwin-arm64.tar.gz', name: 'node-v26.4.0-darwin-arm64.tar.gz', extract: 'tar', approxMB: 55 },
-    checksum: { type: 'file', url: 'https://nodejs.org/dist/v26.4.0/SHASUMS256.txt', name: 'SHASUMS256.txt' },
-    signatures: [{ type: 'openpgp', of: 'checksum', sigUrl: 'https://nodejs.org/dist/v26.4.0/SHASUMS256.txt.sig',
-      keyUrls: ['5BE8A3F6C8A5C01D106C0AD820B1A390B168D356', 'DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7', 'CC68F5A3106FF448322E48ED27F5E38D5B0A215F', '890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4', 'C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C', '108F52B48DB57BB0CC439B2997B01419BD92F80A', '655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD', 'A363A499291CBBC940DD62E41F10027AF002F8B0'].map((f) => `https://raw.githubusercontent.com/nodejs/release-keys/HEAD/keys/${f}.asc`),
-      expectFingerprints: ['5BE8A3F6C8A5C01D106C0AD820B1A390B168D356', 'DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7', 'CC68F5A3106FF448322E48ED27F5E38D5B0A215F', '890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4', 'C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C', '108F52B48DB57BB0CC439B2997B01419BD92F80A', '655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD', 'A363A499291CBBC940DD62E41F10027AF002F8B0'],
-      keyListSource: 'nodejs/node README "Release keys" (8 active releasers) + nodejs/release-keys keys/<fpr>.asc' }],
-    licence: { spdx: 'MIT', class: 'permissive', thirdParty: 'node LICENSE lists bundled V8 (BSD-3), OpenSSL (Apache-2.0), ICU (Unicode), libuv (MIT), llhttp, nghttp2, zlib, brotli, npm (Artistic-2.0) ...' },
-    obligations: 'MIT + bundled components: ship node\'s LICENSE file (it aggregates every bundled component\'s licence). npm (Artistic-2.0) is in the tarball — ship only bin/node if npm is not needed. No source obligation.',
-    binaries: ['bin/node'], notes: ['Resolves Armor\'s bundled-Node release blocker on provenance: official nodejs.org bytes, SHASUMS256 + release-key signature'],
-  },
+  ...NODE_PLATFORMS.map(nodeRecipe),
   {
     tool: 'ghidra', displayName: 'Ghidra (Armor binary-scan engine)', version: '12.2', platform: 'all (Java) + darwin-arm64 natives', kind: 'armor-engine',
     upstream: 'https://github.com/NationalSecurityAgency/ghidra',
@@ -212,15 +259,5 @@ export const RECIPES = [
     obligations: 'GPL-2.0 + Classpath Exception: ship legal/ (all module notices, incl. third-party) and the LICENSE; accompany with corresponding source or a written offer — Adoptium publishes it (OpenJDK25U-jdk-sources_25.0.5_8.tar.gz in the same release).',
     binaries: [],
   },
-  {
-    tool: 'python-runtime', displayName: 'CPython (python-build-standalone)', version: '3.13.18+20261110', platform: P, kind: 'runtime',
-    upstream: 'https://github.com/astral-sh/python-build-standalone',
-    artifact: { url: GH('astral-sh/python-build-standalone', '20261110', 'cpython-3.13.18%2B20261110-aarch64-apple-darwin-install_only.tar.gz'), name: 'cpython-3.13.18+20261110-aarch64-apple-darwin-install_only.tar.gz', extract: 'tar', approxMB: 26 },
-    checksum: { type: 'file', url: GH('astral-sh/python-build-standalone', '20261110', 'SHA256SUMS'), name: 'SHA256SUMS' },
-    signatures: [{ type: 'gh-attestation', repo: 'astral-sh/python-build-standalone' }],
-    licence: { spdx: 'PSF-2.0', class: 'permissive', thirdParty: 'OpenSSL (Apache-2.0), SQLite (public domain), libffi/xz/zlib/bzip2/mpdecimal (permissive), Tcl/Tk (BSD-style), ncurses (MIT-X11), libedit (BSD) — see python/licenses' },
-    obligations: 'PSF-2.0: retain the PSF licence and copyright notice; ship the bundled libraries\' notices. No source obligation.',
-    binaries: ['python/bin/python3'],
-    notes: ['Decision: bundle python-build-standalone rather than rely on a user Python, because macOS no longer ships a supported python3 (the /usr/bin/python3 stub needs the Xcode CLT) — only if the runtime is admitted by the gate; otherwise sqlmap/ssh-audit are user-supplied-Python only'],
-  },
+  ...PYTHON_PLATFORMS.map(pythonRecipe),
 ];

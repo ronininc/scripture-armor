@@ -1,0 +1,35 @@
+{
+ "tool": "node",
+ "platform": "darwin-arm64",
+ "archive": {
+  "name": "node-v26.13.1-darwin-arm64.tar.xz",
+  "size": 30638176,
+  "sha256": "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 221491686
+ },
+ "root": "node-v26.13.1-darwin-arm64",
+ "ship": [
+  {
+   "path": "bin/node",
+   "size": 147366176,
+   "sha256": "266dec4dce3a6cdcf5cdc38722a00cf5ae6a12cc51068d2a227655bbb75751ec"
+  },
+  {
+   "path": "LICENSE",
+   "size": 156386,
+   "sha256": "8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c"
+  }
+ ],
+ "shipBytes": 147522562,
+ "linkage": [
+  "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+  "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+  "/usr/lib/libc++.1.dylib",
+  "/usr/lib/libSystem.B.dylib"
+ ],
+ "archs": "arm64",
+ "minos": "13.5"
+}

@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 import { stageLbToolkit, LB_TOOLKIT_MANIFEST } from './lb-toolkit.mjs';
-import { stageBundledNode, NODE_BIN_REL } from './node-runtime.mjs';
+import { stageBundledNode, NODE_BIN_REL, PINNED_NODE_VERSION } from './node-runtime.mjs';
+import { assertAdmittedNodeDist, assertPortableMachO, machoLinkage } from './runtime-admission.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
@@ -132,20 +133,26 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
-  // Bundled Node (1.2.4): the app carries its own runtime. --node-dist names a
-  // Node distribution directory (bin/node + LICENSE); --node-bin/--node-license
-  // name the files directly. A release build requires a self-contained
-  // (portable) binary; --allow-nonportable-node is for local test builds only
-  // and is recorded in BUNDLE.json as releaseEligible:false.
+  // Bundled Node. RELEASE build (the default): --node-dist / SCRIPTURE_NODE_DIST names the OFFICIAL nodejs.org
+  // distribution directory (bin/node + LICENSE) of PINNED_NODE_VERSION, and the supply-chain gate must have ADMITTED
+  // exactly those bytes (runtime-admission.mjs) — checked before the binary is ever executed; fails closed otherwise.
+  // TEST-ONLY build: --allow-nonportable-node with --node-bin (SCRIPTURE_NODE_BIN) accepts any Node >= 24 (e.g.
+  // Homebrew's, which needs /opt/homebrew at run time); BUNDLE.json records testOnly:true, releaseEligible:false.
   const nodeDist = opt('--node-dist') || process.env.SCRIPTURE_NODE_DIST;
-  const nodeBin = opt('--node-bin') || process.env.SCRIPTURE_NODE_BIN || (nodeDist ? path.join(nodeDist, 'bin', process.platform === 'win32' ? 'node.exe' : 'node') : null);
-  const nodeLicense = opt('--node-license') || (nodeDist ? path.join(nodeDist, 'LICENSE') : null);
   const allowNonPortableNode = args.includes('--allow-nonportable-node');
-  if (!nodeBin) throw new Error('release refused: the Node runtime to bundle is required (--node-dist, --node-bin or SCRIPTURE_NODE_DIST)');
+  const testOnlyNode = allowNonPortableNode;
+  const explicitBin = opt('--node-bin') || process.env.SCRIPTURE_NODE_BIN;
+  if (!testOnlyNode && explicitBin) throw new Error('release refused: --node-bin / SCRIPTURE_NODE_BIN is for TEST-ONLY builds (with --allow-nonportable-node); a release build takes only SCRIPTURE_NODE_DIST, the gate-admitted official distribution');
+  if (!testOnlyNode && !nodeDist) throw new Error('release refused: set SCRIPTURE_NODE_DIST (--node-dist) to the official Node distribution admitted by the supply-chain gate');
+  if (testOnlyNode && !explicitBin && !nodeDist) throw new Error('test build refused: --allow-nonportable-node needs --node-bin or --node-dist');
+  const nodeBin = explicitBin || path.join(nodeDist, process.platform === 'win32' ? 'node.exe' : path.join('bin', 'node'));
+  const nodeLicense = opt('--node-license') || (nodeDist ? path.join(nodeDist, 'LICENSE') : null);
+  const nodeAdmission = testOnlyNode ? null : assertAdmittedNodeDist(nodeDist);
+  if (nodeAdmission && nodeAdmission.version !== PINNED_NODE_VERSION) throw new Error(`release refused: the admitted Node distribution is ${nodeAdmission.version}, this build pins ${PINNED_NODE_VERSION}`);
   const reuseManifest = opt('--verified-runtime-manifest');
   const reuseDigest = opt('--verified-runtime-sha256');
   if (reuseManifest || reuseDigest) verifyRuntimeReuse({ manifestPath: reuseManifest, sha256: reuseDigest, ghidraHome, jdkHome });
-  const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome, nodeBin });
+  const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome, nodeBin, expectNodeVersion: testOnlyNode ? null : PINNED_NODE_VERSION });
 
   if (flavor === 'full' && (!ghidraHome || !fs.existsSync(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless')))) {
     throw new Error('release refused: a runnable Ghidra home is required (--ghidra-home or SCRIPTURE_GHIDRA_HOME)');
@@ -180,7 +187,8 @@ export function buildStandalone(args = process.argv.slice(2)) {
   // decisions land): a prepared, already-vetted directory — never a download.
   // Staging refuses any binary whose bytes differ from toolkit.json; the
   // records pass below then pins every staged file in BUNDLE.json.
-  const nodeRuntime = stageBundledNode({ nodeBin, licenseFile: nodeLicense, out, allowNonPortable: allowNonPortableNode });
+  const nodeRuntime = stageBundledNode({ nodeBin, licenseFile: nodeLicense, out, allowNonPortable: allowNonPortableNode, expectVersion: testOnlyNode ? null : PINNED_NODE_VERSION });
+  if (testOnlyNode) { nodeRuntime.testOnly = true; nodeRuntime.releaseEligible = false; } else nodeRuntime.supplyGate = nodeAdmission;
 
   const lbToolkitDir = opt('--lb-toolkit');
   const lbStaged = lbToolkitDir ? stageLbToolkit(path.resolve(lbToolkitDir), out) : null;
@@ -197,10 +205,17 @@ export function buildStandalone(args = process.argv.slice(2)) {
   required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/owner-approval.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs', 'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-exec-boundary.mjs', 'littlebrother/boundary/gate.sh', 'firewall/signing.mjs', 'firewall/trust.mjs', 'firewall/profile-store.mjs');
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   assertNoBundleLeaks(out, records);
+  // Every bundled Mach-O may load only /usr/lib, /System or bundle-relative libraries (otool -l). A release build
+  // fails closed; a TEST-ONLY build records what it would have refused (BUNDLE.json machoLinkage).
+  let machoReport = null;
+  if (process.platform === 'darwin') {
+    if (testOnlyNode) { const r = machoLinkage(out); machoReport = { checked: r.machO, violations: r.violations.length, sample: r.violations.slice(0, 10), status: r.violations.length ? 'TEST-ONLY: not portable' : 'ok' }; }
+    else { const r = assertPortableMachO(out); machoReport = { checked: r.machO, violations: 0, status: 'ok' }; }
+  }
   for (const f of nodeRuntime.files) if (!records.some((r) => r.path === f.path && r.sha256 === f.sha256 && r.size === f.size)) throw new Error('release refused: bundled Node runtime changed after staging: ' + f.path);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: PRODUCT_VERSION, product: 'standalone', runtime: { node: nodeRuntime }, ...(lbStaged ? { littleBrother: { schema: 'scripture-armor.lb-toolkit/1', manifest: LB_TOOLKIT_MANIFEST, platform: lbStaged.platform, tools: lbStaged.tools } } : {}), ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: ['node'] } } : { prerequisites: { ...readiness, node: { version: nodeRuntime.version, binary: nodeRuntime.binary, sha256: nodeRuntime.sha256, license: nodeRuntime.license, licenseSha256: nodeRuntime.licenseSha256, portable: nodeRuntime.portable, releaseEligible: nodeRuntime.releaseEligible } } }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: PRODUCT_VERSION, product: 'standalone', runtime: { node: nodeRuntime }, ...(machoReport ? { machoLinkage: machoReport } : {}), ...(lbStaged ? { littleBrother: { schema: 'scripture-armor.lb-toolkit/1', manifest: LB_TOOLKIT_MANIFEST, platform: lbStaged.platform, tools: lbStaged.tools } } : {}), ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: ['node'] } } : { prerequisites: { ...readiness, node: { version: nodeRuntime.version, binary: nodeRuntime.binary, sha256: nodeRuntime.sha256, license: nodeRuntime.license, licenseSha256: nodeRuntime.licenseSha256, portable: nodeRuntime.portable, releaseEligible: nodeRuntime.releaseEligible } } }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`built ${out}: ${records.length} verified files`);
 

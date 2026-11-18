@@ -6,12 +6,21 @@ ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
 OUT=${1:-"$ARMOR/../dist/Scripture Armor.app"}
 GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
 JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
-# The app carries its own Node runtime (1.2.4). SCRIPTURE_NODE_DIST names a
-# self-contained Node distribution directory (bin/node + LICENSE); for a local
-# test build only, SCRIPTURE_NODE_BIN plus SCRIPTURE_ALLOW_NONPORTABLE_NODE=1
-# accepts a binary that still loads libraries from outside the bundle.
-if [ -z "${SCRIPTURE_NODE_DIST:-}" ] && [ -z "${SCRIPTURE_NODE_BIN:-}" ]; then
-  echo "release refused: set SCRIPTURE_NODE_DIST to the verified Node distribution to bundle" >&2; exit 1
+# The app carries its own Node runtime. RELEASE builds: SCRIPTURE_NODE_DIST names the
+# OFFICIAL nodejs.org distribution directory (bin/node + LICENSE) that Armor's supply-chain
+# gate has ADMITTED (build-standalone.mjs checks the gate record, the exact bytes and the
+# owner-signed admission before running it, and refuses any bundled Mach-O that loads
+# libraries from outside /usr/lib, /System or the bundle).
+# TEST-ONLY builds: SCRIPTURE_NODE_BIN + SCRIPTURE_ALLOW_NONPORTABLE_NODE=1 (e.g. Homebrew's
+# node, which needs /opt/homebrew at run time). The result is labelled TEST-ONLY and is
+# never release-eligible; SCRIPTURE_NODE_BIN alone is refused.
+if [ -n "${SCRIPTURE_NODE_BIN:-}" ] && [ "${SCRIPTURE_ALLOW_NONPORTABLE_NODE:-0}" != "1" ]; then
+  echo "release refused: SCRIPTURE_NODE_BIN is test-only (needs SCRIPTURE_ALLOW_NONPORTABLE_NODE=1); release builds take SCRIPTURE_NODE_DIST" >&2; exit 1
+fi
+if [ "${SCRIPTURE_ALLOW_NONPORTABLE_NODE:-0}" = "1" ]; then
+  echo "WARNING: TEST-ONLY build (SCRIPTURE_ALLOW_NONPORTABLE_NODE=1): the bundled Node may load host libraries; not release-eligible" >&2
+elif [ -z "${SCRIPTURE_NODE_DIST:-}" ]; then
+  echo "release refused: set SCRIPTURE_NODE_DIST to the gate-admitted official Node distribution to bundle" >&2; exit 1
 fi
 # Version source of truth: package.json (plutil reads JSON; no Node needed).
 VERSION=$(/usr/bin/plutil -extract version raw -o - "$ARMOR/package.json")

@@ -17,7 +17,7 @@ function run(file, args, env, input = '') {
 // nodeBin is the Node runtime the bundle will CARRY (not the Node running
 // this build): it is executed and must be the pinned version with the
 // post-quantum APIs. The bundle no longer depends on an external Node.
-export function verifyPrerequisites({ ghidraHome, jdkHome, nodeBin }) {
+export function verifyPrerequisites({ ghidraHome, jdkHome, nodeBin, expectNodeVersion = PINNED_NODE_VERSION }) {
   if (!nodeBin) throw new Error('release refused: the Node runtime to bundle is required');
   if (!ghidraHome || !jdkHome) throw new Error('release refused: real Ghidra and JDK homes are required');
   const propsFile = path.join(ghidraHome, 'Ghidra', 'application.properties');
@@ -46,7 +46,8 @@ export function verifyPrerequisites({ ghidraHome, jdkHome, nodeBin }) {
   const help = run(headless, [], env);
   if (![0, 1].includes(help.status) || !/analyzeHeadless|Headless Analyzer|Usage:/i.test(help.output)) throw new Error('release refused: Ghidra headless launcher cannot start');
   const node = probeNode(nodeBin);
-  if (node.version !== PINNED_NODE_VERSION) throw new Error(`release refused: bundled Node must be ${PINNED_NODE_VERSION}, got ${node.version}`);
+  // expectNodeVersion null = a TEST-ONLY build (--allow-nonportable-node); its version is recorded, never pinned.
+  if (expectNodeVersion !== null && node.version !== expectNodeVersion) throw new Error(`release refused: bundled Node must be ${expectNodeVersion}, got ${node.version}`);
   return { schema: 'scripture-armor.prerequisites/1', platform: process.platform, arch: process.arch, ghidraVersion: version, javaVersion, nodeVersion: node.version, requiresExternalNode: false,
     nativeDecompilerSha256: crypto.createHash('sha256').update(fs.readFileSync(native)).digest('hex'), checks: ['java-version', 'native-decompiler-start', 'headless-launcher-start', 'bundled-node-pq-key-generation'] };
 }
