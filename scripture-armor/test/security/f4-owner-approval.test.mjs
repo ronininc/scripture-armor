@@ -478,3 +478,37 @@ test('ROOT_PIN_IGNORE: exported once from vault/vault.mjs, frozen, honoured only
   }
   assert.match(fs.readFileSync(path.join(ROOT, 'test/security/f4-rootpin-container-steps.mjs'), 'utf8'), /'vault\/vault\.mjs'/);
 });
+
+test('PORTABLE SESSION mode (ARMOR_RUNTIME_DIR, no host install): the pin tier is reported NOT available/enforced; docks and owner acts still fail closed (token alone refused), the owner signature works', { timeout: 120000 }, async (t) => {
+  const { transportFor } = await import('../../daemon-transport.mjs');
+  const f = fixture(t);
+  const RT = fs.mkdtempSync(path.join(f.T, 'rt-')); fs.chmodSync(RT, 0o700);
+  const env = { ...f.env, ARMOR_RUNTIME_DIR: RT };
+  const tr = transportFor(fs.realpathSync(f.ID), process.platform, env);
+  f.writePolicy({ airlock: { profiles: { review: profile }, profile_authorizations: { review: f.sign(f.REAL, 'review', profile) } } });
+  const d = spawn(process.execPath, [path.join(ROOT, 'vaultd.mjs'), 'serve', '--identity-dir', f.ID], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; d.stdout.on('data', (x) => { out += x; }); d.stderr.on('data', (x) => { out += x; });
+  t.after(() => { try { d.kill('SIGKILL'); } catch {} });
+  for (let i = 0; i < 200 && !(fs.existsSync(tr.ownerTokenPath) && /listening/.test(out)); i++) await sleep(100);
+  const tok = () => fs.readFileSync(tr.ownerTokenPath, 'utf8').trim();
+  assert.ok(!fs.existsSync(path.join(f.ID, 'owner', 'vaultd.sock.owner.token')), 'session mode: no owner token in the identity dir');
+  const st = (await rpc(tr.ownerSocket, { cmd: 'status', owner_token: tok() }))[0];
+  assert.equal(st.f4_protection.enforced, false); assert.match(st.f4_protection.tier, /portable session/);
+  assert.match(out, /F-4 host pin tier: NOT ENFORCED — portable session/);
+  const b = spawnSync(process.execPath, [path.join(ROOT, 'vaultd.mjs'), 'vault-bind', '--identity-dir', f.ID, '--passphrase-stdin'], { env, input: `${PASS}\n`, encoding: 'utf8' });
+  assert.equal(b.status, 0, b.stderr + b.stdout);
+  const c = net.connect(tr.socket); let buf = ''; const msgs = [];
+  c.on('data', (x) => { buf += x; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) msgs.push(JSON.parse(l)); } });
+  c.on('error', () => {});
+  c.write(`${JSON.stringify({ cmd: 'dock-open', profile: 'review' })}\n`);
+  for (let i = 0; i < 100 && !msgs.some((m) => m.state === 'pending-approval' || m.ok === false); i++) await sleep(100);
+  const pend = msgs.find((m) => m.state === 'pending-approval');
+  assert.ok(pend, JSON.stringify(msgs));
+  const tokOnly = (await rpc(tr.ownerSocket, { cmd: 'approve', id: pend.id, owner_token: tok() }))[0];
+  assert.equal(tokOnly.ok, false); assert.match(tokOnly.error, /owner-approval-required/);
+  const ap = spawnSync(process.execPath, [path.join(ROOT, 'vaultd.mjs'), 'approve', '--id', pend.id, '--identity-dir', f.ID, '--passphrase-stdin'], { env, input: `${PASS}\n`, encoding: 'utf8' });
+  assert.equal(ap.status, 0, ap.stderr + ap.stdout);
+  for (let i = 0; i < 100 && !msgs.some((m) => m.state === 'session-open'); i++) await sleep(100);
+  assert.ok(msgs.some((m) => m.state === 'session-open'), JSON.stringify(msgs.at(-1)));
+  c.destroy();
+});
