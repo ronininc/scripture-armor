@@ -13,6 +13,8 @@ import { workerData, parentPort } from 'node:worker_threads';
 import { createVault, openVault, recoverVault } from './vault.mjs';
 import { createFileCheckpoint } from './checkpoint.mjs';
 import { KDF_PROFILES } from './primitives.mjs';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const { op, dir, checkpointFile, sourceDir, discardInterrupted, keepWords, sab } = workerData;
 const answer = new Int32Array(sab);
@@ -68,6 +70,33 @@ async function run() {
       const st = s.status();
       return { vaultId: st.vaultId, ownerFp: st.ownerFp, generation: st.generation, epoch: r.epoch, newWords: !keepWords };
     } finally { s.lock(); }
+  }
+  if (op === 'add-secret') {
+    // Custody import: the source file is opened READ-ONLY and never modified, moved or copied anywhere but into the
+    // vault (encrypted). Only a regular file (no symlink) of at most 64 KiB is accepted. After the commit the entry is
+    // released once under its first purpose and compared byte-for-byte; every plaintext buffer is wiped.
+    const { entryId, sourceFile, purposes, label } = workerData;
+    const st = fs.lstatSync(sourceFile);
+    if (!st.isFile() || st.isSymbolicLink()) throw Object.assign(new Error('source must be a regular file (not a symlink)'), { code: 'source-invalid' });
+    if (st.size === 0 || st.size > 65536) throw Object.assign(new Error('source must be 1 byte to 64 KiB'), { code: 'source-invalid' });
+    const fd = fs.openSync(sourceFile, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    let secret;
+    try { secret = Buffer.alloc(st.size); if (fs.readSync(fd, secret, 0, st.size, 0) !== st.size) throw Object.assign(new Error('short read'), { code: 'source-invalid' }); } finally { fs.closeSync(fd); }
+    const digest = crypto.createHash('sha256').update(secret).digest();
+    const s = openVault({ dir, checkpoint }).unlock({ passphrase: workerData.passphrase });
+    try {
+      if (s.list().some((e) => e.id === entryId)) throw Object.assign(new Error(`entry ${entryId} already exists; nothing was changed`), { code: 'entry-exists' });
+      s.addEntry({ id: entryId, secret, purposes, ...(label ? { label } : {}), grant: s.authorize({ action: 'add', entryId, passphrase: workerData.passphrase }) });
+      const r = s.release({ id: entryId, purpose: purposes[0], requester: 'custody-verify', grant: s.authorize({ action: 'release', entryId, purpose: purposes[0], requester: 'custody-verify', passphrase: workerData.passphrase }) });
+      const back = Buffer.from(r.secret ?? r);
+      const verified = crypto.timingSafeEqual(crypto.createHash('sha256').update(back).digest(), digest);
+      back.fill(0);
+      return { entryId, bytes: st.size, purposes, verified, generation: s.status().generation };
+    } finally { s.lock(); secret.fill(0); digest.fill(0); }
+  }
+  if (op === 'list') {
+    const s = openVault({ dir, checkpoint }).unlock({ passphrase: workerData.passphrase });
+    try { return { entries: s.list().map((e) => ({ id: e.id, label: e.label ?? null, purposes: e.purposes })) }; } finally { s.lock(); }
   }
   throw Object.assign(new Error(`unknown vault op ${op}`), { code: 'usage' });
 }

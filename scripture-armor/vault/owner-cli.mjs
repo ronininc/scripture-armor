@@ -30,7 +30,7 @@ import { openVault, validatePassphrase } from './vault.mjs';
 import { createFileCheckpoint } from './checkpoint.mjs';
 import { normaliseWords } from './recovery-words.mjs';
 
-export const VAULT_OWNER_COMMANDS = Object.freeze(['vault-create', 'vault-recover', 'vault-rotate']);
+export const VAULT_OWNER_COMMANDS = Object.freeze(['vault-create', 'vault-recover', 'vault-rotate', 'vault-add-secret', 'vault-list-entries']);
 
 const errOut = (s) => process.stderr.write(s);
 const CLEAR_SCREEN = '\x1b[2J\x1b[3J\x1b[H';
@@ -216,6 +216,22 @@ export async function runVaultOwnerCommand(cmd, { dir, flags = {}, daemonAlive =
         binding,
       })}\n`);
       return 0;
+    }
+
+    if (cmd === 'vault-add-secret' || cmd === 'vault-list-entries') {
+      if (before.state !== 'locked') throw new Error(`no usable vault in ${vdir} (state ${before.state})`);
+      if (cmd === 'vault-list-entries') {
+        const r = await runVaultWorker({ op: 'list', dir: vdir, checkpointFile: cpFile, passphrase: await io.secret('vault passphrase') }, () => false);
+        process.stdout.write(`${JSON.stringify({ ok: true, vault_id: before.vaultId, entries: r.entries })}\n`);
+        return 0;
+      }
+      const entryId = typeof flags.id === 'string' ? flags.id : '';
+      const sourceFile = typeof flags.file === 'string' ? path.resolve(flags.file) : '';
+      const purposes = typeof flags.purpose === 'string' ? flags.purpose.split(',').map((x) => x.trim()).filter(Boolean) : [];
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(entryId) || !sourceFile || !purposes.length) throw new Error('usage: vault-add-secret --id <entry-id> --file <path> --purpose <purpose[,purpose]> [--label <text>]');
+      const r = await runVaultWorker({ op: 'add-secret', dir: vdir, checkpointFile: cpFile, passphrase: await io.secret('vault passphrase'), entryId, sourceFile, purposes, label: typeof flags.label === 'string' ? flags.label.slice(0, 120) : null }, () => false);
+      process.stdout.write(`${JSON.stringify({ ok: r.verified === true, added: r.entryId, bytes: r.bytes, purposes: r.purposes, verified_byte_exact: r.verified, generation: r.generation, original: 'left unchanged at its source path (not moved, not deleted)' })}\n`);
+      return r.verified === true ? 0 : 1;
     }
 
     // vault-rotate
