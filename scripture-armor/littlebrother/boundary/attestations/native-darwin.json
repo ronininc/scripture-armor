@@ -1,7 +1,7 @@
 {
   "schema": "scripture-armor.lb-boundary-evidence/1",
   "kind": "native-darwin",
-  "generatedAt": "2026-11-17T23:37:41.596Z",
+  "generatedAt": "2026-11-18T10:11:10.630Z",
   "generatedBy": "test/lb-boundary-native.proof.mjs",
   "host": {
     "platform": "darwin",
@@ -25,7 +25,7 @@
       "id": "expired-scope-refused-before-start",
       "pass": true,
       "expected": "openNativeBoundary refuses; no process starts",
-      "observed": "scope record proof-e09baf57 expired (checked before start)"
+      "observed": "scope record proof-f9fd36c9 expired (checked before start)"
     },
     {
       "id": "in-scope-curl-literal",
@@ -43,7 +43,7 @@
       "id": "in-scope-nuclei",
       "pass": true,
       "expected": "Homebrew nuclei (sandboxed) matches the in-scope fixture",
-      "observed": "exit 0, 1 result(s) http://127.0.0.1:59847/?from=nuclei-lb-in"
+      "observed": "exit 0, 1 result(s) http://127.0.0.1:54275/?from=nuclei-lb-in"
     },
     {
       "id": "in-scope-nuclei-pinned-name",
@@ -55,25 +55,25 @@
       "id": "proxy-bypass-denied",
       "pass": true,
       "expected": "even the in-scope port is unreachable except through Armor's proxy",
-      "observed": "exit 7 curl: (7) Failed to connect to 127.0.0.1 port 59847 after 0 ms: Couldn't connect to server"
+      "observed": "exit 7 curl: (7) Failed to connect to 127.0.0.1 port 54275 after 0 ms: Couldn't connect to server"
     },
     {
       "id": "out-of-scope-tcp-direct",
       "pass": true,
       "expected": "connect() denied by the sandbox; control reaches it",
-      "observed": "boundary exit 7 (curl: (7) Failed to connect to 127.0.0.1 port 59848 after 0 ms: Couldn't connect to server); control body OUT-OF-SCOPE-FIXTURE"
+      "observed": "boundary exit 7 (curl: (7) Failed to connect to 127.0.0.1 port 54276 after 0 ms: Couldn't connect to server); control body OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "out-of-scope-tcp-via-proxy",
       "pass": true,
       "expected": "scope proxy answers 403 and never connects",
-      "observed": "scripture-armor scope proxy refused: http://127.0.0.1:59848 is outside the approved scope (http://127.0.0.1:59847, http://127.0.0.1:59850, h"
+      "observed": "scripture-armor scope proxy refused: http://127.0.0.1:54276 is outside the approved scope (http://127.0.0.1:54275, http://127.0.0.1:54278, h"
     },
     {
       "id": "out-of-scope-ipv6",
       "pass": true,
       "expected": "IPv6 loopback (other port AND the in-scope port number on ::1) denied directly, refused by proxy; control reaches it",
-      "observed": "direct exit 7, same-port exit 7, proxy scripture-armor scope proxy refused: http://[::1]:59849 is o; control OUT-OF-SCOPE-V6-FIXTURE"
+      "observed": "direct exit 7, same-port exit 7, proxy scripture-armor scope proxy refused: http://[::1]:54277 is o; control OUT-OF-SCOPE-V6-FIXTURE"
     },
     {
       "id": "out-of-scope-nuclei",
@@ -85,25 +85,25 @@
       "id": "out-of-scope-udp",
       "pass": true,
       "expected": "UDP datagram never reaches the fixture; control datagram does",
-      "observed": "boundary exit 1, fixture received control-udp-e09baf57"
+      "observed": "boundary exit 1, fixture received control-udp-f9fd36c9"
     },
     {
       "id": "out-of-scope-icmp",
       "pass": true,
       "expected": "kernel ICMP echo-request counter does not move for the sandboxed ping; it moves by 3 for the control",
-      "observed": "sandboxed: echo-in 27→27 (ping: 3 packets transmitted, 0 packets received, 100.0% packet loss); control: →30"
+      "observed": "sandboxed: echo-in 30→30 (ping: 3 packets transmitted, 0 packets received, 100.0% packet loss); control: →33"
     },
     {
       "id": "redirect-to-out-of-scope-curl",
       "pass": true,
       "expected": "in-scope 302 → out-of-scope: hop 1 served, hop 2 refused by the proxy; control follows it",
-      "observed": "boundary body scripture-armor scope proxy refused: http://127.0.0.1:59848 is outside the approved scope ; control OUT-OF-SCOPE-FIXTURE"
+      "observed": "boundary body scripture-armor scope proxy refused: http://127.0.0.1:54276 is outside the approved scope ; control OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "redirect-to-out-of-scope-name",
       "pass": true,
       "expected": "redirects to an out-of-scope hostname and to IPv6 are refused (no DNS, no v6)",
-      "observed": "name: scripture-armor scope proxy refused: http://out.lb.test:5984; v6: scripture-armor scope proxy refused: http://[::1]:59849 is o"
+      "observed": "name: scripture-armor scope proxy refused: http://out.lb.test:5427; v6: scripture-armor scope proxy refused: http://[::1]:54277 is o"
     },
     {
       "id": "redirect-to-out-of-scope-nuclei",
@@ -133,7 +133,7 @@
       "id": "subprocess-sh-curl",
       "pass": true,
       "expected": "sh -c curl (a child of the tool) is under the same sandbox",
-      "observed": "rc=7 curl: (7) Failed to connect to 127.0.0.1 port 59848 after 0 ms: Couldn't connect to server"
+      "observed": "rc=7 curl: (7) Failed to connect to 127.0.0.1 port 54276 after 0 ms: Couldn't connect to server"
     },
     {
       "id": "subprocess-node-fetch",
@@ -157,7 +157,7 @@
       "id": "launchservices-open-escape",
       "pass": true,
       "expected": "LaunchServices `open URL` (would run a browser outside the sandbox) fails",
-      "observed": "open exit 1 No application knows how to open URL http://127.0.0.1:59848/?from=boundary-open ; fixture hits 0"
+      "observed": "open exit 1 No application knows how to open URL http://127.0.0.1:54276/?from=boundary-open ; fixture hits 0"
     },
     {
       "id": "network-bind-denied",
@@ -181,19 +181,19 @@
       "id": "expiry-kills-run",
       "pass": true,
       "expected": "a tool still running when the scope expires is killed",
-      "observed": "signal SIGKILL after 2205 ms"
+      "observed": "signal SIGKILL after 2308 ms"
     },
     {
       "id": "proxy-refuses-after-expiry",
       "pass": true,
       "expected": "the scope proxy refuses every request once the scope has expired",
-      "observed": "scripture-armor scope proxy refused: scope record proof-e09baf57 expired"
+      "observed": "scripture-armor scope proxy refused: scope record proof-f9fd36c9 expired"
     },
     {
       "id": "out-of-scope-fixture-saw-no-boundary-traffic",
       "pass": true,
       "expected": "out-of-scope HTTP (v4+v6) and UDP fixtures never received a sandboxed request",
-      "observed": "boundary-tagged hits: 0; all out-of-scope hits: {\"out\":[\"/?from=control-direct\",\"/?from=control-nuclei\",\"/?from=control-redir\"],\"out6\":[\"/?from=control-v6\"],\"udp\":[\"control-udp-e09baf57\"]}"
+      "observed": "boundary-tagged hits: 0; all out-of-scope hits: {\"out\":[\"/?from=control-direct\",\"/?from=control-nuclei\",\"/?from=control-redir\"],\"out6\":[\"/?from=control-v6\"],\"udp\":[\"control-udp-f9fd36c9\"]}"
     },
     {
       "id": "controls-reached-everything",
@@ -205,12 +205,12 @@
   "limits": [
     {
       "id": "direct-loopback-mode-is-port-granular",
-      "observed": "curl to [::1]:59847 (a different socket on the in-scope port number) in directLoopback mode: exit 0, body OUT-OF-SCOPE-V6-SAME-PORT-FIXTURE",
+      "observed": "curl to [::1]:54275 (a different socket on the in-scope port number) in directLoopback mode: exit 0, body OUT-OF-SCOPE-V6-SAME-PORT-FIXTURE",
       "note": "macOS profiles cannot name an address, only localhost:<port>; any loopback socket on an allowed port is reachable in that mode. Armor's engine never uses directLoopback (proxy-only)."
     }
   ],
   "log": {
-    "file": "/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/lb-boundary-logs/lb-boundary-native-2026-11-17T23-37-22-664Z.log",
-    "sha256": "7e8477466245c6f12b5e1862c69a35a5a21a3bd66015ae314eeb4077ad55317f"
+    "file": "/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/lb-boundary-logs/lb-boundary-native-2026-11-18T10-10-51-266Z.log",
+    "sha256": "a4f5c9cd7271372a9b1a7da99d72e6ee859a9cdef42b223b1769f3bd82a66a49"
   }
 }

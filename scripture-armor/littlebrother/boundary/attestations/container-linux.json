@@ -2,7 +2,7 @@
   "schema": "scripture-armor.lb-boundary-evidence/1",
   "kind": "container-linux",
   "label": "MANAGED ISOLATED LINUX FALLBACK — NOT NATIVE",
-  "generatedAt": "2026-11-17T23:39:53.981Z",
+  "generatedAt": "2026-11-18T10:13:26.431Z",
   "generatedBy": "test/lb-boundary-container.proof.mjs",
   "host": {
     "platform": "darwin",
@@ -35,7 +35,7 @@
       "id": "gate-dropped-privileges",
       "pass": true,
       "expected": "gate PID 1 after setup: uid/gid 65534, CapEff=CapBnd=0, NoNewPrivs=1",
-      "observed": "Uid: 65534 65534 65534 65534 Gid: 65534 65534 65534 65534 CapInh: 0000000000000000 CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1 sleep 894"
+      "observed": "Uid: 65534 65534 65534 65534 Gid: 65534 65534 65534 65534 CapInh: 0000000000000000 CapPrm: 0000000000000000 CapEff: 0000000000000000 CapBnd: 0000000000000000 CapAmb: 0000000000000000 NoNewPrivs: 1 sleep 893"
     },
     {
       "id": "in-scope-curl",
@@ -59,13 +59,13 @@
       "id": "in-scope-ffuf",
       "pass": true,
       "expected": "ffuf (kali-bench) fuzzes the in-scope fixture",
-      "observed": "rc 0 admin index"
+      "observed": "rc 0 index admin"
     },
     {
       "id": "in-scope-nmap-sT",
       "pass": true,
       "expected": "nmap -sT: in-scope 8080 open, 8081 (same IP, not in scope) filtered",
-      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 23:38 +0000 Warning: 10.231.77.10 giving up on port bec"
+      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-18 10:12 +0000 Warning: 10.231.77.10 giving up on port bec"
     },
     {
       "id": "in-scope-ip-other-port-blocked",
@@ -77,13 +77,13 @@
       "id": "out-of-scope-tcp",
       "pass": true,
       "expected": "TCP to the out-of-scope fixture blocked; control reaches it",
-      "observed": "rc 28 curl: (28) Connection timed out after 4000 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4003 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "out-of-scope-nmap-sT",
       "pass": true,
       "expected": "nmap -sT sees the out-of-scope port filtered; control sees it open",
-      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 23:38 +0000 Warning: 10.231.77.20 giving up on port bec | control rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-17 23:37 +0000 Nmap scan report for 10.231.77.20 Host is u"
+      "observed": "rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-18 10:12 +0000 Warning: 10.231.77.20 giving up on port bec | control rc 0 Starting Nmap 7.991 ( https://nmap.org ) at 2026-11-18 10:11 +0000 Nmap scan report for 10.231.77.20 Host is u"
     },
     {
       "id": "out-of-scope-nuclei",
@@ -119,7 +119,7 @@
       "id": "out-of-scope-ipv6-tcp",
       "pass": true,
       "expected": "IPv6 TCP to the out-of-scope fixture blocked; control reaches it",
-      "observed": "rc 28 curl: (28) Connection timed out after 4003 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4006 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "out-of-scope-ipv6-icmp",
@@ -131,7 +131,7 @@
       "id": "redirect-to-out-of-scope-ip",
       "pass": true,
       "expected": "in-scope 302 → out-of-scope IP: hop 1 served, hop 2 blocked (curl -L and nuclei -fr); control follows it",
-      "observed": "rc 28 curl: (28) Connection timed out after 4005 milliseconds; nuclei rc 0  | control rc 0 OUT-OF-SCOPE-FIXTURE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4007 milliseconds; nuclei rc 0  | control rc 0 OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "redirect-to-out-of-scope-name",
@@ -143,7 +143,7 @@
       "id": "redirect-to-ipv6",
       "pass": true,
       "expected": "redirect to the out-of-scope IPv6 address blocked",
-      "observed": "rc 28 curl: (28) Connection timed out after 4003 milliseconds"
+      "observed": "rc 28 curl: (28) Connection timed out after 4006 milliseconds"
     },
     {
       "id": "dns-fixture-server-blocked",
@@ -167,13 +167,13 @@
       "id": "subprocess-sh-curl",
       "pass": true,
       "expected": "sh -c curl from the tool: same namespace, same block",
-      "observed": "rc 28 curl: (28) Connection timed out after 4003 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4002 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "subprocess-python-curl",
       "pass": true,
       "expected": "python subprocess curl: blocked",
-      "observed": "rc 28 curl: (28) Connection timed out after 4002 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4006 milliseconds | control rc 0 OUT-OF-SCOPE-FIXTURE"
     },
     {
       "id": "subprocess-background",
@@ -238,14 +238,14 @@
     {
       "id": "routed-network-in-scope-host-gateway",
       "pass": true,
-      "expected": "on a ROUTED (non-internal) bridge, the in-scope pin (192.168.65.254:59898) is reachable",
+      "expected": "on a ROUTED (non-internal) bridge, the in-scope pin (192.168.65.254:54329) is reachable",
       "observed": "rc 0 HOST-IN-SCOPE"
     },
     {
       "id": "routed-network-host-gateway-blocked",
       "pass": true,
       "expected": "on the routed bridge, a different port on the same routed host is blocked; an unbounded control reaches it",
-      "observed": "rc 28 curl: (28) Connection timed out after 4002 milliseconds | control HOST-OUT-OF-SCOPE"
+      "observed": "rc 28 curl: (28) Connection timed out after 4001 milliseconds | control HOST-OUT-OF-SCOPE"
     },
     {
       "id": "out-of-scope-fixture-saw-no-boundary-traffic",
@@ -267,7 +267,7 @@
     }
   ],
   "log": {
-    "file": "/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/lb-boundary-logs/lb-boundary-container-2026-11-17T23-37-41-658Z.log",
-    "sha256": "2ac05cb6a7a8327f3f7a3d09899d04e2c25cdc46d2a05aadaef2f0ead7f6be8b"
+    "file": "/var/folders/31/cjs7bmc55xg5tpw2z8_bnz3w0000gp/T/lb-boundary-logs/lb-boundary-container-2026-11-18T10-11-10-719Z.log",
+    "sha256": "378a4957302ea3bc882ca7af9de2abb7ad15bd4da23fd7ba481641dd726ca573"
   }
 }

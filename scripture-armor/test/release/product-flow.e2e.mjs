@@ -791,9 +791,14 @@ await R.step('candidate starts on the 1.2.3 store', async () => {
   R.check('the 1.2.3 testimony log is preserved: rotated into a sealed log segment that opens (owner key) to exactly the 1.2.3 bytes', Boolean(match), { segments: segs.length, match, oldBytes: log123?.length ?? null });
   const lv = bundled('vaultd.mjs', ['log-verify'], { env: ENV6 });
   R.check('vaultd.mjs log-verify (documented owner command) verifies the live chain on the upgraded store', lv.code === 0 && /log chain OK/.test(lv.stdout), { exit: lv.code, out: (lv.stdout || lv.stderr).trim().slice(0, 200) });
-  const u = await unwrapWithApproval(OV6, pkgLater, 'pending-back.txt', { env: ENV6 });
+  // C2: an upgraded 1.2.3 store has no vault, so the candidate refuses token-only owner acts until the owner sets up
+  // (vault-create + vault-bind, or the logged legacy choice). The outstanding package must stay pending, not be lost;
+  // it is returned after setup (step 'legacy identity migration' below).
+  const u = await unwrapWithApproval(OV6, pkgLater, 'pending-back.txt', { env: ENV6, timeoutMs: 20000 });
   const back = path.join(ID6, 'out', 'pending-back.txt');
-  R.check('a package issued by 1.2.3 and still outstanding at upgrade returns under the candidate (nothing lost)', fs.existsSync(back) && fs.readFileSync(back, 'utf8') === payloadLater, { approvals: u.approvals.length, last: u.lines.at(-1)?.state ?? u.lines.at(-1)?.error });
+  R.check('before owner setup, approving the outstanding 1.2.3 package is REFUSED visibly (C2: no token-only owner acts) and nothing is released',
+    !fs.existsSync(back) && u.approvals.length > 0 && u.approvals.every((a) => a.code !== 0 && /owner-act-refused|owner-approval-required|no vault/.test(a.out)),
+    { approvals: u.approvals.map((a) => ({ code: a.code, out: a.out.slice(-160) })), last: u.lines.at(-1)?.state ?? u.lines.at(-1)?.error });
   const c = bundled('incidents/cli.mjs', ['collect'], { env: ENV6 });
   const l = lastJson(bundled('incidents/cli.mjs', ['list', '--json'], { env: ENV6 }).stdout) || [];
   R.check('incidents collect runs on the upgraded store and verifies the live chain', c.code === 0 && /chain: verified/.test(c.stdout), { incidents: l.length, kinds: [...new Set(l.map((i) => i.kind))], report: c.stdout.trim().split('\n')[0] });
@@ -821,6 +826,12 @@ await R.step('legacy v1–v3 packages', async () => {
 await R.step('legacy identity migration (migrate-cli)', async () => {
   const c = await OV6.create({ typedBack: 'exact' });
   R.check('owner creates the v5 vault on the upgraded store (vaultd.mjs vault-create)', c.ok === true, { vaultId: c.vaultId, code: c.code });
+  const b6 = OV6.bind();
+  R.check('owner binds the upgraded identity to the new vault (vaultd.mjs vault-bind, passphrase)', b6.code === 0, { exit: b6.code, out: (b6.stdout + b6.stderr).trim().slice(-200) });
+  const u6 = await unwrapWithApproval(OV6, pkgLater, 'pending-back.txt', { env: ENV6 });
+  const back6 = path.join(ID6, 'out', 'pending-back.txt');
+  R.check('a package issued by 1.2.3 and still outstanding at upgrade returns under the candidate after owner setup (owner-signed approval; nothing lost)',
+    fs.existsSync(back6) && fs.readFileSync(back6, 'utf8') === payloadLater, { approvals: u6.approvals.map((a) => ({ code: a.code, out: a.out.slice(-160) })), last: u6.lines.at(-1)?.state ?? u6.lines.at(-1)?.error });
   const mig = (phase, extra = [], input = '') => runSync(NODE, [path.join(A, 'vault', 'migrate-cli.mjs'), 'identity', phase, '--vault-dir', OV6.vdir, '--checkpoint', OV6.cpFile, '--identity-dir', ID6, ...extra], { env: ENV6, input, timeout: 180000 });
   const s0 = mig('status'); R.info('migration status before', lastJson(s0.stdout));
   const plan = mig('plan'); const pj = lastJson(plan.stdout);
