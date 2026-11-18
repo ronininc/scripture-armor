@@ -75,8 +75,9 @@ export function inventoryCandidates(inventory, { payloadDir, platform }) {
   for (const [name, byPlatform] of Object.entries(inventory?.tools ?? {})) {
     const rec = byPlatform?.[platform];
     if (!rec || rec.kind !== 'upstream-binary-release') continue;
-    const bins = (rec.scans ?? []).filter((x) => x.scan?.cls === 'binary' && path.posix.basename(x.path) === name);
-    if (bins.length !== 1) { notes.push({ name, why: `not a single-binary release (${bins.length} scanned binaries named ${name}); the toolkit layout ships one executable per tool` }); continue; }
+    // the executable named like the tool (a binary whose analysis failed carries no cls, so match by name, not class)
+    const bins = (rec.scans ?? []).filter((x) => !String(x.path).startsWith('(archive) ') && path.posix.basename(x.path) === name);
+    if (bins.length !== 1) { notes.push({ name, why: `not a single-binary release (${bins.length} scanned files named ${name}); the toolkit layout ships one executable per tool` }); continue; }
     const bin = bins[0];
     const localPath = findBySha(path.join(payloadDir, name), bin.sha256, name);
     if (!localPath) { notes.push({ name, why: `the gated bytes (${bin.sha256.slice(0, 12)}…) are not present under ${path.join(payloadDir, name)}; nothing is downloaded here` }); continue; }
