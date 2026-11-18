@@ -1,0 +1,64 @@
+{
+ "tool": "python-runtime",
+ "platform": "darwin-arm64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-aarch64-apple-darwin-install_only_stripped.tar.gz",
+  "size": 27940828,
+  "sha256": "7e58607647b5b4832092a339ff1c55eeeccee128221232509b8fc8d27957065e"
+ },
+ "extracted": {
+  "files": 1796,
+  "bytes": 72720687
+ },
+ "root": "python",
+ "shipBytes": 72720687,
+ "ship": [
+  {
+   "path": "(whole python/ tree)",
+   "size": 72720687
+  }
+ ],
+ "largestBinaries": [
+  {
+   "path": "bin/python3.15",
+   "size": 20009328
+  },
+  {
+   "path": "lib/libpython3.15.dylib",
+   "size": 19926640
+  },
+  {
+   "path": "lib/libtcl9.0.dylib",
+   "size": 2040608
+  },
+  {
+   "path": "lib/libtcl9tk9.0.dylib",
+   "size": 1843888
+  },
+  {
+   "path": "lib/itcl4.3.8/libtcl9itcl4.3.8.dylib",
+   "size": 300224
+  },
+  {
+   "path": "lib/itcl4.3.8/libitcl4.3.8.dylib",
+   "size": 299856
+  }
+ ],
+ "exe": "bin/python3.15",
+ "linkage": [
+  "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+  "/usr/lib/libSystem.B.dylib",
+  "/usr/lib/libz.1.dylib",
+  "/usr/lib/libedit.3.dylib",
+  "/usr/lib/libncurses.5.4.dylib",
+  "/usr/lib/libpanel.5.4.dylib",
+  "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration"
+ ],
+ "minos": "11.0",
+ "machoLinksOutsideSystemOrBundle": [
+  "lib/itcl4.3.8/libitcl4.3.8.dylib -> libitcl4.3.8.dylib",
+  "lib/itcl4.3.8/libtcl9itcl4.3.8.dylib -> libtcl9itcl4.3.8.dylib",
+  "lib/thread3.0.6/libtcl9thread3.0.6.dylib -> libtcl9thread3.0.6.dylib",
+  "lib/thread3.0.6/libthread3.0.6.dylib -> libthread3.0.6.dylib"
+ ]
+}

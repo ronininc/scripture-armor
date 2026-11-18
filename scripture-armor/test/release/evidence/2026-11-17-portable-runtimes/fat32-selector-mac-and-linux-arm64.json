@@ -1,0 +1,138 @@
+{
+  "schema": "scripture-armor.portable-runtimes-fat32/1",
+  "at": "2026-11-18T08:35:24.219Z",
+  "host": "Darwin 25.6.0 arm64",
+  "image": {
+    "file": "card.dmg",
+    "fs": "(msdos, local, nodev, nosuid, noowners, noatime, nobrowse, fskit, mounted by robbiebrown)"
+  },
+  "cards": {
+    "A": {
+      "what": "real gate state",
+      "runtimes": [
+        "runtime:node:darwin-arm64: quarantined-awaiting-ack",
+        "runtime:node:darwin-x64: quarantined-awaiting-ack",
+        "runtime:node:linux-x64: quarantined-awaiting-ack",
+        "runtime:node:linux-arm64: quarantined-awaiting-ack",
+        "runtime:node:windows-x64: quarantined-awaiting-ack",
+        "runtime:node:windows-arm64: not-built",
+        "runtime:python:darwin-arm64: quarantined-awaiting-ack",
+        "runtime:python:darwin-x64: quarantined-awaiting-ack",
+        "runtime:python:linux-x64: quarantined-awaiting-ack",
+        "runtime:python:linux-arm64: quarantined-awaiting-ack",
+        "runtime:python:windows-x64: quarantined-awaiting-ack",
+        "runtime:python:windows-arm64: not-built"
+      ]
+    },
+    "B": {
+      "what": "TEST-admitted fixture runtimes (TEST owner key, TEST node wrapper)",
+      "runtimes": [
+        "runtime:node:darwin-arm64: admitted",
+        "runtime:python:darwin-arm64: admitted"
+      ],
+      "symlinksOnCard": 0
+    }
+  },
+  "scenarios": [
+    {
+      "name": "mac: card A (real gate state) start runtimes",
+      "expect": 67,
+      "code": 67,
+      "ok": true,
+      "lines": [
+        "armor: host: macOS 26.6.2 (25G83), kernel 25.6.0, darwin-arm64",
+        "armor: runtime node for darwin-arm64: \"quarantined-awaiting-ack\" (26.13.1) — not used.",
+        "  Why: Node.js 26.13.1 darwin-arm64 is QUARANTINED by the supply-chain gate (provenance verified/openpgp:verified; scan 1 not-applicable, 1 unscanned-engine-error, 1184 pass, 12 warn; 57 finding(s) need an owner-signed acknowledgement; bin/node partial (partia",
+        "  It never falls back to a Node or Python installed on this host, or to Homebrew.",
+        "armor: runtime python for darwin-arm64: \"quarantined-awaiting-ack\" (3.15.2+20261110) — not used.",
+        "  Why: CPython 3.15.2+20261110 darwin-arm64 is QUARANTINED by the supply-chain gate (provenance verified/gh-attestation:verified; scan 1 not-applicable, 1081 pass, 2 unscanned-engine-error, 82 warn, 5 critical; 740 finding(s) need an owner-signed acknowledgeme",
+        "  What is needed: owner: install the owner public key, then with littlebrother/supply/owner-ack.mjs: draft-ack --tool python-runtime --platform darwin-arm64, review every finding, sign, apply; decide the licence (yes, with evidence); draft-admission, sign, app",
+        "  It never falls back to a Node or Python installed on this host, or to Homebrew.",
+        "armor: REFUSED: no verified Node runtime for darwin-arm64 on this card (see above); Armor will not use the host's Node or Homebrew"
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "mac: card B (TEST-admitted) start runtimes",
+      "expect": 0,
+      "code": 0,
+      "ok": true,
+      "lines": [
+        "armor: host: macOS 26.6.2 (25G83), kernel 25.6.0, darwin-arm64",
+        "armor: verifying node runtime 26.13.1 for darwin-arm64 (2 files, 0 MiB)…",
+        "armor: runtime node: runtimes/node/darwin-arm64/bin/node (26.13.1), all 2 files sha256-verified",
+        "armor: verifying python runtime 3.15.2+20261110 for darwin-arm64 (3 files, 0 MiB)…",
+        "armor: runtime python: runtimes/python/darwin-arm64/bin/python3 (3.15.2+20261110), all 3 files sha256-verified",
+        "armor: runtimes selected for darwin-arm64: node runtimes/node/darwin-arm64/bin/node, python runtimes/python/darwin-arm64/bin/python3"
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "mac-like no-homebrew sandbox: host python/node absent",
+      "expect": 1,
+      "code": 1,
+      "ok": true,
+      "lines": [
+        "/bin/sh: /usr/bin/python3: Operation not permitted",
+        "ls: /opt/homebrew/bin/node: Operation not permitted",
+        ""
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "mac-like no-homebrew sandbox: card A start runtimes",
+      "expect": 68,
+      "code": 68,
+      "ok": true,
+      "lines": [
+        "armor: REFUSED: no Ed25519 signature verifier on this host (darwin-arm64), so the card manifest cannot be verified and nothing will run.",
+        "    card runtime verifier: no ADMITTED Node runtime for darwin-arm64 was pinned when this card was assembled",
+        "  Or: a card assembled with an ADMITTED Node runtime for darwin-arm64 verifies with that runtime (its sha256 is pinned in",
+        "    this file). This card has: no admitted Node runtime for any platform."
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "mac-like no-homebrew sandbox: card B (verifier = TEST wrapper around a Homebrew node) start runtimes",
+      "expect": 70,
+      "code": 70,
+      "ok": true,
+      "lines": [
+        "armor: REFUSED: the card's verified Node runtime for darwin-arm64 does not run on this host"
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "linux-arm64 container (artex: OpenSSL 3, host /usr/local/bin/node present): card A start runtimes",
+      "expect": 67,
+      "code": 67,
+      "ok": true,
+      "lines": [
+        "armor: host: Debian GNU/Linux 12 (bookworm), kernel 6.12.76-linuxkit, linux-arm64",
+        "armor: runtime node for linux-arm64: \"quarantined-awaiting-ack\" (26.13.1) — not used.",
+        "  Why: Node.js 26.13.1 linux-arm64 is QUARANTINED by the supply-chain gate (provenance verified/openpgp:verified; scan 1 not-applicable, 1 unscanned-engine-error, 1184 pass, 12 warn; 56 finding(s) need an owner-signed acknowledgement; bin/node partial (partial",
+        "  It never falls back to a Node or Python installed on this host, or to Homebrew.",
+        "armor: runtime python for linux-arm64: \"quarantined-awaiting-ack\" (3.15.2+20261110) — not used.",
+        "  Why: CPython 3.15.2+20261110 linux-arm64 is QUARANTINED by the supply-chain gate (provenance verified/gh-attestation:verified; scan 1 not-applicable, 1081 pass, 2 unscanned-engine-error, 81 warn, 5 critical; 792 finding(s) need an owner-signed acknowledgemen",
+        "  What is needed: owner: install the owner public key, then with littlebrother/supply/owner-ack.mjs: draft-ack --tool python-runtime --platform linux-arm64, review every finding, sign, apply; decide the licence (yes, with evidence); draft-admission, sign, appl",
+        "  It never falls back to a Node or Python installed on this host, or to Homebrew.",
+        "armor: REFUSED: no verified Node runtime for linux-arm64 on this card (see above); Armor will not use the host's Node or Homebrew"
+      ],
+      "usedHostRuntime": false
+    },
+    {
+      "name": "linux-arm64 container (postgres:16-alpine: no openssl, no node, no python): card A start runtimes",
+      "expect": 68,
+      "code": 68,
+      "ok": true,
+      "lines": [
+        "armor: REFUSED: no Ed25519 signature verifier on this host (linux-arm64), so the card manifest cannot be verified and nothing will run.",
+        "    card runtime verifier: no ADMITTED Node runtime for linux-arm64 was pinned when this card was assembled",
+        "  Or: a card assembled with an ADMITTED Node runtime for linux-arm64 verifies with that runtime (its sha256 is pinned in",
+        "    this file). This card has: no admitted Node runtime for any platform."
+      ],
+      "usedHostRuntime": false
+    }
+  ],
+  "allExpected": true
+}

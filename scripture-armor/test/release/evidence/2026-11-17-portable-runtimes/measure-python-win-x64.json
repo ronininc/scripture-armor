@@ -1,0 +1,59 @@
+{
+ "tool": "python-runtime",
+ "platform": "win-x64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+  "size": 24838361,
+  "sha256": "ecd90d78accb906e3d47f6cdb409a610da10475f94d15ebdd8cb2e0561b71df6"
+ },
+ "extracted": {
+  "files": 2346,
+  "bytes": 66904036
+ },
+ "root": "python",
+ "shipBytes": 66904036,
+ "ship": [
+  {
+   "path": "(whole python/ tree)",
+   "size": 66904036
+  }
+ ],
+ "largestBinaries": [
+  {
+   "path": "DLLs/libcrypto-3-x64.dll",
+   "size": 7857152
+  },
+  {
+   "path": "python315.dll",
+   "size": 7282176
+  },
+  {
+   "path": "DLLs/tcl90.dll",
+   "size": 3369299
+  },
+  {
+   "path": "DLLs/tcl9tk90.dll",
+   "size": 2138360
+  },
+  {
+   "path": "DLLs/sqlite3.dll",
+   "size": 1698304
+  },
+  {
+   "path": "DLLs/libssl-3-x64.dll",
+   "size": 1572352
+  }
+ ],
+ "exe": "python.exe",
+ "linkage": [
+  "python315.dll",
+  "VCRUNTIME140.dll",
+  "api-ms-win-crt-runtime-l1-1-0.dll",
+  "api-ms-win-crt-math-l1-1-0.dll",
+  "api-ms-win-crt-stdio-l1-1-0.dll",
+  "api-ms-win-crt-locale-l1-1-0.dll",
+  "api-ms-win-crt-heap-l1-1-0.dll",
+  "KERNEL32.dll"
+ ],
+ "machoLinksOutsideSystemOrBundle": []
+}

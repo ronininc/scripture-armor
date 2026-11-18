@@ -25,7 +25,7 @@ const projectdiscovery = (tool, version, approxMB) => ({
 // ---- Portable runtimes (2026-11-17, owner request: official Node + a verified Python for every desktop OS/arch) ----------
 // Node: v26.13.1 = the current Active LTS ("Lithium") and a security release (nodejs.org/dist/index.json, 2026-11-10);
 // Armor's engines field is ">=24" and it needs node:sqlite + ML-KEM/ML-DSA in node:crypto (Node 24+). v27 is alpha only.
-// v26.4.0 (the version first gated) predates five later 26.x releases including two security releases.
+// v26.4.0 (the version first gated) predates fifteen later 26.x releases, three of them security releases.
 export const NODE_VERSION = '26.13.1';
 const NODE_KEYS = ['5BE8A3F6C8A5C01D106C0AD820B1A390B168D356', 'DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7', 'CC68F5A3106FF448322E48ED27F5E38D5B0A215F', '890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4', 'C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C', '108F52B48DB57BB0CC439B2997B01419BD92F80A', '655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD', 'A363A499291CBBC940DD62E41F10027AF002F8B0'];
 /** Gate platform id -> official Node distribution file (nodejs.org naming). */
