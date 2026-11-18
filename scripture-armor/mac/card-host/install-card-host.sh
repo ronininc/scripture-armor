@@ -1,7 +1,7 @@
 #!/bin/zsh
 # install-card-host.sh <card-signing public key .pem> — installs the Scripture Armor card-host service for THIS user:
 #   ~/Library/Application Support/ScriptureArmorCardHost/{bin/card-host-watch.zsh, pinned/card-signing.pub.pem}
-#   ~/Library/LaunchAgents/org.ronininc.scripture-armor-cardhost.watch.plist   (RunAtLoad + StartOnMount)
+#   ~/Library/LaunchAgents/org.ronininc.scripture-armor-cardhost.watch.plist   (RunAtLoad + KeepAlive: a polling watcher)
 # The watcher installs the protection daemon agent itself the first time a verified card is mounted.
 # User-level only: no root, no system security setting, nothing in /Library, the installed /Applications app and
 # ~/.scripture-armor untouched. Remove everything with uninstall-card-host.sh.
@@ -25,13 +25,16 @@ cat > "$WPLIST.tmp" <<EOF
   <key>Label</key><string>$WLABEL</string>
   <key>ProgramArguments</key><array><string>/bin/zsh</string><string>$H/bin/card-host-watch.zsh</string></array>
   <key>RunAtLoad</key><true/>
-  <key>StartOnMount</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>ProcessType</key><string>Standard</string>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/ScriptureArmorCardHost/watch.launchd.log</string>
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/ScriptureArmorCardHost/watch.launchd.log</string>
 </dict></plist>
 EOF
 plutil -lint "$WPLIST.tmp" > /dev/null && mv "$WPLIST.tmp" "$WPLIST"
 launchctl bootout "gui/$UID/$WLABEL" 2>/dev/null || true
+for i in {1..50}; do launchctl print "gui/$UID/$WLABEL" > /dev/null 2>&1 || break; sleep 0.2; done   # bootout is asynchronous
 launchctl bootstrap "gui/$UID" "$WPLIST"
 print "installed: $WLABEL (pinned key sha256 $(openssl pkey -pubin -in "$H/pinned/card-signing.pub.pem" -outform DER 2>/dev/null | shasum -a 256 | cut -d' ' -f1))"
 print "log: ~/Library/Logs/ScriptureArmorCardHost/watch.log"

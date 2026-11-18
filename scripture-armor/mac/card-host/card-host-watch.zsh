@@ -1,6 +1,6 @@
 #!/bin/zsh
-# card-host-watch.zsh — runs from the user LaunchAgent org.ronininc.scripture-armor-cardhost.watch at login and on
-# every volume mount (StartOnMount). For each mounted volume that carries a Scripture Armor card (ScriptureArmor/
+# card-host-watch.zsh — runs from the user LaunchAgent org.ronininc.scripture-armor-cardhost.watch from login on, as an
+# always-on loop that polls the mount table. Whenever a volume appears or disappears it rescans; for each mounted volume that carries a Scripture Armor card (ScriptureArmor/
 # manifest.json + manifest.sig) it:
 #   1. verifies the manifest's Ed25519 signature against the card-signing public key PINNED ON THIS HOST
 #      (pinned/card-signing.pub.pem) with OpenSSL 3 — nothing on the card is trusted to do the verifying;
@@ -22,7 +22,12 @@ VLABEL=org.ronininc.scripture-armor-cardhost.vaultd
 VPLIST="$HOME/Library/LaunchAgents/$VLABEL.plist"
 log() { print -r -- "$(date -u +%FT%TZ) $*" >> "$LOG" }
 LOCK="$H/watch.lock"
-mkdir "$LOCK" 2>/dev/null || { [[ -n "$(find "$LOCK" -maxdepth 0 -mmin +30 2>/dev/null)" ]] && rm -rf "$LOCK" && mkdir "$LOCK" || exit 0 }
+# one watcher at a time; a lock whose recorded watcher is no longer alive is taken over
+if ! mkdir "$LOCK" 2>/dev/null; then
+  op=$(cat "$LOCK/pid" 2>/dev/null); [[ $op == <-> ]] && kill -0 $op 2>/dev/null && exit 0
+  rm -rf "$LOCK"; mkdir "$LOCK" || exit 0
+fi
+print $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
 
 [[ -x $OSSL ]] || { log "REFUSED: OpenSSL 3 not found at $OSSL (needed to verify the card signature); nothing done"; exit 0 }
@@ -59,51 +64,72 @@ ensure_daemon() { # (re)load and start the protection daemon from the host copy
   [[ -S $sock ]] && log "protection daemon running from the host copy ($(readlink "$H/current"))" || log "WARNING: protection daemon did not open its socket; see $LOGD/vaultd.log"
 }
 
-found=0
-for vol in /Volumes/*(N/); do
-  C="$vol/ScriptureArmor"
-  [[ -f "$C/manifest.json" && -f "$C/manifest.sig" ]] || continue
-  found=1
-  if ! "$OSSL" pkeyutl -verify -pubin -inkey "$PUB" -rawin -in "$C/manifest.json" -sigfile "$C/manifest.sig" > /dev/null 2>&1; then
-    log "REFUSED card at $vol: manifest signature does not verify against the pinned key; nothing installed"; continue
+scan_once() {
+  found=0; fresh=
+  for vol in /Volumes/*(N/); do
+    C="$vol/ScriptureArmor"
+    [[ -f "$C/manifest.json" && -f "$C/manifest.sig" ]] || continue
+    found=1
+    if ! "$OSSL" pkeyutl -verify -pubin -inkey "$PUB" -rawin -in "$C/manifest.json" -sigfile "$C/manifest.sig" > /dev/null 2>&1; then
+      log "REFUSED card at $vol: manifest signature does not verify against the pinned key; nothing installed"; continue
+    fi
+    idx=""; for i in {0..15}; do id=$(plutil -extract "packages.$i.id" raw -o - "$C/manifest.json" 2>/dev/null) || break; [[ $id == darwin-arm64 ]] && { idx=$i; break }; done
+    [[ -n $idx ]] || { log "REFUSED card at $vol: the signed manifest has no darwin-arm64 package"; continue }
+    rel=$(plutil -extract "packages.$idx.path" raw -o - "$C/manifest.json"); want=$(plutil -extract "packages.$idx.sha256" raw -o - "$C/manifest.json")
+    size=$(plutil -extract "packages.$idx.size" raw -o - "$C/manifest.json"); st=$(plutil -extract "packages.$idx.status" raw -o - "$C/manifest.json" 2>/dev/null)
+    [[ $rel =~ '^platform/darwin-arm64/[A-Za-z0-9._-]+\.dmg$' && $want =~ '^[0-9a-f]{64}$' && $st == verified ]] || { log "REFUSED card at $vol: package entry malformed or not verified ($rel / $st)"; continue }
+    P="$C/$rel"; [[ -f $P ]] || { log "REFUSED card at $vol: package $rel missing"; continue }
+    [[ $(stat -f %z "$P") == $size ]] || { log "REFUSED card at $vol: package size differs from the signed manifest"; continue }
+    # A package already hashed during THIS mount of this volume, unchanged since (size, mtime, inode, manifest mtime), is
+  # not re-hashed on every later scan (hashing ~0.5 GB from an SD card takes ~20 s). The entry is dropped the moment the
+  # volume leaves the mount table, so every insertion is fully hashed once.
+  stamp="$(stat -f '%z %m %i' "$P") $(stat -f '%m' "$C/manifest.json") $want"
+  if [[ ${VERIFIED[$vol]:-} == "$stamp" ]]; then got=$want; else got=$(shasum -a 256 "$P" | cut -d' ' -f1); [[ $got == $want ]] && VERIFIED[$vol]=$stamp; fi
+    [[ $got == $want ]] || { log "REFUSED card at $vol: package sha256 differs from the signed manifest"; continue }
+    card=$(plutil -extract cardId raw -o - "$C/manifest.json")
+    V="$H/versions/${want[1,12]}"
+    if [[ "$(readlink "$H/current" 2>/dev/null)" == "$V" && -x "$V/armor/runtime/node/bin/node" ]]; then
+      log "card $card at $vol verified; build ${want[1,12]} already installed"
+    else
+      log "card $card at $vol verified (pinned key, sha256 $want); installing build ${want[1,12]} to the host"
+      MNT="$H/mnt"; mkdir -p "$MNT"; rm -rf "$V.partial"
+      if ! hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MNT" "$P" > /dev/null 2>> "$LOG"; then log "REFUSED: could not attach the verified package"; continue; fi
+      src="$MNT/Scripture Armor.app/Contents/Resources/armor"
+      if [[ -x "$src/runtime/node/bin/node" && -f "$src/vaultd.mjs" ]] && ditto "$src" "$V.partial/armor"; then ok=1; else ok=0; fi
+      hdiutil detach "$MNT" > /dev/null 2>&1 || hdiutil detach -force "$MNT" > /dev/null 2>&1
+      (( ok )) || { rm -rf "$V.partial"; log "REFUSED: the verified package does not contain the expected armor bundle"; continue }
+      mv "$V.partial" "$V"; ln -sfn "$V" "$H/current.new" && mv -h "$H/current.new" "$H/current"
+      for old in "$H"/versions/*(N/); do [[ $old != $V ]] && rm -rf "$old"; done
+      print -r -- "$card $want $(date -u +%FT%TZ)" > "$H/installed-from"
+      log "installed build ${want[1,12]} from card $card"; fresh=1
+    fi
+    if [[ ! -f "$H/identity/identity.json" ]]; then
+      mkdir -p "$H/identity"; chmod 700 "$H/identity"
+      "$H/current/armor/runtime/node/bin/node" "$H/current/armor/armor.mjs" identity --label "Scripture Armor card host ($(scutil --get LocalHostName 2>/dev/null || hostname -s))" --identity-dir "$H/identity" > "$LOGD/identity-create.log" 2>&1 \
+        && log "host identity created in $H/identity" || log "WARNING: host identity creation failed"
+    fi
+    if [[ -f $VPLIST ]] && launchctl print "gui/$UID/$VLABEL" > /dev/null 2>&1 && [[ -S "$H/identity/vaultd.sock" && "$(readlink "$H/current")" == "$V" && -z ${fresh:-} ]]; then
+      log "protection daemon already running from build ${want[1,12]}; left as is"
+    else
+      write_vaultd_plist "$V"; ensure_daemon
+    fi
+  done
+  (( found )) || log "mount event: no Scripture Armor card mounted; protection daemon state unchanged"
+}
+# Runs as an always-on loop (launchd KeepAlive): launchd drops mount events that arrive while a job is running, so the
+# watcher polls the mount table itself (every 0.5 s) and scans whenever a volume appears or disappears. A physical card
+# cannot be pulled and reinserted inside one poll interval (macOS alone takes over a second to mount it).
+trap 'rm -rf "$LOCK"; exit 0' TERM INT
+typeset -A VERIFIED
+prev=""
+while true; do
+  cur=$(mount | sort)
+  # record the table BEFORE scanning: a scan hashes each card package (seconds on an SD card), and a card inserted
+  # meanwhile must still count as a change on the next poll
+  if [[ $cur != $prev ]]; then
+    prev=$cur
+    for v in ${(k)VERIFIED}; do [[ $cur == *" on $v ("* ]] || unset "VERIFIED[$v]"; done
+    scan_once
   fi
-  idx=""; for i in {0..15}; do id=$(plutil -extract "packages.$i.id" raw -o - "$C/manifest.json" 2>/dev/null) || break; [[ $id == darwin-arm64 ]] && { idx=$i; break }; done
-  [[ -n $idx ]] || { log "REFUSED card at $vol: the signed manifest has no darwin-arm64 package"; continue }
-  rel=$(plutil -extract "packages.$idx.path" raw -o - "$C/manifest.json"); want=$(plutil -extract "packages.$idx.sha256" raw -o - "$C/manifest.json")
-  size=$(plutil -extract "packages.$idx.size" raw -o - "$C/manifest.json"); st=$(plutil -extract "packages.$idx.status" raw -o - "$C/manifest.json" 2>/dev/null)
-  [[ $rel =~ '^platform/darwin-arm64/[A-Za-z0-9._-]+\.dmg$' && $want =~ '^[0-9a-f]{64}$' && $st == verified ]] || { log "REFUSED card at $vol: package entry malformed or not verified ($rel / $st)"; continue }
-  P="$C/$rel"; [[ -f $P ]] || { log "REFUSED card at $vol: package $rel missing"; continue }
-  [[ $(stat -f %z "$P") == $size ]] || { log "REFUSED card at $vol: package size differs from the signed manifest"; continue }
-  got=$(shasum -a 256 "$P" | cut -d' ' -f1)
-  [[ $got == $want ]] || { log "REFUSED card at $vol: package sha256 differs from the signed manifest"; continue }
-  card=$(plutil -extract cardId raw -o - "$C/manifest.json")
-  V="$H/versions/${want[1,12]}"
-  if [[ "$(readlink "$H/current" 2>/dev/null)" == "$V" && -x "$V/armor/runtime/node/bin/node" ]]; then
-    log "card $card at $vol verified; build ${want[1,12]} already installed"
-  else
-    log "card $card at $vol verified (pinned key, sha256 $want); installing build ${want[1,12]} to the host"
-    MNT="$H/mnt"; mkdir -p "$MNT"; rm -rf "$V.partial"
-    if ! hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MNT" "$P" > /dev/null 2>> "$LOG"; then log "REFUSED: could not attach the verified package"; continue; fi
-    src="$MNT/Scripture Armor.app/Contents/Resources/armor"
-    if [[ -x "$src/runtime/node/bin/node" && -f "$src/vaultd.mjs" ]] && ditto "$src" "$V.partial/armor"; then ok=1; else ok=0; fi
-    hdiutil detach "$MNT" > /dev/null 2>&1 || hdiutil detach -force "$MNT" > /dev/null 2>&1
-    (( ok )) || { rm -rf "$V.partial"; log "REFUSED: the verified package does not contain the expected armor bundle"; continue }
-    mv "$V.partial" "$V"; ln -sfn "$V" "$H/current.new" && mv -h "$H/current.new" "$H/current"
-    for old in "$H"/versions/*(N/); do [[ $old != $V ]] && rm -rf "$old"; done
-    print -r -- "$card $want $(date -u +%FT%TZ)" > "$H/installed-from"
-    log "installed build ${want[1,12]} from card $card"; fresh=1
-  fi
-  if [[ ! -f "$H/identity/identity.json" ]]; then
-    mkdir -p "$H/identity"; chmod 700 "$H/identity"
-    "$H/current/armor/runtime/node/bin/node" "$H/current/armor/armor.mjs" identity --label "Scripture Armor card host ($(scutil --get LocalHostName 2>/dev/null || hostname -s))" --identity-dir "$H/identity" >> "$LOG" 2>&1 \
-      && log "host identity created in $H/identity" || log "WARNING: host identity creation failed"
-  fi
-  if [[ -f $VPLIST ]] && launchctl print "gui/$UID/$VLABEL" > /dev/null 2>&1 && [[ -S "$H/identity/vaultd.sock" && "$(readlink "$H/current")" == "$V" && -z ${fresh:-} ]]; then
-    log "protection daemon already running from build ${want[1,12]}; left as is"
-  else
-    write_vaultd_plist "$V"; ensure_daemon
-  fi
-  break
+  sleep 0.5
 done
-(( found )) || log "mount event: no Scripture Armor card mounted; protection daemon state unchanged"
-exit 0
