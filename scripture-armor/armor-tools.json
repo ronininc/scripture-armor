@@ -81,12 +81,12 @@
     "incidents.list": {
       "description": "List collected incidents.",
       "input": { "limit": { "type": "string", "pattern": "^[0-9]{1,4}$" } },
-      "argv": ["incidents/cli.mjs", "list", "--json", ["--limit", "{limit}"]]
+      "argv": ["incidents/cli.mjs", "list", "--json", "--identity-dir", "{identity_dir}", ["--limit", "{limit}"]]
     },
     "incidents.export_preview": {
       "description": "Build a redacted incident export and show its preview and sha256 (nothing is saved or sent).",
       "input": { "format": { "type": "string", "enum": ["markdown", "json"] } },
-      "argv": ["incidents/cli.mjs", "export", ["--format", "{format}"]]
+      "argv": ["incidents/cli.mjs", "export", "--identity-dir", "{identity_dir}", ["--format", "{format}"]]
     },
     "firewall.status": {
       "description": "Firewall status for a firewall profile directory.",
