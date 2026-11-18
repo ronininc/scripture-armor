@@ -11,7 +11,10 @@
 #      org.ronininc.scripture-armor-cardhost.vaultd, which runs from the HOST copy and therefore keeps running after the
 #      card is removed and across logins.
 # It never writes to the card, never touches ~/.scripture-armor or the installed /Applications app, never runs
-# /usr/bin/security, and changes no system security setting. The macOS firewall is NOT enforced by any of this.
+# /usr/bin/security. It changes no system security setting on its own; the ONLY exception is that a card which
+# explicitly carries ScriptureArmor/firewall-opt-in triggers a ONE-TIME, user/admin-APPROVED macOS pf firewall
+# install (firewall-card-trigger.sh -> firewall-pf-install.sh), which the user must approve at an administrator
+# prompt. Ordinary cards do not, so this step never runs without an explicit opt-in card and explicit approval.
 emulate -L zsh
 setopt no_unset pipe_fail
 H="$HOME/Library/Application Support/ScriptureArmorCardHost"
@@ -63,6 +66,20 @@ ensure_daemon() { # (re)load and start the protection daemon from the host copy
   for i in {1..50}; do [[ -S $sock ]] && break; sleep 0.2; done
   [[ -S $sock ]] && log "protection daemon running from the host copy ($(readlink "$H/current"))" || log "WARNING: protection daemon did not open its socket; see $LOGD/vaultd.log"
 }
+# Card-driven, ONE-TIME macOS pf firewall offer. Only fires for a card that explicitly carries
+# ScriptureArmor/firewall-opt-in (so ordinary cards, and the disposable-image e2e tests, never
+# trigger an admin prompt). firewall-card-trigger.sh is itself one-time (host marker) and asks the
+# user for administrator approval before changing anything. Backgrounded + guarded so it can never
+# stall or fail the watcher. The firewall needs root, so it is a host-resident component installed
+# once from the card — not a card-resident autorun (macOS does not auto-run inserted media).
+HERE=${0:A:h}
+maybe_offer_firewall() { # $1 = card mountpoint, $2 = installed armor bundle dir
+  [[ -f "$1/ScriptureArmor/firewall-opt-in" ]] || return 0
+  [[ -f "$H/firewall-installed-from-card" ]] && return 0
+  [[ -x "$HERE/firewall-card-trigger.sh" ]] || { log "firewall opt-in present but firewall-card-trigger.sh missing; skipped"; return 0; }
+  log "card carries firewall-opt-in; launching one-time card-driven firewall install offer (admin approval required)"
+  ( /bin/zsh "$HERE/firewall-card-trigger.sh" --card "$1" --armor "$2" --apply >> "$LOG" 2>&1 ) &!
+}
 
 scan_once() {
   found=0; fresh=
@@ -113,6 +130,7 @@ scan_once() {
     else
       write_vaultd_plist "$V"; ensure_daemon
     fi
+    maybe_offer_firewall "$vol" "$H/current/armor"
   done
   (( found )) || log "mount event: no Scripture Armor card mounted; protection daemon state unchanged"
 }
