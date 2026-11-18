@@ -37,6 +37,9 @@
 // and the swap is recorded. Real protection needs a pin outside same-user write reach (Keychain item
 // with an ACL / data-protection keychain access group, or an SE key with .userPresence in a signed
 // helper) — owner decisions listed in vault/F4-APPROVAL-OPTIONS.md.
+// UPDATE (D1(b), vault/root-pin.mjs): with an admin-installed ROOT-OWNED pin, vaultd enforces the root pin instead
+// of trusting this same-user file (the binding must agree with it), which closes the restart-and-forge and the
+// delete-and-restart paths on a root-owned install. Without a root pin the limit above still holds.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -198,5 +201,50 @@ export function verifyDockApproval(approval, { pin, request }) {
   if (approval.payload !== expected) return { ok: false, reason: 'approval-payload-mismatch' };
   let ok = false;
   try { ok = verifyOwnerSignature(pin.ownerKeys, DOCK_APPROVAL_CONTEXT, Buffer.from(approval.payload), approval.sig); } catch { ok = false; }
+  return ok ? { ok: true } : { ok: false, reason: 'approval-bad-signature' };
+}
+
+// ------------------------------------------------------------------------------- OWNER ACTS (C2, 2026-11-17)
+// The OroSolu demo (s5) reproduced C2: a same-user process read the owner token and approved its OWN unwrap. Every
+// owner act that releases or changes something — an unwrap / activation / recovery APPROVAL, revoke, revoke-grant,
+// clear-anomaly — now needs, besides the token, a passphrase-backed owner signature by the PINNED vault keys over
+// the exact request and a single-use daemon nonce (owner-act-challenge). The token alone, the token plus the
+// attacker's own vault, or a replayed signature are refused. Dock approvals keep their own per-request challenge
+// (signDockApproval above). Honest limit: an attacker that captures the passphrase, or patches user-writable code
+// (C1), defeats this; the root-owned install + root pin (vault/root-pin.mjs) closes the code-patching path only.
+export const OWNER_ACT_CONTEXT = 'vaultd-owner-act/v1';
+export const SIGNED_OWNER_ACTS = Object.freeze(['approve', 'revoke', 'revoke-grant', 'clear-anomaly']);
+const OWNER_ACT_SCHEMA = 'scripture-armor.owner-act/1';
+const OWNER_ACT_STRIP = new Set(['cmd', 'owner_token', 'owner_act', 'owner_approval']);
+
+/** The request fields that define the act (everything but the command and the authenticators), JSON-normalised. */
+export function ownerActParams(req) {
+  const o = {};
+  for (const k of Object.keys(req || {}).sort()) if (!OWNER_ACT_STRIP.has(k) && req[k] !== undefined) o[k] = req[k];
+  return JSON.parse(JSON.stringify(o));
+}
+export function ownerActPayload({ act, params, nonce, identitySignFp, vaultId, ownerFp }) {
+  return canonicalJson({ schema: OWNER_ACT_SCHEMA, act, params, nonce, identitySignFp, vaultId, ownerFp });
+}
+/** Owner side (CLI, vault UNLOCKED). grant purpose: OWNER_ACT_CONTEXT. */
+export function signOwnerAct(session, { act, params, nonce, identitySignFp, grant }) {
+  const st = session.status();
+  const payload = ownerActPayload({ act, params: ownerActParams(params), nonce, identitySignFp, vaultId: st.vaultId, ownerFp: st.ownerFp });
+  const { sig, ownerFp } = session.ownerSign({ context: OWNER_ACT_CONTEXT, payload: Buffer.from(payload), grant });
+  return { provider: 'owner-signature', nonce, ownerFp, payload, sig };
+}
+/** Daemon side. pin = effective pin body. Never throws. The caller consumes the nonce BEFORE calling (replay). */
+export function verifyOwnerAct(ownerAct, { pin, act, params, nonce, identitySignFp }) {
+  const provider = APPROVAL_PROVIDERS[pin?.approval];
+  if (!provider) return { ok: false, reason: 'approval-provider-unknown' };
+  if (!provider.available) return { ok: false, reason: `approval-provider-unavailable:${pin.approval}` };
+  if (!ownerAct || typeof ownerAct !== 'object') return { ok: false, reason: 'owner-approval-required' };
+  if (ownerAct.provider !== pin.approval) return { ok: false, reason: 'approval-provider-mismatch' };
+  if (ownerAct.ownerFp !== pin.ownerFp) return { ok: false, reason: 'approval-not-by-bound-owner' };
+  let expected;
+  try { expected = ownerActPayload({ act, params: ownerActParams(params), nonce, identitySignFp, vaultId: pin.vaultId, ownerFp: pin.ownerFp }); } catch { return { ok: false, reason: 'approval-payload-invalid' }; }
+  if (ownerAct.payload !== expected) return { ok: false, reason: 'approval-payload-mismatch' };
+  let ok = false;
+  try { ok = verifyOwnerSignature(pin.ownerKeys, OWNER_ACT_CONTEXT, Buffer.from(ownerAct.payload), ownerAct.sig); } catch { ok = false; }
   return ok ? { ok: true } : { ok: false, reason: 'approval-bad-signature' };
 }

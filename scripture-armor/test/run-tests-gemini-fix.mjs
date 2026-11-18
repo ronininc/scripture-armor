@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
 import {
   loadIdentity, loadAddressBook, ownerSocketFor, ownerTokenPathFor,
 } from '../armor.mjs';
@@ -120,6 +121,7 @@ async function approveUntilDone(child, sockArgs) {
   }
 }
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
+  chooseLegacyOwnerActs(idDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];

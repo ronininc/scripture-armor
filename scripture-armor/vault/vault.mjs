@@ -30,6 +30,7 @@ import {
 } from './primitives.mjs';
 import { newRecoverySecret, wordsToEntropy, WORDLIST_ID } from './recovery-words.mjs';
 import { atomicWrite } from './checkpoint.mjs';
+import { rootPinForVaultDir } from './root-pin.mjs';
 
 export const FORMAT = Object.freeze({ manifest: 'scripture-armor.vault-manifest/1', entry: 'scripture-armor.vault-entry/5', wrap: 'scripture-armor.vault-wrap/1' });
 const ENTRY_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -400,10 +401,30 @@ function commitManifestLocked(L, checkpoint, body, ownerPriv, vk, expectedGen) {
 }
 
 /** Open (LOCKED). Throws on any rollback / tamper / missing-checkpoint condition. */
-export function openVault({ dir, checkpoint, now = Date.now }) {
+// ROOT PIN (F-4 / D1(b), vault/root-pin.mjs): when an admin-installed, root-owned pin names this vault
+// directory, a LOCKED open REFUSES a vault whose id or owner key differs from the pin ('vault-pin-mismatch'),
+// and an invalid pin refuses every open ('vault-root-pin-invalid'). An absent vault still reports 'absent'
+// (so the owner can create / recover one; it is refused again until the admin re-pins). rootPin:
+// ROOT_PIN_IGNORE skips the check: only the admin re-pin step uses it (it opens the vault read-only to
+// compare it with the request). A same-user process can of course call the library with it, or patch it:
+// the library check guards honest callers; the root-owned install (C1) is what makes it binding.
+export const ROOT_PIN_IGNORE = Object.freeze({ rootPin: 'ignore: admin re-pin step only' });
+function checkRootPin(dir, v, rootPin) {
+  if (rootPin === ROOT_PIN_IGNORE) return { state: 'ignored' };
+  const rp = rootPinForVaultDir(dir);
+  if (rp.state === 'invalid') fail('vault-root-pin-invalid', rp.reason);
+  if (rp.state === 'ok' && v.state === 'locked') {
+    if (v.body.vaultId !== rp.pin.vaultId) fail('vault-pin-mismatch', `vault id ${v.body.vaultId} is not the root-pinned vault ${rp.pin.vaultId}`);
+    if (v.body.ownerFp !== rp.pin.ownerFp) fail('vault-pin-mismatch', `owner key ${v.body.ownerFp.slice(0, 16)}… is not the root-pinned owner key ${rp.pin.ownerFp.slice(0, 16)}…`);
+  }
+  return rp;
+}
+
+export function openVault({ dir, checkpoint, now = Date.now, rootPin }) {
   const L = layout(dir);
   const v = loadVerified(L, checkpoint);
-  if (v.state === 'absent') return Object.freeze({ status: () => ({ state: 'absent' }) });
+  const rp = checkRootPin(dir, v, rootPin);
+  if (v.state === 'absent') return Object.freeze({ status: () => ({ state: 'absent', rootPin: rp.state === 'ok' ? 'pinned-vault-missing' : rp.state }) });
   if (v.state === 'interrupted') {
     const refuse = () => fail('vault-interrupted', `an earlier ${v.op} was interrupted before its first commit; discard it explicitly (discardInterruptedVault) and retry`);
     return Object.freeze({ status: () => ({ state: 'interrupted', op: v.op, startedAtMs: v.startedAtMs, action: 'discardInterruptedVault then retry the ' + v.op }), ownerPublicKeys: refuse, record: refuse, unlock: refuse });
@@ -412,7 +433,7 @@ export function openVault({ dir, checkpoint, now = Date.now }) {
     state: 'locked', vaultId: v.body.vaultId, tier: v.body.tier, generation: v.body.generation, epoch: v.body.epoch,
     kdfProfile: v.body.kdfProfile, testParameters: v.body.kdfProfile === 'test', checkpoint: checkpoint.describe(),
     ownerFp: v.body.ownerFp, entries: Object.keys(v.body.entries).length, releases: v.body.log.count, warnings: v.warnings, reanchor: v.body.reanchor,
-    pendingRecoveryWords: !!v.body.wraps['wrap-2-next'],
+    pendingRecoveryWords: !!v.body.wraps['wrap-2-next'], rootPin: rp.state, rootPinEpoch: rp.pin?.epoch ?? null,
   });
   return Object.freeze({
     status,

@@ -20,6 +20,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
 import {
   loadIdentity, signPayload, meshRpc, fingerprintOfRaw,
   ownerSocketFor, ownerTokenPathFor,
@@ -96,6 +97,7 @@ function estateStatus(storeDir, socket) {
 }
 async function startDaemon(storeDir, { mesh = false } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
+  chooseLegacyOwnerActs(storeDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });

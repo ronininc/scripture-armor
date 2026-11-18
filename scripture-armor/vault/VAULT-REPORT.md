@@ -308,7 +308,7 @@ Branch `build/armor-vault-integration` (base `fafa008`). The secret inventory is
   - a rolled-back or tampered vault;
   - missing vault modules.
 - The child re-checks the handoff and exits 3 before listening if the profile is not the signed one.
-- With no vault, behaviour is unchanged and labelled `legacy-unsigned`.
+- With no vault, docks are refused (D5, build/armor-f4-rootpin: "create and bind a vault first"; the earlier `legacy-unsigned` mode is removed).
 
 ### 9.2 Rollback: exactly what is and is not detected (software tier, file checkpoint, no hardware monotonic counter)
 
@@ -320,7 +320,7 @@ Branch `build/armor-vault-integration` (base `fafa008`). The secret inventory is
 | Vault files **and** the checkpoint file **and** the policy files, all together (a consistent same-user restore, e.g. a home-directory backup) | **NOT detected.** The older state is indistinguishable without a hardware monotonic counter (Keychain item not built, TPM NV not built). | asserted as not detected in `vault-binding.test.mjs` (D) |
 | The same, with the **simulated** in-memory monotonic counter | Detected. **Protocol simulation only:** it is not a TPM and gives no protection by itself. | same |
 | Deletion of the migration marker `identity.vault-migrated.json` | **NOT detected by armor.mjs**, which then reports "no identity". `migrationStatus` still sees the vault record and journal. Closing this needs the vault wired into `loadIdentity`. | `legacy-migration.test.mjs` |
-| Deletion of the whole `<identity>/vault` dir and checkpoint | Downgrades docks to `legacy-unsigned` (same-user action, out of scope C1). It destroys the vault, so it is visible to the owner. | not tested |
+| Deletion of the whole `<identity>/vault` dir and checkpoint | No downgrade any more (D5): docks are refused. Without a root pin the attacker can first-bind its own vault. With the root-owned pin (D1(b)) that is refused too. | `test/security/f4-owner-approval.test.mjs`; Linux container proof `test/security/f4-rootpin-container.proof.mjs` |
 
 No mechanism here is rollback-proof. Detection is only as strong as the checkpoint, and the software tier's checkpoint is a same-user-writable file.
 
