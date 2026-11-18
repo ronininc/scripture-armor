@@ -1,0 +1,38 @@
+{
+ "tool": "node",
+ "platform": "linux-x64",
+ "archive": {
+  "name": "node-v26.13.1-linux-x64.tar.xz",
+  "size": 34093052,
+  "sha256": "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 224474440
+ },
+ "root": "node-v26.13.1-linux-x64",
+ "ship": [
+  {
+   "path": "bin/node",
+   "size": 150348872,
+   "sha256": "d931c649850ffa7155b8ceffb400dc916ef325866e509cc52ae36e33e8fbb9a9"
+  },
+  {
+   "path": "LICENSE",
+   "size": 156386,
+   "sha256": "8e603aa87c70d36e497004f0dec63111511cb61b7d65ace12e10ea791599286c"
+  }
+ ],
+ "shipBytes": 150505258,
+ "linkage": [
+  "libatomic.so.1",
+  "libdl.so.2",
+  "libm.so.6",
+  "libstdc++.so.6",
+  "libgcc_s.so.1",
+  "libpthread.so.0",
+  "libc.so.6",
+  "ld-linux-x86-64.so.2"
+ ],
+ "glibc": "2.28"
+}

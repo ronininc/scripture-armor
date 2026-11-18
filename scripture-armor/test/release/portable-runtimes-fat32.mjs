@@ -83,7 +83,8 @@ try {
     dk('linux-arm64 container (postgres:16-alpine: no openssl, no node, no python): card A start runtimes', 68, 'postgres:16-alpine', 'uname -sm');
   }
 } finally {
-  spawnSync('/usr/bin/hdiutil', ['detach', '-quiet', mnt]);
+  // Docker Desktop's file sharing can keep the volume busy for a moment after the containers exit.
+  if (spawnSync('/usr/bin/hdiutil', ['detach', '-quiet', mnt]).status !== 0) spawnSync('/usr/bin/hdiutil', ['detach', '-force', '-quiet', mnt]);
   fs.rmSync(img, { force: true });
 }
 ev.allExpected = ev.scenarios.every((s) => s.ok && !s.usedHostRuntime);

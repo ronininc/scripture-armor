@@ -1,0 +1,354 @@
+== node darwin-arm64 pressure=2 10Gi free Tue Nov 17 23:41:51 MST 2026
+/private/tmp/claude-502/-Users-robbiebrown/22865811-f7f2-4b38-a5ec-e1da526780da/scratchpad/heavy-run.sh:setopt:23: can't change option: monitor
+[supply 07:16:10] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-arm64.tar.xz
+[supply 07:16:27] node: scanning 1198 file(s) (1 binaries via Ghidra)
+[supply 07:16:31]   node-v26.13.1-darwin-arm64/bin/node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 147366176 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger ho)
+[supply 07:16:32] node: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12},"checksum":"verified","signatures":["openpgp:verified"]}
+measured node darwin-arm64: {
+ "tool": "node",
+ "platform": "darwin-arm64",
+ "archive": {
+  "name": "node-v26.13.1-darwin-arm64.tar.xz",
+  "size": 30638176,
+  "sha256": "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 221491686
+ },
+ "root": "node-v26.13.1-darwin
+== node darwin-x64 pressure=2 8.0Gi free Wed Nov 18 00:16:33 MST 2026
+[supply 07:16:34] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-x64.tar.xz
+[supply 07:16:51] node: scanning 1198 file(s) (1 binaries via Ghidra)
+[supply 07:16:56]   node-v26.13.1-darwin-x64/bin/node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 150107376 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger ho)
+[supply 07:16:57] node: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12},"checksum":"verified","signatures":["openpgp:verified"]}
+measured node darwin-x64: {
+ "tool": "node",
+ "platform": "darwin-x64",
+ "archive": {
+  "name": "node-v26.13.1-darwin-x64.tar.xz",
+  "size": 32743416,
+  "sha256": "2693310b2820f9350d29524f21344e1c623875bab773457d55b2aceb9670716f"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 224232918
+ },
+ "root": "node-v26.13.1-darwin-x64
+== node linux-x64 pressure=2 8.0Gi free Wed Nov 18 00:16:58 MST 2026
+[supply 07:16:58] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz
+[supply 07:17:15] node: scanning 1198 file(s) (1 binaries via Ghidra)
+[supply 07:17:17]   node-v26.13.1-linux-x64/bin/node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 150348872 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger ho)
+[supply 07:17:18] node: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12},"checksum":"verified","signatures":["openpgp:verified"]}
+measured node linux-x64: {
+ "tool": "node",
+ "platform": "linux-x64",
+ "archive": {
+  "name": "node-v26.13.1-linux-x64.tar.xz",
+  "size": 34093052,
+  "sha256": "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 224474440
+ },
+ "root": "node-v26.13.1-linux-x64",
+== node linux-arm64 pressure=2 8.0Gi free Wed Nov 18 00:17:21 MST 2026
+[supply 07:17:21] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-arm64.tar.xz
+[supply 07:17:35] node: scanning 1198 file(s) (1 binaries via Ghidra)
+[supply 07:17:37]   node-v26.13.1-linux-arm64/bin/node: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 150330040 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger ho)
+[supply 07:17:38] node: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1,"pass":1184,"warn":12},"checksum":"verified","signatures":["openpgp:verified"]}
+measured node linux-arm64: {
+ "tool": "node",
+ "platform": "linux-arm64",
+ "archive": {
+  "name": "node-v26.13.1-linux-arm64.tar.xz",
+  "size": 33053848,
+  "sha256": "89e1853138db51e8b82d3e98ba9c0d3f2956a28e5e55ea1b7e12d25aae92d5dd"
+ },
+ "extracted": {
+  "files": 4743,
+  "bytes": 224455556
+ },
+ "root": "node-v26.13.1-linux-ar
+== node win-x64 pressure=2 8.0Gi free Wed Nov 18 00:17:41 MST 2026
+[supply 07:17:41] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip
+[supply 07:17:58] node: scanning 1196 file(s) (1 binaries via Ghidra)
+[supply 07:17:59]   node-v26.13.1-win-x64/node.exe: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 100089160 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger ho)
+[supply 07:18:00] node: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1,"pass":1182,"warn":12}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1,"pass":1182,"warn":12},"checksum":"verified","signatures":["openpgp:verified"]}
+measured node win-x64: {
+ "tool": "node",
+ "platform": "win-x64",
+ "archive": {
+  "name": "node-v26.13.1-win-x64.zip",
+  "size": 41166246,
+  "sha256": "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"
+ },
+ "extracted": {
+  "files": 1938,
+  "bytes": 112902128
+ },
+ "root": "node-v26.13.1-win-x64",
+ "ship": 
+== python-runtime darwin-arm64 pressure=2 7.9Gi free Wed Nov 18 00:18:03 MST 2026
+[supply 07:18:03] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-aarch64-apple-darwin-install_only_stripped.tar.gz
+[supply 07:18:17] python-runtime: scanning 1171 file(s) (16 binaries via Ghidra)
+[supply 07:18:18]   python/bin/python3.15: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 20009328 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:18:40]   python/lib/itcl4.3.8/libitcl4.3.8.dylib: warn
+[supply 07:19:02]   python/lib/itcl4.3.8/libtcl9itcl4.3.8.dylib: warn
+[supply 07:19:04]   python/lib/libpython3.15.dylib: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 19926640 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:20:42]   python/lib/libtcl9.0.dylib: critical
+[supply 07:22:03]   python/lib/libtcl9tk9.0.dylib: warn
+[supply 07:22:09]   python/lib/python3.15/lib-dynload/_dbm.cpython-315-darwin.so: pass
+[supply 07:22:16]   python/lib/python3.15/lib-dynload/_tkinter.cpython-315-darwin.so: warn
+[supply 07:22:41]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 07:23:06]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 07:23:29]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 07:23:51]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 07:24:16]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 07:24:38]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 07:24:59]   python/lib/thread3.0.6/libtcl9thread3.0.6.dylib: warn
+[supply 07:25:17]   python/lib/thread3.0.6/libthread3.0.6.dylib: warn
+[supply 07:25:17] python-runtime: gate quarantined — {"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":82,"critical":5}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":82,"critical":5},"checksum":"verified","signatures":["gh-attestation:verified"]}
+measured python-runtime darwin-arm64: {
+ "tool": "python-runtime",
+ "platform": "darwin-arm64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-aarch64-apple-darwin-install_only_stripped.tar.gz",
+  "size": 27940828,
+  "sha256": "7e58607647b5b4832092a339ff1c55eeeccee128221232509b8fc8d27957065e"
+ },
+ "extracted": {
+  "files": 1796,
+  "by
+== python-runtime darwin-x64 pressure=2 6.8Gi free Wed Nov 18 00:25:18 MST 2026
+[supply 07:25:18] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-x86_64-apple-darwin-install_only_stripped.tar.gz
+[supply 07:25:33] python-runtime: scanning 1171 file(s) (16 binaries via Ghidra)
+[supply 07:25:34]   python/bin/python3.15: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 20389264 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:25:52]   python/lib/itcl4.3.8/libitcl4.3.8.dylib: warn
+[supply 07:26:10]   python/lib/itcl4.3.8/libtcl9itcl4.3.8.dylib: warn
+[supply 07:26:11]   python/lib/libpython3.15.dylib: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 20417912 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:27:25]   python/lib/libtcl9.0.dylib: warn
+[supply 07:28:35]   python/lib/libtcl9tk9.0.dylib: warn
+[supply 07:28:42]   python/lib/python3.15/lib-dynload/_dbm.cpython-315-darwin.so: pass
+[supply 07:28:49]   python/lib/python3.15/lib-dynload/_tkinter.cpython-315-darwin.so: warn
+[supply 07:29:14]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 07:29:41]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 07:30:04]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 07:30:25]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 07:30:49]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 07:31:10]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 07:31:29]   python/lib/thread3.0.6/libtcl9thread3.0.6.dylib: warn
+[supply 07:31:44]   python/lib/thread3.0.6/libthread3.0.6.dylib: warn
+[supply 07:31:45] python-runtime: gate quarantined — {"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":83,"critical":4}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":83,"critical":4},"checksum":"verified","signatures":["gh-attestation:verified"]}
+measured python-runtime darwin-x64: {
+ "tool": "python-runtime",
+ "platform": "darwin-x64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-x86_64-apple-darwin-install_only_stripped.tar.gz",
+  "size": 28081859,
+  "sha256": "11143c2a2556b14619e8241d3f74bb43ad97181c0eb4909bab87d7aad1154e49"
+ },
+ "extracted": {
+  "files": 1793,
+  "bytes
+== python-runtime linux-x64 pressure=2 7.7Gi free Wed Nov 18 00:31:46 MST 2026
+[supply 07:31:46] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+[supply 07:32:03] python-runtime: scanning 1170 file(s) (15 binaries via Ghidra)
+[supply 07:32:04]   python/bin/python3.15: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 33989216 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:32:16]   python/lib/itcl4.3.8/libtcl9itcl4.3.8.so: warn
+[supply 07:32:16]   python/lib/libpython3.15.so.1.0: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 35649448 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:32:22]   python/lib/libpython3.so: pass
+[supply 07:33:11]   python/lib/libtcl9.0.so: critical
+[supply 07:33:52]   python/lib/libtcl9tk9.0.so: warn
+[supply 07:34:23]   python/lib/python3.15/lib-dynload/_dbm.cpython-315-x86_64-linux-gnu.so: warn
+[supply 07:34:31]   python/lib/python3.15/lib-dynload/_tkinter.cpython-315-x86_64-linux-gnu.so: warn
+[supply 07:34:53]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 07:35:18]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 07:35:40]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 07:36:02]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 07:36:26]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 07:36:48]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 07:36:59]   python/lib/thread3.0.6/libtcl9thread3.0.6.so: warn
+[supply 07:36:59] python-runtime: gate quarantined — {"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":81,"critical":5}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":81,"critical":5},"checksum":"verified","signatures":["gh-attestation:verified"]}
+measured python-runtime linux-x64: {
+ "tool": "python-runtime",
+ "platform": "linux-x64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+  "size": 38360323,
+  "sha256": "ad23d1b73fac26440b0306ae06911031344c49a90ec19716c8362e7fa40cae43"
+ },
+ "extracted": {
+  "files": 3627,
+  "b
+== python-runtime linux-arm64 pressure=1 6.6Gi free Wed Nov 18 00:37:02 MST 2026
+[supply 07:37:02] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz
+[supply 07:37:18] python-runtime: scanning 1170 file(s) (15 binaries via Ghidra)
+[supply 07:37:19]   python/bin/python3.15: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 24461576 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:37:32]   python/lib/itcl4.3.8/libtcl9itcl4.3.8.so: warn
+[supply 07:37:32]   python/lib/libpython3.15.so.1.0: unscanned-engine-error (ENGINE_NOT_ATTEMPTED: 24371640 bytes exceeds this host's Ghidra cap (16777216 bytes); a full analysis needs a larger hos)
+[supply 07:37:39]   python/lib/libpython3.so: pass
+[supply 07:38:20]   python/lib/libtcl9.0.so: critical
+[supply 07:39:07]   python/lib/libtcl9tk9.0.so: warn
+[supply 07:39:34]   python/lib/python3.15/lib-dynload/_dbm.cpython-315-aarch64-linux-gnu.so: warn
+[supply 07:39:42]   python/lib/python3.15/lib-dynload/_tkinter.cpython-315-aarch64-linux-gnu.so: warn
+[supply 07:40:07]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 07:40:31]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 07:40:50]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 07:41:15]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 07:41:41]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 07:42:05]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 07:42:19]   python/lib/thread3.0.6/libtcl9thread3.0.6.so: warn
+[supply 07:42:19] python-runtime: gate quarantined — {"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":81,"critical":5}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1081,"unscanned-engine-error":2,"warn":81,"critical":5},"checksum":"verified","signatures":["gh-attestation:verified"]}
+measured python-runtime linux-arm64: {
+ "tool": "python-runtime",
+ "platform": "linux-arm64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+  "size": 31988503,
+  "sha256": "d1367a6c3cd86a9e35712072841f1376859f3b47a2a54e224421a0f9fd169047"
+ },
+ "extracted": {
+  "files": 3627,
+ 
+== python-runtime win-x64 pressure=1 6.7Gi free Wed Nov 18 00:42:25 MST 2026
+[supply 07:42:25] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+[supply 07:42:38] python-runtime: scanning 1217 file(s) (59 binaries via Ghidra)
+[supply 07:42:57]   python/DLLs/_asyncio.pyd: pass
+[supply 07:43:21]   python/DLLs/_bz2.pyd: pass
+[supply 07:43:46]   python/DLLs/_ctypes.pyd: warn
+[supply 07:45:07]   python/DLLs/_ctypes_test.pyd: warn
+[supply 07:45:33]   python/DLLs/_decimal.pyd: pass
+[supply 07:45:55]   python/DLLs/_elementtree.pyd: pass
+[supply 07:46:13]   python/DLLs/_hashlib.pyd: pass
+[supply 07:46:35]   python/DLLs/_lzma.pyd: pass
+[supply 07:46:52]   python/DLLs/_multiprocessing.pyd: warn
+[supply 07:47:11]   python/DLLs/_overlapped.pyd: pass
+[supply 07:47:27]   python/DLLs/_queue.pyd: pass
+[supply 07:47:49]   python/DLLs/_remote_debugging.pyd: warn
+[supply 07:48:07]   python/DLLs/_socket.pyd: pass
+[supply 07:48:26]   python/DLLs/_sqlite3.pyd: pass
+[supply 07:48:46]   python/DLLs/_ssl.pyd: pass
+[supply 07:49:06]   python/DLLs/_testbuffer.pyd: warn
+[supply 07:49:40]   python/DLLs/_testcapi.pyd: warn
+[supply 07:49:58]   python/DLLs/_testclinic.pyd: pass
+[supply 07:50:14]   python/DLLs/_testclinic_limited.pyd: pass
+[supply 07:50:31]   python/DLLs/_testconsole.pyd: pass
+[supply 07:50:49]   python/DLLs/_testimportmultiple.pyd: pass
+[supply 07:51:36]   python/DLLs/_testinternalcapi.pyd: pass
+[supply 07:52:14]   python/DLLs/_testlimitedcapi.pyd: pass
+[supply 07:52:32]   python/DLLs/_testmultiphase.pyd: pass
+[supply 07:52:49]   python/DLLs/_testsinglephase.pyd: pass
+[supply 07:53:08]   python/DLLs/_tkinter.pyd: warn
+[supply 07:53:23]   python/DLLs/_uuid.pyd: pass
+[supply 07:53:39]   python/DLLs/_wmi.pyd: pass
+[supply 07:53:55]   python/DLLs/_zoneinfo.pyd: pass
+[supply 07:54:20]   python/DLLs/_zstd.pyd: pass
+[supply 07:59:06]   python/DLLs/libcrypto-3-x64.dll: unscanned-engine-error (GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) — cause: out-of-memory: the analysis JVM ran ou)
+python-runtime: refusing heavy step: only 3.4 GiB free (< 5)
+measured python-runtime win-x64: {
+ "tool": "python-runtime",
+ "platform": "win-x64",
+ "archive": null,
+ "extracted": {
+  "files": 2346,
+  "bytes": 66904036
+ },
+ "root": "",
+ "shipBytes": 66904036,
+ "ship": [
+  {
+   "path": "(whole python/ tree)",
+   "size": 66904036
+  }
+ ],
+ "largestBinaries": [
+  {
+   "path": "DLLs/libcrypto-3-x6
+CHAIN-DONE Wed Nov 18 00:59:08 MST 2026
+== python-runtime win-x64 pressure=2 9.6Gi free Wed Nov 18 01:03:27 MST 2026
+[supply 08:03:27] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+[supply 08:03:43] python-runtime: scanning 1217 file(s) (59 binaries via Ghidra)
+[supply 08:04:06]   python/DLLs/_asyncio.pyd: pass
+[supply 08:04:32]   python/DLLs/_bz2.pyd: pass
+[supply 08:05:00]   python/DLLs/_ctypes.pyd: warn
+[supply 08:06:22]   python/DLLs/_ctypes_test.pyd: warn
+[supply 08:06:47]   python/DLLs/_decimal.pyd: pass
+[supply 08:07:08]   python/DLLs/_elementtree.pyd: pass
+[supply 08:07:24]   python/DLLs/_hashlib.pyd: pass
+[supply 08:07:44]   python/DLLs/_lzma.pyd: pass
+[supply 08:07:59]   python/DLLs/_multiprocessing.pyd: warn
+[supply 08:08:15]   python/DLLs/_overlapped.pyd: pass
+[supply 08:08:30]   python/DLLs/_queue.pyd: pass
+[supply 08:08:50]   python/DLLs/_remote_debugging.pyd: warn
+[supply 08:09:07]   python/DLLs/_socket.pyd: pass
+[supply 08:09:25]   python/DLLs/_sqlite3.pyd: pass
+[supply 08:09:46]   python/DLLs/_ssl.pyd: pass
+[supply 08:10:04]   python/DLLs/_testbuffer.pyd: warn
+[supply 08:10:37]   python/DLLs/_testcapi.pyd: warn
+[supply 08:10:57]   python/DLLs/_testclinic.pyd: pass
+[supply 08:11:14]   python/DLLs/_testclinic_limited.pyd: pass
+[supply 08:11:32]   python/DLLs/_testconsole.pyd: pass
+[supply 08:11:47]   python/DLLs/_testimportmultiple.pyd: pass
+[supply 08:12:37]   python/DLLs/_testinternalcapi.pyd: pass
+[supply 08:13:12]   python/DLLs/_testlimitedcapi.pyd: pass
+[supply 08:13:27]   python/DLLs/_testmultiphase.pyd: pass
+[supply 08:13:41]   python/DLLs/_testsinglephase.pyd: pass
+[supply 08:13:56]   python/DLLs/_tkinter.pyd: warn
+[supply 08:14:08]   python/DLLs/_uuid.pyd: pass
+[supply 08:14:22]   python/DLLs/_wmi.pyd: pass
+[supply 08:14:36]   python/DLLs/_zoneinfo.pyd: pass
+[supply 08:14:58]   python/DLLs/_zstd.pyd: pass
+[supply 08:20:05]   python/DLLs/libcrypto-3-x64.dll: unscanned-engine-error (GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) — cause: out-of-memory: the analysis JVM ran ou)
+[supply 08:20:22]   python/DLLs/libffi-8.dll: pass
+[supply 08:21:01]   python/DLLs/libssl-3-x64.dll: warn
+[supply 08:21:17]   python/DLLs/libtommath.dll: pass
+[supply 08:21:40]   python/DLLs/pyexpat.pyd: pass
+[supply 08:21:55]   python/DLLs/select.pyd: pass
+[supply 08:23:09]   python/DLLs/sqlite3.dll: pass
+[supply 08:24:16]   python/DLLs/tcl90.dll: warn
+[supply 08:25:09]   python/DLLs/tcl9tk90.dll: warn
+[supply 08:25:27]   python/DLLs/unicodedata.pyd: warn
+[supply 08:25:43]   python/DLLs/winsound.pyd: pass
+[supply 08:26:02]   python/DLLs/zlib1.dll: pass
+[supply 08:26:27]   python/Lib/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 08:26:52]   python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 08:27:14]   python/Lib/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 08:27:35]   python/Lib/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 08:27:58]   python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 08:28:23]   python/Lib/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 08:28:46]   python/Lib/venv/scripts/nt/venvlauncher.exe: warn
+[supply 08:29:10]   python/Lib/venv/scripts/nt/venvwlauncher.exe: warn
+[supply 08:29:27]   python/python.exe: pass
+[supply 08:29:44]   python/python3.dll: pass
+[supply 08:33:30]   python/python315.dll: warn
+[supply 08:33:45]   python/python3t.dll: pass
+[supply 08:34:00]   python/pythonw.exe: pass
+[supply 08:34:16]   python/tcl/dde1.4/tcl9dde14.dll: pass
+[supply 08:34:31]   python/tcl/registry1.3/tcl9registry13.dll: pass
+[supply 08:34:53]   python/vcruntime140.dll: pass
+[supply 08:35:09]   python/vcruntime140_1.dll: pass
+[supply 08:35:10] python-runtime: gate quarantined — {"not-applicable":1,"pass":1120,"warn":91,"unscanned-engine-error":1,"critical":4}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1120,"warn":91,"unscanned-engine-error":1,"critical":4},"checksum":"verified","signatures":["gh-attestation:verified"]}
+measured python-runtime win-x64: {
+ "tool": "python-runtime",
+ "platform": "win-x64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+  "size": 24838361,
+  "sha256": "ecd90d78accb906e3d47f6cdb409a610da10475f94d15ebdd8cb2e0561b71df6"
+ },
+ "extracted": {
+  "files": 2346,
+  "bytes
+CHAIN-DONE Wed Nov 18 01:35:13 MST 2026

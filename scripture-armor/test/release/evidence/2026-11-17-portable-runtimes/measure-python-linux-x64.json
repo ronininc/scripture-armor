@@ -1,0 +1,58 @@
+{
+ "tool": "python-runtime",
+ "platform": "linux-x64",
+ "archive": {
+  "name": "cpython-3.15.2+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+  "size": 38360323,
+  "sha256": "ad23d1b73fac26440b0306ae06911031344c49a90ec19716c8362e7fa40cae43"
+ },
+ "extracted": {
+  "files": 3627,
+  "bytes": 108095831
+ },
+ "root": "python",
+ "shipBytes": 108095831,
+ "ship": [
+  {
+   "path": "(whole python/ tree)",
+   "size": 108095831
+  }
+ ],
+ "largestBinaries": [
+  {
+   "path": "lib/libpython3.15.so.1.0",
+   "size": 35649448
+  },
+  {
+   "path": "bin/python3.15",
+   "size": 33989216
+  },
+  {
+   "path": "lib/libtcl9tk9.0.so",
+   "size": 3119280
+  },
+  {
+   "path": "lib/python3.15/lib-dynload/_dbm.cpython-315-x86_64-linux-gnu.so",
+   "size": 2370968
+  },
+  {
+   "path": "lib/libtcl9.0.so",
+   "size": 2347240
+  },
+  {
+   "path": "lib/itcl4.3.8/libtcl9itcl4.3.8.so",
+   "size": 298880
+  }
+ ],
+ "exe": "bin/python3.15",
+ "linkage": [
+  "libpthread.so.0",
+  "libdl.so.2",
+  "libutil.so.1",
+  "libm.so.6",
+  "librt.so.1",
+  "libgcc_s.so.1",
+  "libc.so.6"
+ ],
+ "machoLinksOutsideSystemOrBundle": []
+}
