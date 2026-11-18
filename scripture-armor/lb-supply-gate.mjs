@@ -59,6 +59,10 @@ export const ORIGIN_KINDS = Object.freeze({
   pypi: { prefix: () => 'https://files.pythonhosted.org/packages/', hosts: ['files.pythonhosted.org'] },
   'hashcat-net': { prefix: () => 'https://hashcat.net/files/', hosts: ['hashcat.net'] },
   'pypi-json': { prefix: (o) => `https://pypi.org/pypi/${o.project}/`, hosts: ['pypi.org'] },
+  // GitHub's public attestation API (Sigstore bundles), read unauthenticated: no gh login, no keychain (2026-11-17 hold).
+  'github-attestations': { prefix: (o) => `https://api.github.com/repos/${o.repo}/attestations/`, hosts: ['api.github.com'] },
+  // python.org release files (installers, embeddable zips) and their Sigstore bundles.
+  'python-org': { prefix: () => 'https://www.python.org/ftp/python/', hosts: ['www.python.org'] },
 });
 /** Allow-list: tool -> the official origins its artifacts may come from. Anything else is refused. */
 export const TOOL_ORIGINS = Object.freeze({
@@ -83,7 +87,7 @@ export const TOOL_ORIGINS = Object.freeze({
   node: [{ kind: 'nodejs-dist' }, { kind: 'github-raw', repo: 'nodejs/release-keys' }],
   ghidra: [{ kind: 'github-release', repo: 'NationalSecurityAgency/ghidra' }],
   'temurin-jdk': [{ kind: 'github-release', repo: 'adoptium/temurin25-binaries' }, { kind: 'keyserver', prefix: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x3B04D753C9050D9A5D343F39843C48A565F8F04B' }],
-  'python-runtime': [{ kind: 'github-release', repo: 'astral-sh/python-build-standalone' }],
+  'python-runtime': [{ kind: 'github-release', repo: 'astral-sh/python-build-standalone' }, { kind: 'github-attestations', repo: 'astral-sh/python-build-standalone' }],
 });
 
 /** Is `url` an allow-listed official origin for `tool`? Returns the matching origin or null. */
@@ -182,6 +186,40 @@ export function verifyGhAttestation(file, repo, { gh = 'gh' } = {}) {
   const text = `${r.stderr}${r.stdout}`.trim();
   if (/no attestations found|HTTP 404/i.test(text)) return { kind: 'gh-attestation', status: 'none-published', repo, detail: text.split('\n').slice(-2).join(' ') };
   return { kind: 'gh-attestation', status: 'failed', repo, detail: text.split('\n').slice(-3).join(' ') };
+}
+
+/**
+ * GitHub artifact attestation WITHOUT a gh login (2026-11-17, owner Keychain hold: gh keeps its token in the login
+ * keychain, so the gate must not run gh with the real HOME). The Sigstore bundles are fetched from the public,
+ * unauthenticated attestation API (allow-listed origin 'github-attestations'), written to a scratch file, and verified
+ * OFFLINE with `gh attestation verify --bundle` under a scratch GH_CONFIG_DIR/HOME and a placeholder GH_TOKEN, so gh
+ * never consults a keyring. gh still checks the Sigstore certificate chain (public-good trust root via TUF), the
+ * SLSA predicate, the artifact digest and that the signer workflow belongs to --repo. Read-only.
+ */
+export async function verifyGhAttestationBundle(file, repo, { tool, work, gh = 'gh', fetchImpl = fetch } = {}) {
+  const digest = sha256File(file);
+  const url = `https://api.github.com/repos/${repo}/attestations/sha256:${digest}`;
+  if (!originFor(tool, url)) return { kind: 'gh-attestation', status: 'failed', repo, detail: `${url} is not an allow-listed origin for ${tool}` };
+  fs.mkdirSync(work, { recursive: true, mode: 0o700 });
+  const res = await fetchImpl(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'scripture-armor-lb-supply-gate/1' } });
+  if (res.status === 404) return { kind: 'gh-attestation', status: 'none-published', repo, detail: `no attestation for sha256:${digest} (HTTP 404)`, via: 'public attestation API (unauthenticated)' };
+  if (res.status !== 200) return { kind: 'gh-attestation', status: 'verifier-unavailable', repo, detail: `attestation API HTTP ${res.status}` };
+  const body = await res.json();
+  const bundles = (body.attestations ?? []).map((a) => a.bundle).filter(Boolean);
+  if (!bundles.length) return { kind: 'gh-attestation', status: 'none-published', repo, detail: 'attestation API returned no bundles' };
+  const bundleFile = path.join(work, `attestations-${digest.slice(0, 16)}.jsonl`);
+  fs.writeFileSync(bundleFile, bundles.map((b) => JSON.stringify(b)).join('\n') + '\n');
+  const home = path.join(work, 'gh-home'); fs.mkdirSync(path.join(home, 'config'), { recursive: true, mode: 0o700 });
+  const env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin:' + path.dirname(spawnSync('/usr/bin/which', [gh], { encoding: 'utf8' }).stdout.trim() || '/usr/bin'), HOME: home, GH_CONFIG_DIR: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'),
+    GH_TOKEN: 'offline-bundle-verification-no-api-use', GH_NO_UPDATE_NOTIFIER: '1', GH_PROMPT_DISABLED: '1', LANG: 'C' };
+  const r = run(gh, ['attestation', 'verify', file, '--bundle', bundleFile, '--repo', repo, '--format', 'json'], { env });
+  if (r.error) return { kind: 'gh-attestation', status: 'verifier-unavailable', detail: String(r.error.message) };
+  if (r.status === 0) {
+    let n = 0; let predicate = null; let signer = null;
+    try { const j = JSON.parse(r.stdout); n = j.length; predicate = j[0]?.verificationResult?.statement?.predicateType ?? null; signer = j[0]?.verificationResult?.signature?.certificate?.subjectAlternativeName ?? null; } catch {}
+    return { kind: 'gh-attestation', status: 'verified', repo, attestations: n, predicateType: predicate, signerWorkflow: signer, via: 'public attestation API bundle + gh attestation verify --bundle (offline, no login, no keychain)', bundleSha256: sha256File(bundleFile) };
+  }
+  return { kind: 'gh-attestation', status: 'failed', repo, detail: `${r.stderr}${r.stdout}`.trim().split('\n').slice(-3).join(' ') };
 }
 
 /** pkgutil --check-signature <pkg> (read-only; never installs). */
@@ -399,7 +437,15 @@ export function killScanWork(storeDir) {
 }
 
 export async function armorScan(abs, opts = {}) {
-  const res = await armorScanOnce(abs, opts);
+  // Size cap (2026-11-17, portable runtimes): a binary larger than opts.ghidraMaxBytes is NOT handed to Ghidra on this
+  // host — the same-size Node 26 bin/node already exceeded a 900 s Ghidra timeout here (8 GB host). The verdict is the
+  // same one a timeout gives (unscanned-engine-error, never a pass), with the reason recorded; a partial record may be
+  // attached beside it below. Never applies to a non-binary.
+  let isBin = false;
+  if (opts.ghidraMaxBytes) { try { isBin = ['macho', 'elf', 'pe'].includes(fileKind(abs)); } catch { isBin = false; } }
+  const res = isBin && opts.ghidraMaxBytes && fs.statSync(abs).size > opts.ghidraMaxBytes
+    ? { verdict: 'unscanned-engine-error', error: `ENGINE_NOT_ATTEMPTED: ${fs.statSync(abs).size} bytes exceeds this host's Ghidra cap (${opts.ghidraMaxBytes} bytes); a full analysis needs a larger host (the same-size node 26 binary hit the 900 s Ghidra timeout on this 8 GB Mac on 2026-11-17)` }
+    : await armorScanOnce(abs, opts);
   if (opts.role && opts.role !== 'shipped' && opts.role !== 'archive') {
     res.role = opts.role;
     if (NON_SHIPPED_ROLES.includes(opts.role) && res.verdict === 'critical') {
