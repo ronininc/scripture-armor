@@ -66,7 +66,7 @@ probe_host() {
       H_CPU=$(sysctl -n machdep.cpu.brand_string 2>/dev/null)
       H_CORES=$(sysctl -n hw.ncpu 2>/dev/null)
       H_RAM=$(sysctl -n hw.memsize 2>/dev/null)
-      H_GPU=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}')
+      H_GPU="(probed by check/begin)"; [ "$PROBE_FULL" = yes ] && H_GPU=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}')
       H_HOSTID=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4; exit}') ;;
     *)
       H_OSVER=$( (. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-$ID}") ); [ -n "$H_OSVER" ] || H_OSVER="$H_OS"
@@ -87,7 +87,7 @@ probe_host() {
   elif id -Gn 2>/dev/null | tr ' ' '\n' | grep -qx -e admin -e sudo -e wheel; then H_ADMIN="admin-capable account, not elevated (this script never elevates)"; fi
   H_GATEKEEPER=n/a
   [ "$H_OS" = darwin ] && H_GATEKEEPER=$(spctl --status 2>/dev/null || echo unknown)
-  H_TMPBASE=/tmp
+  H_TMPBASE=$(cd /tmp 2>/dev/null && pwd -P); [ -n "$H_TMPBASE" ] || H_TMPBASE=/tmp   # canonical (/private/tmp on macOS): mount and ps show real paths
   H_TMPFREE_K=$(df -Pk "$H_TMPBASE" 2>/dev/null | awk 'NR==2{print $4}')
   H_CARDFREE_K=$(df -Pk "$HERE" 2>/dev/null | awk 'NR==2{print $4}')
   card_fs
@@ -279,6 +279,9 @@ require_session() {
   ARMOR="$S_MNT/Scripture Armor.app/Contents/Resources/armor"; NODE="$ARMOR/runtime/node/bin/node"
   [ -x "$NODE" ] || die $EX_LAUNCH "the session's package is no longer mounted at $S_MNT (detached?). Run ./start recover"
 }
+image_devs() { # whole-disk devices hdiutil still has attached from image file $1 (also after its card vanished)
+  hdiutil info 2>/dev/null | awk -v img="$1" 'index($0,"image-path")==1 { p=$0; sub(/^image-path[ \t]*:[ \t]*/,"",p); f=(p==img) } /^=+$/ { f=0 } f && /^\/dev\/disk[0-9]+[ \t]/ { print $1; f=0 }'
+}
 has_feature() { case ",$S_FEATURES," in *",$1,"*) return 0 ;; esac; return 1; }
 run_node() { env HOME="$S_RT/home" TMPDIR="$S_RT/tmp" ARMOR_RUNTIME_DIR="$S_RT/r" ARMOR_SESSION_ID="$S_ID" "$NODE" "$@"; }
 evidence() { # evidence NAME CMD... : run, keep stdout+stderr as session evidence on the card, pass the exit code on
@@ -319,6 +322,24 @@ session_begin() {
   CAPS=$(sed -n 's/^  "enabled": \[\(.*\)\],*$/\1/p' "$SDIR/capabilities.json" | tr -d '" ')
   { echo "session=$S_ID"; echo "host=$H_FPR"; echo "runtime=$RT"; echo "mount=$RT/m"; echo "card=$M_CARD"; echo "package=$P_PATH";
     echo "features=$P_FEATURES"; echo "tier=$H_TIER"; echo "capabilities=$CAPS"; echo "started=$(now)"; } > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE"
+  # Session watchdog (lives in the runtime dir, ends with the session): if the card disappears mid-session it stops
+  # this session's processes, detaches the package and removes the runtime dir. It writes nothing anywhere else.
+  cat > "$RT/watchdog.sh" <<'WD'
+#!/bin/sh
+RT=$1 CARDFILE=$2 PKG=$3
+while sleep 2; do
+  [ -d "$RT" ] || exit 0
+  [ -e "$CARDFILE" ] && continue
+  sleep 1; [ -e "$CARDFILE" ] && continue; [ -d "$RT" ] || exit 0
+  pids=$(ps -axo pid=,command= | awk -v a="$RT/m/" 'index($0,a){print $1}')
+  for p in $pids; do kill -TERM "$p" 2>/dev/null; done; sleep 3
+  for p in $pids; do kill -KILL "$p" 2>/dev/null; done
+  hdiutil detach -quiet -force "$RT/m" 2>/dev/null
+  for d in $(hdiutil info 2>/dev/null | awk -v img="$PKG" 'index($0,"image-path")==1 { p=$0; sub(/^image-path[ \t]*:[ \t]*/,"",p); f=(p==img) } /^=+$/ { f=0 } f && /^\/dev\/disk[0-9]+[ \t]/ { print $1; f=0 }'); do hdiutil detach -quiet -force "$d" 2>/dev/null; done
+  rm -rf "$RT"; exit 0
+done
+WD
+  nohup sh "$RT/watchdog.sh" "$RT" "$ACTIVE" "$PKG" >/dev/null 2>&1 &
   cat > "$SDIR/session.json" <<EOF
 {
   "schema": "scripture-armor.card-session/1",
@@ -359,7 +380,9 @@ session_end() {
   if [ -d "$S_MNT" ] && mount | grep -q " on $S_MNT "; then
     hdiutil detach -quiet "$S_MNT" 2>/dev/null || { sleep 2; hdiutil detach -quiet -force "$S_MNT" 2>/dev/null; }
   fi
-  mount | grep -q " on $S_MNT " || detached=yes
+  # A package whose backing file was on a card that was pulled stays attached with no volume: detach it by image path.
+  for d in $(image_devs "$HERE/$S_PKG"); do hdiutil detach -quiet -force "$d" 2>/dev/null; done
+  if ! mount | grep -q " on $S_MNT " && [ -z "$(image_devs "$HERE/$S_PKG")" ]; then detached=yes; fi
   case "$S_RT" in "$H_TMPBASE"/armor.????????) if [ "$detached" = yes ] && [ -O "$S_RT" ]; then rm -rf "$S_RT" && removed=yes; fi ;; esac
   cat > "$SDIR/end.json" <<EOF
 {
@@ -414,11 +437,15 @@ case "$cmd" in help|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 
 VT=""
 trap '[ -n "$VT" ] && rm -rf "$VT"' EXIT
 trap 'exit 130' HUP INT TERM
+PROBE_FULL=no; case "$cmd" in check|begin) PROBE_FULL=yes ;; esac
 probe_host
 find_verifier
 verify_manifest
-measure_tier
-report_host
+if [ "$PROBE_FULL" = yes ]; then measure_tier; report_host
+else # inside a session: the tier measured at begin stands (the signature above is still checked on every command)
+  H_TIER=$(sed -n 's/^tier=//p' "$ACTIVE" 2>/dev/null); H_TIER=${H_TIER:-1}
+  say "host: $H_OS-$H_ARCH, tier $H_TIER (measured at begin); card writable $H_CARD_RW"
+fi
 case "$cmd" in
   check) select_package; verify_package; say "check passed: this host can run $P_PATH (nothing was launched or written)" ;;
   begin)
@@ -439,7 +466,8 @@ case "$cmd" in
   incidents) require_session; ID=$(identity_dir)
     evidence incidents-collect run_node "$ARMOR/incidents/cli.mjs" collect --identity-dir "$ID"
     evidence incidents-list run_node "$ARMOR/incidents/cli.mjs" list --json --identity-dir "$ID"
-    evidence incidents-export-preview run_node "$ARMOR/incidents/cli.mjs" export --format markdown --identity-dir "$ID" < /dev/null ;;
+    evidence incidents-export-preview run_node "$ARMOR/incidents/cli.mjs" export --format markdown --identity-dir "$ID" < /dev/null
+    rc=$?; if [ $rc -ne 0 ] && grep -q 'no incidents selected' "$f"; then say "export preview: there are no incidents to export (nothing was written)"; rc=0; fi; exit $rc ;;
   status) require_session; evidence status run_node "$ARMOR/armor-tools.mjs" group status --continue-on-failure --identity-dir "$(identity_dir)"; true ;;
   scope) require_session; ls -1 "$(identity_dir)/lb-scopes" 2>/dev/null | sed 's/\.json$//' | sed 's/^/armor: approved scope: /' >&2
     say "scopes are signed by this identity's device key when the owner approves them (lb-host approve-scope); only the targets"
