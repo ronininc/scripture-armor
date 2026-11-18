@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Little Brother — TEST-ISSUER STAGING PROFILE. TEST / STAGING / NOT PRODUCTION.
 //
-//   node test/staging/lb-staging.mjs [--out <dir>] [--owner-approves] [--ghidra-home <dir> --jdk-home <dir>]
-//                                    [--owner-ack <file>] [--json]
+//   node test/staging/lb-staging.mjs --register-only --out <dir> --ghidra-home <dir> --jdk-home <dir> [--owner-ack <file>]   (heavy: Ghidra)
+//   node test/staging/lb-staging.mjs [--out <dir>] [--owner-approves] [--user-supplied-registry <file>] [--json]           (light)
 //
 // What it is: the release gate's TEST-issuer mechanism (test/release/lib/bundle-driver.mjs, test/lb-test-trust.mjs),
 // run from this source tree against a DISPOSABLE identity, so the owner can watch Little Brother's real gates work:
@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { setupTestIssuer } from '../lb-test-trust.mjs';
 
 export const STAGING_LABEL = 'TEST / STAGING / NOT PRODUCTION';
+let testIssuer = null;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Refuse to run from anything that looks like a packaged Armor (a bundle root or an .app). */
@@ -64,10 +65,24 @@ const lastJson = (text) => { for (const l of String(text || '').trim().split('\n
 const jsonLines = (text) => String(text || '').split('\n').filter((l) => l.trim().startsWith('{')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 
 /**
+ * Offer /usr/bin/curl to the USER-SUPPLIED adapter: absolute path + the user's sha256 pin + Armor's REAL scan (no stub).
+ * The Ghidra-backed scan is a heavy job: run `--register-only` through the heavy-job wrapper. Returns the record.
+ */
+export async function registerCurl({ out, scanPolicy = null, ownerAckFile = null, curlPath = '/usr/bin/curl', registryFile = path.join(out, 'user-supplied.json') }) {
+  const refuse = packagedContextReason(); if (refuse) throw new Error(refuse);
+  const { registerUserSupplied } = await import('../../lb-user-supplied.mjs');
+  fs.mkdirSync(out, { recursive: true, mode: 0o700 });
+  const pin = crypto.createHash('sha256').update(fs.readFileSync(curlPath)).digest('hex');
+  const ack = ownerAckFile ? JSON.parse(fs.readFileSync(ownerAckFile, 'utf8')) : null;
+  const storeDir = path.join(out, 'scan-store'); fs.mkdirSync(storeDir, { recursive: true });
+  return registerUserSupplied({ tool: 'curl', file: curlPath, sha256: pin, registryFile, policy: scanPolicy ?? { scan: { ghidra_home: path.join(out, 'no-ghidra-configured'), timeout_s: 600 } }, storeDir, ack });
+}
+
+/**
  * Run the staging profile. Returns { label, ok, checks, results, evidenceFile }. Never touches anything outside `out`
  * except: two 127.0.0.1 listeners (closed at the end) and read-only hashing/scanning of /usr/bin/curl.
  */
-export async function runLbStaging({ out, ownerApproves = false, scanPolicy = null, ownerAckFile = null, curlPath = '/usr/bin/curl', log = (s) => process.stdout.write(`${s}\n`) } = {}) {
+export async function runLbStaging({ out, ownerApproves = false, scanPolicy = null, ownerAckFile = null, curlPath = '/usr/bin/curl', userSuppliedRegistry = null, log = (s) => process.stdout.write(`${s}\n`) } = {}) {
   const refuse = packagedContextReason(); if (refuse) throw new Error(refuse);
   const say = (s) => log(`[${STAGING_LABEL}] ${s}`);
   fs.mkdirSync(out, { recursive: true, mode: 0o700 });
@@ -75,12 +90,12 @@ export async function runLbStaging({ out, ownerApproves = false, scanPolicy = nu
   const check = (id, pass, observed) => { checks.push({ id, pass: Boolean(pass), observed }); say(`${pass ? 'PASS' : 'FAIL'} ${id} — ${JSON.stringify(observed).slice(0, 400)}`); };
 
   // 1. TEST issuer + anchor swap (this process only), then the product modules.
-  const issuer = setupTestIssuer();
+  const issuer = (testIssuer ??= setupTestIssuer()); // one anchor hook per process
   const host = await import('../../lb-host.mjs');
   const { ensureDeviceKey } = await import('../../firewall/enrollment.mjs');
   const { storeReceipt } = await import('../../firewall/trust.mjs');
   const { loadScope } = await import('../../lb-scope.mjs');
-  const { registerUserSupplied, resolveUserSupplied, USER_SUPPLIED_LABEL } = await import('../../lb-user-supplied.mjs');
+  const { resolveUserSupplied, USER_SUPPLIED_LABEL } = await import('../../lb-user-supplied.mjs');
   const { devToolkit } = await import('../../lb-toolkit.mjs');
   const anchor = await import('../../lb-trust-anchor.mjs');
   say(`trust anchor in this process: ${anchor.LB_TRUST_ANCHOR_LABEL} (mode ${anchor.LB_VERIFY_MODE}); issuer key id ${issuer.keyId}; private key in memory only`);
@@ -143,15 +158,13 @@ export async function runLbStaging({ out, ownerApproves = false, scanPolicy = nu
     results.scope = { scopeId, scope: sc, how: approval.how };
 
     // 4. Tool: /usr/bin/curl through the USER-SUPPLIED adapter (real Armor scan; never stubbed here).
-    const registryFile = path.join(out, 'user-supplied.json');
+    // With userSuppliedRegistry (made earlier by --register-only, under the heavy-job wrapper) the registration is
+    // read back and RE-HASHED by resolveUserSupplied; otherwise it is made here.
     let pin = null; try { pin = crypto.createHash('sha256').update(fs.readFileSync(curlPath)).digest('hex'); } catch { /* absent */ }
     let reg = null; let resolved = { ok: false, reason: `${curlPath} not present` };
-    if (pin) {
-      const ack = ownerAckFile ? JSON.parse(fs.readFileSync(ownerAckFile, 'utf8')) : null;
-      const storeDir = path.join(out, 'scan-store'); fs.mkdirSync(storeDir, { recursive: true });
-      reg = await registerUserSupplied({ tool: 'curl', file: curlPath, sha256: pin, registryFile, policy: scanPolicy ?? { scan: { ghidra_home: path.join(out, 'no-ghidra-configured'), timeout_s: 600 } }, storeDir, ack });
-      resolved = resolveUserSupplied('curl', registryFile);
-    }
+    const registryFile = userSuppliedRegistry ?? path.join(out, 'user-supplied.json');
+    if (userSuppliedRegistry) { reg = JSON.parse(fs.readFileSync(registryFile, 'utf8')).tools?.curl ?? null; resolved = resolveUserSupplied('curl', registryFile); }
+    else if (pin) { reg = await registerCurl({ out, scanPolicy, ownerAckFile, curlPath, registryFile }); resolved = resolveUserSupplied('curl', registryFile); }
     results.userSupplied = { label: USER_SUPPLIED_LABEL, path: curlPath, pin, status: reg?.status ?? 'not-registered', reasons: reg?.reasons ?? null,
       scan: reg?.scan ? { verdict: reg.scan.verdict, engine: reg.scan.engine ?? null, error: reg.scan.error ?? null, findings: (reg.scan.findings ?? []).filter((f) => f.severity !== 'info') } : null, resolve: resolved };
     say(`user-supplied ${curlPath}: ${reg?.status ?? 'not registered'}${reg?.reasons?.length ? ` (${reg.reasons.join('; ')})` : ''}; scan ${reg?.scan?.verdict ?? '-'}${reg?.scan?.error ? ` [${reg.scan.error.slice(0, 120)}]` : ''}`);
@@ -216,7 +229,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const out = opt('--out') ?? fs.mkdtempSync(path.join(os.tmpdir(), 'lb-staging-'));
   const gh = opt('--ghidra-home'); const jdk = opt('--jdk-home');
   const scanPolicy = gh ? { scan: { ghidra_home: gh, ...(jdk ? { jdk_home: jdk } : {}), timeout_s: 600 } } : null;
-  runLbStaging({ out: path.resolve(out), ownerApproves: argv.includes('--owner-approves'), scanPolicy, ownerAckFile: opt('--owner-ack') })
-    .then((r) => { if (argv.includes('--json')) process.stdout.write(`${JSON.stringify(r.results)}\n`); process.exitCode = r.ok ? 0 : 1; })
-    .catch((e) => { console.error(`[${STAGING_LABEL}] ${e.message}`); process.exitCode = 2; });
+  if (argv.includes('--register-only')) {
+    registerCurl({ out: path.resolve(out), scanPolicy, ownerAckFile: opt('--owner-ack') })
+      .then((r) => { process.stdout.write(`[${STAGING_LABEL}] user-supplied /usr/bin/curl: ${r.status}${r.reasons?.length ? ` (${r.reasons.join('; ')})` : ''}; scan ${r.scan?.verdict ?? '-'} ${r.scan?.engine ?? r.scan?.error ?? ''}\n`); for (const f of (r.scan?.findings ?? []).filter((x) => x.severity !== 'info')) process.stdout.write(`[${STAGING_LABEL}]   scan finding: ${f.severity} ${f.rule} @ ${f.location}\n`); process.stdout.write(`[${STAGING_LABEL}] registry ${path.resolve(out, 'user-supplied.json')}\n`); })
+      .catch((e) => { console.error(`[${STAGING_LABEL}] ${e.message}`); process.exitCode = 2; });
+  } else {
+    runLbStaging({ out: path.resolve(out), ownerApproves: argv.includes('--owner-approves'), scanPolicy, ownerAckFile: opt('--owner-ack'), userSuppliedRegistry: opt('--user-supplied-registry') ? path.resolve(opt('--user-supplied-registry')) : null })
+      .then((r) => { if (argv.includes('--json')) process.stdout.write(`${JSON.stringify(r.results)}\n`); process.exitCode = r.ok ? 0 : 1; })
+      .catch((e) => { console.error(`[${STAGING_LABEL}] ${e.message}`); process.exitCode = 2; });
+  }
 }

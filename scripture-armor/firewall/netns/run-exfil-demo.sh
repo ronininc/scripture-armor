@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Linux firewall exfil demo — host wrapper. TEST / STAGING / NOT PRODUCTION.
 #   firewall/netns/run-exfil-demo.sh <out-dir> [<heavy-lock-dir>]
+# Release pass: run it through scratchpad/heavy-run.sh (lock + hard timeout) and pass NO lock dir here.
 # Copies firewall/ (runtime modules + policy only) into <out-dir>/armor, then runs exfil-demo.mjs in a disposable
 # container with NO network (--network none) and the same capabilities as the 108/108 bench (NET_ADMIN, SYS_ADMIN,
 # NET_RAW: only for namespaces created INSIDE the container). Local image only (--pull=never). Touches nothing on the
