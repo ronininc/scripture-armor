@@ -107,3 +107,15 @@ test('build-time re-check: a hand-made toolkit dir the gate does not admit is re
   assert.throws(() => assertToolkitAdmitted(out, { platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: other }), /alpha: .*owner (admission|signature)/);
   assert.throws(() => assertToolkitAdmitted(out, { platform: P, inventoryFile: path.join(f.root, 'missing.json'), ownerKeyPem: PEM }), /release refused: .*unreadable/);
 });
+
+test('build: the pinned owner PUBLIC key is a build-time trust anchor and is not staged into the bundle (the .pem leak check stays)', async (t) => {
+  const { stagedSourceFilter, assertNoBundleLeaks, BUILD_TIME_ONLY_FILES } = await import('../build-standalone.mjs');
+  const here = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  assert.deepEqual(BUILD_TIME_ONLY_FILES, ['littlebrother/supply/owner-ack-key.pub.pem']);
+  assert.equal(stagedSourceFilter(path.join(here, 'littlebrother/supply/owner-ack-key.pub.pem')), false);
+  for (const keep of ['littlebrother/supply/inventory.json', 'littlebrother/lib/littlebrother.mjs', 'littlebrother/supply/other.pub.pem']) assert.equal(stagedSourceFilter(path.join(here, keep)), true, keep);
+  // the leak check itself is unchanged: any other .pem that reaches the bundle still refuses the build
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'leak-TEST-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, 'littlebrother/supply'), { recursive: true }); fs.writeFileSync(path.join(root, 'littlebrother/supply/owner-ack-key.pub.pem'), 'x');
+  assert.throws(() => assertNoBundleLeaks(root, [{ path: 'littlebrother/supply/owner-ack-key.pub.pem', size: 1 }]), /key material would ship/);
+});
