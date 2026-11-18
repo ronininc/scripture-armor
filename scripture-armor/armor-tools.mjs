@@ -17,6 +17,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { productPaths, assertProductIdentityDir } from './product-paths.mjs';
+import { transportFor, sessionRuntimeDir } from './daemon-transport.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const MANIFEST = JSON.parse(fs.readFileSync(path.join(HERE, 'armor-tools.json'), 'utf8'));
@@ -61,7 +62,9 @@ export function buildArgv(name, input, identityDir) {
   return [script, ...out.slice(1)];
 }
 
-const pidFile = (identityDir) => path.join(identityDir, 'armor-tools.vaultd.pid');
+// The pid file is runtime state: in session mode (ARMOR_RUNTIME_DIR, see daemon-transport.mjs) it lives in the session's
+// private host runtime dir, never on the card; otherwise beside the identity as before.
+const pidFile = (identityDir) => { const rt = sessionRuntimeDir(); return rt ? path.join(rt, 'armor-tools.vaultd.pid') : path.join(identityDir, 'armor-tools.vaultd.pid'); };
 
 function runChild(argv, { interactive, timeoutMs }) {
   return new Promise((resolve) => {
@@ -82,7 +85,7 @@ async function startDaemon(argv, identityDir) {
   const p = spawn(process.execPath, argv, { detached: true, stdio: ['ignore', log, log], env: process.env });
   p.unref(); fs.closeSync(log);
   fs.writeFileSync(pf, String(p.pid), { mode: 0o600 });
-  const sock = path.join(identityDir, 'owner', 'vaultd.sock.owner');
+  const sock = transportFor(identityDir).ownerSocket;
   for (let i = 0; i < 100 && !fs.existsSync(sock); i++) { await new Promise((r) => setTimeout(r, 100)); try { process.kill(p.pid, 0); } catch { break; } }
   const up = fs.existsSync(sock);
   return { ok: up, pid: p.pid, ...(up ? {} : { error: 'daemon did not open its owner socket; see armor-tools.vaultd.out in the identity directory' }) };

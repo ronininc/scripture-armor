@@ -1,0 +1,43 @@
+SCRIPTURE ARMOR — WHAT A CARD SESSION CAN STILL LEAVE ON A HOST
+
+A card session is NOT traceless, and nothing on this card claims that it is. Here is what a session does clean up,
+and what the host keeps. The host's logs and audit records are the host's: Armor never edits or deletes them.
+
+Armor cleans up its own things (measured on macOS 26.6.2, 2026-11-17):
+  * every Armor process of the session (the protection daemon included) — by ./start end, or by the session
+    watchdog within about 6 seconds if the card is pulled;
+  * the session's host temp dir /private/tmp/armor.XXXXXXXX: sockets, pid file, owner token, temp, HOME redirect;
+  * the read-only package mount (also the orphaned disk device left when the card is pulled while it is attached).
+  Every check after end, after a recover and after a sudden removal found none of these left.
+
+Measured as still present on the HOST after a session (macOS):
+  * Unified log: lines that name the card's volume or files, written by macOS services rather than by Armor.
+    Finder and storagekitd log "Bad volume" for the card; Image Capture (mscamerad) logs that it looked at it;
+    the Simulator host logs the unmount; the disk-image and disk-arbitration services log every attach and detach.
+    Across the e2e run this was about 80 lines naming the card and about 1,750 lines from those services. The
+    system keeps them until its normal log rotation.
+  * The disk-image history kept by DiskImages: when an image is attached, the services record the image path in
+    their logs.
+  * Shell history: commands TYPED in Terminal (./start begin …) go to ~/.zsh_history. The test's shells are
+    non-interactive and added nothing; a person's would add lines.
+  * Crash reports, if an Armor process crashed (~/Library/Logs/DiagnosticReports). None were produced in testing.
+  * The hdiutil attach list is empty after end. A process still holding the package while the card is pulled is
+    stopped by the watchdog; then the device goes as well.
+  * Not changed, by check: ~/.scripture-armor, the Kingmaker Armor store and Armor's Application Support folder.
+    The session uses the card's identity and a temporary HOME.
+
+Measured as written to the CARD by the host (macOS):
+  * .fseventsd/ at the card root (macOS records file-system events for writable volumes).
+  * ._<package>.dmg: an AppleDouble file holding the com.apple.diskimages.recentcksum attribute that DiskImages
+    writes when it verifies the package, plus com.apple.FinderInfo copied with the file.
+  * Spotlight did not create .Spotlight-V100 on the tested FAT32 card. A different macOS or a browsed card might.
+
+Possible but not observed in testing:
+  * com.apple.quarantine / com.apple.provenance attributes: none on the session's card files. A package that was
+    downloaded carries quarantine, and ./start then stops and asks the owner.
+  * Swap or hibernation files can hold memory pages of the session until they are overwritten.
+  * Endpoint-security, MDM or EDR agents on a managed host can record every process and file access. Expect that
+    on any host you do not control.
+
+Linux and other hosts: a Linux host refuses to run before writing anything (no Linux package exists). Its journal,
+its shell history and the container runtime still record that the card was mounted and that ./start ran.

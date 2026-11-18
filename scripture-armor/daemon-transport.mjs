@@ -30,6 +30,7 @@
 // and uses the matching path module, so the mapping is unit-checkable on
 // any host by injecting the platform — no faked globals.
 
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -63,6 +64,25 @@ export function pipeNameFor(identityDir) {
   return `${PIPE_PREFIX}${h}`;
 }
 
+// Session mode (portable card, 2026-11-17). A removable card's FAT32/exFAT volume cannot hold a Unix socket
+// (measured on macOS 26 msdos/fskit: listen() -> ENOTSUP), and the per-daemon owner token must not persist on a card
+// that leaves with the owner. The card's session entry (card/start) therefore creates a FRESH private directory on the
+// host with mktemp -d (0700, random name, created atomically: no squatting) and names it in ARMOR_RUNTIME_DIR. When it
+// is set, the two endpoints and the owner FILES (token, confirm records) live there; identity, keys, logs and evidence
+// stay in the identity dir (the card). The directory is checked on every call and anything else is refused: it must be
+// absolute, a real directory (not a symlink), owned by this user and private (no group/other bits). Unset => the
+// historical layout above, unchanged. win32 ignores it (its endpoints are pipes).
+export function sessionRuntimeDir(env = process.env) {
+  const v = env?.ARMOR_RUNTIME_DIR;
+  if (v === undefined || v === '') return null;
+  if (!path.posix.isAbsolute(v)) throw new Error(`refusing ARMOR_RUNTIME_DIR ${v}: not an absolute path`);
+  let st; try { st = fs.lstatSync(v); } catch { throw new Error(`refusing ARMOR_RUNTIME_DIR ${v}: does not exist (the session entry creates it)`); }
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(`refusing ARMOR_RUNTIME_DIR ${v}: not a real directory`);
+  if (typeof process.getuid === 'function' && st.uid !== process.getuid()) throw new Error(`refusing ARMOR_RUNTIME_DIR ${v}: owned by uid ${st.uid}, not this user`);
+  if ((st.mode & 0o077) !== 0) throw new Error(`refusing ARMOR_RUNTIME_DIR ${v}: not private (mode ${(st.mode & 0o777).toString(8)}; 0700 required)`);
+  return path.resolve(v);
+}
+
 /**
  * The full transport layout for one identity store:
  *   socket          — the requester endpoint (POSIX path / win32 pipe)
@@ -73,9 +93,21 @@ export function pipeNameFor(identityDir) {
  *   isPipe          — true on win32 (endpoints are pipes, not files:
  *                     no unlink/chmod/stat applies to them)
  */
-export function transportFor(identityDir, platform = process.platform) {
+export function transportFor(identityDir, platform = process.platform, env = process.env) {
   const p = pathFor(platform);
   const pipe = platform === 'win32';
+  const rt = pipe ? null : sessionRuntimeDir(env);
+  if (rt) {
+    // Session mode: endpoints AND owner files live in the session's private host runtime dir (see sessionRuntimeDir).
+    const tag = crypto.createHash('sha256').update(identityKey(identityDir, platform), 'utf8').digest('hex').slice(0, 8);
+    const ownerDir = p.join(rt, `owner-${tag}`);
+    return Object.freeze({
+      platform, isPipe: false, identityDir: String(identityDir), runtimeDir: rt,
+      socket: p.join(rt, `vaultd-${tag}.sock`), ownerDir, ownerSocket: p.join(ownerDir, `${SOCKET_BASENAME}.owner`),
+      ownerTokenPath: p.join(ownerDir, `${SOCKET_BASENAME}.owner.token`),
+      ownerConfirmPath: (id) => p.join(ownerDir, `${SOCKET_BASENAME}.confirm-${id}.json`),
+    });
+  }
   const socket = pipe ? pipeNameFor(identityDir) : p.join(identityDir, SOCKET_BASENAME);
   const ownerDir = p.join(identityDir, 'owner');
   const ownerSocket = pipe ? `${socket}.owner` : p.join(ownerDir, `${SOCKET_BASENAME}.owner`);
