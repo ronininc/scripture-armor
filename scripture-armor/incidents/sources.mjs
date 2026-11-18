@@ -136,6 +136,7 @@ export function fromVaultdLogRecord(rec, ref = '') {
     evidence: [{ type: 'id', value: rec.activation }], unresolved: ['Whether the program attempted to reach an unauthorised destination deliberately.'],
     dedup: `egress:${rec.activation}:${rec.reason}`,
   };
+  if (typeof rec.result === 'string' && /^refused: /.test(rec.result) && REFUSAL_EVENTS.has(rec.event)) return fromVaultdRefusal(rec, src);
   if (rec.event === 'cell-destroy-unconfirmed') return {
     kind: 'sandbox-cleanup-unverified', component: 'activation cell', observed_at: at, source: src,
     summary: 'Destruction of an activation staging area could not be confirmed.',
@@ -146,6 +147,111 @@ export function fromVaultdLogRecord(rec, ref = '') {
     unresolved: ['Whether staging contents remain on disk.'], dedup: `cell-destroy:${rec.activation}`,
   };
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// vaultd refusals that are logged as `{event, result: 'refused: <reason>'}` rather than as beacons (2026-11-17,
+// OroSolu demo gap: these were in vaultd.log all along but never became incidents). A refusal that vaultd ALSO
+// beacons (bad-frame-signature) or records as its own event (store-integrity) is skipped here so it is not
+// counted twice; purely operational ends (the requester hung up) are not incidents.
+// NOT covered, because vaultd does not log them: owner-gate refusals (an owner command on the requester socket, a
+// missing/wrong owner token). Logging those is a change to vaultd's approval path, which this layer does not make.
+// ---------------------------------------------------------------------------
+const REFUSAL_EVENTS = new Set(['unwrap', 'activate', 'verify-open', 'approve', 'dock', 'connection', 'recovery', 'register']);
+const REFUSAL_SKIP = new Set(['bad-frame-signature', 'store-integrity', 'requester-disconnected']);
+function refusalReason(result) {
+  return String(result).slice('refused: '.length).split(/[:(]| — /)[0].trim().slice(0, 80) || 'unspecified';
+}
+export function fromVaultdRefusal(rec, src = { adapter: 'vaultd-log', ref: '' }) {
+  const reason = refusalReason(rec.result);
+  if (REFUSAL_SKIP.has(reason)) return null;
+  const ev = rec.event;
+  const replay = rec.registry_status === 'replay-consumed';
+  const table = {
+    'approval-timeout': ['vault-denial', { assessment: 'A release request was never approved by the owner; nothing was released.', confidence: 'low', basis: 'an owner who simply did not approve a legitimate request produces the same record' }],
+    'no-matching-pending-request': ['vault-denial', { assessment: 'An approval arrived for no pending request (stale or double approval, or probing of the owner channel).', confidence: 'low', basis: 'a double click or an approval after the window closed produce the same record' }],
+    'claim-not-held': ['vault-denial', { assessment: replay ? 'Approval for a package whose one-shot return was already consumed (replay).' : 'Approval for a pending that no longer holds the registry claim.', confidence: replay ? 'medium' : 'low', basis: `registry status ${rec.registry_status ?? 'unknown'}` }],
+    'dual-confirm-mismatch': ['integrity-mismatch', { assessment: 'The second (dual) approval did not match the first.', confidence: 'medium', basis: 'a confirmation for a different request; an owner mistake produces the same record' }],
+    'recipient-mismatch': ['vault-denial', { assessment: 'A package not sealed to this copy (misdelivery or probing).', confidence: 'low', basis: 'misdelivery is the common cause' }],
+    'recipient-kem-mismatch': ['vault-denial', { assessment: 'A package not KEM-sealed to this copy (misdelivery or probing).', confidence: 'low', basis: 'misdelivery is the common cause' }],
+    'armor-corrupt': ['integrity-mismatch', { assessment: 'The package body did not decode (altered or damaged).', confidence: 'medium', basis: 'transfer corruption produces the same record' }],
+    expired: ['vault-denial', { assessment: 'Most likely benign (stale package).', confidence: 'low', false_positive: true, basis: 'past its stamped expiry' }],
+    'invalid-frame': ['vault-denial', { assessment: 'A malformed frame on a daemon socket.', confidence: 'low', basis: 'a buggy client produces the same record' }],
+    'register-revoked': ['vault-denial', { assessment: 'A registration from a revoked sender.', confidence: 'medium', basis: 'sender revocation is in force' }],
+  };
+  const [kind, sus] = table[reason] || [ev === 'dock' ? 'airlock-denial' : 'vault-denial',
+    /^(?:quarantined|anomaly-hold|reseal-overdue|estate-stale|stale terms)/.test(reason)
+      ? { assessment: null, confidence: 'none', basis: 'a standing hold or policy refused it; the hold itself is the earlier record' }
+      : /owner|signature|forg|mismatch/i.test(reason)
+        ? { assessment: 'An owner approval or signature that did not verify.', confidence: 'medium', basis: `vaultd reason "${reason}"` }
+        : { assessment: null, confidence: 'low', basis: `vaultd reason "${reason}"` }];
+  const component = ev === 'approve' ? 'vaultd owner approval' : ev === 'dock' ? 'airlock dock (vaultd)' : ev === 'connection' ? 'vaultd socket' : 'vaultd return gate';
+  return {
+    kind, component, observed_at: rec.ts, source: src,
+    summary: `vaultd refused ${ev === 'approve' ? 'an approval' : ev === 'connection' ? 'a connection' : `a ${ev} request`} (${reason}).`,
+    observed: [`vaultd.log: event ${ev}, result "refused: ${reason}".`, rec.file || rec.presented_path ? 'The presented file path is listed under evidence.' : null,
+      'The daemon answered with a refusal; nothing was released for this request.'].filter(Boolean),
+    suspected: { assessment: sus.assessment ?? null, confidence: sus.confidence, false_positive: sus.false_positive ?? null, basis: sus.basis },
+    action: { taken: 'blocked', detail: `refused by vaultd (${ev})` },
+    evidence: [{ type: 'reason', value: reason }, { type: 'canary', value: rec.canary }, { type: 'sha256', value: rec.sha256 }, { type: 'id', value: rec.id }, { type: 'path', value: rec.file ?? rec.presented_path }],
+    unresolved: ['Which local process made the request (the socket does not identify it).'],
+    dedup: `refusal:${ev}:${reason}:${rec.canary ?? rec.id ?? rec.profile ?? ''}`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// v5 vault refusal journal (<vault dir>/refusals.jsonl, written best-effort by vault/vault.mjs): wrong passphrase /
+// recovery words at unlock, a release or other act presented with a grant this session never issued or already
+// used (forged or replayed), a grant for another requester / purpose / entry, an expired grant. The journal is NOT
+// authenticated (a wrong-passphrase attempt has no key to MAC with): any same-user process can append to or erase
+// it, and an attacker who copies the vault files and guesses offline leaves no record at all. These are facts about
+// what the vault library refused when it was asked through the library, nothing more. There is no lockout.
+// ---------------------------------------------------------------------------
+export const VAULT_REFUSAL_SCHEMA = 'scripture-armor.vault-refusal/1';
+const VAULT_REFUSALS = {
+  'unlock-failed': { what: 'An unlock with a wrong passphrase or wrong recovery words was refused.', assessment: 'Possible passphrase guessing.', confidence: 'low', basis: 'a mistyped passphrase produces the same record' },
+  'authorization-failed': { what: 'A fresh authorization (grant) with a wrong passphrase was refused.', assessment: 'Possible passphrase guessing inside an unlocked session.', confidence: 'low', basis: 'a mistyped passphrase produces the same record' },
+  'authorization-required': { what: 'An act was presented with a grant this session never issued or had already used; it was refused.', assessment: 'Forged or replayed grant.', confidence: 'medium', basis: 'grants are single-use and session-bound; a caller retrying with a spent grant produces the same record' },
+  'authorization-mismatch': { what: 'A grant issued for a different requester, purpose or entry was presented; it was refused.', assessment: 'A grant used by the wrong requester (or for the wrong secret).', confidence: 'medium', basis: 'the requester name is asserted by the caller, so this shows a mismatch, not who the caller was' },
+  'authorization-expired': { what: 'An expired grant was presented; it was refused.', assessment: null, confidence: 'low', basis: 'a slow owner produces the same record' },
+  'purpose-not-allowed': { what: 'A release for a purpose the entry is not authorized for was refused.', assessment: 'A request outside the entry\'s declared purposes.', confidence: 'low', basis: 'a misconfigured caller produces the same record' },
+};
+const safeToken = (v) => (typeof v === 'string' && /^[A-Za-z0-9._:@/+=-]{1,120}$/.test(v) ? v : null);
+export function fromVaultRefusal(r, ref = 'vault/refusals.jsonl') {
+  if (!r || r.schema !== VAULT_REFUSAL_SCHEMA || !VAULT_REFUSALS[r.code]) return null;
+  const m = VAULT_REFUSALS[r.code];
+  const at = Number.isFinite(r.atMs) ? new Date(r.atMs).toISOString() : undefined;
+  const who = [safeToken(r.entryId) && `entry ${r.entryId}`, safeToken(r.purpose) && `purpose ${r.purpose}`, safeToken(r.requester) && `requester "${r.requester}"`].filter(Boolean).join(', ');
+  return {
+    kind: 'vault-denial', component: 'v5 vault (local custody)', observed_at: at, source: { adapter: 'vault-refusals', ref },
+    summary: `Vault refused: ${m.what.replace(/ (?:was|were) refused\.$|; it was refused\.$/, '.')}`.slice(0, 300),
+    observed: [m.what, `Operation ${safeToken(r.op) ?? 'unknown'}${who ? ` (${who})` : ''}; refusal code ${r.code}.`, 'Nothing was unlocked or released by this request.',
+      'Source: the vault refusal journal, which is not authenticated (any same-user process can write or erase it).'],
+    suspected: { assessment: m.assessment, confidence: m.confidence, false_positive: null, basis: m.basis },
+    action: { taken: 'blocked', detail: 'refused by the vault library (no lockout exists: repeated attempts are refused one by one)' },
+    evidence: [{ type: 'reason', value: r.code }, { type: 'id', value: safeToken(r.entryId) }],
+    unresolved: ['Which process asked (the library does not identify its caller).', 'Offline guessing against copied vault files leaves no record.'],
+    dedup: `vault-refusal:${r.code}:${safeToken(r.op) ?? ''}:${safeToken(r.entryId) ?? ''}:${safeToken(r.requester) ?? sha256Hex(String(r.requester ?? '')).slice(0, 16)}`,
+  };
+}
+const GUESS_WINDOW_MS = 10 * 60 * 1000;
+const GUESS_THRESHOLD = 5;
+/** N or more failed unlock/authorize attempts inside a 10-minute window → one summary incident. */
+export function vaultGuessingIncident(records) {
+  const fails = records.filter((r) => r && (r.code === 'unlock-failed' || r.code === 'authorization-failed') && Number.isFinite(r.atMs)).map((r) => r.atMs).sort((x, y) => x - y);
+  let best = { n: 0, from: 0, to: 0 };
+  for (let i = 0, j = 0; j < fails.length; j++) { while (fails[j] - fails[i] > GUESS_WINDOW_MS) i++; if (j - i + 1 > best.n) best = { n: j - i + 1, from: fails[i], to: fails[j] }; }
+  if (best.n < GUESS_THRESHOLD) return null;
+  return {
+    kind: 'vault-denial', component: 'v5 vault (local custody)', observed_at: new Date(best.to).toISOString(), source: { adapter: 'vault-refusals', ref: 'window' },
+    summary: `${best.n} wrong-passphrase attempts against the vault within 10 minutes.`,
+    observed: [`${best.n} unlock/authorization refusals between ${new Date(best.from).toISOString()} and ${new Date(best.to).toISOString()}.`, 'Every attempt was refused; there is no lockout, so attempts are only refused one at a time.', 'Source: the vault refusal journal, which is not authenticated (any same-user process can write or erase it).'],
+    suspected: { assessment: 'Passphrase guessing.', confidence: 'medium', false_positive: null, basis: `${GUESS_THRESHOLD}+ failures in ${GUESS_WINDOW_MS / 60000} minutes; repeated typos can produce it` },
+    action: { taken: 'blocked', detail: 'each attempt refused by the vault library' },
+    evidence: [{ type: 'count', value: best.n }, { type: 'reason', value: 'unlock-failed' }],
+    unresolved: ['Which process made the attempts.', 'Whether the vault files were also copied for offline guessing (not observable).'],
+    dedup: `vault-guessing:${best.from}`,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -233,9 +339,23 @@ export function fromNativeBeacon(rec) {
 // Shield ledger (scanner findings; chain integrity)
 // ---------------------------------------------------------------------------
 export function fromLedgerEntry(entry) {
-  if (!entry || !['upload', 'repository', 'device'].includes(entry.lane)) return null;
+  if (!entry || !['upload', 'repository', 'device', 'supply'].includes(entry.lane)) return null;
   const r = entry.record || {};
   const src = { adapter: 'shield-ledger', ref: `seq ${entry.seq}` };
+  if (r.schema === GUARDED_INSTALL_SCHEMA) return fromGuardedInstall(r, entry);
+  if (r.schema === 'scripture-armor.device-findings/1') {
+    const n = Array.isArray(r.findings) ? r.findings.length : 0;
+    if (!n) return null;
+    return {
+      kind: 'scanner-finding', component: 'device protection', observed_at: entry.ts, source: src,
+      summary: `Device protection flagged ${n} file(s) for review.`,
+      observed: [`${n} file(s) needed review (analysis reported a finding); counters ${JSON.stringify(r.counters || {})}.`, 'Device protection does not quarantine or remove automatically.'],
+      suspected: { assessment: 'Files with risky or malicious patterns.', confidence: 'low', false_positive: null, basis: 'static analysis; false positives are possible' },
+      action: { taken: 'allowed', detail: 'report only: flagged for review; nothing was quarantined or removed' },
+      evidence: [...r.findings.slice(0, 12).map((f) => ({ type: 'path', value: f?.path })), { type: 'seq', value: entry.seq }],
+      unresolved: ['Whether the flagged files were opened or run.'], dedup: `device:${sha256Hex(JSON.stringify(r.findings.map((f) => f?.path)))}`,
+    };
+  }
   if (r.format === 'scripture-armor-scan/1' || r.verdict) {
     if (!['critical', 'warn'].includes(r.verdict)) return null;
     const overridden = r.override != null;
@@ -273,6 +393,27 @@ export function fromLedgerEntry(entry) {
   }
   return null;
 }
+// Guarded npm installs (guarded-install.mjs): every REFUSAL is an incident; an admitted install is not.
+export const GUARDED_INSTALL_SCHEMA = 'scripture-armor.guarded-install/1';
+export function fromGuardedInstall(r, entry = {}) {
+  if (!r || r.schema !== GUARDED_INSTALL_SCHEMA || r.decision !== 'refused') return null;
+  const integrity = /provenance|gate-record|integrity|sha/.test(String(r.reason));
+  const rules = (Array.isArray(r.findings) ? r.findings : []).filter((f) => f && (f.severity === 'high' || f.severity === 'critical')).map((f) => f.rule).filter(Boolean);
+  return {
+    kind: integrity ? 'integrity-mismatch' : 'scanner-finding', component: 'guarded npm install', observed_at: r.at || entry.ts,
+    source: { adapter: 'shield-ledger', ref: `seq ${entry.seq ?? '?'}` },
+    summary: `Guarded install refused ${String(r.package?.name ?? 'a package').slice(0, 80)}@${String(r.package?.version ?? '?').slice(0, 40)} (${String(r.reason).slice(0, 80)}).`,
+    observed: [`Refusal reason: ${String(r.reason).slice(0, 200)}.`, rules.length ? `High/critical scan rules: ${[...new Set(rules)].slice(0, 8).join(', ')}.` : null,
+      'Nothing was installed into the project and no package script ran.'].filter(Boolean),
+    suspected: integrity
+      ? { assessment: 'The tarball is not the one that was pinned or gated (swapped or altered).', confidence: 'medium', false_positive: null, basis: 'digest comparison; a re-published or re-packed tarball produces the same mismatch' }
+      : { assessment: 'The package contains risky or malicious patterns.', confidence: rules.includes('install-script-exec-network') ? 'medium' : 'low', false_positive: null, basis: 'static scan of the package contents; false positives are possible' },
+    action: { taken: 'blocked', detail: 'install refused by guarded-install.mjs before npm ran' },
+    evidence: [{ type: 'sha256', value: r.tarball_sha256 }, ...[...new Set(rules)].slice(0, 8).map((x) => ({ type: 'rule', value: x })), { type: 'reason', value: String(r.reason).split(':')[0] }, { type: 'seq', value: entry.seq }],
+    unresolved: ['Whether the same package was installed by another path (plain npm install is not intercepted by Armor).'],
+    dedup: `guarded-install:${r.tarball_sha256}:${String(r.reason).split(':')[0]}`,
+  };
+}
 export function ledgerChainIncident(v, corrupt = []) {
   if (v.ok && !corrupt.length) return null;
   return {
@@ -298,6 +439,23 @@ export function fromFeedEvent(ev) {
     action: { taken: 'quarantined', detail: 'moved into the Armor quarantine directory; not deleted' },
     evidence: [{ type: 'path', value: ev.path }, { type: 'path', value: ev.quarantine }],
     unresolved: ['Whether copies of the file exist elsewhere.'], dedup: `clean:${ev.path}`,
+  };
+  if (ev.type === 'scan' && ['warn', 'critical'].includes(ev.verdict)) return {
+    kind: 'scanner-finding', component: 'dashboard scan', observed_at: ev.at, source: { adapter: 'dashboard-feed', ref: `scan@${ev.at}` },
+    summary: `A dashboard scan rated a ${ev.class ?? 'file'} target ${ev.verdict} (REA ${ev.rea ?? 'unknown'}).`,
+    observed: [`Armor verdict ${ev.verdict}; REA verdict ${ev.rea ?? 'unknown'}.`, 'The scan reported; it did not quarantine, block or remove the file.'],
+    suspected: { assessment: ev.verdict === 'critical' ? 'Content matches malicious patterns.' : 'Content matches risky patterns.', confidence: ev.verdict === 'critical' ? 'medium' : 'low', false_positive: null, basis: 'static pattern rules; false positives are possible' },
+    action: { taken: 'allowed', detail: 'report only: scanned at the owner\'s request; quarantine is a separate owner act' },
+    evidence: [{ type: 'path', value: ev.path }, { type: 'reason', value: ev.verdict }],
+    unresolved: ['Whether the file was opened or run.'], dedup: `dash-scan:${ev.path}:${ev.verdict}`,
+  };
+  if (ev.type === 'device-finding') return {
+    kind: 'scanner-finding', component: 'device protection', observed_at: ev.at, source: { adapter: 'dashboard-feed', ref: `device-finding@${ev.at}` },
+    summary: 'Device protection flagged a file for review.',
+    observed: ['A device-protection check reported a finding.', 'No automatic quarantine or execution.'],
+    suspected: { assessment: 'A file with risky or malicious patterns.', confidence: 'low', false_positive: null, basis: 'static analysis; false positives are possible' },
+    action: { taken: 'allowed', detail: 'report only: flagged for review' },
+    evidence: [], unresolved: ['Which file (the feed message is not carried into the incident).'], dedup: `device-finding:${sha256Hex(String(ev.message ?? ''))}`,
   };
   if (ev.type === 'original-ejected') return {
     kind: 'scanner-finding', component: 'native review ejection', observed_at: ev.at, source: { adapter: 'dashboard-feed', ref: `ejected@${ev.at}` },
@@ -510,7 +668,7 @@ export function openLogSegment(file, id) {
   } catch { return { ok: false, reason: 'segment does not open with this identity (altered or not ours)' }; }
 }
 
-export function collectIncidents({ identityDir, store, beaconsFile = null, now = () => new Date() }) {
+export function collectIncidents({ identityDir, store, beaconsFile = null, vaultDir = null, now = () => new Date() }) {
   const report = {};
   const bindingSeen = []; // vault-binding.json incidents already recorded (see the vault-binding source below)
   const at = now().toISOString();
@@ -670,6 +828,19 @@ export function collectIncidents({ identityDir, store, beaconsFile = null, now =
     report['lb-audit'].read = entries.length;
     if (!la.truncated) { const v = verifyLbAuditEntries(entries); put('lb-audit', lbAuditChainIncident(v), `lb-chain:${JSON.stringify(v).slice(0, 80)}:${entries.length}`); }
     for (const e of entries) put('lb-audit', fromLbAuditEntry(e), `lb:${e.hash}`);
+  }
+
+  // v5 vault refusal journal (unauthenticated; see fromVaultRefusal). Default location: the identity's own vault.
+  begin('vault-refusals');
+  const vrFile = path.join(vaultDir || path.join(identityDir, 'vault'), 'refusals.jsonl');
+  const vr = readOwnedText(vrFile, 2 * 1024 * 1024);
+  if (vr.error) report['vault-refusals'].status = vr.error;
+  else {
+    const recs = [];
+    for (const l of lines(vr.text)) { let r; try { r = JSON.parse(l); } catch { continue; } report['vault-refusals'].read++; recs.push(r); put('vault-refusals', fromVaultRefusal(r), `vault-refusal:${sha256Hex(l)}`); }
+    const g = vaultGuessingIncident(recs);
+    if (g) put('vault-refusals', g, `vault-guessing:${g.dedup}:${g.evidence[0].value}`);
+    report['vault-refusals'].status = 'ok (journal is not authenticated)';
   }
 
   // engine-side beacons (optional; only when the caller names the file)

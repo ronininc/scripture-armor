@@ -55,7 +55,7 @@ import { productPaths, assertProductIdentityDir, canonicalPath } from './product
 import { transportFor, daemonSocketFor, resolveEndpoint, endpointPathProblem } from './daemon-transport.mjs';
 import { fileURLToPath } from 'node:url';
 import {
-  loadPolicy, tierParams, classifyBuffer, scanFile, canonicalScanRecord, scanDigestOf,
+  loadPolicy, tierParams, classifyBuffer, scanFile, canonicalScanRecord, scanDigestOf, recordScanToLedger,
 } from './scan.mjs';
 
 const VERSION = 1;
@@ -1439,6 +1439,9 @@ async function prepareScan(absPath, { dir, policy, me, peer, overrideReason = nu
   // (and the digest bound into the target's frame) is the final record.
   const canonical = canonicalScanRecord(record);
   const digest = scanDigestOf(record);
+  // scan-rules/4: a warn/critical record also goes to this identity's shield ledger, where the incident
+  // collector reads it. Best effort — never fails or alters the wrap; the sealed report is unchanged.
+  await recordScanToLedger(dir, record, digest);
   const reportSealed = sealPlaintext(Buffer.from(canonical, 'utf8'), me, peer, {});
   const tier = record.risk ? record.risk.tier : 0;
   return {

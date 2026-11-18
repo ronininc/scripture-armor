@@ -68,14 +68,14 @@ test('B4: the scan-rules/1 baseline pack + evaluator still reproduce the pre-ref
     assert.equal(base.engine.rules, 'scan-rules/1');
     const rec = scanSourceText(p.text, p.name, '0'.repeat(64));
     assert.equal(rec.verdict, p.verdict, `${p.name} product verdict unchanged under scan-rules/3`);
-    assert.equal(rec.engine.rules, 'scan-rules/3');
+    assert.equal(rec.engine.rules, 'scan-rules/4'); // scan-rules/4 adds credential/install-script rules only; verdicts above unchanged
     const delta = calibrationDelta(base, rec);
     assert.deepEqual(delta.dropped, [], `${p.name}: no baseline finding dropped`);
     assert.deepEqual(delta.changedSeverity, [], `${p.name}: severities only change by the labelled off-language path`);
   }
   assert.equal(RULE_PACK.rules_version, 'scan-rules/1');
   assert.equal(RULE_PACK.src_packs.length, 18);
-  assert.equal(CALIBRATION.rules_version, 'scan-rules/3');
+  assert.equal(CALIBRATION.rules_version, 'scan-rules/4');
   assert.equal(CALIBRATION.base_rules, RULE_PACK.rules_version);
 });
 

@@ -130,6 +130,25 @@ function openRecoveryWrap(dirL, body, ent) {
 }
 
 // ------------------------------------------------------------------------------------ the store
+// Refusal journal (2026-11-17, OroSolu demo: refusals never reached incidents). A best-effort, append-only line per
+// refusal — wrong passphrase / recovery words at unlock or at a fresh authorization, a missing / spent / forged
+// grant, a grant for another requester, purpose or entry, an expired grant — in <vault dir>/refusals.jsonl (0600,
+// no-follow, capped at 1 MiB). It holds codes and caller-asserted names only: never a passphrase, word, grant id or
+// secret. It is NOT authenticated (a wrong passphrase gives no key to MAC with) and is never a trust input; writing
+// it can never change or delay a decision (every error is swallowed, the refusal is thrown exactly as before).
+const REFUSAL_JOURNAL = 'refusals.jsonl';
+const REFUSAL_JOURNAL_MAX = 1024 * 1024;
+const jstr = (v) => (typeof v === 'string' ? v.slice(0, 120) : null);
+function journalRefusal(L, rec) {
+  try {
+    const fd = fs.openSync(path.join(L.dir, REFUSAL_JOURNAL), fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | (fs.constants.O_NOFOLLOW || 0), 0o600);
+    try {
+      if (fs.fstatSync(fd).size >= REFUSAL_JOURNAL_MAX) return;
+      const line = { schema: 'scripture-armor.vault-refusal/1', atMs: Date.now(), code: rec.code, op: jstr(rec.op), entryId: jstr(rec.entryId), purpose: jstr(rec.purpose), requester: jstr(rec.requester), auth: jstr(rec.auth) };
+      fs.writeSync(fd, JSON.stringify(line) + '\n');
+    } finally { fs.closeSync(fd); }
+  } catch { /* the journal never affects a decision */ }
+}
 function layout(dir) {
   if (!path.isAbsolute(dir || '')) fail('vault-dir', 'absolute directory required');
   return { dir, sub: (s, f = '') => path.join(dir, s, f) };
@@ -427,12 +446,13 @@ export function openVault({ dir, checkpoint, now = Date.now }) {
 function unlockSession(L, checkpoint, v, auth, now) {
   const { body } = v;
   let vk;
+  const journaled = (fn, how) => { try { return fn(); } catch (e) { if (e?.code === 'unlock-failed') journalRefusal(L, { code: 'unlock-failed', op: 'unlock', auth: how }); throw e; } };
   if (auth?.passphrase !== undefined) {
     const pass = validatePassphrase(auth.passphrase);
-    try { vk = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }); } finally { wipe(pass); }
+    try { vk = journaled(() => openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }), 'passphrase'); } finally { wipe(pass); }
   } else if (auth?.recoveryWords !== undefined) {
     const ent = wordsToEntropy(auth.recoveryWords);
-    try { vk = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
+    try { vk = journaled(() => openRecoveryWrap(L, body, ent), 'recovery-words'); } finally { wipe(ent); }
   } else fail('unlock-failed', 'passphrase or recoveryWords required');
   return makeSession(L, checkpoint, v, vk, now, auth?.passphrase !== undefined ? 'passphrase' : 'recovery-words');
 }
@@ -485,22 +505,26 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
   function verifyFresh(authn) {
     // Fresh local authorization (software tier: re-derive Wrap-1/Wrap-2 KEK and compare VK).
     let got;
-    if (authn?.passphrase !== undefined) {
-      const pass = validatePassphrase(authn.passphrase);
-      try { got = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }); } finally { wipe(pass); }
-    } else if (authn?.recoveryWords !== undefined) {
-      const ent = wordsToEntropy(authn.recoveryWords);
-      try { got = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
-    } else fail('authorization-required', 'fresh passphrase (or recovery words) required');
+    const how = authn?.passphrase !== undefined ? 'passphrase' : 'recovery-words';
+    try {
+      if (authn?.passphrase !== undefined) {
+        const pass = validatePassphrase(authn.passphrase);
+        try { got = openArgonWrap(readJson(L.sub('wraps', body.wraps['wrap-1'].name)).json, pass, { vaultId: body.vaultId, epoch: body.epoch, role: 'wrap-1' }); } finally { wipe(pass); }
+      } else if (authn?.recoveryWords !== undefined) {
+        const ent = wordsToEntropy(authn.recoveryWords);
+        try { got = openRecoveryWrap(L, body, ent); } finally { wipe(ent); }
+      } else fail('authorization-required', 'fresh passphrase (or recovery words) required');
+    } catch (e) { if (e?.code === 'unlock-failed') journalRefusal(L, { code: 'authorization-failed', op: 'authorize', auth: how }); throw e; }
     const ok = ctEqual(got, vk); wipe(got);
-    if (!ok) fail('authorization-failed');
+    if (!ok) { journalRefusal(L, { code: 'authorization-failed', op: 'authorize', auth: how }); fail('authorization-failed'); }
   }
   function consume(grantId, want) {
     const g = grants.get(grantId);
     grants.delete(grantId); // single use, also on failure
-    if (!g) fail('authorization-required', 'no such grant (missing, already used, or from another session)');
-    if (now() > g.expiresAtMs) fail('authorization-expired', 'grant expired; authorize again');
-    for (const k of ['action', 'entryId', 'purpose', 'requester']) if (g[k] !== want[k]) fail('authorization-mismatch', `grant was issued for a different ${k}`);
+    const refuse = (code, detail) => { journalRefusal(L, { code, op: want.action, entryId: want.entryId, purpose: want.purpose, requester: want.requester }); fail(code, detail); };
+    if (!g) refuse('authorization-required', 'no such grant (missing, already used, or from another session)');
+    if (now() > g.expiresAtMs) refuse('authorization-expired', 'grant expired; authorize again');
+    for (const k of ['action', 'entryId', 'purpose', 'requester']) if (g[k] !== want[k]) refuse('authorization-mismatch', `grant was issued for a different ${k}`);
   }
 
   const session = {
@@ -572,7 +596,7 @@ function makeSession(L, checkpoint, v, vkIn, now, unlockedWith) {
       if (!e) fail('entry-not-found');
       if (typeof requester !== 'string' || !requester) fail('release-invalid', 'requester required');
       consume(grant, { action: 'release', entryId: id, purpose, requester });
-      if (!e.purposes.includes(purpose)) fail('purpose-not-allowed', `entry ${id} is not authorized for purpose ${purpose}`);
+      if (!e.purposes.includes(purpose)) { journalRefusal(L, { code: 'purpose-not-allowed', op: 'release', entryId: id, purpose, requester }); fail('purpose-not-allowed', `entry ${id} is not authorized for purpose ${purpose}`); }
       const secret = readEntryFile(L, vk, body.vaultId, e, { id, version: e.version, kind: 'user' });
       // log + anchor BEFORE handing the secret out (a crash after this point leaves a logged release)
       commit(nextBody((nb) => { nb.log = appendLog({ event: 'release', entryId: id, purpose, requester }); }));
