@@ -314,7 +314,9 @@ function writeSignOnce(out, S, { date }) {
     'The script assembles the toolkit only from tools the gate now admits (re-verifying security, provenance, licence and your admission for the exact bytes), builds the unsigned candidate with it, runs `test/release/run-product-flow.sh`, and deletes the build afterwards. The payload folder is the scratch quarantine; bytes that are not there (nuclei, httpx, subfinder, katana) must first be re-downloaded from their recorded official URL and are accepted only if their sha256 equals the inventory record.', '',
     '## What will still not be clean after signing', '',
     '- The product-flow check after "ships a verified Little Brother toolkit" runs an `http-probe` plan, which needs a shippable `curl` in the toolkit. None of the reviewed tools is curl (macOS `/usr/bin/curl` is a system binary that is never shipped), so that run step will be reported unavailable until a separately licensed curl build is gated and admitted.',
-    '- Go module notices are missing for every Go tool (assembly marks `releaseReady: false` while `notices.status` is missing).', ''];
+    '- Go module notices are missing for every Go tool (assembly marks `releaseReady: false` while `notices.status` is missing).',
+    '- Two unit tests assert that NO owner key exists in the tree (they guard against an agent creating one): `test/lb-assemble.test.mjs` ("no owner key exists; none was created") and `test/runtime-admission.test.mjs` ("no owner acknowledgement key may be created by an agent"). Once you pin your key they fail by design; they should then be changed to assert your key\'s fingerprint (printed by keygen) instead.',
+    '- Only gobuster is packageable from this set today: the other single-binary tools either fail provenance (ffuf), have no licence text (dalfox) or are not on this Mac (nuclei, httpx, subfinder, katana); script trees, source trees, the ClamAV pkg, the JDK and the runtimes have no place in the one-executable-per-tool toolkit layout.', ''];
   fs.writeFileSync(path.join(out, 'SIGN-ONCE.md'), `${L.join('\n')}\n`);
 }
 
