@@ -22,6 +22,7 @@ import { migrateCredentials, previewMigration } from './credential-vault.mjs';
 import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
 import { membershipView, storedArmorEntitlement } from './entitlement-client.mjs';
+import { createTrialClient, trialPanelText, TRIAL_CANCEL_CONFIRM, TRIAL_CANCEL_NOTICE } from './membership-trial.mjs';
 import { activateArmor } from './activation-flow.mjs';
 import { hasPaidActivation, recordPaidActivation } from './paid-activation.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
@@ -241,6 +242,13 @@ async function resumeDeviceChecks(trigger='resume') {
   })();
   await deviceRenewing;
 }
+// Membership panel: the free trial on the Ronin funnel (membership-trial.mjs), addressed by the funnel's own
+// membership email + application code. Held in memory for this dashboard process only — never written to disk, a
+// cookie or the page. The trial view is display state: it never unlocks a paid feature (those stay on the signed
+// receipt path above). options.membershipOrigin exists for tests / local isolated staging; the CLI never sets it.
+const trialClient = createTrialClient({ fetchImpl: options.fetchImpl || globalThis.fetch, ...(options.membershipOrigin ? { origin: options.membershipOrigin } : {}) });
+let trialCredentials = null, trialView = null;
+function trialPanel() { return trialView ? { ...trialView, text: trialPanelText(trialView) } : null; }
 const armorCheckout = Object.freeze({
   download: 'https://www.ronininc.org/armor/checkout?purpose=download',
   discordMembership: 'https://www.ronininc.org/armor/checkout?purpose=discord-membership',
@@ -321,6 +329,7 @@ function status() {
     // Membership is claimed only from a signed receipt verified for THIS install (same receipt/verifier/anchor as
     // the online check and Little Brother). The local paid-activation record never stands in for it.
     membership: membershipView(storedArmorEntitlement({ profileDir: path.join(identityDir, 'firewall') })),
+    trial: trialPanel(),
     protection,
     firewall: firewallStatus(),
     repositoryReview:repositoryReview.state(),
@@ -422,6 +431,29 @@ async function api(req, res, url) {
       return json(res,200,{ok:true,...result});
     }
     catch (error) { return json(res, 403, { ok: false, error: error.message, ...account.state() }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/api/membership/trial') {
+    let input;
+    try { input = await body(req); } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+    const retryAfter = throttle(req, typeof input?.email === 'string' ? input.email : '');
+    if (retryAfter) return json(res, 429, { ok: false, error: 'Too many membership checks. Try again later.', retryAfterSeconds: retryAfter }, { 'retry-after': String(retryAfter) });
+    try {
+      const credentials = { email: input.email, code: input.code };
+      trialView = await trialClient.status(credentials);
+      trialCredentials = credentials;
+      return json(res, 200, { ok: true, trial: trialPanel() });
+    } catch (error) { return json(res, 403, { ok: false, error: error.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/api/membership/trial/cancel') {
+    let input;
+    try { input = await body(req); } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+    if (input?.confirm !== TRIAL_CANCEL_CONFIRM) return json(res, 400, { ok: false, error: 'Confirm the cancellation first.' });
+    if (!trialCredentials) return json(res, 409, { ok: false, error: 'Check your membership first.' });
+    try {
+      trialView = await trialClient.cancel({ ...trialCredentials, confirm: TRIAL_CANCEL_CONFIRM });
+      if (!trialView.alreadyCancelled) feed('membership', 'Free trial cancelled in the app. Not charged; no payment or repayment will be requested; trial access ended now.');
+      return json(res, 200, { ok: true, trial: trialPanel() });
+    } catch (error) { return json(res, 409, { ok: false, error: error.message }); }
   }
   if (req.method === 'POST' && /^\/api\/installation\/(revoke|resume)$/.test(url.pathname)) {
     try {
@@ -551,7 +583,7 @@ async function api(req, res, url) {
 }
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
-const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout });
+const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout, trialCancelNotice: TRIAL_CANCEL_NOTICE });
 const pageCsp = dashboardContentSecurityPolicy(html);
 
 let mutationBusy = false;
