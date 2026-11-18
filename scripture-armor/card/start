@@ -1,0 +1,489 @@
+#!/bin/sh
+# Scripture Armor — card entry point for macOS and Linux (card layout v2).
+#
+#   ./start check            identify this host, verify the card (signature, then package sha256); changes nothing
+#   ./start begin [--label L] check, then launch the matching verified package and open a session
+#   ./start identity          create (or show) the portable identity on this card
+#   ./start protect           start protection for this session (only where this host + package support it)
+#   ./start scan FILE         scan one file (an absolute path the owner names)
+#   ./start incidents         collect incidents, list them, show a redacted export PREVIEW (nothing saved or sent)
+#   ./start status            everything Armor can report without changing anything
+#   ./start scope             list the owner-approved signed assessment scopes stored with the portable identity
+#   ./start tools ARGS...     Armor's tool-call dispatcher (list | describe | call | group), inside this session
+#   ./start end               stop every Armor process of this session, detach the package, remove Armor's own temp
+#                             files, write the session record to the card
+#   ./start recover           close a session that was not ended (card pulled, host restarted, other host)
+#   ./start help
+#
+# What this script does and does not do:
+#   * The card manifest's Ed25519 signature is checked FIRST, by the host's own openssl, against the public key pinned
+#     IN THIS FILE (never a key from the manifest or a package). No openssl with Ed25519 => it refuses and says what
+#     this host has. Then the package's sha256 and size. Then the launch.
+#   * It never downloads anything, never runs a package built for another OS or CPU, never elevates (no sudo), never
+#     installs anything or registers a service, and never touches the host's logs or audit records.
+#   * Session data (identity, evidence, session records) lives on the card under portable/. Runtime files (sockets,
+#     pid, temp, the package mount) live in a fresh private host directory made by mktemp -d, removed by `end`.
+#   * A session is NOT traceless: see SESSION-TRACES.txt on this card for what the host can still record.
+set -u
+umask 077
+LC_ALL=C; export LC_ALL
+
+# ---- verifier trust root: stamped when the card is assembled (card-manifest.mjs) -------------------------------------
+PINNED_KEY_LABEL='@@KEY_LABEL@@'
+PINNED_KEY_FPR='@@KEY_FPR@@'
+PINNED_KEY_PEM='@@KEY_PEM@@'
+KAT_SIG_B64='@@KAT_SIG@@'
+KAT_MSG='scripture-armor card verifier self-test v1'
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || { echo "armor: cannot locate the card folder" >&2; exit 70; }
+CARD_ROOT=$(dirname -- "$HERE")
+PORTABLE="$HERE/portable"
+ACTIVE="$PORTABLE/ACTIVE-SESSION"
+EX_USAGE=64 EX_SIG=65 EX_MISSING=66 EX_INCOMPAT=67 EX_NOVERIFIER=68 EX_READONLY=69 EX_LAUNCH=70 EX_WRONGCARD=71 EX_INTEGRITY=72
+
+say() { printf '%s\n' "armor: $*" >&2; }
+die() { code=$1; shift; printf '%s\n' "armor: REFUSED: $*" >&2
+  [ -d "$HERE" ] || printf '%s\n' "armor: (the card itself is gone: it was removed while this command ran; nothing further was started)" >&2
+  exit "$code"; }
+clean() { printf '%s' "$1" | tr -d '"\\' | tr -c '[:print:]' ' ' | cut -c1-200; }   # safe for our hand-written JSON
+jf() { printf '%s\n' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"; }          # field of a signed manifest line
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# ---- 1. host identification (no Node needed) ---------------------------------------------------------------------------
+probe_host() {
+  case "$(uname -s 2>/dev/null)" in
+    Darwin) H_OS=darwin ;;
+    Linux) if [ -f /system/build.prop ] || [ -d /system/app ]; then H_OS=android; else H_OS=linux; fi ;;
+    MINGW*|MSYS*|CYGWIN*) H_OS=windows ;;
+    *) H_OS=$(uname -s 2>/dev/null | tr 'A-Z' 'a-z') ;;
+  esac
+  case "$(uname -m 2>/dev/null)" in arm64|aarch64) H_ARCH=arm64 ;; x86_64|amd64) H_ARCH=x64 ;; armv7*|armv6*) H_ARCH=arm ;; i?86) H_ARCH=x86 ;; *) H_ARCH=$(uname -m) ;; esac
+  H_TRANSLATED=no
+  if [ "$H_OS" = darwin ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ]; then H_ARCH=arm64; H_TRANSLATED=yes; fi
+  H_KERNEL=$(uname -r 2>/dev/null)
+  case "$H_OS" in
+    darwin)
+      H_OSVER="macOS $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))"
+      H_MODEL=$(sysctl -n hw.model 2>/dev/null)
+      H_CPU=$(sysctl -n machdep.cpu.brand_string 2>/dev/null)
+      H_CORES=$(sysctl -n hw.ncpu 2>/dev/null)
+      H_RAM=$(sysctl -n hw.memsize 2>/dev/null)
+      H_GPU="(probed by check/begin)"; [ "$PROBE_FULL" = yes ] && H_GPU=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}')
+      H_HOSTID=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4; exit}') ;;
+    *)
+      H_OSVER=$( (. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-$ID}") ); [ -n "$H_OSVER" ] || H_OSVER="$H_OS"
+      H_MODEL=$(cat /sys/firmware/devicetree/base/model 2>/dev/null | tr -d '\0'); [ -n "$H_MODEL" ] || H_MODEL=$(cat /sys/class/dmi/id/product_name 2>/dev/null)
+      H_CPU=$(awk -F': *' '/^model name|^Hardware|^cpu model/{print $2; exit}' /proc/cpuinfo 2>/dev/null)
+      [ -n "$H_CPU" ] || H_CPU="implementer $(awk -F': *' '/^CPU implementer/{print $2; exit}' /proc/cpuinfo 2>/dev/null) part $(awk -F': *' '/^CPU part/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
+      H_CORES=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null)
+      H_RAM=$(awk '/^MemTotal:/{printf "%.0f", $2*1024; exit}' /proc/meminfo 2>/dev/null)
+      CG=$(cat /sys/fs/cgroup/memory.max 2>/dev/null); case "$CG" in ''|max|*[!0-9]*) ;; *) [ "$CG" -lt "${H_RAM:-0}" ] && H_RAM=$CG ;; esac
+      if [ -d /dev/dri ]; then H_GPU="DRM: $(ls /dev/dri 2>/dev/null | tr '\n' ' ')"; else H_GPU="none visible to this OS"; fi
+      H_HOSTID=$(cat /etc/machine-id 2>/dev/null || hostname 2>/dev/null) ;;
+  esac
+  : "${H_RAM:=0}" "${H_CORES:=1}" "${H_GPU:=unknown}" "${H_MODEL:=unknown}" "${H_CPU:=unknown}"
+  H_FPR=$(printf '%s|%s' "$H_HOSTID" "$(hostname 2>/dev/null)" | hash_stdin | cut -c1-16)
+  H_UID=$(id -u)
+  H_ADMIN=no
+  if [ "$H_UID" = 0 ]; then H_ADMIN="root (running elevated)"
+  elif id -Gn 2>/dev/null | tr ' ' '\n' | grep -qx -e admin -e sudo -e wheel; then H_ADMIN="admin-capable account, not elevated (this script never elevates)"; fi
+  H_GATEKEEPER=n/a
+  [ "$H_OS" = darwin ] && H_GATEKEEPER=$(spctl --status 2>/dev/null || echo unknown)
+  H_TMPBASE=$(cd /tmp 2>/dev/null && pwd -P); [ -n "$H_TMPBASE" ] || H_TMPBASE=/tmp   # canonical (/private/tmp on macOS): mount and ps show real paths
+  H_TMPFREE_K=$(df -Pk "$H_TMPBASE" 2>/dev/null | awk 'NR==2{print $4}')
+  H_CARDFREE_K=$(df -Pk "$HERE" 2>/dev/null | awk 'NR==2{print $4}')
+  card_fs
+  if ( : > "$HERE/.armor-wprobe.$$" ) 2>/dev/null; then rm -f "$HERE/.armor-wprobe.$$"; H_CARD_RW=yes; else H_CARD_RW=no; fi
+}
+card_fs() {
+  H_CARDFS=unknown H_CARDOPTS=
+  if [ "$H_OS" = darwin ]; then
+    dev=$(df -P "$HERE" 2>/dev/null | awk 'NR==2{print $1}')
+    line=$(mount | awk -v d="$dev" '$1==d{print; exit}')
+    H_CARDFS=$(printf '%s' "$line" | sed -n 's/.*(\([^,)]*\).*/\1/p'); H_CARDOPTS=$(printf '%s' "$line" | sed -n 's/.*(\(.*\))/\1/p')
+    H_CARDMNT=$(df -P "$HERE" 2>/dev/null | awk 'NR==2{for(i=6;i<=NF;i++) printf "%s%s", $i, (i<NF?" ":"")}')
+  else
+    best=""; while read -r _dev mp fs opts _r; do
+      mp=$(printf '%b' "$mp")
+      case "$HERE/" in "$mp"/*|"$mp/") if [ ${#mp} -ge ${#best} ]; then best=$mp; H_CARDFS=$fs; H_CARDOPTS=$opts; fi ;; esac
+    done < /proc/mounts; H_CARDMNT=${best:-/}
+  fi
+}
+hash_stdin() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; elif command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else od -An -tx1 | tr -d ' \n' | cut -c1-64; fi; }
+
+# ---- 2. the verifier: the host's openssl, only if it does Ed25519 correctly ---------------------------------------------
+find_verifier() {
+  OSSL=""; V_REPORT=""
+  [ "$(printf '%s' "$PINNED_KEY_PEM" | cut -c1-2)" = "@@" ] && die $EX_NOVERIFIER "this entry script was never stamped with a verifier key (an unassembled template); it cannot verify anything"
+  VT=$(mktemp -d "${H_TMPBASE}/armor-v.XXXXXXXX") || die $EX_LAUNCH "cannot create a private temp dir in $H_TMPBASE"
+  printf '%s\n' "$PINNED_KEY_PEM" > "$VT/key.pem"; printf '%s' "$KAT_MSG" > "$VT/kat.msg"; printf '%sX' "$KAT_MSG" > "$VT/kat.bad"
+  seen=""
+  # ARMOR_OPENSSL names exactly one verifier to use (and nothing else is tried); otherwise the usual places.
+  if [ -n "${ARMOR_OPENSSL:-}" ]; then set -- "$ARMOR_OPENSSL"
+  else set -- "$(command -v openssl 2>/dev/null)" /usr/bin/openssl /opt/homebrew/bin/openssl /usr/local/bin/openssl /opt/homebrew/opt/openssl@3/bin/openssl; fi
+  for c in "$@"; do
+    [ -n "$c" ] && [ -x "$c" ] || continue
+    real=$(cd "$(dirname "$c")" 2>/dev/null && pwd -P)/$(basename "$c"); case " $seen " in *" $real "*) continue ;; esac; seen="$seen $real"
+    ver=$("$c" version 2>/dev/null | head -1); [ -n "$ver" ] || ver="(no version output)"
+    if ! printf '%s' "$KAT_SIG_B64" | "$c" base64 -d -A > "$VT/kat.sig" 2>/dev/null || [ ! -s "$VT/kat.sig" ]; then V_REPORT="$V_REPORT
+    $c: $ver — cannot decode base64"; continue; fi
+    if "$c" pkeyutl -verify -pubin -inkey "$VT/key.pem" -rawin -in "$VT/kat.msg" -sigfile "$VT/kat.sig" >/dev/null 2>&1; then
+      if "$c" pkeyutl -verify -pubin -inkey "$VT/key.pem" -rawin -in "$VT/kat.bad" -sigfile "$VT/kat.sig" >/dev/null 2>&1; then
+        V_REPORT="$V_REPORT
+    $c: $ver — ACCEPTS A WRONG SIGNATURE (not used)"; continue
+      fi
+      fpr=$("$c" pkey -pubin -in "$VT/key.pem" -outform DER 2>/dev/null | "$c" dgst -sha256 -r 2>/dev/null | cut -d' ' -f1)
+      [ "sha256:$fpr" = "$PINNED_KEY_FPR" ] || die $EX_SIG "the verifier key stamped in this entry script is damaged (fingerprint sha256:$fpr, expected $PINNED_KEY_FPR)"
+      OSSL=$c; V_REPORT="$V_REPORT
+    $c: $ver — Ed25519 self-test passed (used)"; break
+    else
+      V_REPORT="$V_REPORT
+    $c: $ver — no working Ed25519 verify (pkeyutl -rawin)"
+    fi
+  done
+  if [ -z "$OSSL" ]; then
+    [ -n "$V_REPORT" ] || V_REPORT="
+    (no openssl found on PATH or in /usr/bin, /opt/homebrew/bin, /usr/local/bin)"
+    die $EX_NOVERIFIER "no Ed25519 signature verifier on this host, so the card manifest cannot be verified and nothing will run.
+  What this host has:$V_REPORT
+  What is needed: an OpenSSL 1.1.1 or newer command line (it verifies Ed25519 with 'pkeyutl -rawin').
+    macOS ships LibreSSL, which has no Ed25519; an OpenSSL from a package manager works (for example Homebrew's openssl@3).
+    Linux: the distribution's openssl package (Debian/Ubuntu: openssl; Alpine: openssl; Fedora: openssl).
+  Installing it is the owner's decision on a host the owner controls; this card never installs or downloads anything.
+  If it is installed somewhere unusual: ARMOR_OPENSSL=/path/to/openssl ./start check"
+  fi
+}
+sha256_file() { "$OSSL" dgst -sha256 -r "$1" 2>/dev/null | cut -d' ' -f1; }
+size_file() { wc -c < "$1" | tr -d ' '; }
+
+verify_manifest() {
+  M="$HERE/manifest.json"; SIG="$HERE/manifest.sig"
+  if [ ! -f "$M" ]; then
+    if [ -f "$HERE/platform/SHA256SUMS" ]; then
+      die $EX_SIG "this card uses the version-1 flat layout (platform/SHA256SUMS, no signed manifest).
+  The v1 loader still works on a Mac: ./armor load. It checks sha256 only, which detects damage, not deliberate replacement.
+  To use this entry point, re-assemble the card with a signed manifest (card-manifest.mjs assemble)."
+    fi
+    die $EX_MISSING "no manifest.json in $HERE — this is not a Scripture Armor card (or its manifest was removed)"
+  fi
+  [ -f "$SIG" ] || die $EX_SIG "manifest.sig is missing: the manifest is unsigned and is not trusted"
+  [ "$(size_file "$SIG")" = 64 ] || die $EX_SIG "manifest.sig is not a 64-byte Ed25519 signature"
+  if ! "$OSSL" pkeyutl -verify -pubin -inkey "$VT/key.pem" -rawin -in "$M" -sigfile "$SIG" >/dev/null 2>&1; then
+    die $EX_SIG "the card manifest's signature does NOT verify against the pinned key ($PINNED_KEY_LABEL, $PINNED_KEY_FPR).
+  The manifest was changed after signing, or signed by a different key (a forged or foreign card). Nothing was run."
+  fi
+  M_TEXT=$(cat "$M")
+  M_CARD=$(printf '%s\n' "$M_TEXT" | sed -n 's/^  "cardId":"\([^"]*\)",*$/\1/p')
+  M_SCHEMA=$(printf '%s\n' "$M_TEXT" | sed -n 's/^  "schema":"\([^"]*\)",*$/\1/p')
+  [ "$M_SCHEMA" = "scripture-armor.card-manifest/2" ] || die $EX_SIG "signed manifest has an unknown schema: $M_SCHEMA"
+  M_LABEL=$(printf '%s\n' "$M_TEXT" | sed -n 's/^  "signingKeyLabel":"\([^"]*\)",*$/\1/p')
+  say "manifest signature verified: card $M_CARD, key \"$PINNED_KEY_LABEL\" $PINNED_KEY_FPR"
+  [ "$M_LABEL" = "$PINNED_KEY_LABEL" ] || say "note: the manifest names its key \"$M_LABEL\"; the pinned key's label is what counts"
+  # The card's own support files are listed in the signed manifest too.
+  for f in host-capabilities.mjs start.cmd START-HERE.txt SESSION-TRACES.txt; do
+    line=$(printf '%s\n' "$M_TEXT" | grep "^    {\"file\":\"$f\"" | head -1)
+    [ -n "$line" ] || continue
+    [ -f "$HERE/$f" ] || die $EX_MISSING "card file $f is listed in the manifest but missing"
+    [ "$(sha256_file "$HERE/$f")" = "$(jf "$line" sha256)" ] || die $EX_INTEGRITY "card file $f does not match the signed manifest (changed or damaged); nothing was run"
+  done
+}
+
+# ---- 3. measured performance tier -------------------------------------------------------------------------------------
+measure_tier() {
+  H_SHA_MBS=$("$OSSL" speed -seconds 1 -bytes 1048576 sha256 2>/dev/null | awk '/^sha256 /{v=$NF; sub(/k$/,"",v); printf "%d", v/1000}')
+  case "$H_SHA_MBS" in ''|*[!0-9]*) H_SHA_MBS=0 ;; esac
+  ram_mib=$((H_RAM / 1048576)); tmp_mib=$(( ${H_TMPFREE_K:-0} / 1024 ))
+  H_TIER=0
+  if [ "$ram_mib" -ge 2048 ] && [ "$tmp_mib" -ge 256 ]; then H_TIER=1; fi
+  if [ "$H_TIER" -ge 1 ] && [ "$ram_mib" -ge 4096 ] && [ "${H_CORES:-1}" -ge 2 ] && [ "$H_SHA_MBS" -ge 200 ]; then H_TIER=2; fi
+  if [ "$H_TIER" -ge 2 ] && [ "$ram_mib" -ge 8000 ] && [ "${H_CORES:-1}" -ge 4 ] && [ "$H_SHA_MBS" -ge 1000 ] && [ "$tmp_mib" -ge 2048 ]; then H_TIER=3; fi
+  case $H_TIER in 0) H_TIER_NAME="0 (below minimum: nothing runs)" ;; 1) H_TIER_NAME="1 basic (identity, scan rules, incidents, status)" ;;
+    2) H_TIER_NAME="2 standard (+ protection daemon)" ;; 3) H_TIER_NAME="3 full (+ binary analysis where the package carries it)" ;; esac
+}
+
+report_host() {
+  say "host: $H_OSVER, kernel $H_KERNEL, $H_OS-$H_ARCH$( [ "$H_TRANSLATED" = yes ] && echo ' (this shell runs under Rosetta; hardware is arm64)')"
+  say "      model $H_MODEL; CPU $H_CPU; $H_CORES cores; RAM $((H_RAM / 1048576)) MiB; GPU $H_GPU"
+  say "      free: host temp $(( ${H_TMPFREE_K:-0} / 1024 )) MiB, card $(( ${H_CARDFREE_K:-0} / 1024 )) MiB; card filesystem $H_CARDFS ($H_CARDOPTS), writable $H_CARD_RW"
+  say "      account: $H_ADMIN; Gatekeeper: $H_GATEKEEPER"
+  say "      measured sha256 ${H_SHA_MBS} MB/s (openssl speed, 1 s, one core) => performance tier $H_TIER_NAME"
+}
+
+# ---- 4. selection: exactly this host's os-arch, verified, compatible ---------------------------------------------------
+select_package() {
+  want="$H_OS-$H_ARCH"
+  P_LINE=$(printf '%s\n' "$M_TEXT" | grep "^    {\"id\":\"$want\"," | head -1)
+  others=$(printf '%s\n' "$M_TEXT" | grep '^    {"id":' | while read -r l; do printf '      %s: %s\n' "$(jf "$l" id)" "$(jf "$l" status)"; done)
+  [ "$H_TIER" -ge 1 ] || die $EX_INCOMPAT "this host is below the minimum (2 GiB RAM and 256 MiB free in $H_TMPBASE); nothing will run"
+  case "$H_OS" in
+    android) die $EX_INCOMPAT "this is Android. Android does not run programs from removable storage: Scripture Armor on Android needs the
+  companion app (NOT BUILT). See START-HERE.txt for the flow. Packages on this card:
+$others" ;;
+    windows) die $EX_INCOMPAT "this is Windows; use start.cmd. Packages on this card:
+$others" ;;
+  esac
+  if [ -z "$P_LINE" ]; then
+    die $EX_INCOMPAT "no package for $want is listed on this card. It will not run another platform's build. Packages on this card:
+$others"
+  fi
+  P_STATUS=$(jf "$P_LINE" status); P_REASON=$(jf "$P_LINE" reason); P_NEEDS=$(jf "$P_LINE" needs)
+  if [ "$P_STATUS" != verified ]; then
+    die $EX_INCOMPAT "the $want package is \"$P_STATUS\", so nothing runs on this host.
+  Why: $P_REASON
+  What is needed: $P_NEEDS
+  It will not run another platform's build and never downloads one. Packages on this card:
+$others"
+  fi
+  P_OS=$(jf "$P_LINE" os) P_ARCH=$(jf "$P_LINE" arch) P_PATH=$(jf "$P_LINE" path) P_SHA=$(jf "$P_LINE" sha256) P_SIZE=$(jf "$P_LINE" size)
+  P_KIND=$(jf "$P_LINE" kind) P_MINTIER=$(jf "$P_LINE" minTier) P_FEATURES=$(jf "$P_LINE" features) P_HOSTLIBS=$(jf "$P_LINE" hostLibs)
+  P_VERSION=$(jf "$P_LINE" version) P_BUILD=$(jf "$P_LINE" build)
+  [ "$P_OS-$P_ARCH" = "$want" ] || die $EX_SIG "signed manifest is inconsistent: entry $want says $P_OS-$P_ARCH"
+  case "$P_PATH" in platform/"$want"/*) ;; *) die $EX_SIG "signed manifest puts the $want package outside platform/$want/: $P_PATH" ;; esac
+  case "$P_PATH" in *..*) die $EX_SIG "package path contains '..'" ;; esac
+  PKG="$HERE/$P_PATH"
+  [ -f "$PKG" ] || die $EX_MISSING "the verified $want package is listed but missing: $P_PATH
+  Copy that exact file (sha256 $P_SHA, $P_SIZE bytes) back onto the card from the owner's release copy. Nothing will be downloaded."
+  [ "${P_MINTIER:-1}" -le "$H_TIER" ] || die $EX_INCOMPAT "the $want package needs performance tier $P_MINTIER; this host measured tier $H_TIER"
+  missing=""; oldifs=$IFS; IFS=:; for lib in $P_HOSTLIBS; do [ -e "$lib" ] || missing="$missing
+    $lib"; done; IFS=$oldifs
+  [ -z "$missing" ] || die $EX_INCOMPAT "the $want package ($P_BUILD) is not self-contained: its bundled Node loads libraries from the host, and this host lacks:$missing
+  This is a property of this test build (non-portable runtime), not of the card. A release build must bundle a portable runtime."
+  if [ "$H_OS" = darwin ] && xattr -p com.apple.quarantine "$PKG" >/dev/null 2>&1; then
+    die $EX_INCOMPAT "the package carries macOS's quarantine attribute (it was downloaded), and it is not Developer-ID signed or notarized,
+  so Gatekeeper would block it. If the owner trusts this exact file (sha256 $P_SHA), the owner removes the attribute themselves:
+    xattr -d com.apple.quarantine \"$PKG\"
+  This script does not remove it."
+  fi
+  say "selected: $want package $P_PATH ($P_VERSION, $P_BUILD); status verified in the signed manifest"
+}
+
+verify_package() {
+  sz=$(size_file "$PKG"); [ "$sz" = "$P_SIZE" ] || die $EX_INTEGRITY "package size $sz differs from the signed manifest ($P_SIZE): damaged or replaced; not run"
+  say "verifying package sha256 ($((sz / 1048576)) MiB)…"
+  got=$(sha256_file "$PKG"); [ "$got" = "$P_SHA" ] || die $EX_INTEGRITY "package sha256 $got does not match the signed manifest ($P_SHA): damaged or replaced; not run"
+  say "package sha256 verified"
+}
+
+# ---- 5. sessions ------------------------------------------------------------------------------------------------------
+read_active() {
+  [ -f "$ACTIVE" ] || return 1
+  S_ID=$(sed -n 's/^session=//p' "$ACTIVE"); S_HOST=$(sed -n 's/^host=//p' "$ACTIVE"); S_RT=$(sed -n 's/^runtime=//p' "$ACTIVE")
+  S_MNT=$(sed -n 's/^mount=//p' "$ACTIVE"); S_CARD=$(sed -n 's/^card=//p' "$ACTIVE"); S_PKG=$(sed -n 's/^package=//p' "$ACTIVE")
+  S_FEATURES=$(sed -n 's/^features=//p' "$ACTIVE"); S_TIER=$(sed -n 's/^tier=//p' "$ACTIVE")
+  SDIR="$PORTABLE/sessions/$S_ID"; return 0
+}
+require_session() {
+  read_active || die $EX_USAGE "no active session on this card: run ./start begin"
+  [ "$S_CARD" = "$M_CARD" ] || die $EX_WRONGCARD "the active-session record belongs to card $S_CARD, but this card's signed manifest is $M_CARD (portable data copied from another card?)"
+  [ "$S_HOST" = "$H_FPR" ] || die $EX_WRONGCARD "session $S_ID was started on another host ($S_HOST); this host is $H_FPR. Its runtime files are on that host.
+  Run ./start recover here to close the record (it cannot clean the other host)."
+  [ -d "$S_RT" ] || die $EX_LAUNCH "session $S_ID's runtime directory $S_RT is gone (host restarted or temp cleaned). Run ./start recover"
+  ARMOR="$S_MNT/Scripture Armor.app/Contents/Resources/armor"; NODE="$ARMOR/runtime/node/bin/node"
+  [ -x "$NODE" ] || die $EX_LAUNCH "the session's package is no longer mounted at $S_MNT (detached?). Run ./start recover"
+}
+image_devs() { # whole-disk devices hdiutil still has attached from image file $1 (also after its card vanished)
+  hdiutil info 2>/dev/null | awk -v img="$1" 'index($0,"image-path")==1 { p=$0; sub(/^image-path[ \t]*:[ \t]*/,"",p); f=(p==img) } /^=+$/ { f=0 } f && /^\/dev\/disk[0-9]+[ \t]/ { print $1; f=0 }'
+}
+has_feature() { case ",$S_FEATURES," in *",$1,"*) return 0 ;; esac; return 1; }
+run_node() { env HOME="$S_RT/home" TMPDIR="$S_RT/tmp" ARMOR_RUNTIME_DIR="$S_RT/r" ARMOR_SESSION_ID="$S_ID" "$NODE" "$@"; }
+evidence() { # evidence NAME CMD... : run, keep stdout+stderr as session evidence on the card, pass the exit code on
+  n=$(ls "$SDIR/evidence" 2>/dev/null | wc -l | tr -d ' '); f="$SDIR/evidence/$(printf '%03d' $((n + 1)))-$1.txt"; shift
+  { printf '# %s  %s\n' "$(now)" "$*"; } > "$f"
+  "$@" >> "$f" 2>&1; rc=$?
+  printf '# exit %s\n' "$rc" >> "$f"; cat "$f" >&2; return $rc
+}
+identity_dir() { printf '%s' "$PORTABLE/identity"; }
+
+session_begin() {
+  [ "$H_CARD_RW" = yes ] || die $EX_READONLY "the card is read-only (write-protect switch, or mounted read-only), and a session writes its identity
+  and evidence to the card. Slide the card's lock switch to unlocked or remount it read-write. './start check' works read-only."
+  if read_active; then
+    if [ "$S_HOST" = "$H_FPR" ] && [ -d "$S_RT" ]; then die $EX_USAGE "session $S_ID is already active on this host: ./start end first"; fi
+    die $EX_USAGE "session $S_ID was never ended (card removed mid-session, host restarted, or started on another host).
+  Run ./start recover to close that record first."
+  fi
+  if [ -f "$PORTABLE/CARD-ID" ] && [ "$(cat "$PORTABLE/CARD-ID")" != "$M_CARD" ]; then
+    die $EX_WRONGCARD "the portable data on this card belongs to card $(cat "$PORTABLE/CARD-ID"), but the signed manifest is card $M_CARD.
+  It will not mix one card's identity and evidence with another's."
+  fi
+  case "$P_KIND" in dmg) [ "$H_OS" = darwin ] || die $EX_INCOMPAT "dmg package on $H_OS" ;; *) die $EX_INCOMPAT "this entry point cannot launch package kind \"$P_KIND\"" ;; esac
+  RT=$(mktemp -d "$H_TMPBASE/armor.XXXXXXXX") || die $EX_LAUNCH "cannot create a private runtime dir in $H_TMPBASE"
+  mkdir -m 700 "$RT/r" "$RT/home" "$RT/tmp" "$RT/m" || die $EX_LAUNCH "cannot prepare $RT"
+  out=$(hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$RT/m" "$PKG" 2>&1) || { rm -rf "$RT"; die $EX_LAUNCH "hdiutil could not attach the package: $out"; }
+  ARMOR="$RT/m/Scripture Armor.app/Contents/Resources/armor"; NODE="$ARMOR/runtime/node/bin/node"
+  if [ ! -x "$NODE" ]; then hdiutil detach -quiet "$RT/m" 2>/dev/null; rm -rf "$RT"; die $EX_LAUNCH "the package has no bundled runtime at the expected path"; fi
+  narch=$(lipo -archs "$NODE" 2>/dev/null); case " $narch " in *" $H_ARCH "*|*" arm64e "*) ;; *)
+    hdiutil detach -quiet "$RT/m"; rm -rf "$RT"; die $EX_INCOMPAT "the bundled runtime is built for \"$narch\", not $H_ARCH; not run" ;; esac
+  S_ID="s-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"; SDIR="$PORTABLE/sessions/$S_ID"
+  mkdir -p "$SDIR/evidence" "$PORTABLE/identity" || die $EX_READONLY "cannot write the session folder on the card"
+  [ -f "$PORTABLE/CARD-ID" ] || printf '%s' "$M_CARD" > "$PORTABLE/CARD-ID"
+  S_RT=$RT S_MNT="$RT/m" S_HOST=$H_FPR S_CARD=$M_CARD S_FEATURES=$P_FEATURES S_TIER=$H_TIER
+  # Capabilities: probed with the verified runtime, recorded with the session. Each is enabled only if this host + package support it.
+  run_node "$HERE/host-capabilities.mjs" --card "$HERE" --runtime "$RT/r" --tier "$H_TIER" --features "$P_FEATURES" --package "$P_PATH" \
+    > "$SDIR/capabilities.json" 2> "$SDIR/capabilities.err" || say "capability probe failed (see $SDIR/capabilities.err); only tier-1 tools are enabled"
+  CAPS=$(sed -n 's/^  "enabled": \[\(.*\)\],*$/\1/p' "$SDIR/capabilities.json" | tr -d '" ')
+  { echo "session=$S_ID"; echo "host=$H_FPR"; echo "runtime=$RT"; echo "mount=$RT/m"; echo "card=$M_CARD"; echo "package=$P_PATH";
+    echo "features=$P_FEATURES"; echo "tier=$H_TIER"; echo "capabilities=$CAPS"; echo "started=$(now)"; } > "$ACTIVE.tmp" && mv "$ACTIVE.tmp" "$ACTIVE"
+  # Session watchdog (lives in the runtime dir, ends with the session): if the card disappears mid-session it stops
+  # this session's processes, detaches the package and removes the runtime dir. It writes nothing anywhere else.
+  cat > "$RT/watchdog.sh" <<'WD'
+#!/bin/sh
+RT=$1 CARDFILE=$2 PKG=$3
+while sleep 2; do
+  [ -d "$RT" ] || exit 0
+  [ -e "$CARDFILE" ] && continue
+  sleep 1; [ -e "$CARDFILE" ] && continue; [ -d "$RT" ] || exit 0
+  pids=$(ps -axo pid=,command= | awk -v a="$RT/m/" 'index($0,a){print $1}')
+  for p in $pids; do kill -TERM "$p" 2>/dev/null; done; sleep 3
+  for p in $pids; do kill -KILL "$p" 2>/dev/null; done
+  hdiutil detach -quiet -force "$RT/m" 2>/dev/null
+  for d in $(hdiutil info 2>/dev/null | awk -v img="$PKG" 'index($0,"image-path")==1 { p=$0; sub(/^image-path[ \t]*:[ \t]*/,"",p); f=(p==img) } /^=+$/ { f=0 } f && /^\/dev\/disk[0-9]+[ \t]/ { print $1; f=0 }'); do hdiutil detach -quiet -force "$d" 2>/dev/null; done
+  rm -rf "$RT"; exit 0
+done
+WD
+  nohup sh "$RT/watchdog.sh" "$RT" "$ACTIVE" "$PKG" >/dev/null 2>&1 &
+  cat > "$SDIR/session.json" <<EOF
+{
+  "schema": "scripture-armor.card-session/1",
+  "session": "$S_ID",
+  "card": "$M_CARD",
+  "label": "$(clean "${LABEL:-}")",
+  "started": "$(now)",
+  "host": { "fingerprint": "$H_FPR", "os": "$H_OS", "arch": "$H_ARCH", "osVersion": "$(clean "$H_OSVER")", "kernel": "$(clean "$H_KERNEL")",
+            "model": "$(clean "$H_MODEL")", "cpu": "$(clean "$H_CPU")", "cores": "$H_CORES", "ramBytes": "$H_RAM", "gpu": "$(clean "$H_GPU")",
+            "account": "$(clean "$H_ADMIN")", "gatekeeper": "$(clean "$H_GATEKEEPER")", "cardFilesystem": "$(clean "$H_CARDFS")",
+            "cardMount": "$(clean "$H_CARDOPTS")", "sha256MBs": "$H_SHA_MBS", "tier": "$H_TIER" },
+  "package": { "path": "$P_PATH", "sha256": "$P_SHA", "version": "$P_VERSION", "build": "$(clean "$P_BUILD")", "features": "$P_FEATURES" },
+  "verifier": { "openssl": "$(clean "$OSSL")", "key": "$PINNED_KEY_FPR", "keyLabel": "$PINNED_KEY_LABEL" },
+  "runtimeOnHost": "$RT",
+  "capabilities": "$CAPS"
+}
+EOF
+  sync
+  say "session $S_ID started. Identity and evidence: $SDIR (on the card). Runtime: $RT (host temp, removed by ./start end)."
+  say "enabled here: ${CAPS:-tier-1 tools}"
+  say "next: ./start identity | ./start protect | ./start scan /absolute/file | ./start incidents | ./start status | ./start end"
+}
+
+session_end() {
+  read_active || die $EX_USAGE "no active session on this card"
+  [ "$S_CARD" = "$M_CARD" ] || die $EX_WRONGCARD "the active-session record belongs to card $S_CARD; this card is $M_CARD"
+  [ "$S_HOST" = "$H_FPR" ] || die $EX_WRONGCARD "session $S_ID was started on another host ($S_HOST); this host is $H_FPR. Run ./start recover"
+  stopped="" left="" detached=no removed=no
+  ARMOR="$S_MNT/Scripture Armor.app/Contents/Resources/armor"; NODE="$ARMOR/runtime/node/bin/node"
+  if [ -f "$S_RT/r/armor-tools.vaultd.pid" ] && [ -x "$NODE" ]; then
+    run_node "$ARMOR/armor-tools.mjs" call protection.stop --identity-dir "$(identity_dir)" > "$SDIR/evidence/zz-protection-stop.txt" 2>&1 || true
+  fi
+  # Every remaining process whose command line names this session's mount or runtime dir is ours: TERM, then KILL.
+  pids=$(ps -axo pid=,command= 2>/dev/null | awk -v a="$S_RT" 'index($0,a){print $1}' | grep -v "^$$\$")
+  for p in $pids; do kill -TERM "$p" 2>/dev/null && stopped="$stopped $p"; done
+  i=0; while [ $i -lt 50 ]; do alive=""; for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done; [ -z "$alive" ] && break; sleep 0.2; i=$((i + 1)); done
+  for p in $alive; do kill -KILL "$p" 2>/dev/null; left="$left $p(killed)"; done
+  if [ -d "$S_MNT" ] && mount | grep -q " on $S_MNT "; then
+    hdiutil detach -quiet "$S_MNT" 2>/dev/null || { sleep 2; hdiutil detach -quiet -force "$S_MNT" 2>/dev/null; }
+  fi
+  # A package whose backing file was on a card that was pulled stays attached with no volume: detach it by image path.
+  for d in $(image_devs "$HERE/$S_PKG"); do hdiutil detach -quiet -force "$d" 2>/dev/null; done
+  if ! mount | grep -q " on $S_MNT " && [ -z "$(image_devs "$HERE/$S_PKG")" ]; then detached=yes; fi
+  case "$S_RT" in "$H_TMPBASE"/armor.????????) if [ "$detached" = yes ] && [ -O "$S_RT" ]; then rm -rf "$S_RT" && removed=yes; fi ;; esac
+  cat > "$SDIR/end.json" <<EOF
+{
+  "schema": "scripture-armor.card-session-end/1",
+  "session": "$S_ID",
+  "ended": "$(now)",
+  "how": "end",
+  "processesStopped": "$(echo $stopped)",
+  "processesKilled": "$(echo $left)",
+  "packageDetached": "$detached",
+  "runtimeDirRemoved": "$removed",
+  "runtimeDir": "$S_RT",
+  "hostLogsTouched": "no (never: unified log, audit, DiskImages history and similar records are the host's)",
+  "tracesThatMayRemain": "see SESSION-TRACES.txt on the card"
+}
+EOF
+  rm -f "$ACTIVE"; sync
+  say "session $S_ID ended: processes stopped [${stopped:- none}]${left:+ killed [$left]}, package detached $detached, runtime dir removed $removed."
+  say "record: $SDIR/end.json. The host keeps its own logs (see SESSION-TRACES.txt); nothing claims this session left no trace."
+  if [ "$H_OS" = darwin ]; then say "to remove the card safely: eject it in Finder, or: diskutil eject \"$H_CARDMNT\" — then wait for it to disappear"
+  else say "to remove the card safely: sync && umount \"$H_CARDMNT\" (or the desktop's eject), then remove it"; fi
+  [ "$detached" = yes ] && [ "$removed" = yes ]
+}
+
+session_recover() {
+  read_active || { say "no unfinished session on this card"; return 0; }
+  [ "$H_CARD_RW" = yes ] || die $EX_READONLY "the card is read-only; the recovery record cannot be written"
+  if [ "$S_HOST" = "$H_FPR" ] && [ -d "$S_RT" ]; then say "session $S_ID is still live on this host: ending it normally"; session_end; return $?; fi
+  where="another host ($S_HOST)"; [ "$S_HOST" = "$H_FPR" ] && where="this host (runtime dir already gone: restart or temp cleanup)"
+  mkdir -p "$SDIR"
+  cat > "$SDIR/end.json" <<EOF
+{
+  "schema": "scripture-armor.card-session-end/1",
+  "session": "$S_ID",
+  "ended": "$(now)",
+  "how": "recover",
+  "interrupted": "yes: the session was not ended with ./start end (card removed, host restarted or crashed)",
+  "startedOn": "$where",
+  "runtimeDirOnThatHost": "$S_RT",
+  "cleanup": "not possible from here; that host's temp dir and any process left there are outside this card's reach",
+  "hostLogsTouched": "no"
+}
+EOF
+  rm -f "$ACTIVE"; sync
+  say "session $S_ID closed as INTERRUPTED (started on $where). If it was this host, its runtime dir is gone already;"
+  say "otherwise $S_RT may remain on that host until its temp is cleaned (normally at restart)."
+}
+
+# ---- main ---------------------------------------------------------------------------------------------------------------
+# Everything below runs inside main(), which the shell must read to its closing brace before it starts. This script
+# lives on the card: if the card is pulled mid-run, a shell reading the file line by line would hit end-of-file and
+# exit 0 at whatever point it had reached (measured: an interrupted `begin` reported exit 0). Parsed up front, the
+# running command fails visibly instead.
+main() {
+cmd=${1:-help}; [ $# -gt 0 ] && shift
+case "$cmd" in help|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+VT=""
+trap '[ -n "$VT" ] && rm -rf "$VT"' EXIT
+trap 'exit 130' HUP INT TERM
+PROBE_FULL=no; case "$cmd" in check|begin) PROBE_FULL=yes ;; esac
+probe_host
+find_verifier
+verify_manifest
+if [ "$PROBE_FULL" = yes ]; then measure_tier; report_host
+else # inside a session: the tier measured at begin stands (the signature above is still checked on every command)
+  H_TIER=$(sed -n 's/^tier=//p' "$ACTIVE" 2>/dev/null); H_TIER=${H_TIER:-1}
+  say "host: $H_OS-$H_ARCH, tier $H_TIER (measured at begin); card writable $H_CARD_RW"
+fi
+case "$cmd" in
+  check) select_package; verify_package; say "check passed: this host can run $P_PATH (nothing was launched or written)" ;;
+  begin)
+    LABEL=""; [ "${1:-}" = "--label" ] && LABEL=${2:-}
+    select_package; verify_package; session_begin ;;
+  identity) require_session; ID=$(identity_dir)
+    if [ -f "$ID/identity.json" ]; then evidence identity run_node "$ARMOR/armor.mjs" identity --identity-dir "$ID"
+    else evidence identity run_node "$ARMOR/armor-tools.mjs" call identity.create --input "{\"label\":\"card-$M_CARD\"}" --identity-dir "$ID"; fi ;;
+  protect) require_session
+    has_feature session-runtime-dir || die $EX_INCOMPAT "protection cannot run from this card with package $S_PKG: its daemon keeps its sockets
+  beside the identity, and a FAT32/exFAT card cannot hold Unix sockets (ENOTSUP). It needs a package built with session runtime-dir support
+  (feature session-runtime-dir). The other tools work."
+    [ "$S_TIER" -ge 2 ] || die $EX_INCOMPAT "protection needs performance tier 2; this host measured tier $S_TIER"
+    evidence protect run_node "$ARMOR/armor-tools.mjs" group protect --identity-dir "$(identity_dir)" ;;
+  scan) require_session; [ $# -ge 1 ] || die $EX_USAGE "usage: ./start scan /absolute/path"
+    case "$1" in /*) ;; *) die $EX_USAGE "give an absolute path" ;; esac
+    evidence scan run_node "$ARMOR/armor-tools.mjs" call scan.file --input "{\"file\":\"$(clean "$1")\"}" --identity-dir "$(identity_dir)" ;;
+  incidents) require_session; ID=$(identity_dir)
+    evidence incidents-collect run_node "$ARMOR/incidents/cli.mjs" collect --identity-dir "$ID"
+    evidence incidents-list run_node "$ARMOR/incidents/cli.mjs" list --json --identity-dir "$ID"
+    evidence incidents-export-preview run_node "$ARMOR/incidents/cli.mjs" export --format markdown --identity-dir "$ID" < /dev/null
+    rc=$?; if [ $rc -ne 0 ] && grep -q 'no incidents selected' "$f"; then say "export preview: there are no incidents to export (nothing was written)"; rc=0; fi; exit $rc ;;
+  status) require_session; evidence status run_node "$ARMOR/armor-tools.mjs" group status --continue-on-failure --identity-dir "$(identity_dir)"; true ;;
+  scope) require_session; ls -1 "$(identity_dir)/lb-scopes" 2>/dev/null | sed 's/\.json$//' | sed 's/^/armor: approved scope: /' >&2
+    say "scopes are signed by this identity's device key when the owner approves them (lb-host approve-scope); only the targets"
+    say "named in a signed, unexpired scope may be assessed. Little Brother itself stays refused without an entitlement and an admitted toolkit." ;;
+  tools) require_session; evidence tools run_node "$ARMOR/armor-tools.mjs" "$@" --identity-dir "$(identity_dir)" ;;
+  end) session_end ;;
+  recover) session_recover ;;
+  *) die $EX_USAGE "unknown command \"$cmd\" (./start help)" ;;
+esac
+}
+main "$@"
+exit $?
