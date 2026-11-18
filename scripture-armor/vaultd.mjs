@@ -165,7 +165,7 @@ async function clientMain(cmd, flags, pos) {
     if (!token) throw new Error(`owner channel unavailable: no owner token beside ${socketPath} — is the daemon running?`);
     return rpc(ownerSocketFor(dir), { ...obj, owner_token: token }, opts);
   };
-  if (cmd === 'vault-create' || cmd === 'vault-recover' || cmd === 'vault-rotate') {
+  if (cmd === 'vault-create' || cmd === 'vault-recover' || cmd === 'vault-rotate' || cmd === 'vault-add-secret' || cmd === 'vault-list-entries') {
     // Owner vault acts with the daemon STOPPED (vault/owner-cli.mjs): the passphrase and the recovery words are
     // read here (terminal without echo, or --passphrase-stdin) and never reach the daemon or vaultd.log.
     const { runVaultOwnerCommand } = await import('./vault/owner-cli.mjs');
@@ -3948,7 +3948,7 @@ function main() {
   const clientCmds = ['status', 'pending', 'approve', 'vault-bind', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status', 'log-verify', 'attempts', 'recovery',
-    'vault-create', 'vault-recover', 'vault-rotate'];
+    'vault-create', 'vault-recover', 'vault-rotate', 'vault-add-secret', 'vault-list-entries'];
   try {
     if (!cmd || cmd === 'serve') {
       // A daemon served from a packaged bundle runs only on that bundle's

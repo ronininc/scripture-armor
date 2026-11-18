@@ -309,3 +309,35 @@ test('dock-close: only the connection that opened the dock (or the owner channel
   const log = fs.readFileSync(path.join(f.ID, 'vaultd.log'), 'utf8');
   assert.match(log, /close-refused: not the opener/);
 });
+
+test('custody: vault-add-secret imports a key file encrypted and verified; original untouched; refusals; list shows ids only', { timeout: 300000 }, async (t) => {
+  const f = fixture(t, 'custody');
+  const ok = await f.cli(['vault-create'], [PASS, echoWords]);
+  assert.equal(ok.code, 0, ok.stderr);
+  const src = path.join(f.T, 'synthetic-release-key.pem');
+  const body = `-----BEGIN PRIVATE KEY-----\n${crypto.randomBytes(48).toString('base64')}\n-----END PRIVATE KEY-----\n`;
+  fs.writeFileSync(src, body, { mode: 0o600 });
+  const before = { sha: crypto.createHash('sha256').update(fs.readFileSync(src)).digest('hex'), mtime: fs.statSync(src).mtimeMs, mode: fs.statSync(src).mode };
+  const add = await f.cli(['vault-add-secret', '--id', 'synthetic-release-key', '--file', src, '--purpose', 'release-signing'], [PASS]);
+  assert.equal(add.code, 0, add.stderr); assert.equal(add.last.verified_byte_exact, true); assert.equal(add.last.bytes, Buffer.byteLength(body));
+  const after = fs.statSync(src);
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(src)).digest('hex'), before.sha, 'original unchanged');
+  assert.equal(after.mtimeMs, before.mtime); assert.equal(after.mode, before.mode);
+  const leakDirs = [f.vdir, path.dirname(f.cpFile)];
+  for (const p of leakDirs.flatMap((d) => filesUnder(d))) assert.equal(fs.readFileSync(p).includes(Buffer.from(body.slice(28, 60))), false, `no plaintext in ${p}`);
+  for (const out of [add.stdout, add.stderr]) assert.equal(out.includes(body.slice(28, 60)), false, 'secret never printed');
+  const dup = await f.cli(['vault-add-secret', '--id', 'synthetic-release-key', '--file', src, '--purpose', 'release-signing'], [PASS]);
+  assert.notEqual(dup.code, 0); assert.match(dup.stderr, /already exists/);
+  const link = path.join(f.T, 'link.pem'); fs.symlinkSync(src, link);
+  const viaLink = await f.cli(['vault-add-secret', '--id', 'via-link', '--file', link, '--purpose', 'release-signing'], [PASS]);
+  assert.notEqual(viaLink.code, 0); assert.match(viaLink.stderr, /regular file/);
+  const big = path.join(f.T, 'big.bin'); fs.writeFileSync(big, crypto.randomBytes(70000));
+  const tooBig = await f.cli(['vault-add-secret', '--id', 'too-big', '--file', big, '--purpose', 'x'], [PASS]);
+  assert.notEqual(tooBig.code, 0); assert.match(tooBig.stderr, /64 KiB/);
+  const wrong = await f.cli(['vault-add-secret', '--id', 'other', '--file', src, '--purpose', 'x'], ['wrong passphrase 0000000']);
+  assert.notEqual(wrong.code, 0);
+  const list = await f.cli(['vault-list-entries'], [PASS]);
+  assert.equal(list.code, 0, list.stderr);
+  assert.deepEqual(list.last.entries.map((e) => [e.id, e.purposes]), [['synthetic-release-key', ['release-signing']]]);
+  assert.equal(list.stdout.includes(body.slice(28, 60)), false);
+});
