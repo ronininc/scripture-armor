@@ -138,11 +138,11 @@ function readConfirm(socket, id) {
 }
 // Streaming unwrap: .pending resolves at the pend, .final with all msgs.
 function present(socket, pkgPath, outName) {
-  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; });
+  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; setTimeout(() => r(null), 60000).unref(); });
   const final = new Promise((resolve) => {
     const conn = net.createConnection(socket);
     let buf = ''; const msgs = [];
-    const done = () => { try { conn.end(); } catch {} resolve(msgs); };
+    const done = () => { try { conn.end(); } catch {} pendingResolve?.(null); resolve(msgs); };
     conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'unwrap', path: pkgPath, out: outName }) + '\n'));
     conn.on('data', (d) => {
       buf += d; let i;
@@ -161,7 +161,8 @@ function present(socket, pkgPath, outName) {
 }
 async function presentAndApprove(socket, pkgPath, outName) {
   const p = present(socket, pkgPath, outName);
-  const pend = await p.pending;
+  // bounded: the request may be refused before it ever pends (then only a final state arrives)
+  const pend = await Promise.race([p.pending, p.final.then(() => null), new Promise((r) => setTimeout(() => r(null), 60000))]);
   let approval = null;
   if (pend) approval = await ownerRpc(socket, { cmd: 'approve', id: pend.id });
   // fail fast (never hang the battery): a refused approval or a final state that never arrives is reported, not awaited forever
@@ -173,11 +174,11 @@ async function presentAndApprove(socket, pkgPath, outName) {
 // Streaming activate (cell battery shape).
 function activateStream(socket, pkgPath, { entry = null } = {}) {
   const msgs = [];
-  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; });
+  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; setTimeout(() => r(null), 60000).unref(); });
   const final = new Promise((resolve) => {
     const conn = net.createConnection(socket);
     let buf = '';
-    const done = () => { try { conn.end(); } catch {} resolve(msgs); };
+    const done = () => { try { conn.end(); } catch {} pendingResolve?.(null); resolve(msgs); };
     conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'activate', path: pkgPath, entry }) + '\n'));
     conn.on('data', (d) => {
       buf += d; let i;
@@ -432,9 +433,10 @@ async function main() {
       }],
     });
     const lback = await presentAndApprove(dA.socket, `${pin2}.scripture`, 'pin2-back.txt');
-    check('the legacy v1 package return-matches and unwraps at the v2 daemon',
-      lback.pend?.registry_status === 'issued-by-this-machine' && lback.last?.state === 'unwrapped'
-      && fs.readFileSync(path.join(A, 'out', 'pin2-back.txt'), 'utf8') === '9753',
+    // F-3 (2026-11-17): classical-only (v1–v3) frames are refused by default; only the explicit, logged
+    // `open-standalone --legacy-classical-read` may read them (covered by the release gate's upgrade section).
+    check('the legacy v1 package is REFUSED at the v2 daemon by default (F-3), and no plaintext is written',
+      lback.last?.ok === false && /bad-frame-signature|legacy|classical/.test(String(lback.last?.error ?? '')) && !fs.existsSync(path.join(A, 'out', 'pin2-back.txt')),
       JSON.stringify(lback.last).slice(0, 200));
   }
 
@@ -494,7 +496,7 @@ async function main() {
 function dockOpenStream(socket, profile) {
   const msgs = [];
   let openedResolve; const opened = new Promise((r) => { openedResolve = r; });
-  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; });
+  let pendingResolve; const pending = new Promise((r) => { pendingResolve = r; setTimeout(() => r(null), 60000).unref(); });
   const conn = net.createConnection(socket);
   let buf = '';
   conn.on('connect', () => conn.write(JSON.stringify({ cmd: 'dock-open', profile }) + '\n'));
