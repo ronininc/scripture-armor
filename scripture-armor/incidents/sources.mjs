@@ -157,7 +157,7 @@ export function fromVaultdLogRecord(rec, ref = '') {
 // NOT covered, because vaultd does not log them: owner-gate refusals (an owner command on the requester socket, a
 // missing/wrong owner token). Logging those is a change to vaultd's approval path, which this layer does not make.
 // ---------------------------------------------------------------------------
-const REFUSAL_EVENTS = new Set(['unwrap', 'activate', 'verify-open', 'approve', 'dock', 'connection', 'recovery', 'register']);
+const REFUSAL_EVENTS = new Set(['unwrap', 'activate', 'verify-open', 'approve', 'dock', 'connection', 'recovery', 'register', 'owner-act']);
 const REFUSAL_SKIP = new Set(['bad-frame-signature', 'store-integrity', 'requester-disconnected']);
 function refusalReason(result) {
   return String(result).slice('refused: '.length).split(/[:(]| — /)[0].trim().slice(0, 80) || 'unspecified';
@@ -178,6 +178,8 @@ export function fromVaultdRefusal(rec, src = { adapter: 'vaultd-log', ref: '' })
     expired: ['vault-denial', { assessment: 'Most likely benign (stale package).', confidence: 'low', false_positive: true, basis: 'past its stamped expiry' }],
     'invalid-frame': ['vault-denial', { assessment: 'A malformed frame on a daemon socket.', confidence: 'low', basis: 'a buggy client produces the same record' }],
     'register-revoked': ['vault-denial', { assessment: 'A registration from a revoked sender.', confidence: 'medium', basis: 'sender revocation is in force' }],
+    // F-4/C2 (2026-11-18): owner acts need a passphrase-backed owner signature; a token-only or forged attempt is refused.
+    'owner-act-refused': ['vault-denial', { assessment: 'An owner act without a valid passphrase-backed owner signature (for example a stolen owner token used by another local process).', confidence: 'medium', basis: 'an owner using an outdated client, or an act attempted before a vault is bound, produces the same record' }],
   };
   const [kind, sus] = table[reason] || [ev === 'dock' ? 'airlock-denial' : 'vault-denial',
     /^(?:quarantined|anomaly-hold|reseal-overdue|estate-stale|stale terms)/.test(reason)
@@ -185,10 +187,10 @@ export function fromVaultdRefusal(rec, src = { adapter: 'vaultd-log', ref: '' })
       : /owner|signature|forg|mismatch/i.test(reason)
         ? { assessment: 'An owner approval or signature that did not verify.', confidence: 'medium', basis: `vaultd reason "${reason}"` }
         : { assessment: null, confidence: 'low', basis: `vaultd reason "${reason}"` }];
-  const component = ev === 'approve' ? 'vaultd owner approval' : ev === 'dock' ? 'airlock dock (vaultd)' : ev === 'connection' ? 'vaultd socket' : 'vaultd return gate';
+  const component = ev === 'approve' ? 'vaultd owner approval' : ev === 'owner-act' ? `vaultd owner act (${String(rec.act ?? 'unknown').slice(0, 40)})` : ev === 'dock' ? 'airlock dock (vaultd)' : ev === 'connection' ? 'vaultd socket' : 'vaultd return gate';
   return {
     kind, component, observed_at: rec.ts, source: src,
-    summary: `vaultd refused ${ev === 'approve' ? 'an approval' : ev === 'connection' ? 'a connection' : `a ${ev} request`} (${reason}).`,
+    summary: `vaultd refused ${ev === 'approve' ? 'an approval' : ev === 'owner-act' ? `an owner act (${String(rec.act ?? 'unknown').slice(0, 40)})` : ev === 'connection' ? 'a connection' : `a ${ev} request`} (${reason}).`,
     observed: [`vaultd.log: event ${ev}, result "refused: ${reason}".`, rec.file || rec.presented_path ? 'The presented file path is listed under evidence.' : null,
       'The daemon answered with a refusal; nothing was released for this request.'].filter(Boolean),
     suspected: { assessment: sus.assessment ?? null, confidence: sus.confidence, false_positive: sus.false_positive ?? null, basis: sus.basis },

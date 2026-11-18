@@ -124,7 +124,7 @@ function rpc(sock, obj, until = () => true, timeoutMs = 8000) {
   });
 }
 
-test('real vaultd refusal logs (approve with no pending request, unparseable package, malformed frame) become incidents', async (t) => {
+test('real vaultd refusal logs (token-only owner approve refused by F-4/C2, unparseable package, malformed frame) become incidents', async (t) => {
   const r = root(t, 'vaultd');
   const sock = path.join(r.ID, 'vaultd.sock'), osock = path.join(r.ID, 'owner', 'vaultd.sock.owner');
   r.daemon = spawn(process.execPath, [path.join(ROOT, 'vaultd.mjs'), 'serve', '--identity-dir', r.ID, '--socket', sock], { env: r.env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -141,13 +141,17 @@ test('real vaultd refusal logs (approve with no pending request, unparseable pac
   await sleep(300);
   r.daemon.kill('SIGTERM'); for (let i = 0; i < 80 && r.daemon.exitCode === null; i++) await sleep(100);
   const log = fs.readFileSync(path.join(r.ID, 'vaultd.log'), 'utf8');
-  assert.match(log, /refused: no-matching-pending-request/); assert.match(log, /refused: unparseable/);
+  // Since F-4/C2 an approve carrying only the owner token is refused BEFORE any pending lookup (owner-act-refused).
+  assert.match(log, /"event":"owner-act","act":"approve","result":"refused: owner-act-refused/); assert.match(log, /refused: unparseable/);
   const { items, report } = collect(r.ID);
   assert.equal(report['vaultd-log'].chain, 'verified');
   const reason = (i) => i.evidence.find((e) => e.type === 'reason')?.value;
-  const nm = items.find((i) => reason(i) === 'no-matching-pending-request');
+  const nm = items.find((i) => reason(i) === 'owner-act-refused');
   assert.ok(nm, JSON.stringify(items.map((i) => i.summary)));
-  assert.equal(nm.component, 'vaultd owner approval'); assert.equal(nm.kind, 'vault-denial'); assertFactsVsSuspicion(nm);
+  assert.equal(nm.component, 'vaultd owner act (approve)'); assert.equal(nm.kind, 'vault-denial'); assert.equal(nm.action.taken, 'blocked'); assertFactsVsSuspicion(nm);
+  // the pre-F-4 reason keeps its own mapping (still produced by a SIGNED approve for a request that no longer exists)
+  const legacy = S.fromVaultdRefusal({ ts: new Date().toISOString(), event: 'approve', result: 'refused: no-matching-pending-request', id: 'gone' });
+  assert.equal(legacy.component, 'vaultd owner approval'); assert.equal(legacy.kind, 'vault-denial');
   const up = items.find((i) => reason(i) === 'unparseable');
   assert.ok(up); assert.equal(up.action.taken, 'blocked'); assertFactsVsSuspicion(up);
   assert.ok(log.includes('invalid-frame') ? items.some((i) => reason(i) === 'invalid-frame') : true);
