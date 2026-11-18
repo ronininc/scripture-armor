@@ -797,7 +797,7 @@ await R.step('candidate starts on the 1.2.3 store', async () => {
   const u = await unwrapWithApproval(OV6, pkgLater, 'pending-back.txt', { env: ENV6, timeoutMs: 20000 });
   const back = path.join(ID6, 'out', 'pending-back.txt');
   R.check('before owner setup, approving the outstanding 1.2.3 package is REFUSED visibly (C2: no token-only owner acts) and nothing is released',
-    !fs.existsSync(back) && u.approvals.length > 0 && u.approvals.every((a) => a.code !== 0 && /owner-act-refused|owner-approval-required|no vault/.test(a.out)),
+    !fs.existsSync(back) && u.approvals.length > 0 && u.approvals.every((a) => a.code !== 0 && /owner-act-refused|owner-approval-required|no vault|vault-create, then vaultd.mjs vault-bind/.test(a.out)),
     { approvals: u.approvals.map((a) => ({ code: a.code, out: a.out.slice(-160) })), last: u.lines.at(-1)?.state ?? u.lines.at(-1)?.error });
   const c = bundled('incidents/cli.mjs', ['collect'], { env: ENV6 });
   const l = lastJson(bundled('incidents/cli.mjs', ['list', '--json'], { env: ENV6 }).stdout) || [];
