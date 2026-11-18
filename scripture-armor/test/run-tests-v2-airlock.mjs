@@ -17,6 +17,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { loadIdentity, parseScriptureFile, ownerSocketFor, ownerTokenPathFor } from '../armor.mjs';
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // F-4 D5: docks need a bound vault + owner signatures
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
@@ -66,6 +67,7 @@ function trustSelf(storeDir) {
 function writePolicy(storeDir, policy) {
   // The keyless airlock child inherits only PATH: pass reviewed engine paths through its scan policy.
   policy = { ...policy, scan: { ghidra_home: process.env.SCRIPTURE_GHIDRA_HOME || null, jdk_home: process.env.JAVA_HOME || null, ...(policy.scan || {}) } };
+  if (policy.airlock?.profiles) policy = dockOwner(storeDir).signPolicy(policy); // F-4 D5: owner-signed dock profiles
   fs.writeFileSync(path.join(storeDir, 'policy.json'), JSON.stringify(policy, null, 2), { mode: 0o600 });
 }
 function registryOf(storeDir) {
@@ -93,6 +95,7 @@ async function waitAirlock(storeDir, pred, timeoutMs = 60000) {
 
 async function startDaemon(storeDir) {
   const socket = path.join(storeDir, 'vaultd.sock');
+  dockOwner(storeDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -141,15 +144,18 @@ function dockOpenStream(socket, profile) {
   return { pending, opened, msgs, conn };
 }
 // Phase 4 (FIX 1): approvals are owner acts (owner socket + token).
-function ownerRpc(socket, obj) {
+// C2: owner acts on a vault-bound store are signed by its test owner (dock-owner.mjs); vault-less stores use the legacy choice
+function ownerRpc(socket, obj) { return dockOwner(path.dirname(socket)).ownerAct(ownerRpcRaw, socket, obj); }
+function ownerRpcRaw(socket, obj) {
   let token = '';
   try { token = fs.readFileSync(ownerTokenPathFor(path.dirname(socket)), 'utf8').trim(); } catch {}
   return rpcOnce(ownerSocketFor(path.dirname(socket)), { ...obj, owner_token: token });
 }
 async function openSession(socket, profile) {
+  dockOwner(path.dirname(socket)).bindOnce(socket);
   const s = dockOpenStream(socket, profile);
   const pend = await s.pending;
-  await ownerRpc(socket, { cmd: 'approve', id: pend.id });
+  await dockOwner(path.dirname(socket)).approve(ownerRpc, socket, pend.id);
   const opened = await s.opened;
   return { pend, opened, session: opened.session, socketPath: opened.socket, dir: path.dirname(opened.socket || '') };
 }
@@ -256,6 +262,7 @@ async function main() {
   {
     check('no session sockets exist before any dock opens',
       (fs.existsSync(airlockRoot) ? fs.readdirSync(airlockRoot).length : 0) === sessionsBefore);
+    dockOwner(A).bindOnce(dA.socket);
     const s = dockOpenStream(dA.socket, 'echo');
     const pend = await s.pending;
     check('dock-open pends for the owner', !!pend && pend.state === 'pending-approval');
@@ -266,7 +273,7 @@ async function main() {
     await sleep(600);
     check('an UNAPPROVED dock creates no socket and no session dir',
       (fs.existsSync(airlockRoot) ? fs.readdirSync(airlockRoot).length : 0) === sessionsBefore);
-    await ownerRpc(dA.socket, { cmd: 'approve', id: pend.id });
+    await dockOwner(A).approve(ownerRpc, dA.socket, pend.id);
     const opened = await s.opened;
     check('approval opens the session', opened?.state === 'session-open' && !!opened.socket, JSON.stringify(opened).slice(0, 200));
     check('the peer socket now exists', !!opened.socket && fs.existsSync(opened.socket));

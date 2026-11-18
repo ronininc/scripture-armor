@@ -20,6 +20,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
 import {
   loadIdentity, signPayload, meshRpc, fingerprintOfRaw,
   ownerSocketFor, ownerTokenPathFor,
@@ -96,6 +97,7 @@ function estateStatus(storeDir, socket) {
 }
 async function startDaemon(storeDir, { mesh = false } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
+  dockOwner(storeDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -133,7 +135,9 @@ function rpcOnce(socket, obj, timeoutMs = 20000) {
 }
 // Phase 4 (FIX 1): owner acts (approve, revoke, mesh-sync,
 // estate-status) ride the owner socket with the daemon's token.
-function ownerRpc(socket, obj, timeoutMs = 20000) {
+// C2: owner acts are signed by the store's test owner (dock-owner.mjs); refusal at the gate fails fast
+function ownerRpc(socket, obj) { return dockOwner(path.dirname(socket)).ownerAct(ownerRpcRaw, socket, obj); }
+function ownerRpcRaw(socket, obj, timeoutMs = 20000) {
   let token = '';
   try { token = fs.readFileSync(ownerTokenPathFor(path.dirname(socket)), 'utf8').trim(); } catch {}
   return rpcOnce(ownerSocketFor(path.dirname(socket)), { ...obj, owner_token: token }, timeoutMs);

@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
 import {
   loadIdentity, loadAddressBook, ownerSocketFor, ownerTokenPathFor,
 } from '../armor.mjs';
@@ -57,7 +58,8 @@ async function run(file, args, opts = {}) {
   }
 }
 const armor = (args) => run(NODE, [ARMOR, ...args]);
-const vaultd = (args) => run(NODE, [VAULTD, ...args]);
+// C2: owner acts through the CLI sign with the test owner's passphrase (--passphrase-stdin), as the owner does
+const vaultd = (args) => (OWNER_ACT_CLI.has(args[0]) ? dockOwner(identityDirOf(args)).cli(args) : run(NODE, [VAULTD, ...args]));
 
 function rpcOnce(socket, obj, timeoutMs = 5000) {
   return new Promise((resolve) => {
@@ -75,10 +77,16 @@ function rpcOnce(socket, obj, timeoutMs = 5000) {
     setTimeout(() => done(null), timeoutMs);
   });
 }
-function ownerRpc(socket, obj, timeoutMs = 8000) {
+// C2: owner acts are signed by the store's test owner (dock-owner.mjs); refusal at the gate fails fast
+// The owner endpoint lives in the IDENTITY dir; this battery serves on --socket paths OUTSIDE it (tmp/b.sock), so
+// map socket -> identity dir (recorded by startDaemon). The earlier dirname(socket) lookup reached no owner socket.
+const SOCK_ID = new Map();
+const idOfSock = (socket) => SOCK_ID.get(socket) ?? path.dirname(socket);
+function ownerRpc(socket, obj) { return dockOwner(idOfSock(socket)).ownerAct(ownerRpcRaw, socket, obj); }
+function ownerRpcRaw(socket, obj, timeoutMs = 8000) {
   let token = '';
-  try { token = fs.readFileSync(ownerTokenPathFor(path.dirname(socket)), 'utf8').trim(); } catch {}
-  return rpcOnce(ownerSocketFor(path.dirname(socket)), { ...obj, owner_token: token }, timeoutMs);
+  try { token = fs.readFileSync(ownerTokenPathFor(idOfSock(socket)), 'utf8').trim(); } catch {}
+  return rpcOnce(ownerSocketFor(idOfSock(socket)), { ...obj, owner_token: token }, timeoutMs);
 }
 // Present a package and collect every daemon message (no approvals).
 function present(socket, pkgPath, outName = null) {
@@ -120,6 +128,7 @@ async function approveUntilDone(child, sockArgs) {
   }
 }
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
+  SOCK_ID.set(sockPath, idDir); dockOwner(idDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];
