@@ -21,6 +21,7 @@
     "dashboard-view.mjs",
     "credential-vault.mjs",
     "entitlement-client.mjs",
+    "membership-trial.mjs",
     "activation-flow.mjs",
     "paid-activation.mjs",
     "build-standalone.mjs",
