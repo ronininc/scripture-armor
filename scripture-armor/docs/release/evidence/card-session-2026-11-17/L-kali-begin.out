@@ -1,0 +1,8 @@
+armor: REFUSED: no Ed25519 signature verifier on this host, so the card manifest cannot be verified and nothing will run.
+  What this host has:
+    (no openssl found on PATH or in /usr/bin, /opt/homebrew/bin, /usr/local/bin)
+  What is needed: an OpenSSL 1.1.1 or newer command line (it verifies Ed25519 with 'pkeyutl -rawin').
+    macOS ships LibreSSL, which has no Ed25519; an OpenSSL from a package manager works (for example Homebrew's openssl@3).
+    Linux: the distribution's openssl package (Debian/Ubuntu: openssl; Alpine: openssl; Fedora: openssl).
+  Installing it is the owner's decision on a host the owner controls; this card never installs or downloads anything.
+  If it is installed somewhere unusual: ARMOR_OPENSSL=/path/to/openssl ./start check

@@ -1,0 +1,9 @@
+armor: manifest signature verified: card card-c3ce1ec62d69fd51, key "TEST KEY — NOT PRODUCTION" sha256:3c7124863d145cc3ffdcf32c4a1b900e1ba48f91831e76a23011979d53fe3163
+armor: host: macOS 26.6.2 (25G83), kernel 25.6.0, darwin-arm64
+armor:       model Mac15,3; CPU Apple M3; 8 cores; RAM 8192 MiB; GPU Apple M3
+armor:       free: host temp 7494 MiB, card 233 MiB; card filesystem msdos (msdos, local, nodev, nosuid, noowners, noatime, fskit, mounted by robbiebrown), writable yes
+armor:       account: admin-capable account, not elevated (this script never elevates); Gatekeeper: assessments enabled
+armor:       measured sha256 2847 MB/s (openssl speed, 1 s, one core) => performance tier 3 full (+ binary analysis where the package carries it)
+armor: REFUSED: the verified darwin-arm64 package is listed but missing: platform/darwin-arm64/ScriptureArmor-1.2.4-763f6e8-UNSIGNED.dmg
+  Copy that exact file (sha256 0fa71c86751c0da5165eef53db171c26b0544ac63bdc134c3ef2aa5f0626f4b9, 487219564 bytes) back onto the card from the owner's release copy. Nothing will be downloaded.
+exit 66
