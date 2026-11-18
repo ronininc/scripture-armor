@@ -1,0 +1,12 @@
+;; no-homebrew.sb — a "Mac-like" host for portability tests (2026-11-17). NOT a stock Mac: it hides Homebrew
+;; (/opt/homebrew, /usr/local, /opt/local), python.org / CLT / Xcode Python and per-user node/python managers from the
+;; process (reads, mmap, exec), and denies network. The rest of this Mac (its macOS build, caches, /usr/bin tools) is unchanged.
+;; Use: env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=<tmp> sandbox-exec -f test/release/no-homebrew.sb <cmd>
+(version 1)
+(allow default)
+(deny network*)
+(deny file-read* file-read-metadata file-map-executable process-exec
+  (subpath "/opt/homebrew") (subpath "/usr/local") (subpath "/opt/local") (subpath "/Library/Frameworks/Python.framework")
+  (literal "/usr/bin/python3") (literal "/usr/bin/python") (subpath "/Library/Developer/CommandLineTools")
+  (subpath "/Applications/Xcode.app") (regex #"^/Users/[^/]+/\.nvm(/|$)") (regex #"^/Users/[^/]+/\.pyenv(/|$)")
+  (regex #"^/Users/[^/]+/\.local(/|$)") (regex #"^/Users/[^/]+/\.volta(/|$)") (regex #"^/Users/[^/]+/\.bun(/|$)"))

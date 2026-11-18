@@ -45,7 +45,9 @@ test('a good card: signature verified first, host identified, tier measured, mat
   assert.match(r.out, new RegExp(TEST_LABEL));
   assert.match(r.out, /card filesystem/);
   const m = JSON.parse(fs.readFileSync(path.join(c, 'manifest.json'), 'utf8'));
-  for (const p of m.packages.filter((x) => x.id && !x.id.startsWith('component:'))) assert.ok(['verified', 'quarantined-not-shipped', 'not-built'].includes(p.status), p.id);
+  for (const p of m.packages.filter((x) => x.id && !x.id.startsWith('component:') && !x.id.startsWith('runtime:'))) assert.ok(['verified', 'quarantined-not-shipped', 'not-built'].includes(p.status), p.id);
+  // Runtime rows (2026-11-17) have their own status set; nothing is admitted while no owner key exists.
+  for (const p of m.packages.filter((x) => x.id?.startsWith('runtime:'))) assert.ok(['quarantined-awaiting-ack', 'not-built'].includes(p.status), `${p.id}: ${p.status}`);
   assert.ok(m.packages.some((p) => p.status === 'quarantined-not-shipped'));
   assert.ok(m.files.some((f) => f.file === 'host-capabilities.mjs' && /^[0-9a-f]{64}$/.test(f.sha256)));
 });

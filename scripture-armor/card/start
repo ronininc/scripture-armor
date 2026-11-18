@@ -2,6 +2,7 @@
 # Scripture Armor — card entry point for macOS and Linux (card layout v2).
 #
 #   ./start check            identify this host, verify the card (signature, then package sha256); changes nothing
+#   ./start runtimes          select this host's verified Node/Python runtimes on the card (or say exactly why not)
 #   ./start begin [--label L] check, then launch the matching verified package and open a session
 #   ./start identity          create (or show) the portable identity on this card
 #   ./start protect           start protection for this session (only where this host + package support it)
@@ -34,6 +35,9 @@ PINNED_KEY_FPR='@@KEY_FPR@@'
 PINNED_KEY_PEM='@@KEY_PEM@@'
 KAT_SIG_B64='@@KAT_SIG@@'
 KAT_MSG='scripture-armor card verifier self-test v1'
+# "<os>-<arch>=<sha256>" of each ADMITTED node runtime on this card (runtimes/node/<id>/bin/node): the fallback verifier
+# for hosts whose openssl cannot verify Ed25519 (stock macOS ships LibreSSL 3.3.6). Empty = no runtime was admitted.
+PINNED_RUNTIME_VERIFIERS='@@RUNTIME_VERIFIERS@@'
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || { echo "armor: cannot locate the card folder" >&2; exit 70; }
 CARD_ROOT=$(dirname -- "$HERE")
@@ -113,7 +117,7 @@ hash_stdin() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d
 
 # ---- 2. the verifier: the host's openssl, only if it does Ed25519 correctly ---------------------------------------------
 find_verifier() {
-  OSSL=""; V_REPORT=""
+  OSSL=""; VNODE=""; V_REPORT=""
   [ "$(printf '%s' "$PINNED_KEY_PEM" | cut -c1-2)" = "@@" ] && die $EX_NOVERIFIER "this entry script was never stamped with a verifier key (an unassembled template); it cannot verify anything"
   VT=$(mktemp -d "${H_TMPBASE}/armor-v.XXXXXXXX") || die $EX_LAUNCH "cannot create a private temp dir in $H_TMPBASE"
   printf '%s\n' "$PINNED_KEY_PEM" > "$VT/key.pem"; printf '%s' "$KAT_MSG" > "$VT/kat.msg"; printf '%sX' "$KAT_MSG" > "$VT/kat.bad"
@@ -141,19 +145,46 @@ find_verifier() {
     $c: $ver — no working Ed25519 verify (pkeyutl -rawin)"
     fi
   done
-  if [ -z "$OSSL" ]; then
+  [ -z "$OSSL" ] && runtime_verifier
+  if [ -z "$OSSL" ] && [ -z "$VNODE" ]; then
     [ -n "$V_REPORT" ] || V_REPORT="
     (no openssl found on PATH or in /usr/bin, /opt/homebrew/bin, /usr/local/bin)"
-    die $EX_NOVERIFIER "no Ed25519 signature verifier on this host, so the card manifest cannot be verified and nothing will run.
+    die $EX_NOVERIFIER "no Ed25519 signature verifier on this host ($H_OS-$H_ARCH), so the card manifest cannot be verified and nothing will run.
   What this host has:$V_REPORT
   What is needed: an OpenSSL 1.1.1 or newer command line (it verifies Ed25519 with 'pkeyutl -rawin').
     macOS ships LibreSSL, which has no Ed25519; an OpenSSL from a package manager works (for example Homebrew's openssl@3).
     Linux: the distribution's openssl package (Debian/Ubuntu: openssl; Alpine: openssl; Fedora: openssl).
+  Or: a card assembled with an ADMITTED Node runtime for $H_OS-$H_ARCH verifies with that runtime (its sha256 is pinned in
+    this file). This card has: ${PINNED_RUNTIME_VERIFIERS:-no admitted Node runtime for any platform}.
   Installing it is the owner's decision on a host the owner controls; this card never installs or downloads anything.
   If it is installed somewhere unusual: ARMOR_OPENSSL=/path/to/openssl ./start check"
   fi
 }
-sha256_file() { "$OSSL" dgst -sha256 -r "$1" 2>/dev/null | cut -d' ' -f1; }
+# The card's own ADMITTED Node as verifier: its bytes must equal the sha256 pinned above (host shasum/sha256sum — no
+# Homebrew, no host Node), and it must pass the same known-answer test (accept the good signature, reject a wrong one).
+host_sha256() { if [ -x /usr/bin/shasum ]; then /usr/bin/shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1; elif command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" 2>/dev/null | cut -d' ' -f1; fi; }
+VNODE_JS='const c=require("node:crypto"),f=require("node:fs");const [k,m,s]=process.argv.slice(1);process.exit(c.verify(null,f.readFileSync(m),c.createPublicKey(f.readFileSync(k)),f.readFileSync(s))?0:1)'
+runtime_verifier() {
+  VNODE=""; id="$H_OS-$H_ARCH"; pin=""
+  for e in $PINNED_RUNTIME_VERIFIERS; do case "$e" in "$id="*) pin=${e#*=} ;; esac; done
+  cand="$HERE/runtimes/node/$id/bin/node"
+  if [ -z "$pin" ]; then V_REPORT="$V_REPORT
+    card runtime verifier: no ADMITTED Node runtime for $id was pinned when this card was assembled"; return 1; fi
+  [ -f "$cand" ] || { V_REPORT="$V_REPORT
+    card runtime verifier: runtimes/node/$id/bin/node is pinned but missing"; return 1; }
+  got=$(host_sha256 "$cand"); [ "$got" = "$pin" ] || die $EX_INTEGRITY "the card's Node runtime for $id does not match the sha256 pinned in this entry script (got ${got:-no hash tool}); not run"
+  printf '%s' "$KAT_SIG_B64" | "$cand" -e 'process.stdout.write(Buffer.from(require("node:fs").readFileSync(0,"utf8"),"base64"))' > "$VT/kat.sig" 2>/dev/null || die $EX_LAUNCH "the card's verified Node runtime for $id does not run on this host"
+  if env -i PATH=/usr/bin:/bin "$cand" -e "$VNODE_JS" "$VT/key.pem" "$VT/kat.msg" "$VT/kat.sig" && ! env -i PATH=/usr/bin:/bin "$cand" -e "$VNODE_JS" "$VT/key.pem" "$VT/kat.bad" "$VT/kat.sig"; then
+    VNODE=$cand; V_REPORT="$V_REPORT
+    card runtime verifier: runtimes/node/$id/bin/node (sha256 pinned) — Ed25519 self-test passed (used)"; return 0
+  fi
+  die $EX_NOVERIFIER "the card's Node runtime for $id failed the Ed25519 self-test; nothing will run"
+}
+sig_verify() { # sig_verify FILE SIGFILE
+  if [ -n "$OSSL" ]; then "$OSSL" pkeyutl -verify -pubin -inkey "$VT/key.pem" -rawin -in "$1" -sigfile "$2" >/dev/null 2>&1
+  else env -i PATH=/usr/bin:/bin "$VNODE" -e "$VNODE_JS" "$VT/key.pem" "$1" "$2"; fi
+}
+sha256_file() { if [ -n "$OSSL" ]; then "$OSSL" dgst -sha256 -r "$1" 2>/dev/null | cut -d' ' -f1; else host_sha256 "$1"; fi; }
 size_file() { wc -c < "$1" | tr -d ' '; }
 
 verify_manifest() {
@@ -168,7 +199,7 @@ verify_manifest() {
   fi
   [ -f "$SIG" ] || die $EX_SIG "manifest.sig is missing: the manifest is unsigned and is not trusted"
   [ "$(size_file "$SIG")" = 64 ] || die $EX_SIG "manifest.sig is not a 64-byte Ed25519 signature"
-  if ! "$OSSL" pkeyutl -verify -pubin -inkey "$VT/key.pem" -rawin -in "$M" -sigfile "$SIG" >/dev/null 2>&1; then
+  if ! sig_verify "$M" "$SIG"; then
     die $EX_SIG "the card manifest's signature does NOT verify against the pinned key ($PINNED_KEY_LABEL, $PINNED_KEY_FPR).
   The manifest was changed after signing, or signed by a different key (a forged or foreign card). Nothing was run."
   fi
@@ -190,7 +221,8 @@ verify_manifest() {
 
 # ---- 3. measured performance tier -------------------------------------------------------------------------------------
 measure_tier() {
-  H_SHA_MBS=$("$OSSL" speed -seconds 1 -bytes 1048576 sha256 2>/dev/null | awk '/^sha256 /{v=$NF; sub(/k$/,"",v); printf "%d", v/1000}')
+  if [ -n "$OSSL" ]; then H_SHA_MBS=$("$OSSL" speed -seconds 1 -bytes 1048576 sha256 2>/dev/null | awk '/^sha256 /{v=$NF; sub(/k$/,"",v); printf "%d", v/1000}')
+  else H_SHA_MBS=$(env -i PATH=/usr/bin:/bin "$VNODE" -e 'const c=require("node:crypto");const b=Buffer.alloc(64<<20);const t=process.hrtime.bigint();c.createHash("sha256").update(b).digest();process.stdout.write(String(Math.round(67.108864/(Number(process.hrtime.bigint()-t)/1e9))))' 2>/dev/null); fi
   case "$H_SHA_MBS" in ''|*[!0-9]*) H_SHA_MBS=0 ;; esac
   ram_mib=$((H_RAM / 1048576)); tmp_mib=$(( ${H_TMPFREE_K:-0} / 1024 ))
   H_TIER=0
@@ -262,6 +294,41 @@ verify_package() {
   say "verifying package sha256 ($((sz / 1048576)) MiB)…"
   got=$(sha256_file "$PKG"); [ "$got" = "$P_SHA" ] || die $EX_INTEGRITY "package sha256 $got does not match the signed manifest ($P_SHA): damaged or replaced; not run"
   say "package sha256 verified"
+}
+
+# ---- 4b. runtimes: this host's verified Node / Python on the card — never the host's, never Homebrew ---------------------
+select_runtimes() {
+  want="$H_OS-$H_ARCH"; RT_NODE=""; RT_PYTHON=""; RT_FAIL=""
+  for kind in node python; do
+    line=$(printf '%s\n' "$M_TEXT" | grep "^    {\"id\":\"runtime:$kind:$want\"," | head -1)
+    if [ -z "$line" ]; then say "runtime $kind: none listed for $want on this card"; RT_FAIL="$RT_FAIL $kind"; continue; fi
+    st=$(jf "$line" status); ver=$(jf "$line" version)
+    if [ "$st" != admitted ]; then
+      say "runtime $kind for $want: \"$st\"${ver:+ ($ver)} — not used.
+  Why: $(jf "$line" reason)
+  What is needed: $(jf "$line" needs)
+  It never falls back to a Node or Python installed on this host, or to Homebrew."
+      RT_FAIL="$RT_FAIL $kind"; continue
+    fi
+    rel=$(jf "$line" path); fsha=$(jf "$line" sha256); bin=$(jf "$line" bin); n=$(jf "$line" files); sz=$(jf "$line" size)
+    case "$rel" in "runtimes/$kind/$want") ;; *) die $EX_SIG "signed manifest puts the $kind runtime for $want at $rel" ;; esac
+    dir="$HERE/$rel"; list="$dir/FILES.sha256"
+    [ -f "$list" ] || die $EX_MISSING "the admitted $kind runtime for $want is listed but $rel/FILES.sha256 is missing"
+    [ "$(sha256_file "$list")" = "$fsha" ] || die $EX_INTEGRITY "$rel/FILES.sha256 does not match the signed manifest; the $kind runtime is not used"
+    say "verifying $kind runtime $ver for $want ($n files, $((sz / 1048576)) MiB)…"
+    count=0
+    while IFS= read -r l; do
+      h=${l%%  *}; p=${l#*  }
+      case "$p" in /*|*..*) die $EX_SIG "$rel/FILES.sha256 lists an unsafe path: $p" ;; esac
+      [ -f "$dir/$p" ] || die $EX_MISSING "$kind runtime file missing: $rel/$p"
+      [ "$(sha256_file "$dir/$p")" = "$h" ] || die $EX_INTEGRITY "$kind runtime file changed or damaged: $rel/$p; the runtime is not used"
+      count=$((count + 1))
+    done < "$list"
+    [ "$count" = "$n" ] || die $EX_INTEGRITY "$rel/FILES.sha256 lists $count files, the signed manifest says $n"
+    [ -f "$dir/$bin" ] || die $EX_MISSING "$kind runtime entry $rel/$bin missing"
+    say "runtime $kind: $rel/$bin ($ver), all $count files sha256-verified"
+    [ "$kind" = node ] && RT_NODE="$dir/$bin"; [ "$kind" = python ] && RT_PYTHON="$dir/$bin"
+  done
 }
 
 # ---- 5. sessions ------------------------------------------------------------------------------------------------------
@@ -354,7 +421,7 @@ WD
             "account": "$(clean "$H_ADMIN")", "gatekeeper": "$(clean "$H_GATEKEEPER")", "cardFilesystem": "$(clean "$H_CARDFS")",
             "cardMount": "$(clean "$H_CARDOPTS")", "sha256MBs": "$H_SHA_MBS", "tier": "$H_TIER" },
   "package": { "path": "$P_PATH", "sha256": "$P_SHA", "version": "$P_VERSION", "build": "$(clean "$P_BUILD")", "features": "$P_FEATURES" },
-  "verifier": { "openssl": "$(clean "$OSSL")", "key": "$PINNED_KEY_FPR", "keyLabel": "$PINNED_KEY_LABEL" },
+  "verifier": { "openssl": "$(clean "${OSSL:-none (card runtime $VNODE)}")", "key": "$PINNED_KEY_FPR", "keyLabel": "$PINNED_KEY_LABEL" },
   "runtimeOnHost": "$RT",
   "capabilities": "$CAPS"
 }
@@ -444,7 +511,7 @@ case "$cmd" in help|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 
 VT=""
 trap '[ -n "$VT" ] && rm -rf "$VT"' EXIT
 trap 'exit 130' HUP INT TERM
-PROBE_FULL=no; case "$cmd" in check|begin) PROBE_FULL=yes ;; esac
+PROBE_FULL=no; case "$cmd" in check|begin|runtimes) PROBE_FULL=yes ;; esac
 probe_host
 find_verifier
 verify_manifest
@@ -454,7 +521,11 @@ else # inside a session: the tier measured at begin stands (the signature above 
   say "host: $H_OS-$H_ARCH, tier $H_TIER (measured at begin); card writable $H_CARD_RW"
 fi
 case "$cmd" in
-  check) select_package; verify_package; say "check passed: this host can run $P_PATH (nothing was launched or written)" ;;
+  check) select_runtimes; select_package; verify_package; say "check passed: this host can run $P_PATH (nothing was launched or written)" ;;
+  runtimes) select_runtimes
+    case " $RT_FAIL " in *" node "*) die $EX_INCOMPAT "no verified Node runtime for $H_OS-$H_ARCH on this card (see above); Armor will not use the host's Node or Homebrew" ;; esac
+    case " $RT_FAIL " in *" python "*) say "no verified Python runtime for $H_OS-$H_ARCH: Python is needed only by Little Brother tools (sqlmap, ssh-audit), which stay refused" ;; esac
+    say "runtimes selected for $H_OS-$H_ARCH: node ${RT_NODE#$HERE/}${RT_PYTHON:+, python ${RT_PYTHON#$HERE/}}" ;;
   begin)
     LABEL=""; [ "${1:-}" = "--label" ] && LABEL=${2:-}
     select_package; verify_package; session_begin ;;

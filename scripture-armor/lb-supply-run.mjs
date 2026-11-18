@@ -3,6 +3,9 @@
 //   node lb-supply-run.mjs --staging <scratch dir> --tool <name> [--openpgp <OpenPGP.js dist/node/openpgp.mjs>]
 //        [--ghidra-home <dir> --jdk-home <dir>] [--lock <heavy.lock dir>] [--keep-archive] [--inventory <file>]
 //        [--partial-on-engine-error]   (attach a labelled load-only PARTIAL record beside an unscanned-engine-error)
+//        [--partial-mode static]       (scan-rules/3 static-table partial: nm/otool in the sandbox, no Ghidra)
+//        [--platform <id>]             (recipes exist per platform, e.g. node darwin-arm64 … win-x64)
+//        [--ghidra-max-mb N]           (do not hand binaries over N MB to Ghidra: recorded unscanned-engine-error + partial)
 //
 // For one recipe: fetch (allow-listed origin) -> publisher checksum -> signatures/attestations -> sandboxed extraction ->
 // Armor scan of the archive and every executable/library/script -> gate decision -> quarantine or admit -> record in
@@ -16,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  fetchArtifact, verifyChecksum, verifyGhAttestation, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree,
+  fetchArtifact, verifyChecksum, verifyGhAttestationBundle, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree,
   fileKind, armorScan, decide, quarantine, recordInventory, linkedLibraries, OWNER_ACK_KEY_FILE, INVENTORY_FILE, sha256File, findingsToAcknowledge, ghEnv,
   fileRole, sniffsAsScript,
 } from './lb-supply-gate.mjs';
@@ -114,7 +117,8 @@ export async function verifyProvenance(r, { dl, artifactFile, origin, openpgp = 
 
   // 3. signatures / attestations
   for (const s of r.signatures ?? []) {
-    if (s.type === 'gh-attestation') entry.signatures.push(verifyGhAttestation(artifactFile, s.repo));
+    // Keychain hold (2026-11-17): attestations are verified from the public API's Sigstore bundle, offline, never via a gh login.
+    if (s.type === 'gh-attestation') entry.signatures.push(await verifyGhAttestationBundle(artifactFile, s.repo, { tool: r.tool, work: path.join(dl, 'attestation') }));
     else if (s.type === 'pkg') entry.signatures.push({ ...verifyPkgSignature(artifactFile), publisherSigns: true });
     else if (s.type === 'openpgp') {
       const sig = await fetchArtifact(r.tool, s.sigUrl, path.join(dl, path.basename(new URL(s.sigUrl).pathname)));
@@ -157,7 +161,8 @@ export function finishTreeProvenance(r, entry, tree) {
 }
 
 export async function processRecipe(r, ctx) {
-  const dl = path.join(ctx.staging, 'dl', r.tool); const ex = path.join(ctx.staging, 'extract', r.tool);
+  const slot = r.platform && r.platform !== 'darwin-arm64' ? `${r.tool}-${r.platform}` : r.tool;
+  const dl = path.join(ctx.staging, 'dl', slot); const ex = path.join(ctx.staging, 'extract', slot);
   if (fs.existsSync(dl) || fs.existsSync(ex)) throw new Error(`${r.tool}: staging dirs already exist (${dl}); use a fresh staging dir or remove your own previous run`);
   fs.mkdirSync(dl, { recursive: true, mode: 0o700 });
   const entry = { tool: r.tool, displayName: r.displayName ?? r.tool, version: r.version, platform: r.platform, kind: r.kind, recordedAt: new Date().toISOString(),
@@ -205,7 +210,7 @@ export async function processRecipe(r, ctx) {
       const heavy = ['macho', 'elf', 'pe'].includes(t.kind);
       if (heavy) await guard();
       const role = fileRole(t.rel);
-      const opts = { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable, role: role.role, partialOnEngineError: !!ctx.partial };
+      const opts = { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable, role: role.role, partialOnEngineError: !!ctx.partial, partialMode: ctx.partialMode ?? undefined, ghidraMaxBytes: ctx.ghidraMaxBytes ?? null, partialScratch: ctx.partialScratch ?? null };
       const scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, opts)) : await armorScan(t.abs, opts);
       const rec = { path: t.rel, sha256: t.sha256, role: role.role, scan };
       if (t.kind === 'macho') rec.codesign = inspectCodeSignature(t.abs);
@@ -228,7 +233,7 @@ export async function processRecipe(r, ctx) {
   entry.gate = decide(entry, { ack, ownerKeyPem });
   entry.gate.findingsToAcknowledgeCount = findingsToAcknowledge(entry.scans).length;
   if (entry.gate.status === 'quarantined') {
-    const q = quarantine(ctx.staging, r.tool, [artifactFile, ex], entry.gate);
+    const q = quarantine(ctx.staging, slot, [artifactFile, ex], entry.gate);
     entry.quarantine = { status: 'quarantined', dir: q.dir, reasons: entry.gate.reasons.slice(0, 40), releasable: entry.gate.releasable };
     entry.behaviour = { result: 'blocked', evidence: 'quarantined by the supply gate before execution; the gate never executes a quarantined artifact' };
   } else {
@@ -253,13 +258,13 @@ export async function processRecipe(r, ctx) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2); const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
   const staging = path.resolve(opt('--staging') ?? ''); const tools = (opt('--tool') ?? '').split(',').filter(Boolean);
-  const ctx = { staging, lock: opt('--lock') ?? null, openpgp: opt('--openpgp') ?? null, keepArchive: args.includes('--keep-archive'), inventory: opt('--inventory') ?? INVENTORY_FILE, partial: args.includes('--partial-on-engine-error'),
+  const ctx = { staging, lock: opt('--lock') ?? null, openpgp: opt('--openpgp') ?? null, keepArchive: args.includes('--keep-archive'), inventory: opt('--inventory') ?? INVENTORY_FILE, partial: args.includes('--partial-on-engine-error'), partialMode: opt('--partial-mode') ?? null, ghidraMaxBytes: opt('--ghidra-max-mb') ? Number(opt('--ghidra-max-mb')) * 1024 * 1024 : null, platform: opt('--platform') ?? null,
     storeDir: path.join(staging, 'armor-store'),
     policy: { scan: { ghidra_home: opt('--ghidra-home') ?? null, jdk_home: opt('--jdk-home') ?? null, timeout_s: Number(opt('--timeout') ?? 900) } } };
   fs.mkdirSync(ctx.storeDir, { recursive: true, mode: 0o700 });
   (async () => {
     for (const t of tools) {
-      const r = RECIPES.find((x) => x.tool === t); if (!r) { console.error(`unknown recipe ${t}`); process.exitCode = 2; continue; }
+      const r = RECIPES.find((x) => x.tool === t && (!ctx.platform || x.platform === ctx.platform)); if (!r) { console.error(`unknown recipe ${t}`); process.exitCode = 2; continue; }
       try { const e = await processRecipe(r, ctx); console.log(JSON.stringify({ tool: t, gate: e.gate.status, scans: e.scanSummary, checksum: e.checksum.status, signatures: e.signatures.map((s) => `${s.kind}:${s.status}`) })); }
       catch (e) { console.error(`${t}: ${e.message}`); process.exitCode = 1; }
     }

@@ -18,7 +18,11 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 export const NODE_RUNTIME_SCHEMA = 'scripture-armor.node-runtime/1';
-export const PINNED_NODE_VERSION = 'v26.4.0';
+// v26.13.1: current Node 26 Active LTS ("Lithium") security release (2026-11-10). Release builds must bundle the
+// official nodejs.org distribution of exactly this version, admitted by the supply-chain gate (runtime-admission.mjs).
+export const PINNED_NODE_VERSION = 'v26.13.1';
+// Oldest Node a TEST-ONLY build (--allow-nonportable-node) may carry: Armor's engines field (>=24).
+export const MIN_TEST_NODE_MAJOR = 24;
 export const NODE_RUNTIME_DIR = 'runtime/node';
 export const NODE_BIN_REL = `${NODE_RUNTIME_DIR}/bin/${process.platform === 'win32' ? 'node.exe' : 'node'}`;
 export const NODE_LICENSE_REL = `${NODE_RUNTIME_DIR}/LICENSE`;
@@ -97,7 +101,8 @@ export function stageBundledNode({ nodeBin, licenseFile, out, allowNonPortable =
   const license = licenseFile || defaultNodeLicense(nodeBin);
   if (!fs.existsSync(license) || !fs.statSync(license).isFile() || !/Node\.js|node contributors/i.test(fs.readFileSync(license, 'utf8').slice(0, 4096))) throw new Error('release refused: Node LICENSE missing or unrecognised: ' + license);
   const probed = probeNode(info.real);
-  if (probed.version !== expectVersion) throw new Error(`release refused: bundled Node must be ${expectVersion}, got ${probed.version}`);
+  // expectVersion null = TEST-ONLY build: any Node >= MIN_TEST_NODE_MAJOR, recorded as found (never release-eligible).
+  if (expectVersion === null ? Number(probed.version.slice(1).split('.')[0]) < MIN_TEST_NODE_MAJOR : probed.version !== expectVersion) throw new Error(`release refused: bundled Node must be ${expectVersion ?? `>= v${MIN_TEST_NODE_MAJOR}`}, got ${probed.version}`);
   if (probed.platform !== process.platform || probed.arch !== process.arch) throw new Error('release refused: Node runtime platform mismatch');
   const portable = info.external.length === 0;
   if (!portable && !allowNonPortable) throw new Error('release refused: Node runtime depends on libraries outside the bundle (' + info.external.join(', ') + '); use an official self-contained Node distribution, or --allow-nonportable-node for a local test build');
@@ -114,7 +119,7 @@ export function stageBundledNode({ nodeBin, licenseFile, out, allowNonPortable =
   fs.copyFileSync(license, path.join(out, NODE_LICENSE_REL), fs.constants.COPYFILE_EXCL); fs.chmodSync(path.join(out, NODE_LICENSE_REL), 0o644);
   // Prove the staged copy itself runs (catches a missing @rpath library).
   const staged = probeNode(binOut);
-  if (staged.version !== expectVersion) throw new Error('release refused: staged Node runtime does not run as ' + expectVersion);
+  if (staged.version !== probed.version) throw new Error('release refused: staged Node runtime does not run as ' + probed.version);
   const files = [NODE_BIN_REL, ...info.bundled.map((b) => `${NODE_RUNTIME_DIR}/${b.rel.split(path.sep).join('/')}`)].map((rel) => ({ path: rel, sha256: sha256File(path.join(out, rel)), size: fs.statSync(path.join(out, rel)).size }));
   return {
     schema: NODE_RUNTIME_SCHEMA, version: probed.version, platform: probed.platform, arch: probed.arch,

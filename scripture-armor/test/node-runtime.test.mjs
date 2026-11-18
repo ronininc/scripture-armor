@@ -69,24 +69,31 @@ test('installer helper verifies the bundled Node with shasum/plutil and never fa
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
-test('staging the real Node runtime: pinned version, LICENSE, sha256 records, portability gate', { skip: !(process.version === PINNED_NODE_VERSION) && `requires Node ${PINNED_NODE_VERSION}`, timeout: 120000 }, () => {
+// The host Node (Homebrew 26.4.0 here) is staged as a TEST-ONLY runtime with its own version pinned explicitly
+// (expectVersion: process.version), so this keeps running now that release builds pin ${PINNED_NODE_VERSION}.
+test('staging the real Node runtime: pinned version, LICENSE, sha256 records, portability gate', { timeout: 120000 }, () => {
+  const V = process.version;
+  assert.notEqual(PINNED_NODE_VERSION, 'v26.4.0', 'release pin moved to the current Node 26 LTS security release');
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-node-stage-')));
   try {
     const info = inspectNodeBinary(process.execPath);
     if (info.external.length) {
-      assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out: path.join(temp, 'refused') }), /outside the bundle/);
+      assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out: path.join(temp, 'refused'), expectVersion: V }), /outside the bundle/);
       assert.equal(fs.existsSync(path.join(temp, 'refused', 'runtime')), false);
     }
     const out = path.join(temp, 'bundle'); fs.mkdirSync(out);
-    const rt = stageBundledNode({ nodeBin: process.execPath, out, allowNonPortable: true });
-    assert.equal(rt.version, PINNED_NODE_VERSION);
+    const rt = stageBundledNode({ nodeBin: process.execPath, out, allowNonPortable: true, expectVersion: V });
+    assert.equal(rt.version, V);
     assert.equal(rt.portable, info.external.length === 0);
     assert.equal(rt.releaseEligible, rt.portable);
     assert.equal(rt.sha256, sha(fs.readFileSync(path.join(out, NODE_BIN_REL))));
     assert.equal(rt.licenseSha256, sha(fs.readFileSync(path.join(out, 'runtime/node/LICENSE'))));
     const r = spawnSync(path.join(out, NODE_BIN_REL), ['-p', 'process.version'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
-    assert.equal(r.stdout.trim(), PINNED_NODE_VERSION);
-    assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out, allowNonPortable: true }), /already staged/);
+    assert.equal(r.stdout.trim(), V);
+    assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out, allowNonPortable: true, expectVersion: V }), /already staged/);
+    if (V !== PINNED_NODE_VERSION) assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out: path.join(temp, 'pin'), allowNonPortable: true }), new RegExp(`must be ${PINNED_NODE_VERSION}`), 'the default (release) pin refuses any other version');
+    const t = stageBundledNode({ nodeBin: process.execPath, out: path.join(temp, 'testonly'), allowNonPortable: true, expectVersion: null });
+    assert.equal(t.version, V, 'TEST-ONLY staging records the version it found');
     assert.throws(() => stageBundledNode({ nodeBin: process.execPath, out: path.join(temp, 'v'), allowNonPortable: true, expectVersion: 'v0.0.0' }), /must be v0\.0\.0/);
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
