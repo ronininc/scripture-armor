@@ -52,7 +52,7 @@ const SOURCE_COMPONENTS = [
   // evidence ships in littlebrother/boundary/attestations/ and is bound to this file's bytes.
   'lb-exec-boundary.mjs',
   // The bundled Node runtime's build/verify module (launchers import it).
-  'node-runtime.mjs',
+  'node-runtime.mjs', 'runtime-admission.mjs', // node-runtime imports runtime-admission (admitted-runtime checks)
 ];
 // Runtime trees imported by vaultd/airlock (vault/) and the firewall layer
 // (firewall/). They are staged FILTERED: runtime modules and the pinned

@@ -162,9 +162,13 @@ function present(socket, pkgPath, outName) {
 async function presentAndApprove(socket, pkgPath, outName) {
   const p = present(socket, pkgPath, outName);
   const pend = await p.pending;
-  if (pend) await ownerRpc(socket, { cmd: 'approve', id: pend.id });
-  const msgs = await p.final;
-  return { pend, msgs, last: msgs[msgs.length - 1] };
+  let approval = null;
+  if (pend) approval = await ownerRpc(socket, { cmd: 'approve', id: pend.id });
+  // fail fast (never hang the battery): a refused approval or a final state that never arrives is reported, not awaited forever
+  const timeout = new Promise((r) => setTimeout(() => r(null), 60000));
+  const msgs = await Promise.race([p.final, timeout]);
+  if (!msgs) return { pend, approval, msgs: [], last: { state: 'NO-FINAL-STATE-60s', approval } };
+  return { pend, approval, msgs, last: msgs[msgs.length - 1] };
 }
 // Streaming activate (cell battery shape).
 function activateStream(socket, pkgPath, { entry = null } = {}) {
