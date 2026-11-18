@@ -573,7 +573,7 @@ async function main() {
     const code = await exitP;
     resealedPkg = out.trim().split('\n').pop();
     check('reseal completes through the governed path (purpose=reseal past the deadline)',
-      code === 0 && !!resealedPkg && fs.existsSync(resealedPkg), `code=${code} err=${err.slice(0, 240)}`);
+      code === 0 && !!resealedPkg && fs.existsSync(resealedPkg), `code=${code} err=…${err.trim().split('\n').filter((l) => !/^pending approval/.test(l)).join(' | ').slice(-600)}`);
     const reg = registryOf(R2);
     const oldCanary = parseScriptureFile(fs.readFileSync(bad2Pkg, 'utf8')).frame.canary;
     check('registry marks the old issuance superseded_by the new canary',

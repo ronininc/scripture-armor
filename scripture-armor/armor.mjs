@@ -2488,9 +2488,13 @@ async function cmdReseal(flags, pos) {
   const pkgAbs = path.resolve(pkg);
   const { frame: oldFrame } = parseScriptureFile(fs.readFileSync(pkgAbs, 'utf8'));
   const socketPath = registrationSocket(flags, dir);
-  const daemonOut = flags['daemon-out-dir'] ? path.resolve(flags['daemon-out-dir']) : path.join(dir, 'out');
+  // The owner acts below (status, supersede) and the staged plaintext belong to the daemon at socketPath. With --socket
+  // naming another store's daemon, its owner channel and its out/ live in THAT store (beside the socket), not in this
+  // identity's store; an explicit --daemon-out-dir still wins.
+  const ownerDir = flags.socket ? path.dirname(socketPath) : dir;
+  const daemonOut = flags['daemon-out-dir'] ? path.resolve(flags['daemon-out-dir']) : path.join(ownerDir, 'out');
 
-  const status = await ownerRpc(dir, { cmd: 'status' }).catch((e) => {
+  const status = await ownerRpc(ownerDir, { cmd: 'status' }).catch((e) => {
     throw new Error(`cannot reach vaultd at ${socketPath} (${e.message})`);
   });
   if (!status.ok) throw new Error(`vaultd status not ok: ${JSON.stringify(status)}`);
@@ -2578,7 +2582,7 @@ async function cmdReseal(flags, pos) {
   extras[frame.canary] = { tierParams: prep.params };
   const res = await registerIssuances(dir, socketPath, frames, extras);
   reportRegistration('reseal', res);
-  const sup = await ownerRpc(dir, { cmd: 'supersede', old_canary: oldFrame.canary, new_canary: frame.canary, reseal_token: last.reseal_token || null });
+  const sup = await ownerRpc(ownerDir, { cmd: 'supersede', old_canary: oldFrame.canary, new_canary: frame.canary, reseal_token: last.reseal_token || null });
   if (!sup.ok) throw new Error(`daemon refused the supersede marking: ${sup.error || JSON.stringify(sup)}`);
   try { fs.unlinkSync(staged); } catch {} // the staged plaintext has been re-sealed; it does not linger
   console.log(outPath);
