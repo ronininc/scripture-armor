@@ -4,6 +4,19 @@ Branch `build/armor-fix-f4` (base `6fe6d91`), 2026-11-17. **Updated on `build/ar
 
 ## 0. Root-owned pin (D1(b)) and D5 — what is now closed, where, and what still needs the owner
 
+> **Scope (owner correction, 2026-11-17).** The root pin is an **OPTIONAL, explicitly authorized, host-installed security tier**.
+> - It is never on by default.
+> - It is never required, and it does not change the portable session workflow: card session mode, no host install, identity on the card, runtime in a host temp dir (`card/start`, `ARMOR_RUNTIME_DIR`).
+> - **F-4 is NOT universally fixed.** It is closed only for a root-owned install with an admin-installed pin, and only against the attacks listed below.
+> - The two modes are reported separately (§0.2).
+>
+> **What the pinned tier closes:** forge-binding + restart, and delete-vault + delete-binding + restart (downgrade / attacker first-bind), against a **ROOT-OWNED** install.
+>
+> **What it does NOT close:**
+> - a user-owned or user-replaced daemon: when vaultd / node are user-writable or run from user-controlled media (a card, a source checkout, a user-owned Homebrew prefix), a same-user attacker patches or replaces them;
+> - a user-owned **copy** of the code run against the identity dir (measured in the container);
+> - passphrase capture.
+
 **What was built** (`vault/root-pin.mjs`, `vaultd.mjs`, `vault/vault.mjs`):
 
 - **The pin.** `<pin root>/<identity signFp>/vault-pin.json` holds {identity signFp, identity dir, vault dir, vault id, owner public keys + fp, approval provider, epoch}. It is signed by the pinned vault's owner keys (Ed25519 + ML-DSA-65, context `vault-root-pin/v1`). The pin root is `/Library/Application Support/ScriptureArmor/pins` on macOS and `/etc/scripture-armor/pins` on Linux. The pin dir, the pin file and every ancestor must be root-owned and not group/other-writable, or the pin is **invalid**.
@@ -53,6 +66,27 @@ Branch `build/armor-fix-f4` (base `6fe6d91`), 2026-11-17. **Updated on `build/ar
 2. **Or the Keychain / Developer-ID route** (D1(a) + D2/D3). It is on the owner's hold since 2026-11-17 15:18. It is the only route that also covers the "patched copy" row: peer verification (D3) lets clients and the firewall tell the signed daemon from a copy.
 3. **C2 for the other owner acts — CLOSED in software (§0.1).** Exception: `supersede` (reseal), owner-channel `register`, `accept-terms`, `mesh-sync` and the read-only owner views stay token-only (§0.1).
 4. Passphrase capture (§2.4) and process-memory reads (§2.5) are unchanged by a pin.
+
+## 0.2 The two modes, against the same same-user attacker
+
+| Attack | (a) Unpinned: portable session, or an ordinary user install on this Mac | (b) Pinned host-installed tier (Linux container, root-owned code) |
+|---|---|---|
+| Token alone approves a dock / unwrap / activation / recovery, or revokes / clears | **REFUSED** (owner signature required; no token-only path) | **REFUSED** |
+| Token + the attacker's own vault signature | **REFUSED** | **REFUSED** |
+| Replayed owner signature | **REFUSED** (single-use nonce) | **REFUSED** |
+| No vault at all | **REFUSED**: "create and bind a vault first" (legacy token-only owner acts only by an explicit, logged owner choice, off by default) | **REFUSED** |
+| Live vault swap under a running vaultd | **REFUSED** | **REFUSED** |
+| Forge `vault-binding.json` + restart vaultd | **SUCCEEDS** (measured: `UNPINNED — KNOWN LIMIT`) | **REFUSED** (container) |
+| Delete vault + binding, restart, first-bind the attacker's vault | **SUCCEEDS** (measured) | **REFUSED** (container) |
+| Library-level vault swap (`vault-e2e` F-4 case) | **FAILS** on purpose: no root pin, the locked open accepts the swapped vault | **PASSES**: refused by the root pin (`vault-pin-mismatch`) |
+| Patch / replace vaultd, vault/*.mjs or node | **SUCCEEDS** (user-writable, C1) | **REFUSED** (EACCES; root-owned install) |
+| Run a patched user-owned copy of the code | **SUCCEEDS** | **SUCCEEDS** (measured, `LIMIT C1'`) |
+
+**How the unpinned mode says it.** In mode (a) the daemon does not imply protection it cannot give:
+- at start it prints `F-4 host pin tier: NOT ENFORCED — …`, listing what remains possible;
+- the owner `status`, `vault-pin-status` and `vaultd.log` carry `f4_protection {tier, enforced:false, closes, open}`.
+
+Tests: `f4-owner-approval.test.mjs` (UNPINNED and PORTABLE SESSION cases) and `c2-owner-acts.test.mjs`.
 
 ## 0.1 C2 root cause: every owner act needs a passphrase-backed owner signature (OroSolu demo s5)
 
