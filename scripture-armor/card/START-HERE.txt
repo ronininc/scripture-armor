@@ -1,0 +1,63 @@
+SCRIPTURE ARMOR — START HERE (card layout v2)
+
+This card carries Scripture Armor for short, authorized sessions on a host: connect, identify the host, select the
+matching verified build, run the scoped work, end the session, remove the card. Nothing runs by itself when the card is
+inserted: every operating system below requires YOU to open a terminal or an app first. Armor never installs itself,
+never registers a service, never elevates, never downloads a build, and never runs a build made for another system.
+
+What is on the card
+  start                    entry point for macOS and Linux (a POSIX shell script)
+  start.cmd                entry point for Windows (explains what is needed; there is no Windows build yet)
+  manifest.json/.sig       the signed list of packages (sha256, size, OS, CPU, minimum tier, status)
+  platform/<os>-<cpu>/     one folder per platform build
+  portable/                session identity, evidence and session records (stays on the card)
+  host-capabilities.mjs    the deep host probe the entry point runs with the verified runtime
+  SESSION-TRACES.txt       what a session can still leave on a host (read it: a session is not traceless)
+  armor, README-v1.txt     the version-1 loader (Mac only, sha256 checks only), kept for compatibility
+  ../Kingmaker/<id>/armor-palace/   the librarian's knowledge store, if the owner approved this card for it
+
+macOS (Apple silicon) — BUILT AND TESTED (TEST build, unsigned)
+  1. Open Terminal yourself (Finder never runs it for you).
+  2. "/Volumes/<card name>/ScriptureArmor/start" check      identify + verify, changes nothing
+  3. "/Volumes/<card name>/ScriptureArmor/start" begin      opens a session (attaches the package read-only)
+  4. ./start identity | protect | scan /abs/file | incidents | status | scope
+  5. ./start end   then eject the card in Finder (or: diskutil eject "/Volumes/<card name>") and remove it.
+  Needs: an OpenSSL 1.1.1+ command line for the Ed25519 check (macOS's own LibreSSL has none: the script refuses and
+  says so). The current TEST build's runtime also needs Homebrew libraries under /opt/homebrew (it is not portable;
+  the script lists exactly what is missing). Gatekeeper: if the package was downloaded and carries the quarantine
+  attribute, the script stops and shows the one command the owner would run; it never removes it itself.
+  No admin rights are needed or used. The firewall and Little Brother are not available from a card session.
+macOS (Intel) — PLAN ONLY: no x64 build; the script explains and refuses.
+
+Linux (x64 / arm64) — ENTRY POINT BUILT AND TESTED, NO PACKAGE
+  Open a terminal, then: sh /media/<you>/<card>/ScriptureArmor/start check
+  It identifies the host, verifies the manifest (needs the distribution's openssl), then refuses: no Linux package
+  exists because the Node runtime it needs is not admitted by Armor's supply-chain gate. If the card is mounted
+  noexec, run it with "sh" as shown. No root is needed or used.
+
+Windows — EXPLAINER BUILT, UNTESTED; NO PACKAGE
+  Open the card in File Explorer and double-click start.cmd (Windows disables AutoRun for removable drives, so it
+  never starts by itself). It reports the CPU architecture and why nothing can run: no Windows build, no admitted
+  runtime, and stock Windows has no Ed25519 verifier the script could use.
+
+Android — PLAN ONLY (companion app, NOT BUILT)
+  Android does not execute programs from removable storage. The flow would be: the owner installs the Scripture Armor
+  companion app (Play or side-load, an explicit install the owner approves), opens it, taps "Open card", and grants
+  the ScriptureArmor folder through the system folder picker (Storage Access Framework). The app would verify the
+  signed manifest itself and work only on the card's portable data. Pixel is one test device, not the definition of
+  Android support. Blocker: the app does not exist.
+
+iPhone / iPad — PLAN ONLY (companion app, NOT BUILT)
+  iOS and iPadOS never execute code from external storage. The flow would be: the owner installs a companion app
+  (App Store or TestFlight), opens it, chooses the card in the Files picker, and the app reads the session evidence
+  and reports. It could not run the desktop builds. Blocker: the app does not exist.
+
+Closed systems (for example Toast POS terminals, kiosks, payment terminals, game consoles) — UNSUPPORTED
+  They run only vendor-signed software, expose no user shell, and their operators' terms forbid side-loaded tools.
+  Armor cannot and will not run on them. Assess them only through an authorized link or exported file on a supported
+  host, inside a signed scope.
+
+Scoped work
+  Remote work names an authorized link: the scope is the owner-approved, device-signed, expiring scope record (lb-scope)
+  listing the exact origins; nothing else is in scope. A file is assessed with "./start scan /absolute/path".
+  Little Brother (active assessment tools) stays refused without an entitlement and an admitted toolkit.
