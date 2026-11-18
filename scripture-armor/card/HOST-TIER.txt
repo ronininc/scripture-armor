@@ -1,0 +1,23 @@
+SCRIPTURE ARMOR — HOST TIER (the fix for the one swap portable mode cannot catch)
+
+Portable (card) mode cannot stop a program running as YOUR macOS user from replacing your vault and its checkpoint.
+The host tier closes that: an administrator writes a root-owned pin that the protection daemon checks, so it refuses
+any other vault. It is optional, off by default, and needs your administrator password once.
+
+What it needs
+  * Scripture Armor installed on this Mac as a ROOT-OWNED install (not run from the card): a pin only protects code
+    that a normal user cannot edit.
+  * Your vault set up and bound: vaultd.mjs vault-create, then vault-bind.
+
+Steps (in Terminal, from the installed Armor folder)
+  1. As yourself (asks for your VAULT passphrase):
+       node vaultd.mjs vault-pin-request --identity-dir <your identity folder>
+     It prints a short confirmation code.
+  2. As administrator (asks for your Mac ADMIN password; your vault passphrase never goes through sudo):
+       sudo node vaultd.mjs vault-pin-install --identity-dir <your identity folder> --expect <code>
+  3. Check:  node vaultd.mjs vault-pin-status --identity-dir <your identity folder>
+
+What it still does not do
+  * It cannot stop someone who copies Armor's code elsewhere and runs a patched copy against your files; it
+    guarantees that the root-installed daemon never accepts another vault.
+  * It does not enforce the macOS firewall.

@@ -211,7 +211,7 @@ verify_manifest() {
   say "manifest signature verified: card $M_CARD, key \"$PINNED_KEY_LABEL\" $PINNED_KEY_FPR"
   [ "$M_LABEL" = "$PINNED_KEY_LABEL" ] || say "note: the manifest names its key \"$M_LABEL\"; the pinned key's label is what counts"
   # The card's own support files are listed in the signed manifest too.
-  for f in host-capabilities.mjs start.cmd START-HERE.txt SESSION-TRACES.txt LIMITS.txt; do
+  for f in host-capabilities.mjs start.cmd START-HERE.txt SESSION-TRACES.txt LIMITS.txt f4-notice.json HOST-TIER.txt; do
     line=$(printf '%s\n' "$M_TEXT" | grep "^    {\"file\":\"$f\"" | head -1)
     [ -n "$line" ] || continue
     [ -f "$HERE/$f" ] || die $EX_MISSING "card file $f is listed in the manifest but missing"
@@ -361,6 +361,41 @@ evidence() { # evidence NAME CMD... : run, keep stdout+stderr as session evidenc
 }
 identity_dir() { printf '%s' "$PORTABLE/identity"; }
 
+# ---- F-4 plain-language notice (owner rules, Addendum 3 + correction 06:56) ------------------------------------------
+# Shown at a portable session start ONLY until the user has approved it. One action approves it; the approval is recorded
+# on the card (portable/f4-notice-approval.json, bound to the sha256 of the exact approved wording) and it is never shown
+# again in later sessions. Launched detached: it never blocks this script. The words come ONLY from the signed
+# f4-notice.json, and only once that copy is marked approved by the owner; they are passed as arguments, never spliced
+# into AppleScript. The host-tier button opens HOST-TIER.txt and records no approval.
+nf() { sed -n "s/^  \"$1\": \"\(.*\)\",*$/\1/p" "$HERE/f4-notice.json" | head -1 | sed 's/\\"/"/g'; }
+f4_notice() { # f4_notice SESSION_DIR
+  if [ ! -f "$HERE/f4-notice.json" ] || [ "$(nf approved)" != yes ]; then
+    say "note: portable mode cannot stop a same-user vault swap (F-4); the optional host tier fixes it — see LIMITS.txt and HOST-TIER.txt"
+    printf '%s\n' "$(now) not-shown: notice copy not approved by the owner yet" > "$1/f4-notice.log"; return 0
+  fi
+  COPY_SHA=$(hash_stdin < "$HERE/f4-notice.json"); APPROVAL="$PORTABLE/f4-notice-approval.json"
+  if [ -f "$APPROVAL" ] && grep -q "\"copySha256\":\"$COPY_SHA\"" "$APPROVAL"; then
+    printf '%s\n' "$(now) not-shown: already approved ($(jf "$(cat "$APPROVAL")" approvedAt))" > "$1/f4-notice.log"; return 0
+  fi
+  H=$(nf heading); B=$(nf body); O=$(nf hostTierOffer); BH=$(nf buttonHostTier); BA=$(nf buttonApprove)
+  printf '%s\n' "$H" "$B" "$O" | sed 's/^/armor: /' >&2
+  OSA=${ARMOR_NOTICE_OSASCRIPT:-/usr/bin/osascript}
+  if [ -x "$OSA" ] && [ -z "${ARMOR_NO_NOTICE_DIALOG:-}" ]; then
+    nohup "$OSA" - "$H" "$B" "$O" "$BH" "$BA" "$HERE/HOST-TIER.txt" "$APPROVAL" "$COPY_SHA" "$M_CARD" >/dev/null 2>&1 <<'OSAEOF' &
+on run argv
+  set r to display dialog ((item 2 of argv) & return & return & (item 3 of argv)) with title (item 1 of argv) buttons {item 4 of argv, item 5 of argv} default button (item 5 of argv) with icon caution
+  if button returned of r is (item 5 of argv) then
+    set rec to "{\"schema\":\"scripture-armor.f4-notice-approval/1\",\"approvedAt\":\"" & (do shell script "date -u +%Y-%m-%dT%H:%M:%SZ") & "\",\"copySha256\":\"" & (item 8 of argv) & "\",\"cardId\":\"" & (item 9 of argv) & "\"}"
+    do shell script "/usr/bin/printf '%s\\n' " & quoted form of rec & " > " & quoted form of (item 7 of argv)
+  else
+    do shell script "/usr/bin/open -e " & quoted form of (item 6 of argv)
+  end if
+end run
+OSAEOF
+  fi
+  printf '%s\n' "$(now) shown (awaiting the user's one-time approval): $H" > "$1/f4-notice.log"
+}
+
 session_begin() {
   [ "$H_CARD_RW" = yes ] || die $EX_READONLY "the card is read-only (write-protect switch, or mounted read-only), and a session writes its identity
   and evidence to the card. Slide the card's lock switch to unlocked or remount it read-write. './start check' works read-only."
@@ -430,6 +465,7 @@ EOF
   say "session $S_ID started. Identity and evidence: $SDIR (on the card). Runtime: $RT (host temp, removed by ./start end)."
   say "enabled here: ${CAPS:-tier-1 tools}"
   say "next: ./start identity | ./start protect | ./start scan /absolute/file | ./start incidents | ./start status | ./start end"
+  f4_notice "$SDIR"
 }
 
 session_end() {

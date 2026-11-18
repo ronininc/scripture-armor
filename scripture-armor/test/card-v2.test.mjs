@@ -194,3 +194,50 @@ test('session runtime dir: endpoints and owner files move to a private host dir;
 });
 
 test.after(() => { spawnSync('chmod', ['-R', 'u+w', T]); fs.rmSync(T, { recursive: true, force: true }); });
+
+// ---- F-4 plain-language notice (owner rules: Addendum 3 + correction 06:56): one-time approval, persisted ----------
+function noticeHarness(cardDir, { clicks = 'approve' } = {}) {
+  // the REAL functions from the assembled card's entry script; a stand-in dialog records its argv and "clicks"
+  const src = fs.readFileSync(path.join(cardDir, 'start'), 'utf8');
+  const pick = (from, to) => { const a = src.indexOf(from); const b = src.indexOf(to, a); assert.ok(a >= 0 && b > a, `start has ${from}`); return src.slice(a, b); };
+  const lib = path.join(cardDir, '..', 'notice-lib.sh');
+  fs.writeFileSync(lib, [/^say\(\) .*$/m, /^now\(\) .*$/m, /^hash_stdin\(\) .*$/m, /^jf\(\) .*$/m].map((re) => src.match(re)[0]).concat(pick('nf() {', 'session_begin() {')).join('\n'));
+  const rec = path.join(cardDir, '..', 'fake-osascript'); const log = path.join(cardDir, '..', 'dialog-calls.log');
+  // argv: - H B O BH BA HOSTTIER APPROVAL SHA CARD  -> "approve" writes the record exactly as the AppleScript does
+  fs.writeFileSync(rec, `#!/bin/sh\ncat > /dev/null\nprintf '%s\\n' "$*" >> '${log}'\nsleep 1\n` + (clicks === 'approve'
+    ? `printf '{"schema":"scripture-armor.f4-notice-approval/1","approvedAt":"%s","copySha256":"%s","cardId":"%s"}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$9" "\${10}" > "$8"\n` : ''), { mode: 0o755 });
+  return (sdir) => {
+    fs.mkdirSync(sdir, { recursive: true }); const t0 = Date.now();
+    const r = spawnSync('sh', ['-c', `HERE='${cardDir}'; PORTABLE='${cardDir}/portable'; M_CARD=card-notice-test; . '${lib}'; f4_notice '${sdir}'`], { encoding: 'utf8', env: { ...process.env, ARMOR_NOTICE_OSASCRIPT: rec } });
+    return { code: r.status, err: r.stderr, ms: Date.now() - t0, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []) };
+  };
+}
+const waitFor = (fn) => { for (let i = 0; i < 60 && !fn(); i++) spawnSync('sleep', ['0.1']); return fn(); };
+const approvedCopy = (text = 'TEST body: what this mode stops') => `${JSON.stringify({ schema: 'scripture-armor.portable-f4-notice/1', approved: 'yes', approvedBy: 'TEST owner', source: 'TEST copy', heading: 'TEST heading', body: text, hostTierOffer: 'TEST offer', buttonHostTier: 'TEST Set up host tier', buttonApprove: 'TEST I understand' }, null, 2)}\n`;
+test('F-4 notice: no dialog until the copy is owner-approved; then shown (never blocking) until the user approves once; the approval persists across sessions', { skip: process.platform === 'win32' && 'sh entry' }, () => {
+  const dir = card(); const sess = (n) => path.join(path.dirname(dir), `s${n}`); const approval = path.join(dir, 'portable', 'f4-notice-approval.json');
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  for (const f of ['f4-notice.json', 'HOST-TIER.txt']) assert.ok(m.files.some((x) => x.file === f && /^[0-9a-f]{64}$/.test(x.sha256)), `${f} is listed and hashed in the signed manifest`);
+  const run = noticeHarness(dir);
+  let r = run(sess(1));
+  assert.equal(r.code, 0); assert.equal(r.calls().length, 0, 'no dialog while the owner has not approved the copy');
+  assert.match(r.err, /same-user vault swap \(F-4\).*host tier/); assert.match(fs.readFileSync(path.join(sess(1), 'f4-notice.log'), 'utf8'), /not approved by the owner/);
+  fs.writeFileSync(path.join(dir, 'f4-notice.json'), approvedCopy());
+  r = run(sess(2));
+  assert.equal(r.code, 0); assert.ok(r.ms < 2500, `never blocks start: returned in ${r.ms} ms while the dialog is up`);
+  assert.ok(waitFor(() => r.calls().length === 1), 'shown once');
+  assert.match(r.calls()[0], /^- TEST heading TEST body: what this mode stops TEST offer TEST Set up host tier TEST I understand .*HOST-TIER\.txt .*f4-notice-approval\.json [0-9a-f]{64} card-notice-test$/);
+  assert.ok(waitFor(() => fs.existsSync(approval)), 'one action records the approval on the card');
+  const rec = JSON.parse(fs.readFileSync(approval, 'utf8')); assert.equal(rec.cardId, 'card-notice-test'); assert.match(rec.copySha256, /^[0-9a-f]{64}$/);
+  for (const n of [3, 4, 5]) { r = run(sess(n)); assert.match(fs.readFileSync(path.join(sess(n), 'f4-notice.log'), 'utf8'), /not-shown: already approved/); }
+  spawnSync('sleep', ['1.5']); assert.equal(r.calls().length, 1, 'never shown again in later sessions');
+  fs.writeFileSync(path.join(dir, 'f4-notice.json'), approvedCopy('TEST body, revised wording'));
+  r = run(sess(6)); assert.ok(waitFor(() => r.calls().length === 2), 'changed wording needs a new approval');
+});
+test('F-4 notice: choosing the host tier instead records no approval, so it returns next session', { skip: process.platform === 'win32' && 'sh entry' }, () => {
+  const dir = card(); fs.writeFileSync(path.join(dir, 'f4-notice.json'), approvedCopy());
+  const run = noticeHarness(dir, { clicks: 'host-tier' });
+  let r = run(path.join(path.dirname(dir), 'h1')); assert.ok(waitFor(() => r.calls().length === 1)); spawnSync('sleep', ['1.5']);
+  assert.equal(fs.existsSync(path.join(dir, 'portable', 'f4-notice-approval.json')), false);
+  r = run(path.join(path.dirname(dir), 'h2')); assert.ok(waitFor(() => r.calls().length === 2), 'shown again until approved');
+});
