@@ -3,6 +3,14 @@
 // (reproduced, so the limit is measured rather than assumed), and airlock supervision after SIGKILL.
 // Real vaultd + airlock on TEST identities in disposable /tmp roots (HOME/TMPDIR pointed there), TEST
 // KDF, synthetic passphrases. No Keychain, no network, no signing.
+//
+// D1(b) ROOT-OWNED PIN (vault/root-pin.mjs). Each restart/downgrade attack runs in TWO configurations:
+//   UNPINNED     no root pin: the same-user limit is still measured and reported (the attack SUCCEEDS).
+//   ROOT-PINNED  an admin-installed pin: the attack is REFUSED. On this Mac the pin root is a TEST directory
+//                (SCRIPTURE_ARMOR_PIN_ROOT + SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST=1, honoured only because
+//                this checkout is user-writable). It proves the LOGIC; the attacker steps here simply never write
+//                the pin root. That the attacker CANNOT write it (root-owned) and cannot patch the code (root-
+//                owned install) is proven in a Linux container: test/security/f4-rootpin-container.proof.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,6 +27,8 @@ import {
   signBinding, signDockApproval, verifyDockApproval, readBindingFile, writeBindingFile, bindingTagKey,
   BINDING_CONTEXT, DOCK_APPROVAL_CONTEXT, APPROVAL_PROVIDERS,
 } from '../../vault/owner-approval.mjs';
+import { loadIdentity } from '../../armor.mjs';
+import { ROOT_PIN_APPROVALS, installProtection, resolvePinRoot, readRootPin, ROOT_PIN_FILE } from '../../vault/root-pin.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,14 +49,17 @@ function rpc(sock, obj, until = () => true, timeoutMs = 10000) {
 }
 
 /** A disposable identity with a vault + a vaultd harness around it. */
-function fixture(t) {
+function fixture(t, { pinned = false } = {}) {
   const T = fs.mkdtempSync('/tmp/sa-f4-');
   const env = { PATH: process.env.PATH, HOME: T, TMPDIR: T };
+  // ROOT-PINNED configuration (logic test; see the header): a test pin root under T
+  const PINS = path.join(T, 'pins');
+  if (pinned) Object.assign(env, { SCRIPTURE_ARMOR_PIN_ROOT: PINS, SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST: '1' });
   const ID = path.join(T, 'id');
   const sock = path.join(ID, 'vaultd.sock'), ownerSock = path.join(ID, 'owner', 'vaultd.sock.owner');
   const tokenFile = path.join(ID, 'owner', 'vaultd.sock.owner.token');
   const vdir = path.join(ID, 'vault'), cpFile = path.join(ID, 'vault-checkpoint', 'vault-checkpoint.json');
-  const f = { T, env, ID, sock, ownerSock, vdir, cpFile, daemon: null, out: '' };
+  const f = { T, env, ID, sock, ownerSock, vdir, cpFile, PINS, daemon: null, out: '' };
   t.after(async () => {
     if (f.daemon && f.daemon.exitCode === null) { f.daemon.kill('SIGKILL'); await sleep(200); }
     spawnSync('/usr/bin/pkill', ['-f', `airlock.mjs serve --session-dir ${T}/`]);
@@ -94,6 +107,11 @@ function fixture(t) {
     try { return signDockApproval(s, { requestId: e.id, challenge: e.approval_challenge, profileName: e.profile, profile: e.profile_body, grant: s.authorize({ action: 'owner-sign', purpose: DOCK_APPROVAL_CONTEXT, passphrase: who.pass }) }); } finally { s.lock(); }
   };
   f.approve = async (id, who) => (await rpc(ownerSock, { cmd: 'approve', id, owner_token: f.token(), owner_approval: await f.approval(id, who) }))[0];
+  // the admin step: the owner signs a request (normal user), the "admin" installs it (here: test pin root)
+  f.pinRequest = (pass = PASS) => { const r = f.cli(['vault-pin-request'], `${pass}\n`); return { ...r, code: /--expect ([0-9a-f-]+)/.exec(r.stdout)?.[1] ?? null }; };
+  f.pinInstall = (code, extra = []) => spawnSync(process.execPath, [path.join(ROOT, 'vaultd.mjs'), 'vault-pin-install', '--identity-dir', ID, '--expect', String(code), ...extra], { env, encoding: 'utf8' });
+  f.pin = (pass = PASS, extra = []) => { const q = f.pinRequest(pass); assert.equal(q.status, 0, q.stderr + q.stdout); const i = f.pinInstall(q.code, extra); assert.equal(i.status, 0, i.stderr + i.stdout); return JSON.parse(i.stdout.trim().split('\n').at(-1)); };
+  f.signFp = () => loadIdentity(ID).signFp;
   f.airlockPids = () => spawnSync('/usr/bin/pgrep', ['-f', `airlock.mjs serve --session-dir ${T}/`], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean);
   return f;
 }
@@ -177,13 +195,8 @@ test('offline replacement: refused while vaultd runs and without --replace; afte
   assert.equal(m.state, 'pending-approval', JSON.stringify(m));
 });
 
-test('KNOWN LIMIT (measured): a same-user attacker that reads identity.json, forges the binding and RESTARTS vaultd can pin its own vault', { timeout: 120000 }, async (t) => {
-  const f = fixture(t);
-  f.writePolicy({ airlock: { profiles: { review: profile } } });
-  await f.start();
-  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
-  // attacker: own vault in place of the real one, binding re-signed with its keys and re-tagged with the
-  // key derived from the same-user-readable identity.json, then a daemon restart
+// The restart-and-forge attack, as one function so both configurations run the SAME attacker steps.
+async function forgeBindingAndRestart(f) {
   const idDoc = JSON.parse(fs.readFileSync(path.join(f.ID, 'identity.json'), 'utf8'));
   const st = JSON.parse(fs.readFileSync(path.join(f.ID, 'vault-binding.json'), 'utf8'));
   f.daemon.kill('SIGKILL'); await sleep(300);
@@ -196,36 +209,210 @@ test('KNOWN LIMIT (measured): a same-user attacker that reads identity.json, for
   writeBindingFile(path.join(f.ID, 'vault-binding.json'), { binding: forged, incidents: [] }, bindingTagKey(idDoc.seal_priv));
   f.writePolicy({ airlock: { profiles: { evil }, profile_authorizations: { evil: f.sign(ATT, 'evil', evil) } } });
   await f.start();
+  return ATT;
+}
+
+test('UNPINNED — KNOWN LIMIT (measured): a same-user attacker that reads identity.json, forges the binding and RESTARTS vaultd can pin its own vault', { timeout: 120000 }, async (t) => {
+  const f = fixture(t);
+  f.writePolicy({ airlock: { profiles: { review: profile } } });
+  await f.start();
+  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
+  const ATT = await forgeBindingAndRestart(f);
   const d = f.dockOpen('evil'); const m = await d.pend;
   const a = await f.approve(m.id, ATT);
   const fin = await d.final;
-  // This documents the residual risk: it SUCCEEDS. It needed identity.json, a forged binding and a
-  // daemon restart (the live daemon refuses, see airlock-e2e step 8). Closing it needs a pin outside
-  // same-user write reach (vault/F4-APPROVAL-OPTIONS.md).
+  // This documents the residual risk WITHOUT a root pin: it SUCCEEDS. It needed identity.json, a forged binding
+  // and a daemon restart (the live daemon refuses, see airlock-e2e step 8). The ROOT-PINNED test below closes it.
   assert.equal(a?.ok, true, JSON.stringify(a));
   assert.equal(fin.state, 'session-open');
   d.conn.destroy();
 });
 
-test('KNOWN LIMIT (measured): deleting the vault AND the binding, then restarting vaultd, downgrades to legacy token-only docks', { timeout: 90000 }, async (t) => {
+test('ROOT-PINNED: the same forge-binding + restart attack is REFUSED (binding, vault and approval all checked against the root pin)', { timeout: 120000 }, async (t) => {
+  const f = fixture(t, { pinned: true });
+  f.writePolicy({ airlock: { profiles: { review: profile } } });
+  const pin = f.pin();
+  assert.equal(pin.epoch, 1);
+  await f.start();
+  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
+  const ATT = await forgeBindingAndRestart(f);
+  const m = await f.dockPending('evil');
+  assert.equal(m.ok, false, JSON.stringify(m));
+  assert.match(m.error, /vault-binding-does-not-match-root-pin/);
+  // even with the binding file put back to the owner's, the attacker's vault on disk is refused by the root pin
+  // (and the library itself refuses to open it: vault-pin-mismatch)
+  assert.match(fs.readFileSync(path.join(f.ID, 'vaultd.log'), 'utf8'), /"kind":"vault-binding-not-root-pinned"/);
+  // the attacker cannot re-bind the live daemon to its vault: the CLI's own library open refuses the swapped vault
+  const rb = f.cli(['vault-bind'], `${ATTACKER_PASS}\n`);
+  assert.notEqual(rb.status, 0); assert.match(rb.stderr + rb.stdout, /vault-pin-mismatch|root-pin-mismatch/);
+  // ... and a proposal signed in-process (bypassing the CLI) is refused by the daemon
+  const ch = (await rpc(f.ownerSock, { cmd: 'vault-bind-challenge', owner_token: f.token() }))[0];
+  assert.equal(ch.root_pin.state, 'ok');
+  const s = openVault({ dir: f.vdir, checkpoint: f.cp, rootPin: (await import('../../vault/vault.mjs')).ROOT_PIN_IGNORE }).unlock({ passphrase: ATTACKER_PASS });
+  const prop = signBinding(s, { identitySignFp: ch.identity_sign_fp, nonce: ch.nonce, grant: s.authorize({ action: 'owner-sign', purpose: BINDING_CONTEXT, passphrase: ATTACKER_PASS }) }); s.lock();
+  const br = (await rpc(f.ownerSock, { cmd: 'vault-bind', binding: prop, owner_token: f.token() }))[0];
+  assert.equal(br.ok, false); assert.match(br.error, /root-pin-mismatch|vault-pin-mismatch/);
+  void ATT;
+});
+
+test('UNPINNED: deleting the vault AND the binding no longer downgrades to token-only (D5); KNOWN LIMIT (measured): the attacker can then first-bind its OWN vault', { timeout: 120000 }, async (t) => {
   const f = fixture(t);
   f.writePolicy({ airlock: { profiles: { evil } } });
   await f.start();
   assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
-  // live daemon: removing the vault is refused (pinned)
+  // live daemon: removing the vault is refused (pinned in memory)
   fs.rmSync(f.vdir, { recursive: true }); fs.rmSync(path.dirname(f.cpFile), { recursive: true });
   const m1 = await f.dockPending('evil');
   assert.equal(m1.ok, false); assert.match(m1.error, /vault-missing/);
-  // ... but after the binding file is deleted too and vaultd restarts, nothing is left to pin
+  // binding deleted too + restart: D5 — no vault, no dock (no legacy token-only path)
   fs.rmSync(path.join(f.ID, 'vault-binding.json'));
   f.daemon.kill('SIGKILL'); await sleep(300);
   await f.start();
-  const d = f.dockOpen('evil'); const m2 = await d.pend;
-  assert.equal(m2.state, 'pending-approval'); assert.equal(m2.approval_required, 'owner-token');
-  const a = (await rpc(f.ownerSock, { cmd: 'approve', id: m2.id, owner_token: f.token() }))[0];
-  assert.equal(a.ok, true, JSON.stringify(a));
+  const m2 = await f.dockPending('evil');
+  assert.equal(m2.ok, false, JSON.stringify(m2)); assert.match(m2.error, /create and bind a vault first/);
+  // KNOWN LIMIT without a root pin: the attacker creates its own vault, binds it (first bind) and signs+approves
+  createVault({ dir: f.vdir, checkpoint: f.cp, passphrase: ATTACKER_PASS, kdf: KDF_PROFILES.test });
+  const ATT = { dir: f.vdir, checkpoint: f.cp, pass: ATTACKER_PASS };
+  assert.equal(f.cli(['vault-bind'], `${ATTACKER_PASS}\n`).status, 0);
+  f.writePolicy({ airlock: { profiles: { evil }, profile_authorizations: { evil: f.sign(ATT, 'evil', evil) } } });
+  const d = f.dockOpen('evil'); const m3 = await d.pend;
+  assert.equal(m3.state, 'pending-approval', JSON.stringify(m3));
+  assert.equal((await f.approve(m3.id, ATT))?.ok, true);
   assert.equal((await d.final).state, 'session-open');
   d.conn.destroy();
+});
+
+test('ROOT-PINNED: deleting the vault and the binding, then restarting, is REFUSED (no downgrade, no first-bind of another vault, token alone refused)', { timeout: 120000 }, async (t) => {
+  const f = fixture(t, { pinned: true });
+  f.writePolicy({ airlock: { profiles: { evil } } });
+  f.pin();
+  await f.start();
+  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
+  fs.rmSync(f.vdir, { recursive: true }); fs.rmSync(path.dirname(f.cpFile), { recursive: true });
+  fs.rmSync(path.join(f.ID, 'vault-binding.json'));
+  f.daemon.kill('SIGKILL'); await sleep(300);
+  await f.start();
+  const m1 = await f.dockPending('evil');
+  assert.equal(m1.ok, false, JSON.stringify(m1)); assert.match(m1.error, /vault-binding-missing.*root pin names vault/);
+  createVault({ dir: f.vdir, checkpoint: f.cp, passphrase: ATTACKER_PASS, kdf: KDF_PROFILES.test });
+  const ATT = { dir: f.vdir, checkpoint: f.cp, pass: ATTACKER_PASS };
+  const b = f.cli(['vault-bind'], `${ATTACKER_PASS}\n`);
+  assert.notEqual(b.status, 0); assert.match(b.stderr + b.stdout, /vault-pin-mismatch|root-pin-mismatch/);
+  f.writePolicy({ airlock: { profiles: { evil }, profile_authorizations: { evil: f.sign(ATT, 'evil', evil) } } });
+  const m2 = await f.dockPending('evil');
+  assert.equal(m2.ok, false); assert.match(m2.error, /vault-binding-missing|root pin/);
+  // the stolen token alone approves nothing: there is no pending dock to approve, and approve without one is refused
+  const a = (await rpc(f.ownerSock, { cmd: 'approve', owner_token: f.token() }))[0];
+  assert.equal(a.ok, false);
+});
+
+test('ROOT-PINNED: recovery needs the admin step — owner re-creates the vault, re-pin with --replace, re-bind, dock approved; stale/foreign codes refused', { timeout: 150000 }, async (t) => {
+  const f = fixture(t, { pinned: true });
+  f.writePolicy({ airlock: { profiles: { review: profile } } });
+  const p1 = f.pin();
+  await f.start();
+  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
+  // the owner loses the vault and creates a new one (new vault id + owner keys)
+  fs.rmSync(f.vdir, { recursive: true }); fs.rmSync(path.dirname(f.cpFile), { recursive: true });
+  const NEWPASS = `${PASS} new`;
+  createVault({ dir: f.vdir, checkpoint: f.cp, passphrase: NEWPASS, kdf: KDF_PROFILES.test });
+  const NEW = { dir: f.vdir, checkpoint: f.cp, pass: NEWPASS };
+  // the owner cannot just re-bind: the root pin still names the old vault
+  const rb = f.cli(['vault-bind'], `${NEWPASS}\n`);
+  assert.notEqual(rb.status, 0); assert.match(rb.stderr + rb.stdout, /vault-pin-mismatch/);
+  const q = f.pinRequest(NEWPASS); assert.equal(q.status, 0, q.stderr);
+  assert.match(q.stdout, new RegExp(`--replace ${p1.vault_id}`));
+  // admin step refusals: wrong code, missing --replace
+  assert.match(f.pinInstall('0000-0000-0000-0000', ['--replace', p1.vault_id]).stderr, /does not match the request code/);
+  assert.match(f.pinInstall(q.code).stderr, new RegExp(`pinned to vault ${p1.vault_id}.*--replace ${p1.vault_id}`));
+  const ok = f.pinInstall(q.code, ['--replace', p1.vault_id]);
+  assert.equal(ok.status, 0, ok.stderr);
+  const p2 = JSON.parse(ok.stdout.trim().split('\n').at(-1));
+  assert.equal(p2.epoch, 2); assert.equal(p2.replaced, p1.vault_id);
+  // replaying the old (epoch 1) request is refused
+  assert.match(f.pinInstall(q.code, ['--replace', p1.vault_id]).stderr, /epoch 2 must be 3/);
+  // the owner re-binds the live daemon to the re-pinned vault and the dock works
+  const b2 = f.cli(['vault-bind'], `${NEWPASS}\n`);
+  assert.equal(b2.status, 0, b2.stderr + b2.stdout);
+  f.writePolicy({ airlock: { profiles: { review: profile }, profile_authorizations: { review: f.sign(NEW, 'review', profile) } } });
+  const d = f.dockOpen('review'); const m = await d.pend;
+  assert.equal(m.state, 'pending-approval', JSON.stringify(m));
+  assert.equal((await f.approve(m.id, NEW))?.ok, true);
+  assert.equal((await d.final).state, 'session-open');
+  d.conn.destroy();
+});
+
+test('ROOT-PINNED: a missing, tampered or foreign-identity pin REFUSES docks (never "unpinned")', { timeout: 120000 }, async (t) => {
+  const f = fixture(t, { pinned: true });
+  f.writePolicy({ airlock: { profiles: { review: profile }, profile_authorizations: { review: f.sign(f.REAL, 'review', profile) } } });
+  f.pin();
+  await f.start();
+  assert.equal(f.cli(['vault-bind'], `${PASS}\n`).status, 0);
+  const d0 = f.dockOpen('review'); const m0 = await d0.pend;
+  assert.equal(m0.state, 'pending-approval', JSON.stringify(m0)); d0.conn.destroy();
+  const pinFile = path.join(f.PINS, f.signFp(), ROOT_PIN_FILE);
+  const good = fs.readFileSync(pinFile, 'utf8');
+  // tampered (the body no longer matches the owner signature)
+  const doc = JSON.parse(good); doc.body.approval = 'peer-codesign'; fs.writeFileSync(pinFile, JSON.stringify(doc));
+  let m = await f.dockPending('review');
+  assert.equal(m.ok, false); assert.match(m.error, /root-pin-invalid: root-pin-bad-signature/);
+  // missing file, directory still there (the identity is marked pinned)
+  fs.rmSync(pinFile);
+  m = await f.dockPending('review');
+  assert.equal(m.ok, false); assert.match(m.error, /root-pin-invalid: root-pin-missing/);
+  assert.equal(readRootPin({ identitySignFp: f.signFp(), env: f.env }).state, 'invalid');
+  fs.writeFileSync(pinFile, good);
+  // a REPLACED identity.json (another identity in the owner's identity dir) is not "unpinned": the pin names this dir
+  const foreign = readRootPin({ identitySignFp: 'b'.repeat(64), identityDir: f.ID, env: f.env });
+  assert.equal(foreign.state, 'invalid'); assert.match(foreign.reason, /root-pin-names-another-identity/);
+  m = await f.dockPending('review');
+  assert.equal(m.state, 'pending-approval', JSON.stringify(m));
+});
+
+test('D5: an identity with NO vault refuses docks with "create and bind a vault first" (no legacy token-only docks)', { timeout: 60000 }, async (t) => {
+  const f = fixture(t);
+  fs.rmSync(f.vdir, { recursive: true }); fs.rmSync(path.dirname(f.cpFile), { recursive: true });
+  f.writePolicy({ airlock: { profiles: { review: profile } } });
+  await f.start();
+  const m = await f.dockPending('review');
+  assert.equal(m.ok, false, JSON.stringify(m)); assert.match(m.error, /create and bind a vault first/);
+});
+
+test('root pin unit: provider list matches owner-approval; C1 measured — this checkout is user-writable, so the test pin root override is honoured here (and ignored in a root-protected install: container proof)', () => {
+  assert.deepEqual([...ROOT_PIN_APPROVALS].sort(), Object.keys(APPROVAL_PROVIDERS).sort());
+  const prot = installProtection();
+  assert.equal(typeof prot.protected, 'boolean');
+  if (process.getuid() !== 0) {
+    assert.equal(prot.protected, false, 'a source checkout owned by the user is NOT a protected install (C1)');
+    assert.ok(prot.problems.length > 0);
+    const r = resolvePinRoot({ env: { SCRIPTURE_ARMOR_PIN_ROOT: '/tmp/x-pins', SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST: '1' } });
+    assert.equal(r.root, '/tmp/x-pins'); assert.equal(r.trust, 'insecure-test');
+  }
+  // without the insecure-test flag a user-owned pin root is judged as root-owned and REFUSED
+  const T = fs.mkdtempSync('/tmp/sa-f4p-');
+  try {
+    const fp = 'a'.repeat(64); fs.mkdirSync(path.join(T, fp)); fs.writeFileSync(path.join(T, fp, ROOT_PIN_FILE), '{}');
+    const r = readRootPin({ identitySignFp: fp, env: { SCRIPTURE_ARMOR_PIN_ROOT: T } });
+    assert.equal(r.state, 'invalid'); assert.match(r.reason, /root-pin-not-root-owned/);
+  } finally { fs.rmSync(T, { recursive: true, force: true }); }
+});
+
+test('library-level: openVault REFUSES a swapped vault in a root-pinned directory (vault-pin-mismatch); the pinned vault opens', { timeout: 60000 }, async (t) => {
+  const f = fixture(t, { pinned: true });
+  f.pin();
+  const saved = { a: process.env.SCRIPTURE_ARMOR_PIN_ROOT, b: process.env.SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST };
+  process.env.SCRIPTURE_ARMOR_PIN_ROOT = f.env.SCRIPTURE_ARMOR_PIN_ROOT; process.env.SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST = '1';
+  t.after(() => { for (const [k, v] of [['SCRIPTURE_ARMOR_PIN_ROOT', saved.a], ['SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST', saved.b]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+  const st = openVault({ dir: f.vdir, checkpoint: f.cp }).status();
+  assert.equal(st.state, 'locked'); assert.equal(st.rootPin, 'ok');
+  // same-user swap of vault + checkpoint
+  const A = path.join(f.T, 'attacker'); const acp = createFileCheckpoint(path.join(A, 'cp.json'));
+  createVault({ dir: path.join(A, 'vault'), checkpoint: acp, passphrase: ATTACKER_PASS, kdf: KDF_PROFILES.test });
+  fs.rmSync(f.vdir, { recursive: true }); fs.cpSync(path.join(A, 'vault'), f.vdir, { recursive: true }); fs.copyFileSync(path.join(A, 'cp.json'), f.cpFile);
+  assert.throws(() => openVault({ dir: f.vdir, checkpoint: f.cp }), (e) => e.code === 'vault-pin-mismatch');
+  // a symlinked vault dir is refused too
+  fs.rmSync(f.vdir, { recursive: true }); fs.symlinkSync(path.join(A, 'vault'), f.vdir);
+  assert.throws(() => openVault({ dir: f.vdir, checkpoint: acp }), (e) => e.code === 'vault-root-pin-invalid' || e.code === 'vault-pin-mismatch');
 });
 
 test('F-9: SIGKILL of vaultd -> the supervised airlock child exits on its own and removes its session dir', { timeout: 90000 }, async (t) => {

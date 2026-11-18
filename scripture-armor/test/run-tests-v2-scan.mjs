@@ -26,6 +26,7 @@ import {
 import { scanFile, scanDigestOf } from '../scan.mjs';
 const scanRec = async (f, opts) => (await scanFile(f, opts)).record;
 import { TERMS_VERSION, termsSha256 } from '../terms.mjs';
+import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
 
 const execFileP = promisify(execFile);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -79,6 +80,7 @@ function clearPolicy(storeDir) { try { fs.unlinkSync(path.join(storeDir, 'policy
 
 async function startDaemon(storeDir, { windowS = 120 } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
+  chooseLegacyOwnerActs(storeDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir], {
     env: { ...process.env, VAULTD_WINDOW_S: String(windowS) },
     stdio: ['ignore', 'pipe', 'pipe'],

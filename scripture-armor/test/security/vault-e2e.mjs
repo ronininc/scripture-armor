@@ -134,12 +134,30 @@ const firstFile = (d, re) => path.join(d, fs.readdirSync(d).find((f) => re.test(
   reset(); cpy(path.join(BK, 'v1'), V); { const r = probe(); check('ROLLBACK: older vault files restored alone (checkpoint kept) detected', /rollback/.test(r), r); }
   reset(); cpy(path.join(BK, 'v1'), V); fs.copyFileSync(path.join(BK, 'cp1.json'), CPF); { const r = probe(); check('ROLLBACK: older vault files + older checkpoint restored together is NOT detected (software tier, no hardware counter) — expected, documented', r === 'opens', r); }
   reset(); { // swap in an entirely different (attacker-made) vault + its checkpoint
+    // The swap targets the vault under test. With VAULT_E2E_PINNED_VAULT (+ VAULT_E2E_PINNED_CHECKPOINT) the target is
+    // a vault that an ADMIN has root-pinned (D1(b), vault/root-pin.mjs; set up by test/security/f4-rootpin-container.proof.mjs
+    // in a Linux container); otherwise it is this run's own vault, which has no root pin, and the check FAILS on purpose:
+    // nothing in the software tier stops a same-user writer there (F-4). The assertion is the same in both cases.
+    const PV = process.env.VAULT_E2E_PINNED_VAULT || null, PCP = process.env.VAULT_E2E_PINNED_CHECKPOINT || null;
+    const TV = PV || V, TCP = PV ? PCP : CPF;
+    const sx = PV ? { dir: TV, cp: TCP } : {};
+    if (PV) {
+      const pre = w('status', R, { ...sx, unlock: false });
+      check('pinned configuration active: the ROOT-PINNED vault opens LOCKED before the swap and reports rootPin=ok', pre.ok && pre.status?.state === 'locked' && pre.status?.rootPin === 'ok', pre.error || `rootPin=${pre.status?.rootPin}`);
+      cpy(TV, path.join(BK, 'pinned-v')); fs.copyFileSync(TCP, path.join(BK, 'pinned-cp.json'));
+    } else info('F-4 swap target', 'no root pin configured for this run (VAULT_E2E_PINNED_VAULT unset): the next check measures the unprotected software tier and is expected to FAIL');
     const A = path.join(R, 'attacker'); fs.mkdirSync(A); const acp = createFileCheckpoint(path.join(A, 'cp.json'));
     createVault({ dir: path.join(A, 'vault'), checkpoint: acp, passphrase: 'attacker passphrase 1234', kdf: KDF_PROFILES.test });
-    const before = w('status', R, { unlock: false }).ownerFp;
-    cpy(path.join(A, 'vault'), V); fs.copyFileSync(path.join(A, 'cp.json'), CPF);
-    const s = w('status', R);
-    check('VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4]', !(s.ok && s.status?.state === 'locked' && s.ownerFp !== before), `locked open ok=${s.ok}, ownerFp changed=${s.ownerFp !== before}, unlock with user passphrase: ${s.unlock?.ok ? 'ok' : s.unlock?.error}`);
+    const before = w('status', R, { ...sx, unlock: false }).ownerFp;
+    cpy(path.join(A, 'vault'), TV); fs.copyFileSync(path.join(A, 'cp.json'), TCP);
+    const s = w('status', R, sx);
+    check('VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4]', !(s.ok && s.status?.state === 'locked' && s.ownerFp !== before), `locked open ok=${s.ok}, ownerFp changed=${s.ownerFp !== before}, unlock with user passphrase: ${s.unlock?.ok ? 'ok' : s.unlock?.error}${s.ok ? '' : `, refused: ${s.error}`}`);
+    if (PV) {
+      check('pinned configuration: the swap is refused BY THE ROOT PIN (vault-pin-mismatch), not by some other error', !s.ok && /^vault-pin-mismatch/.test(s.error || ''), s.error);
+      cpy(path.join(BK, 'pinned-v'), TV); fs.copyFileSync(path.join(BK, 'pinned-cp.json'), TCP); // leave the fixture as found
+      const post = w('status', R, { ...sx, unlock: false });
+      check('pinned configuration: the real vault opens again once restored', post.ok && post.status?.rootPin === 'ok', post.error);
+    }
   }
   reset(); { // stray / unreferenced files are ignored, not trusted
     fs.writeFileSync(path.join(V, 'entries', 'evil-v1-0000.json'), '{"x":1}'); const s = w('status', R); check('unreferenced injected entry file ignored (warning), not trusted', s.ok && s.status.warnings.some((x) => /unreferenced/.test(x)));

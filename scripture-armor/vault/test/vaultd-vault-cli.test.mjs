@@ -11,8 +11,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openVault } from '../vault.mjs';
+import { openVault, createVault } from '../vault.mjs';
 import { createFileCheckpoint } from '../checkpoint.mjs';
+import { KDF_PROFILES } from '../primitives.mjs';
+import { authorizeDockProfile, DOCK_PROFILE_CONTEXT } from '../airlock-profiles.mjs';
+import { signDockApproval, DOCK_APPROVAL_CONTEXT } from '../owner-approval.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VAULTD = path.join(ROOT, 'vaultd.mjs');
@@ -255,8 +258,20 @@ test('vault-recover then re-bind: daemon must be stopped; recovery opens a bindi
 
 test('dock-close: only the connection that opened the dock (or the owner channel) may close it', { timeout: 120000 }, async (t) => {
   const f = fixture(t, 'dock');
-  fs.writeFileSync(path.join(f.ID, 'policy.json'), JSON.stringify({ airlock: { profiles: { review: { classes: ['text'], plaintext_code: false } } } }), { mode: 0o600 });
+  // D5 (F-4, 2026-11-17): docks need a vault bound to the identity; the owner signs the profile and each approval
+  const cp = createFileCheckpoint(f.cpFile);
+  createVault({ dir: f.vdir, checkpoint: cp, passphrase: PASS, kdf: KDF_PROFILES.test });
+  const withOwner = (purpose, fn) => { const s = openVault({ dir: f.vdir, checkpoint: cp }).unlock({ passphrase: PASS }); try { return fn(s, s.authorize({ action: 'owner-sign', purpose, passphrase: PASS })); } finally { s.lock(); } };
+  const review = { classes: ['text'], plaintext_code: false };
+  fs.writeFileSync(path.join(f.ID, 'policy.json'), JSON.stringify({ airlock: { profiles: { review }, profile_authorizations: { review: withOwner(DOCK_PROFILE_CONTEXT, (s, grant) => authorizeDockProfile(s, { name: 'review', profile: review, grant })) } } }), { mode: 0o600 });
   await f.start();
+  const bind = f.sync(['vault-bind', '--socket', f.sock, '--passphrase-stdin'], `${PASS}\n`);
+  assert.equal(bind.status, 0, bind.stderr + bind.stdout);
+  const approveSigned = async (id) => {
+    const e = ((await rpc(f.ownerSock, { cmd: 'pending', owner_token: f.token() }))[0]?.pending || []).find((x) => x.id === id);
+    const owner_approval = withOwner(DOCK_APPROVAL_CONTEXT, (s, grant) => signDockApproval(s, { requestId: e.id, challenge: e.approval_challenge, profileName: e.profile, profile: e.profile_body, grant }));
+    return (await rpc(f.ownerSock, { cmd: 'approve', id, owner_token: f.token(), owner_approval }))[0];
+  };
   const airlockPids = () => spawnSync('/usr/bin/pgrep', ['-f', `airlock.mjs serve --session-dir ${f.T}/`], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean);
   // opener A keeps its connection open
   const openDock = () => {
@@ -270,7 +285,9 @@ test('dock-close: only the connection that opened the dock (or the owner channel
   const A = openDock();
   const pend = await A.until((m) => m.state === 'pending-approval' || m.ok === false);
   assert.equal(pend.state, 'pending-approval', JSON.stringify(pend));
-  const ap = (await rpc(f.ownerSock, { cmd: 'approve', id: pend.id, owner_token: f.token() }))[0];
+  const tokOnly = (await rpc(f.ownerSock, { cmd: 'approve', id: pend.id, owner_token: f.token() }))[0];
+  assert.equal(tokOnly.ok, false, 'the owner token alone does not approve a vault-bound dock');
+  const ap = await approveSigned(pend.id);
   assert.equal(ap.ok, true, JSON.stringify(ap));
   const sess = await A.until((m) => m.state === 'session-open' || m.ok === false);
   assert.equal(sess.state, 'session-open', JSON.stringify(sess));
@@ -298,7 +315,7 @@ test('dock-close: only the connection that opened the dock (or the owner channel
   let p2 = null;
   for (let i = 0; i < 100 && !p2; i++) { await sleep(100); p2 = cliOut.split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((m) => m?.state === 'pending-approval'); }
   assert.ok(p2, cliOut);
-  assert.equal((await rpc(f.ownerSock, { cmd: 'approve', id: p2.id, owner_token: f.token() }))[0].ok, true);
+  assert.equal((await approveSigned(p2.id)).ok, true);
   await new Promise((r) => cliOpen.on('close', r));
   const s2 = cliOut.split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).find((m) => m?.state === 'session-open');
   assert.ok(s2, cliOut);
