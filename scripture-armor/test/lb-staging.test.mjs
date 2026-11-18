@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
-const { runLbStaging, packagedContextReason, STAGING_LABEL } = await import('./staging/lb-staging.mjs');
+const { runLbStaging, registerCurl, packagedContextReason, STAGING_LABEL } = await import('./staging/lb-staging.mjs');
 
 test('LB staging: TEST receipt + loopback-only signed scope; out-of-scope / non-loopback refused; production refused; no tool without the gate', async () => {
   const lines = [];
@@ -36,6 +36,20 @@ test('LB staging: TEST receipt + loopback-only signed scope; out-of-scope / non-
   const ev = JSON.parse(fs.readFileSync(r.evidenceFile, 'utf8'));
   assert.equal(ev.label, STAGING_LABEL); assert.match(ev.issuer.keyId, /^TEST-ONLY/);
   assert.doesNotMatch(JSON.stringify(ev), /PRIVATE KEY/);
+});
+
+test('LB staging: a registration made separately (--register-only, the heavy step) is read back and re-hashed, not trusted', async () => {
+  const scan = tmp('lb-stg-reg-');
+  const rec = await registerCurl({ out: scan });
+  assert.equal(rec.status, 'refused'); // no scan engine configured here -> fail closed
+  const reg = path.join(scan, 'user-supplied.json');
+  const r = await runLbStaging({ out: tmp('lb-stg-'), userSuppliedRegistry: reg, log: () => {} });
+  assert.deepEqual(r.checks.filter((c) => !c.pass).map((c) => c.id), []);
+  assert.equal(r.results.userSupplied.status, 'refused'); assert.equal(r.results.toolAvailable, false);
+  // tampering the registry to "admitted" does not help: the pin must still match the real bytes
+  const j = JSON.parse(fs.readFileSync(reg, 'utf8')); j.tools.curl.status = 'admitted'; j.tools.curl.pinnedSha256 = 'f'.repeat(64); fs.writeFileSync(reg, JSON.stringify(j));
+  const t = await runLbStaging({ out: tmp('lb-stg-'), userSuppliedRegistry: reg, log: () => {} });
+  assert.equal(t.results.toolAvailable, false); assert.match(t.results.userSupplied.resolve.reason, /changed since registration/);
 });
 
 test('LB staging refuses to run from a packaged bundle or an .app', () => {
