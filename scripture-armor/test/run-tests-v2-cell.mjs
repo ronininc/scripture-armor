@@ -23,7 +23,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
 import {
   loadIdentity, sealPlaintext, parseScriptureFile, frameDigest,
   ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor,
@@ -57,7 +57,10 @@ function run(file, args, { input = null, env = {}, cwd = ROOT } = {}) {
 }
 const armor = (args, opts) => run(NODE, [ARMOR, ...args], opts);
 const armorV1 = (args, opts) => run(NODE, [path.join(V1, 'armor.mjs'), ...args], opts);
-const vaultdCli = (args, opts) => run(NODE, [VAULTD, ...args], opts);
+// C2: owner acts through the CLI sign with the test owner's passphrase (--passphrase-stdin)
+const vaultdCli = (args, opts = {}) => (OWNER_ACT_CLI.has(args[0])
+  ? run(NODE, [VAULTD, ...args, '--passphrase-stdin'], { ...opts, input: dockOwner(identityDirOf(args)).passphraseInput() })
+  : run(NODE, [VAULTD, ...args], opts));
 
 const BLOCKS = new Map();
 function publicBlockOf(dir) {
@@ -96,7 +99,9 @@ function vaultLog(storeDir) {
 // Phase 4 (FIX 1 + FIX 3): owner acts ride the owner socket; registry
 // entries are found by canary (v3 frames carry no plaintext hash to
 // look an entry up by — the entry's digest is a keyed commitment).
-function ownerRpc(socket, obj) {
+// C2: owner acts are signed by the store's test owner (dock-owner.mjs); refusal at the gate fails fast
+function ownerRpc(socket, obj) { return dockOwner(path.dirname(socket)).ownerAct(ownerRpcRaw, socket, obj); }
+function ownerRpcRaw(socket, obj) {
   let token = '';
   try { token = fs.readFileSync(ownerTokenPathFor(path.dirname(socket)), 'utf8').trim(); } catch {}
   return rpcOnce(ownerSocketFor(path.dirname(socket)), { ...obj, owner_token: token });
@@ -113,7 +118,7 @@ function entryForPkg(storeDir, pkgPath) {
 
 async function startDaemon(storeDir, { windowMs = 120000 } = {}) {
   const socket = path.join(storeDir, 'vaultd.sock');
-  chooseLegacyOwnerActs(storeDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
+  dockOwner(storeDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', String(windowMs)], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
   });

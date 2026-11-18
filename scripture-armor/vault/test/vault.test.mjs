@@ -78,7 +78,9 @@ test('explicit-add-only: bytes only, no paths, no discovery/import API; ids and 
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: [], grant: g() }), /purpose/);
   assert.throws(() => s.addEntry({ id: '../a', secret: Buffer.from('x'), purposes: ['x'], grant: s.authorize({ action: 'add', entryId: '../a', passphrase: PASS }) }), /entry-invalid/);
   assert.throws(() => s.addEntry({ id: 'a', secret: Buffer.from('x'), purposes: ['x'] }), /authorization-required/);
-  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'VaultError', 'createVault', 'discardInterruptedVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
+  // 2026-11-17 (F-4 D1(b)): + ROOT_PIN_IGNORE, the frozen token the admin re-pin step passes to openVault (see
+  // test/security/f4-owner-approval.test.mjs "ROOT_PIN_IGNORE: export / consumers consistent"). Still no path/import API.
+  assert.deepEqual(Object.keys(vaultModule).sort(), ['FORMAT', 'ROOT_PIN_IGNORE', 'VaultError', 'createVault', 'discardInterruptedVault', 'openVault', 'ownerKeysFp', 'recoverVault', 'validatePassphrase', 'verifyOwnerSignature', 'vkCommitment']);
   assert.deepEqual(Object.keys(s).sort(), ['addEntry', 'authorize', 'deleteEntry', 'list', 'lock', 'ownerPublicKeys', 'ownerSign', 'record', 'release', 'rotateOwnerKeys', 'rotateVaultKey', 'setRecord', 'status', 'unlockedWith']);
   // 2026-11-17 (F-7/F-8): + discardInterruptedVault; recoverVault/rotateVaultKey(newRecovery) take confirmWords.
   // 2026-11-17: record/setRecord hold PUBLIC, non-secret bindings only (records-airlock.test.mjs).

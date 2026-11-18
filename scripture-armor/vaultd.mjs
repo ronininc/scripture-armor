@@ -247,7 +247,8 @@ async function clientMain(cmd, flags, pos) {
     const vaultdPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vaultd.mjs');
     if (cmd === 'vault-pin-status') {
       const prot = rp.installProtection();
-      console.log(JSON.stringify({ ok: true, identity_sign_fp: idv.signFp, root_pin: rp.rootPinSummary(rp.readRootPin({ identitySignFp: idv.signFp, identityDir: dir })), install_protected: prot.protected, install_problems: prot.problems.slice(0, 3) }));
+      const rpin = rp.readRootPin({ identitySignFp: idv.signFp, identityDir: dir });
+      console.log(JSON.stringify({ ok: true, identity_sign_fp: idv.signFp, root_pin: rp.rootPinSummary(rpin), install_protected: prot.protected, install_problems: prot.problems.slice(0, 3), f4_protection: rp.pinTierSummary(rpin, prot) }));
       return;
     }
     if (cmd === 'vault-pin-request') {
@@ -2815,6 +2816,9 @@ function serve(flags) {
         if (rpin.state === 'invalid') console.error(`vault-root-pin: INVALID (${rpin.reason}) — docks are refused until the admin re-installs the pin (sudo node vaultd.mjs vault-pin-install …)`);
         if (rpin.state === 'ok' && !prot.protected) console.error(`vault-root-pin: pinned (epoch ${rpin.pin.epoch}), but this install is USER-WRITABLE (${prot.problemCount} path(s), first: ${prot.problems[0]}) — review C1: a same-user attacker can patch vaultd/node; the pin binds only a root-owned install`);
         if (rpin.trust === 'insecure-test') console.error('vault-root-pin: TEST pin root (SCRIPTURE_ARMOR_PIN_ROOT_INSECURE_TEST=1) — user-owned, protects nothing');
+        const tier = m.rp.pinTierSummary(rpin, prot);
+        log({ event: 'f4-protection', tier: tier.tier, enforced: tier.enforced, open: tier.open });
+        if (!tier.enforced) console.error(`F-4 host pin tier: NOT ENFORCED — ${tier.tier}. Still possible for a same-user attacker: ${tier.open.join('; ')}. Fail-closed here: ${tier.closes.join('; ')}.`);
       }
       const r = m.oa.readBindingFile(VAULT_BINDING_FILE, m.oa.bindingTagKey(id.seal_priv), { identitySignFp: id.signFp });
       vaultBinding.state = r.state;
@@ -3881,6 +3885,7 @@ function serve(flags) {
               terms_version: TERMS_VERSION,
               terms_accepted_by_owner: hasCurrentAcceptance(dir, 'owner'),
               vault_binding: vaultBindingSummary(),
+              f4_protection: vaultMods ? vaultMods.rp.pinTierSummary(readIdentityRootPin(vaultMods)) : { tier: 'unknown (vault modules not loaded yet)', enforced: false },
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
               // byte-identical to v1 here (JSON drops undefined).

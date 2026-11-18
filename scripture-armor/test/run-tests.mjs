@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
 import { mkdtempForSockets } from './socket-tmp.mjs';
-import { chooseLegacyOwnerActs } from './dock-owner.mjs'; // C2 legacy choice for vault-less stores
+import { dockOwner, OWNER_ACT_CLI, identityDirOf } from './dock-owner.mjs'; // C2: signed owner acts
 import {
   parseScriptureFile, frameSignData, loadIdentity, loadAddressBook, sealPlaintext,
 } from '../armor.mjs';
@@ -56,7 +56,8 @@ async function run(file, args, opts = {}) {
   }
 }
 const armor = (args) => run(NODE, [ARMOR, ...args]);
-const vaultd = (args) => run(NODE, [VAULTD, ...args]);
+// C2: owner acts through the CLI sign with the test owner's passphrase (--passphrase-stdin), as the owner does
+const vaultd = (args) => (OWNER_ACT_CLI.has(args[0]) ? dockOwner(identityDirOf(args)).cli(args) : run(NODE, [VAULTD, ...args]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Approve every pending daemon request (by id) until `child` exits.
@@ -84,7 +85,7 @@ async function approveUntilDone(child, sockArgs) {
 }
 
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
-  chooseLegacyOwnerActs(idDir); // C2: owner's documented legacy choice for vault-less stores (test/dock-owner.mjs)
+  dockOwner(idDir).ensure(); // C2: every daemon store has a TEST owner vault; owner acts are signed (test/dock-owner.mjs)
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];
