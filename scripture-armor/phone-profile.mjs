@@ -13,6 +13,7 @@
 // This module validates only that the profile is well-formed and would present those payloads for the user to accept.
 
 import crypto from 'node:crypto';
+// redTeamSurfaceHtml is defined below and used by the CLI for the LOCAL (on-device) web clip.
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const uuid = () => crypto.randomUUID().toUpperCase();
@@ -52,7 +53,8 @@ export function dnsPayload({ name = 'Scripture Armor DNS', identifier, mode = 'd
  * Web Clip payload — installing the profile deposits a home-screen icon opening `url`.
  * @returns payload dict XML
  */
-export function webClipPayload({ label = 'Scripture Armor', url, identifier, iconPngBase64 = '', fullScreen = true, removable = true }) {
+export function webClipPayload({ label = 'Scripture Armor', url, localHtml = '', identifier, iconPngBase64 = '', fullScreen = true, removable = true }) {
+  if (localHtml) url = 'data:text/html;base64,' + Buffer.from(localHtml, 'utf8').toString('base64');
   const id = identifier || `org.ronininc.scripture-armor.webclip.${uuid()}`;
   const pairs = [
     ['PayloadType', str('com.apple.webClip.managed')],
@@ -102,8 +104,25 @@ if (process.argv[1] && process.argv[1].endsWith('phone-profile.mjs')) {
   const out = opt('--out', 'scripture-armor-phone.mobileconfig');
   const xml = buildPhoneProfile({
     dns: { mode: opt('--servers', null) ? 'plain' : 'doh', dohUrl: opt('--doh', 'https://dns.scripture-armor.example/dns-query'), servers: (opt('--servers', '') || '').split(',').filter(Boolean) },
-    webClip: { label: opt('--clip-label', 'Scripture Armor'), url: opt('--clip-url', 'https://armor.scripture-armor.example/redteam') },
+    webClip: opt('--clip-url', null) ? { label: opt('--clip-label', 'Scripture Armor'), url: opt('--clip-url') } : { label: opt('--clip-label', 'Scripture Armor Red Team'), localHtml: redTeamSurfaceHtml({}) },
   });
   fs.writeFileSync(out, xml);
   process.stdout.write(`wrote ${out} (${Buffer.byteLength(xml)} bytes) — UNSIGNED template; delivery + install happen on the phone with the user's tap.\n`);
+}
+
+// ───────────────────────────── local (on-device) red-team surface (ADDENDUM 15 item correction) ─────────────────
+// A self-contained offline web surface for the home-screen web clip. It loads LOCALLY on the phone from the profile's
+// data: URI — no server, no remote URL, no model. Voice uses the phone's built-in Web Speech APIs. A sandboxed web
+// clip cannot scan networks or read other apps; the real scanning runs on the paired Mac over the local link.
+export function redTeamSurfaceHtml({ orgName = 'Ronin Inc' } = {}) {
+  return [
+    '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Scripture Armor Red Team</title>',
+    '<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#020603;color:#cfe7d8;font:15px/1.5 ui-monospace,Menlo,monospace;min-height:100vh;padding:env(safe-area-inset-top) 16px 24px}h1{font:800 20px Georgia,serif;letter-spacing:.12em;margin:18px 0 2px;color:#e7efe9}.by{color:#6b8a78;font-size:11px;letter-spacing:.14em;margin-bottom:16px}.card{border:1px solid #17402a;background:#060d09;border-radius:12px;padding:14px;margin:10px 0}.mic{width:100%;background:linear-gradient(#123a26,#0c2a1b);border:1px solid #2f7a52;color:#8ff5bd;padding:16px;font:700 14px ui-monospace,Menlo,monospace;border-radius:10px;cursor:pointer}.t{display:flex;flex-wrap:wrap;gap:6px}.t span{border:1px solid #28533c;background:#0a1710;color:#8ff0b5;padding:5px 8px;border-radius:6px;font-size:11px}.n{color:#6b8a78;font-size:12px}#out{min-height:40px;color:#8ff5bd}</style></head><body>',
+    '<h1>SCRIPTURE ARMOR</h1><div class="by">RED TEAM - ON DEVICE - by ' + orgName + '</div>',
+    '<div class="card"><button class="mic" id="mic">● HOLD TO SPEAK</button><div id="out" class="n">Voice uses your iPhone’s built-in speech - no model is loaded.</div></div>',
+    '<div class="card"><div class="n" style="margin-bottom:8px">Toolkit (runs on your paired Mac over the local link):</div><div class="t"><span>nuclei</span><span>nmap</span><span>httpx</span><span>katana</span><span>nikto</span><span>sqlmap</span><span>ffuf</span><span>wapiti</span><span>+22 more</span></div></div>',
+    '<div class="card n">This surface loaded locally on your phone (no server, no remote page). A sandboxed web clip cannot scan networks or read other apps - scanning runs on the paired Mac; this is the controller + voice side.</div>',
+    '<script>var m=document.getElementById("mic"),o=document.getElementById("out");var SR=window.SpeechRecognition||window.webkitSpeechRecognition;var r=null;if(SR){r=new SR();r.onresult=function(e){o.textContent=e.results[0][0].transcript;if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance("Heard: "+e.results[0][0].transcript));};}m.onclick=function(){if(r){o.textContent="Listening...";try{r.start();}catch(e){}}else{o.textContent="Speech recognition is not available on this device.";}};<\/script>',
+    '</body></html>',
+  ].join('');
 }
