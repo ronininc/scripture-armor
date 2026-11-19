@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install Scripture Armor</title><style>body{font:16px -apple-system,system-ui;background:#040606;color:#e8efe9;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+.c{text-align:center;padding:24px}a.btn{display:inline-block;margin-top:18px;background:#47db83;color:#04140b;text-decoration:none;padding:14px 26px;border-radius:10px;font-weight:700}</style></head>
+<body><div class="c"><h1>Scripture Armor</h1><p>by Ronin Inc — your test copy</p>
+<!-- Replace __MANIFEST_HTTPS_URL__ with this page's sibling manifest.plist on the same https staging -->
+<a class="btn" href="itms-services://?action=download-manifest&url=__MANIFEST_HTTPS_URL__">Install to home screen</a>
+<p style="opacity:.6;margin-top:18px;font-size:13px">Tap in Safari on the registered iPhone. Temporary staging — removed after the test.</p></div></body></html>
