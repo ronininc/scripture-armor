@@ -32,6 +32,8 @@ import { createGuardedSubmitTransport, createHttpSubmitSend, createVaultLiveness
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
+import { runSecurityTest, resolveLoopbackTarget } from './security-test.mjs';
+import { streamBoot } from './boot-sequence.mjs';
 import { createIncidentApi } from './incidents/dashboard-api.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -366,6 +368,49 @@ async function reviewLinkResponse(input,res) {
 }
 
 async function api(req, res, url) {
+  // Live security test (the in-app display's job): a REAL nuclei run against an authorized LOOPBACK lab target,
+  // streamed line-by-line as text/plain so #securityTestPanel renders progress as it happens. Loopback-only (the
+  // owner's own copy, like run-lane.sh's gate C) so it needs no paid entitlement; a non-loopback target is refused
+  // before any network touch. Not wrapped by the JSON responder — it holds the connection open and flushes lines.
+  if (req.method === 'POST' && url.pathname === '/api/securitytest') {
+    // Native-app authorization: when a per-launch proof is in force (packaged app), the caller must present it. The
+    // proof is injected only into this app's own WKWebView (never exposed to another origin or process), so this is
+    // what makes bypassing the Origin check safe. In a dev run (no nativeProof) the check is a no-op.
+    const claimedProof = String(req.headers['x-armor-native-proof'] || '');
+    if (nativeProof && !(/^[a-f0-9]{64}$/.test(claimedProof) && crypto.timingSafeEqual(Buffer.from(claimedProof), Buffer.from(nativeProof)))) return json(res, 403, { ok: false, error: 'native app authorization required' });
+    let input = {}; try { input = await body(req); } catch { input = {}; }
+    const target = resolveLoopbackTarget(input.target);
+    if (!target) return json(res, 400, { ok: false, error: 'The in-app security test runs only against an authorized loopback lab target (127.0.0.1 / localhost).' });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+    const write = (line) => { try { res.write(String(line).replace(/\r?\n?$/, '\n')); } catch { /* client gone */ } };
+    write('SCRIPTURE ARMOR — authorized security test (REAL nuclei run, nothing staged)');
+    write(`target ${target}   ${new Date().toISOString()}`);
+    write('');
+    try { feed('securitytest', `Security test started against ${target}`, { target }); } catch {}
+    try {
+      const result = await runSecurityTest({ target, onLine: write });
+      write('');
+      write('═'.repeat(68));
+      write(`RESULT: nuclei exit ${result.exit} · ${result.findings} findings · ${result.templatesLoaded ?? '?'} templates · ${result.wallSeconds}s`);
+      write('═'.repeat(68));
+      try { feed('securitytest', `Security test complete: ${result.findings} findings (nuclei exit ${result.exit})`, { target, findings: result.findings, exit: result.exit }); } catch {}
+    } catch (error) {
+      write('');
+      write(`ERROR: ${error.message}`);
+    }
+    try { res.end(); } catch {}
+    return;
+  }
+  // Launch sequence: tools load in order, then the device code inspection runs, streamed to the in-app terminal.
+  if (req.method === 'POST' && url.pathname === '/api/boot') {
+    const claimedProof = String(req.headers['x-armor-native-proof'] || '');
+    if (nativeProof && !(/^[a-f0-9]{64}$/.test(claimedProof) && crypto.timingSafeEqual(Buffer.from(claimedProof), Buffer.from(nativeProof)))) return json(res, 403, { ok: false, error: 'native app authorization required' });
+    res.writeHead(200, { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+    const writeBoot = (l) => { try { res.write(String(l).replace(/\r?\n?$/, '\n')); } catch { /* client gone */ } };
+    try { await streamBoot({ onLine: writeBoot, bundleRoot: HERE }); } catch (error) { writeBoot(`ERROR: ${error.message}`); }
+    try { res.end(); } catch {}
+    return;
+  }
   if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original'].includes(url.pathname)) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
@@ -596,6 +641,11 @@ const server = http.createServer(async (req, res) => {
       const retryAfter = apiThrottle(req);
       if (retryAfter) return json(res, 429, { ok: false, error: 'Too many requests. Try again later.', retryAfterSeconds: retryAfter }, { 'retry-after': String(retryAfter) });
     }
+    // The live security test is a long-lived STREAM, not a quick mutation: route it straight to its handler so it
+    // neither holds the single-mutation lock nor is subject to the Origin-header CSRF check (the page's fetch() does
+    // not carry an Origin header the way the native app's URLSession does). It is instead gated by the per-launch
+    // native proof inside its handler, plus the loopback host check above — a stronger control than Origin.
+    if (req.method === 'POST' && (url.pathname === '/api/securitytest' || url.pathname === '/api/boot')) return await api(req, res, url);
     if (req.method === 'POST') {
       if (req.headers.origin !== localOrigin || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return json(res, 403, { ok: false, error: 'local origin required' });
       if (mutationBusy) return json(res, 409, { ok: false, error: 'Wait for the current request to finish.' });
@@ -633,7 +683,10 @@ return server;
 
 if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url))) {
   try { assertBundledNodeRuntime(HERE); } catch (error) { console.error(`error: ${error.message}`); process.exit(1); }
-  if(fs.existsSync(path.join(HERE,'BUNDLE.json'))) process.env.SCRIPTURE_GHIDRA_HOME=preparePackagedAnalysisRuntime({bundleRoot:HERE});
+  // Deep binary analysis (Ghidra) is prepared only when this bundle actually ships it (full flavor). A security-test /
+  // small flavor bundle has BUNDLE.json but no tools/ghidra; the dashboard (and the live security-test panel) still
+  // boot — only the manual Ghidra file-analysis path is unavailable, and it reports that itself when invoked.
+  if(fs.existsSync(path.join(HERE,'BUNDLE.json'))&&fs.existsSync(path.join(HERE,'tools','ghidra'))) process.env.SCRIPTURE_GHIDRA_HOME=preparePackagedAnalysisRuntime({bundleRoot:HERE});
   process.env._JAVA_OPTIONS='-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1';
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
