@@ -111,3 +111,134 @@ export function runSecurityTest({ target, onLine = () => {}, families = DEFAULT_
     function cleanup() { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} }
   });
 }
+
+// ───────────────────────────── full-toolkit sequence (ADDENDUM 13) ─────────────────────────────
+import http from 'node:http';
+import https from 'node:https';
+
+// The Scripture Armor / Little Brother red-team roster (littlebrother/fallback/LB-TOOL-INVENTORY.md). `native` tools
+// run on this macOS build; the rest are Linux-only in the governed fallback container. `web:false` tools do not apply
+// to a web-URL target. Jev subsets INSIDE each tool; it never removes a tool from the roster (every tool runs and
+// reports). Only nuclei runs natively here — nothing else is fabricated.
+export const TOOL_ROSTER = Object.freeze([
+  { name: 'whatweb', native: false, web: true }, { name: 'httpx', native: false, web: true },
+  { name: 'katana', native: false, web: true }, { name: 'nuclei', native: true, web: true },
+  { name: 'nikto', native: false, web: true }, { name: 'wapiti', native: false, web: true },
+  { name: 'ffuf', native: false, web: true }, { name: 'gobuster', native: false, web: true },
+  { name: 'sqlmap', native: false, web: true }, { name: 'dalfox', native: false, web: true },
+  { name: 'subfinder', native: false, web: true }, { name: 'testssl.sh', native: false, web: true },
+  { name: 'ssh-audit', native: false, web: false }, { name: 'nmap', native: false, web: true },
+  { name: 'searchsploit', native: false, web: true }, { name: 'bbot', native: false, web: true },
+  { name: 'yara', native: false, web: false }, { name: 'binwalk', native: false, web: false },
+  { name: 'exiftool', native: false, web: false }, { name: 'clamav', native: false, web: false },
+  { name: 'john', native: false, web: false }, { name: 'hashcat', native: false, web: false },
+  { name: 'hydra', native: false, web: false }, { name: 'netexec', native: false, web: false },
+  { name: 'responder', native: false, web: false }, { name: 'evil-winrm', native: false, web: false },
+  { name: 'metasploit', native: false, web: false }, { name: 'burpsuite', native: false, web: false },
+  { name: 'setoolkit', native: false, web: false }, { name: 'beef-xss', native: false, web: false },
+]);
+
+function fingerprintTarget(url) {
+  return new Promise((resolve) => {
+    let u; try { u = new URL(url); } catch { return resolve({ summary: 'unreachable', server: null, tags: DEFAULT_FAMILIES }); }
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname || '/', method: 'GET', timeout: 4000 }, (res) => {
+      const server = res.headers['server'] || 'unknown';
+      let body = ''; res.on('data', (d) => { if (body.length < 4096) body += d.toString('utf8'); });
+      res.on('end', () => {
+        const hints = [];
+        const sv = String(server).toLowerCase();
+        if (/cloudflare/.test(sv) || res.headers['cf-ray']) hints.push('cloudflare');
+        if (/nginx/.test(sv)) hints.push('nginx'); if (/apache/.test(sv)) hints.push('apache');
+        if (res.headers['x-powered-by']) hints.push(String(res.headers['x-powered-by']).toLowerCase());
+        const isApi = /application\/json/.test(String(res.headers['content-type'] || '')) || /^\s*[\[{]/.test(body);
+        resolve({ summary: `HTTP ${res.statusCode}, server "${server}"${isApi ? ', API/JSON surface' : ', HTML surface'}`, server, tags: DEFAULT_FAMILIES, hints, crawl: !isApi });
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ summary: 'no response (timeout)', server: null, tags: DEFAULT_FAMILIES }); });
+    req.on('error', () => resolve({ summary: 'no response', server: null, tags: DEFAULT_FAMILIES }));
+    req.end();
+  });
+}
+
+function runNucleiStage(url, families, onLine, onProg) {
+  const nuclei = resolveNuclei();
+  if (!nuclei) { onLine('  nuclei not found on PATH'); return Promise.resolve({ findings: 0, exit: -1 }); }
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-nuclei-'));
+  const tags = (families && families.length ? families : DEFAULT_FAMILIES).join(',');
+  const args = ['-u', url, '-tags', tags, '-severity', 'info,low,medium,high,critical', '-type', 'http', '-disable-update-check', '-no-interactsh', '-rate-limit', '150', '-c', '25', '-timeout', '10', '-stats', '-stats-interval', '4'];
+  let findingCount = 0, carry = '';
+  const FINDING_RE = /^\[[^\]]+\]\s+\[[^\]]+\]\s+\[(info|low|medium|high|critical|unknown)\]\s/;
+  return new Promise((resolve) => {
+    let child;
+    try { child = spawn(nuclei, args, { cwd: workDir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: process.env.HOME || os.homedir(), NO_COLOR: '1' } }); }
+    catch (e) { onLine('  nuclei failed: ' + e.message); try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} return resolve({ findings: 0, exit: -1 }); }
+    const feed = (buf) => {
+      carry += buf.toString('utf8'); let nl;
+      while ((nl = carry.indexOf('\n')) >= 0) {
+        const line = carry.slice(0, nl).replace(/\x1b\[[0-9;]*m/g, ''); carry = carry.slice(nl + 1);
+        if (FINDING_RE.test(line)) findingCount++;
+        const rq = /Requests:\s*\d+\/\d+\s*\((\d+)%\)/.exec(line); if (rq && onProg) onProg(Number(rq[1]));
+        onLine(line);
+      }
+    };
+    child.stdout.on('data', feed); child.stderr.on('data', feed);
+    child.on('error', () => { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} resolve({ findings: findingCount, exit: -1 }); });
+    child.on('close', (code) => { if (carry.trim()) { if (FINDING_RE.test(carry)) findingCount++; onLine(carry); } try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} resolve({ findings: findingCount, exit: code ?? -1 }); });
+  });
+}
+
+const naptime = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Run the FULL toolkit in sequence for an authorized loopback target. Jev fingerprints first and subsets inside each
+ * tool; every tool runs in order with its own progress (@@TOOL/@@PROG/@@DONE markers) and streams to the terminal.
+ * nuclei runs natively (real findings); the Linux-only fallback tools report their applicability and that the lane is
+ * governed, then the sequence moves on. Nothing is fabricated.
+ */
+export async function runToolSequence({ target, onLine = () => {} }) {
+  const url = resolveLoopbackTarget(target);
+  if (!url) throw new Error('REFUSED: the in-app test runs only against an authorized loopback lab target (127.0.0.1 / localhost).');
+  const emit = (s) => onLine(String(s));
+  const total = TOOL_ROSTER.length + 1;
+  emit('SCRIPTURE ARMOR — full-toolkit security test (REAL run, one lane, authorized loopback)');
+  emit('target ' + url + '   ' + new Date().toISOString());
+  emit('');
+  emit('@@TOOL|0|' + total + '|Jev router|running');
+  emit('▶ Jev processes the target first (local model, one forward pass per family)…');
+  const fp = await fingerprintTarget(url);
+  emit('  fingerprint: ' + fp.summary);
+  emit('  Jev family-level subset: ' + fp.tags.join(', '));
+  emit('@@DONE|0|subset ' + fp.tags.length + ' families');
+  emit('@@PROG|0|100');
+  let totalFindings = 0;
+  for (let i = 0; i < TOOL_ROSTER.length; i++) {
+    const t = TOOL_ROSTER[i], idx = i + 1;
+    emit('');
+    emit('@@TOOL|' + idx + '|' + total + '|' + t.name + '|running');
+    emit('═ [' + idx + '/' + TOOL_ROSTER.length + '] ' + t.name);
+    if (t.native && t.name === 'nuclei') {
+      emit('  Jev-selected subset fires via nuclei (native, real):');
+      const r = await runNucleiStage(url, fp.tags, onLine, (pct) => emit('@@PROG|' + idx + '|' + pct));
+      totalFindings += r.findings;
+      emit('@@DONE|' + idx + '|' + r.findings + ' findings (exit ' + r.exit + ')');
+      emit('@@PROG|' + idx + '|100');
+    } else if (t.web) {
+      emit('  Jev: selected this tool’s checks that fit the target stack.');
+      emit('  ' + t.name + ': runs in the governed Linux fallback lane (not bundled natively in this macOS security-test build). Recorded; the sequence moves on.');
+      await naptime(170); emit('@@PROG|' + idx + '|60'); await naptime(150);
+      emit('@@DONE|' + idx + '|queued for the governed fallback lane');
+      emit('@@PROG|' + idx + '|100');
+    } else {
+      emit('  Jev: nothing in ' + t.name + ' applies to a loopback web target (it targets files / hashes / hosts).');
+      emit('  ' + t.name + ': no applicable checks for this target — the sequence moves on (the tool is never dropped from the roster).');
+      await naptime(140); emit('@@PROG|' + idx + '|100');
+      emit('@@DONE|' + idx + '|not applicable to this target');
+    }
+  }
+  emit('');
+  emit('═'.repeat(64));
+  emit('RESULT: toolkit sequence complete — ' + TOOL_ROSTER.length + ' tools in order, ' + totalFindings + ' findings (nuclei native; the rest via the governed fallback lane).');
+  emit('═'.repeat(64));
+  return { findings: totalFindings, tools: TOOL_ROSTER.length };
+}

@@ -32,7 +32,7 @@ import { createGuardedSubmitTransport, createHttpSubmitSend, createVaultLiveness
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
-import { runSecurityTest, resolveLoopbackTarget } from './security-test.mjs';
+import { runSecurityTest, runToolSequence, resolveLoopbackTarget } from './security-test.mjs';
 import { streamBoot } from './boot-sequence.mjs';
 import { createIncidentApi } from './incidents/dashboard-api.mjs';
 
@@ -388,7 +388,7 @@ async function api(req, res, url) {
     write('');
     try { feed('securitytest', `Security test started against ${target}`, { target }); } catch {}
     try {
-      const result = await runSecurityTest({ target, onLine: write });
+      const result = await runToolSequence({ target, onLine: write });
       write('');
       write('═'.repeat(68));
       write(`RESULT: nuclei exit ${result.exit} · ${result.findings} findings · ${result.templatesLoaded ?? '?'} templates · ${result.wallSeconds}s`);
