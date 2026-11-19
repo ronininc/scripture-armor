@@ -161,30 +161,82 @@ function fingerprintTarget(url) {
   });
 }
 
-function runNucleiStage(url, families, onLine, onProg) {
+
+// Proposed remediation per missing security header (ADDENDUM-2 requirement 2).
+const HEADER_FIX = {
+  'content-security-policy': "Set Content-Security-Policy: default-src 'self'",
+  'strict-transport-security': 'Set Strict-Transport-Security: max-age=63072000; includeSubDomains',
+  'x-frame-options': 'Set X-Frame-Options: DENY',
+  'x-content-type-options': 'Set X-Content-Type-Options: nosniff',
+  'referrer-policy': 'Set Referrer-Policy: no-referrer',
+  'permissions-policy': 'Set Permissions-Policy: geolocation=(), camera=(), microphone=()',
+  'cross-origin-opener-policy': 'Set Cross-Origin-Opener-Policy: same-origin',
+  'cross-origin-resource-policy': 'Set Cross-Origin-Resource-Policy: same-origin',
+  'cross-origin-embedder-policy': 'Set Cross-Origin-Embedder-Policy: require-corp',
+  'clickjacking': 'Set X-Frame-Options: DENY (or a frame-ancestors CSP)',
+};
+function classForId(id){id=(id||'').toLowerCase();if(id.indexOf('cors')>=0)return 'cors';if(/header|hsts|csp|content-security|x-frame|clickjack|cross-origin/.test(id))return 'headers';if(/xss|sqli|injection|lfi|rce|traversal/.test(id))return 'injection';if(/redirect|ssrf/.test(id))return 'redirect';if(/misconfig|default-login|exposed-panel|listing/.test(id))return 'misconfig';return 'exposure';}
+// Capture the live response once (status + headers) so findings carry an extracted artifact, not just a template match.
+function captureResponse(url){
+  return new Promise((resolve) => {
+    let u; try { u = new URL(url); } catch { return resolve({ status: null, map: {}, list: [] }); }
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname || '/', method: 'GET', timeout: 5000 }, (res) => {
+      const map = {}, list = [];
+      for (const k of Object.keys(res.headers)) { map[k.toLowerCase()] = String(res.headers[k]); list.push(k + ': ' + res.headers[k]); }
+      res.resume();
+      resolve({ status: res.statusCode, map, list });
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ status: null, map: {}, list: [] }); });
+    req.on('error', () => resolve({ status: null, map: {}, list: [] }));
+    req.end();
+  });
+}
+// Build one @@FINDING marker (base64 JSON) with extracted proof + proposed fix + confirmed/unproven label.
+function findingMarker(id, severity, cap) {
+  const idl = String(id).toLowerCase();
+  const header = idl.indexOf(':') >= 0 ? idl.slice(idl.lastIndexOf(':') + 1) : '';
+  const isHeader = Boolean(HEADER_FIX[header]);
+  let label, fix, proof;
+  if (isHeader) {
+    const present = cap.map[header] !== undefined;
+    label = present ? 'unproven' : 'confirmed';
+    fix = HEADER_FIX[header];
+    proof = present
+      ? 'Header "' + header + '" IS present ("' + cap.map[header] + '") on the live response — template matched but this is not a gap; review.'
+      : 'Extracted from the live HTTP ' + (cap.status || '') + ' response: security header "' + header + '" is ABSENT. Headers as received: ' + (cap.list.join(' | ') || '(none captured)');
+  } else {
+    label = 'unproven';
+    fix = 'Confirm manually with a captured artifact before reporting; do not present as a breach without extracted proof.';
+    proof = 'Template match only (no extracted artifact captured for this check): [' + id + '] [' + severity + ']';
+  }
+  const obj = { id, severity, cat: classForId(id), label, fix, proof };
+  return '@@FINDING|' + Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+}
+
+async function runNucleiStage(url, families, onLine, onProg) {
   const nuclei = resolveNuclei();
-  if (!nuclei) { onLine('  nuclei not found on PATH'); return Promise.resolve({ findings: 0, exit: -1 }); }
+  if (!nuclei) { onLine('  nuclei not found on PATH'); return { findings: 0, exit: -1 }; }
+  const cap = await captureResponse(url);
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-nuclei-'));
   const tags = (families && families.length ? families : DEFAULT_FAMILIES).join(',');
   const args = ['-u', url, '-tags', tags, '-severity', 'info,low,medium,high,critical', '-type', 'http', '-disable-update-check', '-no-interactsh', '-rate-limit', '150', '-c', '25', '-timeout', '10', '-stats', '-stats-interval', '4'];
   let findingCount = 0, carry = '';
-  const FINDING_RE = /^\[[^\]]+\]\s+\[[^\]]+\]\s+\[(info|low|medium|high|critical|unknown)\]\s/;
-  return new Promise((resolve) => {
+  const FINDING_RE = /^\[([^\]]+)\]\s+\[[^\]]+\]\s+\[(info|low|medium|high|critical|unknown)\]\s/;
+  return await new Promise((resolve) => {
     let child;
     try { child = spawn(nuclei, args, { cwd: workDir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: process.env.HOME || os.homedir(), NO_COLOR: '1' } }); }
     catch (e) { onLine('  nuclei failed: ' + e.message); try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} return resolve({ findings: 0, exit: -1 }); }
-    const feed = (buf) => {
-      carry += buf.toString('utf8'); let nl;
-      while ((nl = carry.indexOf('\n')) >= 0) {
-        const line = carry.slice(0, nl).replace(/\x1b\[[0-9;]*m/g, ''); carry = carry.slice(nl + 1);
-        if (FINDING_RE.test(line)) findingCount++;
-        const rq = /Requests:\s*\d+\/\d+\s*\((\d+)%\)/.exec(line); if (rq && onProg) onProg(Number(rq[1]));
-        onLine(line);
-      }
+    const handle = (line) => {
+      const m = FINDING_RE.exec(line);
+      if (m) { findingCount++; onLine(line); onLine(findingMarker(m[1], m[2], cap)); return; }
+      const rq = /Requests:\s*\d+\/\d+\s*\((\d+)%\)/.exec(line); if (rq && onProg) onProg(Number(rq[1]));
+      onLine(line);
     };
+    const feed = (buf) => { carry += buf.toString('utf8'); let nl; while ((nl = carry.indexOf('\n')) >= 0) { handle(carry.slice(0, nl).replace(/\x1b\[[0-9;]*m/g, '')); carry = carry.slice(nl + 1); } };
     child.stdout.on('data', feed); child.stderr.on('data', feed);
     child.on('error', () => { try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} resolve({ findings: findingCount, exit: -1 }); });
-    child.on('close', (code) => { if (carry.trim()) { if (FINDING_RE.test(carry)) findingCount++; onLine(carry); } try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} resolve({ findings: findingCount, exit: code ?? -1 }); });
+    child.on('close', (code) => { if (carry.trim()) handle(carry.replace(/\x1b\[[0-9;]*m/g, '')); try { fs.rmSync(workDir, { recursive: true, force: true }); } catch {} resolve({ findings: findingCount, exit: code ?? -1 }); });
   });
 }
 

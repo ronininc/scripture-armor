@@ -389,11 +389,8 @@ async function api(req, res, url) {
     try { feed('securitytest', `Security test started against ${target}`, { target }); } catch {}
     try {
       const result = await runToolSequence({ target, onLine: write });
-      write('');
-      write('═'.repeat(68));
-      write(`RESULT: nuclei exit ${result.exit} · ${result.findings} findings · ${result.templatesLoaded ?? '?'} templates · ${result.wallSeconds}s`);
-      write('═'.repeat(68));
-      try { feed('securitytest', `Security test complete: ${result.findings} findings (nuclei exit ${result.exit})`, { target, findings: result.findings, exit: result.exit }); } catch {}
+      // runToolSequence prints its own RESULT line; no redundant summary here.
+      try { feed('securitytest', `Security test complete: ${result.findings} findings across ${result.tools} tools`, { target, findings: result.findings, tools: result.tools }); } catch {}
     } catch (error) {
       write('');
       write(`ERROR: ${error.message}`);

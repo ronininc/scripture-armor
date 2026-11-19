@@ -26,8 +26,21 @@ import { ensureDeviceKey } from './firewall/enrollment.mjs';
 import { acceptRevocationList, ARMOR_ENTITLEMENT_SKU, loadReceipt, readDeviceIdentity, storeReceipt, verifyReceipt } from './firewall/trust.mjs';
 import { LB_ISSUER_KEYSET as ISSUER_KEYSET, LB_TRUST_ANCHOR_LABEL as TRUST_ANCHOR_LABEL, LB_VERIFY_MODE as VERIFY_MODE } from './lb-trust-anchor.mjs';
 
-const ENTITLEMENT_URL = 'https://www.ronininc.org/api/armor/entitlement';
-const RONIN_ORIGIN = 'https://www.ronininc.org';
+// Single configuration value for the entitlement endpoint's base address. Default is unchanged
+// (the Ronin production CRM); self-hosting or staging sets ONE env var and everything else derives
+// from it. Must be an absolute https URL or the default is used.
+const DEFAULT_ENTITLEMENT_URL = 'https://www.ronininc.org/api/armor/entitlement';
+function resolveEntitlementUrl() {
+  const raw = (process.env.SCRIPTURE_ARMOR_ENTITLEMENT_URL || '').trim();
+  if (!raw) return DEFAULT_ENTITLEMENT_URL;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:') return DEFAULT_ENTITLEMENT_URL;
+    return u.toString();
+  } catch { return DEFAULT_ENTITLEMENT_URL; }
+}
+const ENTITLEMENT_URL = resolveEntitlementUrl();
+const RONIN_ORIGIN = new URL(ENTITLEMENT_URL).origin;
 const MAX_RESPONSE_BYTES = 32 * 1024;
 /** What the CRM must answer with (200, application/json): { schema, signedReceipt, revocationList? }. */
 export const ENTITLEMENT_RESPONSE_SCHEMA = 'ronin.armor-entitlement/v2';
