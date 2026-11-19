@@ -7,5 +7,13 @@
   "body": "",
   "hostTierOffer": "",
   "buttonHostTier": "",
-  "buttonApprove": ""
+  "buttonApprove": "",
+  "draft": {
+    "heading": "Portable mode: one thing it cannot stop",
+    "body": "You are running Scripture Armor in portable mode from the card. Portable mode keeps your vault away from other users and from code that is not signed. It cannot stop one specific case: if someone is already signed in as YOU on this same Mac, they could repoint your vault binding to their own vault. That is the same-user vault swap, and portable mode alone does not catch it.",
+    "hostTierOffer": "The fix is host protection: install the host-pinned tier - an admin-owned pin this account cannot forge. With it, the swap is refused. You can set this up any time; it does not block anything now.",
+    "buttonApprove": "Got it",
+    "buttonHostTier": "Set up host protection"
+  },
+  "draftSource": "Claude draft per Directive 9 / F-4 spec 2026-11-18 06:56. Owner: review, paste the approved copy verbatim into heading/body/hostTierOffer/buttons, then set approved to \"yes\". The pop-up shows ONLY when approved===\"yes\"."
 }
