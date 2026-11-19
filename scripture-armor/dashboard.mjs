@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { renderArmorDashboard } from './dashboard-view.mjs';
+import { resolveMembershipUrl } from './entitlement-gate.mjs';
 import { readProtectionStatus } from './protection-status.mjs';
 import { createDeviceProtection, deviceResources } from './device-protection.mjs';
 import { reviewUploadedFile } from './sandbox-review.mjs';
@@ -625,7 +626,7 @@ async function api(req, res, url) {
 }
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
-const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout, trialCancelNotice: TRIAL_CANCEL_NOTICE });
+const html = renderArmorDashboard({ logo, termsText: TERMS_TEXT, checkout: armorCheckout, trialCancelNotice: TRIAL_CANCEL_NOTICE, membershipUrl: resolveMembershipUrl() });
 const pageCsp = dashboardContentSecurityPolicy(html);
 
 let mutationBusy = false;
