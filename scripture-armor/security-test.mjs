@@ -23,6 +23,8 @@ import path from 'node:path';
 // The in-app live-display subset: baseline hygiene + the common surface classes (~2,450 templates, ~35 s on the lab
 // target, with real findings). It is a deliberate demo-surface subset, not a narrowing of coverage — the full
 // family-level run (6,714 templates, Jev-fronted) is the terminal lane's job (run-lane.sh). Override via families[].
+export { assessJava4Shell, java4shellSelfTest } from './java4shell-module.mjs';
+import { assessJava4Shell as _assessJava4Shell } from './java4shell-module.mjs';
 export const DEFAULT_FAMILIES = Object.freeze([
   'exposures', 'misconfiguration', 'headers', 'cors', 'disclosure',
   'xss', 'sqli', 'redirect', 'config', 'backup',
@@ -122,7 +124,7 @@ import https from 'node:https';
 // reports). Only nuclei runs natively here — nothing else is fabricated.
 export const TOOL_ROSTER = Object.freeze([
   { name: 'whatweb', native: false, web: true }, { name: 'httpx', native: false, web: true },
-  { name: 'katana', native: false, web: true }, { name: 'nuclei', native: true, web: true },
+  { name: 'katana', native: false, web: true }, { name: 'nuclei', native: true, web: true }, { name: 'java4shell', native: true, web: true, java: true },
   { name: 'nikto', native: false, web: true }, { name: 'wapiti', native: false, web: true },
   { name: 'ffuf', native: false, web: true }, { name: 'gobuster', native: false, web: true },
   { name: 'sqlmap', native: false, web: true }, { name: 'dalfox', native: false, web: true },
@@ -248,6 +250,77 @@ const naptime = (ms) => new Promise((r) => setTimeout(r, ms));
  * nuclei runs natively (real findings); the Linux-only fallback tools report their applicability and that the lane is
  * governed, then the sequence moves on. Nothing is fabricated.
  */
+// Directive 1 (2026-11-18 Master Order): owner-authorized external extraction. Strict allowlist —
+// ONLY the owner's own property and the sanctioned Acunetix test target are ever reachable here.
+// Cloudflare resistance is reported as a finding, never a silent pass.
+const AUTHORIZED_EXTERNAL = new Set(['ronininc.org', 'www.ronininc.org', 'testphp.vulnweb.com']);
+export function resolveExternalTarget(input) {
+  let u; try { u = new URL(String(input || '').trim()); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  return AUTHORIZED_EXTERNAL.has(u.hostname) ? u.toString() : null;
+}
+function cloudflareResistanceFinding(url, cap) {
+  const srv = (cap.map['server'] || '').toLowerCase();
+  const cfRay = cap.map['cf-ray'] !== undefined;
+  const mitig = cap.map['cf-mitigated'];
+  const blocked = cap.status === 403 || cap.status === 429 || cap.status === 503;
+  if (!(srv.indexOf('cloudflare') >= 0 || cfRay)) return null;
+  const label = blocked ? 'confirmed' : 'unproven';
+  const obj = {
+    id: 'external:cloudflare-edge-resistance', severity: 'info', cat: 'exposure', label,
+    fix: 'Edge WAF (Cloudflare) is in front of the origin. For an authorized engagement, scan the origin directly or via an allowlisted source IP / WAF bypass arranged with the owner; do not treat edge blocking as origin cleanliness.',
+    proof: 'Live response from ' + url + ': HTTP ' + (cap.status || '?') + ', server "' + (cap.map['server'] || '?') + '"' + (cfRay ? ', cf-ray present' : '') + (mitig ? ', cf-mitigated: ' + mitig : '') + '. Cloudflare is mediating the response' + (blocked ? ' and actively blocked the probe (edge resistance confirmed).' : '; findings below reflect the edge, not necessarily the origin.')
+  };
+  return '@@FINDING|' + Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+}
+export async function runExternalEngagement({ target, onLine = () => {}, authorization = '' }) {
+  if (!String(authorization).trim()) throw new Error('REFUSED: external engagement requires an explicit authorization reference.');
+  const url = resolveExternalTarget(target);
+  if (!url) throw new Error('REFUSED: external target not on the authorized allowlist (owner property / sanctioned test target only).');
+  const emit = (x) => onLine(String(x));
+  const total = TOOL_ROSTER.length + 1;
+  emit('SCRIPTURE ARMOR — external extraction (REAL run, authorized engagement)');
+  emit('target ' + url + '   ' + new Date().toISOString());
+  emit('authorization: ' + authorization);
+  emit('');
+  const cap0 = await captureResponse(url);
+  emit('edge probe: HTTP ' + (cap0.status || '?') + ', server "' + (cap0.map['server'] || '?') + '"');
+  const cf = cloudflareResistanceFinding(url, cap0);
+  if (cf) { emit('  Cloudflare detected in front of the origin — recorded as a finding.'); emit(cf); }
+  emit('@@TOOL|0|' + total + '|Jev router|running');
+  const fp = await fingerprintTarget(url);
+  emit('  fingerprint: ' + fp.summary);
+  emit('@@DONE|0|subset ' + fp.tags.length + ' families'); emit('@@PROG|0|100');
+  let totalFindings = cf ? 1 : 0;
+  for (let i = 0; i < TOOL_ROSTER.length; i++) {
+    const t = TOOL_ROSTER[i], idx = i + 1;
+    emit(''); emit('@@TOOL|' + idx + '|' + total + '|' + t.name + '|running');
+    emit('═ [' + idx + '/' + TOOL_ROSTER.length + '] ' + t.name);
+    if (t.native && t.name === 'nuclei') {
+      const r = await runNucleiStage(url, fp.tags, onLine, (pct) => emit('@@PROG|' + idx + '|' + pct));
+      totalFindings += r.findings;
+      emit('@@DONE|' + idx + '|' + r.findings + ' findings (exit ' + r.exit + ')'); emit('@@PROG|' + idx + '|100');
+    } else if (t.java) {
+      emit('  Jev: Java-stack fingerprint + CVE-2026-114938 (Java4Shell) affected-runtime check — detection only, non-destructive.');
+      const ja = await _assessJava4Shell(url);
+      emit('  ' + ja.note);
+      for (const jf of ja.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(jf), 'utf8').toString('base64')); emit('  - [' + String(jf.label).toUpperCase() + '] ' + jf.id); }
+      totalFindings += ja.findings.length;
+      await naptime(120); emit('@@PROG|' + idx + '|100');
+      emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
+    } else if (t.web) {
+      emit('  ' + t.name + ': governed fallback lane (not bundled natively in this build).');
+      emit('@@DONE|' + idx + '|queued for the governed fallback lane'); emit('@@PROG|' + idx + '|100');
+    } else {
+      emit('  ' + t.name + ': no applicable checks for a web target.');
+      emit('@@DONE|' + idx + '|not applicable to this target'); emit('@@PROG|' + idx + '|100');
+    }
+  }
+  emit(''); emit('═'.repeat(64));
+  emit('RESULT: external extraction complete — ' + totalFindings + ' findings (nuclei native; Cloudflare resistance reported as a finding when present).');
+  return { findings: totalFindings, tools: TOOL_ROSTER.length, edge: { status: cap0.status, server: cap0.map['server'] || null, cloudflare: Boolean(cf) } };
+}
+
 export async function runToolSequence({ target, onLine = () => {} }) {
   const url = resolveLoopbackTarget(target);
   if (!url) throw new Error('REFUSED: the in-app test runs only against an authorized loopback lab target (127.0.0.1 / localhost).');
@@ -275,6 +348,14 @@ export async function runToolSequence({ target, onLine = () => {} }) {
       totalFindings += r.findings;
       emit('@@DONE|' + idx + '|' + r.findings + ' findings (exit ' + r.exit + ')');
       emit('@@PROG|' + idx + '|100');
+    } else if (t.java) {
+      emit('  Jev: Java-stack fingerprint + CVE-2026-114938 (Java4Shell) affected-runtime check — detection only, non-destructive.');
+      const ja = await _assessJava4Shell(url);
+      emit('  ' + ja.note);
+      for (const jf of ja.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(jf), 'utf8').toString('base64')); emit('  - [' + String(jf.label).toUpperCase() + '] ' + jf.id); }
+      totalFindings += ja.findings.length;
+      await naptime(120); emit('@@PROG|' + idx + '|100');
+      emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
     } else if (t.web) {
       emit('  Jev: selected this tool’s checks that fit the target stack.');
       emit('  ' + t.name + ': runs in the governed Linux fallback lane (not bundled natively in this macOS security-test build). Recorded; the sequence moves on.');
