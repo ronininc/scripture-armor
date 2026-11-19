@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Honest entitlement surface. This build requests NOTHING privileged.
+     Packet-level work (raw sockets / port scanning / DNS interception) would require the Network Extension
+     entitlement (com.apple.developer.networking.networkextension). It is deliberately NOT requested here, and the
+     product SAYS so at runtime, rather than designing around the wall in silence. Add it only once Apple grants it
+     to the owner's Developer Program and the owner signs. -->
+<plist version="1.0"><dict>
+</dict></plist>

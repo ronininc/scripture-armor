@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Scripture Armor</string>
+  <key>CFBundleDisplayName</key><string>Scripture Armor</string>
+  <key>CFBundleIdentifier</key><string>org.ronininc.scripture-armor.mobile</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSRequiresIPhoneOS</key><true/>
+  <key>MinimumOSVersion</key><string>26.0</string>
+  <key>UILaunchScreen</key><dict/>
+  <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+  <!-- On-device checks reach the authorized lab target and the paired Mac over the local link. -->
+  <key>NSLocalNetworkUsageDescription</key><string>Scripture Armor talks to your paired Mac over the local network to run the full toolkit.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Voice uses your iPhone's built-in speech; no model is loaded.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Used only while you hold to speak.</string>
+  <key>NSAppTransportSecurity</key><dict>
+    <!-- Authorized security testing reaches http/loopback/local lab targets; this is a red-team tool, TestFlight/internal. -->
+    <key>NSAllowsArbitraryLoads</key><true/>
+    <key>NSAllowsLocalNetworking</key><true/>
+  </dict>
+</dict></plist>
