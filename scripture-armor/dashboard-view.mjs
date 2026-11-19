@@ -197,7 +197,7 @@ html[data-theme="green"] .bar-fill{background:linear-gradient(90deg,#2fae63,#6cf
 .acct-btn.ghost{background:transparent;color:var(--sa-green);border:1px solid var(--sa-green)}
 .acct-btn:disabled{opacity:.5;cursor:default}
 
-.f4-modal{position:fixed;inset:0;background:rgba(2,6,4,.74);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px}
+.f4-modal{position:fixed;inset:0;background:rgba(2,6,4,.74);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px}.f4-modal[hidden]{display:none}
 .f4-card{max-width:470px;background:var(--sa-panel);border:1px solid var(--sa-line);border-radius:12px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .f4-h{font:700 15px ui-monospace,Menlo,monospace;color:var(--sa-text);margin-bottom:10px}
 .f4-b{font:13px/1.6 ui-monospace,Menlo,monospace;color:var(--sa-muted);margin-bottom:10px}
