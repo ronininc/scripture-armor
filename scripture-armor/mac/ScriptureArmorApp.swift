@@ -70,6 +70,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var dropView: ReviewDropView!
   private var dashboard: Process?
   private var stdoutHandle: FileHandle?
+  private var stderrHandle: FileHandle?
+  private var logHandle: FileHandle?
+  private var dashboardErr = ""   // first-seen stderr of THIS launch (shown in the failure window)
   private var pending = Data()
   private var dashboardURL: URL?
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
@@ -242,14 +245,21 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func startDashboard() throws {
     let script = try bundled("armor/dashboard.mjs")
-    let pipe = Pipe()
+    let outPipe = Pipe()
+    let errPipe = Pipe()
     let process = Process()
     process.qualityOfService = .utility
     process.executableURL = URL(fileURLWithPath: try nodeExecutable())
     process.arguments = [script.path, "--port", "0"]
     process.currentDirectoryURL = script.deletingLastPathComponent()
-    process.standardOutput = pipe
-    process.standardError = pipe
+    process.standardOutput = outPipe
+    process.standardError = errPipe
+    // First-start diagnosis: stdout AND stderr are tee'd to a log file, and the
+    // service's first stderr line is surfaced in the failure window. 1.2.4 showed
+    // only "exit 1" with the real reason unreachable — no shipped build swallows
+    // its own error again.
+    dashboardErr = ""
+    openDashboardLog()
     process.environment = ProcessInfo.processInfo.environment.merging([
       "SCRIPTURE_ARMOR_SECRETS_STDIN": "1",
       "SCRIPTURE_GHIDRA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/ghidra").path,
@@ -261,11 +271,27 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     process.terminationHandler = { [weak self] task in
       DispatchQueue.main.async {
         guard let self, NSApp.isRunning else { return }
-        self.showFatal("The local Armor service stopped (exit \(task.terminationStatus)).")
+        let firstErr = self.dashboardErr.split(whereSeparator: { $0 == "\n" || $0 == "\r" })
+          .map { $0.trimmingCharacters(in: .whitespaces) }.first(where: { !$0.isEmpty })
+        var msg = "The local Armor service stopped (exit \(task.terminationStatus))."
+        if let firstErr { msg += "\n\n\(firstErr)" }
+        msg += "\n\nFull log: \(self.dashboardLogPath)"
+        self.showFatal(msg)
       }
     }
-    stdoutHandle = pipe.fileHandleForReading
-    stdoutHandle?.readabilityHandler = { [weak self] handle in self?.consume(handle.availableData) }
+    stdoutHandle = outPipe.fileHandleForReading
+    stdoutHandle?.readabilityHandler = { [weak self] handle in
+      let data = handle.availableData
+      self?.appendToLog(data)   // the URL line and any stdout diagnostics
+      self?.consume(data)
+    }
+    stderrHandle = errPipe.fileHandleForReading
+    stderrHandle?.readabilityHandler = { [weak self] handle in
+      let data = handle.availableData
+      guard let self, !data.isEmpty else { return }
+      self.appendToLog(data)
+      if self.dashboardErr.utf8.count < 8192 { self.dashboardErr += String(decoding: data, as: UTF8.self) }
+    }
     let secretsIn = Pipe()
     process.standardInput = secretsIn
     try process.run()
@@ -274,6 +300,23 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     secretsIn.fileHandleForWriting.write(secrets + Data("\n".utf8))
     try? secretsIn.fileHandleForWriting.close()
     dashboard = process
+  }
+
+  private var dashboardLogPath: String {
+    let dir = (NSHomeDirectory() as NSString).appendingPathComponent("Library/Logs/Scripture Armor")
+    return (dir as NSString).appendingPathComponent("dashboard.log")
+  }
+  private func openDashboardLog() {
+    let path = dashboardLogPath
+    try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+    logHandle = FileHandle(forWritingAtPath: path)
+    try? logHandle?.seekToEnd()
+    appendToLog(Data("\n===== Scripture Armor dashboard launch \(ISO8601DateFormatter().string(from: Date())) =====\n".utf8))
+  }
+  private func appendToLog(_ data: Data) {
+    guard !data.isEmpty, let logHandle else { return }
+    try? logHandle.write(contentsOf: data)
   }
 
   private func consume(_ data: Data) {
@@ -300,15 +343,17 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func stopDashboard() {
     stdoutHandle?.readabilityHandler = nil
+    stderrHandle?.readabilityHandler = nil
     if let dashboard, dashboard.isRunning { dashboard.terminate() }
     dashboard = nil
+    try? logHandle?.close(); logHandle = nil
   }
 
   private func showFatal(_ message: String) {
     stopDashboard()
     dashboardURL = nil
     let escaped = message.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-    webView.loadHTMLString("<style>body{background:#000;color:#eee;font:16px -apple-system;padding:48px}h1{color:#efbd3f}</style><h1>Scripture Armor could not start</h1><p>\(escaped)</p>", baseURL: nil)
+    webView.loadHTMLString("<style>body{background:#000;color:#eee;font:16px -apple-system;padding:48px;white-space:pre-wrap}h1{color:#efbd3f}</style><h1>Scripture Armor could not start</h1><p>\(escaped)</p>", baseURL: nil)
   }
 
   private func localFrame(_ frame: WKFrameInfo) -> Bool {
