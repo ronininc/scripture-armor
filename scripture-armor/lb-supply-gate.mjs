@@ -539,6 +539,20 @@ async function armorScanOnce(abs, { policy, storeDir, scanFileImpl = null, execu
 }
 export const SCAN_OK = (s) => s && (s.verdict === 'pass' || s.verdict === 'not-applicable');
 
+// Owner scan standard (2026-11-19): FULL Ghidra analysis, EVERY time. An
+// incomplete scan ('unscanned-engine-error' — Ghidra did not finish) is NEVER
+// admissible and NEVER owner-releasable: not a partial-scan policy, not a
+// static-partial admission, for this dist or any future one. The scan seat must
+// be a host that can finish the analysis (this 8 GB Mac cannot for the 147 MB
+// node binary). decide() treats an incomplete scan as HARD, like a provenance
+// failure — an owner acknowledgement cannot release it.
+export const SCAN_STANDARD = Object.freeze({
+  id: 'full-ghidra-required', setBy: 'owner', at: '2026-11-19',
+  rule: 'A distribution is admissible only with a COMPLETE Armor/Ghidra analysis from a host that can finish it. No partial-scan policy; no static-partial admission; an unscanned-engine-error is hard-quarantined, not owner-releasable.',
+});
+/** An INCOMPLETE analysis (the scan engine did not finish). Never admissible per SCAN_STANDARD. */
+export const SCAN_INCOMPLETE = (s) => Boolean(s) && s.verdict === 'unscanned-engine-error';
+
 // ---------------------------------------------------------------------------------------------------------------
 // 6. Decision, owner acknowledgement, quarantine
 // ---------------------------------------------------------------------------------------------------------------
@@ -592,7 +606,7 @@ export function verifyOwnerAck(ack, { tool, artifactSha256, findings, ownerKeyPe
  * acknowledged away; scan findings quarantine unless a valid owner acknowledgement covers every one.
  */
 export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
-  const hard = []; const scanReasons = [];
+  const hard = []; const scanReasons = []; const incompleteScan = [];
   if (!entry.origin?.sha256 || !HEX64.test(entry.origin.sha256)) hard.push('origin not recorded');
   if (entry.checksum?.status !== 'verified') hard.push(`checksum ${entry.checksum?.status ?? 'missing'}${entry.checksum?.detail ? `: ${entry.checksum.detail}` : ''}`);
   const sigs = entry.signatures?.length ? entry.signatures : [{ kind: 'none', status: 'not-checked' }];
@@ -603,8 +617,13 @@ export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
   if (entry.extraction?.problems?.length) hard.push(...entry.extraction.problems.map((p) => `extraction: ${p}`));
   const scans = entry.scans ?? [];
   if (!scans.length) scanReasons.push('no Armor scan recorded');
-  for (const s of scans) if (!SCAN_OK(s.scan)) scanReasons.push(`${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}${s.scan?.roleAdjusted ? ` [role ${s.scan.role}: critical capped at warn]` : s.scan?.role ? ` [role ${s.scan.role}]` : ''}${s.scan?.partial ? ` [partial: ${s.scan.partial.verdict}]` : ''}`);
-  if (hard.length) return { status: 'quarantined', releasable: false, reasons: [...hard, ...scanReasons] };
+  for (const s of scans) if (!SCAN_OK(s.scan)) {
+    const line = `${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}${s.scan?.roleAdjusted ? ` [role ${s.scan.role}: critical capped at warn]` : s.scan?.role ? ` [role ${s.scan.role}]` : ''}${s.scan?.partial ? ` [partial: ${s.scan.partial.verdict}]` : ''}`;
+    // SCAN_STANDARD: an incomplete analysis is hard — never owner-releasable.
+    if (SCAN_INCOMPLETE(s.scan)) incompleteScan.push(`${line} [INCOMPLETE SCAN — ${SCAN_STANDARD.id}: a complete Ghidra analysis from a host that can finish it is required; not owner-releasable]`);
+    else scanReasons.push(line);
+  }
+  if (hard.length || incompleteScan.length) return { status: 'quarantined', releasable: false, reasons: [...hard, ...incompleteScan, ...scanReasons], ...(incompleteScan.length ? { scanStandard: SCAN_STANDARD.id, incompleteScan: incompleteScan.length } : {}) };
   if (!scanReasons.length) return { status: 'admitted', releasable: null, reasons: [] };
   const toAck = findingsToAcknowledge(scans);
   if (ack) {

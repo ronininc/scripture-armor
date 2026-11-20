@@ -109,12 +109,17 @@ test('release admission: only gate-ADMITTED bytes with a valid owner-signed admi
   }
 });
 
-test('the real gate state today: every node record is quarantined, so a release build is refused (no owner key exists)', () => {
+test('the real gate state today: every node record is quarantined, so a release build is refused even with the owner key now provisioned', () => {
   const inv = readGateState(INVENTORY_FILE);
   const recs = inv.tools.node ?? {};
   assert.ok(Object.keys(recs).length >= 1);
-  for (const [p, rec] of Object.entries(recs)) assert.notEqual(rec.gate?.status, 'admitted', `node/${p} must not be admitted without an owner key`);
-  assert.equal(fs.existsSync(path.join(ROOT, 'littlebrother/supply/owner-ack-key.pub.pem')), false, 'no owner acknowledgement key may be created by an agent');
+  for (const [p, rec] of Object.entries(recs)) assert.notEqual(rec.gate?.status, 'admitted', `node/${p} must not be admitted`);
+  // The owner-ack public key is now provisioned — the OWNER generated it at his
+  // own seat (an agent must never create one). Its presence ALONE admits nothing:
+  // admission still needs the owner-signed acknowledgement AND the full-scan
+  // standard (an incomplete Ghidra scan is non-releasable). The loop above is the
+  // guardrail; the key being present only strengthens it.
+  assert.equal(fs.existsSync(path.join(ROOT, 'littlebrother/supply/owner-ack-key.pub.pem')), true, 'owner-ack key provisioned by the owner');
 });
 
 test('build-standalone: release refuses --node-bin, a missing dist, and a non-admitted dist BEFORE executing anything', () => {

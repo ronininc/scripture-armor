@@ -213,7 +213,10 @@ test('TODAY: the committed gate state admits zero third-party tools — every qu
     }
   }
   assert.ok(records > 100, `inventory suspiciously small: ${records}`);
-  assert.equal(fs.existsSync(path.join(HERE, '..', 'littlebrother', 'supply', 'owner-ack-key.pub.pem')), false, 'no owner key exists; none was created');
+  // The owner-ack public key is now provisioned by the OWNER (an agent must never
+  // create one). Packaging still admits ZERO — its presence alone bootstraps
+  // nothing; admission needs the owner-signed ack + the full-scan standard.
+  assert.equal(fs.existsSync(path.join(HERE, '..', 'littlebrother', 'supply', 'owner-ack-key.pub.pem')), true, 'owner-ack key provisioned by the owner');
 });
 
 test('a bundle carrying only the catalog reports the toolkit absent (not verified, not refused)', () => {
