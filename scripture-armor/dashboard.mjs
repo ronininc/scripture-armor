@@ -118,11 +118,20 @@ function updatePlanToUi(plan) {
   if (r.startsWith('signature:')) return { state: 'refused', reason: 'signature', current: PRODUCT_VERSION, message: `Update refused: the release signature did not verify (${r.slice(10)}). Your installation is unchanged.` };
   return { state: 'refused', reason: r || 'unknown', current: PRODUCT_VERSION, message: 'Update refused. Your installation is unchanged.' };
 }
+// A rolled-back update (updater-rollback.mjs) leaves a plain-language failure report;
+// surface it so the app reports it instead of a silent, bricked install.
+function rollbackNotice() {
+  if (!options.updateFailureReportPath) return null;
+  try { const r = JSON.parse(fs.readFileSync(options.updateFailureReportPath, 'utf8'));
+    return r && r.rolledBack ? { failedVersion: r.failedVersion ?? null, runningVersion: r.runningVersion ?? null, reason: String(r.reason || 'the update did not start') } : null;
+  } catch { return null; }
+}
 async function updateCheck() {
+  const rolledBack = rollbackNotice();
   let plan;
   try { plan = await fetchPlan({ feedUrl: updateFeedUrl, fetchImpl: updateFetch, currentVersion: PRODUCT_VERSION, entitlementState: entitlementStateNow(), keyset: options.updateKeyset, mode: options.updateMode }); }
-  catch { return { state: 'refused', reason: 'feed-unreachable', current: PRODUCT_VERSION, message: 'Could not reach the update service at ronininc.org. Your installation is unchanged; try again later.' }; }
-  return updatePlanToUi(plan);
+  catch { return { state: 'refused', reason: 'feed-unreachable', current: PRODUCT_VERSION, message: 'Could not reach the update service at ronininc.org. Your installation is unchanged; try again later.', rolledBack }; }
+  return { ...updatePlanToUi(plan), rolledBack };
 }
 async function updateApply() {
   let plan;
