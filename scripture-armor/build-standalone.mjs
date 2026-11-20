@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
 const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'daemon-hardening.mjs', 'bounded-lines.mjs', 'dock-proof.mjs', 'output-seal.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
-  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'security-test.mjs', 'active-proof.mjs', 'engagement.mjs', 'java4shell-module.mjs', 'php-shell-module.mjs', 'auto-shield.mjs', 'boot-sequence.mjs', 'breach-response.mjs', 'credential-vault.mjs',
+  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'security-test.mjs', 'active-proof.mjs', 'engagement.mjs', 'finding-lifecycle.mjs', 'java4shell-module.mjs', 'php-shell-module.mjs', 'auto-shield.mjs', 'boot-sequence.mjs', 'breach-response.mjs', 'credential-vault.mjs',
   'entitlement-client.mjs', 'entitlement-gate.mjs', 'membership-trial.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
