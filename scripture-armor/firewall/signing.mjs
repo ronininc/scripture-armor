@@ -45,7 +45,7 @@ export const publicKeyFromB64 = (b64) => crypto.createPublicKey({ key: Buffer.fr
 
 /** Sign {kind, body}. Used by the mock issuer in tests and by the device (enrollment requests). */
 export function signEnvelope({ kind, body, privateKey, keyId }) {
-  if (!KINDS.includes(kind) && kind !== 'enrollment-request' && kind !== 'local-policy') throw Error('unknown envelope kind');
+  if (!KINDS.includes(kind) && kind !== 'enrollment-request' && kind !== 'local-policy' && kind !== 'release-manifest') throw Error('unknown envelope kind');
   if (!KEY_ID.test(keyId || '')) throw Error('invalid key id');
   if (privateKey?.asymmetricKeyType !== 'ed25519' || privateKey.type !== 'private') throw Error('ed25519 private key required');
   const payload = canonicalJson({ schema: ENVELOPE_SCHEMA, kind, body });
