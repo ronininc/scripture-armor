@@ -22,6 +22,7 @@ import { scanFile, classifyBuffer } from './scan.mjs';
 import { migrateCredentials, previewMigration } from './credential-vault.mjs';
 import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
+import { createArmorResetClient } from './account-reset.mjs';
 import { membershipView, storedArmorEntitlement } from './entitlement-client.mjs';
 import { createTrialClient, trialPanelText, TRIAL_CANCEL_CONFIRM, TRIAL_CANCEL_NOTICE } from './membership-trial.mjs';
 import { activateArmor } from './activation-flow.mjs';
@@ -99,6 +100,7 @@ export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
 const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir), entitlementProfile: () => path.join(identityDir, 'firewall') });
+const resetClient = createArmorResetClient({ fetchImpl: options.fetchImpl || globalThis.fetch });
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
 const nativeReviewToken=options.nativeReviewToken||null;
 // Pen-test F02 (same-user cookie replay): the native app hands the dashboard a per-launch proof over its stdin pipe and
@@ -474,6 +476,20 @@ async function api(req, res, url) {
       return json(res,200,{ok:true,...result});
     }
     catch (error) { return json(res, 403, { ok: false, error: error.message, ...account.state() }); }
+  }
+  // Self-serve password reset (A3) — proxies the CRM reset endpoints. Never
+  // signs the dashboard in; the server signs other sessions out and the user
+  // signs in fresh. Behind the same local dashboard-session gate as login.
+  if (req.method === 'POST' && /^\/api\/account\/reset\/(request|verify)$/.test(url.pathname)) {
+    const which = url.pathname.endsWith('/request') ? 'request' : 'verify';
+    let input;
+    try { input = await body(req); } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+    const retryAfter = throttle(req, typeof input?.email === 'string' ? input.email : '');
+    if (retryAfter) return json(res, 429, { ok: false, error: 'Too many requests. Try again later.', retryAfterSeconds: retryAfter }, { 'retry-after': String(retryAfter) });
+    try {
+      const result = which === 'request' ? await resetClient.requestCode(input) : await resetClient.resetPassword(input);
+      return json(res, 200, { ok: true, ...result });
+    } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/membership/trial') {
     let input;
