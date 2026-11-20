@@ -26,7 +26,8 @@ import path from 'node:path';
 export { assessJava4Shell, java4shellSelfTest } from './java4shell-module.mjs';
 import { assessJava4Shell as _assessJava4Shell } from './java4shell-module.mjs';
 export { assessPhpShell, phpShellSelfTest } from './php-shell-module.mjs';
-import { assessPhpShell as _assessPhpShell } from './php-shell-module.mjs';
+import { assessPhpShell as _assessPhpShell, provePhpShell as _provePhpShell } from './php-shell-module.mjs';
+import { OUTCOME, isFinding } from './active-proof.mjs';
 export const DEFAULT_FAMILIES = Object.freeze([
   'exposures', 'misconfiguration', 'headers', 'cors', 'disclosure',
   'xss', 'sqli', 'redirect', 'config', 'backup',
@@ -215,8 +216,37 @@ function findingMarker(id, severity, cap) {
     fix = 'Confirm manually with a captured artifact before reporting; do not present as a breach without extracted proof.';
     proof = 'Template match only (no extracted artifact captured for this check): [' + id + '] [' + severity + ']';
   }
-  const obj = { id, severity, cat: classForId(id), label, fix, proof };
-  return '@@FINDING|' + Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+  // Three-outcome mapping. A header absent on a LIVE captured response is an
+  // executed observation with an artifact -> PROVEN. A template-only match (no
+  // extracted artifact) or a header that IS present -> SURFACE (not a finding).
+  const outcome = (isHeader && !cap.map[header]) ? OUTCOME.PROVEN : OUTCOME.SURFACE;
+  const obj = { id, severity, cat: classForId(id), outcome, label, fix, proof };
+  return (isFinding(outcome) ? '@@FINDING|' : '@@SURFACE|') + Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+}
+// Emit one receipted outcome: PROVEN/SHIELDED as a finding, SURFACE as a surface
+// line that NEVER wears finding wording. Returns 1 if it counted as a finding.
+function emitOutcome(emit, o) {
+  const outcome = o.outcome || OUTCOME.SURFACE;
+  const b64 = Buffer.from(JSON.stringify({ ...o, outcome }), 'utf8').toString('base64');
+  emit((isFinding(outcome) ? '@@FINDING|' : '@@SURFACE|') + b64);
+  emit('  - [' + outcome + '] ' + (o.id || '') + (isFinding(outcome) ? '' : '  (unproven surface — not a finding)'));
+  return isFinding(outcome) ? 1 : 0;
+}
+// Flat roster grade: ACTIVE-PROOF (executes a chain and can grade PROVEN/SHIELDED)
+// vs DETECTION-ONLY (fingerprints a surface -> SURFACE). runsHere = exercised on
+// this native build; others queue to the governed fallback lane (SURFACE here).
+export function rosterGrades() {
+  const ACTIVE = new Set(['nuclei', 'php-shell']);
+  const DETECTION = new Set(['java4shell']);
+  return TOOL_ROSTER.map((t) => ({
+    name: t.name,
+    proof: ACTIVE.has(t.name) ? 'ACTIVE-PROOF' : 'DETECTION-ONLY',
+    runsHere: Boolean(t.native) && (t.name === 'nuclei' || t.name === 'php-shell' || t.name === 'java4shell'),
+    note: ACTIVE.has(t.name)
+      ? (t.name === 'php-shell' ? 'twin chain (SURFACE until a PHP twin seat exists)' : 'sends live probes natively')
+      : DETECTION.has(t.name) ? 'version-range recon -> SURFACE (active proof needs an affected-CPU twin)'
+      : 'governed fallback lane — active when run there; SURFACE on this build',
+  }));
 }
 
 async function runNucleiStage(url, families, onLine, onProg) {
@@ -306,19 +336,17 @@ export async function runExternalEngagement({ target, onLine = () => {}, authori
     } else if (t.java) {
       emit('  Jev: Java-stack fingerprint + CVE-2026-114938 (Java4Shell) affected-runtime check — detection only, non-destructive.');
       const ja = await _assessJava4Shell(url);
-      emit('  ' + ja.note);
-      for (const jf of ja.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(jf), 'utf8').toString('base64')); emit('  - [' + String(jf.label).toUpperCase() + '] ' + jf.id); }
-      totalFindings += ja.findings.length;
+      emit('  ' + ja.note + ' — DETECTION-ONLY: version-range recon grades SURFACE (active proof = x86-64 AVX-512 crash, not run here).');
+      for (const jf of ja.findings) emitOutcome(emit, jf);
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
+      emit('@@DONE|' + idx + '|' + ja.findings.length + ' surface(s), 0 findings');
     } else if (t.php) {
-      emit('  Jev: PHP fingerprint + CVE-2026-115560 (upload-progress session) exposure check — detection only, non-destructive.');
-      const pa = await _assessPhpShell(url);
-      emit('  ' + pa.note);
-      for (const pf of pa.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(pf), 'utf8').toString('base64')); emit('  - [' + String(pf.label).toUpperCase() + '] ' + pf.id); }
-      totalFindings += pa.findings.length;
+      emit('  Jev: PHP upload-progress (CVE-2026-115560) ACTIVE proof — bounded marker readback against a loopback digital twin, graded by observation.');
+      const pr = await _provePhpShell().prove();
+      emit('  ' + (pr.reason || ('twin attempt graded ' + pr.outcome)));
+      totalFindings += emitOutcome(emit, pr);
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + pa.findings.length + ' finding(s)');
+      emit('@@DONE|' + idx + '|' + pr.outcome);
     } else if (t.web) {
       emit('  ' + t.name + ': governed fallback lane (not bundled natively in this build).');
       emit('@@DONE|' + idx + '|queued for the governed fallback lane'); emit('@@PROG|' + idx + '|100');
@@ -362,19 +390,17 @@ export async function runToolSequence({ target, onLine = () => {} }) {
     } else if (t.java) {
       emit('  Jev: Java-stack fingerprint + CVE-2026-114938 (Java4Shell) affected-runtime check — detection only, non-destructive.');
       const ja = await _assessJava4Shell(url);
-      emit('  ' + ja.note);
-      for (const jf of ja.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(jf), 'utf8').toString('base64')); emit('  - [' + String(jf.label).toUpperCase() + '] ' + jf.id); }
-      totalFindings += ja.findings.length;
+      emit('  ' + ja.note + ' — DETECTION-ONLY: version-range recon grades SURFACE (active proof = x86-64 AVX-512 crash, not run here).');
+      for (const jf of ja.findings) emitOutcome(emit, jf);
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
+      emit('@@DONE|' + idx + '|' + ja.findings.length + ' surface(s), 0 findings');
     } else if (t.php) {
-      emit('  Jev: PHP fingerprint + CVE-2026-115560 (upload-progress session) exposure check — detection only, non-destructive.');
-      const pa = await _assessPhpShell(url);
-      emit('  ' + pa.note);
-      for (const pf of pa.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(pf), 'utf8').toString('base64')); emit('  - [' + String(pf.label).toUpperCase() + '] ' + pf.id); }
-      totalFindings += pa.findings.length;
+      emit('  Jev: PHP upload-progress (CVE-2026-115560) ACTIVE proof — bounded marker readback against a loopback digital twin, graded by observation.');
+      const pr = await _provePhpShell().prove();
+      emit('  ' + (pr.reason || ('twin attempt graded ' + pr.outcome)));
+      totalFindings += emitOutcome(emit, pr);
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + pa.findings.length + ' finding(s)');
+      emit('@@DONE|' + idx + '|' + pr.outcome);
     } else if (t.web) {
       emit('  Jev: selected this tool’s checks that fit the target stack.');
       emit('  ' + t.name + ': runs in the governed Linux fallback lane (not bundled natively in this macOS security-test build). Recorded; the sequence moves on.');

@@ -119,8 +119,19 @@ function fetchSurface(url) {
   });
 }
 
-// Build a Part-6 finding object (shape matches security-test.mjs findingMarker output).
-function finding(id, severity, label, proof, fix) { return { id, severity, cat: 'exposure', label, proof, fix }; }
+// This module is DETECTION-ONLY: it fingerprints the Java stack and grades the
+// runtime against the advisory ranges. It executes NO extraction chain, so its
+// output is a SURFACE (unproven surface), never a finding. Active proof for
+// CVE-2026-114938 would be a controlled heap-OOB-write (JVM crash) — reachable
+// ONLY on an x86-64 AVX-512 VBMI CPU, so it cannot be triggered on ARM64, and
+// it is a crash, not a JNDI/Log4Shell callback. Until a crash-proof runs on an
+// affected-CPU twin, every output here is SURFACE.
+export const PROOF_CLASS_OF_MODULE = 'DETECTION-ONLY';
+export const ACTIVE_PROOF_NOTE = 'Active proof = controlled heap OOB-write (JVM crash) requiring x86-64 AVX-512 VBMI; not a JNDI callback and not triggerable on ARM64. Version-range output is SURFACE, never a finding.';
+
+// Build a finding object. outcome is always SURFACE here (detection-only); the
+// legacy `label` is kept for back-compat with the existing renderer.
+function finding(id, severity, label, proof, fix) { return { id, severity, cat: 'exposure', outcome: 'SURFACE', label, proof, fix }; }
 
 // Assess one target non-destructively. Returns { findings: [...], note }.
 export async function assessJava4Shell(url, surface) {
