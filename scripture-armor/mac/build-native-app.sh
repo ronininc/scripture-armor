@@ -92,10 +92,15 @@ PLIST
 
 plutil -lint "$APP_CONTENTS/Info.plist"
 # --- A2: manifest written AFTER signing, over the signed bytes -------------
-# build-standalone wrote a provisional BUNDLE.json during staging, but codesign
-# rewrites every bundled Mach-O (node, libnode.*.dylib) in place, staleing
-# those pins — that is the 1.2.4 first-start failure (verifyBundledNode rehashes
-# the signed bytes and finds them off the pins). So the order here is:
+# INVARIANT: BUNDLE.json must describe the bytes that ship. build-standalone
+# writes a provisional BUNDLE.json during staging; anything that rewrites a
+# pinned file after that leaves verifyBundledNode refusing to launch (a
+# 1.2.4-class first-start failure). VERIFIED (2026-11-19): `codesign --deep`
+# on this .app does NOT rewrite the bundled node under Resources (it seals it
+# via CodeResources), so the app sign alone is not the culprit here; but the
+# wider release pipeline (hardened-runtime re-sign, notarization/stapling, DMG)
+# can still move bytes after staging. So the order below enforces the invariant
+# regardless of which step moves them:
 #   1. SIGN ONCE (deep): node/libnode get their FINAL bytes.
 #   2. Regenerate BUNDLE.json over those signed bytes (manifest last).
 #   3. RE-SEAL the outer bundle WITHOUT --deep: re-hashes resources so the new

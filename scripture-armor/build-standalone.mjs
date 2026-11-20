@@ -225,12 +225,23 @@ export function buildStandalone(args = process.argv.slice(2)) {
 }
 
 // --- A2: manifest-after-signing -------------------------------------------
-// codesign rewrites every bundled Mach-O (node, libnode.*.dylib, any nested
-// binary) in place, so the sha256/size that buildStandalone pinned DURING
-// staging go stale the instant `codesign` runs. That is the 1.2.4 first-start
-// failure: verifyBundledNode re-hashes the signed bytes and finds them off the
-// pins. The mac build therefore signs first and regenerates BUNDLE.json LAST,
-// over the signed bytes, with these two modes:
+// INVARIANT: BUNDLE.json must describe the bytes that actually ship. Anything
+// that rewrites a pinned file AFTER buildStandalone writes the manifest during
+// staging leaves verifyBundledNode re-hashing changed bytes at launch and
+// refusing to start — a 1.2.4-class first-start failure.
+//
+// VERIFIED on this toolchain (2026-11-19): `codesign --force --deep` on the
+// .app does NOT rewrite the bundled Node Mach-O under Contents/Resources/armor
+// (it seals them via CodeResources; --deep only signs code in canonical bundle
+// locations). So the app-level sign is NOT, by itself, a source of staleness
+// here. But the full release pipeline (per-binary signing, hardened-runtime
+// re-sign, notarization/stapling, DMG) can still touch bytes after staging,
+// and the shipped 1.2.4 DMG did carry a node/libnode pin mismatch whose exact
+// mutating step is not confirmed in-session. Rather than chase one mechanism,
+// this makes the invariant enforceable: sign first, regenerate BUNDLE.json
+// LAST over the final bytes, and FAIL THE BUILD if any pin still disagrees —
+// so a 1.2.4-class mismatch becomes a build-time error, never a silent
+// first-start refusal for users, whatever moved the bytes. Two modes:
 //
 //   --manifest-only  rewrite BUNDLE.json so every record matches disk NOW
 //   --verify-manifest  fail (exit 1) if any pinned byte still disagrees
