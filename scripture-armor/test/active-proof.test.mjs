@@ -74,9 +74,12 @@ test('LOOP: SURFACE-first -> no plug, not a finding', async () => {
   assert.equal(chain.steps.length, 1);
 });
 
-test('provePhpShell on THIS seat (no php) -> prove and retest both SURFACE, honest reason', async () => {
+test('provePhpShell grades by observation (env-independent): vulnerable SURFACE|PROVEN, mitigated SHIELDED|SURFACE', async () => {
   const m = provePhpShell();
   const p = await m.prove(); const r = await m.retest();
-  assert.equal(p.outcome, OUTCOME.SURFACE); assert.match(p.reason, /no php runtime available/);
-  assert.equal(r.outcome, OUTCOME.SURFACE);
+  // Vulnerable twin: PROVEN if the chain wins, else SURFACE (never fabricated).
+  assert.ok([OUTCOME.SURFACE, OUTCOME.PROVEN].includes(p.outcome), 'prove outcome ' + p.outcome);
+  // Mitigated twin: the control holds -> SHIELDED (or SURFACE if no php seat). Never PROVEN.
+  assert.ok([OUTCOME.SHIELDED, OUTCOME.SURFACE].includes(r.outcome), 'retest outcome ' + r.outcome);
+  assert.notEqual(r.outcome, OUTCOME.PROVEN);
 });
