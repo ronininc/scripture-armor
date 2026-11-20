@@ -1,0 +1,13 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "dalfox",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "ffb8b51dc4186526fa4cc8226e458f8655dcfa2feed8e90a8543d77441b8e572"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}
