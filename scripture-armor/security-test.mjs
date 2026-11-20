@@ -25,6 +25,8 @@ import path from 'node:path';
 // family-level run (6,714 templates, Jev-fronted) is the terminal lane's job (run-lane.sh). Override via families[].
 export { assessJava4Shell, java4shellSelfTest } from './java4shell-module.mjs';
 import { assessJava4Shell as _assessJava4Shell } from './java4shell-module.mjs';
+export { assessPhpShell, phpShellSelfTest } from './php-shell-module.mjs';
+import { assessPhpShell as _assessPhpShell } from './php-shell-module.mjs';
 export const DEFAULT_FAMILIES = Object.freeze([
   'exposures', 'misconfiguration', 'headers', 'cors', 'disclosure',
   'xss', 'sqli', 'redirect', 'config', 'backup',
@@ -125,6 +127,7 @@ import https from 'node:https';
 export const TOOL_ROSTER = Object.freeze([
   { name: 'whatweb', native: false, web: true }, { name: 'httpx', native: false, web: true },
   { name: 'katana', native: false, web: true }, { name: 'nuclei', native: true, web: true }, { name: 'java4shell', native: true, web: true, java: true },
+  { name: 'php-shell', native: true, web: true, php: true },
   { name: 'nikto', native: false, web: true }, { name: 'wapiti', native: false, web: true },
   { name: 'ffuf', native: false, web: true }, { name: 'gobuster', native: false, web: true },
   { name: 'sqlmap', native: false, web: true }, { name: 'dalfox', native: false, web: true },
@@ -308,6 +311,14 @@ export async function runExternalEngagement({ target, onLine = () => {}, authori
       totalFindings += ja.findings.length;
       await naptime(120); emit('@@PROG|' + idx + '|100');
       emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
+    } else if (t.php) {
+      emit('  Jev: PHP fingerprint + CVE-2026-115560 (upload-progress session) exposure check — detection only, non-destructive.');
+      const pa = await _assessPhpShell(url);
+      emit('  ' + pa.note);
+      for (const pf of pa.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(pf), 'utf8').toString('base64')); emit('  - [' + String(pf.label).toUpperCase() + '] ' + pf.id); }
+      totalFindings += pa.findings.length;
+      await naptime(120); emit('@@PROG|' + idx + '|100');
+      emit('@@DONE|' + idx + '|' + pa.findings.length + ' finding(s)');
     } else if (t.web) {
       emit('  ' + t.name + ': governed fallback lane (not bundled natively in this build).');
       emit('@@DONE|' + idx + '|queued for the governed fallback lane'); emit('@@PROG|' + idx + '|100');
@@ -356,6 +367,14 @@ export async function runToolSequence({ target, onLine = () => {} }) {
       totalFindings += ja.findings.length;
       await naptime(120); emit('@@PROG|' + idx + '|100');
       emit('@@DONE|' + idx + '|' + ja.findings.length + ' finding(s)');
+    } else if (t.php) {
+      emit('  Jev: PHP fingerprint + CVE-2026-115560 (upload-progress session) exposure check — detection only, non-destructive.');
+      const pa = await _assessPhpShell(url);
+      emit('  ' + pa.note);
+      for (const pf of pa.findings) { emit('@@FINDING|' + Buffer.from(JSON.stringify(pf), 'utf8').toString('base64')); emit('  - [' + String(pf.label).toUpperCase() + '] ' + pf.id); }
+      totalFindings += pa.findings.length;
+      await naptime(120); emit('@@PROG|' + idx + '|100');
+      emit('@@DONE|' + idx + '|' + pa.findings.length + ' finding(s)');
     } else if (t.web) {
       emit('  Jev: selected this tool’s checks that fit the target stack.');
       emit('  ' + t.name + ': runs in the governed Linux fallback lane (not bundled natively in this macOS security-test build). Recorded; the sequence moves on.');
