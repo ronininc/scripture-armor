@@ -655,7 +655,9 @@ function joinedVariants(text) {
   const out = [];
   const concat = text.replace(/(['"`])\s*\+\s*(?:\r?\n\s*)?(['"`])/g, '').replace(/(['"])[ \t]+(['"])/g, '');
   if (concat !== text) out.push({ how: 'string concatenation collapsed', text: concat });
-  const joined = text.replace(/\[((?:\s*(['"`])[^'"`\n]*\2\s*,?)+)\]\s*\.join\(\s*(['"`])\3\s*\)/g, (m, inner) => `'${[...inner.matchAll(/(['"`])([^'"`\n]*)\1/g)].map((x) => x[2]).join('')}'`);
+  // Each element is matched atomically ((?=(X))\2) so adjacent literals cannot be re-paired: the old
+  // pattern backtracked exponentially on Python implicit concatenation (gate Run 1 hang, 2026-11-20).
+  const joined = text.replace(/\[((?:(?=(\s*(['"`])[^'"`\n]*\3\s*,?))\2)+)\]\s*\.join\(\s*(['"`])\4\s*\)/g, (m, inner) => `'${[...inner.matchAll(/(['"`])([^'"`\n]*)\1/g)].map((x) => x[2]).join('')}'`);
   if (joined !== text) out.push({ how: 'array join collapsed', text: joined });
   return out;
 }

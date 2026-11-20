@@ -165,6 +165,18 @@ test('adversarial: split / concatenated tokens (JS +, multi-line +, Python impli
   }
 });
 
+test('array-join normaliser is linear: adjacent literals with no .join (Python implicit concat in a list) cannot hang the scan', async () => {
+  // 2026-11-20: gate Run 1 hung for 9 h on node-gyp's MSVSSettings_test.py — the array-join pattern re-paired the quotes of
+  // adjacent literals ("a " "b") and backtracked exponentially. scanSourceText is synchronous, so no watchdog could fire.
+  // Same shape, synthetic: run inside a vm timeout so a regression fails here instead of hanging the suite.
+  const vm = await import('node:vm');
+  const rows = Array.from({ length: 40 }, (_, i) => `    "Warning: while converting Tool/Setting${i} to "\n    "MSBuild, index value (${i}) not in expected range [0, 4)",`);
+  const text = `def test_x(self):\n  self._ExpectedWarnings(\n    [\n${rows.join('\n')}\n    ])\n` + `  x = ["a " "b", 'c d' 'e'] + ["f" "g" "h" "i" "j" "k" "l" "m" "n" "o" "p" "q" "r" "s" "t" "u"]\n`;
+  const t0 = Date.now();
+  vm.runInNewContext('f()', { f: () => scanSourceText(text, 'MSVSSettings_test.py', '0'.repeat(64), { pathHint: '/srv/MSVSSettings_test.py' }) }, { timeout: 5000 });
+  assert.ok(Date.now() - t0 < 5000);
+});
+
 test('adversarial: base64-wrapped tokens (atob / Buffer.from / bare) are decoded and scored', () => {
   const g = tok.github(), s = tok.stripeLive();
   const b = (x) => Buffer.from(x).toString('base64');
