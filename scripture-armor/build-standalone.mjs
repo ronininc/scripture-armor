@@ -224,6 +224,74 @@ export function buildStandalone(args = process.argv.slice(2)) {
 
 }
 
+// --- A2: manifest-after-signing -------------------------------------------
+// codesign rewrites every bundled Mach-O (node, libnode.*.dylib, any nested
+// binary) in place, so the sha256/size that buildStandalone pinned DURING
+// staging go stale the instant `codesign` runs. That is the 1.2.4 first-start
+// failure: verifyBundledNode re-hashes the signed bytes and finds them off the
+// pins. The mac build therefore signs first and regenerates BUNDLE.json LAST,
+// over the signed bytes, with these two modes:
+//
+//   --manifest-only  rewrite BUNDLE.json so every record matches disk NOW
+//   --verify-manifest  fail (exit 1) if any pinned byte still disagrees
+//
+// Order that is correct AND idempotent under a Developer ID timestamp: the
+// nested Mach-O are deep-signed exactly ONCE; then regenerateManifest pins
+// those final bytes; then the outer bundle is re-sealed WITHOUT --deep, which
+// re-hashes resources (so the new BUNDLE.json is covered) but never re-signs
+// the nested binaries, so their bytes — and these pins — stay valid.
+//
+// BUNDLE.json is never self-listed in files[]; the app's _CodeSignature lives
+// in Contents/_CodeSignature, outside `out` (Contents/Resources/armor), so
+// signing adds no file inside the manifested tree.
+function sha256Of(abs) { return crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex'); }
+
+export function regenerateManifest(out) {
+  const bundleFile = path.join(out, 'BUNDLE.json');
+  if (!fs.existsSync(bundleFile)) throw new Error('manifest regenerate refused: no BUNDLE.json at ' + bundleFile);
+  const manifest = JSON.parse(fs.readFileSync(bundleFile, 'utf8'));
+  const rt = manifest.runtime && manifest.runtime.node;
+  if (!rt || !Array.isArray(rt.files) || !rt.files.length) throw new Error('manifest regenerate refused: BUNDLE.json carries no Node runtime record');
+  // Re-pin every staged Node file over the bytes now on disk (post-signature).
+  for (const f of rt.files) {
+    const abs = path.join(out, f.path);
+    if (!fs.existsSync(abs)) throw new Error('manifest regenerate refused: staged Node file vanished: ' + f.path);
+    f.sha256 = sha256Of(abs);
+    f.size = fs.statSync(abs).size;
+  }
+  // Mirror the (re-signed) node binary onto the runtime summary + prerequisites.
+  const binRec = rt.files.find((f) => f.path === rt.binary) || rt.files[0];
+  rt.sha256 = binRec.sha256;
+  rt.size = binRec.size;
+  if (manifest.prerequisites && manifest.prerequisites.node) manifest.prerequisites.node.sha256 = rt.sha256;
+  // Re-pin the whole bundle over disk, EXCLUDING BUNDLE.json (never self-listed).
+  const records = collectBundleRecords(out).filter((r) => r.path !== 'BUNDLE.json');
+  manifest.files = records.sort((a, b) => a.path.localeCompare(b.path));
+  fs.writeFileSync(bundleFile, `${JSON.stringify(manifest, null, 2)}\n`);
+  return { files: manifest.files.length, node: rt.files.length };
+}
+
+export function verifyManifest(out) {
+  const bundleFile = path.join(out, 'BUNDLE.json');
+  if (!fs.existsSync(bundleFile)) throw new Error('manifest verify refused: no BUNDLE.json at ' + bundleFile);
+  const manifest = JSON.parse(fs.readFileSync(bundleFile, 'utf8'));
+  const problems = [];
+  const check = (rel, size, want) => {
+    const abs = path.join(out, rel);
+    if (!fs.existsSync(abs)) { problems.push('missing: ' + rel); return; }
+    const st = fs.statSync(abs);
+    if (st.size !== size) problems.push(`size: ${rel} disk=${st.size} pin=${size}`);
+    else if (sha256Of(abs) !== want) problems.push('sha256: ' + rel);
+  };
+  const rt = manifest.runtime && manifest.runtime.node;
+  if (!rt || !Array.isArray(rt.files) || !rt.files.length) problems.push('no runtime.node record');
+  else for (const f of rt.files) check(f.path, f.size, f.sha256);
+  for (const r of (manifest.files || [])) { if (r.type === 'symlink') continue; check(r.path, r.size, r.sha256); }
+  if ((manifest.files || []).some((r) => r.path === 'BUNDLE.json')) problems.push('BUNDLE.json self-listed in files[]');
+  if (problems.length) throw new Error(`manifest verify FAILED (${problems.length} pinned file(s) changed after signing):\n  ` + problems.slice(0, 50).join('\n  '));
+  return { files: (manifest.files || []).length, node: rt.files.length };
+}
+
 // Build-time-only trust anchors inside a shipped source component (2026-11-18). The owner's PINNED supply-gate public
 // key (littlebrother/supply/owner-ack-key.pub.pem) is read by the build (lb-supply-gate / runtime-admission) to verify
 // acknowledgements and admissions; nothing in the bundle reads it at run time. Shipping it would also (rightly) trip
@@ -440,7 +508,22 @@ export function copyRuntime(source, destination, { cloneRuntimes = false } = {})
   fs.cpSync(root, destination, { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true, ...(cloneRuntimes ? { mode: fs.constants.COPYFILE_FICLONE_FORCE } : {}) });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildStandalone();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const argv = process.argv.slice(2);
+  const i = argv.indexOf('--out');
+  const outArg = i >= 0 ? path.resolve(argv[i + 1]) : null;
+  if (argv.includes('--manifest-only')) {
+    if (!outArg) { console.error('--manifest-only requires --out <bundle dir>'); process.exit(1); }
+    const r = regenerateManifest(outArg);
+    console.log(`manifest regenerated over signed bytes: ${r.files} files, ${r.node} Node runtime files re-pinned`);
+  } else if (argv.includes('--verify-manifest')) {
+    if (!outArg) { console.error('--verify-manifest requires --out <bundle dir>'); process.exit(1); }
+    const r = verifyManifest(outArg);
+    console.log(`manifest verify OK: ${r.files} files match disk (${r.node} Node runtime files)`);
+  } else {
+    buildStandalone();
+  }
+}
 
 export function collectBundleRecords(out) {
   const records = [];

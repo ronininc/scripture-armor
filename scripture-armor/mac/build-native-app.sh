@@ -91,12 +91,44 @@ cat > "$APP_CONTENTS/Info.plist" <<PLIST
 PLIST
 
 plutil -lint "$APP_CONTENTS/Info.plist"
-# SCRIPTURE_NO_SIGN=1 leaves the bundle completely unsigned (no ad-hoc
-# signature either) for local verification; release signing happens elsewhere.
+# --- A2: manifest written AFTER signing, over the signed bytes -------------
+# build-standalone wrote a provisional BUNDLE.json during staging, but codesign
+# rewrites every bundled Mach-O (node, libnode.*.dylib) in place, staleing
+# those pins — that is the 1.2.4 first-start failure (verifyBundledNode rehashes
+# the signed bytes and finds them off the pins). So the order here is:
+#   1. SIGN ONCE (deep): node/libnode get their FINAL bytes.
+#   2. Regenerate BUNDLE.json over those signed bytes (manifest last).
+#   3. RE-SEAL the outer bundle WITHOUT --deep: re-hashes resources so the new
+#      BUNDLE.json is covered, without re-signing (and re-staleing) the nested
+#      binaries — this is also what keeps it idempotent under a Developer ID
+#      secure timestamp, which would otherwise move the bytes on every sign.
+#   4. Verify the code signature, then verify every manifest pin against disk;
+#      the build fails closed if any pinned byte moved. No manual step between
+#      sign and manifest.
+
+# SCRIPTURE_NO_SIGN=1 leaves the bundle completely unsigned for local checks;
+# the manifest is still rewritten+verified so an unsigned bundle is coherent.
 if [ "${SCRIPTURE_NO_SIGN:-0}" = "1" ]; then
+  node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
+  node "$ARMOR/build-standalone.mjs" --verify-manifest --out "$RESOURCES/armor"
   echo "built native pane (UNSIGNED, SCRIPTURE_NO_SIGN=1): $OUT"
   exit 0
 fi
-codesign --force --deep --sign - "$OUT"
+
+# Signing identity. Default is ad-hoc ("-") for local builds. A release build
+# sets SCRIPTURE_SIGN_IDENTITY to the "Developer ID Application: …" identity;
+# that path also turns on the hardened runtime + a secure timestamp, both of
+# which notarization (A4) requires.
+SIGN_IDENTITY=${SCRIPTURE_SIGN_IDENTITY:--}
+if [ "$SIGN_IDENTITY" = "-" ]; then
+  codesign --force --deep --sign - "$OUT"
+  node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
+  codesign --force --sign - "$OUT"
+else
+  codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" "$OUT"
+  node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$OUT"
+fi
 codesign --verify --deep --strict --verbose=2 "$OUT"
+node "$ARMOR/build-standalone.mjs" --verify-manifest --out "$RESOURCES/armor"
 echo "built native pane: $OUT"
