@@ -24,6 +24,7 @@ import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
 import { createArmorResetClient } from './account-reset.mjs';
 import { membershipView, storedArmorEntitlement } from './entitlement-client.mjs';
+import { fetchPlan, downloadArtifact, applyUpdate } from './updater.mjs';
 import { createTrialClient, trialPanelText, TRIAL_CANCEL_CONFIRM, TRIAL_CANCEL_NOTICE } from './membership-trial.mjs';
 import { activateArmor } from './activation-flow.mjs';
 import { hasPaidActivation, recordPaidActivation } from './paid-activation.mjs';
@@ -39,6 +40,8 @@ import { streamBoot } from './boot-sequence.mjs';
 import { createIncidentApi } from './incidents/dashboard-api.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PRODUCT_VERSION = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
+const DEFAULT_UPDATE_FEED = 'https://www.ronininc.org/armor-releases/latest.json';
 // Headers sent on EVERY dashboard response (HTML, JSON, NDJSON, redirect, 404).
 const SECURITY_HEADERS = Object.freeze({
   'x-content-type-options': 'nosniff',
@@ -102,6 +105,38 @@ export function createArmorDashboard(options = {}) {
 const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir), entitlementProfile: () => path.join(identityDir, 'firewall') });
 const resetClient = createArmorResetClient({ fetchImpl: options.fetchImpl || globalThis.fetch });
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
+// --- Self-updater wiring (updater.mjs). Shows the REAL state; fails closed and honest. ---
+const updateFeedUrl = options.updateFeedUrl || DEFAULT_UPDATE_FEED;
+const updateFetch = options.fetchImpl || globalThis.fetch;
+function entitlementStateNow() { if (options.updateEntitlementState) return options.updateEntitlementState; try { return storedArmorEntitlement({ profileDir: path.join(identityDir, 'firewall') }).state; } catch { return 'unknown'; } }
+function updatePlanToUi(plan) {
+  if (plan.apply) return { state: 'available', current: PRODUCT_VERSION, version: plan.version, canApply: true, message: `Update available: version ${plan.version}. One click downloads it from ronininc.org, verifies it, and applies it.` };
+  const r = String(plan.reason || '');
+  if (r === 'not-newer') return { state: 'up-to-date', current: PRODUCT_VERSION, message: `You are up to date (version ${plan.current || PRODUCT_VERSION}).` };
+  if (r === 'entitlement-locked') return { state: 'refused', reason: 'membership-lapsed', current: PRODUCT_VERSION, route: plan.route || null, message: `Updating is an EXTEND action and your membership is not active (${String(plan.state)}). Renew your membership to enable updates — standing protection is unaffected.` };
+  if (r === 'signature:issuer-key-not-provisioned') return { state: 'refused', reason: 'issuer-key-not-provisioned', current: PRODUCT_VERSION, message: 'Updates are not available yet: the release signing key has not been provisioned on this installation, so no update can be verified or applied until the owner installs it.' };
+  if (r.startsWith('signature:')) return { state: 'refused', reason: 'signature', current: PRODUCT_VERSION, message: `Update refused: the release signature did not verify (${r.slice(10)}). Your installation is unchanged.` };
+  return { state: 'refused', reason: r || 'unknown', current: PRODUCT_VERSION, message: 'Update refused. Your installation is unchanged.' };
+}
+async function updateCheck() {
+  let plan;
+  try { plan = await fetchPlan({ feedUrl: updateFeedUrl, fetchImpl: updateFetch, currentVersion: PRODUCT_VERSION, entitlementState: entitlementStateNow(), keyset: options.updateKeyset, mode: options.updateMode }); }
+  catch { return { state: 'refused', reason: 'feed-unreachable', current: PRODUCT_VERSION, message: 'Could not reach the update service at ronininc.org. Your installation is unchanged; try again later.' }; }
+  return updatePlanToUi(plan);
+}
+async function updateApply() {
+  let plan;
+  try { plan = await fetchPlan({ feedUrl: updateFeedUrl, fetchImpl: updateFetch, currentVersion: PRODUCT_VERSION, entitlementState: entitlementStateNow(), keyset: options.updateKeyset, mode: options.updateMode }); }
+  catch { return { state: 'refused', reason: 'feed-unreachable', applied: false, current: PRODUCT_VERSION, message: 'Could not reach the update service at ronininc.org. Your installation is unchanged.' }; }
+  if (!plan.apply) return { ...updatePlanToUi(plan), applied: false };
+  if (!options.updateStagingRoot || !options.updatePointerPath) return { state: 'ready', version: plan.version, applied: false, current: PRODUCT_VERSION, message: `Update ${plan.version} is verified and ready. Automatic staging runs in the installed app; this environment is not configured to apply it.` };
+  try {
+    const artifactUrl = new URL(plan.mac.key, updateFeedUrl).href;
+    const bytes = await downloadArtifact({ plan, artifactUrl, fetchImpl: updateFetch });
+    const applied = applyUpdate({ plan, artifactBytes: bytes, stagingRoot: options.updateStagingRoot, pointerPath: options.updatePointerPath });
+    return { state: 'applied', version: applied.version, applied: true, current: PRODUCT_VERSION, message: `Update ${applied.version} downloaded, verified, and staged. It becomes current on the next launch.` };
+  } catch (e) { return { state: 'refused', reason: 'apply-failed', applied: false, current: PRODUCT_VERSION, message: `Could not apply the update: ${String(e.message).slice(0, 160)}. Your installation is unchanged.` }; }
+}
 const nativeReviewToken=options.nativeReviewToken||null;
 // Pen-test F02 (same-user cookie replay): the native app hands the dashboard a per-launch proof over its stdin pipe and
 // gives the same proof to its own WKWebView as a document-start user script. When set, every API call must carry it
@@ -547,6 +582,8 @@ async function api(req, res, url) {
     wasAuthenticated=authenticated;
     return json(res, 200, { ok: true, ...status() });
   }
+  if (req.method === 'GET' && url.pathname === '/api/update/check') return json(res, 200, { ok: true, update: await updateCheck() });
+  if (req.method === 'POST' && url.pathname === '/api/update/apply') return json(res, 200, { ok: true, update: await updateApply() });
   if (req.method === 'POST' && url.pathname === '/api/installation/health') {
     try {
       const input = await body(req), platform = { darwin: 'macos', win32: 'windows', linux: 'linux' }[process.platform];
