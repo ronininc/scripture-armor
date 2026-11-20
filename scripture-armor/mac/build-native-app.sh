@@ -126,14 +126,46 @@ fi
 # which notarization (A4) requires.
 SIGN_IDENTITY=${SCRIPTURE_SIGN_IDENTITY:--}
 if [ "$SIGN_IDENTITY" = "-" ]; then
+  # Local ad-hoc. `--deep` does not touch the nested Node Mach-O under Resources
+  # (verified), so manifest-then-reseal keeps BUNDLE.json coherent for an
+  # unsigned/ad-hoc local build.
   codesign --force --deep --sign - "$OUT"
   node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
   codesign --force --sign - "$OUT"
+  codesign --verify --deep --strict --verbose=2 "$OUT"
+  node "$ARMOR/build-standalone.mjs" --verify-manifest --out "$RESOURCES/armor"
 else
-  codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" "$OUT"
+  # RELEASE: the inside-out Developer-ID pipeline 1.2.4 used (folded in here, so
+  # no external signing pass exists). Sign the nested Mach-O INSIDE-OUT first —
+  # they live under Resources/armor and ARE pinned, so they must be final before
+  # the manifest — then write the manifest, then seal the app bundle last. The
+  # final bundle seal signs only the main executable (NOT pinned in BUNDLE.json)
+  # and seals CodeResources (incl. the new BUNDLE.json) WITHOUT --deep, so it
+  # never re-signs the nested binaries: no pinned byte changes after the manifest.
+  NODE_ENT=$(mktemp "${TMPDIR:-/tmp}/armor-node-entitlements.XXXXXX")
+  cat > "$NODE_ENT" <<'ENT'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.allow-jit</key><true/>
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>
+ENT
+  trap 'rm -f "$NODE_ENT"' EXIT HUP INT TERM
+  # 1. Every bundled Node dylib (libnode.*.dylib, …): hardened runtime + timestamp.
+  #    POSIX find -exec (node dist paths carry no spaces); each dylib signed.
+  find "$RESOURCES/armor/runtime/node" -type f -name '*.dylib' -exec codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" {} \;
+  # 2. The Node binary WITH the JIT entitlements (so it runs under hardened runtime).
+  codesign --force --options runtime --timestamp --entitlements "$NODE_ENT" --sign "$SIGN_IDENTITY" "$RESOURCES/armor/runtime/node/bin/node"
+  # 3. Manifest LAST over the signed nested bytes. Nothing PINNED signs after this.
   node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
+  # 4. Seal the app bundle (NO --deep): signs the main exec + seals CodeResources
+  #    (incl. BUNDLE.json) without re-signing the already-signed nested Mach-O.
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$OUT"
+  rm -f "$NODE_ENT"; trap - EXIT HUP INT TERM
+  # 5. Verify the full signature, then every manifest pin against disk (fail closed).
+  codesign --verify --deep --strict --verbose=2 "$OUT"
+  node "$ARMOR/build-standalone.mjs" --verify-manifest --out "$RESOURCES/armor"
 fi
-codesign --verify --deep --strict --verbose=2 "$OUT"
-node "$ARMOR/build-standalone.mjs" --verify-manifest --out "$RESOURCES/armor"
 echo "built native pane: $OUT"
