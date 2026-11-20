@@ -35,7 +35,15 @@
     "a full Armor scan of bin/node (Ghidra timeout on this host)"
   ],
   "stageable_today": "runtime — staged by the build through SCRIPTURE_NODE_DIST (runtime-admission.mjs), not the toolkit; bytes NOT on this Mac",
-  "proposed_decision": "needs-owner-decision",
+  "proposed_decision": "yes",
+  "owner_decision": {
+    "redistribution": "yes",
+    "by": "Robbie Glover",
+    "given": "2026-11-20",
+    "as": "decision given to the agent; the BINDING record is the owner-signed admission (apply-batch), not this proposal field",
+    "basis": "owner reviewed the aggregated node LICENSE including the GPL-mentioning section and approved redistribution; Armor ships only bin/node + LICENSE (npm/corepack not shipped)",
+    "scope_note": "LICENCE/redistribution ONLY. Does NOT waive the full-Ghidra scan standard (SCAN_STANDARD: full-ghidra-required). bin/node still requires a COMPLETE Ghidra scan on a larger host before admission; this decision clears the licence blocker, not the scan blocker."
+  },
   "recommendation": "Recommend signing if you accept shipping bin/node without a full analysis: it is the official nodejs.org build, OpenPGP-verified. Armor ships only bin/node + LICENSE (npm/corepack are not shipped).",
   "not_admissible_by_signature": [],
   "decision": null,
