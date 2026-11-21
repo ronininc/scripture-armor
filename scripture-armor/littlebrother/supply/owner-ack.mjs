@@ -72,12 +72,28 @@ export function draftAdmission({ inventoryFile, tool, platform }) {
     licence_evidence_sha256: (lic.evidence ?? []).map((e) => e.sha256).sort(), acknowledged_by: '', acknowledged_at: '', statement: '' };
 }
 
-export function signDraft({ draft, privatePem, passphrase, by, statement, now = () => new Date() }) {
+/**
+ * SIGN-TIME FINGERPRINT (owner order 2026-11-20): before anything is signed, the fingerprint of the key ABOUT to sign
+ * is printed and matched against the pinned owner key (littlebrother/supply/owner-ack-key.pub.pem, 47dd256c…cadf).
+ * A mismatch — or no pinned key — refuses, so a wrong key copy can never produce a signature.
+ */
+export function pinnedSigner(privateKey, pinnedPem, { log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  if (!pinnedPem) fail('KEY_NOT_PINNED', 'no pinned owner key (littlebrother/supply/owner-ack-key.pub.pem); nothing was signed');
+  const signing = keyFingerprint(createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }));
+  const pinned = keyFingerprint(pinnedPem);
+  log(`signing key fingerprint: ${signing}`); log(`pinned owner fingerprint: ${pinned}`);
+  if (signing !== pinned) fail('KEY_MISMATCH', `the key about to sign (${signing.slice(0, 16)}…) is not the pinned owner key (${pinned.slice(0, 16)}…); nothing was signed`);
+  log('fingerprints match — signing');
+  return signing;
+}
+
+export function signDraft({ draft, privatePem, passphrase, by, statement, now = () => new Date(), pinnedPem = readOwnerKey(OWNER_ACK_KEY_FILE), log }) {
   if (!by || !statement) fail('SIGN_FIELDS', 'an acknowledgement must name who (--by) and what (--statement)');
   if (![OWNER_ACK_SCHEMA, ADMISSION_SCHEMA].includes(draft?.schema)) fail('NOT_A_DRAFT', 'not an acknowledgement or admission draft');
   const body = { ...draft, acknowledged_by: by, acknowledged_at: now().toISOString(), statement };
   delete body.signature;
   const key = createPrivateKey({ key: privatePem, passphrase });
+  pinnedSigner(key, pinnedPem, log ? { log } : {});
   return { ...body, signature: cryptoSign(null, Buffer.from(canonicalJson(body)), key).toString('base64') };
 }
 
@@ -201,9 +217,10 @@ export function batchSummary(entries, { exclude = [] } = {}) {
  * Order: decrypt the key (a wrong passphrase stops here), check every draft (any problem stops here), show the
  * summary and require the exact confirmation, refuse if any .signed.json exists, then sign all and write all.
  */
-export async function signBatch({ dir, inventoryFile, privatePem, passphrase, by, statement, confirm, exclude = [], now = () => new Date() }) {
+export async function signBatch({ dir, inventoryFile, privatePem, passphrase, by, statement, confirm, exclude = [], now = () => new Date(), pinnedPem = readOwnerKey(OWNER_ACK_KEY_FILE), log }) {
   if (!by || !statement) fail('SIGN_FIELDS', 'a batch signature must name who (--by) and what (--statement)');
   let key; try { key = createPrivateKey({ key: privatePem, passphrase }); } catch { fail('BAD_PASSPHRASE', 'the passphrase does not unlock this private key; nothing was signed'); }
+  pinnedSigner(key, pinnedPem, log ? { log } : {});
   const entries = readBatch({ dir, inventoryFile });
   const problems = entries.flatMap((e) => e.problems.map((p) => `${e.name}: ${p}`));
   if (problems.length) fail('BATCH_REFUSED', `nothing was signed:\n  ${problems.join('\n  ')}`);
@@ -321,7 +338,7 @@ async function main(argv) {
   if (cmd === 'sign') {
     const draft = JSON.parse(fs.readFileSync(path.resolve(f.draft), 'utf8'));
     const pass = await readSecret('owner key passphrase', f['passphrase-stdin']);
-    const signed = signDraft({ draft, privatePem: fs.readFileSync(path.resolve(f.private), 'utf8'), passphrase: pass, by: f.by, statement: f.statement });
+    const signed = signDraft({ draft, privatePem: fs.readFileSync(path.resolve(f.private), 'utf8'), passphrase: pass, by: f.by, statement: f.statement, pinnedPem: ownerKeyPem });
     out({ written: writeOut(signed) }); return 0;
   }
   if (cmd === 'apply') {
@@ -332,7 +349,7 @@ async function main(argv) {
   if (cmd === 'sign-batch') {
     if (!f.dir || !f.private) fail('USAGE', 'sign-batch --dir <review folder> --private <owner key> --by NAME --statement TEXT [--exclude a,b]');
     const pass = await readSecret('owner key passphrase (asked once for the whole batch)', f['passphrase-stdin']);
-    const r = await signBatch({ dir: path.resolve(f.dir), inventoryFile, privatePem: fs.readFileSync(path.resolve(f.private), 'utf8'), passphrase: pass, by: f.by, statement: f.statement,
+    const r = await signBatch({ dir: path.resolve(f.dir), inventoryFile, privatePem: fs.readFileSync(path.resolve(f.private), 'utf8'), passphrase: pass, by: f.by, statement: f.statement, pinnedPem: ownerKeyPem,
       exclude: typeof f.exclude === 'string' ? f.exclude.split(',').map((x) => x.trim()).filter(Boolean) : [],
       confirm: async (s) => { process.stderr.write(`${s.text}\n`); return f['passphrase-stdin'] ? stdinLine() : readLineTty('> '); } });
     out(r); return 0;

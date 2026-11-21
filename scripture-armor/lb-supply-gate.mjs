@@ -672,10 +672,30 @@ export function canonicalJson(v) {
   return JSON.stringify(v);
 }
 /** The exact findings an owner would have to acknowledge for an entry (scan findings only). */
+/**
+ * NAMED EXCEPTIONS (owner rulings, 2026-11-20) — the same rule the gate chain judged by:
+ *  - fixture-exception: inside a fixture tree (t/, test/, tests/, fixtures/), an executable-not-analysed file whose
+ *    content the scanner classed as data — executable by mode bits only.
+ *  - fuzz-corpus-exception: inside tests/oss-fuzz/ or tests/data/, a file whose Ghidra outcome is no-observations —
+ *    void if the same bytes also sit outside the test tree; a file that analyses as code is a normal scan result.
+ * Each excepted file is listed individually for the owner's acknowledgement (rule = the exception kind). Any other
+ * executable-not-analysed or engine-error file is never owner-releasable.
+ */
+const FUZZ_TREE = /(^|\/)tests\/(oss-fuzz|data)\//; const TEST_TREE = /(^|\/)(t|tests?|fixtures)\//;
+export function namedException(s, scans = []) {
+  const v = s.scan?.verdict;
+  if (v === 'executable-not-analysed' && FIXTURE_TREE.test(s.path) && s.scan?.cls === 'data') return { kind: 'fixture-exception', basis: 'fixture tree; content classes as data; executable by mode bits only' };
+  if (v === 'unscanned-engine-error' && FUZZ_TREE.test(s.path) && /exporter produced no observations/.test(s.scan?.error ?? '')
+    && !scans.some((y) => y !== s && y.sha256 && y.sha256 === s.sha256 && !TEST_TREE.test(y.path))) return { kind: 'fuzz-corpus-exception', basis: 'fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree' };
+  return null;
+}
+
 export function findingsToAcknowledge(scans) {
   const out = [];
   for (const s of scans) {
     if (SCAN_OK(s.scan)) continue;
+    const ex = namedException(s, scans);
+    if (ex) { out.push({ file_sha256: s.sha256, path: s.path, rule: ex.kind, severity: 'exception', location: '(whole file)', detail: ex.basis }); continue; }
     if (!s.scan?.findings?.length || !['warn', 'critical'].includes(s.scan.verdict)) {
       out.push({ file_sha256: s.sha256, path: s.path, rule: `verdict:${s.scan?.verdict}`, severity: 'gate', location: '(whole file)' });
       // A partial (load-only) record never replaces the verdict row, but its own non-info facts must be acknowledged too.
@@ -715,7 +735,7 @@ export function verifyOwnerAck(ack, { tool, artifactSha256, findings, ownerKeyPe
  * acknowledged away; scan findings quarantine unless a valid owner acknowledgement covers every one.
  */
 export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
-  const hard = []; const scanReasons = []; const incompleteScan = [];
+  const hard = []; const scanReasons = []; const incompleteScan = []; const exceptions = [];
   if (!entry.origin?.sha256 || !HEX64.test(entry.origin.sha256)) hard.push('origin not recorded');
   if (entry.checksum?.status !== 'verified') hard.push(`checksum ${entry.checksum?.status ?? 'missing'}${entry.checksum?.detail ? `: ${entry.checksum.detail}` : ''}`);
   const sigs = entry.signatures?.length ? entry.signatures : [{ kind: 'none', status: 'not-checked' }];
@@ -730,19 +750,23 @@ export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
   if (!scans.length) scanReasons.push('no Armor scan recorded');
   for (const s of scans) if (!SCAN_OK(s.scan)) {
     const line = `${s.path}: ${s.scan?.verdict}${s.scan?.error ? ` (${s.scan.error})` : ''}${s.scan?.roleAdjusted ? ` [role ${s.scan.role}: critical capped at warn]` : s.scan?.role ? ` [role ${s.scan.role}]` : ''}${s.scan?.partial ? ` [partial: ${s.scan.partial.verdict}]` : ''}`;
+    const ex = namedException(s, scans);
+    if (ex) { scanReasons.push(`${line} [NAMED ${ex.kind.toUpperCase()}: ${ex.basis}]`); exceptions.push({ path: s.path, kind: ex.kind }); continue; }
+    // Owner ruling (2026-11-20): an executable-not-analysed file outside every named exception is never owner-releasable.
+    if (s.scan?.verdict === 'executable-not-analysed') { incompleteScan.push(`${line} [EXECUTABLE NOT ANALYSED outside every named exception — not owner-releasable]`); continue; }
     // SCAN_STANDARD: an incomplete analysis is hard — never owner-releasable.
     if (SCAN_INCOMPLETE(s.scan)) incompleteScan.push(`${line} [INCOMPLETE SCAN — ${SCAN_STANDARD.id}: a complete Ghidra analysis from a host that can finish it is required; not owner-releasable]`);
     else scanReasons.push(line);
   }
-  if (hard.length || incompleteScan.length) return { status: 'quarantined', releasable: false, reasons: [...hard, ...incompleteScan, ...scanReasons], ...(incompleteScan.length ? { scanStandard: SCAN_STANDARD.id, incompleteScan: incompleteScan.length } : {}) };
+  if (hard.length || incompleteScan.length) return { status: 'quarantined', releasable: false, ...(exceptions.length ? { namedExceptions: exceptions } : {}), reasons: [...hard, ...incompleteScan, ...scanReasons], ...(incompleteScan.length ? { scanStandard: SCAN_STANDARD.id, incompleteScan: incompleteScan.length } : {}) };
   if (!scanReasons.length) return { status: 'admitted', releasable: null, reasons: [] };
   const toAck = findingsToAcknowledge(scans);
   if (ack) {
     const v = verifyOwnerAck(ack, { tool: entry.tool, artifactSha256: entry.origin.sha256, findings: toAck, ownerKeyPem });
-    if (v.valid) return { status: 'owner-released', releasable: true, reasons: scanReasons, ownerAck: { by: ack.acknowledged_by, at: ack.acknowledged_at, digest: createHash('sha256').update(canonicalJson(ack)).digest('hex') } };
+    if (v.valid) return { status: 'owner-released', releasable: true, ...(exceptions.length ? { namedExceptions: exceptions } : {}), reasons: scanReasons, ownerAck: { by: ack.acknowledged_by, at: ack.acknowledged_at, digest: createHash('sha256').update(canonicalJson(ack)).digest('hex') } };
     return { status: 'quarantined', releasable: true, reasons: [...scanReasons, ...v.reasons.map((r) => `owner acknowledgement rejected: ${r}`)], findingsToAcknowledge: toAck.length };
   }
-  return { status: 'quarantined', releasable: true, reasons: scanReasons, findingsToAcknowledge: toAck.length, ownerRelease: 'requires an owner-signed acknowledgement of every finding (none supplied)' };
+  return { status: 'quarantined', releasable: true, ...(exceptions.length ? { namedExceptions: exceptions } : {}), reasons: scanReasons, findingsToAcknowledge: toAck.length, ownerRelease: 'requires an owner-signed acknowledgement of every finding (none supplied)' };
 }
 
 /** Move files into <staging>/quarantine/<tool>/ with a reason record. Never deletes. */

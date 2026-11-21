@@ -53,7 +53,7 @@ function fixture(t) {
   return { d, dir, inventoryFile, k, priv: fs.readFileSync(k.privateFile, 'utf8'), pub: fs.readFileSync(k.publicFile, 'utf8') };
 }
 const confirmExactly = async (s) => s.confirmation;
-const sign = (f, extra = {}) => signBatch({ dir: f.dir, inventoryFile: f.inventoryFile, privatePem: f.priv, passphrase: PASS, by: 'TEST owner', statement: 'TEST batch review', confirm: confirmExactly, ...extra });
+const sign = (f, extra = {}) => signBatch({ dir: f.dir, inventoryFile: f.inventoryFile, privatePem: f.priv, pinnedPem: f.pub, log: () => {}, passphrase: PASS, by: 'TEST owner', statement: 'TEST batch review', confirm: confirmExactly, ...extra });
 const signedFiles = (dir) => fs.readdirSync(dir, { recursive: true }).filter((p) => String(p).endsWith('.signed.json'));
 const invRec = (f, tool) => JSON.parse(fs.readFileSync(f.inventoryFile, 'utf8')).tools[tool][P];
 
@@ -91,7 +91,7 @@ test('a provenance-failure tool is still refused with valid signatures, and noth
 test('wrong passphrase: refused before anything is shown or signed', async (t) => {
   const f = fixture(t);
   let asked = false;
-  await assert.rejects(signBatch({ dir: f.dir, inventoryFile: f.inventoryFile, privatePem: f.priv, passphrase: 'wrong passphrase 999', by: 'TEST owner', statement: 's', confirm: async () => { asked = true; return ''; } }), /BAD_PASSPHRASE/);
+  await assert.rejects(signBatch({ dir: f.dir, inventoryFile: f.inventoryFile, privatePem: f.priv, pinnedPem: f.pub, log: () => {}, passphrase: 'wrong passphrase 999', by: 'TEST owner', statement: 's', confirm: async () => { asked = true; return ''; } }), /BAD_PASSPHRASE/);
   assert.equal(asked, false); assert.equal(signedFiles(f.dir).length, 0);
 });
 
@@ -143,7 +143,7 @@ test('licence evidence mismatch is refused: proposal edited after signing, or an
   for (const tool of ['alpha', 'beta']) { const r = invRec(f, tool); assert.equal(r.licence.redistribution, undefined); assert.equal(r.admission, undefined); assert.equal(r.scanAck, undefined); }
   // (3) an owner-signed admission (correct key) for different evidence, dropped in as admission.signed.json
   const g = fixture(t); await sign(g);
-  const rogue = signDraft({ draft: { ...admissionDraftFor(invRec(g, 'alpha'), JSON.parse(fs.readFileSync(path.join(g.dir, 'alpha', 'licence-proposal.json'), 'utf8'))), licence_evidence_sha256: [hex('8')] }, privatePem: g.priv, passphrase: PASS, by: 'TEST owner', statement: 'other evidence' });
+  const rogue = signDraft({ draft: { ...admissionDraftFor(invRec(g, 'alpha'), JSON.parse(fs.readFileSync(path.join(g.dir, 'alpha', 'licence-proposal.json'), 'utf8'))), licence_evidence_sha256: [hex('8')] }, privatePem: g.priv, pinnedPem: g.pub, log: () => {}, passphrase: PASS, by: 'TEST owner', statement: 'other evidence' });
   fs.writeFileSync(path.join(g.dir, 'alpha', BATCH_SIGNED.admission), JSON.stringify(rogue));
   const r3 = applyBatch({ dir: g.dir, inventoryFile: g.inventoryFile, ownerKeyPem: g.pub }).find((x) => x.tool === 'alpha');
   assert.equal(r3.result, 'refused'); assert.match(r3.reasons.join(';'), /does not match the licence proposal/);

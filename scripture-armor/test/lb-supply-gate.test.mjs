@@ -13,7 +13,7 @@ import {
   originFor, fetchArtifact, parseChecksums, verifyChecksum, sandboxProfile, runSandboxed, extractInSandbox, listTree, mustScan,
   armorScan, decide, findingsToAcknowledge, verifyOwnerAck, canonicalJson, quarantine, linkedLibraries, recordInventory, loadInventory,
   INVENTORY_SCHEMA, OWNER_ACK_SCHEMA, inspectCodeSignature, verifyOpenPgp, SCAN_OK,
-  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes, needsMemberAnalysis, analyseArchiveMembers, applySignatureExceptions,
+  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes, needsMemberAnalysis, analyseArchiveMembers, applySignatureExceptions, namedException,
 } from '../lb-supply-gate.mjs';
 import { provenanceBlockers } from '../lb-supply-reverify.mjs';
 
@@ -351,5 +351,25 @@ test('signature exception: clamav SHA-1 OpenPGP leg is weak-hash-noted only besi
   // Not for clamav once the .pkg signature does not verify.
   assert.equal(applySignatureExceptions('clamav', [{ ...pkg, status: 'failed' }, weak])[1].status, 'weak-hash-rejected');
   assert.equal(decide(base('clamav', [{ ...pkg, status: 'failed' }, { ...weak, status: 'weak-hash-noted' }])).releasable, false);
+});
+
+// Part 2 (owner rulings, 2026-11-20): decide() and the ack list judge by the same named exceptions the chain used,
+// so apply-batch accepts exactly what the owner signs.
+test('named exceptions: fixture data files and fuzz-corpus no-observations are listed for the ack; anything else unanalysed blocks', () => {
+  const ena = (p, cls = 'data') => ({ path: p, sha256: sha(p), scan: { verdict: 'executable-not-analysed', cls } });
+  const noobs = (p, h = sha(p)) => ({ path: p, sha256: h, scan: { verdict: 'unscanned-engine-error', error: 'GHIDRA_FAILED: exporter produced no observations (exit 0)' } });
+  const warn = { path: 'x/bin/tool', sha256: sha('t'), scan: { verdict: 'warn', findings: [{ rule: 'r', severity: 'medium', location: 'l' }] } };
+  const entry = (scans) => ({ tool: 'exiftool', origin: { sha256: 'e'.repeat(64) }, checksum: { status: 'verified' }, signatures: [{ kind: 'gh-attestation', status: 'none-published' }], extraction: { problems: [] }, scans });
+  const ok = decide(entry([warn, ena('Image-ExifTool-13.64/t/images/MP3.mp3'), noobs('yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-1')]));
+  assert.equal(ok.releasable, true, JSON.stringify(ok.reasons));
+  assert.deepEqual(ok.namedExceptions.map((e) => e.kind).sort(), ['fixture-exception', 'fuzz-corpus-exception']);
+  const toAck = findingsToAcknowledge(entry([warn, ena('Image-ExifTool-13.64/t/images/MP3.mp3')]).scans);
+  assert.deepEqual(toAck.map((f) => f.rule).sort(), ['fixture-exception', 'r'], 'each excepted file is named individually in the ack list');
+  // Outside a fixture tree, or content that is code, or a fuzz file whose bytes also ship: never owner-releasable.
+  assert.equal(decide(entry([warn, ena('pkg/lib/data.bin')])).releasable, false);
+  assert.equal(decide(entry([warn, ena('pkg/t/images/x.bin', 'binary')])).releasable, false);
+  assert.equal(decide(entry([warn, noobs('yara-4.6.0/tests/data/bad', 'h1'), { path: 'yara-4.6.0/libyara/bad', sha256: 'h1', scan: { verdict: 'pass' } }])).releasable, false);
+  assert.equal(decide(entry([warn, { ...noobs('yara-4.6.0/tests/oss-fuzz/c'), scan: { verdict: 'unscanned-engine-error', error: 'ENGINE_TIMEOUT' } }])).releasable, false, 'only a no-observations outcome is a fuzz exception');
+  assert.equal(namedException(noobs('pkg/src/fuzz/x')), null, 'fuzz exceptions live only under tests/oss-fuzz/ or tests/data/');
 });
 
