@@ -608,6 +608,42 @@ export const SCAN_STANDARD = Object.freeze({
   rule: 'A distribution is admissible only with a COMPLETE Armor/Ghidra analysis from a host that can finish it. No partial-scan policy; no static-partial admission; an unscanned-engine-error is hard-quarantined, not owner-releasable.',
 });
 /** An INCOMPLETE analysis (the scan engine did not finish). Never admissible per SCAN_STANDARD. */
+// FIXTURE ARCHIVE MEMBERS (owner ruling, 2026-11-20, gate Run 2 exiftool t/images/EXE.a): Ghidra refuses a static
+// library (ar archive) as a whole ("No load spec found"), so the code inside it was never analysed. No exception covers
+// a member that classes as executable code: inside a fixture tree, each code member is extracted (in the sandbox) and
+// analysed like any other binary; the archive passes only when every member is analysed or is data. Its scan becomes
+// the worst member verdict, every member finding listed as "<member>: <location>", and the original refusal is kept.
+export const FIXTURE_TREE = /(^|\/)(t|test|tests|fixtures)\//;
+export function isArArchive(abs) {
+  try { const fd = fs.openSync(abs, 'r'); try { const b = Buffer.alloc(8); return fs.readSync(fd, b, 0, 8, 0) === 8 && b.toString('latin1') === '!<arch>\n'; } finally { fs.closeSync(fd); } } catch { return false; }
+}
+export const needsMemberAnalysis = (rel, abs, scan) => FIXTURE_TREE.test(rel) && scan?.verdict === 'unscanned-engine-error' && /import-refused|No load spec/.test(scan.error ?? '') && isArArchive(abs);
+const MEMBER_RANK = { 'not-applicable': 0, pass: 1, warn: 2, critical: 3 };
+/** `scanMember(abs, kind)` -> a scan result (armorScan); `scratch` is a directory the sandbox may write. */
+export async function analyseArchiveMembers(abs, scan, { scratch, scanMember }) {
+  fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(scratch), 'ar-members-'));
+  try {
+    const x = await runSandboxed(['/usr/bin/ar', 'x', abs], { writable: [dir], cwd: dir, timeoutMs: 120000 });
+    if (x.code !== 0) return { ...scan, memberAnalysis: { archiveRefusal: scan.error, error: `ar x failed (exit ${x.code}): ${(x.stderr || x.stdout).slice(-300)}` } };
+    const members = [];
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const m = path.join(dir, ent.name);
+      if (!ent.isFile()) { members.push({ member: ent.name, kind: 'not-a-regular-file', scan: { verdict: 'unscanned-engine-error', error: 'archive member is not a regular file' } }); continue; }
+      const kind = fileKind(m); const sha256 = sha256File(m); const bytes = fs.statSync(m).size;
+      const ms = kind === 'other' ? { verdict: 'not-applicable', cls: 'data', summary: 'archive member classes as data (no executable magic, no shebang)' } : await scanMember(m, kind);
+      members.push({ member: ent.name, bytes, sha256, kind, scan: ms });
+    }
+    const memberAnalysis = { archiveRefusal: scan.error, members: members.map((m) => ({ member: m.member, bytes: m.bytes ?? null, sha256: m.sha256 ?? null, kind: m.kind, verdict: m.scan.verdict, engine: m.scan.engine ?? null, error: m.scan.error ?? null, findings: (m.scan.findings ?? []).length })) };
+    const unanalysed = members.filter((m) => !(m.scan.verdict in MEMBER_RANK));
+    if (!members.length || unanalysed.length) return { ...scan, memberAnalysis: { ...memberAnalysis, incomplete: members.length ? unanalysed.map((m) => m.member) : 'archive has no members' } };
+    const worst = members.reduce((w, m) => (MEMBER_RANK[m.scan.verdict] > MEMBER_RANK[w] ? m.scan.verdict : w), 'not-applicable');
+    const findings = members.flatMap((m) => (m.scan.findings ?? []).map((f) => ({ ...f, location: `${m.member}: ${f.location}` })));
+    const engines = [...new Set(members.map((m) => m.scan.engine).filter(Boolean))].join(' + ') || 'member classification';
+    return { cls: 'binary', verdict: worst, engine: engines, confidence: members.every((m) => m.scan.confidence !== 'partial') ? 'full' : 'partial', findings,
+      summary: `fixture archive analysed member by member (${members.length} member(s): ${members.map((m) => `${m.member}=${m.scan.verdict}`).join(', ')}); Ghidra had refused the archive as a whole`, memberAnalysis };
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
 export const SCAN_INCOMPLETE = (s) => Boolean(s) && s.verdict === 'unscanned-engine-error';
 
 // ---------------------------------------------------------------------------------------------------------------

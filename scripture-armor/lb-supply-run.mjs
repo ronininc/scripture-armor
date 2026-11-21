@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  fetchArtifact, verifyChecksum, verifyGhAttestationBundle, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree,
+  fetchArtifact, verifyChecksum, verifyGhAttestationBundle, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree, needsMemberAnalysis, analyseArchiveMembers,
   fileKind, armorScan, decide, quarantine, recordInventory, linkedLibraries, OWNER_ACK_KEY_FILE, INVENTORY_FILE, sha256File, findingsToAcknowledge, ghEnv,
   fileRole, sniffsAsScript,
 } from './lb-supply-gate.mjs';
@@ -211,7 +211,13 @@ export async function processRecipe(r, ctx) {
       if (heavy) await guard();
       const role = fileRole(t.rel);
       const opts = { policy: ctx.policy, storeDir: ctx.storeDir, executable: t.executable, role: role.role, partialOnEngineError: !!ctx.partial, partialMode: ctx.partialMode ?? undefined, ghidraMaxBytes: ctx.ghidraMaxBytes ?? null, partialScratch: ctx.partialScratch ?? null };
-      const scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, opts)) : await armorScan(t.abs, opts);
+      let scan = heavy ? await withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel}`, () => armorScan(t.abs, opts)) : await armorScan(t.abs, opts);
+      if (needsMemberAnalysis(t.rel, t.abs, scan)) {
+        scan = await analyseArchiveMembers(t.abs, scan, { scratch: path.join(ctx.staging, 'member-scratch', r.tool), scanMember: (m, kind) => (['macho', 'elf', 'pe'].includes(kind)
+          ? withLock(ctx.lock, `armor-scan ${r.tool} ${t.rel} member ${path.basename(m)}`, () => armorScan(m, { ...opts, executable: true }))
+          : armorScan(m, { ...opts, executable: true })) });
+        log(`  ${t.rel}: fixture archive member analysis -> ${scan.verdict} (${(scan.memberAnalysis?.members ?? []).map((x) => `${x.member}=${x.verdict}`).join(', ')})`);
+      }
       const rec = { path: t.rel, sha256: t.sha256, role: role.role, scan };
       if (t.kind === 'macho') rec.codesign = inspectCodeSignature(t.abs);
       if (t.kind === 'macho') rec.linked = linkedLibraries(t.abs);

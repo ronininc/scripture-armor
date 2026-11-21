@@ -13,7 +13,7 @@ import {
   originFor, fetchArtifact, parseChecksums, verifyChecksum, sandboxProfile, runSandboxed, extractInSandbox, listTree, mustScan,
   armorScan, decide, findingsToAcknowledge, verifyOwnerAck, canonicalJson, quarantine, linkedLibraries, recordInventory, loadInventory,
   INVENTORY_SCHEMA, OWNER_ACK_SCHEMA, inspectCodeSignature, verifyOpenPgp, SCAN_OK,
-  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes,
+  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes, needsMemberAnalysis, analyseArchiveMembers,
 } from '../lb-supply-gate.mjs';
 import { provenanceBlockers } from '../lb-supply-reverify.mjs';
 
@@ -147,6 +147,33 @@ test('mode-blind staging: member modes come from the archive header, never from 
   const x = await extractInSandbox(path.join(d, 'a.tar.gz'), path.join(d, 'x'), 'tar');
   assert.deepEqual(x.modes, { stagingFs: 'posix', source: 'filesystem' });
   assert.deepEqual(x.files.map((f) => [f.path, f.executable]).sort(), [['pkg/README.md', false], ['pkg/tool', true]]);
+});
+
+// Gate Run 2 (2026-11-20): Ghidra refused exiftool's fixture t/images/EXE.a as a whole, so its Mach-O member test.o
+// was never analysed. Owner ruling: fixture archive code members are analysed one by one; data members are data.
+test('fixture archive members: code members are analysed, the archive passes only when every member is', { skip: !darwin && 'macOS only' }, async () => {
+  const d = tmp(); const src = path.join(d, 'src'); fs.mkdirSync(src);
+  const macho = Buffer.alloc(64); macho.writeUInt32BE(0xcffaedfe, 0); fs.writeFileSync(path.join(src, 'code.o'), macho);
+  // Written byte-for-byte (common ar format): macOS `ar rc` runs ranlib, which drops members that are not real objects.
+  const hdr = (name, size) => Buffer.from(`${name.padEnd(16)}${'0'.padEnd(12)}${'0'.padEnd(6)}${'0'.padEnd(6)}${'100644'.padEnd(8)}${String(size).padEnd(10)}\`\n`, 'latin1');
+  const data = Buffer.from('plain data');
+  fs.writeFileSync(path.join(d, 'EXE.a'), Buffer.concat([Buffer.from('!<arch>\n'), hdr('code.o', macho.length), macho, hdr('notes.txt', data.length), data]));
+  const refused = { verdict: 'unscanned-engine-error', error: 'GHIDRA_FAILED: import-refused: Ghidra could not load the file as a program (No load spec found)' };
+  const a = path.join(d, 'EXE.a');
+  assert.equal(needsMemberAnalysis('pkg/t/images/EXE.a', a, refused), true);
+  assert.equal(needsMemberAnalysis('pkg/lib/EXE.a', a, refused), false, 'outside a fixture tree an engine error stays a cold stop');
+  assert.equal(needsMemberAnalysis('pkg/t/images/EXE.a', a, { verdict: 'unscanned-engine-error', error: 'ENGINE_TIMEOUT' }), false, 'only an import refusal qualifies');
+  const seen = [];
+  const ok = await analyseArchiveMembers(a, refused, { scratch: path.join(d, 's1'), scanMember: async (m, kind) => { seen.push([path.basename(m), kind]); return { verdict: 'warn', engine: 'ghidra-stub', findings: [{ rule: 'r', severity: 'medium', location: '0x10' }] }; } });
+  assert.deepEqual(seen, [['code.o', 'macho']], 'only the code member goes to the engine');
+  assert.equal(ok.verdict, 'warn'); assert.equal(ok.cls, 'binary');
+  assert.deepEqual(ok.findings.map((f) => f.location), ['code.o: 0x10']);
+  assert.equal(ok.memberAnalysis.archiveRefusal, refused.error);
+  assert.deepEqual(ok.memberAnalysis.members.map((m) => [m.member, m.verdict]).sort(), [['code.o', 'warn'], ['notes.txt', 'not-applicable']]);
+  const bad = await analyseArchiveMembers(a, refused, { scratch: path.join(d, 's2'), scanMember: async () => ({ verdict: 'unscanned-engine-error', error: 'GHIDRA_FAILED' }) });
+  assert.equal(bad.verdict, 'unscanned-engine-error', 'a member that is not analysed keeps the archive incomplete');
+  assert.deepEqual(bad.memberAnalysis.incomplete, ['code.o']);
+  assert.deepEqual(fs.readdirSync(path.join(d, 's1')), [], 'member extraction leaves nothing behind');
 });
 
 const scanStub = (verdict, findings = [], cls = 'source') => async () => ({ cls, record: { verdict, findings, analysis_confidence: 'full', counts: {}, engine: { name: 'lexical', version: 't', rules: 'r' }, shortfalls: [] } });
