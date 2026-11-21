@@ -119,3 +119,30 @@ test('build: the pinned owner PUBLIC key is a build-time trust anchor and is not
   fs.mkdirSync(path.join(root, 'littlebrother/supply'), { recursive: true }); fs.writeFileSync(path.join(root, 'littlebrother/supply/owner-ack-key.pub.pem'), 'x');
   assert.throws(() => assertNoBundleLeaks(root, [{ path: 'littlebrother/supply/owner-ack-key.pub.pem', size: 1 }]), /key material would ship/);
 });
+
+test('third-party notices (--notices-dir): a supplied <tool>.THIRD-PARTY-NOTICES ships beside the licence, is recorded with its sha256, clears missingNotices, survives packaging; a link is refused', (t) => {
+  const f = setup(t);
+  const notes = path.join(f.root, 'notices'); fs.mkdirSync(notes);
+  fs.writeFileSync(path.join(notes, 'alpha.THIRD-PARTY-NOTICES'), 'THIRD-PARTY NOTICES — alpha\nexample.com/mod v1.0.0 MIT\n');
+  const out = path.join(f.root, 'toolkit');
+  const a = assembleLbToolkit({ out, platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: PEM, payloadDir: f.payload, noticesDir: notes });
+  assert.deepEqual(a.missingNotices, []);
+  assert.equal(a.included.find((x) => x.name === 'alpha').notices, 'present');
+  const shipped = path.join(out, 'licenses', 'alpha.THIRD-PARTY-NOTICES');
+  const m = JSON.parse(fs.readFileSync(path.join(out, 'toolkit.json'), 'utf8'));
+  assert.equal(m.tools[0].noticesFile, 'littlebrother/licenses/alpha.THIRD-PARTY-NOTICES');
+  assert.equal(m.tools[0].noticesSha256, sha(shipped));
+  assert.deepEqual(assertToolkitAdmitted(out, { platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: PEM }).tools, ['alpha']);
+  const bundle = path.join(f.root, 'bundle'); fs.mkdirSync(bundle);
+  stageLbToolkit(out, bundle, { platform: P });
+  assert.equal(sha(path.join(bundle, 'littlebrother', 'licenses', 'alpha.THIRD-PARTY-NOTICES')), sha(shipped));
+  // no notices file for the tool -> status stays missing (nothing is invented)
+  const empty = path.join(f.root, 'empty'); fs.mkdirSync(empty);
+  const b = assembleLbToolkit({ out: path.join(f.root, 'toolkit-b'), platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: PEM, payloadDir: f.payload, noticesDir: empty });
+  assert.deepEqual(b.missingNotices.map((x) => x.name), ['alpha']);
+  // a symlinked notices file is refused
+  const linked = path.join(f.root, 'linked'); fs.mkdirSync(linked);
+  fs.symlinkSync(path.join(notes, 'alpha.THIRD-PARTY-NOTICES'), path.join(linked, 'alpha.THIRD-PARTY-NOTICES'));
+  assert.throws(() => assembleLbToolkit({ out: path.join(f.root, 'toolkit-c'), platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: PEM, payloadDir: f.payload, noticesDir: linked }), /not a regular file/);
+  assert.throws(() => assembleLbToolkit({ out: path.join(f.root, 'toolkit-d'), platform: P, inventoryFile: f.inventoryFile, ownerKeyPem: PEM, payloadDir: f.payload, noticesDir: 'relative' }), /--notices-dir must be/);
+});

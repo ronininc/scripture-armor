@@ -2,7 +2,7 @@
 // (littlebrother/toolkit.json, kind 'catalog') and LOCALLY PRESENT, authorized binaries (2026-11-17).
 //
 //   node lb-assemble-toolkit.mjs --out <new scratch dir> [--platform darwin-arm64] [--catalog <file>] [--templates <vetted dir>]
-//                                [--inventory <file>] [--payload-dir <gate payload folder>]
+//                                [--inventory <file>] [--payload-dir <gate payload folder>] [--notices-dir <dir of <tool>.THIRD-PARTY-NOTICES>]
 //
 // Output = exactly what `build-standalone.mjs --lb-toolkit <dir>` (stageLbToolkit) consumes:
 //   <out>/toolkit.json               kind 'platform' manifest (validateToolkitManifest passes)
@@ -101,7 +101,8 @@ export function inventoryCandidates(inventory, { payloadDir, platform }) {
 // Build-time re-verification lives in runtime-admission.mjs (shipped with build-standalone); re-exported for callers.
 export { assertToolkitAdmitted } from './runtime-admission.mjs';
 
-export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother', 'toolkit.json'), out, platform = platformKey(), templatesDir = null, inventoryFile = path.join(HERE, 'littlebrother', 'supply', 'inventory.json'), ownerKeyPem = readOwnerKey(), payloadDir = null } = {}) {
+export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother', 'toolkit.json'), out, platform = platformKey(), templatesDir = null, inventoryFile = path.join(HERE, 'littlebrother', 'supply', 'inventory.json'), ownerKeyPem = readOwnerKey(), payloadDir = null, noticesDir = null } = {}) {
+  if (noticesDir && (!path.isAbsolute(noticesDir) || !fs.existsSync(noticesDir))) throw new Error('assembly refused: --notices-dir must be an existing absolute directory');
   if (!out || !path.isAbsolute(out)) throw new Error('assembly refused: --out must be an absolute path');
   if (fs.existsSync(out)) throw new Error(`assembly refused: ${out} already exists`);
   const catalog = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
@@ -147,9 +148,22 @@ export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother
     fs.copyFileSync(e.localPath, dest, fs.constants.COPYFILE_EXCL); fs.chmodSync(dest, 0o755);
     if (sha(dest) !== e.sha256) throw new Error(`assembly refused: ${t.name} changed while copying`);
     fs.copyFileSync(t.licenceSource.path, path.join(lic, `${t.name}.LICENSE`), fs.constants.COPYFILE_EXCL);
+    // THIRD-PARTY NOTICES (2026-11-21): a statically linked binary's admission obligations can require the notices of
+    // every module linked into it. --notices-dir <dir> supplies <dir>/<tool>.THIRD-PARTY-NOTICES (a regular file, never
+    // a link); it ships beside the licence (stageLbToolkit copies licenses/, BUNDLE.json pins it) and the tool's
+    // notices status becomes 'present' with the file's sha256. No file = the status stays as the catalog said.
+    let noticesFile = null;
+    const nsrc = noticesDir ? path.join(noticesDir, `${t.name}.THIRD-PARTY-NOTICES`) : null;
+    if (nsrc && fs.existsSync(nsrc)) {
+      regularFile(nsrc);
+      const ndest = path.join(lic, `${t.name}.THIRD-PARTY-NOTICES`);
+      fs.copyFileSync(nsrc, ndest, fs.constants.COPYFILE_EXCL);
+      noticesFile = { path: `littlebrother/licenses/${t.name}.THIRD-PARTY-NOTICES`, sha256: sha(ndest), from: nsrc };
+      t.notices = { status: 'present', file: noticesFile.path, sha256: noticesFile.sha256 };
+    }
     entries.push({ name: t.name, version: t.version, path: `${lbBinDir(platform)}/${exeName(t.name, platform)}`, sha256: e.sha256, size: e.size,
       ...(e.upstreamSha256 ? { upstreamSha256: e.upstreamSha256 } : {}), supplyGate: inventory.tools[t.name][platform].gate.status, licence: t.licence, ...(t.licenceDecision ? { licenceDecision: t.licenceDecision } : {}),
-      licenceFile: t.licenceFile, sourceUrl: t.source.sourceUrl, platforms: [platform], role: t.role, adapter: t.adapter, provenance: e.provenance, upstreamRelease: e.status === 'upstream-release' });
+      licenceFile: t.licenceFile, ...(noticesFile ? { noticesFile: noticesFile.path, noticesSha256: noticesFile.sha256 } : {}), sourceUrl: t.source.sourceUrl, platforms: [platform], role: t.role, adapter: t.adapter, provenance: e.provenance, upstreamRelease: e.status === 'upstream-release' });
     included.push({ name: t.name, sha256: e.sha256, size: e.size, from: e.localPath, provenance: e.provenance, notices: t.notices?.status ?? null, supplyGate: inventory.tools[t.name][platform].gate.status });
   }
   if (templatesDir) {
@@ -170,7 +184,7 @@ export function assembleLbToolkit({ catalogFile = path.join(HERE, 'littlebrother
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2); const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
   try {
-    const a = assembleLbToolkit({ out: opt('--out') && path.resolve(opt('--out')), platform: opt('--platform') ?? platformKey(), ...(opt('--catalog') ? { catalogFile: path.resolve(opt('--catalog')) } : {}), ...(opt('--inventory') ? { inventoryFile: path.resolve(opt('--inventory')) } : {}), templatesDir: opt('--templates') ? path.resolve(opt('--templates')) : null, payloadDir: opt('--payload-dir') ? path.resolve(opt('--payload-dir')) : null });
+    const a = assembleLbToolkit({ out: opt('--out') && path.resolve(opt('--out')), platform: opt('--platform') ?? platformKey(), ...(opt('--catalog') ? { catalogFile: path.resolve(opt('--catalog')) } : {}), ...(opt('--inventory') ? { inventoryFile: path.resolve(opt('--inventory')) } : {}), templatesDir: opt('--templates') ? path.resolve(opt('--templates')) : null, payloadDir: opt('--payload-dir') ? path.resolve(opt('--payload-dir')) : null, noticesDir: opt('--notices-dir') ? path.resolve(opt('--notices-dir')) : null });
     console.log(JSON.stringify(a, null, 2));
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertAdmittedNodeDist, assertPortableMachO, machoLinkage, gatePlatform } from '../runtime-admission.mjs';
-import { ADMISSION_SCHEMA, INVENTORY_SCHEMA, canonicalJson, readGateState, INVENTORY_FILE } from '../lb-supply-gate.mjs';
+import { ADMISSION_SCHEMA, INVENTORY_SCHEMA, canonicalJson, readGateState, INVENTORY_FILE, packagingAdmission, readOwnerKey } from '../lb-supply-gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -109,16 +109,27 @@ test('release admission: only gate-ADMITTED bytes with a valid owner-signed admi
   }
 });
 
-test('the real gate state today: every node record is quarantined, so a release build is refused even with the owner key now provisioned', () => {
+test('the real gate state today: a node record is admitted ONLY with an owner-signed admission that re-verifies under the pinned key; the rest stay quarantined', () => {
+  // History: until the owner's apply-batch of 2026-11-21 every node record was quarantined and this test asserted
+  // exactly that. The owner then signed node/darwin-arm64 (owner-review-2026-11-20). The guardrail is unchanged in
+  // substance: an admitted record must carry an owner admission that verifies under the PINNED key for the exact
+  // scanned bytes, and nothing the owner did not sign is admitted.
   const inv = readGateState(INVENTORY_FILE);
   const recs = inv.tools.node ?? {};
   assert.ok(Object.keys(recs).length >= 1);
-  for (const [p, rec] of Object.entries(recs)) assert.notEqual(rec.gate?.status, 'admitted', `node/${p} must not be admitted`);
-  // The owner-ack public key is now provisioned — the OWNER generated it at his
-  // own seat (an agent must never create one). Its presence ALONE admits nothing:
-  // admission still needs the owner-signed acknowledgement AND the full-scan
-  // standard (an incomplete Ghidra scan is non-releasable). The loop above is the
-  // guardrail; the key being present only strengthens it.
+  const pinned = readOwnerKey();
+  assert.ok(pinned, 'owner-ack key provisioned by the owner');
+  for (const [p, rec] of Object.entries(recs)) {
+    if (rec.gate?.status !== 'admitted') continue;
+    const bin = (rec.scans ?? []).find((s) => s.path.endsWith('/bin/node'));
+    assert.ok(bin, `node/${p} admitted but no scanned bin/node`);
+    const adm = packagingAdmission(rec, { tool: 'node', platform: p, sha256: bin.sha256, ownerKeyPem: pinned });
+    assert.equal(adm.admitted, true, `node/${p} is admitted but does not re-verify: ${adm.reasons.join('; ')}`);
+    // a different key admits nothing
+    const other = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' });
+    assert.equal(packagingAdmission(rec, { tool: 'node', platform: p, sha256: bin.sha256, ownerKeyPem: other }).admitted, false);
+  }
+  assert.deepEqual(Object.entries(recs).filter(([, r]) => r.gate?.status === 'admitted').map(([p]) => p), ['darwin-arm64'], 'only the owner-signed platform is admitted');
   assert.equal(fs.existsSync(path.join(ROOT, 'littlebrother/supply/owner-ack-key.pub.pem')), true, 'owner-ack key provisioned by the owner');
 });
 

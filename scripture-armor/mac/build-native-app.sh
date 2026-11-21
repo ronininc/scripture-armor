@@ -4,8 +4,17 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
 OUT=${1:-"$ARMOR/../dist/Scripture Armor.app"}
-GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
-JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
+# Build flavor (build-standalone.mjs BUILD_FLAVORS). 'full' embeds Ghidra + the JDK and needs both homes; 'small' is
+# the streaming flavor 1.2.4 shipped (Node only, no embedded engines), so it needs neither. Default stays 'full'.
+FLAVOR=${SCRIPTURE_FLAVOR:-full}
+case "$FLAVOR" in
+  full)
+    GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
+    JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
+    ;;
+  small) GHIDRA_HOME=; JDK_HOME= ;;
+  *) echo "release refused: unknown SCRIPTURE_FLAVOR: $FLAVOR" >&2; exit 1 ;;
+esac
 # The app carries its own Node runtime. RELEASE builds: SCRIPTURE_NODE_DIST names the
 # OFFICIAL nodejs.org distribution directory (bin/node + LICENSE) that Armor's supply-chain
 # gate has ADMITTED (build-standalone.mjs checks the gate record, the exact bytes and the
@@ -71,7 +80,11 @@ if [ "${SCRIPTURE_ALLOW_NONPORTABLE_NODE:-0}" = "1" ]; then set -- "$@" --allow-
 # supply-gate-ADMITTED tools only. build-standalone re-verifies every staged binary against this tree's inventory and
 # pinned owner key (packagingAdmission, exact bytes) and refuses the build otherwise. Unset = catalog only (no tools).
 if [ -n "${SCRIPTURE_LB_TOOLKIT:-}" ]; then set -- "$@" --lb-toolkit "$SCRIPTURE_LB_TOOLKIT"; fi
-node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
+if [ "$FLAVOR" = "full" ]; then
+  node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
+else
+  node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --flavor small --rea-dir "$ARMOR/../lib" "$@"
+fi
 
 cat > "$APP_CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

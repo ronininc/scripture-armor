@@ -120,6 +120,6 @@
     "test:vault": "node --test vault/test/vault.test.mjs vault/test/vault-firewall.test.mjs vault/test/combiner.test.mjs test/daemon-hardening.test.mjs vault/test/records-airlock.test.mjs vault/test/legacy-migration.test.mjs vault/test/vaultd-dock-vault.test.mjs vault/test/vaultd-vault-cli.test.mjs test/security/f4-owner-approval.test.mjs"
   },
   "type": "module",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "license": "UNLICENSED"
 }
