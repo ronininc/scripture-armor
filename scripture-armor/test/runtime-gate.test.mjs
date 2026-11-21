@@ -52,6 +52,23 @@ test('attestation via the public API bundle: origin allow-listed, 404 = none-pub
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+// Gate Run 2 (2026-11-20): httpx stopped on "gh-attestation:failed" — the projectdiscovery tools never had the
+// attestation API on their allow-list, so the lookup was refused before it ran. Upstream publishes none for httpx
+// 1.12.0 (live API: 404): the honest record is none-published; "failed" is reserved for a verification that ran.
+test('projectdiscovery tools: attestation API allow-listed; a 404 records none-published, not failed', async () => {
+  const d = tmp();
+  try {
+    const f = path.join(d, 'a.zip'); fs.writeFileSync(f, 'bytes');
+    for (const t of ['httpx', 'nuclei', 'subfinder', 'katana']) {
+      const seen = [];
+      const r = await verifyGhAttestationBundle(f, `projectdiscovery/${t}`, { tool: t, work: path.join(d, t), fetchImpl: async (url) => { seen.push(url); return { status: 404 }; } });
+      assert.equal(r.status, 'none-published', `${t}: ${JSON.stringify(r)}`);
+      assert.match(seen[0], new RegExp(`^https://api\\.github\\.com/repos/projectdiscovery/${t}/attestations/sha256:[0-9a-f]{64}$`));
+      assert.equal(originFor(t, `https://api.github.com/repos/evil/${t}/attestations/sha256:${'0'.repeat(64)}`), null, `${t}: another repo stays refused`);
+    }
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('recipes: official Node and CPython for every desktop platform, allow-listed origins, signed checksums/attestations', () => {
   const want = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win-x64'];
   for (const [tool, ver] of [['node', NODE_VERSION], ['python-runtime', PYTHON_VERSION]]) {

@@ -66,10 +66,10 @@ export const ORIGIN_KINDS = Object.freeze({
 });
 /** Allow-list: tool -> the official origins its artifacts may come from. Anything else is refused. */
 export const TOOL_ORIGINS = Object.freeze({
-  nuclei: [{ kind: 'github-release', repo: 'projectdiscovery/nuclei' }],
-  subfinder: [{ kind: 'github-release', repo: 'projectdiscovery/subfinder' }],
-  httpx: [{ kind: 'github-release', repo: 'projectdiscovery/httpx' }],
-  katana: [{ kind: 'github-release', repo: 'projectdiscovery/katana' }],
+  nuclei: [{ kind: 'github-release', repo: 'projectdiscovery/nuclei' }, { kind: 'github-attestations', repo: 'projectdiscovery/nuclei' }],
+  subfinder: [{ kind: 'github-release', repo: 'projectdiscovery/subfinder' }, { kind: 'github-attestations', repo: 'projectdiscovery/subfinder' }],
+  httpx: [{ kind: 'github-release', repo: 'projectdiscovery/httpx' }, { kind: 'github-attestations', repo: 'projectdiscovery/httpx' }],
+  katana: [{ kind: 'github-release', repo: 'projectdiscovery/katana' }, { kind: 'github-attestations', repo: 'projectdiscovery/katana' }],
   ffuf: [{ kind: 'github-release', repo: 'ffuf/ffuf' }, { kind: 'github-user-keys', user: 'joohoi' }, { kind: 'keyserver', prefix: 'https://keys.openpgp.org/vks/v1/by-fingerprint/D4060D6A12CE425E19693F3EF860001E7E0108E9' }, { kind: 'keyserver', prefix: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xD4060D6A12CE425E19693F3EF860001E7E0108E9' }],
   gobuster: [{ kind: 'github-release', repo: 'OJ/gobuster' }],
   dalfox: [{ kind: 'github-release', repo: 'hahwul/dalfox' }],
