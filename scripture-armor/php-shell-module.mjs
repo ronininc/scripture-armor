@@ -191,13 +191,48 @@ export function phpShellSelfTest() {
 // OBSERVATION: PROVEN only if the planted marker echoes out of the included
 // session file; SHIELDED only if a mitigated twin's control blocked it; SURFACE
 // if it could not run or did not win (inconclusive). No verdict is hardcoded.
+//
+// Two SEPARATE surfaces, one per bug (owner ruling 2026-11-21 — the race and the CVE are different bugs):
+//   RACE_ID  php-shell:upload-progress-race — the upload_progress write-surface timing race. An INCONCLUSIVE run
+//            (the race did not win) is never written without its run record: attempts, window length, twin PHP
+//            version, session.upload_progress.enabled, session.upload_progress.cleanup, and whether include()/require()
+//            reaches the session file with a user-influenced path.
+//   CVE_ID   php: CVE-2026-115560 session serializer mismatch — a config surface. It is a config check OWED, not an
+//            exploit result; its applicability conditions are cited, each explicitly marked unchecked on this twin.
+export const RACE_ID = 'php-shell:upload-progress-race';
+export const CVE_ID = 'php: CVE-2026-115560 session serializer mismatch';
 const FIX = 'Interim mitigation now: set ' + MITIGATION + ' (and session.upload_progress.cleanup=1); then apply the fixed PHP build (CVE-2026-115560) and audit include()/require() for any user-influenced path reaching the session file.';
+// CVE-2026-115560 fixed builds, as published (per the advisory): the first maintained release of each line that fixes it.
+export const CVE_FIXED_BUILDS = '8.2.36 / 8.3.37 / 8.4.28 / 8.5.13';
+const CVE_FIX = 'Upgrade to a fixed build (' + CVE_FIXED_BUILDS + ' or later); interim, set '
+  + MITIGATION + ' in php.ini or the FPM pool (ini_set() from the application is too late) and restart the PHP workers.';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function resolvePhp() {
   const r = spawnSync('sh', ['-c', 'command -v php'], { encoding: 'utf8' });
   const p = (r.stdout || '').trim();
   return p && fs.existsSync(p) ? p : null;
+}
+// The twin's own PHP version, read from `php -v` (evidence for the race run record). Null if it cannot be read.
+function phpBinaryVersion(php) {
+  try { const r = spawnSync(php, ['-v'], { encoding: 'utf8' }); const m = (r.stdout || '').match(/PHP\s+([0-9][0-9.]*)/i); return m ? m[1] : null; }
+  catch { return null; }
+}
+
+/**
+ * The CVE config surface: a config check OWED, recorded with its applicability conditions each explicitly marked
+ * unchecked (null) on this twin. This is NOT an exploit result and never grades a finding. It is independent of the
+ * race (a different bug), so it is honest to record the conditions as unverified rather than inferring them from the
+ * race twin's ini.
+ */
+export function cveConfigSurface() {
+  return result(OUTCOME.SURFACE, {
+    id: CVE_ID, severity: 'info', cat: 'exposure',
+    reason: 'config surface, applicability UNVERIFIED on this twin. The bug needs all of: PHP below ' + CVE_FIXED_BUILDS
+      + ', upload progress enabled, session data written under php_binary or php_serialize and read back under php, and a usable gadget chain in the application. None of these were checked on this twin; this entry records a config check owed, not an exploit result.',
+    applicability: { phpBelowFixedBuild: null, uploadProgressEnabled: null, serializerMismatchWriteThenReadUnderPhp: null, usableGadgetChain: null },
+    fix: CVE_FIX,
+  });
 }
 function freePort() { return new Promise((res, rej) => { const s = net.createServer(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); }); }
 function httpGet(url) {
@@ -232,8 +267,20 @@ function raceUpload(baseUrl, sid, payload, stop) {
   });
 }
 
+// The run record every race outcome carries (and that an inconclusive SURFACE may never be written without).
+function raceEvidence(twin, attempts, windowMs) {
+  return {
+    attempts,
+    windowMs,
+    twinPhpVersion: twin.phpVersion || 'unknown',
+    uploadProgressEnabled: twin.uploadProgressEnabled,
+    uploadProgressCleanup: twin.uploadProgressCleanup,
+    includeReachesSessionWithUserPath: twin.includeReachesSession === true,
+  };
+}
+
 async function uploadProgressAttempt(twin) {
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(twin.baseUrl)) return result(OUTCOME.SURFACE, { id: 'php-shell:upload-progress', reason: 'active proof refused: target is not a loopback twin', fix: FIX });
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(twin.baseUrl)) return result(OUTCOME.SURFACE, { id: RACE_ID, reason: 'active proof refused: target is not a loopback twin', fix: FIX, evidence: raceEvidence(twin, 0, 0) });
   const marker = 'ARMOR-PROVE-' + crypto.randomBytes(8).toString('hex');
   const sid = crypto.randomBytes(13).toString('hex');
   const payload = '<?php echo "' + marker + '"; ?>';
@@ -241,16 +288,21 @@ async function uploadProgressAttempt(twin) {
   const stop = { v: false };
   const uploader = raceUpload(twin.baseUrl, sid, payload, stop).catch(() => {});
   let proven = false;
+  let attempts = 0;
+  const started = Date.now();
   for (let i = 0; i < 50 && !proven; i++) {
+    attempts++;
     const inc = await httpGet(twin.baseUrl + '/vuln.php?page=' + encodeURIComponent(twin.sess + '/sess_' + sid) + '&sid=' + sid);
     if (inc.body && inc.body.indexOf(marker) >= 0) proven = true;
     await sleep(40);
   }
+  const windowMs = Date.now() - started;
   stop.v = true; await uploader;
-  log.push('included session file sess_' + sid + ' via ?page= LFI sink x' + '(polled)');
-  if (proven) return result(OUTCOME.PROVEN, { id: 'php-shell:upload-progress', severity: 'high', receipt: 'marker ' + marker + ' echoed from the included session file sess_' + sid, chainLog: log, fix: FIX });
-  if (twin.mitigated) return result(OUTCOME.SHIELDED, { id: 'php-shell:upload-progress', severity: 'high', control: MITIGATION + ' (+ session.upload_progress.cleanup=1)', receipt: 'race executed; the session file carried no attacker payload and the LFI include returned nothing', chainLog: log, fix: FIX });
-  return result(OUTCOME.SURFACE, { id: 'php-shell:upload-progress', reason: 'race executed against the vulnerable twin but did not win within the window (inconclusive)', chainLog: log, fix: FIX });
+  log.push('included session file sess_' + sid + ' via ?page= LFI sink x' + attempts + ' over ' + windowMs + 'ms');
+  const evidence = raceEvidence(twin, attempts, windowMs);
+  if (proven) return result(OUTCOME.PROVEN, { id: RACE_ID, severity: 'high', receipt: 'marker ' + marker + ' echoed from the included session file sess_' + sid, chainLog: log, fix: FIX, evidence });
+  if (twin.mitigated) return result(OUTCOME.SHIELDED, { id: RACE_ID, severity: 'high', control: MITIGATION + ' (+ session.upload_progress.cleanup=1)', receipt: 'race executed; the session file carried no attacker payload and the LFI include returned nothing', chainLog: log, fix: FIX, evidence });
+  return result(OUTCOME.SURFACE, { id: RACE_ID, reason: 'session upload-progress race executed against the vulnerable twin; the race did not win. INCONCLUSIVE — this is not evidence the surface is safe.', chainLog: log, fix: FIX, evidence });
 }
 
 function phpTwinSpec({ mitigated }) {
@@ -262,15 +314,19 @@ function phpTwinSpec({ mitigated }) {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-php-twin-'));
       const sess = path.join(root, 'sess'); fs.mkdirSync(sess);
       fs.writeFileSync(path.join(root, 'vuln.php'), '<?php session_start(); $p=$_GET["page"]??""; if($p!==""){ @include($p); } echo "TWIN-OK"; ?>\n');
-      const ini = ['session.save_path=' + sess, 'session.upload_progress.enabled=' + (mitigated ? '0' : '1'),
-        'session.upload_progress.cleanup=' + (mitigated ? '1' : '0'), 'session.upload_progress.name=PHP_SESSION_UPLOAD_PROGRESS',
+      const enabled = mitigated ? '0' : '1';
+      const cleanup = mitigated ? '1' : '0';
+      const ini = ['session.save_path=' + sess, 'session.upload_progress.enabled=' + enabled,
+        'session.upload_progress.cleanup=' + cleanup, 'session.upload_progress.name=PHP_SESSION_UPLOAD_PROGRESS',
         'session.use_strict_mode=0', 'file_uploads=On', 'upload_max_filesize=8M', 'post_max_size=16M'].join('\n') + '\n';
       const iniPath = path.join(root, 'twin.ini'); fs.writeFileSync(iniPath, ini);
       const port = await freePort();
       const proc = spawn(php, ['-S', '127.0.0.1:' + port, '-c', iniPath, '-t', root], { stdio: 'ignore' });
       const baseUrl = 'http://127.0.0.1:' + port;
       await waitReachable(baseUrl + '/vuln.php', 3000);
-      return { baseUrl, sess, mitigated, teardown: async () => { try { proc.kill('SIGKILL'); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} } };
+      // vuln.php reaches @include($_GET['page']) — the session file is includable via a user-influenced path on this twin.
+      return { baseUrl, sess, mitigated, phpVersion: phpBinaryVersion(php), uploadProgressEnabled: enabled, uploadProgressCleanup: cleanup, includeReachesSession: true,
+        teardown: async () => { try { proc.kill('SIGKILL'); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} } };
     },
   };
 }
@@ -279,13 +335,38 @@ function phpTwinSpec({ mitigated }) {
  * The active-proof builders for the PROVE->PLUG->RETEST->SHIP loop.
  *  prove()  runs the race against a VULNERABLE twin (upload_progress on).
  *  retest() runs the same race against a MITIGATED twin (the plugged state).
- * On a seat without PHP, both grade SURFACE (honest: not attempted) — never a
+ *  cve()    the CVE-2026-115560 config surface (owed config check; never a finding).
+ * On a seat without PHP, prove/retest grade SURFACE (honest: not attempted) — never a
  * fabricated PROVEN. `assessPhpShell` remains the SURFACE-only reconnaissance.
  */
+const RACE_RECORD_FIELDS = ['attempts', 'windowMs', 'twinPhpVersion', 'uploadProgressEnabled', 'uploadProgressCleanup', 'includeReachesSessionWithUserPath'];
+/**
+ * Template rule (owner 2026-11-21): an INCONCLUSIVE race surface (the race executed and did not win) is never written
+ * without its run record — attempts, window, twin PHP version, and the upload_progress config values. Returns a reason
+ * string when the entry must be withheld, else null. A not-attempted surface (no PHP seat, refused target) is allowed
+ * without a run record, since it never claims the race ran.
+ */
+export function missingRaceRecord(r) {
+  if (!r || r.id !== RACE_ID || r.outcome !== OUTCOME.SURFACE) return null;
+  if (!/did not win|inconclusive|executed/i.test(r.reason || '')) return null;
+  if (!r.evidence) return 'inconclusive race surface written without its run record (attempts, window, config values)';
+  const miss = RACE_RECORD_FIELDS.filter((k) => !(k in r.evidence) || r.evidence[k] === undefined);
+  return miss.length ? 'inconclusive race surface missing run-record fields: ' + miss.join(', ') : null;
+}
+/**
+ * Template rule: the CVE is cited only with its applicability conditions present — each either checked (true/false) or
+ * explicitly marked unchecked (null). A CVE surface with no applicability object at all is withheld.
+ */
+export function missingApplicability(r) {
+  if (!r || r.id !== CVE_ID) return null;
+  return r.applicability && typeof r.applicability === 'object' ? null : 'CVE surface written without its applicability conditions';
+}
+
 export function provePhpShell() {
   return {
     proofClass: PROOF_CLASS.ACTIVE,
-    prove: () => withTwin(phpTwinSpec({ mitigated: false }), uploadProgressAttempt, { id: 'php-shell:upload-progress', severity: 'high', fix: FIX }),
-    retest: () => withTwin(phpTwinSpec({ mitigated: true }), uploadProgressAttempt, { id: 'php-shell:upload-progress', severity: 'high', fix: FIX }),
+    prove: () => withTwin(phpTwinSpec({ mitigated: false }), uploadProgressAttempt, { id: RACE_ID, severity: 'high', fix: FIX }),
+    retest: () => withTwin(phpTwinSpec({ mitigated: true }), uploadProgressAttempt, { id: RACE_ID, severity: 'high', fix: FIX }),
+    cve: () => cveConfigSurface(),
   };
 }

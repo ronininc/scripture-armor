@@ -29,9 +29,12 @@ export function isFinding(outcome) { return outcome === OUTCOME.PROVEN || outcom
  * `receipt` is the failed-attempt evidence. For SURFACE, `reason` says why it
  * was not attempted. `chainLog` is the ordered step log of the attempt.
  */
-export function result(outcome, { id, severity = 'info', cat = 'exposure', receipt = null, control = null, reason = null, chainLog = [], fix = null } = {}) {
+export function result(outcome, { id, severity = 'info', cat = 'exposure', receipt = null, control = null, reason = null, chainLog = [], fix = null, evidence = null, applicability = null } = {}) {
   if (!Object.values(OUTCOME).includes(outcome)) throw new Error('unknown outcome: ' + outcome);
-  return Object.freeze({ outcome, finding: isFinding(outcome), id, severity, cat, receipt, control, reason, chainLog: Object.freeze([...chainLog]), fix });
+  // `evidence`: the run record an inconclusive surface must carry (attempts, window, the target config values the
+  // bug depends on). `applicability`: a CVE's preconditions, each checked true/false or explicitly null (unchecked).
+  return Object.freeze({ outcome, finding: isFinding(outcome), id, severity, cat, receipt, control, reason, chainLog: Object.freeze([...chainLog]), fix,
+    evidence: evidence ? Object.freeze({ ...evidence }) : null, applicability: applicability ? Object.freeze({ ...applicability }) : null });
 }
 
 /** Report wording per outcome. A SURFACE line NEVER uses finding wording. */

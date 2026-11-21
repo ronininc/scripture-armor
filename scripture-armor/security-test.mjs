@@ -26,7 +26,7 @@ import path from 'node:path';
 export { assessJava4Shell, java4shellSelfTest } from './java4shell-module.mjs';
 import { assessJava4Shell as _assessJava4Shell } from './java4shell-module.mjs';
 export { assessPhpShell, phpShellSelfTest } from './php-shell-module.mjs';
-import { assessPhpShell as _assessPhpShell, provePhpShell as _provePhpShell } from './php-shell-module.mjs';
+import { assessPhpShell as _assessPhpShell, provePhpShell as _provePhpShell, missingRaceRecord as _missingRaceRecord, missingApplicability as _missingApplicability } from './php-shell-module.mjs';
 import { OUTCOME, isFinding } from './active-proof.mjs';
 export const DEFAULT_FAMILIES = Object.freeze([
   'exposures', 'misconfiguration', 'headers', 'cors', 'disclosure',
@@ -232,6 +232,23 @@ function emitOutcome(emit, o) {
   emit('  - [' + outcome + '] ' + (o.id || '') + (isFinding(outcome) ? '' : '  (unproven surface — not a finding)'));
   return isFinding(outcome) ? 1 : 0;
 }
+
+// PHP upload-progress emits TWO entries, one per bug (owner ruling 2026-11-21): the upload_progress RACE (active proof,
+// graded by observation) and the CVE-2026-115560 config surface (an owed config check). Each is withheld unless it
+// carries its required record — the race its run evidence, the CVE its applicability conditions — so no inconclusive
+// surface or CVE is ever written without the facts the owner requires. Returns findings counted.
+async function emitPhpUploadProgress(emit, p) {
+  let found = 0;
+  const race = await p.prove();
+  const raceBlock = _missingRaceRecord(race);
+  if (raceBlock) emit('  (race surface withheld — ' + raceBlock + ')');
+  else { emit('  ' + (race.reason || ('race graded ' + race.outcome))); found += emitOutcome(emit, race); }
+  const cve = p.cve();
+  const cveBlock = _missingApplicability(cve);
+  if (cveBlock) emit('  (CVE surface withheld — ' + cveBlock + ')');
+  else { emit('  ' + cve.reason); found += emitOutcome(emit, cve); }
+  return { found, raceOutcome: raceBlock ? 'withheld' : race.outcome };
+}
 // Flat roster grade: ACTIVE-PROOF (executes a chain and can grade PROVEN/SHIELDED)
 // vs DETECTION-ONLY (fingerprints a surface -> SURFACE). runsHere = exercised on
 // this native build; others queue to the governed fallback lane (SURFACE here).
@@ -341,12 +358,11 @@ export async function runExternalEngagement({ target, onLine = () => {}, authori
       await naptime(120); emit('@@PROG|' + idx + '|100');
       emit('@@DONE|' + idx + '|' + ja.findings.length + ' surface(s), 0 findings');
     } else if (t.php) {
-      emit('  Jev: PHP upload-progress (CVE-2026-115560) ACTIVE proof — bounded marker readback against a loopback digital twin, graded by observation.');
-      const pr = await _provePhpShell().prove();
-      emit('  ' + (pr.reason || ('twin attempt graded ' + pr.outcome)));
-      totalFindings += emitOutcome(emit, pr);
+      emit('  Jev: PHP upload-progress race (active proof vs a loopback twin, graded by observation) + CVE-2026-115560 config surface — two separate bugs.');
+      const ph = await emitPhpUploadProgress(emit, _provePhpShell());
+      totalFindings += ph.found;
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + pr.outcome);
+      emit('@@DONE|' + idx + '|race ' + ph.raceOutcome + ' + CVE config surface');
     } else if (t.web) {
       emit('  ' + t.name + ': governed fallback lane (not bundled natively in this build).');
       emit('@@DONE|' + idx + '|queued for the governed fallback lane'); emit('@@PROG|' + idx + '|100');
@@ -395,12 +411,11 @@ export async function runToolSequence({ target, onLine = () => {} }) {
       await naptime(120); emit('@@PROG|' + idx + '|100');
       emit('@@DONE|' + idx + '|' + ja.findings.length + ' surface(s), 0 findings');
     } else if (t.php) {
-      emit('  Jev: PHP upload-progress (CVE-2026-115560) ACTIVE proof — bounded marker readback against a loopback digital twin, graded by observation.');
-      const pr = await _provePhpShell().prove();
-      emit('  ' + (pr.reason || ('twin attempt graded ' + pr.outcome)));
-      totalFindings += emitOutcome(emit, pr);
+      emit('  Jev: PHP upload-progress race (active proof vs a loopback twin, graded by observation) + CVE-2026-115560 config surface — two separate bugs.');
+      const ph = await emitPhpUploadProgress(emit, _provePhpShell());
+      totalFindings += ph.found;
       await naptime(120); emit('@@PROG|' + idx + '|100');
-      emit('@@DONE|' + idx + '|' + pr.outcome);
+      emit('@@DONE|' + idx + '|race ' + ph.raceOutcome + ' + CVE config surface');
     } else if (t.web) {
       emit('  Jev: selected this tool’s checks that fit the target stack.');
       emit('  ' + t.name + ': runs in the governed Linux fallback lane (not bundled natively in this macOS security-test build). Recorded; the sequence moves on.');
