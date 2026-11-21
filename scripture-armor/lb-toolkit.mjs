@@ -218,6 +218,25 @@ export function stageLbToolkit(sourceDir, out, { platform = platformKey() } = {}
  *   - the shipped file must pass `codesign --verify --strict` and, when `team` is given, carry that TeamIdentifier.
  * Then sha256/size become the shipped bytes and upstreamSha256 keeps the admitted bytes. Anything else refuses.
  */
+/**
+ * codesign sizes the __LINKEDIT segment for the signature it writes and rewrites that segment's vmsize in the load
+ * commands; `--remove-signature` does not restore the linker's value (measured 2026-11-21 on Go 1.2x linker-signed
+ * binaries: 3 bytes differ, all inside this one 8-byte field; file size and every other byte identical). For the
+ * signature-only comparison that ONE field is blanked in place, in a thin 64-bit little-endian Mach-O only. Anything
+ * else (fat, 32-bit, no __LINKEDIT) is left untouched, so it must match byte-for-byte.
+ */
+export function blankLinkeditVmsize(buf) {
+  if (buf.length < 32 || buf.readUInt32LE(0) !== 0xfeedfacf) return false;
+  const ncmds = buf.readUInt32LE(16); let off = 32;
+  for (let i = 0; i < ncmds && off + 8 <= buf.length; i++) {
+    const cmd = buf.readUInt32LE(off); const size = buf.readUInt32LE(off + 4);
+    if (size < 8) return false;
+    if (cmd === 0x19 && buf.toString('latin1', off + 8, off + 24).replace(/\0+$/, '') === '__LINKEDIT') { buf.fill(0, off + 32, off + 40); return true; }
+    off += size;
+  }
+  return false;
+}
+
 export function recordToolkitSigning(bundleOut, sourceDir, { platform = platformKey(), team = null } = {}) {
   const mf = path.join(bundleOut, 'littlebrother', 'toolkit.json');
   const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
@@ -227,7 +246,8 @@ export function recordToolkitSigning(bundleOut, sourceDir, { platform = platform
     const d = path.join(tmp, name); fs.copyFileSync(src, d); fs.chmodSync(d, 0o755);
     const r = spawnSync('/usr/bin/codesign', ['--remove-signature', d], { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`release refused: codesign --remove-signature failed for ${name}: ${r.stderr}`);
-    return sha(d);
+    const buf = fs.readFileSync(d); blankLinkeditVmsize(buf);
+    return createHash('sha256').update(buf).digest('hex');
   };
   const changed = [];
   try {

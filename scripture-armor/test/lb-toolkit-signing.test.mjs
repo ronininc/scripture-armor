@@ -54,3 +54,22 @@ test('different code under a valid signature is refused; a wrong team is refused
   fs.appendFileSync(g.orig, 'x');
   assert.throws(() => recordToolkitSigning(g.out, g.src, { platform: P }), /admitted original no longer matches/);
 });
+
+test('a real Go linker-signed binary re-signed with the hardened runtime: codesign moves only the __LINKEDIT vmsize; recorded. A changed code byte beyond it is refused', { skip: skip || spawnSync('go', ['version']).status !== 0 }, (t) => {
+  const f = setup(t);
+  const gd = path.join(f.d, 'go'); fs.mkdirSync(gd);
+  fs.writeFileSync(path.join(gd, 'go.mod'), 'module tiny\ngo 1.22\n'); fs.writeFileSync(path.join(gd, 'main.go'), 'package main\nfunc main(){}\n');
+  fs.rmSync(f.orig);
+  const b = spawnSync('go', ['build', '-o', f.orig, '.'], { cwd: gd, encoding: 'utf8', env: { ...process.env, GOFLAGS: '' } }); assert.equal(b.status, 0, b.stderr);
+  const m = JSON.parse(fs.readFileSync(path.join(f.out, 'littlebrother', 'toolkit.json'), 'utf8'));
+  m.tools[0].sha256 = sha(f.orig); m.tools[0].size = fs.statSync(f.orig).size; fs.writeFileSync(path.join(f.out, 'littlebrother', 'toolkit.json'), JSON.stringify(m));
+  fs.copyFileSync(f.orig, f.shipped); cs('--force', '-s', '-', '-o', 'runtime', f.shipped);
+  assert.deepEqual(recordToolkitSigning(f.out, f.src, { platform: P }).changed, ['alpha']);
+  // now tamper one byte in the text segment of a fresh shipped copy: refused
+  const g = setup(t);
+  fs.copyFileSync(f.orig, g.orig);
+  const gm = JSON.parse(fs.readFileSync(path.join(g.out, 'littlebrother', 'toolkit.json'), 'utf8'));
+  gm.tools[0].sha256 = sha(g.orig); gm.tools[0].size = fs.statSync(g.orig).size; fs.writeFileSync(path.join(g.out, 'littlebrother', 'toolkit.json'), JSON.stringify(gm));
+  const bad = fs.readFileSync(g.orig); bad[0x2000] ^= 0xff; fs.writeFileSync(g.shipped, bad); fs.chmodSync(g.shipped, 0o755); cs('--force', '-s', '-', '-o', 'runtime', g.shipped);
+  assert.throws(() => recordToolkitSigning(g.out, g.src, { platform: P }), /beyond its code signature/);
+});
