@@ -527,6 +527,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!outArg) { console.error('--manifest-only requires --out <bundle dir>'); process.exit(1); }
     const r = regenerateManifest(outArg);
     console.log(`manifest regenerated over signed bytes: ${r.files} files, ${r.node} Node runtime files re-pinned`);
+  } else if (argv.includes('--record-toolkit-signing')) {
+    const k = argv.indexOf('--lb-toolkit'); const tm = argv.indexOf('--team');
+    if (!outArg || k < 0) { console.error('--record-toolkit-signing requires --out <bundle dir> --lb-toolkit <admitted source dir>'); process.exit(1); }
+    const { recordToolkitSigning } = await import('./lb-toolkit.mjs');
+    const r = recordToolkitSigning(outArg, path.resolve(argv[k + 1]), { team: tm >= 0 ? argv[tm + 1] : null });
+    console.log(`toolkit signing recorded (signature-only change proven): ${r.changed.join(', ') || 'none'}`);
   } else if (argv.includes('--verify-manifest')) {
     if (!outArg) { console.error('--verify-manifest requires --out <bundle dir>'); process.exit(1); }
     const r = verifyManifest(outArg);

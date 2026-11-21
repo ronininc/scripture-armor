@@ -171,6 +171,17 @@ ENT
   find "$RESOURCES/armor/runtime/node" -type f -name '*.dylib' -exec codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" {} \;
   # 2. The Node binary WITH the JIT entitlements (so it runs under hardened runtime).
   codesign --force --options runtime --timestamp --entitlements "$NODE_ENT" --sign "$SIGN_IDENTITY" "$RESOURCES/armor/runtime/node/bin/node"
+  # 2b. Little Brother toolkit binaries (staged from the supply-gate-admitted bytes): Developer ID + hardened runtime +
+  #     timestamp, as notarization requires of every nested Mach-O. recordToolkitSigning then proves the change is the
+  #     signature only (signature-stripped shipped == signature-stripped admitted original), checks the team, and
+  #     records sha256 = shipped bytes, upstreamSha256 = admitted bytes in the bundled littlebrother/toolkit.json.
+  LB_BIN="$RESOURCES/armor/littlebrother/bin"
+  if [ -d "$LB_BIN" ]; then
+    : "${SCRIPTURE_LB_TOOLKIT:?a staged Little Brother toolkit needs SCRIPTURE_LB_TOOLKIT (its admitted source dir)}"
+    find "$LB_BIN" -type f -perm -u+x -exec codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" {} \;
+    TEAM=$(printf '%s\n' "$SIGN_IDENTITY" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+    node "$ARMOR/build-standalone.mjs" --record-toolkit-signing --out "$RESOURCES/armor" --lb-toolkit "$SCRIPTURE_LB_TOOLKIT" ${TEAM:+--team "$TEAM"}
+  fi
   # 3. Manifest LAST over the signed nested bytes. Nothing PINNED signs after this.
   node "$ARMOR/build-standalone.mjs" --manifest-only --out "$RESOURCES/armor"
   # 4. Seal the app bundle (NO --deep): signs the main exec + seals CodeResources

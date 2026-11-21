@@ -24,6 +24,8 @@
 // refuses the whole toolkit. Nothing is ever looked up on PATH. A developer toolkit (devToolkit) is labelled
 // mode:'dev' and every report says "NOT packaged".
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -203,4 +205,52 @@ export function stageLbToolkit(sourceDir, out, { platform = platformKey() } = {}
   if (fs.existsSync(path.join(sourceDir, 'templates'))) fs.cpSync(path.join(sourceDir, 'templates'), path.join(dest, 'templates'), { recursive: true, errorOnExist: true });
   fs.copyFileSync(path.join(sourceDir, 'toolkit.json'), path.join(dest, 'toolkit.json'));
   return { platform, tools: m.tools.map((t) => t.name) };
+}
+
+/**
+ * RELEASE SIGNING OF THE STAGED TOOLKIT (2026-11-21, A4): notarization requires every nested Mach-O to carry the
+ * Developer ID signature, so build-native-app.sh re-signs the staged Little Brother binaries. That changes their bytes,
+ * and loadPackagedToolkit compares the shipped bytes to littlebrother/toolkit.json. This records the change, but only
+ * when it is provably a signature change and nothing else:
+ *   - the gate-admitted original (<sourceDir>/bin/<platform>/<tool>, already re-verified against the supply gate by
+ *     assertToolkitAdmitted at staging) must still hash to the manifest's recorded upstream bytes;
+ *   - `codesign --remove-signature` on copies of the shipped file and of the admitted original must give IDENTICAL bytes;
+ *   - the shipped file must pass `codesign --verify --strict` and, when `team` is given, carry that TeamIdentifier.
+ * Then sha256/size become the shipped bytes and upstreamSha256 keeps the admitted bytes. Anything else refuses.
+ */
+export function recordToolkitSigning(bundleOut, sourceDir, { platform = platformKey(), team = null } = {}) {
+  const mf = path.join(bundleOut, 'littlebrother', 'toolkit.json');
+  const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  if (m.kind !== 'platform') throw new Error('release refused: no staged Little Brother toolkit to record');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lb-sign-record-'));
+  const strip = (src, name) => {
+    const d = path.join(tmp, name); fs.copyFileSync(src, d); fs.chmodSync(d, 0o755);
+    const r = spawnSync('/usr/bin/codesign', ['--remove-signature', d], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`release refused: codesign --remove-signature failed for ${name}: ${r.stderr}`);
+    return sha(d);
+  };
+  const changed = [];
+  try {
+    for (const t of m.tools) {
+      const shipped = path.join(bundleOut, ...t.path.split('/'));
+      const original = path.join(sourceDir, 'bin', platform, path.posix.basename(t.path));
+      const upstream = t.upstreamSha256 ?? t.sha256;
+      if (sha(original) !== upstream) throw new Error(`release refused: ${t.name}: the admitted original no longer matches its recorded bytes`);
+      const now = sha(shipped);
+      if (now === t.sha256) continue;
+      if (strip(shipped, `${t.name}.shipped`) !== strip(original, `${t.name}.original`)) throw new Error(`release refused: ${t.name}: the shipped binary differs from the admitted bytes beyond its code signature`);
+      const v = spawnSync('/usr/bin/codesign', ['--verify', '--strict', '--verbose=1', shipped], { encoding: 'utf8' });
+      if (v.status !== 0) throw new Error(`release refused: ${t.name}: signature does not verify: ${v.stderr.trim()}`);
+      if (team) {
+        const d = spawnSync('/usr/bin/codesign', ['-dv', shipped], { encoding: 'utf8' });
+        if (!new RegExp(`^TeamIdentifier=${team}$`, 'm').test(d.stderr)) throw new Error(`release refused: ${t.name}: not signed by team ${team}`);
+      }
+      t.upstreamSha256 = upstream; t.sha256 = now; t.size = fs.statSync(shipped).size;
+      changed.push(t.name);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const bad = validateToolkitManifest(m, platform);
+  if (bad.length) throw new Error(`release refused: recorded toolkit manifest does not validate: ${bad.join('; ')}`);
+  fs.writeFileSync(mf, `${JSON.stringify(m, null, 2)}\n`);
+  return { changed };
 }
