@@ -53,6 +53,10 @@ const SOURCE_COMPONENTS = [
   'lb-exec-boundary.mjs',
   // The bundled Node runtime's build/verify module (launchers import it).
   'node-runtime.mjs', 'runtime-admission.mjs', // node-runtime imports runtime-admission (admitted-runtime checks)
+  // 1.2.5 A3 modules (A4 launch proof 2026-11-21: the first notarized 1.2.5 exited on first start without them):
+  // dashboard.mjs imports account-reset.mjs (Forgot password) and updater.mjs (signed self-updater);
+  // launch.mjs imports updater-rollback.mjs (first-start liveness + rollback).
+  'account-reset.mjs', 'updater.mjs', 'updater-rollback.mjs',
 ];
 // Runtime trees imported by vaultd/airlock (vault/) and the firewall layer
 // (firewall/). They are staged FILTERED: runtime modules and the pinned
@@ -207,6 +211,11 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
   required.push(NODE_BIN_REL, 'runtime/node/LICENSE', 'node-runtime.mjs', 'vault/vault.mjs', 'vault/owner-approval.mjs', 'vault/airlock-profiles.mjs', 'vault/checkpoint.mjs', 'firewall/baseline.mjs', 'firewall/policy/baseline-policy.v2.json', 'littlebrother/lib/littlebrother.mjs', 'lb-entitlement.mjs', 'lb-scope.mjs', 'lb-trust-anchor.mjs', 'lb-exec-boundary.mjs', 'littlebrother/boundary/gate.sh', 'firewall/signing.mjs', 'firewall/trust.mjs', 'firewall/profile-store.mjs');
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
+  // IMPORT CLOSURE (A4, 2026-11-21): every local module reachable from the shipped entry points must be in the bundle.
+  // A hand-kept file list drifted once (1.2.5 first start: ERR_MODULE_NOT_FOUND account-reset.mjs); the build now
+  // refuses instead of shipping a bundle that cannot load.
+  const unresolved = missingBundleImports(out);
+  if (unresolved.length) throw new Error(`release refused: bundle is missing imported module(s): ${unresolved.map((m) => `${m.missing} (imported by ${m.from})`).join('; ')}`);
   assertNoBundleLeaks(out, records);
   // Every bundled Mach-O may load only /usr/lib, /System or bundle-relative libraries (otool -l). A release build
   // fails closed; a TEST-ONLY build records what it would have refused (BUNDLE.json machoLinkage).
@@ -540,6 +549,28 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } else {
     buildStandalone();
   }
+}
+
+/** Local (./ ../) static and literal dynamic imports reachable from `entries` inside `out` that do not exist there. */
+// Function declarations only (hoisted): the CLI block above runs buildStandalone() before later top-level consts initialise.
+export function bundleEntryPoints() { return ['dashboard.mjs', 'launch.mjs', 'armor.mjs', 'vaultd.mjs']; }
+export function missingBundleImports(out, entries = bundleEntryPoints()) {
+  const IMPORT_RE = /(?:^|[^.\w$])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?\(?\s*(['"])(\.{1,2}\/[^'"\n]+)\1/g;
+  const root = fs.realpathSync(out); const seen = new Set(); const missing = [];
+  const visit = (rel, from) => {
+    if (seen.has(rel)) return; seen.add(rel);
+    const abs = path.join(root, rel);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) { missing.push({ missing: rel, from }); return; }
+    if (!/\.(mjs|js)$/.test(rel)) return;
+    const src = fs.readFileSync(abs, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const m of src.matchAll(IMPORT_RE)) {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[2]));
+      if (target.startsWith('../')) { missing.push({ missing: target, from: rel }); continue; }
+      visit(target, rel);
+    }
+  };
+  for (const e of entries) visit(e, '(entry point)');
+  return missing;
 }
 
 export function collectBundleRecords(out) {
