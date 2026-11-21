@@ -43,7 +43,9 @@ test('attestation via the public API bundle: origin allow-listed, 404 = none-pub
     r = await verifyGhAttestationBundle(f, 'astral-sh/python-build-standalone', { tool: 'python-runtime', work: path.join(d, 'w2'), fetchImpl: async () => ({ status: 503 }) });
     assert.equal(r.status, 'verifier-unavailable');
     r = await verifyGhAttestationBundle(f, 'evil/repo', { tool: 'python-runtime', work: path.join(d, 'w3'), fetchImpl: fetch404 });
-    assert.equal(r.status, 'failed'); assert.match(r.detail, /not an allow-listed origin/);
+    assert.equal(r.status, 'refused-not-checked', '"failed" is reserved for a verification that ran'); assert.match(r.detail, /not an allow-listed origin.*not checked/);
+    const g = decide({ origin: { sha256: 'a'.repeat(64) }, checksum: { status: 'verified' }, signatures: [r], extraction: { problems: [] }, scans: [{ path: 'x', scan: { verdict: 'pass' } }] });
+    assert.equal(g.releasable, false, 'an unchecked attestation is never releasable'); assert.ok(g.reasons.some((x) => /refused-not-checked/.test(x)));
     // A bundle that does not match the file: gh (offline, scratch HOME/config, placeholder token) must reject it.
     const bogus = async () => ({ status: 200, json: async () => ({ attestations: [{ bundle: { mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json', verificationMaterial: {}, dsseEnvelope: { payload: '', payloadType: 'application/vnd.in-toto+json', signatures: [] } } }] }) });
     r = await verifyGhAttestationBundle(f, 'astral-sh/python-build-standalone', { tool: 'python-runtime', work: path.join(d, 'w4'), fetchImpl: bogus });

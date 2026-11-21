@@ -199,7 +199,9 @@ export function verifyGhAttestation(file, repo, { gh = 'gh' } = {}) {
 export async function verifyGhAttestationBundle(file, repo, { tool, work, gh = 'gh', fetchImpl = fetch } = {}) {
   const digest = sha256File(file);
   const url = `https://api.github.com/repos/${repo}/attestations/sha256:${digest}`;
-  if (!originFor(tool, url)) return { kind: 'gh-attestation', status: 'failed', repo, detail: `${url} is not an allow-listed origin for ${tool}` };
+  // Owner ruling (2026-11-20): 'failed' is reserved for a verification that ran and failed. A lookup the allow-list
+  // refuses never ran: it records 'refused-not-checked' (still a provenance blocker in decide(); releasable stays false).
+  if (!originFor(tool, url)) return { kind: 'gh-attestation', status: 'refused-not-checked', repo, detail: `${url} is not an allow-listed origin for ${tool}; the attestation was not checked` };
   fs.mkdirSync(work, { recursive: true, mode: 0o700 });
   const res = await fetchImpl(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'scripture-armor-lb-supply-gate/1' } });
   if (res.status === 404) return { kind: 'gh-attestation', status: 'none-published', repo, detail: `no attestation for sha256:${digest} (HTTP 404)`, via: 'public attestation API (unauthenticated)' };
