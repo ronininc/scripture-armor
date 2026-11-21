@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  fetchArtifact, verifyChecksum, verifyGhAttestationBundle, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree, needsMemberAnalysis, analyseArchiveMembers,
+  fetchArtifact, verifyChecksum, verifyGhAttestationBundle, verifyPkgSignature, inspectCodeSignature, verifyOpenPgp, extractInSandbox, listTree, needsMemberAnalysis, analyseArchiveMembers, applySignatureExceptions,
   fileKind, armorScan, decide, quarantine, recordInventory, linkedLibraries, OWNER_ACK_KEY_FILE, INVENTORY_FILE, sha256File, findingsToAcknowledge, ghEnv,
   fileRole, sniffsAsScript,
 } from './lb-supply-gate.mjs';
@@ -236,6 +236,7 @@ export async function processRecipe(r, ctx) {
   const ackFile = path.join(HERE, 'littlebrother', 'supply', 'acks', `${r.tool}-${r.platform}.json`);
   try { ack = JSON.parse(fs.readFileSync(ackFile, 'utf8')); } catch {}
   delete entry._checksumFile;
+  entry.signatures = applySignatureExceptions(r.tool, entry.signatures);
   entry.gate = decide(entry, { ack, ownerKeyPem });
   entry.gate.findingsToAcknowledgeCount = findingsToAcknowledge(entry.scans).length;
   if (entry.gate.status === 'quarantined') {

@@ -13,7 +13,7 @@ import {
   originFor, fetchArtifact, parseChecksums, verifyChecksum, sandboxProfile, runSandboxed, extractInSandbox, listTree, mustScan,
   armorScan, decide, findingsToAcknowledge, verifyOwnerAck, canonicalJson, quarantine, linkedLibraries, recordInventory, loadInventory,
   INVENTORY_SCHEMA, OWNER_ACK_SCHEMA, inspectCodeSignature, verifyOpenPgp, SCAN_OK,
-  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes, needsMemberAnalysis, analyseArchiveMembers,
+  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes, needsMemberAnalysis, analyseArchiveMembers, applySignatureExceptions,
 } from '../lb-supply-gate.mjs';
 import { provenanceBlockers } from '../lb-supply-reverify.mjs';
 
@@ -335,3 +335,21 @@ test('provenance blockers: SHA-1-only signatures, unpublished keys and unverifie
   assert.match(provenanceBlockers({ checksum: { status: 'verified' }, signatures: [{ kind: 'openpgp', status: 'unknown-signer', publisherSigns: true, signer: { keyID: 'F860001E7E0108E9' } }] }).join(), /F860001E7E0108E9.*not published/);
   assert.match(provenanceBlockers({ checksum: { status: 'not-verified', detail: 'x' }, signatures: [] }).join(), /checksum not-verified/);
 });
+
+// Owner ruling (2026-11-20): clamav's Talos OpenPGP leg is SHA-1 (weak-hash-rejected) but the Apple .pkg signature
+// verifies. The leg is noted, not a blocker — for clamav only, and only while the .pkg signature verifies.
+test('signature exception: clamav SHA-1 OpenPGP leg is weak-hash-noted only beside a verified Apple .pkg signature', () => {
+  const pkg = { kind: 'apple-pkg-signature', status: 'verified' }; const weak = { kind: 'openpgp', status: 'weak-hash-rejected', publisherSigns: true };
+  const base = (tool, sigs) => ({ tool, origin: { sha256: 'e'.repeat(64) }, checksum: { status: 'verified' }, signatures: sigs, extraction: { problems: [] }, scans: [{ path: 'x', scan: { verdict: 'warn', findings: [{ rule: 'r', severity: 'medium', location: 'l' }] } }] });
+  const noted = applySignatureExceptions('clamav', [pkg, weak]);
+  assert.equal(noted[1].status, 'weak-hash-noted'); assert.equal(noted[1].originalStatus, 'weak-hash-rejected'); assert.match(noted[1].exception, /clamav only/);
+  const g = decide(base('clamav', noted));
+  assert.equal(g.releasable, true, JSON.stringify(g.reasons)); assert.ok(!g.reasons.some((r) => /openpgp/.test(r)));
+  // Not for any other tool, even with the same legs and a hand-written label.
+  assert.equal(applySignatureExceptions('john', [pkg, weak])[1].status, 'weak-hash-rejected');
+  assert.equal(decide(base('john', [pkg, { ...weak, status: 'weak-hash-noted' }])).releasable, false);
+  // Not for clamav once the .pkg signature does not verify.
+  assert.equal(applySignatureExceptions('clamav', [{ ...pkg, status: 'failed' }, weak])[1].status, 'weak-hash-rejected');
+  assert.equal(decide(base('clamav', [{ ...pkg, status: 'failed' }, { ...weak, status: 'weak-hash-noted' }])).releasable, false);
+});
+

@@ -90,6 +90,20 @@ export const TOOL_ORIGINS = Object.freeze({
   'python-runtime': [{ kind: 'github-release', repo: 'astral-sh/python-build-standalone' }, { kind: 'github-attestations', repo: 'astral-sh/python-build-standalone' }],
 });
 
+// SIGNATURE EXCEPTIONS (owner ruling, 2026-11-20) — named per tool, never general. clamav: the Apple .pkg signature
+// is verified and carries provenance; Talos's OpenPGP leg is over SHA-1, which this gate rejects by policy. That leg
+// records as 'weak-hash-noted' (not a blocker) ONLY for clamav and ONLY while the Apple .pkg signature verifies.
+export const SIGNATURE_EXCEPTIONS = Object.freeze({
+  clamav: Object.freeze({ kind: 'openpgp', from: 'weak-hash-rejected', to: 'weak-hash-noted', requires: 'apple-pkg-signature verified',
+    holds: (sigs) => sigs.some((s) => s.kind === 'apple-pkg-signature' && s.status === 'verified'),
+    ruling: 'owner ruling 2026-11-20: the Apple .pkg signature is verified and carries provenance; the SHA-1 OpenPGP leg is noted, not a blocker; names clamav only' }),
+});
+/** Relabel a signature leg per the tool's named exception (a copy; the original status is kept on the leg). */
+export function applySignatureExceptions(tool, sigs = []) {
+  const x = SIGNATURE_EXCEPTIONS[tool]; if (!x || !x.holds(sigs)) return sigs;
+  return sigs.map((s) => (s.kind === x.kind && s.status === x.from ? { ...s, status: x.to, originalStatus: x.from, exception: x.ruling } : s));
+}
+
 /** Is `url` an allow-listed official origin for `tool`? Returns the matching origin or null. */
 export function originFor(tool, url) {
   let u; try { u = new URL(url); } catch { return null; }
@@ -707,6 +721,8 @@ export function decide(entry, { ack = null, ownerKeyPem = null } = {}) {
   const sigs = entry.signatures?.length ? entry.signatures : [{ kind: 'none', status: 'not-checked' }];
   for (const sig of sigs) {
     if (sig.status === 'verified' || (sig.status === 'none-published' && !sig.publisherSigns)) continue;
+    // A noted leg passes only for the tool its exception names, and only while that exception's condition holds.
+    { const x = SIGNATURE_EXCEPTIONS[entry.tool]; if (x && sig.status === x.to && sig.kind === x.kind && x.holds(sigs)) continue; }
     hard.push(sig.publisherSigns ? `publisher signs (${sig.kind}) but the signature was not verified (${sig.status})` : `signature/attestation ${sig.kind}: ${sig.status}${sig.detail ? ` (${String(sig.detail).slice(0, 200)})` : ''}`);
   }
   if (entry.extraction?.problems?.length) hard.push(...entry.extraction.problems.map((p) => `extraction: ${p}`));
