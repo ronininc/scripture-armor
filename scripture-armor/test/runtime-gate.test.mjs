@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { armorScan, verifyGhAttestationBundle, decide, originFor, SCAN_OK } from '../lb-supply-gate.mjs';
 import { RECIPES, NODE_VERSION, PYTHON_VERSION } from '../littlebrother/supply/recipes.mjs';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rt-gate-')));
+const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 test('Ghidra size cap: an over-cap binary is unscanned-engine-error (never pass), the scanner is not called, a partial record stays beside it', async () => {
   const d = tmp();
@@ -61,11 +63,15 @@ test('projectdiscovery tools: attestation API allow-listed; a 404 records none-p
   const d = tmp();
   try {
     const f = path.join(d, 'a.zip'); fs.writeFileSync(f, 'bytes');
-    for (const t of ['httpx', 'nuclei', 'subfinder', 'katana']) {
+    // ffuf + dalfox (owner ruling, 2026-11-20): same gap, same fix.
+    for (const [t, repo] of [['httpx', 'projectdiscovery/httpx'], ['nuclei', 'projectdiscovery/nuclei'], ['subfinder', 'projectdiscovery/subfinder'], ['katana', 'projectdiscovery/katana'], ['ffuf', 'ffuf/ffuf'], ['dalfox', 'hahwul/dalfox']]) {
       const seen = [];
-      const r = await verifyGhAttestationBundle(f, `projectdiscovery/${t}`, { tool: t, work: path.join(d, t), fetchImpl: async (url) => { seen.push(url); return { status: 404 }; } });
+      const r = await verifyGhAttestationBundle(f, repo, { tool: t, work: path.join(d, t), fetchImpl: async (url) => { seen.push(url); return { status: 404 }; } });
       assert.equal(r.status, 'none-published', `${t}: ${JSON.stringify(r)}`);
-      assert.match(seen[0], new RegExp(`^https://api\\.github\\.com/repos/projectdiscovery/${t}/attestations/sha256:[0-9a-f]{64}$`));
+      assert.equal(seen[0], `https://api.github.com/repos/${repo}/attestations/sha256:${sha(fs.readFileSync(f))}`);
+      // The check still runs and fails closed: a bundle that does not verify is never 'verified'.
+      const bogus = await verifyGhAttestationBundle(f, repo, { tool: t, work: path.join(d, `${t}-b`), fetchImpl: async () => ({ status: 200, json: async () => ({ attestations: [{ bundle: { mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json', verificationMaterial: {}, dsseEnvelope: { payload: '', payloadType: 'application/vnd.in-toto+json', signatures: [] } } }] }) }) });
+      assert.ok(['failed', 'verifier-unavailable'].includes(bogus.status), `${t}: ${JSON.stringify(bogus)}`);
       assert.equal(originFor(t, `https://api.github.com/repos/evil/${t}/attestations/sha256:${'0'.repeat(64)}`), null, `${t}: another repo stays refused`);
     }
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
