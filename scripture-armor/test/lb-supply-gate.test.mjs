@@ -13,7 +13,7 @@ import {
   originFor, fetchArtifact, parseChecksums, verifyChecksum, sandboxProfile, runSandboxed, extractInSandbox, listTree, mustScan,
   armorScan, decide, findingsToAcknowledge, verifyOwnerAck, canonicalJson, quarantine, linkedLibraries, recordInventory, loadInventory,
   INVENTORY_SCHEMA, OWNER_ACK_SCHEMA, inspectCodeSignature, verifyOpenPgp, SCAN_OK,
-  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission,
+  ADMISSION_SCHEMA, packagingAdmission, readGateState, verifyAdmission, modeBlind, parseArchiveListing, archiveModes,
 } from '../lb-supply-gate.mjs';
 import { provenanceBlockers } from '../lb-supply-reverify.mjs';
 
@@ -109,6 +109,44 @@ test('extraction runs in the sandbox into a new dir; escaping links and setuid b
   assert.deepEqual(t.files.filter((f) => mustScan(t.root, f)).map((f) => f.path), ['pkg/tool']);
   await assert.rejects(extractInSandbox(path.join(d, 'a.tar.gz'), path.join(d, 'x'), 'tar'), /DEST_EXISTS/);
   await assert.rejects(extractInSandbox(path.join(d, 'a.tar.gz'), path.join(d, 'y'), 'rar'), /EXTRACT_KIND/);
+});
+
+// Gate Run 1 (2026-11-20): staged on the SD card's FAT filesystem (msdos, noowners: every file reads 0700), the walk took
+// the executable bit from the disk, so 473 node docs/man pages/JSON (0644 in the signed tarball) became
+// executable-not-analysed. On a mode-blind staging filesystem the archive header is the mode authority.
+test('mode-blind staging: member modes come from the archive header, never from a FAT disk', { skip: !darwin && 'macOS only' }, async () => {
+  const listing = [
+    'drwxr-xr-x  0 admin  staff       0 Nov 10 17:17 node-v1/',
+    '-rw-r--r--  0 admin  staff  156386 Nov 10 17:17 node-v1/LICENSE',
+    '-rwxr-xr-x  0 admin  staff     999 Nov 10 17:17 ./node-v1/bin/node',
+    'lrwxr-xr-x  0 admin  staff       0 Nov 10 17:17 node-v1/bin/npm -> ../lib/npm-cli.js',
+    'hrw-r--r--  0 admin  staff       0 Nov 10 17:17 node-v1/doc copy.md link to node-v1/LICENSE',
+    '-rwsr-xr-x  0 root   wheel     10 Jan  1  2025 node-v1/bin/su',
+  ].join('\n');
+  const m = parseArchiveListing(listing);
+  assert.deepEqual([...m.keys()].sort(), ['node-v1/LICENSE', 'node-v1/bin/node', 'node-v1/bin/su', 'node-v1/doc copy.md']);
+  assert.equal(m.get('node-v1/LICENSE'), 0o644); assert.equal(m.get('node-v1/bin/node'), 0o755); assert.equal(m.get('node-v1/bin/su'), 0o4755);
+  // A FAT-like tree: every file on disk reads 0700.
+  const d = tmp(); const root = path.join(d, 't'); fs.mkdirSync(path.join(root, 'node-v1', 'bin'), { recursive: true });
+  for (const f of ['node-v1/LICENSE', 'node-v1/bin/node', 'node-v1/stray.txt']) { fs.writeFileSync(path.join(root, f), 'x'); fs.chmodSync(path.join(root, f), 0o700); }
+  const disk = listTree(root);
+  assert.ok(disk.files.every((f) => f.executable), 'the disk alone marks everything executable (the Run 1 defect)');
+  const t = listTree(root, { declaredModes: m }); const by = Object.fromEntries(t.files.map((f) => [f.path, f]));
+  assert.equal(by['node-v1/LICENSE'].executable, false); assert.equal(by['node-v1/LICENSE'].modeSource, 'archive-header');
+  assert.equal(by['node-v1/bin/node'].executable, true);
+  assert.equal(by['node-v1/stray.txt'].executable, true, 'a file the archive does not list is never downgraded'); assert.equal(by['node-v1/stray.txt'].modeSource, 'unlisted');
+  // The real listing path: bsdtar in the sandbox over a real archive.
+  const src = path.join(d, 'src'); fs.mkdirSync(path.join(src, 'pkg'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'pkg', 'tool'), '#!/bin/sh\n', { mode: 0o755 }); fs.writeFileSync(path.join(src, 'pkg', 'README.md'), 'r', { mode: 0o644 });
+  assert.equal(spawnSync('/usr/bin/tar', ['-czf', path.join(d, 'a.tar.gz'), '-C', src, 'pkg']).status, 0);
+  const am = await archiveModes(path.join(d, 'a.tar.gz'), path.join(d, 'scratch'));
+  assert.equal(am.get('pkg/tool') & 0o111, 0o111); assert.equal(am.get('pkg/README.md'), 0o644);
+  assert.equal(fs.existsSync(path.join(d, 'scratch')), false, 'the listing scratch dir is removed');
+  // POSIX staging is unchanged: modes from the disk, recorded as such; the probe leaves nothing behind.
+  assert.equal(modeBlind(d), false);
+  const x = await extractInSandbox(path.join(d, 'a.tar.gz'), path.join(d, 'x'), 'tar');
+  assert.deepEqual(x.modes, { stagingFs: 'posix', source: 'filesystem' });
+  assert.deepEqual(x.files.map((f) => [f.path, f.executable]).sort(), [['pkg/README.md', false], ['pkg/tool', true]]);
 });
 
 const scanStub = (verdict, findings = [], cls = 'source') => async () => ({ cls, record: { verdict, findings, analysis_confidence: 'full', counts: {}, engine: { name: 'lexical', version: 't', rules: 'r' }, shortfalls: [] } });

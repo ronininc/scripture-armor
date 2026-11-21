@@ -335,15 +335,67 @@ export async function extractInSandbox(archive, destDir, kind, { include = [] } 
   if (include.length && !['zip', 'tar'].includes(kind)) throw gateError('EXTRACT_KIND', `selective extraction is only supported for zip/tar`);
   if (fs.existsSync(destDir)) throw gateError('DEST_EXISTS', `${destDir} already exists`);
   fs.mkdirSync(destDir, { recursive: true, mode: 0o700 });
+  // Mode-blind staging (gate Run 1, 2026-11-20): FAT/exFAT on the SD card (msdos, noowners) reports every file as
+  // 0700, so the filesystem mode said all 4,743 node files were executable and 473 data files became
+  // executable-not-analysed. Probed on the EMPTY destination before extraction; on such a filesystem each file's mode is
+  // taken from the signed archive's own header instead. A POSIX staging filesystem is unchanged (modes from the disk).
+  const blind = modeBlind(destDir);
   const r = await runSandboxed(EXTRACTORS[kind](archive, destDir, include), { writable: [destDir], timeoutMs: 900000 });
   // unzip exits 11 when one of several include patterns matched nothing; the members that matched were extracted.
   if (kind === 'zip' && include.length && r.code === 11 && /filename not matched/.test(r.stdout + r.stderr)) r.code = 0;
   if (r.code !== 0) throw gateError('EXTRACT_FAILED', `${kind} extraction failed (exit ${r.code}${r.timedOut ? ', timed out' : ''}): ${(r.stderr || r.stdout).slice(-400)}`);
-  return listTree(destDir);
+  // Only a probe that PROVED the disk keeps modes uses them; an unknown (null) probe takes the archive header too.
+  if (blind === false) return { ...listTree(destDir), modes: { stagingFs: 'posix', source: 'filesystem' } };
+  if (!ARCHIVE_LISTABLE.has(kind)) throw gateError('STAGING_MODE_BLIND', `the staging filesystem does not keep file modes and a ${kind} archive has no member-mode listing here; stage on a POSIX filesystem`);
+  const declared = await archiveModes(archive, `${destDir}.modes`);
+  const tree = listTree(destDir, { declaredModes: declared });
+  return { ...tree, modes: { stagingFs: blind ? 'mode-blind' : 'unknown', source: 'archive-header', listed: declared.size, unmatched: tree.files.filter((f) => f.modeSource !== 'archive-header').length } };
 }
 
-/** Walk a tree: regular files (sha256, size, mode, executable), links (refused if they leave the root). */
-export function listTree(root) {
+/**
+ * True when `dir`'s filesystem does not keep POSIX modes (a 0644 file reads back as anything else — FAT/exFAT under
+ * noowners reads 0700). The probe file is created and removed inside `dir`; null when the probe cannot be written.
+ */
+export function modeBlind(dir) {
+  const probe = path.join(dir, `.armor-mode-probe-${process.pid}-${Date.now()}`);
+  try { fs.writeFileSync(probe, '', { mode: 0o600 }); fs.chmodSync(probe, 0o644); return (fs.statSync(probe).mode & 0o777) !== 0o644; }
+  catch { return null; } finally { try { fs.rmSync(probe, { force: true }); } catch {} }
+}
+const ARCHIVE_LISTABLE = new Set(['tar', 'zip', '7z']); // bsdtar (libarchive) lists all three with member modes
+/** Parse `bsdtar -tv` lines into Map(relative member path -> mode bits) for regular files and hard links. */
+export function parseArchiveListing(text) {
+  const out = new Map();
+  for (const line of text.split('\n')) {
+    const m = /^([-h])([r-][w-][xsS-][r-][w-][xsS-][r-][w-][xtT-])\s+\d+\s+\S+\s+\S+\s+\d+\s+\S+\s+\d+\s+\S+\s(.+)$/.exec(line);
+    if (!m) continue;
+    const name = (m[1] === 'h' ? m[3].replace(/ link to .*$/, '') : m[3]).replace(/^(\.\/)+/, '');
+    const b = m[2]; let mode = 0;
+    const bit = (i, v) => { if (b[i] !== '-' && b[i] !== 'S' && b[i] !== 'T') mode |= v; };
+    bit(0, 0o400); bit(1, 0o200); bit(2, 0o100); bit(3, 0o040); bit(4, 0o020); bit(5, 0o010); bit(6, 0o004); bit(7, 0o002); bit(8, 0o001);
+    if (/[sS]/.test(b[2])) mode |= 0o4000; if (/[sS]/.test(b[5])) mode |= 0o2000; if (/[tT]/.test(b[8])) mode |= 0o1000;
+    out.set(name, mode);
+  }
+  return out;
+}
+/** Member modes as the signed archive declares them, listed by bsdtar inside the sandbox (network denied). */
+export async function archiveModes(archive, scratch) {
+  fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });
+  try {
+    const out = path.join(fs.realpathSync(scratch), 'listing.txt');
+    const r = await runSandboxed(['/bin/sh', '-c', 'exec /usr/bin/tar -t -v -f "$1" > "$2"', 'sh', archive, out], { writable: [scratch], timeoutMs: 900000 });
+    if (r.code !== 0) throw gateError('ARCHIVE_MODES', `member-mode listing failed (exit ${r.code}${r.timedOut ? ', timed out' : ''}): ${(r.stderr || r.stdout).slice(-400)}`);
+    const modes = parseArchiveListing(fs.readFileSync(out, 'utf8'));
+    if (!modes.size) throw gateError('ARCHIVE_MODES', 'member-mode listing named no regular files');
+    return modes;
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
+/**
+ * Walk a tree: regular files (sha256, size, mode, executable), links (refused if they leave the root).
+ * `declaredModes` (Map from archiveModes, mode-blind staging only): each file's mode/executable/setuid come from the
+ * archive header; a file the listing does not name is treated as executable (never silently downgraded).
+ */
+export function listTree(root, { declaredModes = null } = {}) {
   const realRoot = fs.realpathSync(root); const files = []; const links = []; const problems = [];
   const walk = (d) => {
     for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
@@ -354,7 +406,12 @@ export function listTree(root) {
         const inside = resolved === realRoot || resolved.startsWith(realRoot + path.sep);
         links.push({ path: rel, target, inside }); if (!inside) problems.push(`link ${rel} -> ${target} leaves the extraction root`);
       } else if (st.isDirectory()) walk(p);
-      else if (st.isFile()) files.push({ path: rel, size: st.size, mode: (st.mode & 0o7777).toString(8), executable: (st.mode & 0o111) !== 0, setuid: (st.mode & 0o6000) !== 0, sha256: sha256File(p) });
+      else if (st.isFile()) {
+        if (!declaredModes) { files.push({ path: rel, size: st.size, mode: (st.mode & 0o7777).toString(8), executable: (st.mode & 0o111) !== 0, setuid: (st.mode & 0o6000) !== 0, sha256: sha256File(p) }); continue; }
+        const dm = declaredModes.get(rel.split(path.sep).join('/'));
+        if (dm == null) files.push({ path: rel, size: st.size, mode: null, modeSource: 'unlisted', executable: true, setuid: false, sha256: sha256File(p) });
+        else files.push({ path: rel, size: st.size, mode: (dm & 0o7777).toString(8), modeSource: 'archive-header', executable: (dm & 0o111) !== 0, setuid: (dm & 0o6000) !== 0, sha256: sha256File(p) });
+      }
       else problems.push(`special file ${rel}`);
     }
   };
