@@ -1,6 +1,6 @@
 # Scripture Armor 1.2.5: release notes (STAGED)
 
-Branch `armor-1.2.5` @ `1515f5a`, 2026-11-21.
+Branch `armor-1.2.5` @ `660dc6a`, 2026-11-21.
 
 **Status: staged, not published.** The DMG is built, signed, notarized and stapled, and it is uploaded to the private
 release bucket. The download pointer still names 1.2.4, and `latest.json` is not written. Both change only at publish,
@@ -11,11 +11,11 @@ by the owner, together with the updater's issuer-key pin. Not FIPS-validated and
 | | |
 |---|---|
 | File | `Scripture-Armor-1.2.5.dmg` |
-| Size | 129,257,374 bytes |
-| SHA-256 | `d0a2a68e809796fcd0149cba2fd58fb5e5720319993e8f274fb035cdb56b2b5b` |
+| Size | 129,236,779 bytes |
+| SHA-256 | `961d5e57d24932041f494ffc6287d7df2dcb39aefff721595aca31cb1bde8832` |
 | Signed | Developer ID Application: ROBERT DILLON GLOVER (W9DZM3W6QC) |
-| Notarized | Apple notary submission `38ac1ce3-4e0b-42bc-9a25-9276f1779ffb` (Accepted), ticket stapled |
-| Bucket key | `armor-releases/scripture-armor/1515f5a/Scripture-Armor-1.2.5.dmg` |
+| Notarized | Apple notary submission `9c0eace8-09a1-45d5-80b1-636a8dd70ff8` (Accepted), ticket stapled |
+| Bucket key | `armor-releases/scripture-armor/660dc6a/Scripture-Armor-1.2.5.dmg` |
 
 **1.2.4 customers: download this version manually, one last time.** 1.2.4 has no self-updater, so it cannot fetch
 1.2.5 by itself. Download 1.2.5 from your member download page and replace the app. From 1.2.5 on, updates arrive
@@ -44,6 +44,9 @@ through the signed self-updater in Settings.
   - a read-only client view;
   - retention and verified deletion.
 - **Active-proof discipline.** Findings are labelled PROVEN, SHIELDED or SURFACE. A detection alone is not a finding.
+  One vulnerability per entry: the PHP upload-progress race and CVE-2026-115560 (session serializer mismatch) are
+  reported as two separate entries. An inconclusive race carries its run record (attempts, window, the target config
+  values); the CVE is cited only with its applicability conditions, each checked or explicitly marked unchecked.
 - **Little Brother native tools in the app:** httpx 1.12.0, katana 1.8.0 and subfinder 2.17.0 (darwin-arm64). Each one was
   admitted through the supply-chain gate under an owner-signed acknowledgement and admission. Each ships its licence
   and the third-party notices of every Go module linked into it (`littlebrother/licenses/`), and carries Armor's
