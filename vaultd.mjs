@@ -149,6 +149,7 @@ async function clientMain(cmd, flags, pos) {
     return;
   }
   if (cmd === 'status') await orpc({ cmd: 'status' });
+  else if (cmd === 'attempts') await orpc({ cmd: 'attempts', ...(flags.limit ? { limit: Number(flags.limit) } : {}) });
   else if (cmd === 'pending') await orpc({ cmd: 'pending' });
   else if (cmd === 'recovery') {
     await orpc({ cmd: 'recovery' });
@@ -507,6 +508,169 @@ function serve(flags) {
   loadRegistry();
   if (registryIntegrityState !== 'ok') {
     console.error('store-integrity: registry.json FAILED its integrity check at startup — entries will not be trusted for opening until the store is repaired (see vaultd.log)');
+  }
+
+  // --- Attempt feed (scripture-armor.attempts/1) ----------------------
+  // Owner ruling (2026-10-29): the daemon PUBLISHES its refused
+  // consumption attempts on the owner channel. Before this, status
+  // carried counts alone (anomalies: N) and the Launcher's attempted-
+  // breaches surfaces had nothing to render. Observation only — sight
+  // over strike: recording never changes a refusal, a registry entry,
+  // or a consumption decision; beacon()/refuse()/refuseActivation()
+  // behave byte-identically toward the presenter. The feed is
+  // testimony, like vaultd.log — never a trust input — so it follows
+  // the registry's durable-write pattern (tmp + rename + fsync)
+  // without carrying the registry's HMAC tag, and persists across
+  // restarts in the identity dir as attempts.json.
+  const ATTEMPTS_SCHEMA = 'scripture-armor.attempts/1';
+  const attemptsFile = path.join(dir, 'attempts.json');
+  const ATTEMPTS_CAP = (() => { const n = Number(flags['attempts-cap']); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 500; })();
+  const ATTEMPTS_WINDOW_MS = (() => { const n = Number(flags['attempts-window-ms']); return Number.isFinite(n) && n >= 0 ? n : 600000; })();
+  // Aggregation window: 10 minutes — 30× the ~20 s cadence of the
+  // repeating event source the owner reports the radar seeing, so a
+  // 20 s churn folds into one honest line with its count, while
+  // incidents more than 10 minutes apart remain separate events.
+  let attemptEntries = [];
+  try {
+    const doc = JSON.parse(fs.readFileSync(attemptsFile, 'utf8'));
+    if (doc && Array.isArray(doc.entries)) {
+      attemptEntries = doc.entries.filter((e) => e && typeof e.at === 'string' && typeof e.reason_class === 'string');
+      if (attemptEntries.length > ATTEMPTS_CAP) attemptEntries = attemptEntries.slice(-ATTEMPTS_CAP);
+    }
+  } catch { attemptEntries = []; }
+  function saveAttempts() {
+    try {
+      const tmp = `${attemptsFile}.tmp-${process.pid}`;
+      writeDurableSync(tmp, JSON.stringify({ schema: ATTEMPTS_SCHEMA, entries: attemptEntries }, null, 2));
+      fs.renameSync(tmp, attemptsFile);
+      fsyncDirQuiet(dir);
+      try { fs.chmodSync(attemptsFile, 0o600); } catch {}
+    } catch {}
+  }
+  // The owner's headline families. The daemon's verbatim reason_class
+  // rides beside the family on every record — the family groups, it
+  // never replaces (nothing about the refusal is hidden by grouping).
+  function attemptFamily(rc) {
+    switch (rc) {
+      case 'never-issued': return 'never-issued';
+      case 'superseded': return 'superseded';
+      case 'expired': case 'expiry-mismatch': return 'expired';
+      case 'revoked-sender': case 'register-revoked': return 'revoked';
+      case 'store-integrity': return 'store-integrity';
+      case 'anomaly-hold': case 'anomaly-set': return 'anomaly-held';
+      case 'replay-consumed': case 'replay-claimed': return 'replay';
+      case 'hash-mismatch': case 'sender-mismatch': case 'scan-mismatch':
+      case 'tier-mismatch': case 'bad-frame-signature': case 'image-mismatch':
+      case 'armor-corrupt': case 'airlock-scan': return 'tamper-evidence';
+      case 'quarantined': case 'reseal-overdue': case 'not-activatable':
+      case 'scan-critical': return 'policy-hold';
+      case 'recipient-mismatch': case 'recipient-kem-mismatch': return 'recipient-mismatch';
+      default: return 'other';
+    }
+  }
+  function attemptNature(rc, ctx = {}) {
+    const c = ctx.canary ? `canary ${String(ctx.canary).slice(0, 8)}…` : 'a package';
+    switch (rc) {
+      case 'never-issued': return `presented ${c} this daemon never issued — the canary is not in the registry`;
+      case 'superseded': return `presented a superseded copy of ${c}${ctx.superseded_by ? ` — it was re-sealed as ${String(ctx.superseded_by).slice(0, 8)}…` : ''}`;
+      case 'replay-consumed': return `presented ${c} whose one-shot return was already consumed${ctx.returned_at ? ` at ${ctx.returned_at}` : ''}`;
+      case 'replay-claimed': return `presented ${c} while another return of it is already pending approval`;
+      case 'hash-mismatch': return `the presented bytes of ${c} do not match the issuance record (hash mismatch)`;
+      case 'expiry-mismatch': return `the presented expiry of ${c} differs from the issuance record`;
+      case 'sender-mismatch': return `the presented sender of ${c} differs from the issuing sender`;
+      case 'revoked-sender': return `the sender of ${c} was revoked${ctx.revoked_at ? ` at ${ctx.revoked_at}` : ''} and the package was issued after the revocation`;
+      case 'register-revoked': return `a revoked sender attempted to register new issuances${ctx.canary ? ` (${c})` : ''}`;
+      case 'scan-mismatch': return `the scan block of ${c} differs from the issuance record`;
+      case 'tier-mismatch': return `the armor tier of ${c} differs from the issuance record`;
+      case 'bad-frame-signature': return `the frame signature of ${c} does not verify — a forgery-shaped presentation`;
+      case 'image-mismatch': return `the plaintext of ${c} does not match its own frame digest`;
+      case 'expired': return `presented an expired package (${c}${ctx.expiry ? `, expiry ${ctx.expiry}` : ''})`;
+      case 'store-integrity': return 'refused while registry.json fails its integrity check — no entry is trusted until the store is repaired';
+      case 'anomaly-hold': return `refused because an anomaly hold stands against ${c} (or its repo) until the owner clears it`;
+      case 'anomaly-set': return `an anomaly hold was placed on ${c}${ctx.trigger ? ` by a ${ctx.trigger} event` : ''} — further presentations refuse until the owner clears it`;
+      case 'quarantined': return `${c} is quarantined in the registry — owner release required`;
+      case 'reseal-overdue': return `${c} is past its re-seal deadline — it must be re-sealed before it can open`;
+      case 'recipient-mismatch': return 'the package was not sealed to this copy (recipient mismatch)';
+      case 'recipient-kem-mismatch': return 'the v4 package was not KEM-sealed to this copy (recipient mismatch)';
+      case 'not-activatable': return `${c} did not originate in the activation store — activation refused`;
+      case 'scan-critical': return `the bound scan verdict for ${c} is critical — activation refused`;
+      case 'armor-corrupt': return `the sealed body of ${c} does not decode`;
+      case 'unparseable': return 'presented a file that does not parse as a Scripture Armor package';
+      case 'airlock-scan': return `an airlock scan quarantined a crossing naming ${c}`;
+      default: return `refused presentation of ${c} (${rc})`;
+    }
+  }
+  // refuse()/refuseActivation() carry free-text reasons; the feed's
+  // reason_class is the reason's slug prefix ('store-integrity: …' →
+  // 'store-integrity'), with the whole-string cases mapped first.
+  function refuseReasonClass(reason) {
+    const r = String(reason || '');
+    if (r === 'expired' || r === 'package expired') return 'expired';
+    if (r.startsWith('anomaly:') || r.startsWith('anomaly-hold')) return 'anomaly-hold';
+    const m = /^([a-z][a-z0-9-]{1,40}):/.exec(r);
+    if (m) return m[1];
+    if (/^[a-z][a-z0-9-]{1,40}$/.test(r)) return r;
+    return 'refused';
+  }
+  function attemptSourceOf(conn) {
+    const s = conn && conn.__attemptSource;
+    if (s && typeof s === 'object') return s;
+    return { kind: 'unknown' };
+  }
+  function sameAttemptSource(a, b) {
+    if (!a || !b || a.kind !== b.kind) return false;
+    if (a.kind === 'network') return (a.ip ?? null) === (b.ip ?? null) && (a.peer ?? null) === (b.peer ?? null);
+    if (a.kind === 'local') return (a.channel ?? null) === (b.channel ?? null) && (a.peer ?? null) === (b.peer ?? null);
+    return true;
+  }
+  // Record one refused attempt (or one anomaly placement). Identical
+  // (canary, family, reason_class, source) repeats inside the
+  // aggregation window fold into the standing entry — count and
+  // lastSeen move; firstSeen and the nature line stand — so a
+  // 20-second churn reads as one honest line with its true count
+  // instead of flooding the feed or being hidden by it.
+  function recordAttempt({ canary = null, reason_class, source, nature = null, anomalySet = false }) {
+    try {
+      const now = Date.now();
+      const at = new Date(now).toISOString();
+      const fam = attemptFamily(reason_class);
+      const src = source && typeof source === 'object' ? source : { kind: 'unknown' };
+      for (let i = attemptEntries.length - 1; i >= 0; i--) {
+        const e = attemptEntries[i];
+        if (e.canaryId === (canary ?? null) && e.class === fam && e.reason_class === reason_class
+          && !!e.anomalySet === !!anomalySet && sameAttemptSource(e.source, src)) {
+          if (now - Date.parse(e.lastSeen) <= ATTEMPTS_WINDOW_MS) {
+            e.count += 1; e.lastSeen = at;
+            saveAttempts();
+            return e;
+          }
+          break; // the standing entry for this key aged out — a new one opens below
+        }
+      }
+      const entry = {
+        at, lastSeen: at, count: 1,
+        canaryId: canary ?? null,
+        class: fam, reason_class,
+        nature: String(nature || attemptNature(reason_class, { canary })).slice(0, 300),
+        source: src,
+        ...(anomalySet ? { anomalySet: true } : {}),
+      };
+      attemptEntries.push(entry);
+      if (attemptEntries.length > ATTEMPTS_CAP) attemptEntries = attemptEntries.slice(-ATTEMPTS_CAP);
+      saveAttempts();
+      return entry;
+    } catch { return null; }
+  }
+  function attemptsFeed(req = {}) {
+    let limit = Number(req.limit);
+    if (!Number.isFinite(limit) || limit <= 0) limit = ATTEMPTS_CAP;
+    limit = Math.min(Math.floor(limit), ATTEMPTS_CAP);
+    return {
+      ok: true, schema: ATTEMPTS_SCHEMA, generated_at: new Date().toISOString(),
+      window_ms: ATTEMPTS_WINDOW_MS, cap: ATTEMPTS_CAP,
+      total: attemptEntries.length,
+      attempts: attemptEntries.slice(-limit).reverse(),
+    };
   }
 
   // Release a pending request's claim on a registry entry. Only the claim
@@ -945,12 +1109,14 @@ function serve(flags) {
   // type in the testimony log, with the receiving surface identified.
   function beacon(conn, { frame, filePath, reason_class, expected = {} }) {
     // Tier-2 beacon sensitivity (§1.7.2): quarantine-on-anomaly.
+    let anomalyJustSet = false;
     if (frame?.canary) {
       try {
         const reg = loadRegistry();
         const e = reg.entries[frame.canary];
         if (e && e.tier?.tier === 2 && e.tier?.params?.beacon_anomaly && !e.anomaly) {
           e.anomaly = { at: new Date().toISOString(), reason_class };
+          anomalyJustSet = true;
           saveRegistry(reg);
           log({ event: 'anomaly', result: 'set', canary: frame.canary, reason_class });
         }
@@ -965,6 +1131,27 @@ function serve(flags) {
       surface: { daemon_label: id.label, seal_fp: id.sealFp, socket: socketPath },
       ...expected,
     });
+    // Attempt feed (attempts/1): the refusal itself, and — when this
+    // beacon placed a Tier-2 hold — the placement as its own record.
+    {
+      const src = attemptSourceOf(conn);
+      recordAttempt({
+        canary: frame?.canary ?? null, reason_class, source: src,
+        nature: attemptNature(reason_class, {
+          canary: frame?.canary ?? null,
+          superseded_by: (typeof expected === 'string' ? expected : expected?.superseded_by) ?? null,
+          revoked_at: expected?.revoked_at ?? null,
+          returned_at: expected?.returned_at ?? null,
+          expiry: frame?.expiry ?? null,
+        }),
+      });
+      if (anomalyJustSet) {
+        recordAttempt({
+          canary: frame.canary, reason_class: 'anomaly-set', source: src, anomalySet: true,
+          nature: attemptNature('anomaly-set', { canary: frame.canary, trigger: reason_class }),
+        });
+      }
+    }
     send(conn, {
       ok: false, error: `beacon: ${reason_class}`, beacon: true, reason_class,
       canary: frame?.canary ?? null, sha256: frame?.sha256 ?? null,
@@ -984,6 +1171,17 @@ function serve(flags) {
       if (rev) {
         refused.push({ canary: e.canary ?? null, error: `register-revoked: sender revoked at ${rev.at}` });
         log({ event: 'register', result: 'refused: register-revoked', via, canary: e.canary ?? null, sender_sign_fp: e.sender_sign_fp, revoked_at: rev.at });
+        // Attempt feed (attempts/1): a revoked sender reaching for new
+        // registry memory is an attempt, whatever transport carried it.
+        recordAttempt({
+          canary: e.canary ?? null, reason_class: 'register-revoked',
+          source: {
+            kind: via === 'mesh' ? 'network' : 'local',
+            detail: `register via ${via}`,
+            ...(fromSignFp ? { peer: fromSignFp } : {}),
+          },
+          nature: attemptNature('register-revoked', { canary: e.canary ?? null }),
+        });
         continue;
       }
       accepted.push(e);
@@ -1144,6 +1342,15 @@ function serve(flags) {
       canary: entry?.frame?.canary ?? null, sha256: entry?.frame?.sha256 ?? null,
       file: entry?.filePath ?? null,
     });
+    // Attempt feed (attempts/1): refusal classes beacon() never sees
+    // (expired, store-integrity, anomaly-hold, quarantined, …) land here.
+    {
+      const rc = refuseReasonClass(reason);
+      recordAttempt({
+        canary: entry?.frame?.canary ?? null, reason_class: rc, source: attemptSourceOf(conn),
+        nature: attemptNature(rc, { canary: entry?.frame?.canary ?? null, expiry: entry?.frame?.expiry ?? null }),
+      });
+    }
     send(conn, { ok: false, error: reason });
   }
 
@@ -1459,6 +1666,7 @@ function serve(flags) {
       parsed = parseScriptureFile(fs.readFileSync(filePath, 'utf8'));
     } catch (err) {
       log({ event: 'unwrap', result: `refused: unparseable (${err.message})`, canary: null, sha256: null, file: filePath });
+      recordAttempt({ canary: null, reason_class: 'unparseable', source: attemptSourceOf(conn) });
       send(conn, { ok: false, error: `unparseable: ${err.message}` });
       return;
     }
@@ -1852,6 +2060,15 @@ function serve(flags) {
       event: 'activate', result: eventResult || `refused: ${reason}`,
       canary: frame?.canary ?? null, sha256: frame?.sha256 ?? null, file: filePath,
     });
+    // Attempt feed (attempts/1): activation refusals (anomaly hold,
+    // quarantined, expired, reseal-overdue, origin, scan-critical).
+    {
+      const rc = refuseReasonClass(reason);
+      recordAttempt({
+        canary: frame?.canary ?? null, reason_class: rc, source: attemptSourceOf(conn),
+        nature: attemptNature(rc, { canary: frame?.canary ?? null, expiry: frame?.expiry ?? null }),
+      });
+    }
     send(conn, { ok: false, error: reason, canary: frame?.canary ?? null });
   }
 
@@ -1884,13 +2101,15 @@ function serve(flags) {
     try { raw = fs.readFileSync(req.path, 'utf8'); }
     catch { send(conn, { ok: false, error: `cannot read ${req.path}` }); return; }
     let parsed;
-    try { parsed = parseScriptureFile(raw); } catch (e) { send(conn, { ok: false, error: e.message }); return; }
+    try { parsed = parseScriptureFile(raw); } catch (e) { recordAttempt({ canary: null, reason_class: 'unparseable', source: attemptSourceOf(conn) }); send(conn, { ok: false, error: e.message }); return; }
     const { frame } = parsed;
     if (frame.recipient_seal_fp !== id.sealFp) {
+      recordAttempt({ canary: frame.canary ?? null, reason_class: 'recipient-mismatch', source: attemptSourceOf(conn), nature: attemptNature('recipient-mismatch', { canary: frame.canary ?? null }) });
       send(conn, { ok: false, error: 'package was sealed to a different copy', canary: frame.canary });
       return;
     }
     if (frame.v >= 4 && frame.recipient_kem_fp !== id.kemFp) {
+      recordAttempt({ canary: frame.canary ?? null, reason_class: 'recipient-kem-mismatch', source: attemptSourceOf(conn), nature: attemptNature('recipient-kem-mismatch', { canary: frame.canary ?? null }) });
       send(conn, { ok: false, error: 'v4 package was KEM-sealed to a different copy', canary: frame.canary });
       return;
     }
@@ -2958,6 +3177,13 @@ function serve(flags) {
       e.anomaly = { at: new Date().toISOString(), reason_class: reasonClass, via: 'airlock', session: dock.id };
       saveRegistry(reg);
       log({ event: 'anomaly', result: 'set', canary: dock.serves, reason_class: reasonClass, via: 'airlock' });
+      // Attempt feed (attempts/1): the airlock placement of a hold is
+      // an anomaly record like the beacon placement in beacon().
+      recordAttempt({
+        canary: dock.serves, reason_class: 'anomaly-set', anomalySet: true,
+        source: { kind: 'local', peer: dock.peerDesc ?? null, detail: `airlock session ${dock.id}` },
+        nature: attemptNature('anomaly-set', { canary: dock.serves, trigger: `${reasonClass} (airlock)` }),
+      });
     }
   }
 
@@ -3467,7 +3693,7 @@ function serve(flags) {
   const ownerToken = crypto.randomBytes(24).toString('hex');
   fs.writeFileSync(ownerTokenPathFor(socketPath), `${ownerToken}\n`, { mode: 0o600 });
   try { fs.chmodSync(ownerTokenPathFor(socketPath), 0o600); } catch {}
-  const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status']);
+  const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status', 'attempts']);
   function ownerGate(conn, req, channel) {
     if (channel !== 'owner') {
       send(conn, { ok: false, error: 'owner-channel-required: this is an owner act — it is served only on the owner socket (the owner/ directory beside the requester socket), never on the requester channel' });
@@ -3512,6 +3738,13 @@ function serve(flags) {
   }
 
   function attachHandlers(conn, channel) {
+    // Attempt-feed source (attempts/1): consumption arrives on this
+    // machine's Unix sockets — there is no network peer, and Node
+    // exposes no peer credentials for a Unix socket — so the honest
+    // source of a local attempt is the channel itself. (The mesh
+    // listener carries estate RPC only — register/sync/revoke/status
+    // — never consumption; mesh-carried attempts name their signer.)
+    conn.__attemptSource = { kind: 'local', channel, socket: channel === 'owner' ? ownerSocketPath : socketPath };
     let buf = '';
     let frames = 0;
     conn.on('data', (chunk) => {
@@ -3559,6 +3792,13 @@ function serve(flags) {
               outbox_quarantined_total: ob.quarantined_total,
               socket_shed: { requester: SOCKET_BUDGETS.requester.shed, owner: SOCKET_BUDGETS.owner.shed },
               anomalies: regEntries.filter((e) => e.anomaly).length,
+              // Canary auto-trace (owner, 2026-10-29): name the anomalous
+              // canaries on the owner channel, exactly as reseal_overdue
+              // already names its list below — before this, an anomaly
+              // surfaced as a bare count and the owner had to trace which
+              // canary tripped by hand. Owner channel only; the public
+              // status keeps the count alone (FIX 1 discipline).
+              anomaly_canaries: regEntries.filter((e) => e.anomaly).map((e) => e.canary),
               activations_running: activations.size,
               airlock_sessions: docks.size,
               cells: substrates,
@@ -3590,6 +3830,11 @@ function serve(flags) {
           }
         } else if (req.cmd === 'estate-status') {
           if (ownerGate(conn, req, channel)) send(conn, { ok: true, ...estateView(), pending: pending.size });
+        } else if (req.cmd === 'attempts') {
+          // Attempt feed (scripture-armor.attempts/1): owner channel
+          // only, behind the same gate as every owner act. The public
+          // status is untouched — it keeps counts alone (FIX 1).
+          if (ownerGate(conn, req, channel)) send(conn, attemptsFeed(req));
         } else if (req.cmd === 'revoke') {
           if (ownerGate(conn, req, channel)) {
             handleRevoke(conn, req).catch((e) => {
@@ -3809,7 +4054,7 @@ function serve(flags) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
-  const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
+  const clientCmds = ['status', 'attempts', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status'];
   try {
@@ -3820,7 +4065,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
+      console.error('usage: vaultd.mjs <serve|status|attempts|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
       process.exit(2);
     }
   } catch (err) {
