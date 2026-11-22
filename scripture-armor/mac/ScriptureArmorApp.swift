@@ -68,7 +68,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var webView: WKWebView!
   private var dropView: ReviewDropView!
   private var dashboard: Process?
-  private var stdoutHandle: FileHandle?
+  private var serviceLogHandle: FileHandle?
+  private var serviceLogReader: FileHandle?
+  private var serviceLogTimer: Timer?
   private var pending = Data()
   private var dashboardURL: URL?
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
@@ -201,14 +203,20 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func startDashboard() throws {
     let script = try bundled("armor/dashboard.mjs")
-    let pipe = Pipe()
+    let logURL = try serviceLogURL()
+    if !FileManager.default.fileExists(atPath: logURL.path) {
+      _ = FileManager.default.createFile(atPath: logURL.path, contents: nil)
+    }
+    let logHandle = try FileHandle(forWritingTo: logURL)
+    logHandle.truncateFile(atOffset: 0)
+    serviceLogHandle = logHandle
     let process = Process()
     process.qualityOfService = .utility
     process.executableURL = URL(fileURLWithPath: try nodeExecutable())
     process.arguments = [script.path, "--port", "0"]
     process.currentDirectoryURL = script.deletingLastPathComponent()
-    process.standardOutput = pipe
-    process.standardError = pipe
+    process.standardOutput = logHandle
+    process.standardError = logHandle
     process.environment = ProcessInfo.processInfo.environment.merging([
       "SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN": nativeReviewToken,
       "SCRIPTURE_GHIDRA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/ghidra").path,
@@ -223,10 +231,30 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         self.showFatal("The local Armor service stopped (exit \(task.terminationStatus)).")
       }
     }
-    stdoutHandle = pipe.fileHandleForReading
-    stdoutHandle?.readabilityHandler = { [weak self] handle in self?.consume(handle.availableData) }
     try process.run()
     dashboard = process
+    startServiceLogReader(logURL)
+  }
+
+  private func serviceLogURL() throws -> URL {
+    let library = try FileManager.default.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    let directory = library.appendingPathComponent("Logs/Scripture Armor", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory.appendingPathComponent("dashboard-service.log")
+  }
+
+  private func startServiceLogReader(_ url: URL) {
+    serviceLogTimer?.invalidate()
+    serviceLogReader = try? FileHandle(forReadingFrom: url)
+    serviceLogTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+      guard let self else { return }
+      if self.dashboardURL != nil {
+        self.serviceLogTimer?.invalidate()
+        self.serviceLogTimer = nil
+        return
+      }
+      if let data = self.serviceLogReader?.availableData, !data.isEmpty { self.consume(data) }
+    }
   }
 
   private func consume(_ data: Data) {
@@ -248,9 +276,14 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   }
 
   private func stopDashboard() {
-    stdoutHandle?.readabilityHandler = nil
+    serviceLogTimer?.invalidate()
+    serviceLogTimer = nil
+    serviceLogReader?.closeFile()
+    serviceLogReader = nil
     if let dashboard, dashboard.isRunning { dashboard.terminate() }
     dashboard = nil
+    serviceLogHandle?.closeFile()
+    serviceLogHandle = nil
   }
 
   private func showFatal(_ message: String) {
