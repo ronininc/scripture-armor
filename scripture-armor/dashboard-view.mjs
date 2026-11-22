@@ -144,7 +144,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 #reviewPreviewPanel[hidden]{display:none}
 @media(max-width:760px){.install,.security-grid,.member-fields,.account-fields{grid-template-columns:1fr}.member-fields .seat{grid-column:auto}.activate{width:100%}.actions input{min-width:100%;width:100%}.event{grid-template-columns:1fr}.app-grid{grid-template-columns:1fr}.datasets{flex-direction:row;flex-wrap:wrap}.crow{grid-template-columns:120px 1fr 40px}}
 </style></head><body><main class="shell">
-<div class="top"><span class="version">INSTALLER V1.2.2</span><span class="label">SCRIPTURE ARMOR</span></div>
+<div class="top"><span class="version">INSTALLER V1.2.7</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
 <nav class="views" aria-label="Home surface views"><button type="button" class="view-btn on" data-view="home">HOME</button><button type="button" class="view-btn" data-view="account">ACCOUNT</button><button type="button" class="view-btn" data-view="palette">PALETTE</button></nav>
 <p id="feedback" role="status" aria-live="polite"></p>
