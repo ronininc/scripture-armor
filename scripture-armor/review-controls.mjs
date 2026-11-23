@@ -1,16 +1,21 @@
 // Original browser-only controls. All untrusted content is assigned with textContent.
 export const REVIEW_INTAKE_MARKUP = `<section class="sandbox-intake" aria-label="Isolated sandbox review"><h3>SCAN IN SANDBOX</h3><style>.sandbox-intake .armor-box{border:1px solid #33512f;border-radius:10px;padding:12px 14px;margin:12px 0}.sandbox-intake .verdict-box{line-height:1.45}.sandbox-intake #findingList{display:flex;flex-direction:column;gap:10px;margin:10px 0}.sandbox-intake .finding-box{border:1px solid #33512f;border-left:6px solid #8a8a8a;border-radius:8px;padding:10px 12px}.sandbox-intake .finding-box.sev-critical{border-left-color:#ff5a4e}.sandbox-intake .finding-box.sev-high{border-left-color:#ff9b8b}.sandbox-intake .finding-box.sev-moderate{border-left-color:#f7d878}.sandbox-intake .finding-box.sev-info{border-left-color:#8a8a8a}.sandbox-intake .finding-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .sev-chip{font-weight:700;letter-spacing:.05em}.sandbox-intake .sev-critical .sev-chip{color:#ff5a4e}.sandbox-intake .sev-high .sev-chip{color:#ff9b8b}.sandbox-intake .sev-moderate .sev-chip{color:#f7d878}.sandbox-intake .sev-info .sev-chip{color:#9a9a9a}.sandbox-intake .finding-title{font-weight:700}.sandbox-intake .finding-loc{font-family:monospace;font-size:.85em;word-break:break-all;opacity:.85;margin-top:2px}.sandbox-intake .finding-detail{margin:6px 0 0;line-height:1.45}.sandbox-intake .finding-knows{margin:6px 0 0;font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .area-row{border-top:1px solid #2a3d2a;padding:8px 0}.sandbox-intake .area-row:first-child{border-top:none}.sandbox-intake .area-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .area-status{font-weight:700}.sandbox-intake .area-status.st-fail{color:#ff5a4e}.sandbox-intake .area-status.st-attn{color:#f7d878}.sandbox-intake .area-status.st-ok{color:#8fce6e}.sandbox-intake .area-text{margin:4px 0 0;line-height:1.45}.sandbox-intake .box-note{font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .scroll-box{max-height:260px;overflow:auto}</style><div class="review-inputs"><div id="reviewDropzone" tabindex="0" role="group" aria-label="Drop a file or public link for review"><span class="review-drop-icon" aria-hidden="true">↥</span><strong>Drag and drop a file here</strong><span class="review-drop-choice">or <button id="reviewUpload" class="review-choose" type="button">Choose a file</button><a id="nativeReviewFile" class="review-choose" href="scripture-armor://review-file" hidden>Choose a file</a></span><small>One file at a time · Up to 16 MiB · Reviewed in isolation</small><input id="reviewFile" class="review-file-input" type="file" aria-label="File for sandbox review"></div><div class="review-link-bar"><span aria-hidden="true">↗</span><input id="reviewLink" type="url" aria-label="Link for sandbox review" placeholder="Paste links here" autocomplete="off" spellcheck="false"><button id="reviewOpenLink" type="button">SCAN</button></div><p class="review-link-hint">Webpage or repository link</p><button id="reviewFullTest" type="button" hidden>FULL WEB TEST — RUN THE PAGE AND WATCH IT</button><p class="review-link-hint" id="fullTestHint" hidden>Runs the page and every script it loads inside a sealed cell and watches what they do. Takes up to half a minute.</p></div><section id="repositoryProgress" hidden><h4 id="repositoryTitle"></h4><p id="repositoryStatus" role="status"></p><p id="repositoryCurrent"></p><button id="repositoryPause">PAUSE</button><button id="repositoryResume">RESUME</button><button id="repositoryReport">DOWNLOAD NAMED REPORT</button><ol id="repositoryFindings"></ol></section><p id="reviewResult" class="armor-box verdict-box" role="status" aria-live="assertive"></p><p id="reviewScope"></p><section id="findingReportPanel" hidden><h4 id="findingReportTitle"></h4><div id="findingList"></div><button id="downloadFindingReport">DOWNLOAD FINDINGS REPORT</button></section><section id="compliancePanel" class="armor-box" hidden><h4 id="complianceTitle"></h4><p id="complianceOverall"></p><div id="complianceAreas"></div><h5 id="complianceFixTitle" hidden>FIXES, IN THE ORDER TO DO THEM</h5><ol id="complianceFixes"></ol><p id="complianceNote" class="box-note"></p></section><section id="retainPanel" hidden><h4>KEEP USEFUL TEXT?</h4><p id="retainNotice"></p><textarea id="retainText" aria-label="Useful portions to retain" rows="6" style="width:100%"></textarea><button id="retainSelected" type="button">SCAN & SAVE SELECTED TEXT</button><p id="retainScope"></p></section><button id="ejectOriginal" hidden>PERMANENTLY REMOVE REVIEWED ORIGINAL</button><section id="reviewPreviewPanel" hidden><h4>INERT PREVIEW</h4><p id="reviewPreviewNotice"></p><pre id="reviewPreview" class="scroll-box"></pre></section><details><summary>Review limits and technical details</summary><p>Preview is inert text. Public HTTPS links are fetched without browser cookies or account credentials. Linked responses are limited to 16 MiB; oversized text pages receive an explicitly partial review. Private pages, unsupported formats and incomplete repository coverage are reported. Ejection destroys the review workspace. Removing the original requires native review and confirmation.</p><pre id="reviewDetails" class="scroll-box"></pre></details></section>`;
 
+export function attachReviewControls({q,call,feedback,refresh,document,window,location}) {
+
+let reviewBusy=false,originalEjectionId=null,findingReport=null;
 // The human download: the findings report as plain English text.
 // (Owner ruling, 2026-11-23: "Nobody wants to read JSON. I want to read
 // English — that's why it exists.") Composed entirely from the report's
 // own words: the announcement, each finding's detail and its composed
 // explanation text, and the compliance view's plain-English verdicts.
-export function findingsReportText(report) {
+function findingsReportText(report) {
   const r = (report && report.review) || {};
   const lines = [];
   const push = (value = '') => lines.push(value);
   push(report.title || 'Security Findings Report'); push('');
+  const targetLine = (r.complianceReport && r.complianceReport.target) || (report.source && (report.source.repository || report.source.host)) || null;
+  if (targetLine) push('Target: ' + targetLine);
   if (r.announcement) { push(r.announcement); push(''); }
   if (report.source && report.source.scope) { push(report.source.scope); push(''); }
   if (report.basis) { push(report.basis); push(''); }
@@ -30,11 +35,13 @@ export function findingsReportText(report) {
   const c = r.complianceReport;
   if (c) {
     push('COMPLIANCE VIEW \u2014 HIGHEST-LEVEL BASELINE ' + ((c.baseline && c.baseline.version) || '')); push('');
+    if (c.baseline && c.baseline.frameworks && c.baseline.frameworks.length) { push('Standards mapped: ' + c.baseline.frameworks.join('; ') + '.'); push(''); }
     if (c.overall && c.overall.plainEnglish) { push(c.overall.plainEnglish); push(''); }
     for (const section of c.sections || []) {
       push(section.title || section.area || '');
       push(section.status === 'fails-baseline' ? 'FAILS THE BASELINE' : section.status === 'needs-attention' ? 'NEEDS ATTENTION' : 'NO ISSUE SEEN IN THIS RUN');
       if (section.plainEnglish) push(section.plainEnglish);
+      if (section.controls && section.controls.length) push('Mapped controls: ' + section.controls.join('; ') + '.');
       push('');
     }
     if ((c.remediation || []).length) {
@@ -43,6 +50,13 @@ export function findingsReportText(report) {
       push('');
     }
     if (c.notCertification) { push(c.notCertification); push(''); }
+    push('FORMAL STATEMENT'); push('');
+    push('This report records the results of an automated security assessment performed by Scripture Armor, a product of Ronin Inc, on the date stated in this report, against the target identified above.');
+    if (c.scope) push('Scope. ' + c.scope);
+    push('Method and evidence. Findings described as observed were recorded while the subject executed inside a sealed, network-restricted test cell. Findings described as shielded record attempts that the cell\u2019s controls stopped before completion; the attempt and the stop are both matters of record, and the destination was not reached. Findings from the static lane rest on a reading of the subject\u2019s source text; the subject was not executed for those findings.');
+    if (c.coverage) push('Coverage. The watched run lasted ' + (Math.round((c.coverage.durationMs || 0) / 100) / 10) + ' seconds. The run ' + (c.coverage.timedOut ? 'reached its time limit before the page settled.' : 'completed within its time limit.') + (c.coverage.requestCapHit ? ' The run also reached its request limit; behavior beyond that limit was not recorded.' : ''));
+    push('Reliance. This report speaks only to the target, the run, and the date stated. It is furnished for the internal use of the party that commissioned the assessment. It does not constitute a certification, an audit opinion, a warranty of security, or legal advice, and no statement in it shall be read as a representation that the target is free of vulnerabilities beyond the scope and limits stated in this report.');
+    push('');
   }
   const limits = [...(r.limitations || []), ...((r.webTest && r.webTest.limitations) || [])];
   if (limits.length) { push('REVIEW LIMITS'); push(''); for (const limit of limits) push('- ' + limit); push(''); }
@@ -50,9 +64,7 @@ export function findingsReportText(report) {
   return lines.join('\n');
 }
 
-export function attachReviewControls({q,call,feedback,refresh,document,window,location}) {
 
-let reviewBusy=false,originalEjectionId=null,findingReport=null;
 const native=new URLSearchParams(location.search).get('native')==='1';q('#nativeReviewFile').hidden=!native;q('#reviewUpload').hidden=native;q('#reviewFullTest').hidden=!native;q('#fullTestHint').hidden=!native;
 // Only drop-box geometry crosses this channel; paths and commands never do.
 if(native&&window.webkit?.messageHandlers?.armorDropGeometry&&q('#reviewDropzone').getBoundingClientRect){
