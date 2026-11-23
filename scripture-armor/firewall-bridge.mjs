@@ -9,17 +9,22 @@
 //   firewall/status.mjs          reads the pf anchor state
 //   firewall/status-cli.mjs      the same read as a CLI (fallback)
 //
-// SEAM — SEAT-VERIFIED-AT-BUILD: the carried-over set's exact
-// export names and return shapes are verified when the set is
-// lifted into the tree (BUILD-STATE.md Phase 2 notes §1 names the
-// files; their interfaces were not in the VM copies). This bridge
-// therefore capability-probes: status comes from status.mjs's
-// readFirewallStatus (or firewallStatus) export when present, else
-// from status-cli.mjs's JSON stdout. A piece that is missing, or
-// present but unreadable, is reported LOUDLY as an error — never
-// as a quiet "not installed". A state is claimed only when the
-// probe actually proves it: anchorLoaded is true only when the
-// source says so in as many words.
+// STATUS READ — FIXED 2026-11-23 (the flagship walk found the old
+// probe chain could never succeed: firewall/status.mjs is the
+// protection-status MODEL — it exports computeStatus, no pf reader
+// — and firewall/status-cli.mjs needs a <profileDir> argument and
+// prints text, not JSON, so the fallback always exited 2. The panel
+// therefore read "unknown" forever and the INSTALL button, which
+// renders only on a proven not-installed state, could never appear.
+// The read below is the card lane's own proven one, the same probes
+// mac/card-host/device-protection-status.sh runs: installed =
+// the boot LaunchDaemon plist AND the installed anchor file exist;
+// loaded = pfctl shows the anchor's armor_block4 rules with pf
+// Enabled, or the root reload program's receipt (last-reload.json,
+// schema scripture-armor.pf-reload/1) proves a load landed. A state
+// is claimed only when a probe actually proves it; an unreadable pf
+// (it needs root from this process) is carried in `detail`, never
+// dressed up as a state.
 //
 // The install leg is fire-and-verify, never fire-and-claim: it
 // starts first-install.mjs detached (the admin prompt may wait on
@@ -29,7 +34,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const FIREWALL_ANCHOR = 'com.ronininc.scripture-armor';
@@ -66,22 +71,17 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
   let installChild = null;
   let lastInstall = null;
 
-  async function statusViaCli() {
-    if (!fs.existsSync(statusCliPath)) return null;
-    const output = await new Promise((resolve, reject) => {
-      const child = spawnImpl(process.execPath, [statusCliPath], { cwd: here, stdio: ['ignore', 'pipe', 'pipe'] });
-      let out = '', err = '';
-      const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} reject(new Error('firewall status CLI did not answer within 10 seconds')); }, 10000);
-      child.stdout.on('data', (c) => { out += c; });
-      child.stderr.on('data', (c) => { err += c; });
-      child.on('error', (error) => { clearTimeout(timer); reject(error); });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        if (code !== 0) return reject(new Error('firewall status CLI exited ' + code + (err ? ': ' + err.trim().slice(0, 300) : '')));
-        try { resolve(JSON.parse(out)); } catch { reject(new Error('firewall status CLI did not return JSON')); }
-      });
+  const FW_PLIST = '/Library/LaunchDaemons/org.ronininc.scripture-armor-firewall.plist';
+  const FW_HOST_DIR = '/Library/Application Support/ScriptureArmor/firewall';
+  const FW_ANCHOR_FILE = path.join(FW_HOST_DIR, 'armor-anchor.conf');
+  const FW_RECEIPT_FILE = path.join(FW_HOST_DIR, 'last-reload.json');
+  const FW_RECEIPT_SCHEMA = 'scripture-armor.pf-reload/1';
+  const PFCTL = '/sbin/pfctl';
+
+  function pfctlRead(args) {
+    return new Promise((resolve) => {
+      execFile(PFCTL, args, { timeout: 5000 }, (error, stdout) => resolve(error ? null : String(stdout)));
     });
-    return normalizeFirewallState(output, 'firewall/status-cli.mjs');
   }
 
   async function status() {
@@ -89,23 +89,32 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
       : lastInstall ? { running: false, lastExitCode: lastInstall.exitCode, finishedAt: lastInstall.finishedAt, log: installLog }
       : null;
     try {
-      if (!fs.existsSync(statusModulePath)) {
-        const viaCli = await statusViaCli().catch(() => null);
-        if (viaCli) return { ok: true, firewall: { ...viaCli, install } };
-        return { ok: false, state: 'unknown', error: 'Firewall status pieces are not present in this build (firewall/status.mjs and firewall/status-cli.mjs are both missing). The firewall state is unknown, not "not installed".' };
+      const installed = fs.existsSync(FW_PLIST) && fs.existsSync(FW_ANCHOR_FILE);
+      if (!installed) {
+        return { ok: true, firewall: { ...normalizeFirewallState({ installed: false }, 'firewall-bridge/pfctl'), install } };
       }
-      const mod = await import(pathToFileURL(statusModulePath).href);
-      const reader = typeof mod.readFirewallStatus === 'function' ? mod.readFirewallStatus
-        : typeof mod.firewallStatus === 'function' ? mod.firewallStatus
-        : typeof mod.default === 'function' ? mod.default
-        : null;
-      if (!reader) {
-        const viaCli = await statusViaCli().catch(() => null);
-        if (viaCli) return { ok: true, firewall: { ...viaCli, install } };
-        return { ok: false, state: 'unknown', error: 'firewall/status.mjs exports no status reader this bridge can call (expected readFirewallStatus). The firewall state is unknown, not "not installed".' };
+      let loaded = false;
+      let rulesCount = null;
+      let via = null;
+      const rules = await pfctlRead(['-a', FIREWALL_ANCHOR, '-sr']);
+      const info = await pfctlRead(['-s', 'info']);
+      if (rules !== null && rules.includes('armor_block4') && info !== null && /Status:\s*Enabled/.test(info)) {
+        loaded = true;
+        via = 'pfctl';
+        rulesCount = rules.split('\n').filter((l) => l.trim().length > 0).length;
       }
-      const raw = await reader();
-      return { ok: true, firewall: { ...normalizeFirewallState(raw, 'firewall/status.mjs'), install } };
+      if (!loaded) {
+        try {
+          const receipt = JSON.parse(fs.readFileSync(FW_RECEIPT_FILE, 'utf8'));
+          if (receipt && receipt.schema === FW_RECEIPT_SCHEMA) { loaded = true; via = 'reload-receipt'; }
+        } catch {}
+      }
+      const detail = loaded
+        ? (via === 'reload-receipt' ? 'Anchor load proven by the root reload receipt (last-reload.json); the direct pf read needs root from this process.' : null)
+        : (rules === null
+          ? 'Installed (anchor file + boot LaunchDaemon present). The live load state could not be read from this process \u2014 pf reads need root \u2014 and no reload receipt is present.'
+          : 'Installed; the anchor is not loaded in the running pf ruleset.');
+      return { ok: true, firewall: { ...normalizeFirewallState({ installed: true, anchorLoaded: loaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };
     }
