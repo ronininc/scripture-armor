@@ -97,7 +97,90 @@ window.renderDeviceFindings=items=>{
 q('#ejectOriginal').onclick=()=>{if(originalEjectionId&&window.webkit?.messageHandlers?.armorFileEjection)window.webkit.messageHandlers.armorFileEjection.postMessage({id:originalEjectionId});};
 function showEjection(result){originalEjectionId=null;q('#ejectOriginal').hidden=true;q('#reviewResult').textContent=result.ejection?.announcement||result.error||'No removal receipt was returned.';q('#reviewPreviewPanel').hidden=true;}
 q('#retainSelected').onclick=()=>{const text=q('#retainText').value;if(native&&text&&text.length<=32768)window.webkit?.messageHandlers?.armorRetainText?.postMessage({text});};
-q('#downloadFindingReport').onclick=()=>{if(findingReport)window.webkit?.messageHandlers?.armorSaveFindingReport?.postMessage({title:findingReport.title,text:findingsReportText(findingReport)});};
+function findingsReportHtml(report) {
+  const r = (report && report.review) || {};
+  const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const paras = (t) => String(t || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => '<p>' + esc(x) + '</p>').join('');
+  const SEV = { critical: '#e5484d', high: '#f76b15', moderate: '#d9a406', low: '#6cb2f5', info: '#8b8b85', none: '#46a758' };
+  const target = (r.complianceReport && r.complianceReport.target) || (report.source && (report.source.repository || report.source.host)) || '';
+  let crest = '';
+  try { const img = document.querySelector('.brand img'); if (img && img.src && img.src.indexOf('data:') === 0) crest = img.src; } catch {}
+  const risk = String((r.risk && r.risk.level) || '').toLowerCase();
+  const card = (f) => {
+    const sev = String(f.severity || 'info').toLowerCase();
+    return '<article class="finding" style="--sev:' + (SEV[sev] || SEV.info) + '"><header><span class="sev">' + esc(sev.toUpperCase()) + '</span><h3>' + esc(f.title || f.rule || 'Finding') + '</h3></header>'
+      + (f.location ? '<div class="loc">' + esc(f.location) + '</div>' : '')
+      + (f.detail ? '<p class="detail">' + esc(f.detail) + '</p>' : '')
+      + (f.explanation && f.explanation.text ? '<div class="explain">' + paras(f.explanation.text) + '</div>' : (f.explanation && f.explanation.certainty ? '<p class="knows">' + esc(f.explanation.certainty) + '</p>' : ''))
+      + '</article>';
+  };
+  let h = '';
+  h += '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(report.title || 'Security Findings Report') + '</title><style>'
+    + ':root{--gold:#efbd3f;--ink:#ececea;--mut:#a3a39c;--panel:#101014;--line:#2a2a30}'
+    + '*{box-sizing:border-box}body{margin:0;background:#050506;color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}'
+    + '.wrap{max-width:880px;margin:0 auto;padding:40px 28px 56px}'
+    + '.mast{text-align:center;border-bottom:2px solid var(--gold);padding-bottom:22px;margin-bottom:8px}'
+    + '.mast img{width:104px;height:104px;object-fit:contain}'
+    + '.mast .brand{font-size:30px;letter-spacing:.22em;font-weight:700;margin-top:10px}'
+    + '.mast .by{color:var(--gold);letter-spacing:.34em;font-size:12px;text-transform:uppercase;margin-top:4px}'
+    + '.mast h1{font-size:21px;font-weight:600;margin:18px 0 2px}'
+    + '.meta{color:var(--mut);font-size:13.5px;text-align:center;margin:6px 0 22px}.meta b{color:var(--ink);font-weight:600}'
+    + '.risk{text-align:center;font-weight:700;letter-spacing:.14em;padding:10px 14px;border:1px solid var(--rc,#8b8b85);color:var(--rc,#ececea);border-radius:8px;margin:0 0 22px;background:#0b0b0e}'
+    + '.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:0 0 22px}'
+    + '.panel p{margin:6px 0}.scope{color:var(--mut);font-size:14px}'
+    + 'h2{font-size:14px;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin:30px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}'
+    + '.finding{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--sev);border-radius:8px;padding:14px 18px;margin:0 0 14px}'
+    + '.finding header{display:flex;gap:12px;align-items:baseline}.finding h3{font-size:16.5px;margin:0}'
+    + '.sev{color:var(--sev);font-weight:700;font-size:12.5px;letter-spacing:.12em}'
+    + '.loc{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--mut);margin:4px 0 8px;word-break:break-all}'
+    + '.detail{margin:4px 0}.explain p{margin:5px 0;color:#d8d8d2}.knows{color:var(--mut);font-size:14.5px}'
+    + '.area{border:1px solid var(--line);border-radius:8px;padding:12px 18px;margin:0 0 10px;background:var(--panel)}'
+    + '.area header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.area h3{font-size:15.5px;margin:0}'
+    + '.chip{font-size:11.5px;font-weight:700;letter-spacing:.1em;padding:2px 9px;border-radius:20px;border:1px solid}'
+    + '.chip.fail{color:#ff8589;border-color:#e5484d}.chip.attn{color:#ffd60a;border-color:#d9a406}.chip.ok{color:#7ddba3;border-color:#46a758}'
+    + '.area p{margin:6px 0}.controls{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--mut)}'
+    + 'ol.fixes{margin:6px 0 0;padding-left:22px}ol.fixes li{margin:7px 0}'
+    + '.formal{border:1px solid var(--gold);border-radius:10px;padding:20px 26px;font-family:Georgia,"Times New Roman",serif;background:#0b0b0e}'
+    + '.formal h2{border:none;margin-top:0}.formal p{margin:9px 0}'
+    + '.limits{color:var(--mut);font-size:14px}.limits li{margin:4px 0}'
+    + 'footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:13px;text-align:center}'
+    + '@media print{body{background:#fff;color:#111}.wrap{max-width:none}.panel,.finding,.area,.formal{background:#fff;border-color:#bbb}.explain p,.detail{color:#111}.loc,.controls,.scope,.meta,.limits,footer{color:#444}.risk{background:#fff}h2{color:#7a5d00}.mast .by{color:#7a5d00}}'
+    + '</style></head><body><div class="wrap">';
+  h += '<div class="mast">' + (crest ? '<img alt="Scripture Armor crest" src="' + crest + '">' : '') + '<div class="brand">SCRIPTURE ARMOR</div><div class="by">by Ronin Inc</div><h1>' + esc(report.title || 'Security Findings Report') + '</h1></div>';
+  h += '<div class="meta">' + (target ? 'Target: <b>' + esc(target) + '</b> &nbsp;·&nbsp; ' : '') + 'Report date: <b>' + esc(report.createdAt || '') + '</b></div>';
+  if (risk) h += '<div class="risk" style="--rc:' + (SEV[risk] || '#ececea') + '">DANGER RATING: ' + esc(risk.toUpperCase()) + '</div>';
+  if (r.announcement || (report.source && report.source.scope) || report.basis) {
+    h += '<div class="panel">' + (r.announcement ? '<p>' + esc(r.announcement) + '</p>' : '') + (report.source && report.source.scope ? '<p class="scope">' + esc(report.source.scope) + '</p>' : '') + (report.basis ? '<p class="scope">' + esc(report.basis) + '</p>' : '') + '</div>';
+  }
+  const web = (r.webTest && r.webTest.findings) || [];
+  if (web.length) { h += '<h2>What the page did — watched while it ran inside the sealed test cell</h2>' + web.map(card).join(''); }
+  const stat = r.findings || [];
+  if (stat.length) { h += '<h2>What the page source shows — read as text, not run</h2>' + stat.map(card).join(''); }
+  if (!web.length && !stat.length) h += '<div class="panel"><p>No findings.</p></div>';
+  const c = r.complianceReport;
+  if (c) {
+    h += '<h2>Compliance view — highest-level baseline ' + esc((c.baseline && c.baseline.version) || '') + '</h2>';
+    if (c.baseline && c.baseline.frameworks && c.baseline.frameworks.length) h += '<p class="scope">Standards mapped: ' + esc(c.baseline.frameworks.join('; ')) + '.</p>';
+    if (c.overall && c.overall.plainEnglish) h += '<div class="panel"><p>' + esc(c.overall.plainEnglish) + '</p></div>';
+    for (const section of c.sections || []) {
+      const chip = section.status === 'fails-baseline' ? '<span class="chip fail">FAILS THE BASELINE</span>' : section.status === 'needs-attention' ? '<span class="chip attn">NEEDS ATTENTION</span>' : '<span class="chip ok">NO ISSUE SEEN IN THIS RUN</span>';
+      h += '<div class="area"><header><h3>' + esc(section.title || section.area || '') + '</h3>' + chip + '</header>' + (section.plainEnglish ? '<p>' + esc(section.plainEnglish) + '</p>' : '') + (section.controls && section.controls.length ? '<div class="controls">Mapped controls: ' + esc(section.controls.join('; ')) + '.</div>' : '') + '</div>';
+    }
+    if ((c.remediation || []).length) h += '<h2>Fixes, in the order to do them</h2><ol class="fixes">' + c.remediation.map((fix) => '<li><b>' + esc(fix.title || fix.area || '') + '</b> — ' + esc(fix.fix || '') + '</li>').join('') + '</ol>';
+    if (c.notCertification) h += '<p class="scope">' + esc(c.notCertification) + '</p>';
+    h += '<div class="formal"><h2>Formal statement</h2>'
+      + '<p>This report records the results of an automated security assessment performed by Scripture Armor, a product of Ronin Inc, on the date stated in this report, against the target identified above.</p>'
+      + (c.scope ? '<p><strong>Scope.</strong> ' + esc(c.scope) + '</p>' : '')
+      + '<p><strong>Method and evidence.</strong> Findings described as observed were recorded while the subject executed inside a sealed, network-restricted test cell. Findings described as shielded record attempts that the cell\u2019s controls stopped before completion; the attempt and the stop are both matters of record, and the destination was not reached. Findings from the static lane rest on a reading of the subject\u2019s source text; the subject was not executed for those findings.</p>'
+      + (c.coverage ? '<p><strong>Coverage.</strong> The watched run lasted ' + (Math.round((c.coverage.durationMs || 0) / 100) / 10) + ' seconds. The run ' + (c.coverage.timedOut ? 'reached its time limit before the page settled.' : 'completed within its time limit.') + (c.coverage.requestCapHit ? ' The run also reached its request limit; behavior beyond that limit was not recorded.' : '') + '</p>' : '')
+      + '<p><strong>Reliance.</strong> This report speaks only to the target, the run, and the date stated. It is furnished for the internal use of the party that commissioned the assessment. It does not constitute a certification, an audit opinion, a warranty of security, or legal advice, and no statement in it shall be read as a representation that the target is free of vulnerabilities beyond the scope and limits stated in this report.</p></div>';
+  }
+  const limits = [...(r.limitations || []), ...((r.webTest && r.webTest.limitations) || [])];
+  if (limits.length) h += '<h2>Review limits</h2><ul class="limits">' + limits.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>';
+  h += '<footer>Report written ' + esc(report.createdAt || '') + ' by Scripture Armor — Ronin Inc.</footer></div></body></html>';
+  return h;
+}
+q('#downloadFindingReport').onclick=()=>{if(findingReport)window.webkit?.messageHandlers?.armorSaveFindingReport?.postMessage({title:findingReport.title,text:findingsReportHtml(findingReport)});};
 function showReview(result){
  const r=result.review;q('#retainScope').textContent=result.sourceEjectionId?'Skip retention if you want to remove the reviewed original without keeping notes. Removal still requires native confirmation.':'This review has no authorized local-original removal receipt. It does not remove a remote webpage or repository.';
  const title=(result.source?.repository||result.source?.host||r.format||'File')+' — Security Findings Report';
