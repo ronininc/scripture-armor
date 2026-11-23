@@ -399,11 +399,11 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     if message.name == "armorSaveFindingReport" {
       guard localFrame(message.frameInfo),let body=message.body as? [String:String],body.count==2,
         let title=body["title"],title.count<=200,let text=body["text"],text.utf8.count<=524288,
-        let data=text.data(using:.utf8),let report=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],report["schema"] as? String == "scripture-armor.review-report/1" else{return}
-      let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedFileTypes=["json"];panel.allowsOtherFileTypes=false
-      panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".json"
+        let data=text.data(using:.utf8) else{return}
+      let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedFileTypes=["txt"];panel.allowsOtherFileTypes=false
+      panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".txt"
       panel.beginSheetModal(for:window){response in
-        guard response == .OK,let destination=panel.url,destination.pathExtension=="json" else{return}
+        guard response == .OK,let destination=panel.url,destination.pathExtension=="txt" else{return}
         do{try data.write(to:destination,options:.atomic)}catch{let alert=NSAlert();alert.messageText="Report was not saved";alert.informativeText="Choose another location and try again.";alert.beginSheetModal(for:self.window)}
       };return
     }
