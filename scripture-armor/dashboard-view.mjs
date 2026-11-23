@@ -144,35 +144,21 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 #reviewPreviewPanel[hidden]{display:none}
 @media(max-width:760px){.install,.security-grid,.member-fields,.account-fields{grid-template-columns:1fr}.member-fields .seat{grid-column:auto}.activate{width:100%}.actions input{min-width:100%;width:100%}.event{grid-template-columns:1fr}.app-grid{grid-template-columns:1fr}.datasets{flex-direction:row;flex-wrap:wrap}.crow{grid-template-columns:120px 1fr 40px}}
 
-/* FIT — the window is the page. Views fill the screen; content lives in boxes
-   with their own scroll; the page itself never travels. (Owner ruling: reading
-   must not require dragging across the whole app.) */
-html,body{height:100%}
-body{display:flex;flex-direction:column;overflow:hidden}
-.shell{flex:1;min-height:0;width:100%;max-width:1180px;display:flex;flex-direction:column;padding:10px 14px 12px}
+/* FIT v2 — compact header, wide shell, long lists scroll inside their own
+   boxes, and the page keeps its scroll as the safety net. Nothing is ever
+   clipped out of reach. (The v1 hard-overflow chain bricked scrolling and
+   was withdrawn the same night it shipped.) */
+.shell{width:100%;max-width:1180px;padding:10px 14px 24px}
 .brand{display:flex;align-items:center;gap:12px;text-align:left;margin:2px 0 4px}
 .brand img{width:44px;height:44px}
 .brand h1{font-size:21px;margin:0}
 .brand h2{font-size:11px;margin:1px 0 0}
 .brand p{display:none}
 .views{margin:4px 0 2px}
-#view-home:not(.hidden),#view-account:not(.hidden),#view-palette:not(.hidden){display:flex;flex-direction:column;flex:1;min-height:0}
-#view-account:not(.hidden),#view-palette:not(.hidden){overflow-y:auto}
-.panel{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:8px;padding:12px}
-.app{flex:1;min-height:0;display:flex;flex-direction:column}
-.app-grid{flex:1;min-height:0;width:100%}
-.panes{min-height:0;display:flex;flex:1}
-.pane:not(.hidden){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
-.pane[data-pane="review"]{overflow-y:auto}
-.security-grid{flex:none}
-.chart{flex:none}
-.diagram{flex:none}
-#deviceFindings{flex:1;min-height:0;overflow-y:auto}
-#findings{flex:1;min-height:0;overflow-y:auto}
-.terminal{flex:1;height:auto;min-height:0}
-.feed{flex:1;min-height:0;overflow-y:auto}
-#paletteGroups{flex:1;min-height:0;overflow-y:auto}
-@media (max-height:760px){.pane:not(.hidden){overflow-y:auto}#deviceFindings,#findings,.feed{overflow:visible}}
+#deviceFindings{max-height:46vh;overflow-y:auto}
+#findings{max-height:60vh;overflow-y:auto}
+.feed{max-height:62vh;overflow-y:auto}
+#paletteGroups{max-height:66vh;overflow-y:auto}
 </style></head><body><main class="shell">
 <div class="top"><span class="version">INSTALLER V1.2.7</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
