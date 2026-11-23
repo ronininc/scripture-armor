@@ -51,7 +51,7 @@ function findingsReportText(report) {
     }
     if (c.notCertification) { push(c.notCertification); push(''); }
     push('FORMAL STATEMENT'); push('');
-    push('This report records the results of an automated security assessment performed by Scripture Armor, a product of Ronin Inc, on the date stated in this report, against the target identified above.');
+    push('This report records the results of an automated security assessment performed by Scripture Armor on the date stated in this report, against the target identified above.');
     if (c.scope) push('Scope. ' + c.scope);
     push('Method and evidence. Findings described as observed were recorded while the subject executed inside a sealed, network-restricted test cell. Findings described as shielded record attempts that the cell\u2019s controls stopped before completion; the attempt and the stop are both matters of record, and the destination was not reached. Findings from the static lane rest on a reading of the subject\u2019s source text; the subject was not executed for those findings.');
     if (c.coverage) push('Coverage. The watched run lasted ' + (Math.round((c.coverage.durationMs || 0) / 100) / 10) + ' seconds. The run ' + (c.coverage.timedOut ? 'reached its time limit before the page settled.' : 'completed within its time limit.') + (c.coverage.requestCapHit ? ' The run also reached its request limit; behavior beyond that limit was not recorded.' : ''));
@@ -142,11 +142,12 @@ function findingsReportHtml(report) {
     + 'ol.fixes{margin:6px 0 0;padding-left:22px}ol.fixes li{margin:7px 0}'
     + '.formal{border:1px solid var(--gold);border-radius:10px;padding:20px 26px;font-family:Georgia,"Times New Roman",serif;background:#0b0b0e}'
     + '.formal h2{border:none;margin-top:0}.formal p{margin:9px 0}'
+    + '.cert{border:2px solid var(--gold);border-radius:10px;padding:22px 26px;margin-top:26px;text-align:center;background:#0b0b0e}.cert img{width:64px;height:64px;object-fit:contain}.cert-title{font-size:15px;font-weight:700;letter-spacing:.26em;color:var(--gold);margin:10px 0 8px}.cert p{margin:6px auto;max-width:640px}.cert-meta{color:var(--mut);font-size:13.5px;margin-top:10px}.cert-meta b{color:var(--ink)}'
     + '.limits{color:var(--mut);font-size:14px}.limits li{margin:4px 0}'
     + 'footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:13px;text-align:center}'
     + '@media print{body{background:#fff;color:#111}.wrap{max-width:none}.panel,.finding,.area,.formal{background:#fff;border-color:#bbb}.explain p,.detail{color:#111}.loc,.controls,.scope,.meta,.limits,footer{color:#444}.risk{background:#fff}h2{color:#7a5d00}.mast .by{color:#7a5d00}}'
     + '</style></head><body><div class="wrap">';
-  h += '<div class="mast">' + '%%CRESTIMG%%' + '<div class="brand">SCRIPTURE ARMOR</div><div class="by">by Ronin Inc</div><h1>' + esc(report.title || 'Security Findings Report') + '</h1></div>';
+  h += '<div class="mast">' + '%%CRESTIMG%%' + '<div class="brand">SCRIPTURE ARMOR</div><h1>' + esc(report.title || 'Security Findings Report') + '</h1></div>';
   h += '<div class="meta">' + (target ? 'Target: <b>' + esc(target) + '</b> &nbsp;·&nbsp; ' : '') + 'Report date: <b>' + esc(report.createdAt || '') + '</b></div>';
   if (risk) h += '<div class="risk" style="--rc:' + (SEV[risk] || '#ececea') + '">DANGER RATING: ' + esc(risk.toUpperCase()) + '</div>';
   if (r.announcement || (report.source && report.source.scope) || report.basis) {
@@ -169,7 +170,7 @@ function findingsReportHtml(report) {
     if ((c.remediation || []).length) h += '<h2>Fixes, in the order to do them</h2><ol class="fixes">' + c.remediation.map((fix) => '<li><b>' + esc(fix.title || fix.area || '') + '</b> — ' + esc(fix.fix || '') + '</li>').join('') + '</ol>';
     if (c.notCertification) h += '<p class="scope">' + esc(c.notCertification) + '</p>';
     h += '<div class="formal"><h2>Formal statement</h2>'
-      + '<p>This report records the results of an automated security assessment performed by Scripture Armor, a product of Ronin Inc, on the date stated in this report, against the target identified above.</p>'
+      + '<p>This report records the results of an automated security assessment performed by Scripture Armor on the date stated in this report, against the target identified above.</p>'
       + (c.scope ? '<p><strong>Scope.</strong> ' + esc(c.scope) + '</p>' : '')
       + '<p><strong>Method and evidence.</strong> Findings described as observed were recorded while the subject executed inside a sealed, network-restricted test cell. Findings described as shielded record attempts that the cell\u2019s controls stopped before completion; the attempt and the stop are both matters of record, and the destination was not reached. Findings from the static lane rest on a reading of the subject\u2019s source text; the subject was not executed for those findings.</p>'
       + (c.coverage ? '<p><strong>Coverage.</strong> The watched run lasted ' + (Math.round((c.coverage.durationMs || 0) / 100) / 10) + ' seconds. The run ' + (c.coverage.timedOut ? 'reached its time limit before the page settled.' : 'completed within its time limit.') + (c.coverage.requestCapHit ? ' The run also reached its request limit; behavior beyond that limit was not recorded.' : '') + '</p>' : '')
@@ -177,7 +178,16 @@ function findingsReportHtml(report) {
   }
   const limits = [...(r.limitations || []), ...((r.webTest && r.webTest.limitations) || [])];
   if (limits.length) h += '<h2>Review limits</h2><ul class="limits">' + limits.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>';
-  h += '<footer>Report written ' + esc(report.createdAt || '') + ' by Scripture Armor — Ronin Inc.</footer></div></body></html>';
+  let certId = '';
+  try { let hash = 0xcbf29ce484222325n; const seed = (report.title || '') + '|' + (report.createdAt || '') + '|' + target; for (let i = 0; i < seed.length; i++) { hash ^= BigInt(seed.charCodeAt(i)); hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn; } certId = 'SA-' + hash.toString(16).toUpperCase().padStart(16, '0'); } catch {}
+  const frameworks = (c && c.baseline && c.baseline.frameworks) || [];
+  h += '<div class="cert">' + (crest ? '<img alt="Scripture Armor crest" src="' + crest + '">' : '')
+    + '<div class="cert-title">CERTIFICATE OF ASSESSMENT</div>'
+    + '<p>This certificate attests that the assessment recorded in this report was performed by Scripture Armor, and that this report was issued from that assessment\u2019s recorded findings.'
+    + (frameworks.length ? ' The methods applied are mapped to the following standards: ' + esc(frameworks.join('; ')) + '.' : '')
+    + ' This certificate attests the assessment and this report; it does not certify that the assessed target complies with any standard.</p>'
+    + '<div class="cert-meta">' + (target ? 'Target: <b>' + esc(target) + '</b> &nbsp;·&nbsp; ' : '') + 'Date: <b>' + esc(report.createdAt || '') + '</b>' + (certId ? ' &nbsp;·&nbsp; Certificate ID: <b>' + certId + '</b>' : '') + '</div></div>';
+  h += '<footer>Report written ' + esc(report.createdAt || '') + ' by Scripture Armor.</footer></div></body></html>';
   const crestImg = crest ? '<img alt="Scripture Armor crest" src="' + crest + '">' : '';
   const fitted = h.replace('%%CRESTIMG%%', crestImg);
   return new TextEncoder().encode(fitted).length > 500000 ? h.replace('%%CRESTIMG%%', '') : fitted;

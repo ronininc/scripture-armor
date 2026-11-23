@@ -61,6 +61,8 @@ const report = { title: 'ronininc.github.io — Security Findings Report', creat
 const html = findingsReportHtml(report);
 const bytes = new TextEncoder().encode(html).length;
 ok(html.includes('data:image/png;base64,'), 'report embeds the crest');
+ok(html.includes('CERTIFICATE OF ASSESSMENT'), 'report carries the certificate of assessment at the bottom');
+ok(!html.includes('Ronin Inc'), 'report carries no Ronin Inc text — the logo certificate stands alone');
 ok(bytes < cap, 'report with the real crest: ' + bytes + ' bytes, under the shell cap ' + cap);
 ok(bytes < 500000, 'report also fits the composer self-fit limit');
 ok(mergeDangerLevel([], [{ severity: 'info' }]) === 'low', 'clean merge: info-only static findings read LOW, never a floored MODERATE');
