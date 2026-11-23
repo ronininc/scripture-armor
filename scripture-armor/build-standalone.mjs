@@ -13,7 +13,7 @@ const SOURCE_COMPONENTS = [
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
-  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'review-ejection.mjs', 'sandbox-review.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
+  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
   'dns-profiles', 'ghidra-scripts', 'mac', 'linux', 'windows', 'ui',
   'ghidra-prune-manifest.json',
   // Shield-Builder layer: scan.mjs loads its detector rule pack from
@@ -99,7 +99,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const required = [
     'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
     'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
-    'rea/rea.mjs', 'rea/rea-rules.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
+    'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];

@@ -94,6 +94,8 @@ const CERTAINTY = {
   'coverage': 'How Armor knows: this is the inspector reporting the edge of its own coverage — a statement about the scan, not about the file’s behavior.',
   'rea': 'How Armor knows: REA read this line of the code directly (its reader excludes comments and printed advice). The code was not run.',
   'littlebrother-enrichment': 'How Armor knows: a public-source lookup made at scan time. Outside context can be wrong or stale; it is recorded as context, not as a verdict.',
+  'observed': 'How Armor knows: Armor watched it happen. The page was loaded inside a sealed test cell and this behavior was recorded while it ran — observed, not inferred from the page’s text.',
+  'shielded': 'How Armor knows: the page attempted this inside the sealed test cell and the named control stopped it. The attempt and the block are both in the run record; the destination was never reached.',
 };
 const CERTAINTY_DEFAULT = 'How Armor knows: recorded by the scan engine as part of this record. The file was not run.';
 

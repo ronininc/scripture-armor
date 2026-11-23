@@ -75,6 +75,8 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var dashboardURL: URL?
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
   private var nativeReviewBusy = false
+  private var webProbe: WebProbe?
+  private var webProbeBusy = false
   private var originalReviewReceipts: [String:String] = [:]
   #if ARMOR_REVIEW_UI_TESTS
   private var proofDirectory: URL?
@@ -95,6 +97,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     configuration.userContentController.add(self, name: "armorSaveReport")
     configuration.userContentController.add(self, name: "armorSaveFindingReport")
     configuration.userContentController.add(self, name: "armorDropGeometry")
+    configuration.userContentController.add(self, name: "armorWebTest")
     let reviewView = ReviewDropView(frame: .zero)
     reviewView.isHidden=true;reviewView.setAccessibilityElement(false)
     reviewView.chooseFile={ [weak self] in self?.chooseNativeReviewFile() }
@@ -308,7 +311,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func nativeReviewRequest(_ route: String, body: [String: String]) {
     guard !nativeReviewBusy, let base = dashboardURL,
-          ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original"].contains(route),
+          ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
     nativeReviewBusy = true
     var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval:45)
@@ -378,6 +381,20 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       }
   }
 
+  private func runWebTest(_ urlString: String) {
+    guard !webProbeBusy, let url = URL(string: urlString), url.scheme?.lowercased() == "https",
+          let root = window.contentView else { return }
+    webProbeBusy = true
+    let probe = WebProbe()
+    webProbe = probe
+    probe.run(url: url, hostView: root) { [weak self] record in
+      guard let self else { return }
+      self.webProbeBusy = false
+      self.webProbe = nil
+      self.nativeReviewRequest("/api/review/native-webtest", body: ["url": urlString, "probe": record])
+    }
+  }
+
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
     if message.name == "armorSaveFindingReport" {
       guard localFrame(message.frameInfo),let body=message.body as? [String:String],body.count==2,
@@ -404,6 +421,11 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       guard localFrame(message.frameInfo),let body=message.body as? [String:String],body.count==1,
         let id=body["id"],UUID(uuidString:id) != nil else{return}
       nativeReviewRequest("/api/review/native-finding",body:["id":id]);return
+    }
+    if message.name == "armorWebTest" {
+      guard localFrame(message.frameInfo), let body = message.body as? [String:String], body.count == 1,
+        let target = body["url"], target.count <= 4096 else { return }
+      runWebTest(target); return
     }
     if message.name == "armorDropGeometry" {
       guard localFrame(message.frameInfo),let body=message.body as? [String:Double],body.count==4,

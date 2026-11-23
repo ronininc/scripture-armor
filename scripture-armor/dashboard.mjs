@@ -7,6 +7,9 @@ import { appendProtectionFeed,readProtectionFeed } from './protection-feed.mjs';
 import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
 import {createRepositoryReview,repositoryReference} from './repository-review.mjs';
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
+import {compileWebTestFindings} from './web-test-findings.mjs';
+import {buildComplianceReport} from './compliance-report.mjs';
+import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +44,15 @@ export async function analyzeDashboardFile(target, analyze = scanFile) {
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
+}
+// The vault line names the machine, and the machine's name belongs to
+// the operating system: when the owner renames their Mac, the app shows
+// the new name on its own. The identity record keeps the label it was
+// activated under — that label is history, not the display name.
+// (Owner fix, 2026-11-22: a rename that left the app showing the old
+// name read as the app ignoring the owner's own machine.)
+export function machineLabel(identity) {
+  return os.hostname() || identity?.label || null;
 }
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
@@ -198,12 +210,12 @@ function json(res, status, body) {
   res.end(data);
 }
 
-async function body(req) {
+async function body(req, limit = 64 * 1024) {
   const chunks = [];
   let total = 0;
   for await (const chunk of req) {
     total += chunk.length;
-    if (total > 64 * 1024) throw new Error('request too large');
+    if (total > limit) throw new Error('request too large');
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
@@ -220,7 +232,7 @@ function status() {
     protection,
     repositoryReview:repositoryReview.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
-    label: identity?.label || null,
+    label: machineLabel(identity),
     migration,
     feed: readFeed(),
   };
@@ -230,6 +242,39 @@ function safeTarget(input) {
   return externalFile(String(input || ''), { identityDir });
 }
 
+async function webTestResponse(input,res) {
+    let probe;
+    try{probe=JSON.parse(input.probe);}catch{return json(res,400,{ok:false,error:'The web test record could not be read.'});}
+    try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
+    if(!probe||probe.schema!=='scripture-armor.web-probe/1'||probe.url!==input.url)return json(res,400,{ok:false,error:'The web test record does not match the requested link.'});
+    if(!await(options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Web test paused to preserve memory and disk headroom.'});
+    await device?.stop();let intake;
+    try {
+      const result=await exclusiveAnalysis(async()=>{
+        intake=await retrieveReviewLink(input.url);
+        const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
+        const compiled=compileWebTestFindings(probe);
+        const findings=compiled.findings.map(attachExplanation);
+        const levelOrder={low:0,unknown:1,moderate:2,high:3,critical:4};
+        const webLevel=compiled.findings.some(f=>f.severity==='critical')?'critical':compiled.findings.some(f=>f.severity==='high')?'high':compiled.findings.some(f=>f.severity==='moderate')?'moderate':'low';
+        if((levelOrder[webLevel]??0)>(levelOrder[review.risk.level]??0))review.risk.level=webLevel;
+        if(compiled.findings.length)review.risk.reasons.unshift(...compiled.findings.filter(f=>f.severity!=='info').slice(0,4).map(f=>f.title+': '+f.detail));
+        review.risk.reasons=review.risk.reasons.slice(0,8);
+        if(compiled.findings.some(f=>['critical','high'].includes(f.severity))&&review.disposition==='reviewed')review.disposition='review-needed';
+        const limitations=['The test cell watches the main frame’s loaded resources and the behavior of every frame; a subresource addressed by a public hostname that resolves to a private address cannot be seen or stopped inside the cell.'];
+        if(compiled.summary.coverage.timedOut)limitations.push('The page was still active when the test’s time limit ended; later behavior was not watched.');
+        if(compiled.summary.coverage.requestCapHit)limitations.push('The page loaded more resources than the test records; the census is partial.');
+        review.webTest={targetExecuted:true,url:probe.url,finalUrl:probe.finalUrl||probe.url,durationMs:compiled.summary.durationMs,findings,summary:compiled.summary,limitations};
+        review.complianceReport=buildComplianceReport({target:probe.url,findings:compiled.findings,coverage:compiled.summary.coverage,durationMs:compiled.summary.durationMs});
+        review.announcement='Full web test completed in a sealed cell: the page and everything it loaded were run and watched. '+review.announcement;
+        return review;
+      });
+      await enrichReviewResult(result);
+      const critical=result.webTest.findings.filter(f=>f.severity==='critical').length;
+      feed('web-test',`Full web test: ${result.webTest.findings.length} behavior findings (${critical} critical), danger ${result.risk.level}. The page ran only inside the sealed test cell.`);
+      return json(res,200,{ok:true,review:result,source:intake.source});
+    }finally{intake?.bytes.fill(0);device?.start('resume');}
+}
 async function reviewLinkResponse(input,res) {
     try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
     if(repositoryReference(input.url)){await device?.stop();const repositoryJob=repositoryReview.start(input.url);return json(res,202,{ok:true,repositoryJob});}
@@ -252,12 +297,12 @@ async function reviewLinkResponse(input,res) {
 }
 
 async function api(req, res, url) {
-  if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original'].includes(url.pathname)) {
+  if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest'].includes(url.pathname)) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
     try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
-    const input=await body(req);
+    const input=await body(req, url.pathname==='/api/review/native-webtest' ? 2*1024*1024 : undefined);
     if(url.pathname==='/api/review/native-report'){
       const file=repositoryReview.report(input.id);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});fs.createReadStream(file).pipe(res);return;
     }
@@ -275,6 +320,7 @@ async function api(req, res, url) {
       input.path=device.findingPath(input.id);
     }
     if(url.pathname==='/api/review/native-link')return reviewLinkResponse(input,res);
+    if(url.pathname==='/api/review/native-webtest')return webTestResponse(input,res);
     if(url.pathname==='/api/review/eject-original') {
       if(input.confirm!=='PERMANENTLY_REMOVE_REVIEWED_FILE')return json(res,400,{ok:false,error:'Native owner confirmation is required.'});
       await device?.stop();
