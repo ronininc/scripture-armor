@@ -1,8 +1,8 @@
 # Commercial access — membership (Ronin Inc)
 
 **This document replaces the retired seat-key scheme.** An earlier design
-sold "seat keys": USD $1,500 per company seat, payment in crypto via
-K-Pay, and free individual access through a Ronin Inc Discord library.
+sold "seat keys": a per-seat price for companies, payment in crypto
+via K-Pay, and free individual access through a Ronin Inc Discord library.
 **That scheme is not the shipped system and none of it is live. There is
 no seat price, no crypto payment route, and no free Discord tier.** What
 ships is membership:
