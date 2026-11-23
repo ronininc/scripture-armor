@@ -87,12 +87,31 @@ export function buildStandalone(args = process.argv.slice(2)) {
     copyRuntime(ghidraHome, path.join(out, 'tools', 'ghidra'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Route B (2026-11-05): the staged Ghidra is pruned per the manifest kept
     // as data beside this builder. The source Ghidra home is never modified —
-    // the Mac native build compiles from it before staging — and the JDK copy
-    // is unchanged (the bundled JDK is pre-signed upstream and drew no flags).
+    // the Mac native build compiles from it before staging. (The JDK copy
+    // below is pruned too, of its jmods — see the notarization note there;
+    // an earlier version of this comment claimed the bundled JDK was
+    // "pre-signed upstream and drew no flags," which two notary rejections
+    // disproved.)
     // The small flavor embeds no runtimes, so there is nothing to prune there.
     const prune = applyGhidraPrune(path.join(out, 'tools', 'ghidra'));
     console.log(`ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
+    // Notarization seam (2026-11-23, submissions af853956 + 016c27b1): a
+    // .jmod file is a zip archive, and Apple's notary unpacks it and checks
+    // every Mach-O inside. The JDK's jmod copies of java, javac and the
+    // native libraries carry no Developer ID signature and no secure
+    // timestamp, and a file sealed inside an archive cannot be signed in
+    // place — 146 of round 2's 213 issues were exactly these. jmods exist
+    // only so jlink can assemble custom runtimes; nothing in the shipped
+    // product runs jlink (Ghidra and the review lanes run bin/java
+    // directly). The staged copy ships without them; the source JDK home
+    // is never modified. Stripped here, BEFORE collectBundleRecords, so
+    // the manifest describes the payload that actually ships.
+    const jmodsDir = path.join(out, 'tools', 'jdk', 'jmods');
+    if (fs.existsSync(jmodsDir)) {
+      fs.rmSync(jmodsDir, { recursive: true, force: true });
+      console.log('jdk jmods stripped from the staged payload (archive-sealed binaries cannot be notarized)');
+    }
   }
 
   const records = collectBundleRecords(out);

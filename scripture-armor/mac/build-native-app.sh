@@ -73,20 +73,78 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
   # signed last, with the hardened runtime. Local builds without the
   # identity set keep the fast ad-hoc sign below.
   echo "release signing with: $SCRIPTURE_SIGN_IDENTITY"
+  # Entitlements for executables (round 2 of the notary log, submission
+  # 016c27b1: 67 x "The executable does not have the hardened runtime
+  # enabled" — the JDK launchers, jspawnhelper and the Ghidra natives).
+  # Every executable is signed with the hardened runtime; the JDK's
+  # executables also need the standard OpenJDK allowances below or the
+  # JVM cannot run under the runtime (no JIT, no unsigned code pages,
+  # no loading of the JDK's own libraries).
+  ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-entitlements.XXXXXX")
+  cat > "$ENTITLEMENTS" <<'ENTXML'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.allow-jit</key><true/>
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+<key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
+</dict></plist>
+ENTXML
   MACHO_LIST=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-macho.XXXXXX")
   find "$OUT" -type f > "$MACHO_LIST"
   SIGN_FAILED=0
   SIGN_COUNT=0
+  EXEC_COUNT=0
   while IFS= read -r f; do
     if file -b "$f" | grep -q 'Mach-O'; then
       SIGN_COUNT=$((SIGN_COUNT + 1))
-      codesign --force --timestamp --sign "$SCRIPTURE_SIGN_IDENTITY" "$f" || SIGN_FAILED=1
+      if file -b "$f" | grep -q 'Mach-O.*executable'; then
+        EXEC_COUNT=$((EXEC_COUNT + 1))
+        codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" --sign "$SCRIPTURE_SIGN_IDENTITY" "$f" || SIGN_FAILED=1
+      else
+        codesign --force --timestamp --sign "$SCRIPTURE_SIGN_IDENTITY" "$f" || SIGN_FAILED=1
+      fi
     fi
   done < "$MACHO_LIST"
-  rm -f "$MACHO_LIST"
   [ "$SIGN_FAILED" = "0" ] || { echo "release refused: a nested binary failed release signing" >&2; exit 1; }
-  echo "release signed nested binaries: $SIGN_COUNT"
+  echo "release signed nested binaries: $SIGN_COUNT (executables with hardened runtime: $EXEC_COUNT)"
   codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
+  # Notary audit (the anti-round-3 gate): re-walk every Mach-O in the
+  # finished bundle and check it against ALL of Apple's rules at once —
+  # Developer ID authority, a secure timestamp, and the hardened runtime
+  # on executables. Rounds 1 and 2 each fixed only the class the previous
+  # log showed and discovered the next class at Apple's door; this audit
+  # makes the build refuse to seal while any class remains, and names
+  # the offenders. (Archive-sealed binaries cannot be audited from the
+  # filesystem — the JDK's jmods are stripped in build-standalone for
+  # exactly that reason.)
+  AUDIT_FAILED=0
+  AUDIT_COUNT=0
+  while IFS= read -r f; do
+    if file -b "$f" | grep -q 'Mach-O'; then
+      AUDIT_COUNT=$((AUDIT_COUNT + 1))
+      INFO=$(codesign -dv --verbose=4 "$f" 2>&1)
+      case "$INFO" in
+        *"Authority=Developer ID Application"*) ;;
+        *) echo "audit: no Developer ID authority: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+      esac
+      case "$INFO" in
+        *"Timestamp="*) ;;
+        *) echo "audit: no secure timestamp: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+      esac
+      if file -b "$f" | grep -q 'Mach-O.*executable'; then
+        case "$INFO" in
+          *"(runtime)"*) ;;
+          *) echo "audit: executable without hardened runtime: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+        esac
+      fi
+    fi
+  done < "$MACHO_LIST"
+  rm -f "$MACHO_LIST" "$ENTITLEMENTS"
+  [ "$AUDIT_COUNT" = "$SIGN_COUNT" ] || { echo "release refused: audit walked $AUDIT_COUNT Mach-O files, signing walked $SIGN_COUNT" >&2; exit 1; }
+  [ "$AUDIT_FAILED" = "0" ] || { echo "release refused: $AUDIT_FAILED notary-rule failures in the finished bundle (named above)" >&2; exit 1; }
+  echo "notary audit clean: $AUDIT_COUNT binaries carry Developer ID + timestamp; executables carry the hardened runtime"
 else
   codesign --force --deep --sign - "$OUT"
 fi
