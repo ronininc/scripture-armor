@@ -73,6 +73,11 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var serviceLogTimer: Timer?
   private var pending = Data()
   private var dashboardURL: URL?
+  private var statusItem: NSStatusItem?
+  private var statusStateItem: NSMenuItem?
+  private var statusDetailItem: NSMenuItem?
+  private var statusTimer: Timer?
+  private var statusShown = -1
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
   private var nativeReviewBusy = false
   private var webProbe: WebProbe?
@@ -88,6 +93,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       NSApp.applicationIconImage = icon
     }
     installMenus()
+    installStatusItem()
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.preferences.setValue(false, forKey: "developerExtrasEnabled")
@@ -271,6 +277,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       DispatchQueue.main.async { [weak self] in
         guard let self, self.dashboardURL == nil, let url = URL(string: value) else { return }
         self.dashboardURL = url
+        self.startStatusPolling()
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "native", value: "1")]
         self.webView.load(URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
@@ -278,7 +285,93 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
   }
 
+  // Menu-bar shield (owner request, 2026-11-23): at a glance, is protection
+  // active? The shell polls the dashboard's own /api/status every 5 seconds
+  // and shows what it says: a green filled shield when the account is
+  // activated and the protection layer is connected, orange when activated
+  // but the layer is not connected, an outline when not activated.
+  private func installStatusItem() {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    statusItem = item
+    let menu = NSMenu()
+    let stateItem = NSMenuItem(title: "Protection: starting up\u2026", action: nil, keyEquivalent: "")
+    stateItem.isEnabled = false
+    menu.addItem(stateItem)
+    statusStateItem = stateItem
+    let detailItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    detailItem.isEnabled = false
+    detailItem.isHidden = true
+    menu.addItem(detailItem)
+    statusDetailItem = detailItem
+    menu.addItem(NSMenuItem.separator())
+    let openItem = NSMenuItem(title: "Open Scripture Armor", action: #selector(showMainWindow), keyEquivalent: "")
+    openItem.target = self
+    menu.addItem(openItem)
+    let quitItem = NSMenuItem(title: "Quit Scripture Armor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.addItem(quitItem)
+    item.menu = menu
+    applyStatusIcon(0)
+  }
+
+  @objc private func showMainWindow() {
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  private func applyStatusIcon(_ state: Int) {
+    let symbol = state >= 2 ? "shield.fill" : "shield"
+    var image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Scripture Armor protection status")
+    if state == 2 || state == 3, let base = image {
+      let tint: NSColor = state == 2 ? .systemGreen : .systemOrange
+      image = base.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [tint]))
+      image?.isTemplate = false
+    } else {
+      image?.isTemplate = true
+    }
+    statusItem?.button?.image = image
+  }
+
+  private func showStatus(_ state: Int, line: String, detail: String?) {
+    if state != statusShown { applyStatusIcon(state); statusShown = state }
+    statusStateItem?.title = line
+    if let detail, !detail.isEmpty {
+      statusDetailItem?.title = detail
+      statusDetailItem?.isHidden = false
+    } else {
+      statusDetailItem?.isHidden = true
+    }
+  }
+
+  private func startStatusPolling() {
+    statusTimer?.invalidate()
+    pollProtectionStatus()
+    statusTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.pollProtectionStatus() }
+  }
+
+  private func pollProtectionStatus() {
+    guard let base = dashboardURL else { return }
+    let url = base.appendingPathComponent("api/status")
+    URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+      guard let self else { return }
+      guard error == nil, let data, let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        DispatchQueue.main.async { self.showStatus(0, line: "Protection: not connected", detail: nil) }
+        return
+      }
+      let activated = object["activated"] as? Bool ?? false
+      let connected = (object["protection"] as? [String: Any])?["connected"] as? Bool ?? false
+      let scanState = (object["deviceScan"] as? [String: Any])?["state"] as? String
+      let detail = scanState.map { "Device inspection: " + $0.replacingOccurrences(of: "_", with: " ") }
+      DispatchQueue.main.async {
+        if activated && connected { self.showStatus(2, line: "Protection: ACTIVE", detail: detail) }
+        else if activated { self.showStatus(3, line: "Protection: activated \u2014 protection layer not connected", detail: detail) }
+        else { self.showStatus(1, line: "Protection: not active \u2014 sign in and activate in the app", detail: detail) }
+      }
+    }.resume()
+  }
+
   private func stopDashboard() {
+    statusTimer?.invalidate()
+    statusTimer = nil
     serviceLogTimer?.invalidate()
     serviceLogTimer = nil
     serviceLogReader?.closeFile()
