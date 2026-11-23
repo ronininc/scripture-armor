@@ -253,7 +253,9 @@ async function webTestResponse(input,res) {
       const result=await exclusiveAnalysis(async()=>{
         intake=await retrieveReviewLink(input.url);
         const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
-        const compiled=compileWebTestFindings(probe);
+        const sourceScripts=[];
+        try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
+        const compiled=compileWebTestFindings(probe,{sourceScripts});
         const findings=compiled.findings.map(attachExplanation);
         const levelOrder={low:0,unknown:1,moderate:2,high:3,critical:4};
         const webLevel=compiled.findings.some(f=>f.severity==='critical')?'critical':compiled.findings.some(f=>f.severity==='high')?'high':compiled.findings.some(f=>f.severity==='moderate')?'moderate':'low';
@@ -266,13 +268,13 @@ async function webTestResponse(input,res) {
         if(compiled.summary.coverage.requestCapHit)limitations.push('The page loaded more resources than the test records; the census is partial.');
         review.webTest={targetExecuted:true,url:probe.url,finalUrl:probe.finalUrl||probe.url,durationMs:compiled.summary.durationMs,findings,summary:compiled.summary,limitations};
         review.complianceReport=buildComplianceReport({target:probe.url,findings:compiled.findings,coverage:compiled.summary.coverage,durationMs:compiled.summary.durationMs});
-        review.announcement='Full web test completed in a sealed cell: the page and everything it loaded were run and watched. '+review.announcement;
+        review.announcement='Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: '+String(review.risk.level||'unknown').toUpperCase()+'. Inspection has limits; this is not a clean-device verdict.';
         return review;
       });
       await enrichReviewResult(result);
       const critical=result.webTest.findings.filter(f=>f.severity==='critical').length;
       feed('web-test',`Full web test: ${result.webTest.findings.length} behavior findings (${critical} critical), danger ${result.risk.level}. The page ran only inside the sealed test cell.`);
-      return json(res,200,{ok:true,review:result,source:intake.source});
+      return json(res,200,{ok:true,review:result,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
     }finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 async function reviewLinkResponse(input,res) {

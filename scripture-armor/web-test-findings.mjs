@@ -27,7 +27,14 @@ function isThirdParty(url, pageHost) {
   return Boolean(host && pageHost && host !== pageHost);
 }
 
-export function compileWebTestFindings(probe) {
+export function compileWebTestFindings(probe, options = {}) {
+  // options.sourceScripts: absolute URLs of scripts present in the page's
+  // own source (parser-loaded). The probe's watcher sees every script node
+  // the parser inserts as well as every runtime insertion, and cannot tell
+  // them apart; the caller can, because it holds the source. An injected
+  // event whose URL is one of the page's own source scripts is the parser
+  // loading the page as written — not an injection — and is not reported.
+  const sourceScripts = new Set(Array.isArray(options.sourceScripts) ? options.sourceScripts : []);
   if (!probe || typeof probe !== 'object' || probe.schema !== 'scripture-armor.web-probe/1'
     || typeof probe.url !== 'string' || !Array.isArray(probe.requests) || !Array.isArray(probe.events)) {
     throw Error('Invalid web probe record.');
@@ -82,7 +89,7 @@ export function compileWebTestFindings(probe) {
     } else if (event.kind === 'form-submit' && isThirdParty(where, pageHost)) {
       push({ rule: 'web-form-sends-offsite', severity: 'critical', title: 'A form on the page sends to another host', basis: 'observed',
         location: where, detail: `A form on this page submits to ${hostOf(where)}, not to the page’s own host. Anything typed into that form — names, passwords, card numbers — goes to the other host.${actor}` });
-    } else if (event.kind === 'script-injected') {
+    } else if (event.kind === 'script-injected' && !sourceScripts.has(where)) {
       const injectedThirdParty = isThirdParty(where, pageHost);
       push({ rule: 'web-script-injected-at-runtime', severity: injectedThirdParty ? 'high' : 'moderate', title: 'A running script loaded another script', basis: 'observed',
         location: where, detail: `After the page loaded, code already running on it created and inserted a new script${injectedThirdParty ? ` from ${hostOf(where)}, a third-party host` : ''}.${actor} Runtime injection is how loaders fetch a second stage that a read of the original page never sees.` });

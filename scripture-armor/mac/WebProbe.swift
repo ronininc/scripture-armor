@@ -143,7 +143,7 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
     if navigationAction.targetFrame?.isMainFrame == true {
       if url.absoluteString != targetURL.absoluteString {
-        if navigationAction.navigationType != .linkActivated {
+        if navigationAction.navigationType != .linkActivated && navigationAction.navigationType != .formSubmitted && navigationAction.navigationType != .formResubmitted {
           events.append(["kind": "redirect", "url": url.absoluteString])
         }
         decisionHandler(.cancel); return
