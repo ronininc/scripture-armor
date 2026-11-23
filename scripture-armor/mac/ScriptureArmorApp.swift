@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import UniformTypeIdentifiers
 
 #if ARMOR_REVIEW_UI_TESTS
 private final class DisposableDragSource: NSView, NSDraggingSource {
@@ -527,7 +528,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
           guard result["ok"] as? Bool == true,let text=result["retainedText"] as? String,text.utf8.count<=131072 else{
             let alert=NSAlert();alert.messageText="Text was not retained";alert.informativeText=result["error"] as? String ?? "Text review did not finish. The original is unchanged.";alert.beginSheetModal(for:self.window);return
           }
-          let panel=NSSavePanel();panel.title="Save reviewed portions as plain text";panel.nameFieldStringValue="Armor retained notes.txt";panel.allowedFileTypes=["txt"];panel.allowsOtherFileTypes=false
+          let panel=NSSavePanel();panel.title="Save reviewed portions as plain text";panel.nameFieldStringValue="Armor retained notes.txt";panel.allowedContentTypes=[UTType(filenameExtension:"txt")!];panel.allowsOtherFileTypes=false
           panel.beginSheetModal(for:self.window){response in
             guard response == .OK,let url=panel.url,url.pathExtension.lowercased()=="txt" else{return}
             do{try text.write(to:url,atomically:true,encoding:.utf8)}catch{let alert=NSAlert();alert.messageText="Could not save retained text";alert.informativeText="The original file has not been removed.";alert.beginSheetModal(for:self.window)}
@@ -548,7 +549,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     #if ARMOR_REVIEW_UI_TESTS
     panel.directoryURL=proofDirectory
     #endif
-    panel.title="Save repository security report";panel.allowedFileTypes=["jsonl"];panel.allowsOtherFileTypes=false
+    panel.title="Save repository security report";panel.allowedContentTypes=[UTType(filenameExtension:"jsonl")!];panel.allowsOtherFileTypes=false
     let safe=title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression)
     panel.nameFieldStringValue=String(safe.prefix(120))+".jsonl"
     panel.beginSheetModal(for:window){[weak self] response in
@@ -670,7 +671,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         let title=body["title"],title.count<=200,let text=body["text"] else{return}
       if text.utf8.count>524288{let alert=NSAlert();alert.messageText="Report was not saved";alert.informativeText="The report came to \(text.utf8.count) bytes, over the 524,288-byte save limit. Nothing was written.";alert.beginSheetModal(for:self.window);return}
       guard let data=text.data(using:.utf8) else{return}
-      let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedFileTypes=["html"];panel.allowsOtherFileTypes=false
+      let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedContentTypes=[UTType(filenameExtension:"html")!];panel.allowsOtherFileTypes=false
       panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".html"
       panel.beginSheetModal(for:window){response in
         guard response == .OK,let destination=panel.url,destination.pathExtension=="html" else{return}

@@ -47,6 +47,10 @@ while (( $# )); do
 done
 [[ -n "$ANCHOR_SRC" ]] || { print -u2 "usage: firewall-pf-install.sh <anchor-file> [--render-only] [--source <tag>]"; exit 2; }
 [[ -f "$ANCHOR_SRC" ]] || { print -u2 "anchor file not found: $ANCHOR_SRC"; exit 2; }
+# The reload companion (firewall-pf-reload.sh) ships beside this installer and is placed
+# under $HOSTDIR by section 1; without it the LaunchDaemon would have nothing to run.
+RELOAD_SRC="${0:A:h}/firewall-pf-reload.sh"
+[[ -f "$RELOAD_SRC" ]] || { print -u2 "refusing: firewall-pf-reload.sh not found beside the installer ($RELOAD_SRC)"; exit 2; }
 grep -q "table <armor_block4>" "$ANCHOR_SRC" || { print -u2 "refusing: $ANCHOR_SRC is not a Scripture Armor pf anchor"; exit 2; }
 
 if (( ! RENDER )) && [[ $EUID -ne 0 && "${ARMOR_PF_TEST:-0}" != 1 ]]; then
@@ -77,24 +81,24 @@ print -r -- "Scripture Armor macOS pf firewall install  ($(date -u +%FT%TZ))  an
 if (( RENDER )); then
   print -r -- "WOULD install anchor file -> $ANCHOR_INSTALLED"
   print -r -- "WOULD install boot reloader -> $BOOT"
+  print -r -- "WOULD install reload script -> $HOSTDIR/firewall-pf-reload.sh"
+  print -r -- "WOULD create reload drop-box -> $HOSTDIR/incoming (mode 0733)"
 else
   install -d -m 755 "$HOSTDIR"
   install -m 644 "$ANCHOR_SRC" "$ANCHOR_INSTALLED"
+  install -m 755 "$RELOAD_SRC" "$HOSTDIR/firewall-pf-reload.sh"
+  install -d -m 0733 "$HOSTDIR/incoming"
   cat > "$BOOT.tmp" <<BOOTEOF
 #!/bin/zsh
-# firewall-boot-reload.sh — run by LaunchDaemon $LABEL at boot (RunAtLoad). Re-loads the Scripture
-# Armor anchor and re-references it from the live main ruleset, then ensures pf is enabled. This is
-# what makes the firewall PERSIST across reboots. Installed by firewall-pf-install.sh; do not edit.
+# firewall-boot-reload.sh — run by LaunchDaemon $LABEL at boot (RunAtLoad) and every 30 s
+# (StartInterval). Hands off to firewall-pf-reload.sh, which applies any anchor reload the
+# app has staged through the drop-box and, when the main ruleset does not reference the
+# anchor or pf is off (the state after every reboot), re-loads the installed anchor,
+# re-references it from the live main ruleset and enables pf. This is what makes the
+# firewall PERSIST across reboots AND keeps app verdicts enforced between them.
+# Installed by firewall-pf-install.sh; do not edit.
 emulate -L zsh
-setopt no_unset
-ANCHOR=$ANCHOR
-AF="$ANCHOR_INSTALLED"
-TMP=\$(mktemp /tmp/armor-pf.XXXXXX) || exit 1
-{ cat $PFCONF; print -r -- "anchor \"\$ANCHOR\""; print -r -- "load anchor \"\$ANCHOR\" from \"\$AF\""; } > "\$TMP"
-$PFCTL -a "\$ANCHOR" -f "\$AF"
-$PFCTL -f "\$TMP"
-$PFCTL -E
-rm -f "\$TMP"
+exec /bin/zsh "$HOSTDIR/firewall-pf-reload.sh"
 BOOTEOF
   install -m 755 "$BOOT.tmp" "$BOOT"; rm -f "$BOOT.tmp"
   print -r -- "$SRCTAG $(shasum -a 256 "$ANCHOR_INSTALLED" | cut -d' ' -f1) $(date -u +%FT%TZ)" > "$HOSTDIR/installed-from"
@@ -137,6 +141,7 @@ else
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>/bin/zsh</string><string>$BOOT</string></array>
   <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>30</integer>
   <key>KeepAlive</key><false/>
   <key>StandardOutPath</key><string>/var/log/scripture-armor-firewall.log</string>
   <key>StandardErrorPath</key><string>/var/log/scripture-armor-firewall.log</string>

@@ -45,6 +45,18 @@ const SOURCE_COMPONENTS = [
   // it). Inert unless SCRIPTURE_ARMOR_PQC_WRAP=1, but it must ship —
   // an unlisted import is a bundle that dies at startup.
   'pqc-wrap.mjs',
+  // Flagship follow-up (2026-11-23): the pf anchor reload channel
+  // (blocklist-feed.mjs imports it after every changed feed) and
+  // the updater's pinned issuer PUBLIC key (dashboard.mjs reads
+  // issuer-key.pem beside itself; provisioned 2026-11-23 — the
+  // private half never enters this tree, it lives only in the
+  // owner's ~/.scripture-armor-issuer). Both are mandatory like
+  // every component: a checkout missing either refuses at staging
+  // instead of silently shipping a bundle whose reload channel or
+  // updater is dead. pqc-server.mjs is deliberately NOT listed: it
+  // is the server-side unwrap counterpart and never ships in the
+  // desktop payload.
+  'pf-anchor-reload.mjs', 'issuer-key.pem',
 ];
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build

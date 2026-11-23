@@ -17,15 +17,18 @@
 //   blocklist-feed.json — the feed document itself, entries merged
 //     and deduped by CIDR, revision incremented on every change.
 //
-// What this module does NOT do: reload the pf anchor. The anchor
-// (com.ronininc.scripture-armor, table <armor_block4>) is loaded
-// by root-owned pieces — the card lane's first-install and its
-// boot LaunchDaemon — and no unprivileged channel from this app
-// to pfctl exists in the shipped tree. The feed is therefore
-// written for the firewall layer to consume at its next anchor
-// compile/load; claiming the running anchor changed here would
-// be a false claim, and this module never makes it. A host is
-// never added on a static-only, moderate, low, or info result.
+// Reload channel (built 2026-11-23): after a changed feed is
+// written, this module asks pf-anchor-reload.mjs to stage a
+// reload request into the drop-box the privileged install
+// created; the root LaunchDaemon validates and loads it, and its
+// last-reload.json receipt is the only proof a reload landed.
+// This module still never touches pfctl itself and never claims
+// the running anchor changed — the reload outcome rides in the
+// result as `reload`, and when the privileged path is not
+// installed it reports requested:false and the feed waits for
+// the next anchor load, exactly as it did before the channel
+// existed. A host is never added on a static-only, moderate,
+// low, or info result.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,7 +100,7 @@ export async function recordBlocklistVerdicts({ identityDir, target, findings, r
   let feed = null;
   try { feed = JSON.parse(fs.readFileSync(feedPath, 'utf8')); } catch { feed = null; }
   if (!feed || feed.schema !== BLOCKLIST_FEED_SCHEMA || !Array.isArray(feed.entries)) {
-    feed = { schema: BLOCKLIST_FEED_SCHEMA, feedId: BLOCKLIST_FEED_ID, revision: 0, label: 'Hosts condemned by Scripture Armor full web tests on this device. Written by blocklist-feed.mjs; consumed by the firewall layer at its next anchor load.', entries: [] };
+    feed = { schema: BLOCKLIST_FEED_SCHEMA, feedId: BLOCKLIST_FEED_ID, revision: 0, label: 'Hosts condemned by Scripture Armor full web tests on this device. Written by blocklist-feed.mjs; each change requests a pf anchor reload through pf-anchor-reload.mjs, and the root daemon receipt (last-reload.json) proves the load.', entries: [] };
   }
   const feedCidrs = new Set(feed.entries.map((e) => e.cidr));
   const at = now().toISOString();
@@ -130,6 +133,15 @@ export async function recordBlocklistVerdicts({ identityDir, target, findings, r
     fs.appendFileSync(logPath, logLines.join('\n') + '\n');
     feed.revision = (Number.isSafeInteger(feed.revision) ? feed.revision : 0) + 1;
     fs.writeFileSync(feedPath, JSON.stringify(feed, null, 2) + '\n', { mode: 0o600 });
+    // The feed changed: request the anchor reload through the
+    // privileged path's drop-box. A failure here never fails the
+    // web test — the outcome is reported, not thrown.
+    try {
+      const { requestPfAnchorReload } = await import('./pf-anchor-reload.mjs');
+      result.reload = requestPfAnchorReload({ identityDir });
+    } catch (e) {
+      result.reload = { requested: false, reason: String(e?.message || e).slice(0, 200) };
+    }
   }
   return result;
 }
