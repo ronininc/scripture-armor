@@ -7,7 +7,7 @@ import { appendProtectionFeed,readProtectionFeed } from './protection-feed.mjs';
 import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
 import {createRepositoryReview,repositoryReference} from './repository-review.mjs';
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
-import {compileWebTestFindings,mergeDangerLevel} from './web-test-findings.mjs';
+import {compileWebTestFindings,mergeDangerLevel,hostResolutionFindings,sortFindings} from './web-test-findings.mjs';
 import {buildComplianceReport} from './compliance-report.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
+import {promises as dnsPromises} from 'node:dns';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -289,12 +290,15 @@ async function webTestResponse(input,res) {
         const sourceScripts=[];
         try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
         const compiled=compileWebTestFindings(probe,{sourceScripts});
+        const resolution=await hostResolutionFindings(probe,async(host)=>dnsPromises.lookup(host,{all:true,verbatim:true}));
+        if(resolution.findings.length)compiled.findings=sortFindings([...compiled.findings,...resolution.findings]);
         const findings=compiled.findings.map(attachExplanation);
         review.risk.level=mergeDangerLevel(compiled.findings,review.findings||[]);
         if(compiled.findings.length)review.risk.reasons.unshift(...compiled.findings.filter(f=>f.severity!=='info').slice(0,4).map(f=>f.title+': '+f.detail));
         review.risk.reasons=review.risk.reasons.slice(0,8);
         if(compiled.findings.some(f=>['critical','high'].includes(f.severity))&&review.disposition==='reviewed')review.disposition='review-needed';
-        const limitations=['The test cell watches the main frame’s loaded resources and the behavior of every frame; a subresource addressed by a public hostname that resolves to a private address cannot be seen or stopped inside the cell.'];
+        const limitations=[];
+        if(resolution.unresolvedHosts.length)limitations.push('These names the page used could not be resolved for the private-address check: '+resolution.unresolvedHosts.join(', ')+'.');
         if(compiled.summary.coverage.timedOut)limitations.push('The page was still active when the test’s time limit ended; later behavior was not watched.');
         if(compiled.summary.coverage.requestCapHit)limitations.push('The page loaded more resources than the test records; the census is partial.');
         review.webTest={targetExecuted:true,url:probe.url,finalUrl:probe.finalUrl||probe.url,durationMs:compiled.summary.durationMs,findings,summary:compiled.summary,limitations};
@@ -481,7 +485,7 @@ async function api(req, res, url) {
         return reviewUploadedFile(upload,name,{readRoots:reviewToolRoots(upload,name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
       });
       await enrichReviewResult(result);
-      feed('file-review',`Sandbox review of ${name}: ${result.disposition}, danger ${result.risk.level}. Uploaded content was not executed.`);
+      feed('file-review',`Sandbox review of ${name}: ${result.disposition}, danger ${result.risk.level}. `+(result.execution?.attempted?(result.execution.timedOut?'The binary was run in the sealed execution sandbox and stopped at the time cap.':'The binary was also run in the sealed execution sandbox (exit '+result.execution.exitCode+').'):'Uploaded content was not executed.'));
       return json(res,200,{ok:true,review:result});
     }finally{upload.fill(0);for(const chunk of chunks)chunk.fill(0);device?.start('resume');}
   }

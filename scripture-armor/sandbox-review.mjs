@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {classifyBuffer} from './scan.mjs';
+import {executeUploadedFile} from './sandbox-execute.mjs';
 import {emitFileReview} from './shield-ledger.mjs';
 const HERE=path.dirname(fileURLToPath(import.meta.url));
 const q=value=>JSON.stringify(value);
@@ -77,13 +78,26 @@ export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots
       child.on('error',()=>finish(Error('OS sandbox could not start; review was not run.')));
       child.stdout.on('data',chunk=>{stdout+=chunk;if(stdout.length>1024*1024){kill();finish(Error('Review output limit exceeded.'));}});
       child.stderr.on('data',chunk=>{if(stderr.length<16384)stderr+=chunk;});
-      child.on('close',code=>{if(code!==0)return finish(Error('OS sandbox review failed; no clean verdict was issued.'));
+      child.on('close',async code=>{if(code!==0)return finish(Error('OS sandbox review failed; no clean verdict was issued.'));
         try{const result=JSON.parse(stdout);if(result.schema!=='scripture-armor.file-review/1'||result.contentSha256!==crypto.createHash('sha256').update(bytes).digest('hex')||result.commandAuthority!==false||result.targetExecuted!==false)throw Error();
         // Shield-Builder B1 retention: emit the file-review record to
         // the findings ledger before the finally destroys the workspace.
         // Collection failure never fails a review.
         if(retentionIdentityDir){try{emitFileReview(retentionIdentityDir,result,result.contentSha256);}catch{}}
-        finish(null,{...result,sandbox:'macos-seatbelt',isolation:{reviewId,policySha256,network:false,vault:false,ownerKeysCopied:false,workspaceDestroyedOnReturn:true,nextReview:'fresh-workspace',originalFileRemoved:false}});}
+        // Execution pass (owner ruling 2026-11-23: no blind spots that
+        // are not legal boundaries). A binary the static lane only read
+        // is also RUN inside the sealed sandbox — separate record, the
+        // review's own targetExecuted:false contract untouched.
+        let execution=null;
+        if(classifyBuffer(bytes.subarray(0,16384),name)==='binary'){
+          try{execution=await executeUploadedFile(bytes,name,{protectedRoots});}catch{execution={schema:'scripture-armor.file-execution/1',attempted:false,reason:'The execution pass could not run.'};}
+          if(execution&&execution.attempted&&Array.isArray(result.findings)){
+            result.findings.push(execution.timedOut
+              ?{rule:'file-execution-timeout',severity:'moderate',title:'File was still running when the sandbox stopped it',basis:'executed',location:name,detail:'The file was run inside the sealed sandbox — no network, writes confined to a throwaway workspace, the vault and the owner’s protected folders denied. It had not exited when the time cap ended, so the sandbox killed it. A program that does not finish a short bounded run has not earned a clean read.'}
+              :{rule:'file-executed-in-sandbox',severity:'info',title:'File was run inside the sealed sandbox',basis:'executed',location:name,detail:'The file was run inside the sealed sandbox — no network, writes confined to a throwaway workspace, the vault and the owner’s protected folders denied. It exited with code '+(execution.exitCode===null?'—':execution.exitCode)+(execution.signal?' ('+execution.signal+')':'')+' after '+(execution.durationMs||0)+' ms. The full execution record sits beside this review.'});
+          }
+        }
+        finish(null,{...result,...(execution?{execution}:{}),sandbox:'macos-seatbelt',isolation:{reviewId,policySha256,network:false,vault:false,ownerKeysCopied:false,workspaceDestroyedOnReturn:true,nextReview:'fresh-workspace',originalFileRemoved:false}});}
         catch{finish(Error('Review returned an invalid result.'));}
       });
       try{os.setPriority(child.pid,19);}catch{kill();finish(Error('Low-priority review could not start.'));}

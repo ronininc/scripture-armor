@@ -18,11 +18,16 @@ import WebKit
 // links, or submits forms; main-frame navigations after the first are
 // recorded as redirects and cancelled.
 //
-// Known coverage limits, printed in every report that uses this cell:
-// a subresource addressed by a public hostname that resolves to a
-// private address cannot be seen or stopped through WebKit's public
-// API, and the census covers the main frame's resources (frames are
-// watched for behavior, their own resource lists are not merged).
+// Coverage (owner ruling 2026-11-23: no blind spots that are not
+// legal boundaries): the watchers run in every frame and each frame
+// posts its own resource list, so the census merges all frames; the
+// watch ends when the page has been quiet — no watched activity —
+// for a full quiet window, under a hard limit, so late behavior is
+// inside the run. One limit is WebKit's, not the law's: a subresource
+// addressed by a public hostname that resolves to a private address
+// cannot be seen through WebKit's public API — the dashboard service
+// closes that gap by resolving every name the page used and flagging
+// private answers (hostResolutionFindings in web-test-findings.mjs).
 //
 // Output: one JSON record, schema scripture-armor.web-probe/1 — the
 // contract web-test-findings.mjs compiles into findings.
@@ -38,6 +43,9 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
   private var ruleListFailed = false
   private var hardTimer: Timer?
   private var settleTimer: Timer?
+  private var quietTimer: Timer?
+  private var lastActivityAt = Date()
+  private var frameCensus: [[String: Any]] = []
   private weak var hostView: NSView?
 
   private static let watcherScript = """
@@ -90,6 +98,12 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     var oeval = window.eval;
     if (oeval) window.eval = function(){ send({type:'event', kind:'eval'}); return oeval.apply(this, arguments); };
     window.__armorCensus = function(){ try { return performance.getEntriesByType('resource').map(function(e){ return {url:e.name, initiatorType:e.initiatorType}; }); } catch(e){ return []; } };
+    var seenRes = {};
+    var postCensus = function(){ try { var es = performance.getEntriesByType('resource'); var fresh = [];
+      for (var i = 0; i < es.length; i++) { var n = es[i].name; if (n && !seenRes[n]) { seenRes[n] = 1; fresh.push({url:n, initiatorType:es[i].initiatorType}); } }
+      if (fresh.length) send({type:'census', entries:fresh}); } catch(e){} };
+    setInterval(postCensus, 1500);
+    window.addEventListener('pagehide', postCensus);
   })();
   """
 
@@ -103,6 +117,7 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     self.hostView = hostView
     self.completion = completion
     self.startedAt = Date()
+    self.lastActivityAt = Date()
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.preferences.setValue(false, forKey: "developerExtrasEnabled")
@@ -115,7 +130,7 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     view.isHidden = true
     hostView.addSubview(view)
     webView = view
-    hardTimer = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in
+    hardTimer = Timer.scheduledTimer(withTimeInterval: 90, repeats: false) { [weak self] _ in
       self?.timedOut = true
       self?.finish()
     }
@@ -127,8 +142,15 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
   }
 
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard message.name == "armorProbeLog", let body = message.body as? [String: Any],
-          let type = body["type"] as? String, let url = body["url"] as? String, url.count <= 4096 else { return }
+    guard message.name == "armorProbeLog", let body = message.body as? [String: Any] else { return }
+    lastActivityAt = Date()
+    if (body["type"] as? String) == "census", let entries = body["entries"] as? [[String: Any]] {
+      for entry in entries.prefix(2000) {
+        if let u = entry["url"] as? String, u.count <= 4096 { frameCensus.append(entry) }
+      }
+      return
+    }
+    guard let type = body["type"] as? String, let url = body["url"] as? String, url.count <= 4096 else { return }
     if type == "blocked" {
       requests.append(["url": url, "type": "other", "initiator": body["via"] as? String ?? "page", "blocked": true, "blockReason": "local-network", "status": NSNull()])
     } else if type == "event", let kind = body["kind"] as? String {
@@ -163,8 +185,13 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    settleTimer?.invalidate()
-    settleTimer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in self?.finish() }
+    lastActivityAt = Date()
+    if quietTimer == nil {
+      quietTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        guard let self else { return }
+        if Date().timeIntervalSince(self.lastActivityAt) >= 5 { self.finish() }
+      }
+    }
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish() }
@@ -185,13 +212,19 @@ final class WebProbe: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
   private func finish() {
     guard !finished else { return }
     finished = true
-    hardTimer?.invalidate(); settleTimer?.invalidate()
+    hardTimer?.invalidate(); settleTimer?.invalidate(); quietTimer?.invalidate()
     webView.evaluateJavaScript("window.__armorCensus ? window.__armorCensus() : []") { [weak self] result, _ in
       guard let self else { return }
       var censusRequests: [[String: Any]] = []
-      if let entries = result as? [[String: Any]] {
-        for entry in entries {
+      var rawEntries: [[String: Any]] = []
+      var seenCensusURLs = Set<String>()
+      if let entries = result as? [[String: Any]] { rawEntries.append(contentsOf: entries) }
+      rawEntries.append(contentsOf: self.frameCensus)
+      if !rawEntries.isEmpty {
+        for entry in rawEntries {
           guard let url = entry["url"] as? String, url.count <= 4096 else { continue }
+          if seenCensusURLs.contains(url) { continue }
+          seenCensusURLs.insert(url)
           let initiatorType = entry["initiatorType"] as? String ?? "other"
           let type: String
           switch initiatorType {

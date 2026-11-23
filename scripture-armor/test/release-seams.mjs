@@ -90,5 +90,30 @@ if (withDaemon) {
     }
   } catch (e) { console.log('SKIP daemon answer check — ' + e.message); }
 }
+// SEAM 4 — the blind-spot closures (owner ruling 2026-11-23: no blind
+// spots that are not legal boundaries). The resolution check must be
+// wired into every web test and behave; the probe must watch to
+// network-quiet and merge every frame's census; the execution pass
+// must ship in the payload.
+ok(dashSrc.includes('hostResolutionFindings'), 'dashboard runs the host-resolution check on every web test');
+ok(!dashSrc.includes('cannot be seen or stopped inside the cell'), 'the standing blind-spot limitation is out of the dashboard');
+try {
+  const { hostResolutionFindings } = await fromDir('web-test-findings.mjs');
+  const fakeProbe = { schema: 'scripture-armor.web-probe/1', url: 'https://page.example/', requests: [{ url: 'https://evil.example/x.js', type: 'script', blocked: false }, { url: 'https://cdn.example/y.js', type: 'script', blocked: false }], events: [] };
+  const fakeLookup = async (host) => host === 'evil.example' ? [{ address: '192.168.1.1' }] : [{ address: '93.184.216.34' }];
+  const res = await hostResolutionFindings(fakeProbe, fakeLookup);
+  ok(res.findings.length === 1 && res.findings[0].rule === 'web-host-resolves-private', 'resolution check flags a name that resolves private');
+  ok(res.checkedHosts === 3 && res.unresolvedHosts.length === 0, 'resolution check counts the hosts it verified');
+} catch (e) { ok(false, 'resolution check behavior — ' + e.message); }
+try {
+  const probeSrc = fs.readFileSync(path.join(path.dirname(swiftFile), 'WebProbe.swift'), 'utf8');
+  ok(probeSrc.includes('lastActivityAt'), 'probe watches to network-quiet, not a fixed window');
+  ok(probeSrc.includes("type:'census'"), 'probe merges every frame’s census');
+} catch { ok(false, 'probe source readable for the blind-spot checks'); }
+try {
+  const reviewSrc = fs.readFileSync(path.join(armorDir, 'sandbox-review.mjs'), 'utf8');
+  ok(reviewSrc.includes('executeUploadedFile') && fs.existsSync(path.join(armorDir, 'sandbox-execute.mjs')), 'execution pass ships and is wired into the file lane');
+} catch { ok(false, 'file lane readable for the execution check'); }
+
 console.log(failures ? 'SEAMS-BROKEN: ' + failures + ' seam(s) failed' : 'SEAMS-OK');
 process.exit(failures ? 1 : 0);

@@ -61,6 +61,34 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 PLIST
 
 plutil -lint "$APP_CONTENTS/Info.plist"
-codesign --force --deep --sign - "$OUT"
+if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
+  # Release signing (notarization seam, found 2026-11-23 in the log of
+  # submission af853956: the bundled JDK's libraries carried no valid
+  # Developer ID signature and no secure timestamp, because the build
+  # signed the app ad-hoc and the payload step left the JDK's upstream
+  # signatures untouched — local verify accepts any valid signature;
+  # Apple's notary demands the owner's Developer ID + a timestamp on
+  # every Mach-O). Every nested Mach-O is re-signed with the release
+  # identity and a secure timestamp, deepest first; the app itself is
+  # signed last, with the hardened runtime. Local builds without the
+  # identity set keep the fast ad-hoc sign below.
+  echo "release signing with: $SCRIPTURE_SIGN_IDENTITY"
+  MACHO_LIST=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-macho.XXXXXX")
+  find "$OUT" -type f > "$MACHO_LIST"
+  SIGN_FAILED=0
+  SIGN_COUNT=0
+  while IFS= read -r f; do
+    if file -b "$f" | grep -q 'Mach-O'; then
+      SIGN_COUNT=$((SIGN_COUNT + 1))
+      codesign --force --timestamp --sign "$SCRIPTURE_SIGN_IDENTITY" "$f" || SIGN_FAILED=1
+    fi
+  done < "$MACHO_LIST"
+  rm -f "$MACHO_LIST"
+  [ "$SIGN_FAILED" = "0" ] || { echo "release refused: a nested binary failed release signing" >&2; exit 1; }
+  echo "release signed nested binaries: $SIGN_COUNT"
+  codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
+else
+  codesign --force --deep --sign - "$OUT"
+fi
 codesign --verify --deep --strict --verbose=2 "$OUT"
 echo "built native pane: $OUT"

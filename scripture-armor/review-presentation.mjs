@@ -28,7 +28,7 @@ export function explainReview(result,parsed,bytes) {
     ?`Document review requires an admin decision. Heuristic risk rating: ${level.toUpperCase()}. ${reasons.join(' ')} Matches may occur in documentation, examples or webpage scripts; they do not prove unauthorized access or a breach. An inert text preview is available. Nothing was installed or executed. The original was not removed.`
     :rejected
     ?`Rejected from the review sandbox. Danger rating: ${level.toUpperCase()}. ${reasons.join(' ')} These are static-analysis findings, not proof the file ran or infected the device. The sandbox copy and its entire disposable workspace were removed. The original file was not removed by this upload review.`
-    :`Static review completed. Danger rating: ${level.toUpperCase()}. ${reasons.join(' ')} ${parsed.limitations.length?'Inspection has limits; this is not a clean-device verdict.':'No configured risk pattern was detected; this is not a guarantee of safety.'} The content was not executed.`;
+    :`Static review completed. Danger rating: ${level.toUpperCase()}. ${reasons.join(' ')} ${parsed.limitations.length?'Inspection has limits; this is not a clean-device verdict.':'No configured risk pattern was detected; this is not a guarantee of safety.'} ${parsed.kind==='binary'?'The static review does not run the content; binaries also receive a separate sandboxed execution pass where one is available, and its record sits beside this review.':'The content was not executed.'}`;
   let preview=null;
   if(!rejected||documentContext) {
     let text=parsed.texts.map(item=>`--- ${item.name} ---\n${item.text}`).join('\n\n');

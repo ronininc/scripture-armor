@@ -96,6 +96,7 @@ const CERTAINTY = {
   'littlebrother-enrichment': 'How Armor knows: a public-source lookup made at scan time. Outside context can be wrong or stale; it is recorded as context, not as a verdict.',
   'observed': 'How Armor knows: Armor watched it happen. The page was loaded inside a sealed test cell and this behavior was recorded while it ran — observed, not inferred from the page’s text.',
   'shielded': 'How Armor knows: the page attempted this inside the sealed test cell and the named control stopped it. The attempt and the block are both in the run record; the destination was never reached.',
+  'executed': 'How Armor knows: Armor ran the file inside the sealed sandbox — no network, no access to the vault or the owner’s protected folders, writes confined to a throwaway workspace — and recorded how the run ended.',
 };
 const CERTAINTY_DEFAULT = 'How Armor knows: recorded by the scan engine as part of this record. The file was not run.';
 
@@ -576,6 +577,14 @@ function derivedBase(rule) {
   const base = m ? m[1] : rest;
   return TEMPLATES[base] ? base : null;
 }
+
+Object.assign(TEMPLATES, {
+  'web-host-resolves-private': {
+    what: 'A hostname the page used — for a script, a request, or a connection — resolves through DNS to an address on a private or local network instead of the public internet.',
+    trigger: 'Armor resolved the name outside the test cell, the way any visitor’s machine would, and the answer was a private address.',
+    effect: 'This is the shape of a DNS-rebinding route: the page looks public by name while its traffic can land inside the visitor’s own network, against devices and services that trust local callers.',
+  },
+});
 
 export function explainFinding(rawFinding) {
   const f = normFinding(rawFinding);

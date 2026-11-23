@@ -10,13 +10,77 @@
 //     events:[{kind,url,detail,initiator}],
 //     coverage:{timedOut,requestCapHit} }
 //
+// It also carries the name-resolution check (owner ruling 2026-11-23:
+// no blind spots that are not legal boundaries). The cell watches names,
+// never the addresses behind them, so a public name that resolves to a
+// private address (the DNS-rebinding shape) was invisible. The check
+// below takes an injected lookup — this module still does no I/O — and
+// the dashboard runs it against the system resolver on every web test.
+//
 // This module compiles that record into findings at the house standard:
 // a finding is PROVEN (basis 'observed' — the behavior was watched as
 // it ran) or SHIELDED (basis 'shielded' — the page attempted it and a
 // named control in the cell stopped it). Nothing here grades a pattern
 // in page text; the static lane already does that. A page that merely
 // loads its own code and talks to its own host produces no findings.
+import { BlockList, isIP } from 'node:net';
+
 const SEVERITY_ORDER = { critical: 0, high: 1, moderate: 2, low: 3, info: 4 };
+
+export function sortFindings(findings) {
+  findings.sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9));
+  return findings;
+}
+
+// Private / reserved / non-public ranges — the same set the intake
+// fetcher refuses (review-intake.mjs). An address in here is not the
+// public internet, whatever the name that resolved to it claims.
+const nonPublicRanges = new BlockList();
+for (const [addr, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) nonPublicRanges.addSubnet(addr, prefix, 'ipv4');
+for (const [addr, prefix] of [['::1', 128], ['::', 128], ['64:ff9b::', 96], ['100::', 64], ['2001::', 32], ['2001:10::', 28], ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) nonPublicRanges.addSubnet(addr, prefix, 'ipv6');
+
+export function isNonPublicAddress(address) {
+  const family = isIP(address);
+  if (!family) return false;
+  return nonPublicRanges.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+// Resolve every hostname a probe record used and flag any that answers
+// with a non-public address. lookup(host) resolves to address records
+// ([{address}] or ['1.2.3.4']). Literal-IP hosts are skipped: the cell's
+// own address guard already judges those, and it blocked them live.
+export async function hostResolutionFindings(probe, lookup, options = {}) {
+  const maxHosts = options.maxHosts ?? 32;
+  const hosts = new Set();
+  const collect = (value) => {
+    const host = hostOf(value);
+    if (!host || isIP(host)) return;
+    if (host === 'localhost' || host.endsWith('.local')) return;
+    hosts.add(host);
+  };
+  collect(probe?.url);
+  for (const r of probe?.requests || []) if (r && typeof r.url === 'string') collect(r.url);
+  for (const e of probe?.events || []) if (e && typeof e.url === 'string') collect(e.url);
+  const findings = [];
+  const unresolvedHosts = [];
+  let checkedHosts = 0;
+  for (const host of [...hosts].slice(0, maxHosts)) {
+    let addresses = [];
+    try {
+      const answer = await lookup(host);
+      addresses = (answer || []).map((a) => (typeof a === 'string' ? a : a && a.address)).filter(Boolean);
+    } catch { addresses = []; }
+    if (!addresses.length) { unresolvedHosts.push(host); continue; }
+    checkedHosts += 1;
+    const hit = addresses.find((a) => isNonPublicAddress(a));
+    if (hit) {
+      findings.push({ rule: 'web-host-resolves-private', severity: 'high', title: 'A name the page used resolves to a private address', basis: 'observed',
+        location: host,
+        detail: `The page used the name ${host}, and that name resolves to ${hit} — an address on a private or local network, not the public internet. The test cell watches names, not the addresses behind them; Armor resolved the name separately, the way any visitor's machine would, and found this. Through a name like this, a public page can reach into the visitor's own network — routers, printers, and internal services that trust local callers — even though every name the cell saw looked public.` });
+    }
+  }
+  return { findings, checkedHosts, unresolvedHosts };
+}
 const MAX_FINDINGS = 100;
 
 function hostOf(value) {
@@ -116,7 +180,7 @@ export function compileWebTestFindings(probe, options = {}) {
     if (seen.has(key)) { seen.get(key).occurrences = (seen.get(key).occurrences || 1) + 1; continue; }
     seen.set(key, finding); deduped.push(finding);
   }
-  deduped.sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9));
+  sortFindings(deduped);
 
   const summary = {
     requestsTotal: probe.requests.length,
