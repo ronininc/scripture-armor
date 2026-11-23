@@ -496,7 +496,7 @@ async function api(req, res, url) {
 }
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
-const html = renderArmorDashboard({ token, logo, termsText: TERMS_TEXT, checkout: armorCheckout });
+const emblemMasks = (() => { const read = name => { try { return fs.readFileSync(path.join(HERE, 'ui', name)).toString('base64'); } catch { return ''; } }; return { knot: read('emblem-knot-mask.png'), network: read('emblem-network-mask.png'), crest: read('emblem-crest-mask.png') }; })(); const html = renderArmorDashboard({ token, logo, emblemMasks, termsText: TERMS_TEXT, checkout: armorCheckout });
 
 let mutationBusy = false;
 const server = http.createServer(async (req, res) => {
