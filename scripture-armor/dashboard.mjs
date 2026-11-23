@@ -602,6 +602,14 @@ async function api(req, res, url) {
     }
     catch (error) { return json(res, 403, { ok: false, error: error.message, ...account.state() }); }
   }
+  if (req.method === 'POST' && /^\/api\/account\/(reset-request|reset-verify)$/.test(url.pathname)) {
+    const action = url.pathname.endsWith('reset-request') ? 'resetRequest' : 'resetVerify';
+    try {
+      const result = await account[action](await body(req));
+      if (result.authenticated) { wasAuthenticated = true; await resumeDeviceChecks('login'); }
+      return json(res, 200, { ok: true, ...result });
+    } catch (error) { return json(res, 403, { ok: false, error: error.message, ...account.state() }); }
+  }
   if (req.method === 'POST' && /^\/api\/installation\/(revoke|resume)$/.test(url.pathname)) {
     try {
       const action = url.pathname.endsWith('/revoke') ? 'revokeInstallation' : 'resumeInstallation';

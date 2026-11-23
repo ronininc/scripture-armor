@@ -181,6 +181,29 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       cookie = result.receivedCookie; authenticatedEmail = pending.email;
       try { await ensureAuthenticated(); pending = null; return state(); } catch (error) { clear(); throw error; }
     },
+    async resetRequest(input) {
+      // Self-serve reset, door one: ask for a reset code by email alone.
+      // The server answers the same 202 whether or not the account exists,
+      // so this surface never confirms an address either way.
+      const accountEmail = email(input.email);
+      const result = await request('reset/request', { email: accountEmail }, null);
+      if (result.status !== 202 || result.body.resetRequested !== true) throw new Error('The reset code could not be requested. Access remains locked.');
+      return { resetRequested: true, email: accountEmail };
+    },
+    async resetVerify(input) {
+      // Door two: the emailed code plus a NEW password sets the password
+      // and returns a fresh signed-in session — the old password is never
+      // required, which is the whole point for a locked-out owner.
+      clear(); pending = null;
+      const accountEmail = email(input.email);
+      const code = String(input.code || '');
+      if (!/^\d{8}$/.test(code)) throw new Error('Enter the eight-digit email verification code.');
+      const newSecret = password(input.newPassword);
+      const result = await request('reset/verify', { email: accountEmail, code, newPassword: newSecret }, null);
+      if (result.status !== 200 || !result.receivedCookie || result.body.passwordReset !== true || result.body.mfaVerified !== true || result.body.member?.email !== accountEmail) throw new Error('Password reset did not establish a session. Access remains locked.');
+      cookie = result.receivedCookie; authenticatedEmail = accountEmail;
+      try { await ensureAuthenticated(); return state(); } catch (error) { clear(); throw error; }
+    },
     async resend(input) {
       if (!pending) throw new Error('Start sign-in or registration first.');
       const previous = { ...pending }; clear(); pending = null;
