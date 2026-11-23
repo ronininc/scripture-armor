@@ -4,7 +4,9 @@
 
 Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
 
-**Status:** Scripture Armor is private and commercial. There is no public download. Access is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
+**Current release: Scripture Armor 1.2.7 for macOS** — download: [ronininc.org/scripture-armor](https://ronininc.org/scripture-armor). The download is open; your membership activates the app.
+
+**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month after 30 days free: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
 
 *How it works — the mechanism, for the technical reader — is documented below.*
 
@@ -727,19 +729,35 @@ prompt, a 20,000-zero-byte-file flood restored only under an informed
 approval); `trust` refusing garbage; store permissions; and the
 `dns-profiles/` templates parsing with their placeholders intact.
 
-The full battery across every suite — `run-tests.mjs`,
+The full battery runs every suite — `run-tests.mjs`,
 `run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
 `run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
 `run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
-`run-tests-gemini-fix.mjs` — totals **431 checks** (53 + 83 + 94 +
-61 + 27 + 68 + 22 + 23; the scan suite additionally defers 4 checks
-to the cell suite).
+`run-tests-gemini-fix.mjs` — in order, through `run-all-tests.mjs`
+(the scan suite additionally defers 4 checks to the cell suite).
+## Known gaps (honest)
+
+- **Updates are downloads.** 1.2.7 has no in-app updater; a new release
+  is a fresh download from the product page. An in-app updater — signed
+  update manifest, verified download, rollback on a failed first
+  start — ships in the follow-up release.
+- **The app does not yet install the macOS firewall rules.** Armor's pf
+  firewall (anchor `com.ronininc.scripture-armor`) is proven on the
+  card install; carrying it into the app's first run ships in the
+  follow-up release. The app today is the vault, the daemon it owns
+  and raises itself, and the review lanes.
+- **macOS is the proven platform.** The shipped app is macOS on Apple
+  silicon, end to end. Windows Armor is in build, its run-proof
+  pending; on Linux the daemon runs, but there is no packaged Linux
+  release yet.
+
 ## License
 
-Scripture Armor is private and commercial. Access and licensing run
-through the application at <https://ronininc.org/scripture-armor>:
-you apply, you're screened, and membership is **$99/month**. There is
-no free tier, and no seat is sold anywhere else.
+Scripture Armor is private and commercial. The download is public at
+<https://ronininc.org/scripture-armor>; access and licensing run
+through the application on that page: you apply, you're screened, and
+membership is **$99/month after 30 days free**. No seat is sold
+anywhere else.
 
 When a membership lapses, improvements lock — the service does not.
 What you already run keeps running; what is new waits for renewal.
