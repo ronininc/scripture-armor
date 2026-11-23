@@ -1,9 +1,68 @@
 // Original browser-only controls. All untrusted content is assigned with textContent.
-export const REVIEW_INTAKE_MARKUP = `<section class="sandbox-intake" aria-label="Isolated sandbox review"><h3>SCAN IN SANDBOX</h3><style>.sandbox-intake .armor-box{border:1px solid #33512f;border-radius:10px;padding:12px 14px;margin:12px 0}.sandbox-intake .verdict-box{line-height:1.45}.sandbox-intake #findingList{display:flex;flex-direction:column;gap:10px;margin:10px 0}.sandbox-intake .finding-box{border:1px solid #33512f;border-left:6px solid #8a8a8a;border-radius:8px;padding:10px 12px}.sandbox-intake .finding-box.sev-critical{border-left-color:#ff5a4e}.sandbox-intake .finding-box.sev-high{border-left-color:#ff9b8b}.sandbox-intake .finding-box.sev-moderate{border-left-color:#f7d878}.sandbox-intake .finding-box.sev-info{border-left-color:#8a8a8a}.sandbox-intake .finding-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .sev-chip{font-weight:700;letter-spacing:.05em}.sandbox-intake .sev-critical .sev-chip{color:#ff5a4e}.sandbox-intake .sev-high .sev-chip{color:#ff9b8b}.sandbox-intake .sev-moderate .sev-chip{color:#f7d878}.sandbox-intake .sev-info .sev-chip{color:#9a9a9a}.sandbox-intake .finding-title{font-weight:700}.sandbox-intake .finding-loc{font-family:monospace;font-size:.85em;word-break:break-all;opacity:.85;margin-top:2px}.sandbox-intake .finding-detail{margin:6px 0 0;line-height:1.45}.sandbox-intake .finding-knows{margin:6px 0 0;font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .area-row{border-top:1px solid #2a3d2a;padding:8px 0}.sandbox-intake .area-row:first-child{border-top:none}.sandbox-intake .area-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .area-status{font-weight:700}.sandbox-intake .area-status.st-fail{color:#ff5a4e}.sandbox-intake .area-status.st-attn{color:#f7d878}.sandbox-intake .area-status.st-ok{color:#8fce6e}.sandbox-intake .area-text{margin:4px 0 0;line-height:1.45}.sandbox-intake .box-note{font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .scroll-box{max-height:260px;overflow:auto}</style><div class="review-inputs"><div id="reviewDropzone" tabindex="0" role="group" aria-label="Drop a file or public link for review"><span class="review-drop-icon" aria-hidden="true">↥</span><strong>Drag and drop a file here</strong><span class="review-drop-choice">or <button id="reviewUpload" class="review-choose" type="button">Choose a file</button><a id="nativeReviewFile" class="review-choose" href="scripture-armor://review-file" hidden>Choose a file</a></span><small>One file at a time · Up to 16 MiB · Reviewed in isolation</small><input id="reviewFile" class="review-file-input" type="file" aria-label="File for sandbox review"></div><div class="review-link-bar"><span aria-hidden="true">↗</span><input id="reviewLink" type="url" aria-label="Link for sandbox review" placeholder="Paste links here" autocomplete="off" spellcheck="false"><button id="reviewOpenLink" type="button">SCAN</button></div><p class="review-link-hint">Webpage or repository link</p><button id="reviewFullTest" type="button" hidden>FULL WEB TEST — RUN THE PAGE AND WATCH IT</button><p class="review-link-hint" id="fullTestHint" hidden>Runs the page and every script it loads inside a sealed cell and watches what they do. Takes up to half a minute.</p></div><section id="repositoryProgress" hidden><h4 id="repositoryTitle"></h4><p id="repositoryStatus" role="status"></p><p id="repositoryCurrent"></p><button id="repositoryPause">PAUSE</button><button id="repositoryResume">RESUME</button><button id="repositoryReport">DOWNLOAD NAMED REPORT</button><ol id="repositoryFindings"></ol></section><p id="reviewResult" class="armor-box verdict-box" role="status" aria-live="assertive"></p><p id="reviewScope"></p><section id="findingReportPanel" hidden><h4 id="findingReportTitle"></h4><div id="findingList"></div><button id="downloadFindingReport">DOWNLOAD FINDINGS REPORT</button></section><section id="compliancePanel" class="armor-box" hidden><h4 id="complianceTitle"></h4><p id="complianceOverall"></p><div id="complianceAreas"></div><h5 id="complianceFixTitle" hidden>FIXES, IN THE ORDER TO DO THEM</h5><ol id="complianceFixes"></ol><p id="complianceNote" class="box-note"></p></section><section id="retainPanel" hidden><h4>KEEP USEFUL TEXT?</h4><p id="retainNotice"></p><textarea id="retainText" aria-label="Useful portions to retain" rows="6" style="width:100%"></textarea><button id="retainSelected" type="button">SCAN & SAVE SELECTED TEXT</button><p id="retainScope"></p></section><button id="ejectOriginal" hidden>PERMANENTLY REMOVE REVIEWED ORIGINAL</button><section id="reviewPreviewPanel" hidden><h4>INERT PREVIEW</h4><p id="reviewPreviewNotice"></p><pre id="reviewPreview" class="scroll-box"></pre></section><details><summary>Review limits and technical details</summary><p>Preview is inert text. Public HTTPS links are fetched without browser cookies or account credentials. Linked responses are limited to 16 MiB; oversized text pages receive an explicitly partial review. Private pages, unsupported formats and incomplete repository coverage are reported. Ejection destroys the review workspace. Removing the original requires native review and confirmation.</p><pre id="reviewDetails" class="scroll-box"></pre></details></section>`;
+export const REVIEW_INTAKE_MARKUP = `<section class="sandbox-intake" aria-label="Isolated sandbox review"><h3>SCAN IN SANDBOX</h3><style>.sandbox-intake .armor-box{border:1px solid #33512f;border-radius:10px;padding:12px 14px;margin:12px 0}.sandbox-intake .verdict-box{line-height:1.45}.sandbox-intake #findingList{display:flex;flex-direction:column;gap:10px;margin:10px 0}.sandbox-intake #batchList{display:flex;flex-direction:column;gap:10px;margin:10px 0}.sandbox-intake .finding-box{border:1px solid #33512f;border-left:6px solid #8a8a8a;border-radius:8px;padding:10px 12px}.sandbox-intake .finding-box.sev-critical{border-left-color:#ff5a4e}.sandbox-intake .finding-box.sev-high{border-left-color:#ff9b8b}.sandbox-intake .finding-box.sev-moderate{border-left-color:#f7d878}.sandbox-intake .finding-box.sev-info{border-left-color:#8a8a8a}.sandbox-intake .finding-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .sev-chip{font-weight:700;letter-spacing:.05em}.sandbox-intake .sev-critical .sev-chip{color:#ff5a4e}.sandbox-intake .sev-high .sev-chip{color:#ff9b8b}.sandbox-intake .sev-moderate .sev-chip{color:#f7d878}.sandbox-intake .sev-info .sev-chip{color:#9a9a9a}.sandbox-intake .finding-title{font-weight:700}.sandbox-intake .finding-loc{font-family:monospace;font-size:.85em;word-break:break-all;opacity:.85;margin-top:2px}.sandbox-intake .finding-detail{margin:6px 0 0;line-height:1.45}.sandbox-intake .finding-knows{margin:6px 0 0;font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .area-row{border-top:1px solid #2a3d2a;padding:8px 0}.sandbox-intake .area-row:first-child{border-top:none}.sandbox-intake .area-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.sandbox-intake .area-status{font-weight:700}.sandbox-intake .area-status.st-fail{color:#ff5a4e}.sandbox-intake .area-status.st-attn{color:#f7d878}.sandbox-intake .area-status.st-ok{color:#8fce6e}.sandbox-intake .area-text{margin:4px 0 0;line-height:1.45}.sandbox-intake .box-note{font-size:.9em;opacity:.8;line-height:1.4}.sandbox-intake .scroll-box{max-height:260px;overflow:auto}</style><div class="review-inputs"><div id="reviewDropzone" tabindex="0" role="group" aria-label="Drop a file or public link for review"><span class="review-drop-icon" aria-hidden="true">↥</span><strong>Drag and drop a file here</strong><span class="review-drop-choice">or <button id="reviewUpload" class="review-choose" type="button">Choose a file</button><a id="nativeReviewFile" class="review-choose" href="scripture-armor://review-file" hidden>Choose a file</a></span><small>One file at a time · Up to 16 MiB · Reviewed in isolation</small><input id="reviewFile" class="review-file-input" type="file" aria-label="File for sandbox review"></div><div class="review-link-bar"><span aria-hidden="true">↗</span><input id="reviewLink" type="url" aria-label="Link for sandbox review" placeholder="Paste links here" autocomplete="off" spellcheck="false"><button id="reviewOpenLink" type="button">SCAN</button></div><p class="review-link-hint">Webpage or repository link</p><button id="reviewFullTest" type="button" hidden>FULL WEB TEST — RUN THE PAGE AND WATCH IT</button><p class="review-link-hint" id="fullTestHint" hidden>Runs the page and every script it loads inside a sealed cell and watches what they do. Takes up to half a minute.</p><p class="review-link-hint">Paste several links, or drop a text file listing one link per line, and the FULL WEB TEST runs on each link in turn.</p></div><section id="repositoryProgress" hidden><h4 id="repositoryTitle"></h4><p id="repositoryStatus" role="status"></p><p id="repositoryCurrent"></p><button id="repositoryPause">PAUSE</button><button id="repositoryResume">RESUME</button><button id="repositoryReport">DOWNLOAD NAMED REPORT</button><ol id="repositoryFindings"></ol></section><p id="reviewResult" class="armor-box verdict-box" role="status" aria-live="assertive"></p><p id="reviewScope"></p><section id="findingReportPanel" hidden><h4 id="findingReportTitle"></h4><div id="findingList"></div><button id="downloadFindingReport">DOWNLOAD FINDINGS REPORT</button></section><section id="compliancePanel" class="armor-box" hidden><h4 id="complianceTitle"></h4><p id="complianceOverall"></p><div id="complianceAreas"></div><h5 id="complianceFixTitle" hidden>FIXES, IN THE ORDER TO DO THEM</h5><ol id="complianceFixes"></ol><p id="complianceNote" class="box-note"></p></section><section id="batchResults" hidden><h4>BATCH WEB TEST — ONE RESULT PER LINK</h4><div id="batchList"></div></section><section id="retainPanel" hidden><h4>KEEP USEFUL TEXT?</h4><p id="retainNotice"></p><textarea id="retainText" aria-label="Useful portions to retain" rows="6" style="width:100%"></textarea><button id="retainSelected" type="button">SCAN & SAVE SELECTED TEXT</button><p id="retainScope"></p></section><button id="ejectOriginal" hidden>PERMANENTLY REMOVE REVIEWED ORIGINAL</button><section id="purgePanel" hidden><h4>PURGE THE FLAGGED ORIGINAL</h4><p id="purgeNotice">A dry run shows exactly what a purge would do. Nothing is touched until a live run is confirmed here, and a live run acts only on the exact file this review flagged, only if its bytes still match the review.</p><button id="purgeDryRun" type="button">DRY RUN — SHOW THE PURGE RECEIPT</button><button id="purgeLive" type="button" hidden>PURGE NOW — QUARANTINE THE FLAGGED ORIGINAL</button><pre id="purgeReceipt" class="scroll-box"></pre></section><section id="reviewPreviewPanel" hidden><h4>INERT PREVIEW</h4><p id="reviewPreviewNotice"></p><pre id="reviewPreview" class="scroll-box"></pre></section><details><summary>Review limits and technical details</summary><p>Preview is inert text. Public HTTPS links are fetched without browser cookies or account credentials. Linked responses are limited to 16 MiB; oversized text pages receive an explicitly partial review. Private pages, unsupported formats and incomplete repository coverage are reported. Ejection destroys the review workspace. Removing the original requires native review and confirmation.</p><pre id="reviewDetails" class="scroll-box"></pre></details></section>`;
 
 export function attachReviewControls({q,call,feedback,refresh,document,window,location}) {
 
 let reviewBusy=false,originalEjectionId=null,findingReport=null;
+// Batch web test (flagship Part 7): the pasted text or a dropped
+// file's text goes to the native armorBatchIntake handler; the shell
+// parses it server-side (dashboard's /api/review/native-batch route,
+// batch-intake.mjs) and hands the job list back through
+// window.showBatchJobs. Each job then runs through the SAME native
+// chain as the single FULL WEB TEST — armorWebTest posts the link,
+// the shell runs the probe and the native web test, and the result
+// arrives through window.showReview, which resolves the waiting job.
+// Everything the pane calls lives inside this function: only this
+// function's own source reaches the page.
+let batchBusy=false,batchJobsResolve=null,batchJobResolve=null;
+window.showBatchJobs=payload=>{if(batchJobsResolve)batchJobsResolve(payload);};
+function requestBatchJobs(message){
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{if(batchJobsResolve){batchJobsResolve=null;reject(new Error('The app did not answer the batch request in time.'));}},30000);
+  batchJobsResolve=payload=>{clearTimeout(timer);batchJobsResolve=null;resolve(payload);};
+  window.webkit.messageHandlers.armorBatchIntake.postMessage(message);
+ });
+}
+function runWebTestJob(job){
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{if(batchJobResolve){batchJobResolve=null;reject(new Error('The web test did not finish in time.'));}},150000);
+  batchJobResolve=result=>{clearTimeout(timer);batchJobResolve=null;resolve(result);};
+  window.webkit.messageHandlers.armorWebTest.postMessage({url:job.url});
+ });
+}
+async function runBatchJobs(jobs){
+ reviewBusy=true;q('#reviewUpload').disabled=true;q('#reviewOpenLink').disabled=true;q('#reviewFullTest').disabled=true;
+ const panel=q('#batchResults'),list=q('#batchList');panel.hidden=false;if(list.replaceChildren)list.replaceChildren();
+ let completed=0,failed=0;
+ for(const job of jobs){
+  const box=document.createElement('article');box.className='finding-box';
+  const head=document.createElement('div');head.className='finding-head';
+  const title=document.createElement('span');title.className='finding-title';title.textContent=job.url;head.append(title);box.append(head);
+  const line=document.createElement('p');line.className='finding-detail';line.textContent='RUNNING — the page is being loaded and watched inside the sealed cell…';box.append(line);list.append(box);
+  try{
+   const result=await runWebTestJob(job);completed++;
+   const r=result.review||{};const count=(r.webTest?.findings||[]).length;
+   line.textContent='DONE — danger '+String(r.risk?.level||'unknown').toUpperCase()+' · '+count+' behavior finding'+(count===1?'':'s')+'. Its full findings are in the panels above.';
+  }catch(error){failed++;line.textContent='FAILED — '+error.message+' The rest of the batch continues.';}
+ }
+ q('#reviewResult').textContent='Batch web test finished: '+completed+' of '+jobs.length+' links completed'+(failed?', '+failed+' failed':'')+'.';
+ reviewBusy=false;q('#reviewUpload').disabled=false;q('#reviewOpenLink').disabled=false;q('#reviewFullTest').disabled=false;
+ await refresh();
+}
+async function startBatch(message,fallbackFile){
+ if(reviewBusy||batchBusy){feedback('One review is already running. Please wait.',true);return;}
+ if(!native||!window.webkit?.messageHandlers?.armorBatchIntake){feedback('Batch scanning runs inside the Scripture Armor app.',true);return;}
+ batchBusy=true;
+ try{
+  const payload=await requestBatchJobs(message);
+  if(!payload||payload.ok!==true)throw new Error('The batch request was not accepted.');
+  if(fallbackFile&&payload.isLinkList!==true){batchBusy=false;return reviewIntake(fallbackFile);}
+  const jobs=Array.isArray(payload.jobs)?payload.jobs:[];
+  if(!jobs.length){feedback('No public links were found in that text.',true);return;}
+  await runBatchJobs(jobs);
+ }catch(error){feedback(error.message,true);}
+ finally{batchBusy=false;}
+}
 // The human download: the findings report as plain English text.
 // (Owner ruling, 2026-11-23: "Nobody wants to read JSON. I want to read
 // English — that's why it exists.") Composed entirely from the report's
@@ -95,6 +154,42 @@ window.renderDeviceFindings=items=>{
  }
 };
 q('#ejectOriginal').onclick=()=>{if(originalEjectionId&&window.webkit?.messageHandlers?.armorFileEjection)window.webkit.messageHandlers.armorFileEjection.postMessage({id:originalEjectionId});};
+// Purge (flagship Part 4): the control runs a dry run first and
+// shows purge.mjs's receipt; the live run unlocks only while a
+// dry-run receipt exists for this same finding set (same source id
+// + findings the showReview below recorded). The live body carries
+// purge.mjs's own confirm token. The receipt arrives through
+// window.showPurgeReceipt from the shell's armorPurge handler.
+let purgeSource=null,purgeDryReceipt=null,purgeResolve=null;
+window.showPurgeReceipt=payload=>{if(purgeResolve)purgeResolve(payload);};
+function requestPurge(body){
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{if(purgeResolve){purgeResolve=null;reject(new Error('The app did not answer the purge request in time.'));}},60000);
+  purgeResolve=payload=>{clearTimeout(timer);purgeResolve=null;resolve(payload);};
+  window.webkit.messageHandlers.armorPurge.postMessage(body);
+ });
+}
+function purgeReceiptText(m){
+ if(!m)return 'No purge receipt was returned.';
+ const lines=[(m.dryRun?'DRY RUN':'LIVE RUN')+' · action '+m.action+' · '+m.summary.total+' target(s): '+m.summary.purged+' purged · '+m.summary.wouldPurge+' would purge · '+m.summary.refused+' refused · '+m.summary.absent+' already absent'];
+ for(const e of m.entries||[])lines.push(e.path+' — '+e.result+(e.reason?' — '+e.reason:''));
+ return lines.join('\n');
+}
+async function runPurge(live){
+ if(!purgeSource)return;
+ if(reviewBusy||batchBusy){feedback('One review is already running. Please wait.',true);return;}
+ if(!native||!window.webkit?.messageHandlers?.armorPurge){feedback('Purging runs inside the Scripture Armor app.',true);return;}
+ if(live&&!purgeDryReceipt){feedback('Run the dry run first; the live purge unlocks only for the finding set the dry run receipt covers.',true);return;}
+ try{
+  const payload=await requestPurge(live?{id:purgeSource.id,findings:purgeSource.findings,dryRun:false,confirm:'PURGE_FLAGGED_FILES',action:'quarantine'}:{id:purgeSource.id,findings:purgeSource.findings,dryRun:true});
+  if(!payload||payload.ok!==true)throw new Error((payload&&payload.error)||'The purge request was not accepted.');
+  q('#purgeReceipt').textContent=purgeReceiptText(payload.purge);
+  if(!live){purgeDryReceipt=payload.purge;q('#purgeLive').hidden=false;}
+  else{purgeDryReceipt=null;purgeSource=null;q('#purgeLive').hidden=true;q('#purgePanel').hidden=true;}
+ }catch(error){feedback(error.message,true);}
+}
+q('#purgeDryRun').onclick=()=>runPurge(false);
+q('#purgeLive').onclick=()=>runPurge(true);
 function showEjection(result){originalEjectionId=null;q('#ejectOriginal').hidden=true;q('#reviewResult').textContent=result.ejection?.announcement||result.error||'No removal receipt was returned.';q('#reviewPreviewPanel').hidden=true;}
 q('#retainSelected').onclick=()=>{const text=q('#retainText').value;if(native&&text&&text.length<=32768)window.webkit?.messageHandlers?.armorRetainText?.postMessage({text});};
 function findingsReportHtml(report) {
@@ -194,6 +289,7 @@ function findingsReportHtml(report) {
 }
 q('#downloadFindingReport').onclick=()=>{if(findingReport)window.webkit?.messageHandlers?.armorSaveFindingReport?.postMessage({title:findingReport.title,text:findingsReportHtml(findingReport)});};
 function showReview(result){
+ if(batchJobResolve)batchJobResolve(result);
  const r=result.review;q('#retainScope').textContent=result.sourceEjectionId?'Skip retention if you want to remove the reviewed original without keeping notes. Removal still requires native confirmation.':'This review has no authorized local-original removal receipt. It does not remove a remote webpage or repository.';
  const title=(result.source?.repository||result.source?.host||r.format||'File')+' — Security Findings Report';
  findingReport={schema:'scripture-armor.review-report/1',title,createdAt:new Date().toISOString(),basis:r.webTest?'Observed behavior in a sealed test cell, plus static evidence. Observed behavior is recorded fact; neither half is proof of a breach or infection.':'Static evidence; not proof of a breach or infection.',source:result.source||null,review:r};
@@ -203,6 +299,7 @@ function showReview(result){
  if(cp){q('#complianceTitle').textContent='COMPLIANCE VIEW — HIGHEST-LEVEL BASELINE '+cp.baseline.version;q('#complianceOverall').textContent=cp.overall?.plainEnglish||'';const areas=q('#complianceAreas');if(areas.replaceChildren){areas.replaceChildren();for(const s of (cp.sections||[])){const row=document.createElement('div');row.className='area-row';const head=document.createElement('div');head.className='area-head';const at=document.createElement('span');at.className='finding-title';at.textContent=s.title;const st=document.createElement('span');st.className='area-status '+(s.status==='fails-baseline'?'st-fail':s.status==='needs-attention'?'st-attn':'st-ok');st.textContent=s.status==='fails-baseline'?'FAILS THE BASELINE':s.status==='needs-attention'?'NEEDS ATTENTION':'NO ISSUE SEEN IN THIS RUN';head.append(at,st);row.append(head);const tx=document.createElement('p');tx.className='area-text';tx.textContent=s.plainEnglish||'';row.append(tx);areas.append(row);}}
  const fixes=q('#complianceFixes');if(fixes.replaceChildren){fixes.replaceChildren();for(const fix of (cp.remediation||[])){const li=document.createElement('li');li.textContent=fix.title+' — '+fix.fix;fixes.append(li);}}q('#complianceFixTitle').hidden=!(cp.remediation||[]).length;q('#complianceNote').textContent=cp.notCertification||'';}
 q('#retainPanel').hidden=!r.retention||!native;q('#retainText').value=r.retention?.text||'';q('#retainNotice').textContent=r.retention?.notice||'';originalEjectionId=result.sourceEjectionId||null;q('#ejectOriginal').hidden=!originalEjectionId;
+purgeSource=result.purgeSourceId?{id:result.purgeSourceId,findings:r.findings||[]}:null;purgeDryReceipt=null;q('#purgeLive').hidden=true;q('#purgeReceipt').textContent='';q('#purgePanel').hidden=!purgeSource;
  q('#reviewResult').textContent=r.announcement||'Review finished with limitations. See the details.';
  q('#reviewResult').style.color=r.disposition==='ejected'?'#ff9b8b':'#f7d878';
  q('#reviewDetails').textContent=JSON.stringify({review:r,source:result.source||null},null,2);
@@ -216,7 +313,7 @@ async function reviewIntake(file,url){
  if(reviewBusy){feedback('One review is already running. Please wait.',true);return;}
  if(file&&(!file.size||file.size>16*1024*1024)){feedback('Choose a nonempty file up to 16 MiB.',true);return;}
  if(!file&&(!url||url.length>4096||!/^https:\/\//i.test(url))){feedback('Drop a file or paste one public HTTPS link.',true);return;}
- originalEjectionId=null;q('#ejectOriginal').hidden=true;reviewBusy=true;q('#reviewUpload').disabled=true;q('#reviewOpenLink').disabled=true;
+ originalEjectionId=null;q('#ejectOriginal').hidden=true;purgeSource=null;purgeDryReceipt=null;q('#purgePanel').hidden=true;reviewBusy=true;q('#reviewUpload').disabled=true;q('#reviewOpenLink').disabled=true;
  q('#reviewPreviewPanel').hidden=true;q('#compliancePanel').hidden=true;q('#reviewPreview').textContent='';q('#reviewScope').textContent='';
  q('#reviewResult').textContent='Preparing a fresh isolated review workspace…';
  try{
@@ -227,15 +324,31 @@ async function reviewIntake(file,url){
 }
 q('#reviewUpload').onclick=()=>q('#reviewFile').click();
 q('#reviewFile').onchange=()=>{const file=q('#reviewFile').files?.[0];if(file)return reviewIntake(file);};
-q('#reviewFullTest').onclick=()=>{const url=q('#reviewLink').value.trim();if(reviewBusy){feedback('One review is already running. Please wait.',true);return;}if(!url||url.length>4096||!/^https:\/\//i.test(url)){feedback('Paste one public HTTPS link to run the full web test.',true);return;}q('#reviewResult').textContent='Running the full web test — the page is being loaded and watched inside the sealed cell…';window.webkit?.messageHandlers?.armorWebTest?.postMessage({url});};
-q('#reviewOpenLink').onclick=()=>reviewIntake(null,q('#reviewLink').value.trim());
-q('#reviewLink').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();reviewIntake(null,q('#reviewLink').value.trim());}};
+q('#reviewFullTest').onclick=()=>{const value=q('#reviewLink').value.trim();if(reviewBusy||batchBusy){feedback('One review is already running. Please wait.',true);return;}const links=value.match(/https?:\/\/[^\s]+/gi)||[];if(links.length>1)return startBatch({text:value});if(!value||value.length>4096||!/^https:\/\//i.test(value)){feedback('Paste one public HTTPS link to run the full web test.',true);return;}q('#reviewResult').textContent='Running the full web test — the page is being loaded and watched inside the sealed cell…';window.webkit?.messageHandlers?.armorWebTest?.postMessage({url:value});};
+async function scanLinkFromBar(){
+ const value=q('#reviewLink').value.trim();
+ const links=value.match(/https?:\/\/[^\s]+/gi)||[];
+ if(links.length>1)return startBatch({text:value});
+ await reviewIntake(null,value);
+ // Part 8 (i): a link submitted through the bar automatically
+ // runs the FULL WEB TEST as well — the static review above is
+ // preserved, and the watched-run verdict is added. Native only:
+ // the sealed probe lives in the shell. The probe starts only
+ // after the static review released its busy flag, so probes
+ // never run in parallel.
+ if(native&&window.webkit?.messageHandlers?.armorWebTest&&/^https:\/\//i.test(value)&&value.length<=4096){
+  q('#reviewResult').textContent='Running the full web test automatically — the page is being loaded and watched inside the sealed cell…';
+  window.webkit.messageHandlers.armorWebTest.postMessage({url:value});
+ }
+}
+q('#reviewOpenLink').onclick=()=>scanLinkFromBar();
+q('#reviewLink').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();scanLinkFromBar();}};
 document.addEventListener('dragover',event=>{event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='copy';});
 document.addEventListener('drop',event=>{
  event.preventDefault();event.stopPropagation();
  const data=event.dataTransfer;if(!data)return;
  const files=[...data.files];
- if(files.length){if(files.length!==1){feedback('Drop one file at a time.',true);return;}return reviewIntake(files[0]);}
+ if(files.length){if(files.length!==1){feedback('Drop one file at a time.',true);return;}const file=files[0];if(native&&window.webkit?.messageHandlers?.armorBatchIntake&&(/text\//i.test(file.type||'')||/\.(?:txt|md|csv|list|urls)$/i.test(file.name))){file.text().then(text=>startBatch({fileText:text,fileName:file.name},file)).catch(()=>reviewIntake(file));return;}return reviewIntake(file);}
  const uri=data.getData('text/uri-list').split(/\r?\n/).find(line=>line.trim()&&!line.startsWith('#'))||data.getData('text/plain').trim();
  return reviewIntake(null,uri?.trim());
 });

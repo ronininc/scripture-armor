@@ -9,6 +9,12 @@ import {createRepositoryReview,repositoryReference} from './repository-review.mj
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
 import {compileWebTestFindings,mergeDangerLevel,hostResolutionFindings,sortFindings} from './web-test-findings.mjs';
 import {buildComplianceReport} from './compliance-report.mjs';
+import {extractLinks,parseLinkListFile,createBatchJobs} from './batch-intake.mjs';
+import {processCompletionEvents,completionRecordForWebTest} from './completion-watcher.mjs';
+import {createFirewallBridge} from './firewall-bridge.mjs';
+import {checkForUpdates, stageUpdate} from './updater.mjs';
+import {purgeFlaggedFiles, targetsFromReviewFindings, PURGE_CONFIRM_TOKEN} from './purge.mjs';
+import {recordBlocklistVerdicts, readBlocklistLog} from './blocklist-feed.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import fs from 'node:fs';
@@ -31,6 +37,7 @@ import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
 import { createArmorSubmitter, submitQueueDir, submitVaultDir } from './submit-request.mjs';
 import { createGuardedSubmitTransport, createHttpSubmitSend, createVaultLiveness, CRM_INTAKE_URL } from './submit-transport-guard.mjs';
+import { loadPqcWrapConfig, createPqcWrappedFetch } from './pqc-wrap.mjs';
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
@@ -91,10 +98,51 @@ async function ensureVaultDaemon(identityDir) {
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
-const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: options.fetchImpl || globalThis.fetch, installationProvider: () => installationMetadata(identityDir) });
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
+// Flagship Part 3: PQC wrap on the Ronin-controlled egress seam.
+// loadPqcWrapConfig is inert unless SCRIPTURE_ARMOR_PQC_WRAP=1; when
+// enabled it loads this identity plus the pinned server peer block
+// and refuses loudly if either is unusable, so wrapped egress can
+// never degrade silently into plaintext. Default off: the live
+// ronininc.org endpoints cannot unwrap yet (see pqc-wrap.mjs).
+const pqcWrapConfig = loadPqcWrapConfig({ identityDir });
+const egressFetch = pqcWrapConfig.enabled
+  ? createPqcWrappedFetch({ core: pqcWrapConfig.core, fetchImpl: options.fetchImpl || globalThis.fetch })
+  : (options.fetchImpl || globalThis.fetch);
+const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: egressFetch, installationProvider: () => installationMetadata(identityDir) });
 const nativeReviewToken=options.nativeReviewToken||null;
 const originalEjection=createOriginalEjection({identityDir});
+// Flagship Part 1: the firewall bridge is the dashboard's one seam
+// to the carried-over card-lane firewall set (firewall/). Its
+// status reads are capability-probed and fail LOUD — a missing or
+// unreadable piece reports the state as unknown, never as a quiet
+// "not installed". firewallState caches the last proven read for
+// /api/status, the way `protection` caches the daemon read; it
+// stays null until a read actually proves something.
+const firewall=createFirewallBridge({identityDir});
+let firewallState=null;
+// Flagship Part 2: the updater core's inputs. The version is the
+// bundle's own, passed by the shell at spawn; without it the check
+// compares against 0.0.0 — unreachable in practice, because an
+// unprovisioned key slot refuses before any compare. The key slot
+// is a file that ships ABSENT until the owner provisions the
+// issuer keypair at publish time; absent => pinnedIssuerKey()
+// returns null => the core reports issuer-key-not-provisioned and
+// makes zero network requests.
+const armorVersion = process.env.SCRIPTURE_ARMOR_VERSION || '0.0.0';
+const issuerKeyPath = path.join(HERE, 'issuer-key.pem');
+const latestUrl = 'https://ronininc.org/armor/latest.json';
+const updateStagingDir = path.join(identityDir, 'update-staging');
+function pinnedIssuerKey() {
+  try { return fs.existsSync(issuerKeyPath) ? fs.readFileSync(issuerKeyPath, 'utf8') : null; } catch { return null; }
+}
+// Flagship Part 4: purge source registry. A completed native file
+// review mints a purge source id (returned to the page as
+// purgeSourceId) naming the reviewed original exactly the way the
+// ejection lane's sourceEjectionId does — the page references the
+// original by id, never by a path it supplies. Entries expire on
+// the ejection lane's own five-minute discipline.
+const purgeSources = new Map();
 let protection = { connected: false, state: 'checking', activeAirlocks: 0, runningActivations: 0, wholeDeviceCoverageVerified: false };
 let protectionCheckedAt = 0;
 let protectionCheck = null;
@@ -107,6 +155,28 @@ const migrationManifest = options.migrationManifest || null;
 
 const token = crypto.randomBytes(24).toString('base64url');
 const feedFile = path.join(identityDir, 'dashboard-feed.jsonl');
+// Completion watcher ownership (flagship Part 6, 2026-11-23): the
+// dashboard owns the completion watcher the way it owns vaultd — the
+// difference is mechanical, not conceptual. completion-watcher.mjs
+// ships as a library whose deliver() is injected by its caller; it
+// has no serve entry and no child process to spawn, so the dashboard
+// runs the sweep itself — on the listen interval and after each
+// recorded completion — with deliver() bound to a DRY-RUN sink that
+// appends the rendered payload to report-deliveries.log. No send
+// code, no network, no credentials: the live Resend path is a later,
+// owner-gated step, and this module never grows one.
+const completionsFile = path.join(identityDir, 'job-completions.jsonl');
+const completionStateFile = path.join(identityDir, 'completion-watcher-state.json');
+const deliveriesLog = path.join(identityDir, 'report-deliveries.log');
+let completionSweepRunning = false;
+async function ensureCompletionWatcher() {
+  if (completionSweepRunning) return;
+  completionSweepRunning = true;
+  try {
+    await processCompletionEvents({ eventsPath: completionsFile, statePath: completionStateFile, deliver: async (payload) => { fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 }); fs.appendFileSync(deliveriesLog, JSON.stringify(payload) + '\n'); } });
+  } catch (e) { console.log('armor dashboard: completion watcher sweep failed: ' + (e && e.message)); }
+  finally { completionSweepRunning = false; }
+}
 // Little Brother enrichment (INTEGRATION-NOTE-item-09-10.md Part A):
 // the bridge is built once per dashboard through the host wiring in
 // lb-host.mjs, lazily, on the first review that could carry endpoint
@@ -218,7 +288,7 @@ const requestSubmitter = createArmorSubmitter({
   vaultDir: submitVaultDir({ identityDir }),
   transport: options.submitTransport ?? createGuardedSubmitTransport({
     endpoint: CRM_INTAKE_URL,
-    send: createHttpSubmitSend({ endpoint: CRM_INTAKE_URL, fetchImpl: options.fetchImpl || globalThis.fetch }),
+    send: createHttpSubmitSend({ endpoint: CRM_INTAKE_URL, fetchImpl: egressFetch }),
     vaultAlive: createVaultLiveness({ socketPath: daemonSocketFor(identityDir) }),
   }),
 });
@@ -264,6 +334,7 @@ function status() {
     activated: Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity)),
     account: account.state(),
     protection,
+    firewall: firewallState,
     repositoryReview:repositoryReview.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: machineLabel(identity),
@@ -309,6 +380,30 @@ async function webTestResponse(input,res) {
       await enrichReviewResult(result);
       const critical=result.webTest.findings.filter(f=>f.severity==='critical').length;
       feed('web-test',`Full web test: ${result.webTest.findings.length} behavior findings (${critical} critical), danger ${result.risk.level}. The page ran only inside the sealed test cell.`);
+      // Flagship Part 6: every completed native web test leaves one
+      // completion record on the ledger the completion watcher owns.
+      // A ledger failure never fails the web test the user asked for.
+      let completionJobId = null;
+      try {
+        const record = completionRecordForWebTest({ url: result.webTest.url, findings: result.webTest.findings, danger: result.risk.level, coverage: result.webTest.summary?.coverage || {}, durationMs: result.webTest.durationMs, registeredEmail: (account.state() && account.state().email) || null, createdAt: new Date().toISOString() });
+        completionJobId = record.jobId;
+        fs.appendFileSync(completionsFile, JSON.stringify(record) + '\n');
+        void ensureCompletionWatcher();
+      } catch (error) { feed('completion-ledger', 'The completion record could not be written: ' + error.message); }
+      // Flagship Part 8, step 4: enforcement feed. A verdict that
+      // condemns a host (critical/high behavior findings) records
+      // that host's addresses into the firewall blocklist feed
+      // (blocklist-feed.mjs), logged against this run's completion
+      // record. A feed failure never fails the web test. The pf
+      // anchor itself is reloaded by the firewall layer at its
+      // next anchor load — this app holds no privileged channel
+      // to pfctl, and the feed line says so rather than claiming
+      // the running anchor changed.
+      try {
+        const fed = await recordBlocklistVerdicts({ identityDir, target: result.webTest.url, findings: result.webTest.findings, runId: completionJobId, lookup: async (host) => dnsPromises.lookup(host, { all: true, verbatim: true }) });
+        if (fed.added.length) feed('firewall-blocklist', `Web test verdict condemned ${[...new Set(fed.added.map((e) => e.host))].join(', ')}: ${fed.added.length} address entr${fed.added.length === 1 ? 'y' : 'ies'} added to the firewall blocklist feed (${fed.feedPath}). The pf anchor takes the feed at the firewall layer's next anchor load.`);
+        if (fed.unresolved.length) feed('firewall-blocklist', 'Condemned host(s) could not be resolved for the blocklist feed: ' + fed.unresolved.join(', ') + '. Nothing was recorded for them.');
+      } catch (error) { feed('firewall-blocklist', 'The blocklist feed could not be written: ' + error.message); }
       return json(res,200,{ok:true,review:result,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
     }finally{intake?.bytes.fill(0);device?.start('resume');}
 }
@@ -333,13 +428,91 @@ async function reviewLinkResponse(input,res) {
     }finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 
+async function batchIntakeResponse(input,res) {
+  // Flagship Part 7 intake: pasted text, or a dropped file's text, is
+  // parsed HERE — server-side, by batch-intake.mjs — and the caller
+  // receives one job per link in the shipped native-webtest route
+  // shape, to run sequentially through the native chain. A dropped
+  // file that is not a link list returns isLinkList:false with no
+  // jobs, so the page falls back to the ordinary single-file review.
+  if (typeof input.fileText === 'string') {
+    const parsed = parseLinkListFile(Buffer.from(input.fileText, 'utf8'), typeof input.fileName === 'string' ? input.fileName : 'dropped-file.txt');
+    if (!parsed.isLinkList) return json(res, 200, { ok: true, isLinkList: false, jobs: [], rejectedLines: parsed.rejectedLines.length });
+    return json(res, 200, { ok: true, isLinkList: true, jobs: createBatchJobs(parsed.links, { source: 'file' }), count: parsed.links.length });
+  }
+  if (typeof input.text === 'string') {
+    const { links, truncated } = extractLinks(input.text);
+    const jobs = createBatchJobs(links, { source: 'paste' });
+    return json(res, 200, { ok: true, isLinkList: false, truncated, jobs, count: jobs.length });
+  }
+  return json(res, 400, { ok: false, error: 'Batch intake needs pasted text or the text of a dropped file.' });
+}
+
+async function firewallStatusResponse(input,res) {
+  // Flagship Part 1: the protection panel's firewall field, read
+  // through the bridge from the carried-over status pieces. An
+  // unreadable state is a 503 with the state named unknown — the
+  // panel must never be handed a guessed "not installed".
+  const result = await firewall.status();
+  if (!result.ok) return json(res, 503, { ok: false, error: result.error, firewall: { anchor: firewall.anchor, state: 'unknown' } });
+  // Part 8: the verdict blocklist is inspectable from this same
+  // payload — the panel reads the count and the condemned hosts
+  // from the feed log the web-test lane appends to.
+  const blocklist = readBlocklistLog(identityDir);
+  firewallState = { ...result.firewall, blocklist: { count: blocklist.count, hosts: blocklist.hosts } };
+  return json(res, 200, { ok: true, firewall: firewallState });
+}
+
+async function firewallInstallResponse(input,res) {
+  // Flagship Part 1: starts the carried-over first-install (pf
+  // anchor + boot LaunchDaemon, behind the one-time admin prompt
+  // inside that piece). The route answers 202 STARTED — never
+  // "installed": the outcome is proven by a later status read once
+  // the anchor is actually live, exactly as the card lane proved
+  // it (pfctl probe + blocklist curl on the Mac seat).
+  const result = firewall.install();
+  if (!result.ok) return json(res, 500, { ok: false, error: result.error });
+  if (result.started) feed('firewall-install', 'Firewall first-install started from the app; its log is at ' + result.log + '. Its outcome is reported by the firewall status read, not by this start.');
+  return json(res, 202, { ok: true, started: result.started, alreadyRunning: Boolean(result.alreadyRunning), log: result.log });
+}
+
+async function purgeResponse(input,res) {
+  // Flagship Part 4: purge the flagged original of a completed
+  // native review. The body mirrors the eject-original contract —
+  // the original is referenced by the id the review minted
+  // (purgeSourceId), never by a page-supplied path — and carries
+  // the review's findings, from which purge.mjs derives its
+  // targets (a source with no recorded hash yields NO targets;
+  // standing is never invented). Dry-run is the default; a live
+  // run requires the body's confirm to equal purge.mjs's own
+  // PURGE_CONFIRM_TOKEN. The response is purge.mjs's receipt
+  // manifest, verbatim, under `purge`.
+  const entry = typeof input.id === 'string' ? purgeSources.get(input.id) : null;
+  if (!entry) return json(res, 400, { ok: false, error: 'Purge source expired or unknown. Review the file again.' });
+  if (entry.until < Date.now()) { purgeSources.delete(input.id); return json(res, 400, { ok: false, error: 'Purge source expired. Review the file again.' }); }
+  if (!Array.isArray(input.findings)) return json(res, 400, { ok: false, error: 'Purge needs the review\u2019s findings.' });
+  const targets = targetsFromReviewFindings(input.findings, { path: entry.path, contentSha256: entry.contentSha256 });
+  if (!targets.length) return json(res, 422, { ok: false, error: 'This review recorded no content hash for its original, so purge standing cannot be proven. Nothing was purged.' });
+  const dryRun = input.dryRun !== false;
+  const action = input.action === 'remove' ? 'remove' : 'quarantine';
+  const receiptPath = path.join(identityDir, 'purge-receipts', 'purge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json');
+  await device?.stop();
+  try {
+    const manifest = await purgeFlaggedFiles({ targets, identityDir, dryRun, confirm: typeof input.confirm === 'string' ? input.confirm : '', action, receiptPath });
+    if (manifest.fatal) return json(res, 400, { ok: false, error: manifest.fatal, purge: manifest });
+    if (!dryRun) purgeSources.delete(input.id);
+    feed('purge', `Purge ${dryRun ? 'dry run' : 'live run'} over ${manifest.summary.total} flagged original(s): ${manifest.summary.purged} purged, ${manifest.summary.wouldPurge} would purge, ${manifest.summary.refused} refused, ${manifest.summary.absent} already absent.`);
+    return json(res, 200, { ok: true, purge: manifest });
+  } finally { device?.start('resume'); }
+}
+
 async function api(req, res, url) {
-  if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest'].includes(url.pathname)) {
+  if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest','/api/review/native-batch','/api/review/native-firewall-status','/api/review/native-firewall-install','/api/review/native-purge'].includes(url.pathname)) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
     try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
-    const input=await body(req, url.pathname==='/api/review/native-webtest' ? 2*1024*1024 : undefined);
+    const input=await body(req, ['/api/review/native-webtest','/api/review/native-batch'].includes(url.pathname) ? 2*1024*1024 : undefined);
     if(url.pathname==='/api/review/native-report'){
       const file=repositoryReview.report(input.id);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});fs.createReadStream(file).pipe(res);return;
     }
@@ -358,6 +531,10 @@ async function api(req, res, url) {
     }
     if(url.pathname==='/api/review/native-link')return reviewLinkResponse(input,res);
     if(url.pathname==='/api/review/native-webtest')return webTestResponse(input,res);
+    if(url.pathname==='/api/review/native-batch')return batchIntakeResponse(input,res);
+    if(url.pathname==='/api/review/native-firewall-status')return firewallStatusResponse(input,res);
+    if(url.pathname==='/api/review/native-firewall-install')return firewallInstallResponse(input,res);
+    if(url.pathname==='/api/review/native-purge')return purgeResponse(input,res);
     if(url.pathname==='/api/review/eject-original') {
       if(input.confirm!=='PERMANENTLY_REMOVE_REVIEWED_FILE')return json(res,400,{ok:false,error:'Native owner confirmation is required.'});
       await device?.stop();
@@ -373,9 +550,11 @@ async function api(req, res, url) {
         return reviewUploadedFile(source.bytes,path.basename(source.target.path),{readRoots:reviewToolRoots(source.bytes,path.basename(source.target.path)),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
       });
       const sourceEjectionId=originalEjection.register(source,review);
+      let purgeSourceId=null;
+      if(review.contentSha256&&source?.target?.path){purgeSourceId=crypto.randomUUID();purgeSources.set(purgeSourceId,{path:source.target.path,contentSha256:review.contentSha256,until:Date.now()+5*60000});for(const [pid,entry] of purgeSources)if(entry.until<Date.now())purgeSources.delete(pid);}
       await enrichReviewResult(review);
       feed('native-file-review',`Native file review: ${review.disposition}, danger ${review.risk.level}. Original removal requires confirmation.`);
-      return json(res,200,{ok:true,review,sourceEjectionId,nativeSourcePath:source.target.path});
+      return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,nativeSourcePath:source.target.path});
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
   if (req.headers['x-scripture-armor-token'] !== token) return json(res, 403, { ok: false, error: 'forbidden' });
@@ -389,6 +568,24 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true, palette });
     }
     return json(res, 405, { ok: false, error: 'method not allowed' });
+  }
+  if (url.pathname === '/api/update/check') {
+    if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'method not allowed' });
+    const result = await checkForUpdates({ currentVersion: armorVersion, latestUrl, pinnedPublicKeyPem: pinnedIssuerKey() });
+    return json(res, 200, { ok: true, ...result });
+  }
+  if (url.pathname === '/api/update/stage') {
+    if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'method not allowed' });
+    const input = await body(req);
+    // Never stage a manifest the page supplies: re-check, then
+    // stage only the verified latest at the requested version.
+    const check = await checkForUpdates({ currentVersion: armorVersion, latestUrl, pinnedPublicKeyPem: pinnedIssuerKey() });
+    if (check.status !== 'update-available') return json(res, 409, { ok: false, error: 'No verified update is available to stage.', status: check.status });
+    if (typeof input.version !== 'string' || input.version !== check.latest.version) return json(res, 409, { ok: false, error: 'The requested version is not the verified update.' });
+    const staged = await stageUpdate({ latest: check.latest, stagingDir: updateStagingDir });
+    if (staged.status !== 'staged') return json(res, 502, { ok: false, error: 'The update could not be staged.', ...staged });
+    feed('update-staged', `Update ${check.latest.version} staged and hash-verified at ${staged.path}.`);
+    return json(res, 200, { ok: true, staged: { version: check.latest.version, path: staged.path, sha256: staged.sha256, size: staged.size } });
   }
   if (req.method === 'GET' && url.pathname === '/api/account/me') {
     try { await account.ensureAuthenticated(); return json(res, 200, { ok: true, ...account.state() }); }
@@ -559,6 +756,23 @@ server.on('close',()=>{repositoryReview.close();void device?.stop();});
 return server;
 }
 
+// Module-scope completion sweep for the standalone entry point below.
+// ensureCompletionWatcher() is scoped inside createArmorDashboard (it
+// closes over the factory's identityDir) and fires after each recorded
+// completion; the entry point is outside the factory, so it runs this
+// twin — same files, same dry-run sink — on listen and on the interval.
+// (2026-11-23: the entry point previously called the factory-scoped
+// name directly and the service died at startup with a ReferenceError.)
+let completionSweepMainRunning = false;
+async function runCompletionSweep(identityDir) {
+  if (completionSweepMainRunning) return;
+  completionSweepMainRunning = true;
+  try {
+    await processCompletionEvents({ eventsPath: path.join(identityDir, 'job-completions.jsonl'), statePath: path.join(identityDir, 'completion-watcher-state.json'), deliver: async (payload) => { fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(identityDir, 'report-deliveries.log'), JSON.stringify(payload) + '\n'); } });
+  } catch (e) { console.log('armor dashboard: completion watcher sweep failed: ' + (e && e.message)); }
+  finally { completionSweepMainRunning = false; }
+}
+
 if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLToPath(import.meta.url))) {
   if(fs.existsSync(path.join(HERE,'BUNDLE.json'))) process.env.SCRIPTURE_GHIDRA_HOME=preparePackagedAnalysisRuntime({bundleRoot:HERE});
   process.env._JAVA_OPTIONS='-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1';
@@ -572,5 +786,7 @@ if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLT
     console.log('Loopback only. The API requires this process\'s one-time token.');
     ensureVaultDaemon(identityDir);
     setInterval(() => { ensureVaultDaemon(identityDir); }, 30000).unref();
+    runCompletionSweep(identityDir);
+    setInterval(() => { runCompletionSweep(identityDir); }, 30000).unref();
   });
 }

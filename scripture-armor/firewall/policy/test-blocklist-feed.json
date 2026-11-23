@@ -1,0 +1,10 @@
+{
+  "schema": "scripture-armor.blocklist-feed/1",
+  "feedId": "scripture-armor-blocklist",
+  "revision": 1,
+  "label": "TEST FEED ONLY: RFC 5737 / RFC 3849 documentation ranges standing in for known-malicious destinations. Not a real threat feed.",
+  "entries": [
+    { "cidr": "203.0.113.0/24", "reason": "TEST: RFC 5737 TEST-NET-3 used as a stand-in malicious range" },
+    { "cidr": "2001:db8::/32", "reason": "TEST: RFC 3849 documentation prefix used as a stand-in malicious range" }
+  ]
+}

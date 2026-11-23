@@ -1,0 +1,87 @@
+*** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: 'NSXPCInterface: Unable to get extended method signature from Protocol data (ArmorPolicyControl / replacePolicy:reply:). Use of clang is required for NSXPCInterface.'
+*** First throw call stack:
+(
+	0   CoreFoundation                      0x00000001876c31f0 __exceptionPreprocess + 176
+	1   libobjc.A.dylib                     0x000000018713e91c objc_exception_throw + 88
+	2   Foundation                          0x0000000188e60198 setProtocolMetadataWithSignature + 0
+	3   Foundation                          0x0000000188e5fe2c setProtocolMetadata + 260
+	4   Foundation                          0x0000000188e5fcac -[NSXPCInterface setProtocol:] + 280
+	5   Foundation                          0x0000000188e68a2c +[NSXPCInterface interfaceWithProtocol:] + 44
+	6   ???                                 0x00000001190f7e58 0x0 + 4715413080
+	7   ???                                 0x00000001190f1920 0x0 + 4715387168
+	8   swift-frontend                      0x0000000104dc0ccc _ZN4llvm3orc9runAsMainEPFiiPPcENS_8ArrayRefINSt3__112basic_stringIcNS6_11char_traitsIcEENS6_9allocatorIcEEEEEENS6_8optionalINS_9StringRefEEE + 668
+	9   swift-frontend                      0x0000000104cc5cbc _ZN5swift8SwiftJIT7runMainEN4llvm8ArrayRefINSt3__112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEEEE + 636
+	10  swift-frontend                      0x0000000104cd0fac _ZN5swift14RunImmediatelyERNS_16CompilerInstanceERKNSt3__16vectorINS2_12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEENS7_IS9_EEEERKNS_12IRGenOptionsERKNS_10SILOptionsEONS2_10unique_ptrI	11  swift-frontend                      0x0000000104c46e08 _ZL35processCommandLineAndRunImmediatelyRN5swift16CompilerInstanceEONSt3__110unique_ptrINS_9SILModuleENS2_14default_deleteIS4_EEEEN4llvm12PointerUnionIJPNS_10ModuleDeclEPNS_10SourceFileEEEEPNS_16	12  swift-frontend                      0x0000000104c401f8 _ZL29performCompileStepsPostSILGenRN5swift16CompilerInstanceENSt3__110unique_ptrINS_9SILModuleENS2_14default_deleteIS4_EEEEN4llvm12PointerUnionIJPNS_10ModuleDeclEPNS_10SourceFileEEEERKNS_20Primar	13  swift-frontend                      0x0000000104c3f28c _ZN5swift27performCompileStepsPostSemaERNS_16CompilerInstanceERiPNS_16FrontendObserverEN4llvm8ArrayRefIPKcEE + 2680
+	14  swift-frontend                      0x0000000104c44c74 _ZL14performCompileRN5swift16CompilerInstanceERiPNS_16FrontendObserverEN4llvm8ArrayRefIPKcEE + 4208
+	15  swift-frontend                      0x0000000104c412d4 _ZN5swift15performFrontendEN4llvm8ArrayRefIPKcEES3_PvPNS_16FrontendObserverE + 3460
+	16  swift-frontend                      0x00000001049aab64 _ZN5swift9mainEntryEiPPKc + 5156
+	17  dyld                                0x00000001871cc4e4 start + 6992
+)
+libc++abi: terminating due to uncaught exception of type NSException
+PASS: canonical IPv6 deny
+PASS: default allow
+PASS: unresolved hostname refused
+PASS: valid signed current membership policy
+PASS: expired membership
+PASS: wrong device binding
+PASS: replayed revision
+PASS: wrong signer
+PASS: tampered payload
+PASS: unprovisioned key
+PASS: duplicate rules
+11/11 policy checks passed. No native attachment tested.
+PASS: stored signature verified
+PASS: atomic policy replacement
+PASS: rollback refused
+PASS: expiry retains signed protective policy
+PASS: renewal after expiry
+PASS: deleted state cannot reset revision
+PASS: symlink policy refused
+PASS: control requires signed team and app
+PASS: requirement injection refused
+PASS: missing OS audit token refused
+10/10 persistence/control checks passed; live IPC/signing not tested
+PASS: reload acknowledges installed snapshot
+PASS: apply failure retains prior snapshot
+PASS: replayed reload refused
+PASS: concurrent reload rejected
+PASS: stop prevents pending snapshot resurrection
+PASS: stopped provider has no snapshot
+PASS: exclusive initial bootstrap
+PASS: bootstrap cannot overwrite
+8/8 bootstrap/reload checks passed
+Stack dump:
+0.	Program arguments: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -interpret /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/XPCCombined.swift -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -no-color-diagnostics -Xcc -fno-color-diagnostics -new-driver-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -empty-abi-descriptor -import-objc-header /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/ArmorPolicyControl.h -no-auto-bridging-header-chaining -module-name XPCCombined -disable-clang-spi -target-sdk-version 27.2 -target-sdk-name macosx27.2 -external-plugin-path /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server -external-plugin-path /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/local/lib/swift/host/plugins#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server -in-process-plugin-server-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/lib/swift/host/plugins
+1.	Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+2.	Compiling with effective version 5.10
+3.	While running user code "/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/XPCCombined.swift"
+Stack dump without symbol names (ensure you have llvm-symbolizer in your PATH or set the environment var `LLVM_SYMBOLIZER_PATH` to point to it):
+0  swift-frontend           0x000000010ad82bb8 llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) + 56
+1  swift-frontend           0x000000010ad80714 llvm::sys::RunSignalHandlers() + 172
+2  swift-frontend           0x000000010ad83190 SignalHandler(int, __siginfo*, void*) + 356
+3  libsystem_platform.dylib 0x00000001875a1744 _sigtramp + 56
+4  libsystem_pthread.dylib  0x00000001875978d8 pthread_kill + 296
+5  libsystem_c.dylib        0x000000018749d978 abort + 148
+6  libc++abi.dylib          0x000000018754e72c __cxxabiv1::__shim_type_info::~__shim_type_info() + 0
+7  libc++abi.dylib          0x000000018753b588 std::set_unexpected(void (*)()) + 0
+8  libobjc.A.dylib          0x0000000187148894 _objc_terminate() + 156
+9  libc++abi.dylib          0x000000018754b75c std::__terminate(void (*)()) + 16
+10 libc++abi.dylib          0x000000018754dbe4 __cxa_get_exception_ptr + 0
+11 libc++abi.dylib          0x000000018753a09c __cxa_get_globals + 0
+12 libobjc.A.dylib          0x000000018713ea84 objc_exception_throw + 448
+13 Foundation               0x0000000188e60198 setProtocolMetadataWithSignature + 0
+14 Foundation               0x0000000188e5fe2c setProtocolMetadata + 260
+15 Foundation               0x0000000188e5fcac -[NSXPCInterface setProtocol:] + 280
+16 Foundation               0x0000000188e68a2c +[NSXPCInterface interfaceWithProtocol:] + 44
+17 (error)                  0x00000001190f7e58
+18 (error)                  0x00000001190f1920
+19 swift-frontend           0x0000000104dc0ccc llvm::orc::runAsMain(int (*)(int, char**), llvm::ArrayRef<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>, std::__1::optional<llvm::StringRef>) + 668
+20 swift-frontend           0x0000000104cc5cbc swift::SwiftJIT::runMain(llvm::ArrayRef<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>) + 636
+21 swift-frontend           0x0000000104cd0fac swift::RunImmediately(swift::CompilerInstance&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>> const&, swift::IRGenOptions const&, swift::SILOptions const&, std::__1::unique_ptr<swift::SILModule, std::__1::default_delete<swift::SILModule>>&&) + 964
+22 swift-frontend           0x0000000104c46e08 processCommandLineAndRunImmediately(swift::CompilerInstance&, std::__1::unique_ptr<swift::SILModule, std::__1::default_delete<swift::SILModule>>&&, llvm::PointerUnion<swift::ModuleDecl*, swift::SourceFile*>, swift::FrontendObserver*, int&) + 484
+23 swift-frontend           0x0000000104c401f8 performCompileStepsPostSILGen(swift::CompilerInstance&, std::__1::unique_ptr<swift::SILModule, std::__1::default_delete<swift::SILModule>>, llvm::PointerUnion<swift::ModuleDecl*, swift::SourceFile*>, swift::PrimarySpecificPaths const&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>, llvm::ArrayRef<swift::PrimarySpecificPaths>) + 2388
+24 swift-frontend           0x0000000104c3f28c swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) + 2680
+25 swift-frontend           0x0000000104c44c74 performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) + 4208
+26 swift-frontend           0x0000000104c412d4 swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) + 3460
+27 swift-frontend           0x00000001049aab64 swift::mainEntry(int, char const**) + 5156
+28 dyld                     0x00000001871cc4e4 start + 6992

@@ -1,0 +1,29 @@
+# 2026-11-17T03:16:12Z /sbin/pfctl -nvf armor.pf.conf  (parse only, -n = never loaded; run as robbiebrown, no sudo)
+ProductName:		macOS ProductVersion:		26.6.2 BuildVersion:		25G83 
+pfctl: Use of -f option, could result in flushing of rules
+present in the main ruleset added by the system at startup.
+See /etc/pf.conf for further details.
+
+table <armor_block4> const { 203.0.113.0/24 }
+table <armor_block6> const { 2001:db8::/32 }
+block return out quick inet from any to <armor_block4>
+block return out quick inet6 from any to <armor_block6>
+block drop in quick inet from <armor_block4> to any
+block drop in quick inet6 from <armor_block6> to any
+pass quick on lo0 all no state
+pass in quick inet proto udp from any port = 67 to any port = 68 keep state
+pass in quick inet6 proto udp from fe80::/10 port = 547 to any port = 546 keep state
+pass in quick inet6 proto ipv6-icmp from fe80::/10 to fe80::/10 icmp6-type routersol keep state
+pass in quick inet6 proto ipv6-icmp from fe80::/10 to fe80::/10 icmp6-type routeradv keep state
+pass in quick inet6 proto ipv6-icmp from fe80::/10 to ff02::/16 icmp6-type routersol keep state
+pass in quick inet6 proto ipv6-icmp from fe80::/10 to ff02::/16 icmp6-type routeradv keep state
+pass in quick inet6 proto ipv6-icmp from fe80::/10 to any icmp6-type groupqry keep state
+pass in quick inet6 proto ipv6-icmp from :: to ff02::/16 icmp6-type routersol keep state
+pass in quick inet6 proto ipv6-icmp from :: to ff02::/16 icmp6-type routeradv keep state
+pass in quick inet6 proto ipv6-icmp from :: to fe80::/10 icmp6-type routersol keep state
+pass in quick inet6 proto ipv6-icmp from :: to fe80::/10 icmp6-type routeradv keep state
+pass in quick inet6 proto ipv6-icmp all icmp6-type neighbrsol keep state
+pass in quick inet6 proto ipv6-icmp all icmp6-type neighbradv keep state
+pass out quick all flags S/SA keep state
+block drop in quick all
+exit=0

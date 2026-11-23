@@ -83,6 +83,12 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var webProbe: WebProbe?
   private var webProbeBusy = false
   private var originalReviewReceipts: [String:String] = [:]
+  private var pasteboardTimer: Timer?
+  private var pasteboardChangeCount = NSPasteboard.general.changeCount
+  private var clipboardVerdictItem: NSMenuItem?
+  private var clipboardBusy = false
+  private var updatePendingURL: URL { (try? serviceLogURL().deletingLastPathComponent().appendingPathComponent("update-pending.json")) ?? Bundle.main.bundleURL }
+  private var updateHealthURL: URL { (try? serviceLogURL().deletingLastPathComponent().appendingPathComponent("update-health.json")) ?? Bundle.main.bundleURL }
   #if ARMOR_REVIEW_UI_TESTS
   private var proofDirectory: URL?
   #endif
@@ -94,6 +100,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
     installMenus()
     installStatusItem()
+    startPasteboardWatch()
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.preferences.setValue(false, forKey: "developerExtrasEnabled")
@@ -104,6 +111,11 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     configuration.userContentController.add(self, name: "armorSaveFindingReport")
     configuration.userContentController.add(self, name: "armorDropGeometry")
     configuration.userContentController.add(self, name: "armorWebTest")
+    configuration.userContentController.add(self, name: "armorBatchIntake")
+    configuration.userContentController.add(self, name: "armorUpdateInstall")
+    configuration.userContentController.add(self, name: "armorFirewallStatus")
+    configuration.userContentController.add(self, name: "armorFirewallInstall")
+    configuration.userContentController.add(self, name: "armorPurge")
     let reviewView = ReviewDropView(frame: .zero)
     reviewView.isHidden=true;reviewView.setAccessibilityElement(false)
     reviewView.chooseFile={ [weak self] in self?.chooseNativeReviewFile() }
@@ -228,6 +240,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     process.standardError = logHandle
     process.environment = ProcessInfo.processInfo.environment.merging([
       "SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN": nativeReviewToken,
+      "SCRIPTURE_ARMOR_VERSION": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0",
       "SCRIPTURE_GHIDRA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/ghidra").path,
       "GHIDRA_HEADLESS_MAXMEM": "512M",
       "_JAVA_OPTIONS": "-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1",
@@ -278,6 +291,13 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         guard let self, self.dashboardURL == nil, let url = URL(string: value) else { return }
         self.dashboardURL = url
         self.startStatusPolling()
+        if FileManager.default.fileExists(atPath: self.updatePendingURL.path) {
+          let health: [String: Any] = ["ok": true, "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0", "at": ISO8601DateFormatter().string(from: Date())]
+          if let data = try? JSONSerialization.data(withJSONObject: health) {
+            try? data.write(to: self.updateHealthURL, options: .atomic)
+          }
+          try? FileManager.default.removeItem(at: self.updatePendingURL)
+        }
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "native", value: "1")]
         self.webView.load(URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
@@ -303,6 +323,10 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     detailItem.isHidden = true
     menu.addItem(detailItem)
     statusDetailItem = detailItem
+    let verdictItem = NSMenuItem(title: "Link scan: nothing scanned yet", action: nil, keyEquivalent: "")
+    verdictItem.isEnabled = false
+    menu.addItem(verdictItem)
+    clipboardVerdictItem = verdictItem
     menu.addItem(NSMenuItem.separator())
     let openItem = NSMenuItem(title: "Open Scripture Armor", action: #selector(showMainWindow), keyEquivalent: "")
     openItem.target = self
@@ -370,6 +394,8 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   }
 
   private func stopDashboard() {
+    pasteboardTimer?.invalidate()
+    pasteboardTimer = nil
     statusTimer?.invalidate()
     statusTimer = nil
     serviceLogTimer?.invalidate()
@@ -402,9 +428,52 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     nativeReviewRequest("/api/review/native-file", body: ["path":url.path])
   }
 
-  private func nativeReviewRequest(_ route: String, body: [String: String]) {
+  private func deliverBatchJobs(_ payload: [String: Any]) {
+    let script = "if(typeof showBatchJobs==='function')showBatchJobs(result)"
+    self.webView.callAsyncJavaScript(script, arguments: ["result": payload], in: nil, in: .page, completionHandler: nil)
+  }
+
+  private func deliverPurgeReceipt(_ payload: [String: Any]) {
+    let script = "if(typeof showPurgeReceipt==='function')showPurgeReceipt(result)"
+    self.webView.callAsyncJavaScript(script, arguments: ["result": payload], in: nil, in: .page, completionHandler: nil)
+  }
+
+  private func deliverFirewallStatus(_ payload: [String: Any]) {
+    let script = "if(typeof showFirewallStatus==='function')showFirewallStatus(result)"
+    self.webView.callAsyncJavaScript(script, arguments: ["result": payload], in: nil, in: .page, completionHandler: nil)
+  }
+
+  private func deliverFirewallInstall(_ payload: [String: Any]) {
+    let script = "if(typeof showFirewallInstall==='function')showFirewallInstall(result)"
+    self.webView.callAsyncJavaScript(script, arguments: ["result": payload], in: nil, in: .page, completionHandler: nil)
+  }
+
+  private func beginUpdateSwap(version: String, dmgPath: String, sha256: String) {
+    let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ArmorUpdateHelper")
+    guard FileManager.default.isExecutableFile(atPath: helper.path) else {
+      let alert = NSAlert(); alert.messageText = "Update cannot be installed from here"
+      alert.informativeText = "This build does not carry the update helper. The staged download was left untouched at \(dmgPath)."
+      alert.beginSheetModal(for: window); return
+    }
+    let logDir = (try? serviceLogURL().deletingLastPathComponent()) ?? Bundle.main.bundleURL
+    let health = logDir.appendingPathComponent("update-health.json")
+    let log = logDir.appendingPathComponent("update-helper.log")
+    let process = Process()
+    process.executableURL = helper
+    process.arguments = ["--dmg", dmgPath, "--sha256", sha256, "--version", version,
+                         "--app", Bundle.main.bundleURL.path, "--pid", String(ProcessInfo.processInfo.processIdentifier),
+                         "--health-file", health.path, "--log", log.path]
+    do { try process.run() } catch {
+      let alert = NSAlert(); alert.messageText = "Update helper did not start"
+      alert.informativeText = "The update was not installed. The current build is untouched. \(error.localizedDescription)"
+      alert.beginSheetModal(for: window); return
+    }
+    NSApp.terminate(nil)
+  }
+
+  private func nativeReviewRequest(_ route: String, body: [String: Any]) {
     guard !nativeReviewBusy, let base = dashboardURL,
-          ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest"].contains(route),
+          ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
     nativeReviewBusy = true
     var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval:45)
@@ -420,7 +489,39 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
         guard let self else { return }; self.nativeReviewBusy = false
         guard let data, error == nil, data.count <= 1024*1024,
               var result = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else {
+          if route == "/api/review/native-batch" {
+            self.deliverBatchJobs(["ok": false, "error": "The batch request did not finish."])
+            return
+          }
+          if route == "/api/review/native-purge" {
+            self.deliverPurgeReceipt(["ok": false, "error": "The purge request did not finish."])
+            return
+          }
+          if route == "/api/review/native-firewall-status" {
+            self.deliverFirewallStatus(["ok": false, "state": "unknown", "error": "The firewall status request did not finish."])
+            return
+          }
+          if route == "/api/review/native-firewall-install" {
+            self.deliverFirewallInstall(["ok": false, "error": "The firewall install request did not finish."])
+            return
+          }
           let alert=NSAlert(); alert.messageText="Review did not finish"; alert.informativeText="No removal receipt was received. The file is not reported as removed."; alert.runModal(); return
+        }
+        if route == "/api/review/native-batch" {
+          self.deliverBatchJobs(result)
+          return
+        }
+        if route == "/api/review/native-purge" {
+          self.deliverPurgeReceipt(result)
+          return
+        }
+        if route == "/api/review/native-firewall-status" {
+          self.deliverFirewallStatus(result)
+          return
+        }
+        if route == "/api/review/native-firewall-install" {
+          self.deliverFirewallInstall(result)
+          return
         }
         if route == "/api/review/native-retain" {
           guard result["ok"] as? Bool == true,let text=result["retainedText"] as? String,text.utf8.count<=131072 else{
@@ -433,7 +534,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
           };return
         }
         self.originalReviewReceipts.removeAll()
-        if let id = result["sourceEjectionId"] as? String, let sourcePath = result["nativeSourcePath"] as? String ?? body["path"] { self.originalReviewReceipts[id] = sourcePath }
+        if let id = result["sourceEjectionId"] as? String, let sourcePath = result["nativeSourcePath"] as? String ?? (body["path"] as? String) { self.originalReviewReceipts[id] = sourcePath }
         result.removeValue(forKey:"nativeSourcePath")
         let script = result["repositoryJob"] != nil ? "if(typeof showRepositoryProgress==='function')showRepositoryProgress(result.repositoryJob)" : result["review"] != nil ? "if(typeof showReview==='function')showReview(result)" : "if(typeof showEjection==='function')showEjection(result)"
         self.webView.callAsyncJavaScript(script, arguments:["result":result], in:nil, in:.page, completionHandler:nil)
@@ -472,6 +573,81 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       panel.beginSheetModal(for:window) { [weak self] response in
         guard response == .OK, let file=panel.url else { return }; self?.reviewNativeFile(file)
       }
+  }
+
+  // Scan-on-copy (flagship Part 8, step 2): a timer-polled
+  // NSPasteboard changeCount watcher. When the clipboard gains a
+  // single public HTTPS URL, it runs through the same WebProbe
+  // sealed cell as every other web test, and the verdict is shown
+  // on the menu-bar status item's menu (the surface this shell
+  // already owns). Non-URL clipboard content is ignored and never
+  // logged. The watcher starts with the app; stopDashboard()
+  // invalidates its timer at termination.
+  private func startPasteboardWatch() {
+    pasteboardChangeCount = NSPasteboard.general.changeCount
+    pasteboardTimer?.invalidate()
+    pasteboardTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.checkPasteboard() }
+  }
+
+  private func checkPasteboard() {
+    let pasteboard = NSPasteboard.general
+    guard pasteboard.changeCount != pasteboardChangeCount else { return }
+    pasteboardChangeCount = pasteboard.changeCount
+    guard let raw = pasteboard.string(forType: .string) else { return }
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.count <= 4096, !text.contains(" "), !text.contains("\n"),
+          let url = URL(string: text), url.scheme?.lowercased() == "https", url.host != nil else { return }
+    if webProbeBusy || nativeReviewBusy || clipboardBusy {
+      showClipboardVerdict("Link scan: a copied link was not scanned - another test is running.")
+      return
+    }
+    runClipboardWebTest(text)
+  }
+
+  private func showClipboardVerdict(_ text: String) {
+    DispatchQueue.main.async { [weak self] in self?.clipboardVerdictItem?.title = text }
+  }
+
+  private func runClipboardWebTest(_ urlString: String) {
+    guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
+          let root = window.contentView, let base = dashboardURL else { return }
+    clipboardBusy = true
+    webProbeBusy = true
+    let probe = WebProbe()
+    webProbe = probe
+    probe.run(url: url, hostView: root) { [weak self] record in
+      guard let self else { return }
+      self.webProbeBusy = false
+      self.webProbe = nil
+      guard let endpoint = URL(string: "/api/review/native-webtest", relativeTo: base)?.absoluteURL else { self.clipboardBusy = false; return }
+      var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 45)
+      request.httpMethod = "POST"
+      request.setValue(base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.setValue(self.nativeReviewToken, forHTTPHeaderField: "x-armor-native-review-token")
+      request.httpBody = try? JSONSerialization.data(withJSONObject: ["url": urlString, "probe": record])
+      let session = URLSession(configuration: .ephemeral)
+      session.dataTask(with: request) { [weak self] data, _, error in
+        session.finishTasksAndInvalidate()
+        guard let self else { return }
+        self.clipboardBusy = false
+        let host = url.host ?? urlString
+        guard error == nil, let data, let result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              result["ok"] as? Bool == true, let review = result["review"] as? [String: Any] else {
+          var reason = "the test did not finish"
+          if let data, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let message = obj["error"] as? String { reason = message }
+          self.showClipboardVerdict("Link scan: \(host) could not be scanned - \(reason).")
+          return
+        }
+        let level = (review["risk"] as? [String: Any])?["level"] as? String ?? "unknown"
+        let findings = (review["webTest"] as? [String: Any])?["findings"] as? [Any] ?? []
+        if findings.isEmpty {
+          self.showClipboardVerdict("Link scan: \(host) - danger \(level.uppercased()). No issue was seen in this run.")
+        } else {
+          self.showClipboardVerdict("Link scan: \(host) - danger \(level.uppercased()) - \(findings.count) behavior finding\(findings.count == 1 ? "" : "s") in the watched run. Details are in the app.")
+        }
+      }.resume()
+    }
   }
 
   private func runWebTest(_ urlString: String) {
@@ -520,6 +696,73 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       guard localFrame(message.frameInfo), let body = message.body as? [String:String], body.count == 1,
         let target = body["url"], target.count <= 4096 else { return }
       runWebTest(target); return
+    }
+    if message.name == "armorBatchIntake" {
+      guard localFrame(message.frameInfo), let body = message.body as? [String: String] else { return }
+      if nativeReviewBusy {
+        deliverBatchJobs(["ok": false, "error": "Another review is running. Please wait."])
+        return
+      }
+      if body.count == 1, let text = body["text"] {
+        guard text.utf8.count <= 1_000_000 else {
+          deliverBatchJobs(["ok": false, "error": "That is too much text to scan as a batch. Paste fewer links at a time."])
+          return
+        }
+        nativeReviewRequest("/api/review/native-batch", body: ["text": text]); return
+      }
+      if body.count == 2, let fileText = body["fileText"], let fileName = body["fileName"], fileName.count <= 200 {
+        guard fileText.utf8.count <= 1_500_000 else {
+          deliverBatchJobs(["ok": false, "error": "That file is too large to scan as a link list. Split it and drop one part at a time."])
+          return
+        }
+        nativeReviewRequest("/api/review/native-batch", body: ["fileText": fileText, "fileName": fileName]); return
+      }
+      return
+    }
+    if message.name == "armorUpdateInstall" {
+      guard localFrame(message.frameInfo), let body = message.body as? [String: String], body.count == 3,
+        let version = body["version"], version.count <= 32,
+        let dmgPath = body["path"], dmgPath.hasSuffix(".dmg"), dmgPath.utf8.count <= 1024,
+        let sha = body["sha256"], sha.count == 64, sha.allSatisfy({ $0.isHexDigit }) else { return }
+      let alert = NSAlert(); alert.alertStyle = .critical
+      alert.messageText = "Install Scripture Armor \(version)?"
+      alert.informativeText = "The downloaded update was verified against its signed record before it was staged. Scripture Armor will quit, replace itself, and relaunch. If the new build does not start cleanly, the current build is restored automatically. Nothing is installed if you cancel."
+      alert.addButton(withTitle: "Cancel"); alert.addButton(withTitle: "Install and Relaunch")
+      alert.beginSheetModal(for: window) { [weak self] response in
+        guard let self, response == .alertSecondButtonReturn else { return }
+        self.beginUpdateSwap(version: version, dmgPath: dmgPath, sha256: sha)
+      }
+      return
+    }
+    if message.name == "armorFirewallStatus" {
+      guard localFrame(message.frameInfo) else { return }
+      if nativeReviewBusy {
+        deliverFirewallStatus(["ok": false, "state": "unknown", "error": "Another review is running. Please wait."])
+        return
+      }
+      nativeReviewRequest("/api/review/native-firewall-status", body: [String: String]()); return
+    }
+    if message.name == "armorFirewallInstall" {
+      guard localFrame(message.frameInfo) else { return }
+      if nativeReviewBusy {
+        deliverFirewallInstall(["ok": false, "error": "Another review is running. Please wait."])
+        return
+      }
+      nativeReviewRequest("/api/review/native-firewall-install", body: [String: String]()); return
+    }
+    if message.name == "armorPurge" {
+      guard localFrame(message.frameInfo), let body = message.body as? [String: Any],
+        let id = body["id"] as? String, id.count <= 64,
+        let findings = body["findings"] as? [Any], findings.count <= 500,
+        (try? JSONSerialization.data(withJSONObject: body)).map({ $0.count <= 512 * 1024 }) == true else {
+        deliverPurgeReceipt(["ok": false, "error": "The purge request was not well formed."])
+        return
+      }
+      if nativeReviewBusy {
+        deliverPurgeReceipt(["ok": false, "error": "Another review is running. Please wait."])
+        return
+      }
+      nativeReviewRequest("/api/review/native-purge", body: body); return
     }
     if message.name == "armorDropGeometry" {
       guard localFrame(message.frameInfo),let body=message.body as? [String:Double],body.count==4,

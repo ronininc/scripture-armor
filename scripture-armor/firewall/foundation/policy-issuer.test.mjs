@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {generateKeyPairSync,verify} from 'node:crypto';import {createPolicyIssuer} from './policy-issuer.mjs';
+const keys=generateKeyPairSync('ed25519');
+const request={deviceBinding:'device-A',policy:{version:1,defaultAction:'block',rules:[]}};
+const grant={product:'scripture-armor',entitled:true,deviceBinding:'device-A',termEndsAt:1100};
+const issuer=(a=grant)=>createPolicyIssuer({authorize:async()=>a,signKey:keys.privateKey,nextRevision:async()=>2,now:()=>1000});
+test('signed existing subscription policy',async()=>{const e=await issuer()(request,'session');const b=Buffer.from(e.payload,'base64');assert.ok(verify(null,b,keys.publicKey,Buffer.from(e.signature,'base64')));assert.equal(JSON.parse(b).policy.revision,2);});
+test('expired or wrong-device denied',async()=>{for(const a of [{...grant,termEndsAt:1000},{...grant,deviceBinding:'device-B'},{...grant,entitled:false}])await assert.rejects(issuer(a)(request));});
+test('client paid/expiry override denied',async()=>{await assert.rejects(issuer()({...request,paid:true}));});
+test('server allocator fails closed',async()=>{const f=createPolicyIssuer({authorize:async()=>grant,signKey:keys.privateKey,nextRevision:async()=>0,now:()=>1000});await assert.rejects(f(request));});
+test('unknown rule behavior is not issued',async()=>{await assert.rejects(issuer()({...request,policy:{...request.policy,rules:[{id:'x',action:'allow',exec:'curl'}]}}));});

@@ -27,6 +27,24 @@ const SOURCE_COMPONENTS = [
   // lb-host.mjs, which imports littlebrother-integration.mjs — the
   // bundle is incomplete (dashboard would fail to load) without both.
   'littlebrother-integration.mjs', 'lb-host.mjs',
+  // Flagship wiring (2026-11-23): batch intake, the completion watcher
+  // and the updater core. dashboard.mjs imports the first two — an
+  // unlisted module silently does not ship, so all three are named here.
+  'batch-intake.mjs', 'completion-watcher.mjs', 'updater.mjs',
+  // Flagship fold-in (2026-11-23): the purge module (Part 4 — built
+  // this build; dashboard wiring rides the assembled-build proof),
+  // the firewall bridge (Part 1 — dashboard.mjs imports it), and the
+  // carried-over card-lane firewall set itself (firewall/: first-
+  // install, status, policy, foundation). NOTE: 'firewall' is a
+  // mandatory component — until the carry-over lands in the tree,
+  // this build REFUSES at staging instead of silently shipping a
+  // bundle whose dashboard cannot load its firewall seam. That
+  // refusal is the anti-silent-seam rule working as designed.
+  'purge.mjs', 'firewall-bridge.mjs', 'blocklist-feed.mjs', 'firewall',
+  // Flagship Part 3: the PQC transport wrap (dashboard.mjs imports
+  // it). Inert unless SCRIPTURE_ARMOR_PQC_WRAP=1, but it must ship —
+  // an unlisted import is a bundle that dies at startup.
+  'pqc-wrap.mjs',
 ];
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build

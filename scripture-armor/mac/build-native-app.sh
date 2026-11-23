@@ -38,6 +38,16 @@ swiftc -j 1 "$HERE/ScriptureArmorApp.swift" "$HERE/WebProbe.swift" "$HERE/LocalK
   -o "$MACOS/Scripture Armor"
 chmod 755 "$MACOS/Scripture Armor"
 
+# Flagship Part 2: the detached update helper is a separate
+# executable at Contents/Helpers/ArmorUpdateHelper. It is compiled
+# here, before the payload and signing steps, so the release
+# signing walk and the notary audit below cover it like every
+# other Mach-O in the bundle.
+mkdir -p "$APP_CONTENTS/Helpers"
+swiftc -j 1 "$HERE/ArmorUpdateHelper.swift" \
+  -O -o "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
+chmod 755 "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
+
 # Clone mode is opt-in and fails closed if the filesystem cannot clone.
 set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi

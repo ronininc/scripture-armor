@@ -1,0 +1,13 @@
+✔ signed existing subscription policy (3.391666ms)
+✔ expired or wrong-device denied (0.623542ms)
+✔ client paid/expiry override denied (0.118084ms)
+✔ server allocator fails closed (0.092292ms)
+✔ unknown rule behavior is not issued (1.156791ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141.74075
