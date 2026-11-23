@@ -17,6 +17,7 @@ import os from 'node:os';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
 import { createIdentity, defaultIdentityDir, loadIdentity } from './armor.mjs';
 import { hasCurrentAcceptance, recordAcceptance, TERMS_TEXT } from './terms.mjs';
 import { scanFile, classifyBuffer } from './scan.mjs';
@@ -54,6 +55,38 @@ export async function analyzeDashboardFile(target, analyze = scanFile) {
 export function machineLabel(identity) {
   return os.hostname() || identity?.label || null;
 }
+
+// Daemon ownership (root-cause fix, 2026-11-23): the app must bring its
+// own protection daemon up. Before this, the dashboard only CHECKED the
+// daemon's socket — a copy installed without the terminal launcher ran
+// forever with automatic protection disconnected and no way to heal.
+// Idempotent: a daemon that already answers is left alone. vaultd exits
+// at once when no identity exists yet (first run), so callers retry on
+// an interval; the retry is quiet after the first note.
+let daemonSpawnAt = 0, daemonExitNoted = false;
+async function ensureVaultDaemon(identityDir) {
+  try {
+    if ((await readProtectionStatus(identityDir)).connected) return true;
+    const now = Date.now();
+    if (now - daemonSpawnAt < 15000) return false;
+    daemonSpawnAt = now;
+    const logPath = path.join(identityDir, 'vaultd.log');
+    let out;
+    try { out = fs.openSync(logPath, 'a'); } catch { out = 'ignore'; }
+    const child = spawn(process.execPath, [path.join(HERE, 'vaultd.mjs'), 'serve', '--identity-dir', identityDir], { detached: true, stdio: ['ignore', out, out], cwd: HERE });
+    child.unref();
+    console.log('armor dashboard: vault daemon was not answering; started vaultd (pid ' + child.pid + '), log: ' + logPath);
+    await new Promise(r => setTimeout(r, 600));
+    if (child.exitCode !== null) {
+      if (!daemonExitNoted) { daemonExitNoted = true; console.log('armor dashboard: vaultd exited at once (code ' + child.exitCode + ') — the identity may not exist yet; will keep retrying quietly.'); }
+      return false;
+    }
+    for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 250)); if ((await readProtectionStatus(identityDir)).connected) { console.log('armor dashboard: vault daemon connected'); return true; } }
+    console.log('armor dashboard: vault daemon started but did not connect within 5s; see ' + logPath);
+    return false;
+  } catch (e) { console.log('armor dashboard: daemon ensure failed: ' + (e && e.message)); return false; }
+}
+
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
@@ -498,7 +531,8 @@ async function api(req, res, url) {
 }
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
-const emblemMasks = (() => { const read = name => { try { return fs.readFileSync(path.join(HERE, 'ui', name)).toString('base64'); } catch { return ''; } }; return { knot: read('emblem-knot-mask.png'), network: read('emblem-network-mask.png'), crest: read('emblem-crest-mask.png') }; })(); const html = renderArmorDashboard({ token, logo, emblemMasks, termsText: TERMS_TEXT, checkout: armorCheckout });
+const reportLogo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-report.png')).toString('base64'); } catch { return ''; } })();
+const emblemMasks = (() => { const read = name => { try { return fs.readFileSync(path.join(HERE, 'ui', name)).toString('base64'); } catch { return ''; } }; return { knot: read('emblem-knot-mask.png'), network: read('emblem-network-mask.png'), crest: read('emblem-crest-mask.png') }; })(); const html = renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText: TERMS_TEXT, checkout: armorCheckout });
 
 let mutationBusy = false;
 const server = http.createServer(async (req, res) => {
@@ -529,9 +563,12 @@ if (process.argv[1] && canonicalPath(process.argv[1]) === canonicalPath(fileURLT
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : fallback; };
   const port = Number(option('--port', process.env.SCRIPTURE_ARMOR_UI_PORT || 8788));
-  const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, sessionStore:createAccountSessionStore(), identityDir: option('--identity-dir', defaultIdentityDir()), migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
+  const identityDir = option('--identity-dir', defaultIdentityDir());
+  const server = createArmorDashboard({ deviceProtection:true, nativeReviewToken:process.env.SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN||null, sessionStore:createAccountSessionStore(), identityDir, migrationManifest: option('--migration-manifest', process.env.SCRIPTURE_ARMOR_MIGRATION_MANIFEST || null) });
   server.listen(port, '127.0.0.1', () => {
     console.log(`Scripture Armor UI: http://127.0.0.1:${server.address().port}/`);
     console.log('Loopback only. The API requires this process\'s one-time token.');
+    ensureVaultDaemon(identityDir);
+    setInterval(() => { ensureVaultDaemon(identityDir); }, 30000).unref();
   });
 }

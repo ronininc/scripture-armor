@@ -491,8 +491,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
     if message.name == "armorSaveFindingReport" {
       guard localFrame(message.frameInfo),let body=message.body as? [String:String],body.count==2,
-        let title=body["title"],title.count<=200,let text=body["text"],text.utf8.count<=524288,
-        let data=text.data(using:.utf8) else{return}
+        let title=body["title"],title.count<=200,let text=body["text"] else{return}
+      if text.utf8.count>524288{let alert=NSAlert();alert.messageText="Report was not saved";alert.informativeText="The report came to \(text.utf8.count) bytes, over the 524,288-byte save limit. Nothing was written.";alert.beginSheetModal(for:self.window);return}
+      guard let data=text.data(using:.utf8) else{return}
       let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedFileTypes=["html"];panel.allowsOtherFileTypes=false
       panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".html"
       panel.beginSheetModal(for:window){response in

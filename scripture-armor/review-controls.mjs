@@ -104,7 +104,7 @@ function findingsReportHtml(report) {
   const SEV = { critical: '#e5484d', high: '#f76b15', moderate: '#d9a406', low: '#6cb2f5', info: '#8b8b85', none: '#46a758' };
   const target = (r.complianceReport && r.complianceReport.target) || (report.source && (report.source.repository || report.source.host)) || '';
   let crest = '';
-  try { const img = document.querySelector('.brand img'); if (img && img.src && img.src.indexOf('data:') === 0) crest = img.src; } catch {}
+  try { const img = document.querySelector('#reportCrest'); if (img && img.src && img.src.indexOf('data:') === 0) crest = img.src; } catch {}
   const risk = String((r.risk && r.risk.level) || '').toLowerCase();
   const card = (f) => {
     const sev = String(f.severity || 'info').toLowerCase();
@@ -146,7 +146,7 @@ function findingsReportHtml(report) {
     + 'footer{margin-top:34px;border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:13px;text-align:center}'
     + '@media print{body{background:#fff;color:#111}.wrap{max-width:none}.panel,.finding,.area,.formal{background:#fff;border-color:#bbb}.explain p,.detail{color:#111}.loc,.controls,.scope,.meta,.limits,footer{color:#444}.risk{background:#fff}h2{color:#7a5d00}.mast .by{color:#7a5d00}}'
     + '</style></head><body><div class="wrap">';
-  h += '<div class="mast">' + (crest ? '<img alt="Scripture Armor crest" src="' + crest + '">' : '') + '<div class="brand">SCRIPTURE ARMOR</div><div class="by">by Ronin Inc</div><h1>' + esc(report.title || 'Security Findings Report') + '</h1></div>';
+  h += '<div class="mast">' + '%%CRESTIMG%%' + '<div class="brand">SCRIPTURE ARMOR</div><div class="by">by Ronin Inc</div><h1>' + esc(report.title || 'Security Findings Report') + '</h1></div>';
   h += '<div class="meta">' + (target ? 'Target: <b>' + esc(target) + '</b> &nbsp;·&nbsp; ' : '') + 'Report date: <b>' + esc(report.createdAt || '') + '</b></div>';
   if (risk) h += '<div class="risk" style="--rc:' + (SEV[risk] || '#ececea') + '">DANGER RATING: ' + esc(risk.toUpperCase()) + '</div>';
   if (r.announcement || (report.source && report.source.scope) || report.basis) {
@@ -178,7 +178,9 @@ function findingsReportHtml(report) {
   const limits = [...(r.limitations || []), ...((r.webTest && r.webTest.limitations) || [])];
   if (limits.length) h += '<h2>Review limits</h2><ul class="limits">' + limits.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>';
   h += '<footer>Report written ' + esc(report.createdAt || '') + ' by Scripture Armor — Ronin Inc.</footer></div></body></html>';
-  return h;
+  const crestImg = crest ? '<img alt="Scripture Armor crest" src="' + crest + '">' : '';
+  const fitted = h.replace('%%CRESTIMG%%', crestImg);
+  return new TextEncoder().encode(fitted).length > 500000 ? h.replace('%%CRESTIMG%%', '') : fitted;
 }
 q('#downloadFindingReport').onclick=()=>{if(findingReport)window.webkit?.messageHandlers?.armorSaveFindingReport?.postMessage({title:findingReport.title,text:findingsReportHtml(findingReport)});};
 function showReview(result){
