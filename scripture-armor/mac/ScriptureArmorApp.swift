@@ -294,7 +294,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     statusItem = item
     let menu = NSMenu()
-    let stateItem = NSMenuItem(title: "Protection: starting up\u2026", action: nil, keyEquivalent: "")
+    let stateItem = NSMenuItem(title: "Protection: starting up…", action: nil, keyEquivalent: "")
     stateItem.isEnabled = false
     menu.addItem(stateItem)
     statusStateItem = stateItem
@@ -363,8 +363,8 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       let detail = scanState.map { "Device inspection: " + $0.replacingOccurrences(of: "_", with: " ") }
       DispatchQueue.main.async {
         if activated && connected { self.showStatus(2, line: "Protection: ACTIVE", detail: detail) }
-        else if activated { self.showStatus(3, line: "Protection: activated \u2014 protection layer not connected", detail: detail) }
-        else { self.showStatus(1, line: "Protection: not active \u2014 sign in and activate in the app", detail: detail) }
+        else if activated { self.showStatus(3, line: "Protection: activated — protection layer not connected", detail: detail) }
+        else { self.showStatus(1, line: "Protection: not active — sign in and activate in the app", detail: detail) }
       }
     }.resume()
   }
