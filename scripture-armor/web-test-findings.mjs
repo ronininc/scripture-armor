@@ -134,3 +134,17 @@ export function compileWebTestFindings(probe, options = {}) {
   };
   return { findings: deduped, summary };
 }
+
+// The combined danger level for a full web test. Both lanes contribute
+// through their FINDINGS only. The static lane's own headline risk
+// carries a floor for "read, not executed" — that floor must not
+// survive into a report where the page WAS executed and watched, or a
+// clean page reports MODERATE danger over zero findings (2026-11-23).
+export function mergeDangerLevel(webFindings, staticFindings) {
+  const order = { low: 0, unknown: 1, moderate: 2, high: 3, critical: 4 };
+  const of = (list) => (list || []).some(f => f.severity === 'critical') ? 'critical'
+    : (list || []).some(f => f.severity === 'high') ? 'high'
+    : (list || []).some(f => f.severity === 'moderate') ? 'moderate' : 'low';
+  const w = of(webFindings), s = of(staticFindings);
+  return (order[w] ?? 0) >= (order[s] ?? 0) ? w : s;
+}

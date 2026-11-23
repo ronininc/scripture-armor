@@ -34,7 +34,7 @@ const capMatch = /text\.utf8\.count>(\d+)/.exec(seg) || /text\.utf8\.count<=(\d+
 ok(Boolean(capMatch), 'save cap found in the shell source');
 const cap = capMatch ? Number(capMatch[1]) : 0;
 
-const { compileWebTestFindings } = await fromDir('web-test-findings.mjs');
+const { compileWebTestFindings, mergeDangerLevel } = await fromDir('web-test-findings.mjs');
 const { buildComplianceReport } = await fromDir('compliance-report.mjs');
 const { attachExplanation } = await fromDir('finding-explain.mjs');
 const crestB64 = fs.readFileSync(path.join(armorDir, 'ui', 'scripture-armor-crest-report.png')).toString('base64');
@@ -63,6 +63,9 @@ const bytes = new TextEncoder().encode(html).length;
 ok(html.includes('data:image/png;base64,'), 'report embeds the crest');
 ok(bytes < cap, 'report with the real crest: ' + bytes + ' bytes, under the shell cap ' + cap);
 ok(bytes < 500000, 'report also fits the composer self-fit limit');
+ok(mergeDangerLevel([], [{ severity: 'info' }]) === 'low', 'clean merge: info-only static findings read LOW, never a floored MODERATE');
+ok(mergeDangerLevel([{ severity: 'critical' }], []) === 'critical', 'clean merge: a critical web finding still reads CRITICAL');
+ok(mergeDangerLevel([], [{ severity: 'high' }]) === 'high', 'clean merge: a high static finding still raises the rating');
 
 // SEAM 3 — the app must OWN its daemon: the payload's dashboard carries
 // the ensure wiring; with --daemon, a daemon spawned from this payload

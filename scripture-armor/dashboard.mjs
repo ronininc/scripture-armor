@@ -7,7 +7,7 @@ import { appendProtectionFeed,readProtectionFeed } from './protection-feed.mjs';
 import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
 import {createRepositoryReview,repositoryReference} from './repository-review.mjs';
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
-import {compileWebTestFindings} from './web-test-findings.mjs';
+import {compileWebTestFindings,mergeDangerLevel} from './web-test-findings.mjs';
 import {buildComplianceReport} from './compliance-report.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
@@ -290,9 +290,7 @@ async function webTestResponse(input,res) {
         try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
         const compiled=compileWebTestFindings(probe,{sourceScripts});
         const findings=compiled.findings.map(attachExplanation);
-        const levelOrder={low:0,unknown:1,moderate:2,high:3,critical:4};
-        const webLevel=compiled.findings.some(f=>f.severity==='critical')?'critical':compiled.findings.some(f=>f.severity==='high')?'high':compiled.findings.some(f=>f.severity==='moderate')?'moderate':'low';
-        if((levelOrder[webLevel]??0)>(levelOrder[review.risk.level]??0))review.risk.level=webLevel;
+        review.risk.level=mergeDangerLevel(compiled.findings,review.findings||[]);
         if(compiled.findings.length)review.risk.reasons.unshift(...compiled.findings.filter(f=>f.severity!=='info').slice(0,4).map(f=>f.title+': '+f.detail));
         review.risk.reasons=review.risk.reasons.slice(0,8);
         if(compiled.findings.some(f=>['critical','high'].includes(f.severity))&&review.disposition==='reviewed')review.disposition='review-needed';
