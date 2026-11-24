@@ -430,6 +430,40 @@ export function typosquatOf(dep, popular) {
   return null;
 }
 
+// Canonical package identity is classification metadata, not a trust grant.
+// Exact packages from the upstream SDK's published package lists:
+// https://ts.sdk.modelcontextprotocol.io/v2/get-started/packages
+const CANONICAL_SCOPED_NPM = Object.freeze([
+  '@modelcontextprotocol/sdk', '@modelcontextprotocol/server', '@modelcontextprotocol/client',
+  '@modelcontextprotocol/node', '@modelcontextprotocol/express', '@modelcontextprotocol/hono',
+  '@modelcontextprotocol/fastify', '@modelcontextprotocol/core', '@modelcontextprotocol/server-legacy',
+  '@modelcontextprotocol/codemod',
+]);
+function npmIdentity(name) {
+  const full = String(name).toLowerCase();
+  const parts = full.match(/^@([a-z0-9_.-]+)\/([a-z0-9_.-]+)$/);
+  return parts ? { full, scope: parts[1], base: parts[2] } : { full, scope: null, base: full };
+}
+function exactOrNear(a, b) {
+  return a === b || typosquatOf(a, [b]) === b;
+}
+// Compare known scoped names by both components. Do not treat every dependency
+// under a familiar scope, or every scoped name with a familiar basename, as
+// trustworthy. For unrelated namespaces retain the pre-existing heuristic.
+export function npmTyposquatOf(dep, popular = POPULAR_NPM, canonical = CANONICAL_SCOPED_NPM) {
+  const item = npmIdentity(dep);
+  if (popular.includes(item.full) || canonical.includes(item.full)) return null;
+  if (item.scope) {
+    for (const canonicalName of canonical) {
+      const original = npmIdentity(canonicalName);
+      if (original.scope && exactOrNear(item.scope, original.scope) && exactOrNear(item.base, original.base)) {
+        return original.full;
+      }
+    }
+  }
+  return typosquatOf(dep, popular);
+}
+
 const HOOK_DANGER = /\b(?:curl|wget|nc|bash\s+-c|sh\s+-c|powershell|node\s+-e|node\s+--eval|python\d?\s+-c|eval|base64|\bhttp:\/\/|https?:\/\/(?!registry\.npmjs\.org))|\|\s*(?:ba|z)?sh\b/i;
 export function manifestFindings(text, name) {
   const out = [];
@@ -450,7 +484,7 @@ export function manifestFindings(text, name) {
       else if (['preinstall', 'install', 'postinstall'].includes(hook)) F('manifest-install-hook', 'medium', `${hook} lifecycle script runs automatically on every install: ${s.slice(0, 160)}`);
     }
     for (const d of names) {
-      const t = typosquatOf(d, POPULAR_NPM);
+      const t = base === 'package.json' ? npmTyposquatOf(d) : typosquatOf(d, POPULAR_NPM);
       if (t) F('manifest-typosquat', 'high', `dependency "${d}" is one edit from popular package "${t}" — possible typosquat`);
       const spec = String(deps[d]);
       if (/^(?:https?:|git\+|git:|github:|[\w-]+\/[\w.-]+(?:#.*)?$)/.test(spec) && !/^workspace:|^file:|^link:|^npm:/.test(spec)) F('src-manifest-git-dep', 'low', `dependency "${d}" resolves from ${spec.slice(0, 100)}, not the registry`);
