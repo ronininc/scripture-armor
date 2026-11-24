@@ -15,6 +15,9 @@ test('macOS client is a real WKWebView pane with closed navigation and local ser
   assert.match(source, /url\.host == "www\.ronininc\.org" && url\.path == "\/armor\/checkout"/);
   assert.doesNotMatch(source, /evaluateJavaScript|developerExtrasEnabled"\s*,\s*forKey:\s*true/);
   assert.match(source, /dashboard\.terminate\(\)/);
+  assert.match(source, /api\/review\/native-status/);
+  assert.match(source, /x-armor-native-review-token/);
+  assert.match(source, /statusCode == 200/);
   for (const command of ['cut:', 'copy:', 'paste:', 'selectAll:']) assert.match(source, new RegExp(`Selector\\(\\(\\"${command}\\"\\)\\)`));
   assert.match(source, /NSApp\.mainMenu = main/);
 });

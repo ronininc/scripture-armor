@@ -218,7 +218,11 @@ async function runPurge(live){
   if(!payload||payload.ok!==true)throw new Error((payload&&payload.error)||'The purge request was not accepted.');
   q('#purgeReceipt').textContent=purgeReceiptText(payload.purge);
   if(!live){purgeDryReceipt=payload.purge;q('#purgeLive').hidden=false;}
-  else{purgeDryReceipt=null;purgeSource=null;q('#purgeLive').hidden=true;q('#purgePanel').hidden=true;}
+  // A live receipt is the proof that the requested action actually
+  // completed. Keep the panel and receipt visible after success; only
+  // retire the one-shot source and live button so the same reviewed
+  // object cannot be purged twice from stale UI state.
+  else{purgeDryReceipt=null;purgeSource=null;q('#purgeLive').hidden=true;q('#purgePanel').hidden=false;}
  }catch(error){feedback(error.message,true);}
 }
 q('#purgeDryRun').onclick=()=>runPurge(false);

@@ -375,10 +375,20 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func pollProtectionStatus() {
     guard let base = dashboardURL else { return }
-    let url = base.appendingPathComponent("api/status")
-    URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+    let url = base.appendingPathComponent("api/review/native-status")
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 10)
+    request.httpMethod = "POST"
+    request.setValue(base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue(nativeReviewToken, forHTTPHeaderField: "x-armor-native-review-token")
+    request.httpBody = Data("{}".utf8)
+    URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
       guard let self else { return }
-      guard error == nil, let data, let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+      guard error == nil,
+            (response as? HTTPURLResponse)?.statusCode == 200,
+            let data,
+            let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+            object["ok"] as? Bool == true else {
         DispatchQueue.main.async { self.showStatus(0, line: "Protection: not connected", detail: nil) }
         return
       }

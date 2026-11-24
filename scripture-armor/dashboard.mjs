@@ -548,9 +548,13 @@ async function purgeResponse(input,res) {
 }
 
 async function api(req, res, url) {
-  if(req.method==='POST'&&['/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest','/api/review/native-batch','/api/review/native-firewall-status','/api/review/native-firewall-install','/api/review/native-purge'].includes(url.pathname)) {
+  if(req.method==='POST'&&['/api/review/native-status','/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest','/api/review/native-batch','/api/review/native-firewall-status','/api/review/native-firewall-install','/api/review/native-purge'].includes(url.pathname)) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
+    // The native shell needs the same authoritative state as the panel even
+    // when that state is inactive. This route cannot sit behind entitlement
+    // verification or the companion would infer false from an auth error.
+    if(url.pathname==='/api/review/native-status')return json(res,200,{ok:true,...status()});
     try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
     const input=await body(req, ['/api/review/native-webtest','/api/review/native-batch'].includes(url.pathname) ? 2*1024*1024 : undefined);

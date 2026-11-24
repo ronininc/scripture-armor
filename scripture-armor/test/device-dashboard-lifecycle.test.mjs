@@ -57,6 +57,8 @@ test('real local account activation starts scanning automatically and Scan devic
     const flagged=path.join(scope,'flagged-fixture.js');fs.writeFileSync(flagged,['ev','al'].join('')+'("1+1");');
     assert.equal((await post('/api/review/native-file',{path:flagged})).status,403);
     const nativePost=(route,body)=>local(route,{method:'POST',headers:{...headers,'x-armor-native-review-token':nativeToken},body:JSON.stringify(body)});
+    assert.equal((await post('/api/review/native-status')).status,403);
+    const nativeStatus=await nativePost('/api/review/native-status',{});assert.equal(nativeStatus.status,200);assert.equal((await nativeStatus.json()).activated,true);
     assert.equal((await post('/api/review/native-link',{url:'https://example.com/'})).status,403);
     assert.equal((await nativePost('/api/review/native-link',{url:'https://127.0.0.1/'})).status,400);
     assert.equal((await post('/api/review/native-retain',{text:'Useful fixture notes'})).status,403);

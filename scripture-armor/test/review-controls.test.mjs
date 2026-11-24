@@ -60,3 +60,21 @@ test('documentation risk patterns request an admin decision and retain inert vis
  const r=explainReview({findings:[{rule:'source-composite-critical',severity:'critical',detail:'Independent pattern combination'}]}, {format:'HTML',kind:'data',texts:[{name:'webpage.html',text:'<html><script>inert fixture</script>Useful notes</html>'}],limitations:['Inert text only'],activeContent:true},Buffer.from('fixture'));
  assert.equal(r.disposition,'review-needed');assert.match(r.announcement,/admin decision/);assert.match(r.announcement,/do not prove/);assert.ok(r.preview);assert.doesNotMatch(r.preview.text,/<script>/);assert.match(r.preview.text,/Useful notes/);
 });
+
+test('live purge keeps its completed receipt visible in the app',async()=>{
+ const f=fixture();
+ const receipts=[
+  {ok:true,purge:{dryRun:true,action:'quarantine',summary:{total:1,purged:0,wouldPurge:1,refused:0,absent:0},entries:[{path:'/tmp/fixture.js',result:'would-quarantine'}]}},
+  {ok:true,purge:{dryRun:false,action:'quarantine',summary:{total:1,purged:1,wouldPurge:0,refused:0,absent:0},entries:[{path:'/tmp/fixture.js',result:'quarantined'}]}},
+ ];
+ f.window.webkit.messageHandlers.armorPurge={postMessage:()=>queueMicrotask(()=>f.window.showPurgeReceipt(receipts.shift()))};
+ f.controls.showReview({purgeSourceId:'fixture-source',review:{disposition:'ejected',announcement:'Rejected.',findings:[{rule:'fixture-rule',severity:'high'}],preview:null}});
+ await f.q('#purgeDryRun').onclick();
+ assert.equal(f.q('#purgeLive').hidden,false);
+ await f.q('#purgeLive').onclick();
+ assert.equal(f.q('#purgePanel').hidden,false);
+ assert.equal(f.q('#purgeLive').hidden,true);
+ assert.match(f.q('#purgeReceipt').textContent,/LIVE RUN/);
+ assert.match(f.q('#purgeReceipt').textContent,/1 purged/);
+ assert.match(f.q('#purgeReceipt').textContent,/quarantined/);
+});
