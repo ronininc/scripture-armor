@@ -70,9 +70,34 @@ import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
 import {
-  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, SEAT_PRICE_USD, CONTACT_URL, BUY_SEAT_HINT, JOIN_LIBRARY_HINT,
+  evaluateLicense, licenseGate, LICENSE_MODULE_VERSION, CONTACT_URL, BUY_SEAT_HINT, JOIN_LIBRARY_HINT,
   enrollTotp, verifyTotp, isTotpEnrolled,
 } from './license.mjs';
+
+// Presentation only. license.mjs is byte-pinned in local seat and membership registries.
+// Keep machine states, refusal reasons, and admission checks in the sealed module.
+const LICENSE_SIGN_UP = Object.freeze({
+  label: 'Sign up', note: '(make an account to activate)', url: 'https://ronininc.org/scripture-armor/',
+});
+const LICENSE_SIGN_UP_HINT = `${LICENSE_SIGN_UP.label} ${LICENSE_SIGN_UP.note}: ${LICENSE_SIGN_UP.url} — approval and a valid entitlement are required. Help: ${CONTACT_URL}`;
+function licenseDisplayText(text) {
+  return typeof text === 'string'
+    ? text.replaceAll(BUY_SEAT_HINT, () => LICENSE_SIGN_UP_HINT).replaceAll(JOIN_LIBRARY_HINT, () => LICENSE_SIGN_UP_HINT)
+    : text;
+}
+function licenseDisplayStatus(raw) {
+  const { seat_price_usd: _oldPrice, ban, ...status } = raw;
+  const publicBan = ban && typeof ban === 'object' ? Object.fromEntries(Object.entries(ban).filter(([k]) => k !== 'seat_price_usd')) : ban;
+  const pending = !status.banned && (status.pending_payment || status.pending_library);
+  return {
+    ...status,
+    ban: publicBan,
+    buy_seat_hint: LICENSE_SIGN_UP_HINT,
+    join_library_hint: LICENSE_SIGN_UP_HINT,
+    note: licenseDisplayText(status.note)?.replace(/^(?:PENDING PAYMENT|PENDING LIBRARY ADMISSION) — /, 'NOT ACTIVATED — '),
+    ...(pending ? { sign_up: LICENSE_SIGN_UP } : {}),
+  };
+}
 
 function parseFlags(args) {
   const flags = {};
@@ -422,11 +447,9 @@ function serve(flags) {
   });
   if (licenseStatus.banned) {
     console.error(`LICENSE BAN: ${licenseStatus.ban?.reason || licenseStatus.note}`);
-    console.error(`  ${BUY_SEAT_HINT}`);
-  } else if (licenseStatus.pending_payment) {
-    console.error(`LICENSE: pending payment — ${BUY_SEAT_HINT}`);
-  } else if (licenseStatus.pending_library) {
-    console.error(`LICENSE: pending Discord-library admission — ${JOIN_LIBRARY_HINT}`);
+    console.error(`  Help: ${CONTACT_URL}`);
+  } else if (licenseStatus.pending_payment || licenseStatus.pending_library) {
+    console.error(`LICENSE: not activated — ${LICENSE_SIGN_UP_HINT}`);
   } else if (licenseStatus.state === 'needs-2fa' || licenseStatus.state === 'needs-2fa-enroll') {
     console.error(`LICENSE: ${licenseStatus.note}`);
   }
@@ -3718,15 +3741,15 @@ function serve(flags) {
             });
             send(conn, {
               ok: false,
-              error: blocked,
+              error: licenseDisplayText(blocked),
               license_banned: !!licenseStatus.banned,
               license_pending_payment: !!licenseStatus.pending_payment,
               license_pending_library: !!licenseStatus.pending_library,
               license_state: licenseStatus.state,
-              join_library_hint: JOIN_LIBRARY_HINT,
+              join_library_hint: LICENSE_SIGN_UP_HINT,
               contact: CONTACT_URL,
-              seat_price_usd: SEAT_PRICE_USD,
-              buy_seat_hint: BUY_SEAT_HINT,
+              buy_seat_hint: LICENSE_SIGN_UP_HINT,
+              ...(!licenseStatus.banned && (licenseStatus.pending_payment || licenseStatus.pending_library) ? { sign_up: LICENSE_SIGN_UP } : {}),
             });
             // If unpaid attempts just flipped to banned, refresh.
             if (licenseStatus.banned) refreshLicenseStatus();
@@ -3771,8 +3794,7 @@ function serve(flags) {
               license_seat_hash_prefix: licenseStatus.seat_hash_prefix || null,
               license_signals: licenseStatus.signals,
               license_contact: CONTACT_URL,
-              license_seat_price_usd: SEAT_PRICE_USD,
-              license_buy_hint: BUY_SEAT_HINT,
+              license_buy_hint: LICENSE_SIGN_UP_HINT,
               // Closure 4: the estate view rides status ONLY when an
               // estate is configured — a daemon with no estate policy is
               // byte-identical to v1 here (JSON drops undefined).
@@ -3801,7 +3823,7 @@ function serve(flags) {
             });
           }
         } else if (req.cmd === 'license-status') {
-          send(conn, { ok: true, ...refreshLicenseStatus() });
+          send(conn, { ok: true, ...licenseDisplayStatus(refreshLicenseStatus()) });
         } else if (req.cmd === 'license-enroll-2fa') {
           if (!ownerGate(conn, req, channel)) { /* refused */ }
           else {

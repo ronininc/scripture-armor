@@ -421,6 +421,8 @@ async function main() {
     const dTok = 'lib-' + crypto.randomBytes(16).toString('hex');
     registerLibraryMember(freeDir, dTok);
     fs.writeFileSync(path.join(freeDir, 'library.token'), dTok, { mode: 0o600 });
+    // Capture the existing sealed registry before the candidate daemon starts.
+    const before = fs.readFileSync(libraryRegistryPath(freeDir));
     const freeD = await startDaemon(freeDir);
     try {
       let st = await rpc(freeD.sock, { cmd: 'status' });
@@ -431,6 +433,8 @@ async function main() {
       check('daemon 2FA verify ok', ver.ok === true, JSON.stringify(ver));
       const ls = await rpc(freeD.sock, { cmd: 'license-status' });
       check('daemon library member free after 2FA', ls.state === 'noncommercial-free' && ls.banned !== true, JSON.stringify({ state: ls.state, banned: ls.banned }));
+      check('existing member registry remains byte-identical and valid after activation checks', fs.readFileSync(libraryRegistryPath(freeDir)).equals(before) && checkLibraryIntegrity(freeDir).ok);
+      check('already activated status has no sign-up prompt or retired seat price', !ls.sign_up && !Object.hasOwn(ls, 'seat_price_usd'));
     } finally {
       freeD.proc.kill('SIGTERM');
       fs.rmSync(freeDir, { recursive: true, force: true });
@@ -457,7 +461,12 @@ async function main() {
       check('daemon commercial unpaid pending-payment', ls.state === 'pending-payment' && ls.pending_payment === true && ls.banned !== true, JSON.stringify({ state: ls.state, pending: ls.pending_payment, banned: ls.banned }));
       const un = await rpc(payD.sock, { cmd: 'unwrap', path: '/tmp/nope.scripture' });
       check('daemon pending refuses unwrap without ban file yet', un.ok === false && String(un.error || '').includes('pending-payment'), un.error);
-      check('daemon pending buy hint present', String(un.buy_seat_hint || un.error || '').includes('Discord'));
+      const label = 'Sign up (make an account to activate)';
+      check('unactivated daemon status and refusal share the first-party sign-up affordance', ls.sign_up?.label === 'Sign up'
+        && ls.sign_up?.url === 'https://ronininc.org/scripture-armor/' && un.sign_up?.url === ls.sign_up.url
+        && String(un.error).includes(label) && String(un.buy_seat_hint).includes(label) && ls.note.includes('approval and a valid entitlement'));
+      check('unactivated daemon status/refusal no longer sends retired price or checkout copy', ![ls, un].some(o => Object.hasOwn(o, 'seat_price_usd')
+        || /\$[0-9]|K-Pay|REPLACE_WITH_RONIN_INC_INVITE/.test(JSON.stringify(o))));
     } finally {
       payD.proc.kill('SIGTERM');
       fs.rmSync(payDir, { recursive: true, force: true });

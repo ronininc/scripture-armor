@@ -11,8 +11,7 @@ The live system is membership, for everyone:
 - **Apply and get screened** at <https://ronininc.org/scripture-armor>.
   Ronin Inc screens every applicant; the Discord denylist overrides
   payment.
-- **30 days free, then $99/month.** One free term per member; the
-  first $99 falls due on day 31.
+- **Current membership terms** are on the [official Scripture Armor page](https://ronininc.org/scripture-armor/).
 - **Enterprise is negotiated per person** — no public price; the price
   rides on the member's account, set when Ronin Inc generates their
   login in the CRM.

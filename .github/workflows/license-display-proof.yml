@@ -1,0 +1,21 @@
+name: License display proof
+on:
+  push:
+    branches: [candidate/license-display-reconciled]
+permissions:
+  contents: read
+jobs:
+  license-display:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prove sealed license module unchanged
+        run: git diff --exit-code HEAD^ HEAD -- license.mjs
+      - run: node test/run-tests-license.mjs
