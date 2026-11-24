@@ -8,6 +8,7 @@ const ROOT=path.resolve(new URL('../..',import.meta.url).pathname);
 test('cloud macOS build pins private runtime assets and exports only the app archive',()=>{
   const workflow=fs.readFileSync(path.join(ROOT,'.github/workflows/build-armor-macos-app.yml'),'utf8');
   assert.match(workflow,/runs-on: macos-15/);
+  assert.match(workflow,/candidate\/1\.2\.9-ui-cloud-build/);
   assert.match(workflow,/787975523/);
   assert.match(workflow,/2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9/);
   assert.match(workflow,/787975520/);

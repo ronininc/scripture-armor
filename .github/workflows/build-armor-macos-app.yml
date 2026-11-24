@@ -2,6 +2,9 @@ name: Build Scripture Armor macOS app
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - candidate/1.2.9-ui-cloud-build
 
 permissions:
   contents: read
