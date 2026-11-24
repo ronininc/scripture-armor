@@ -13,7 +13,8 @@ export function firewallPresentation(firewall) {
   const complete = parts.every(value => typeof value === 'boolean');
   if (complete && parts.every(Boolean)) return {state:'verified-active',tone:'verified',label:'Firewall enforcement verified active',detail:'PF enabled · main ruleset references Armor · live Armor anchor rules present.'};
   if (complete) return {state:'verified-inactive',tone:'inactive',label:'Firewall verified inactive',detail:`PF ${firewall.pfEnabled?'enabled':'disabled'} · main reference ${firewall.mainRulesetReferencesAnchor?'present':'absent'} · live anchor rules ${firewall.liveAnchorRulesPresent?'present':'absent'}.`};
-  return {state:'installed-unverified',tone:'unknown',label:'Firewall installed; enforcement unverified',detail:`PF ${firewall.pfEnabled==null?'unreadable':firewall.pfEnabled?'enabled':'disabled'} · main reference ${firewall.mainRulesetReferencesAnchor==null?'unreadable':firewall.mainRulesetReferencesAnchor?'present':'absent'} · live anchor rules ${firewall.liveAnchorRulesPresent==null?'unreadable':firewall.liveAnchorRulesPresent?'present':'absent'}.`};
+  const unreadable = key => firewall.readErrors?.[key] === 'permission-denied' ? 'permission denied' : 'unreadable';
+  return {state:'installed-unverified',tone:'unknown',label:'Firewall installed; enforcement unverified',detail:`PF ${firewall.pfEnabled==null?unreadable('info'):firewall.pfEnabled?'enabled':'disabled'} · main reference ${firewall.mainRulesetReferencesAnchor==null?unreadable('main'):firewall.mainRulesetReferencesAnchor?'present':'absent'} · live anchor rules ${firewall.liveAnchorRulesPresent==null?unreadable('anchor'):firewall.liveAnchorRulesPresent?'present':'absent'}.`};
 }
 
 export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), staleAfterMs = 90_000} = {}) {
@@ -24,7 +25,21 @@ export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), stale
     .map(sample => ({at:sample.at,checked:count(sample.checked),review:count(sample.awaitingReview ?? sample.findings)}));
   if (!samples.length && device.updatedAt) samples.push({at:device.updatedAt,checked:count(device.checked),review:count(device.findings)});
   const latestAt = samples.at(-1)?.at || device.updatedAt || snapshot.updatedAt || null;
-  const stale = latestAt ? now - Date.parse(latestAt) > staleAfterMs : true;
+  const age = at => {
+    const elapsed = now - Date.parse(at);
+    return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
+  };
+  const corpusAge = age(latestAt);
+  const stale = corpusAge === null || corpusAge > staleAfterMs;
+  const daemonAge = age(protection.checkedAt);
+  const sampleAge = age(protection.sampledAt ?? protection.receivedAt);
+  const hasProbe = daemonAge !== null;
+  const daemonStale = hasProbe && (daemonAge > staleAfterMs || (protection.connected && (sampleAge === null || sampleAge > staleAfterMs)));
+  const evidence = protection.receivedAt
+    ? 'Last reply received '+protection.receivedAt+(sampleAge === null ? '' : ' · '+Math.floor(sampleAge/1000)+' s old')
+    : 'No daemon reply recorded';
+  const daemonDetail = (protection.checkedAt ? 'Checked '+protection.checkedAt+' · ' : '')+
+    (protection.sampledAt ? 'Daemon sampled '+protection.sampledAt+' · ' : '')+evidence;
   const total = knownCount(device.totalFiles ?? device.total);
   const checked = count(device.checked);
   const deferred = count(device.blocked ?? device.deferred);
@@ -41,7 +56,7 @@ export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), stale
     const sectionChecked = count(section.checked), sectionDeferred = count(section.deferred ?? section.inaccessible);
     corpus.push({key:String(section.key||section.label||'section'),label:String(section.label||section.key||'Corpus section'),checked:sectionChecked,deferred:sectionDeferred,remaining:sectionTotal==null?null:Math.max(0,sectionTotal-sectionChecked-sectionDeferred),findings:count(section.findings),total:sectionTotal});
   }
-  const daemonConnected = protection.state && !['checking','daemon_unavailable'].includes(protection.state);
+  const daemonConnected = protection.connected === true;
   const routed = protection.state === 'routed_work_active';
   const whole = device.wholeDeviceCoverageVerified === true;
   const firewall = firewallPresentation(snapshot.firewall);
@@ -49,8 +64,8 @@ export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), stale
     latestAt,stale,mode:samples.length>1?'trend':'current',samples,
     current:{checked,awaitingReview:count(device.findings),deferred,remaining},corpus,
     badges:[
-      {key:'daemon',label:'Daemon connection',tone:stale?'unknown':daemonConnected?'verified':protection.state==='daemon_unavailable'?'inactive':'unknown',status:stale?'Stale':daemonConnected?'Connected':protection.state==='daemon_unavailable'?'Disconnected':'Unverified'},
-      {key:'routed',label:'Routed analysis',tone:stale?'unknown':routed?'verified':protection.state==='waiting_for_routed_work'?'inactive':'unknown',status:stale?'Stale':routed?'Active':protection.state==='waiting_for_routed_work'?'Waiting':'Unverified'},
+      {key:'daemon',label:'Daemon connection',tone:!hasProbe||daemonStale?'unknown':daemonConnected?'verified':'inactive',status:!hasProbe?'Unverified':daemonStale?'Stale':daemonConnected?'Connected':'Disconnected',detail:daemonDetail},
+      {key:'routed',label:'Routed analysis',tone:!hasProbe||daemonStale||!daemonConnected?'unknown':routed?'verified':protection.state==='waiting_for_routed_work'?'inactive':'unknown',status:!hasProbe?'Unverified':daemonStale?'Stale':!daemonConnected?'Unverified':routed?'Active':protection.state==='waiting_for_routed_work'?'Waiting':'Unverified'},
       {key:'whole',label:'Whole-device coverage',tone:whole?'verified':'unknown',status:whole?'Verified':'Unverified'},
       {key:'firewall',label:'Firewall enforcement',tone:firewall.tone,status:firewall.label,detail:firewall.detail},
     ],

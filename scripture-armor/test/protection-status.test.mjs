@@ -9,3 +9,14 @@ test('reads public daemon state without returning credentials or claiming whole-
 test('idle connection is distinct from actual active routed work and incomplete setup',async()=>{for(const accepted of [true,false])await fixture({ok:true,airlock_sessions:0,activations_running:0,terms_accepted_by_owner:accepted},async dir=>assert.equal((await readProtectionStatus(dir)).state,accepted?'waiting_for_routed_work':'owner_setup_required'));});
 test('malformed, oversized and stalled replies never become active protection',async()=>{for(const reply of ['not-json\n','x'.repeat(17000),null,JSON.stringify({ok:true,airlock_sessions:-1,activations_running:0})+'\n'])await fixture(reply,async dir=>assert.equal((await readProtectionStatus(dir,{timeoutMs:15})).state,'daemon_unavailable'));});
 test('regular files and symlinks are refused instead of reading private material',async()=>{const dir=fs.mkdtempSync('/tmp/sa-status-');try{const secret=path.join(dir,'private');fs.writeFileSync(secret,'not-returned');fs.symlinkSync(secret,path.join(dir,'vaultd.sock'));const result=await readProtectionStatus(dir);assert.equal(result.connected,false);assert.ok(!JSON.stringify(result).includes('not-returned'));}finally{fs.rmSync(dir,{recursive:true,force:true});}});
+
+test('records the actual receipt time and preserves the daemon sample time when supplied',async()=>{
+  const sampled='2026-11-24T17:59:59.000Z';
+  for(const stamp of [sampled,undefined,'invalid']){
+    await fixture({ok:true,sampled_at:stamp,airlock_sessions:0,activations_running:0,terms_accepted_by_owner:true},async dir=>{
+      const before=Date.now(),result=await readProtectionStatus(dir);
+      assert.equal(result.sampledAt,stamp===sampled?sampled:null);
+      assert.ok(Date.parse(result.receivedAt)>=before&&Date.parse(result.receivedAt)<=Date.now());
+    });
+  }
+});

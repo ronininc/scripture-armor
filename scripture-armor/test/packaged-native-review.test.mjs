@@ -102,6 +102,7 @@ test('packaged native file route streams real worker outcomes into the same-run 
         tools.map((id, i) => [id, 'completed', statuses[i]]));
       assert.deepEqual(run.review.defensiveChecks.counts, { completed: 3, skipped: 0, failed: 0 });
       const feed = (await state()).feed.filter(row => row.run === run.runId);
+      assert.equal(feed.filter(row => row.type === 'native-file-review').length, 1);
       assert.deepEqual(feed.filter(row => row.type === 'tool-activity').map(row => [row.toolId, row.state]).reverse(),
         tools.flatMap(id => [[id, 'started'], [id, 'completed']]));
       const terminal = feed.filter(row => row.type === 'run-terminal').map(row => row.message).reverse();

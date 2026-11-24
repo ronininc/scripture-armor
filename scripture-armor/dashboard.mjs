@@ -151,7 +151,12 @@ let protectionCheckedAt = 0;
 let protectionCheck = null;
 async function refreshProtection() {
   if (Date.now() - protectionCheckedAt < 10000) return;
-  if (!protectionCheck) protectionCheck = readProtectionStatus(identityDir).then(value => { protection = value; protectionCheckedAt = Date.now(); }).finally(() => { protectionCheck = null; });
+  if (!protectionCheck) protectionCheck = readProtectionStatus(identityDir).then(value => {
+    protectionCheckedAt = Date.now();
+    protection = { ...value, checkedAt: new Date(protectionCheckedAt).toISOString(),
+      receivedAt: value.receivedAt ?? protection.receivedAt ?? null,
+      sampledAt: value.connected ? value.sampledAt : protection.sampledAt ?? null };
+  }).finally(() => { protectionCheck = null; });
   await protectionCheck;
 }
 const migrationManifest = options.migrationManifest || null;
@@ -628,7 +633,7 @@ async function api(req, res, url) {
       let purgeSourceId=null;
       if(review.contentSha256&&source?.target?.path){purgeSourceId=crypto.randomUUID();purgeSources.set(purgeSourceId,{path:source.target.path,contentSha256:review.contentSha256,until:Date.now()+5*60000});for(const [pid,entry] of purgeSources)if(entry.until<Date.now())purgeSources.delete(pid);}
       await enrichReviewResult(review);
-      feed('native-file-review',`Native file review: ${review.disposition}, danger ${review.risk.level}. Original removal requires confirmation.`);
+      feed('native-file-review',`Native file review: ${review.disposition}, danger ${review.risk.level}. Original removal requires confirmation.`,{run:runId});
       return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,headroom,runId,terminal,nativeSourcePath:source.target.path});
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }

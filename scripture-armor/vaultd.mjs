@@ -3364,7 +3364,7 @@ function serve(flags) {
             // canaries and store paths off the bare socket — identity
             // material and estate detail are owner-channel reads now.
             send(conn, {
-              ok: true, label: id.label,
+              ok: true, label: id.label, sampled_at: new Date().toISOString(),
               uptime_s: Math.round((Date.now() - startedAt) / 1000), pending: pending.size,
               registry_issued: regEntries.filter((e) => !e.returned_at).length,
               registry_returned: regEntries.filter((e) => e.returned_at).length,

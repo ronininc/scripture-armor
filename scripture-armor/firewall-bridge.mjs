@@ -82,6 +82,7 @@ export function normalizeFirewallState(raw, source, observedAt = new Date().toIS
       : 'installed-unverified',
     rulesCount,
     receiptLoaded: r.receiptLoaded === true,
+    readErrors: r.readErrors ?? {},
     observedAt,
     detail: typeof r.detail === 'string' ? r.detail : typeof r.message === 'string' ? r.message : null,
     source,
@@ -104,7 +105,10 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
 
   function pfctlRead(args) {
     return new Promise((resolve) => {
-      execFileImpl(PFCTL, args, { timeout: 5000 }, (error, stdout) => resolve(error ? null : String(stdout)));
+      execFileImpl(PFCTL, args, { timeout: 5000 }, (error, stdout, stderr) => {
+        const denied = /permission denied|operation not permitted/i.test(String(stderr || error?.message || ''));
+        resolve(error ? { output: null, error: denied ? 'permission-denied' : 'read-failed' } : { output: String(stdout), error: null });
+      });
     });
   }
 
@@ -118,10 +122,14 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
         return { ok: true, firewall: { ...normalizeFirewallState({ installed: false }, 'firewall-bridge/pfctl'), install } };
       }
       let rulesCount = null;
-      const rules = await pfctlRead(['-a', FIREWALL_ANCHOR, '-sr']);
-      const info = await pfctlRead(['-s', 'info']);
-      const mainRules = await pfctlRead(['-sr']);
-      const pfEnabled = info === null ? null : /Status:\s*Enabled/.test(info);
+      const anchorRead = await pfctlRead(['-a', FIREWALL_ANCHOR, '-sr']);
+      const infoRead = await pfctlRead(['-s', 'info']);
+      const mainRead = await pfctlRead(['-sr']);
+      const { output: rules } = anchorRead;
+      const { output: mainRules } = mainRead;
+      const state = /^Status:[ \t]*(Enabled|Disabled)\b/m.exec(infoRead.output ?? '')?.[1];
+      const pfEnabled = state ? state === 'Enabled' : null;
+      const readErrors = { info: infoRead.error ?? (state ? null : 'unrecognized-status'), main: mainRead.error, anchor: anchorRead.error };
       const escapedAnchor = FIREWALL_ANCHOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const mainRulesetReferencesAnchor = mainRules === null ? null
         : new RegExp("anchor\\s+[\"']?" + escapedAnchor + "(?:[\"']|\\s|$)", 'i').test(mainRules);
@@ -141,7 +149,7 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
       const detail = active ? 'Live PF status, main-ruleset anchor reference, and Armor anchor rules were read directly.'
         : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process.'
         : 'Installed; the readable live PF evidence does not show enforcement active.';
-      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
+      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, readErrors, detail }, 'firewall-bridge/pfctl'), install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };
     }

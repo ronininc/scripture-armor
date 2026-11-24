@@ -31,7 +31,8 @@ export async function readProtectionStatus(identityDir, { timeoutMs = 750 } = {}
       try {
         const reply = JSON.parse(text.slice(0, text.indexOf('\n')));
         if (reply.ok !== true || ![reply.airlock_sessions, reply.activations_running].every(n => Number.isSafeInteger(n) && n >= 0)) return finish(unavailable);
-        finish({ connected: true, state: reply.terms_accepted_by_owner !== true ? 'owner_setup_required' : reply.airlock_sessions || reply.activations_running ? 'routed_work_active' : 'waiting_for_routed_work', activeAirlocks: reply.airlock_sessions, runningActivations: reply.activations_running, wholeDeviceCoverageVerified: false });
+        const sampledAt = typeof reply.sampled_at === 'string' && Number.isFinite(Date.parse(reply.sampled_at)) ? reply.sampled_at : null;
+        finish({ connected: true, sampledAt, receivedAt: new Date().toISOString(), state: reply.terms_accepted_by_owner !== true ? 'owner_setup_required' : reply.airlock_sessions || reply.activations_running ? 'routed_work_active' : 'waiting_for_routed_work', activeAirlocks: reply.airlock_sessions, runningActivations: reply.activations_running, wholeDeviceCoverageVerified: false });
       } catch { finish(unavailable); }
     });
   });
