@@ -14,6 +14,10 @@ The verified public macOS installer at this documentation update is **Scripture 
 
 Scripture Armor is a standalone paid product. Neither Ronin Launcher nor Kingmaker is required to buy, install, or use it. If you also use those products, automatic recognition of Armor under the same verified account is not yet verified across installation orders. Installing Armor does not grant K Office.
 
+## Source changes, separate from the public installer
+
+[Pull request #13](https://github.com/ronininc/scripture-armor/pull/13) merged identity-key encryption at rest and threshold custody into source. An existing unsealed identity is not migrated automatically; [sealing at rest](#identity-sealed-at-rest) and [threshold custody](#threshold-identity-custody) are separate operator choices. We have not verified that the public 1.2.8 installer contains this merge.
+
 The rest of this README documents the source design and operator tools. A feature described here is not necessarily included or enabled in every installer.
 
 ---
