@@ -30,7 +30,7 @@ import {
   parseScriptureFile, frameSignData, loadIdentity, loadAddressBook, sealPlaintext,
 } from '../armor.mjs';
 
-const exec = promisify(execFile);
+const execFileAsync = promisify(execFile);
 import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
@@ -49,7 +49,7 @@ const modeOf = (p) => fs.statSync(p).mode & 0o7777;
 
 async function run(file, args, opts = {}) {
   try {
-    const { stdout, stderr } = await exec(file, args, { maxBuffer: 256 * 1024 * 1024, ...opts });
+    const { stdout, stderr } = await execFileAsync(file, args, { maxBuffer: 256 * 1024 * 1024, ...opts });
     return { code: 0, stdout, stderr };
   } catch (e) {
     return { code: e.code ?? 1, stdout: e.stdout || '', stderr: e.stderr || String(e.message) };
