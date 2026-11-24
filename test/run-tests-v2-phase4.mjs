@@ -588,7 +588,7 @@ async function main2({ A, B, idA, idB, W, writePayload }) {
     check('the shell quarantine raised the airlock-scan beacon',
       vaultLog(A).includes('"reason_class":"airlock-scan"') || vaultLog(A).includes('airlock-scan'));
     // (b) Keyword-less Python: eval(input()) + os.system.
-    const pyPayload = writePayload('notes.txt', fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'keywordless-python.txt'), 'utf8'));
+    const pyPayload = writePayload('notes.txt', Buffer.from(fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'keywordless-python.b64'), 'utf8').trim(), 'base64'));
     const s2 = await openSession(dA.socket, 'echo');
     startPeer(W, 'p4b', s2.socketPath, [{ sendFile: pyPayload }]);
     const q2 = await waitAirlock(A, (r) => r.event === 'crossing' && r.reason_class === 'airlock-scan'
@@ -596,7 +596,7 @@ async function main2({ A, B, idA, idB, W, writePayload }) {
     check('keyword-less Python eval/os.system composes to critical and is quarantined',
       !!q2 && q2.verdict === 'critical', JSON.stringify(q2));
     // (c) Bare subprocess with shell=True: never pass, never data.
-    const subPayload = writePayload('tool.py', fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'subprocess-shell.py'), 'utf8'));
+    const subPayload = writePayload('tool.py', Buffer.from(fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'subprocess-shell.b64'), 'utf8').trim(), 'base64'));
     const s3 = await openSession(dA.socket, 'echo');
     startPeer(W, 'p4c', s3.socketPath, [{ sendFile: subPayload }]);
     const c3 = await waitAirlock(A, (r) => r.event === 'crossing' && r.session === s3.session && !r.reason_class);

@@ -7,10 +7,10 @@ themselves stay clean.
 
 | File | Used by | What the test needs from it |
 |---|---|---|
-| `warn-subject.mjs` | `run-tests-v2-airlock` | a source file that scans as `warn` (one dynamic-code pattern) |
-| `tier1-fixture.mjs` | `run-tests-v2-cell` | a tier-1 (`warn`/high) subject that still runs to completion |
-| `keywordless-python.txt` | `run-tests-v2-phase4` | Python with no keyword to sniff: eval + os.system composes to critical |
-| `subprocess-shell.py` | `run-tests-v2-phase4` | bare `shell=True`: crosses as `warn`, never `pass` |
+| `warn-subject.b64` | `run-tests-v2-airlock` | base64 bytes decoded into a source file that scans as `warn` |
+| `tier1-fixture.b64` | `run-tests-v2-cell` | base64 bytes decoded into a tier-1 subject that runs to completion |
+| `keywordless-python.b64` | `run-tests-v2-phase4` | base64 bytes decoded into keyword-less Python that composes to critical |
+| `subprocess-shell.b64` | `run-tests-v2-phase4` | base64 bytes decoded into a bare shell-enabled subprocess fixture |
 
 Do not edit a file here without re-running the suite that uses it: the tests
 depend on the exact verdict each one produces.
