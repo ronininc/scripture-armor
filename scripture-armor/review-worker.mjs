@@ -20,6 +20,7 @@ try {
   progress({tool:'format-inspection',phase:'start'});
   const parsed=inspectAgnostic(bytes,name),findings=[];
   progress({tool:'format-inspection',phase:'done',detail:parsed.format+' · '+parsed.kind});
+  if(!parsed.texts.length)progress({tool:'source-scan',phase:'skip',detail:'No readable source text was available'});
   for(const item of parsed.texts){
     progress({tool:'source-scan',phase:'start',detail:item.name});
     const report=scanSourceText(item.text,item.name,crypto.createHash('sha256').update(item.text).digest('hex'));
@@ -29,7 +30,23 @@ try {
   let rea=null;
   const here=path.dirname(fileURLToPath(import.meta.url));
   const reaFile=[path.join(here,'rea','rea.mjs'),path.join(here,'..','lib','rea.mjs')].find(p=>fs.existsSync(p));
-  if(reaFile){progress({tool:'rea-inspection',phase:'start'});try{const scanner=await import(pathToFileURL(reaFile));const r=scanner.inspect([input]);rea={verdict:r.verdict};progress({tool:'rea-inspection',phase:'done',detail:'verdict '+r.verdict});}catch{parsed.limitations.push('REA inspection did not complete.');progress({tool:'rea-inspection',phase:'fail',detail:'did not complete'});}}
+  if(reaFile){
+    progress({tool:'rea-inspection',phase:'start'});
+    try{
+      const scanner=await import(pathToFileURL(reaFile));
+      const result=scanner.inspect([input]);
+      if(result.scanned>0){
+        rea={verdict:result.verdict};
+        progress({tool:'rea-inspection',phase:'done',detail:'verdict '+result.verdict});
+      }else{
+        parsed.limitations.push('REA did not read any files.');
+        progress({tool:'rea-inspection',phase:'skip',detail:'REA did not read any files'});
+      }
+    }catch{
+      parsed.limitations.push('REA inspection did not complete.');
+      progress({tool:'rea-inspection',phase:'fail',detail:'did not complete'});
+    }
+  }
   else {parsed.limitations.push('REA inspection is unavailable.');progress({tool:'rea-inspection',phase:'skip',detail:'REA inspection is unavailable in this build'});}
   let binary=null;
   if(parsed.kind==='binary') {

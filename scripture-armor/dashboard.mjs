@@ -605,18 +605,31 @@ async function api(req, res, url) {
     }
     const headroom=await userRunHeadroom();
     await device?.stop();let source;
+    const runId=crypto.randomUUID();
+    const terminal=[];
     try {
       const review=await exclusiveAnalysis(async()=>{
         if(options.nativeReviewRoot){const root=fs.realpathSync(options.nativeReviewRoot),file=fs.realpathSync(input.path);if(!file.startsWith(root+path.sep))throw Error('Native fixture review is restricted to its disposable file scope.');}
         source=reviewSource(input.path,{identityDir});
-        return reviewUploadedFile(source.bytes,path.basename(source.target.path),{readRoots:reviewToolRoots(source.bytes,path.basename(source.target.path)),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
+        const name=path.basename(source.target.path);
+        const recorder=createDefensiveCheckRecorder({scan:runId,link:name,emit:event=>{
+          toolActivity(event.scan,event.link,event.toolId,event.stage,event.state,event.status,event.linkLabel);
+          const state={started:'running…',completed:'done',skipped:'not run',failed:'failed'}[event.state];
+          const message='['+event.toolId+'] '+state+(event.status?' — '+event.status:'');
+          const line={type:'run-terminal',run:runId,term:1,message};
+          terminal.push(line);
+          feed(line.type,line.message,{run:runId,term:1});
+        }});
+        const result=await reviewUploadedFile(source.bytes,name,{readRoots:reviewToolRoots(source.bytes,name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir,onProgress:recorder.progress});
+        result.defensiveChecks=recorder.report();
+        return result;
       });
       const sourceEjectionId=originalEjection.register(source,review);
       let purgeSourceId=null;
       if(review.contentSha256&&source?.target?.path){purgeSourceId=crypto.randomUUID();purgeSources.set(purgeSourceId,{path:source.target.path,contentSha256:review.contentSha256,until:Date.now()+5*60000});for(const [pid,entry] of purgeSources)if(entry.until<Date.now())purgeSources.delete(pid);}
       await enrichReviewResult(review);
       feed('native-file-review',`Native file review: ${review.disposition}, danger ${review.risk.level}. Original removal requires confirmation.`);
-      return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,headroom,nativeSourcePath:source.target.path});
+      return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,headroom,runId,terminal,nativeSourcePath:source.target.path});
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
   if (req.headers['x-scripture-armor-token'] !== token) return json(res, 403, { ok: false, error: 'forbidden' });
