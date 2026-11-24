@@ -4,11 +4,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
+import {assertRequiredDefensiveRoster} from './defensive-roster.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
-  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'tool-catalog.json', 'tool-registry.json', 'credential-vault.mjs',
+  'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'defensive-check-activity.mjs', 'defensive-roster.mjs', 'tool-catalog.json', 'tool-registry.json', 'credential-vault.mjs',
   'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
@@ -229,6 +230,7 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   }
   fs.mkdirSync(path.join(out, 'rea'));
   for (const file of ['rea.mjs', 'rea-rules.mjs']) fs.copyFileSync(path.join(reaDir, file), path.join(out, 'rea', file), fs.constants.COPYFILE_EXCL);
+  assertRequiredDefensiveRoster(out);
 
   const adapter = path.join(HERE, '..', 'lib', 'keychain-seal.mjs');
   fs.mkdirSync(path.join(out, 'lib'));

@@ -42,7 +42,7 @@ jobs:
           SCRIPTURE_JDK_HOME: ${{ runner.temp }}/runtime-inputs/jdk
           SCRIPTURE_PREPRUNED_GHIDRA: 1
         run: |
-          node --test scripture-armor/test/tool-terminal.test.mjs scripture-armor/test/protection-breakdown.test.mjs scripture-armor/test/firewall-heartbeat.test.mjs scripture-armor/test/standalone-package.test.mjs
+          node --test scripture-armor/test/defensive-roster.test.mjs scripture-armor/test/defensive-check-activity.test.mjs scripture-armor/test/tool-terminal.test.mjs scripture-armor/test/protection-breakdown.test.mjs scripture-armor/test/firewall-heartbeat.test.mjs scripture-armor/test/standalone-package.test.mjs
       - name: Build cloud app without release keys
         env:
           SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
@@ -55,15 +55,16 @@ jobs:
           node scripture-armor/test/release-seams.mjs \
             "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
             scripture-armor/mac/ScriptureArmorApp.swift --daemon
+          CANDIDATE="Scripture-Armor-defensive-roster-${GITHUB_SHA}.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
-            "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip"
-          shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip" \
-            | tee "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256"
+            "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE"
+          shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE" \
+            | tee "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: scripture-armor-cloud-app-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip
-            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256
+            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-defensive-roster-*.zip
+            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-defensive-roster-*.zip.sha256
           if-no-files-found: error
           retention-days: 14

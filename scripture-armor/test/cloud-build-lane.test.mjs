@@ -13,7 +13,7 @@ test('cloud macOS build pins private runtime assets and exports only the app arc
   assert.match(workflow,/2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9/);
   assert.match(workflow,/787975520/);
   assert.match(workflow,/65c2e36db4fbd04336a0a7c16a248c855a42a9c88e64aac95c595e7de789ef53/);
-  assert.match(workflow,/Scripture-Armor-cloud-app\.zip/);
+  assert.match(workflow,/Scripture-Armor-defensive-roster-\$\{GITHUB_SHA\}\.zip/);
   assert.doesNotMatch(workflow,/SIGN_IDENTITY|notarytool|keychain|password/i);
 });
 

@@ -5,10 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { refreshBundleManifest, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
+import { refreshBundleManifest, stageStandaloneSources, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'paid-activation.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
+
+test('source closure carries the defensive activity and roster acceptance modules',()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'armor-roster-closure-')),out=path.join(temp,'bundle');try{stageStandaloneSources(out,{reaDir:path.join(ROOT,'..','lib')});for(const rel of ['defensive-check-activity.mjs','defensive-roster.mjs','tool-registry.json','review-worker.mjs','rea/rea.mjs','rea/rea-rules.mjs'])assert.ok(fs.statSync(path.join(out,rel)).size>0,`${rel} missing`);}finally{fs.rmSync(temp,{recursive:true,force:true});}});
 
 test('release signing refreshes bundle hashes without self-hashing BUNDLE.json', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-manifest-refresh-'));
