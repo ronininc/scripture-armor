@@ -638,6 +638,19 @@ async function api(req, res, url) {
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
   if (req.headers['x-scripture-armor-token'] !== token) return json(res, 403, { ok: false, error: 'forbidden' });
+  if(req.method==='POST'&&url.pathname==='/api/review/daemon-analysis'){
+    const {run}=await body(req);
+    const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    if(typeof run!=='string'||!uuid.test(run))return json(res,400,{ok:false,error:'Enter the exact daemon analysis run ID.'});
+    const record=readProtectionFeed(path.join(identityDir,'airlock.jsonl'),event=>
+      event.event==='crossing'&&event.dir==='in'&&event.run===run&&event.canary===run&&
+      typeof event.verdict==='string'&&/^[0-9a-f]{64}$/.test(event.scan_digest)&&
+      /^[0-9a-f]{64}$/.test(event.sha256)&&Number.isFinite(Date.parse(event.ts)))[0];
+    if(!record)return json(res,404,{ok:false,error:'No daemon analysis receipt for that run ID.'});
+    const {ts,verdict,scan_digest,sha256,reason_class}=record;
+    return json(res,200,{ok:true,daemonAnalysis:{run,observedAt:ts,verdict,scanDigest:scan_digest,
+      contentSha256:sha256,disposition:reason_class==='airlock-scan'?'quarantined':'crossed'}});
+  }
   if (url.pathname === '/api/settings/palette') {
     if (req.method === 'GET') return json(res, 200, { ok: true, palette: readPalette() });
     if (req.method === 'POST') {

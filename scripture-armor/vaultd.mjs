@@ -2710,6 +2710,7 @@ function serve(flags) {
         event: 'crossing', session: dock.id, profile: dock.profileName, dir: 'in',
         bytes: bytes.length, sha256: msg.sha256, canary: sealed.frame.canary,
         verdict: record?.verdict ?? null, peer: dock.peerDesc,
+        ...(['source','binary'].includes(record?.target_class) ? { run: sealed.frame.canary, scan_digest: scanBlock.digest } : {}),
         reason_class: quarantined ? 'airlock-scan' : null,
       });
       if (quarantined) {

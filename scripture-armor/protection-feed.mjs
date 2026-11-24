@@ -8,7 +8,7 @@ export function appendProtectionFeed(file,event) {
     fs.writeSync(fd,JSON.stringify(event)+'\n');
   } finally {fs.closeSync(fd);}
 }
-export function readProtectionFeed(file) {
+export function readProtectionFeed(file, accept = event => typeof event.message === 'string') {
   let fd;
   try {
     fd=fs.openSync(file,fs.constants.O_RDONLY|FLAGS|NONBLOCK);
@@ -18,7 +18,7 @@ export function readProtectionFeed(file) {
     const read=fs.readSync(fd,buffer,0,count,start);
     let text=buffer.subarray(0,read).toString('utf8');
     if(start>0){const line=text.indexOf('\n');if(line<0)return [];text=text.slice(line+1);}
-    return text.split('\n').filter(Boolean).slice(-100).reverse().flatMap(line=>{try{const event=JSON.parse(line);return event&&typeof event==='object'&&!Array.isArray(event)&&typeof event.message==='string'?[event]:[];}catch{return [];}});
+    return text.split('\n').filter(Boolean).slice(-100).reverse().flatMap(line=>{try{const event=JSON.parse(line);return event&&typeof event==='object'&&!Array.isArray(event)&&accept(event)?[event]:[];}catch{return [];}});
   }catch{return [];}
   finally{if(fd!==undefined)fs.closeSync(fd);}
 }
