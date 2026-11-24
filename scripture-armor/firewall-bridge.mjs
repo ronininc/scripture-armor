@@ -39,6 +39,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const FIREWALL_ANCHOR = 'com.ronininc.scripture-armor';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FW_RECEIPT_SCHEMA = 'scripture-armor.pf-reload/1';
+const FW_RECEIPT_MAX_AGE_MS = 90_000; // three 30 s daemon cadences
+
+export function receiptProvesLoaded(receipt, now = Date.now()) {
+  const observed = Date.parse(receipt && receipt.observedAt);
+  return !!(receipt && receipt.schema === FW_RECEIPT_SCHEMA && receipt.loaded === true
+    && Number.isFinite(observed) && now - observed >= 0
+    && now - observed <= FW_RECEIPT_MAX_AGE_MS);
+}
 
 // Map a carried-over status read onto the panel's firewall field.
 // Conservative by construction: a field is true only when the
@@ -75,7 +84,6 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
   const FW_HOST_DIR = '/Library/Application Support/ScriptureArmor/firewall';
   const FW_ANCHOR_FILE = path.join(FW_HOST_DIR, 'armor-anchor.conf');
   const FW_RECEIPT_FILE = path.join(FW_HOST_DIR, 'last-reload.json');
-  const FW_RECEIPT_SCHEMA = 'scripture-armor.pf-reload/1';
   const PFCTL = '/sbin/pfctl';
 
   function pfctlRead(args) {
@@ -106,7 +114,10 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
       if (!loaded) {
         try {
           const receipt = JSON.parse(fs.readFileSync(FW_RECEIPT_FILE, 'utf8'));
-          if (receipt && receipt.schema === FW_RECEIPT_SCHEMA) { loaded = true; via = 'reload-receipt'; }
+          if (receiptProvesLoaded(receipt)) {
+            loaded = true;
+            via = 'reload-receipt';
+          }
         } catch {}
       }
       const detail = loaded

@@ -158,4 +158,30 @@ if ! referenced_and_enabled; then
     true
   fi
 fi
+
+# --- 3. heartbeat receipt ---------------------------------------------------------------
+# The panel cannot read pf directly without root. Publish the result of a fresh root
+# probe on every LaunchDaemon cadence, including a negative result after a deliberate
+# anchor unload. A prior successful load must never remain a permanent "loaded" claim.
+if (( RENDER )); then
+  print -r -- "WOULD probe anchor rules + pf enabled and write cadence receipt -> $RECEIPT"
+else
+  loaded=false
+  if "$PFCTL" -a "$ANCHOR" -sr 2>/dev/null | grep -q 'armor_block4' \
+    && "$PFCTL" -s info 2>/dev/null | grep -q 'Status: Enabled'; then
+    loaded=true
+  fi
+  installed_sha=""
+  [[ -f "$INSTALLED" ]] && installed_sha=$(shasum -a 256 "$INSTALLED" | cut -d' ' -f1)
+  cat > "$RECEIPT.tmp" <<EOF
+{
+  "schema": "scripture-armor.pf-reload/1",
+  "anchor": "$ANCHOR",
+  "loaded": $loaded,
+  "sha256": "$installed_sha",
+  "observedAt": "$(date -u +%FT%TZ)"
+}
+EOF
+  mv "$RECEIPT.tmp" "$RECEIPT"; chmod 644 "$RECEIPT"
+fi
 exit 0
