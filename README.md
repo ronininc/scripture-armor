@@ -1,14 +1,20 @@
 # Scripture Armor
 
-**A sealed vault for your keys, your data, and your software — where nothing gets in or out without the owner's approval.**
+**A sealed vault for your keys, data, and software. Opening a package through the vault requires the owner's approval.**
 
-Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
+Scripture Armor seals files and software into packages for a designated vault. Holding a copy of a package does not give you the key to open it. The vault checks the package against its issuance record before it asks the owner to approve opening it. This protection has limits if an attacker controls the vault's own machine or obtains its identity keys; see [Threat model](#threat-model).
 
-**Current release: Scripture Armor 1.2.7 for macOS** — download: [ronininc.org/scripture-armor](https://ronininc.org/scripture-armor). The download is open; your membership activates the app.
+## Download and activate
 
-**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month after 30 days free: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
+1. Open the [official Scripture Armor product page](https://ronininc.org/scripture-armor/) and download the macOS installer. The installer download is public. Compare the file's SHA-256 and size with the [official macOS release manifest](https://ronininc.org/armor/latest.json).
+2. Open the downloaded DMG and install Scripture Armor, then open the app.
+3. Apply for membership and, once approved, use the official checkout linked from that page. Sign in to Scripture Armor with your Ronin account to activate it. The product page and checkout have the current commercial terms.
 
-*How it works — the mechanism, for the technical reader — is documented below.*
+The verified public macOS installer at this documentation update is **Scripture Armor 1.2.8** for Apple silicon. The full downloaded file matched the manifest's byte count and SHA-256. The desktop installer version is separate from this source tree's npm package version.
+
+Scripture Armor is a standalone paid product. Neither Ronin Launcher nor Kingmaker is required to buy, install, or use it. If you also use those products, automatic recognition of Armor under the same verified account is not yet verified across installation orders. Installing Armor does not grant K Office.
+
+The rest of this README documents the source design and operator tools. A feature described here is not necessarily included or enabled in every installer.
 
 ---
 
@@ -839,35 +845,20 @@ The full battery runs every suite — `run-tests.mjs`,
 `run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
 `run-tests-gemini-fix.mjs` — in order, through `run-all-tests.mjs`
 (the scan suite additionally defers 4 checks to the cell suite).
-## Known gaps (honest)
+## Release limits
 
-- **Updates are downloads.** 1.2.7 has no in-app updater; a new release
-  is a fresh download from the product page. An in-app updater — signed
-  update manifest, verified download, rollback on a failed first
-  start — ships in the follow-up release.
-- **The app does not yet install the macOS firewall rules.** Armor's pf
-  firewall (anchor `com.ronininc.scripture-armor`) is proven on the
-  card install; carrying it into the app's first run ships in the
-  follow-up release. The app today is the vault, the daemon it owns
-  and raises itself, and the review lanes.
-- **macOS is the proven platform.** The shipped app is macOS on Apple
-  silicon, end to end. Windows Armor is in build, its run-proof
-  pending; on Linux the daemon runs, but there is no packaged Linux
-  release yet.
+- **Updates:** The official endpoint publishes signed macOS release metadata. Matching the downloaded bytes to that metadata does not establish in-app update or rollback behavior. Use the official product page for a fresh installer.
+- **macOS firewall:** This README does not claim that the desktop app installs or enforces outbound firewall rules on macOS. A separate card or source test does not establish enforcement by the public DMG.
+- **Other platforms:** The macOS DMG is the installer verified here. Source, platform links, and packages without a live installation test are not proof that a Windows or Linux customer can install and run Armor there.
+- **Membership:** An open installer is separate from approval and activation. Download verification alone is not proof that a paid customer's account activated the exact installed build.
 
 ## License
 
-Scripture Armor is private and commercial. The download is public at
-<https://ronininc.org/scripture-armor>; access and licensing run
-through the application on that page: you apply, you're screened, and
-membership is **$99/month after 30 days free**. No seat is sold
-anywhere else.
+Current releases are private and commercial. The installer is available on the [official product page](https://ronininc.org/scripture-armor/); activation follows the approved membership process linked there. Refer to the product page and checkout for current terms.
 
-When a membership lapses, improvements lock — the service does not.
-What you already run keeps running; what is new waits for renewal.
+When a membership lapses, improvements pause; service already licensed to the customer continues under its license.
 
-Versions published before the licence change were released under the
-Apache License 2.0 and remain available under those terms.
+Versions published before the license change were released under the Apache License 2.0 and remain available under those terms.
 
 ## Origin
 
