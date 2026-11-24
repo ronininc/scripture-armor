@@ -523,7 +523,8 @@ recipient, signature validity — **without** unwrapping, and beacons
 
 | Path | What |
 |---|---|
-| `~/.scripture-armor/identity.json` | this copy's private identity (0600) |
+| `~/.scripture-armor/identity.json` | this copy's private identity (0600) — sealed under the unlock passphrase after `seal-identity` |
+| `~/.scripture-armor/custody.json` | the record of a split identity: threshold, custodians, public keys — never key material (0600) |
 | `~/.scripture-armor/addressbook.json` | trusted peers' public blocks |
 | `~/.scripture-armor/registry.json` | the daemon's issued-hash registry (0600) |
 | `~/.scripture-armor/registry-outbox.jsonl` | issuances queued while the daemon was unreachable (0600) |
@@ -602,6 +603,109 @@ not let it open packages. It means one thing — when that device asks
 an encrypted channel, and your machine's resolver logs are the
 testimony of what was asked. The loop gained ears at its edge; the
 keys stayed home.
+
+## Identity sealed at rest
+
+`identity.json` used to carry the four private keys in the clear, with
+file mode 0600 as the only defence. A sealed store keeps the whole
+identity as one ChaCha20-Poly1305 ciphertext under a key derived (scrypt)
+from an unlock passphrase that is **not in the store**. The public keys
+stay readable beside it and are bound into the ciphertext, so they
+cannot be swapped.
+
+```
+export SCRIPTURE_IDENTITY_PASSPHRASE='…at least 12 characters…'
+node armor.mjs seal-identity            # seal an existing store in place
+node armor.mjs identity                 # "at rest: sealed"
+node vaultd.mjs serve                   # the daemon unlocks with the same variable
+```
+
+**If the identity may have been copied, rotate it.** Sealing protects the
+file from now on; it cannot un-copy a key that was already readable.
+
+```bash
+node armor.mjs rotate-identity --new-identity-dir ~/.scripture-armor-new
+```
+
+This mints a new identity in the new folder (sealed, so a passphrase must be
+set), has the old identity sign a succession record naming it, and marks the
+old store as rotated. The rotated store still opens what was sealed to it,
+but refuses to seal anything new. Afterwards: have each peer `trust` the new
+public block (compare the printed SAS out of band — a thief holding the old
+key could sign a succession record too), re-seal what the old store holds
+from the new one, then delete the old store. Anyone who already holds both a
+copy of the old key and a copy of a package can still open that copy.
+
+
+- The passphrase is read from `SCRIPTURE_IDENTITY_PASSPHRASE`, or from
+  the file named by `SCRIPTURE_IDENTITY_PASSPHRASE_FILE` (a mounted
+  secret or service credential). It is never taken as an argument. A
+  passphrase file inside the identity store is refused.
+- With either variable set, a **new** identity is born sealed; its
+  private keys never reach the disk in the clear.
+- Sealing re-reads and opens the new file before it removes
+  `identity.json.pre-migration-backup`, which holds the same keys in the
+  clear.
+- Without the passphrase the daemon exits 78 and says why. With a
+  plaintext store it still starts, warns on stderr, and its owner
+  `status` reports `identity_at_rest: "plaintext"`.
+- Any edit to a sealed file — a swapped public key, a changed label, a
+  flipped byte, weakened derivation parameters — refuses to open.
+- Sandboxed cells are spawned with a constructed environment and do not
+  inherit the passphrase.
+
+**Lose the passphrase and the identity is gone**, along with every
+package sealed to it. Keep it somewhere that is not this machine's disk.
+
+**What this does not close.** A process running as the owner while the
+daemon is unlocked can read the daemon's memory, and on some systems its
+environment. An existing plaintext store stays plaintext until
+`seal-identity` is run on it. The overwrite of the old backup is best
+effort on SSDs and copy-on-write filesystems. `license-wrap.key` is
+still a plain file in the store.
+
+## Threshold identity custody
+
+`identity.json` holds the vault identity's four private keys whole and in
+the clear. File mode 0600 is all that stands between them and anyone who
+can read the store — a backup, a disk image, another process under the
+same uid. `custody.mjs` removes that condition for a store that opts in:
+
+- **Split.** `splitIdentity` cuts each private key — X25519, Ed25519,
+  ML-KEM-768 and ML-DSA-65, all four — into k-of-n Shamir shares
+  (default 2-of-3). Each share is sealed as an ordinary v4 package to
+  one custodian and written into that custodian's store. `custody.json`
+  records the split and holds public data only. Nothing is deleted.
+- **Ceremony.** `reconstructIdentity` takes shares released by k
+  custodians, rebuilds the keys in memory, and checks every rebuilt key
+  against the recorded public key before returning it. Below the
+  threshold, or with a wrong, foreign or tampered share, it refuses.
+  Call `zero()` on the result when done.
+- **Retire.** `retireIdentity` is the step that takes the whole key off
+  the machine. It first proves the shares it is handed reconstruct the
+  identity on disk, then overwrites and removes `identity.json` and
+  `identity.json.pre-migration-backup`. It is irreversible: lose the
+  custodians' shares below the threshold and every package sealed to
+  that identity is gone.
+- **Recovery legs.** `buildRecoveryLeg` bundles one custodian's sealed
+  shares into a package sealed to the vault identity; the floor is three
+  legs in three places, and recovery also needs a custodian-signed
+  recovery act.
+
+Splitting, reconstructing, threshold-signing, retiring and building a
+recovery leg are protected operations: they run only on a store the
+license gate (`license.mjs`) clears, like the daemon's own commands.
+
+**Limits, stated plainly.** Custody is for an estate that must survive
+one whole machine being taken; sealing at rest (above) is what protects
+a single machine's store. `vaultd` starts from `identity.json` — sealed
+or not — and does not run the ceremony itself, so a store whose identity
+was retired cannot serve as a daemon store. The
+overwrite before removal is best effort — on SSDs and copy-on-write
+filesystems old blocks can survive, so a disk that ever held the whole
+key should be treated as having held it. A reconstructed key lives in
+process memory while it is used. `license-wrap.key` is still a plain
+file in the store.
 
 ## Threat model
 
