@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { receiptProvesLoaded } from '../firewall-bridge.mjs';
+import { normalizeFirewallState, receiptProvesLoaded } from '../firewall-bridge.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,4 +22,16 @@ test('root reload script publishes positive and negative cadence observations', 
   assert.match(source, /"observedAt":/);
   assert.match(source, /-a "\$ANCHOR" -sr/);
   assert.match(source, /Status: Enabled/);
+});
+
+test('firewall evidence normalization never treats unreadable as unloaded or active',()=>{
+  const unreadable=normalizeFirewallState({installationFilesPresent:true},'fixture','2026-11-24T18:00:00Z');
+  assert.equal(unreadable.state,'installed-unverified');
+  assert.equal(unreadable.anchorLoaded,false);
+  assert.equal(unreadable.enforcementActive,false);
+  const inactive=normalizeFirewallState({installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:false,liveAnchorRulesPresent:false},'fixture');
+  assert.equal(inactive.state,'verified-inactive');
+  const active=normalizeFirewallState({installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:true,liveAnchorRulesPresent:true},'fixture');
+  assert.equal(active.state,'verified-active');
+  assert.equal(active.enforcementActive,true);
 });

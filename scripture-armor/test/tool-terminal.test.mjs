@@ -35,6 +35,12 @@ test('terminal uses the packaged labels and inert text-only DOM rendering',()=>{
   assert.match(html,/state\.textContent=item\.state\.toUpperCase/);
   assert.match(html,/term\.replaceChildren\(\)/);
   assert.match(html,/No tool activity has been reported for a scan run yet\./);
+  assert.equal((html.match(/id="terminal"/g)||[]).length,1);
+  assert.match(html,/data-pane="feed">SCAN<\/button>/);
+  assert.match(html,/data-pane="feed"><div class="roster"[\s\S]*aria-label="Scan terminal"/);
+  assert.doesNotMatch(html,/CODE TERMINAL|data-pane="terminal"/);
+  const overview=html.slice(html.indexOf('data-pane="overview"'),html.indexOf('data-pane="findings"'));
+  assert.doesNotMatch(overview,/id="terminal"|aria-label="Scan terminal"/);
   assert.doesNotMatch(html,/TOOL_FOR_EVENT/);
   const renderer=html.slice(html.indexOf('function renderTerminal'),html.indexOf('function renderFindings'));
   assert.doesNotMatch(renderer,/fetch\(|call\(|innerHTML|onclick|postMessage/);
@@ -59,6 +65,8 @@ test('actual terminal painter replays visible text literally and renders its emp
   ]);
   assert.equal(coverage.textContent,'2 tools reported activity this run.');
   assert.equal(term.scrollTop,17);
+  paintToolActivity(document,term,coverage,activity);
+  assert.equal(term.children.length,2,'refresh replay replaces rows instead of duplicating them');
   paintToolActivity(document,term,coverage,{run:null,reported:0,rows:[]});
   assert.equal(term.children.length,1);assert.equal(term.children[0].className,'tline dim');
   assert.equal(term.children[0].textContent,'No tool activity has been reported for a scan run yet.');

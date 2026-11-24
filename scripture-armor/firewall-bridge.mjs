@@ -19,12 +19,12 @@
 // The read below is the card lane's own proven one, the same probes
 // mac/card-host/device-protection-status.sh runs: installed =
 // the boot LaunchDaemon plist AND the installed anchor file exist;
-// loaded = pfctl shows the anchor's armor_block4 rules with pf
-// Enabled, or the root reload program's receipt (last-reload.json,
-// schema scripture-armor.pf-reload/1) proves a load landed. A state
-// is claimed only when a probe actually proves it; an unreadable pf
-// (it needs root from this process) is carried in `detail`, never
-// dressed up as a state.
+// Enforcement is verified only when direct reads show PF enabled,
+// the active main ruleset references Armor's anchor, and that anchor
+// has live Armor rules. The root reload receipt remains useful recent
+// evidence that a load landed, but it cannot replace those three live
+// observations. Unreadable evidence stays null and is never reported
+// as inactive or active.
 //
 // The install leg is fire-and-verify, never fire-and-claim: it
 // starts first-install.mjs detached (the admin prompt may wait on
@@ -53,26 +53,42 @@ export function receiptProvesLoaded(receipt, now = Date.now()) {
 // Conservative by construction: a field is true only when the
 // source explicitly carries it; anything else stays false/null
 // and rides along in `detail` for the receipt.
-export function normalizeFirewallState(raw, source) {
+export function normalizeFirewallState(raw, source, observedAt = new Date().toISOString()) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const anchorLoaded = r.anchorLoaded === true || r.loaded === true || (r.anchor != null && r.anchor.loaded === true);
-  const installed = r.installed === true || r.isInstalled === true || anchorLoaded;
+  const installationFilesPresent = r.installationFilesPresent === true || r.installed === true || r.isInstalled === true;
+  const pfEnabled = typeof r.pfEnabled === 'boolean' ? r.pfEnabled : null;
+  const mainRulesetReferencesAnchor = typeof r.mainRulesetReferencesAnchor === 'boolean' ? r.mainRulesetReferencesAnchor : null;
+  const liveAnchorRulesPresent = typeof r.liveAnchorRulesPresent === 'boolean' ? r.liveAnchorRulesPresent : null;
+  const enforcementActive = installationFilesPresent && pfEnabled === true
+    && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
+  const evidenceComplete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
   const rulesCount = typeof r.rulesCount === 'number' ? r.rulesCount
     : Array.isArray(r.rules) ? r.rules.length
     : Array.isArray(r.anchorRules) ? r.anchorRules.length
     : null;
   return {
     anchor: FIREWALL_ANCHOR,
-    installed,
-    anchorLoaded,
-    state: anchorLoaded ? 'loaded' : installed ? 'installed-not-loaded' : 'not-installed',
+    installed: installationFilesPresent,
+    installationFilesPresent,
+    pfEnabled,
+    mainRulesetReferencesAnchor,
+    liveAnchorRulesPresent,
+    anchorLoaded: liveAnchorRulesPresent === true,
+    enforcementActive,
+    evidenceComplete,
+    state: !installationFilesPresent ? 'not-installed'
+      : enforcementActive ? 'verified-active'
+      : evidenceComplete ? 'verified-inactive'
+      : 'installed-unverified',
     rulesCount,
+    receiptLoaded: r.receiptLoaded === true,
+    observedAt,
     detail: typeof r.detail === 'string' ? r.detail : typeof r.message === 'string' ? r.message : null,
     source,
   };
 }
 
-export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spawn } = {}) {
+export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spawn, execFileImpl = execFile } = {}) {
   const statusModulePath = path.join(here, 'firewall', 'status.mjs');
   const statusCliPath = path.join(here, 'firewall', 'status-cli.mjs');
   const firstInstallPath = path.join(here, 'firewall', 'first-install.mjs');
@@ -88,7 +104,7 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
 
   function pfctlRead(args) {
     return new Promise((resolve) => {
-      execFile(PFCTL, args, { timeout: 5000 }, (error, stdout) => resolve(error ? null : String(stdout)));
+      execFileImpl(PFCTL, args, { timeout: 5000 }, (error, stdout) => resolve(error ? null : String(stdout)));
     });
   }
 
@@ -101,31 +117,31 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
       if (!installed) {
         return { ok: true, firewall: { ...normalizeFirewallState({ installed: false }, 'firewall-bridge/pfctl'), install } };
       }
-      let loaded = false;
       let rulesCount = null;
-      let via = null;
       const rules = await pfctlRead(['-a', FIREWALL_ANCHOR, '-sr']);
       const info = await pfctlRead(['-s', 'info']);
-      if (rules !== null && rules.includes('armor_block4') && info !== null && /Status:\s*Enabled/.test(info)) {
-        loaded = true;
-        via = 'pfctl';
+      const mainRules = await pfctlRead(['-sr']);
+      const pfEnabled = info === null ? null : /Status:\s*Enabled/.test(info);
+      const escapedAnchor = FIREWALL_ANCHOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const mainRulesetReferencesAnchor = mainRules === null ? null
+        : new RegExp("anchor\\s+[\"']?" + escapedAnchor + "(?:[\"']|\\s|$)", 'i').test(mainRules);
+      const liveAnchorRulesPresent = rules === null ? null : rules.includes('armor_block4');
+      if (rules !== null) {
         rulesCount = rules.split('\n').filter((l) => l.trim().length > 0).length;
       }
-      if (!loaded) {
+      let receiptLoaded = false;
+      if (liveAnchorRulesPresent !== true) {
         try {
           const receipt = JSON.parse(fs.readFileSync(FW_RECEIPT_FILE, 'utf8'));
-          if (receiptProvesLoaded(receipt)) {
-            loaded = true;
-            via = 'reload-receipt';
-          }
+          receiptLoaded = receiptProvesLoaded(receipt);
         } catch {}
       }
-      const detail = loaded
-        ? (via === 'reload-receipt' ? 'Anchor load proven by the root reload receipt (last-reload.json); the direct pf read needs root from this process.' : null)
-        : (rules === null
-          ? 'Installed (anchor file + boot LaunchDaemon present). The live load state could not be read from this process \u2014 pf reads need root \u2014 and no reload receipt is present.'
-          : 'Installed; the anchor is not loaded in the running pf ruleset.');
-      return { ok: true, firewall: { ...normalizeFirewallState({ installed: true, anchorLoaded: loaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
+      const complete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
+      const active = pfEnabled === true && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
+      const detail = active ? 'Live PF status, main-ruleset anchor reference, and Armor anchor rules were read directly.'
+        : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process.'
+        : 'Installed; the readable live PF evidence does not show enforcement active.';
+      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };
     }

@@ -1,5 +1,60 @@
 import {REVIEW_INTAKE_MARKUP,REVIEW_INTAKE_SCRIPT} from './review-controls.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
+
+const count = value => Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : 0;
+const knownCount = value => Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+
+export function firewallPresentation(firewall) {
+  if (!firewall) return {state:'missing',tone:'unknown',label:'Firewall data missing',detail:'Enforcement unverified.'};
+  const installed = firewall.installationFilesPresent === true || firewall.installed === true;
+  if (!installed) return {state:'not-installed',tone:'inactive',label:'Firewall not installed',detail:'Installation files were not found.'};
+  const parts = [firewall.pfEnabled, firewall.mainRulesetReferencesAnchor, firewall.liveAnchorRulesPresent];
+  const complete = parts.every(value => typeof value === 'boolean');
+  if (complete && parts.every(Boolean)) return {state:'verified-active',tone:'verified',label:'Firewall enforcement verified active',detail:'PF enabled · main ruleset references Armor · live Armor anchor rules present.'};
+  if (complete) return {state:'verified-inactive',tone:'inactive',label:'Firewall verified inactive',detail:`PF ${firewall.pfEnabled?'enabled':'disabled'} · main reference ${firewall.mainRulesetReferencesAnchor?'present':'absent'} · live anchor rules ${firewall.liveAnchorRulesPresent?'present':'absent'}.`};
+  return {state:'installed-unverified',tone:'unknown',label:'Firewall installed; enforcement unverified',detail:`PF ${firewall.pfEnabled==null?'unreadable':firewall.pfEnabled?'enabled':'disabled'} · main reference ${firewall.mainRulesetReferencesAnchor==null?'unreadable':firewall.mainRulesetReferencesAnchor?'present':'absent'} · live anchor rules ${firewall.liveAnchorRulesPresent==null?'unreadable':firewall.liveAnchorRulesPresent?'present':'absent'}.`};
+}
+
+export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), staleAfterMs = 90_000} = {}) {
+  const device = snapshot.deviceScan || {};
+  const protection = snapshot.protection || {};
+  const samples = (Array.isArray(snapshot.deviceHistory) ? snapshot.deviceHistory : [])
+    .filter(sample => sample && Number.isFinite(Date.parse(sample.at)))
+    .map(sample => ({at:sample.at,checked:count(sample.checked),review:count(sample.awaitingReview ?? sample.findings)}));
+  if (!samples.length && device.updatedAt) samples.push({at:device.updatedAt,checked:count(device.checked),review:count(device.findings)});
+  const latestAt = samples.at(-1)?.at || device.updatedAt || snapshot.updatedAt || null;
+  const stale = latestAt ? now - Date.parse(latestAt) > staleAfterMs : true;
+  const total = knownCount(device.totalFiles ?? device.total);
+  const checked = count(device.checked);
+  const deferred = count(device.blocked ?? device.deferred);
+  const remaining = total == null ? null : Math.max(0,total-checked-deferred);
+  const corpus = [{key:'device',label:'Configured device scope',checked,deferred,remaining,findings:count(device.findings),total}];
+  const repository = snapshot.repositoryReview || {};
+  if (repository.id || knownCount(repository.totalFiles) != null) {
+    const repositoryTotal = knownCount(repository.totalFiles);
+    const repositoryChecked = count(repository.scanned), repositoryDeferred = count(repository.deferred);
+    corpus.push({key:'repository',label:'Repository review',checked:repositoryChecked,deferred:repositoryDeferred,remaining:repositoryTotal==null?null:Math.max(0,repositoryTotal-repositoryChecked-repositoryDeferred),findings:count(repository.findings),total:repositoryTotal});
+  }
+  for (const section of Array.isArray(snapshot.corpusSections) ? snapshot.corpusSections : []) {
+    const sectionTotal = knownCount(section.total);
+    const sectionChecked = count(section.checked), sectionDeferred = count(section.deferred ?? section.inaccessible);
+    corpus.push({key:String(section.key||section.label||'section'),label:String(section.label||section.key||'Corpus section'),checked:sectionChecked,deferred:sectionDeferred,remaining:sectionTotal==null?null:Math.max(0,sectionTotal-sectionChecked-sectionDeferred),findings:count(section.findings),total:sectionTotal});
+  }
+  const daemonConnected = protection.state && !['checking','daemon_unavailable'].includes(protection.state);
+  const routed = protection.state === 'routed_work_active';
+  const whole = device.wholeDeviceCoverageVerified === true;
+  const firewall = firewallPresentation(snapshot.firewall);
+  return {
+    latestAt,stale,mode:samples.length>1?'trend':'current',samples,
+    current:{checked,awaitingReview:count(device.findings),deferred,remaining},corpus,
+    badges:[
+      {key:'daemon',label:'Daemon connection',tone:stale?'unknown':daemonConnected?'verified':protection.state==='daemon_unavailable'?'inactive':'unknown',status:stale?'Stale':daemonConnected?'Connected':protection.state==='daemon_unavailable'?'Disconnected':'Unverified'},
+      {key:'routed',label:'Routed analysis',tone:stale?'unknown':routed?'verified':protection.state==='waiting_for_routed_work'?'inactive':'unknown',status:stale?'Stale':routed?'Active':protection.state==='waiting_for_routed_work'?'Waiting':'Unverified'},
+      {key:'whole',label:'Whole-device coverage',tone:whole?'verified':'unknown',status:whole?'Verified':'Unverified'},
+      {key:'firewall',label:'Firewall enforcement',tone:firewall.tone,status:firewall.label,detail:firewall.detail},
+    ],
+  };
+}
 // Browser view only: renders inert HTML/JavaScript. No Node filesystem, account
 // transport, vault capability or evaluation exists here.
 // CSP and the API allowlist confine fetches to loopback. Fixed checkout links
@@ -176,6 +231,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 #findings{max-height:60vh;overflow-y:auto}
 .feed{max-height:62vh;overflow-y:auto}
 #paletteGroups{max-height:66vh;overflow-y:auto}
+.status-badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0 12px}.status-badge{border:1px solid var(--line);padding:9px;background:var(--panel-deep)}.status-badge b,.status-badge span{display:block}.status-badge span{color:var(--muted);margin-top:4px}.status-badge[data-tone="verified"]{border-color:var(--green-deep)}.status-badge[data-tone="inactive"]{border-color:var(--danger-deep)}.corpus-title{margin:14px 0 6px;color:var(--gold-text);font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}.count-note{color:var(--muted);font-size:11px;margin:3px 0 8px}
 </style></head><body><main class="shell">
 <div class="top"><span class="version">INSTALLER V1.2.9</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}${reportLogo ? `<img id="reportCrest" alt="" src="data:image/png;base64,${reportLogo}" hidden>` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
@@ -184,11 +240,11 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 <div id="view-home">
 <section class="panel"><h2>AUTOMATIC PROTECTION</h2><p id="protectionStatus" role="status">Checking the device daemon…</p><p>Automatic analysis applies to work routed through Armor. Whole-device coverage is not yet verified.</p><p id="firewallStatus" role="status">Firewall state has not been read yet.</p><div class="checkout"><button id="firewallInstall" class="hidden">INSTALL FIREWALL</button><button id="firewallRefresh">CHECK FIREWALL</button></div></section>
 <section id="app" class="panel hidden"><div class="app-grid">
-<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="terminal">CODE TERMINAL</button><button type="button" class="pane-btn" data-pane="findings">FINDINGS</button><button type="button" class="pane-btn" data-pane="feed">FEED &amp; MANUAL</button><button type="button" class="pane-btn" data-pane="review">SANDBOX REVIEW</button><p class="datasets-note">Datasets switch here; HOME above is the way back.</p></nav>
+<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="findings">FINDINGS</button><button type="button" class="pane-btn" data-pane="feed">SCAN</button><button type="button" class="pane-btn" data-pane="review">SANDBOX REVIEW</button><p class="datasets-note">Datasets switch here; HOME above is the way back.</p></nav>
 <div class="panes">
 <section class="pane" data-pane="overview">
 <div class="security-grid"><div class="status-card">${emblemMasks&&emblemMasks.knot&&emblemMasks.network&&emblemMasks.crest?`<div class="emblem" role="img" aria-label="Scripture Armor vault emblem"><span class="emblem-layer emblem-knot" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.knot}');mask-image:url('data:image/png;base64,${emblemMasks.knot}')"></span><span class="emblem-layer emblem-network" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.network}');mask-image:url('data:image/png;base64,${emblemMasks.network}')"></span><span class="emblem-layer emblem-crest" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.crest}');mask-image:url('data:image/png;base64,${emblemMasks.crest}')"></span></div>`: '<div class="shield">&#10003;</div>'}<b>POST-QUANTUM VAULT ACTIVE</b><p id="state"></p></div><div class="crypto-card"><h3>HYBRID PROTECTION</h3><p>Each imported secret is sealed to this installation and verified before its source is moved.</p><details><summary>Cryptographic implementation details</summary><p>These labels name algorithms. Private key material is not displayed here.</p><div class="crypto-row"><span>ML-KEM-768</span><span>ML-DSA-65</span><span>X25519</span><span>Ed25519</span><span>ChaCha20-Poly1305</span></div></details></div></div>
-<h3>WORK SO FAR</h3><div id="chart" class="chart"></div>
+<h3>PROTECTION BREAKDOWN</h3><div id="protectionBadges" class="status-badges" aria-label="Protection evidence status"></div><p id="deviceHealthMeta" class="datasets-note"></p><div id="chart" class="chart" aria-label="Device health"></div><div id="corpusBreakdown" class="chart" aria-label="Management corpus coverage"></div>
 <div class="progress"><i id="progressFill"></i></div><p id="progressLabel" role="status">Idle.</p>
 <div class="diagram"><svg id="diagram" viewBox="0 0 640 104" role="group" aria-label="Protection flow diagram"><defs><marker id="arrowhead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7" style="fill:none;stroke:var(--muted);stroke-width:1.2"></path></marker></defs>
 <g class="dnode" data-note="Work routed through Armor — files, links and repositories handed to the daemon for inspection." tabindex="0"><rect x="2" y="30" width="86" height="44" rx="4"></rect><text x="45" y="56">WORK</text></g><path class="darrow" d="M90,52 L104,52"></path>
@@ -199,9 +255,8 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 <g class="dnode" data-note="The vault: sealed to this installation with post-quantum hybrid cryptography. It answers only to its owner." tabindex="0"><rect x="534" y="30" width="100" height="44" rx="4"></rect><text x="584" y="56">VAULT</text></g></svg><p id="diagramNote">Select a stage to see what it does.</p></div>
 <section aria-label="Automatic device protection"><h3>AUTOMATIC DEVICE PROTECTION</h3><p id="deviceScanStatus" role="status">Device checks start at installation and verified login. No filename is required.</p><div id="deviceFindings"></div><div class="checkout"><button id="scanDevice">SCAN DEVICE</button></div><p>REA and Armor inspect discovered code; Ghidra analyzes eligible binaries one at a time. Inaccessible and deferred items are reported. System changes and file quarantine require approval.</p></section>
 </section>
-<section class="pane hidden" data-pane="terminal"><div class="roster" aria-label="Tool roster"><span class="roster-lab">ARSENAL ON THIS SURFACE</span>${TOOL_LABELS.map(label=>`<span class="tool-name">${String(label).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</span>`).join('')}</div><div id="terminal" class="terminal" role="log" aria-label="Code terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><p class="datasets-note">This is read-only activity reported by the current scan. A catalog entry is not evidence that its tool ran.</p></section>
 <section class="pane hidden" data-pane="findings"><h3>COMPLETED TESTS</h3><div id="findings"></div></section>
-<section class="pane hidden" data-pane="feed"><details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div></section>
+<section class="pane hidden" data-pane="feed"><div class="roster" aria-label="Tool roster"><span class="roster-lab">TOOLS AVAILABLE ON THIS SURFACE</span>${TOOL_LABELS.map(label=>`<span class="tool-name">${String(label).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</span>`).join('')}</div><h3>SCAN ACTIVITY</h3><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><p class="datasets-note">This is read-only activity reported by the current scan. A catalog entry is not evidence that its tool ran.</p><details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div></section>
 <section class="pane hidden" data-pane="review">${REVIEW_INTAKE_MARKUP}</section>
 </div></div></section>
 </div>
@@ -217,6 +272,10 @@ const TOKEN=${JSON.stringify(token)};
 const headers={'content-type':'application/json','x-scripture-armor-token':TOKEN};
 const TOOL_LABELS=${JSON.stringify(TOOL_LABELS)};
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
+const count=${count.toString()};
+const knownCount=${knownCount.toString()};
+const firewallPresentation=${firewallPresentation.toString()};
+const buildProtectionBreakdown=${buildProtectionBreakdown.toString()};
 const q=s=>document.querySelector(s);
 const qa=s=>[...document.querySelectorAll(s)];
 function feedback(message,error=false){const el=q('#feedback');el.textContent=String(message||'');el.classList.toggle('err',!!error);if(message)el.scrollIntoView?.({block:'nearest'});}
@@ -249,12 +308,16 @@ function renderFindings(feed){
  }).join('')||'<p>No completed tests yet.</p>';
 }
 function renderChart(s){
- const d=s.deviceScan||{},r=s.repositoryReview||{};
- const rows=[['Device files checked',d.checked||0],['Device findings',d.findings||0],['Deferred / inaccessible',d.blocked||0],['Repairs',d.repaired||0]];
- if(r.id||r.totalFiles){rows.push(['Repository files scanned',r.scanned||0]);rows.push(['Repository findings',r.findings||0]);rows.push(['Repository coverage gaps',r.deferred||0]);}
- rows.push(['Protection events',(s.feed||[]).length]);
- const max=Math.max(1,...rows.map(x=>x[1]));
- q('#chart').innerHTML=rows.map(x=>'<div class="crow"><span class="clab">'+esc(x[0])+'</span><span class="cbar"><i style="width:'+Math.round(100*x[1]/max)+'%"></i></span><b>'+x[1]+'</b></div>').join('');
+ const d=s.deviceScan||{},r=s.repositoryReview||{},breakdown=buildProtectionBreakdown(s);
+ const badges=q('#protectionBadges');badges.replaceChildren();
+ for(const item of breakdown.badges){const badge=document.createElement('div');badge.className='status-badge';badge.dataset.tone=item.tone;const name=document.createElement('b');name.textContent=item.label;const status=document.createElement('span');status.textContent=item.status+(item.detail?' · '+item.detail:'');badge.append(name,status);badges.append(badge);}
+ q('#deviceHealthMeta').textContent=breakdown.mode==='trend'?'Trend · '+breakdown.samples.length+' samples · '+breakdown.samples[0].at+' to '+breakdown.latestAt+(breakdown.stale?' · stale':''):'Current values'+(breakdown.latestAt?' · updated '+breakdown.latestAt:' · update time unavailable')+(breakdown.stale?' · stale or missing':'');
+ const chart=q('#chart');chart.replaceChildren();
+ const healthRows=breakdown.mode==='trend'?breakdown.samples.flatMap((sample,index)=>[['Files checked · sample '+(index+1),sample.checked],['Awaiting review · sample '+(index+1),sample.review]]):[['Files checked',breakdown.current.checked],['Items awaiting review',breakdown.current.awaitingReview],['Deferred / inaccessible',breakdown.current.deferred]];
+ const healthMax=Math.max(1,...healthRows.map(row=>row[1]));
+ for(const [label,value] of healthRows){const row=document.createElement('div');row.className='crow';const lab=document.createElement('span');lab.className='clab';lab.textContent=label;const bar=document.createElement('span');bar.className='cbar';const fill=document.createElement('i');fill.style.width=Math.round(100*value/healthMax)+'%';bar.append(fill);const val=document.createElement('b');val.textContent=String(value);row.append(lab,bar,val);chart.append(row);}
+ const corpus=q('#corpusBreakdown');corpus.replaceChildren();
+ for(const section of breakdown.corpus){const title=document.createElement('p');title.className='corpus-title';title.textContent=section.label;corpus.append(title);const values=[['Checked',section.checked],['Deferred / inaccessible',section.deferred],['Remaining',section.remaining],['Findings / review',section.findings]];for(const [label,value] of values){if(value==null)continue;const row=document.createElement('div');row.className='crow';const lab=document.createElement('span');lab.className='clab';lab.textContent=label;const bar=document.createElement('span');bar.className='cbar';if(section.total!=null){const fill=document.createElement('i');fill.style.width=Math.round(100*value/Math.max(1,section.total))+'%';bar.append(fill);}const val=document.createElement('b');val.textContent=String(value);row.append(lab,bar,val);corpus.append(row);}const note=document.createElement('p');note.className='count-note';note.textContent=section.total==null?'Counts only — no verified denominator. Findings may overlap checked files.':'Verified total '+section.total+' · findings may overlap checked files.';corpus.append(note);}
  let pct=null,label='Idle — no review or device inspection is running.';
  if(r.totalFiles>0){pct=Math.round(100*(r.scanned||0)/r.totalFiles);label='Repository review — '+(r.scanned||0)+' / '+r.totalFiles+' files inspected · '+pct+'%';}
  else if(d.state==='completed_scoped_scan'){pct=100;label='Device inspection — configured scope fully inspected · 100%';}
@@ -289,7 +352,7 @@ window.renderRunTerminal?.(s.feed||[]);}
 async function refresh(){render(await call('/api/status'))}
 let accountBusy=false;
 async function accountAction(action){if(accountBusy)return;accountBusy=true;const password=q('#accountPassword').value;const code=q('#emailOtp').value;q('#accountPassword').value='';q('#emailOtp').value='';const controls=[...document.querySelectorAll('#accountPanel button,#accountLogout')];controls.forEach(b=>b.disabled=true);try{const payload=action==='verify'?{code}:action==='logout'?{}:action==='resend'?{password}:{name:q('#accountName').value,email:q('#accountEmail').value,password};const result=await call('/api/account/'+action,{method:'POST',body:JSON.stringify(payload)});q('#authNotice').textContent=result.authenticated?'Email verified. Current paid entitlement is checked when you activate.':'Check your registered email for the eight-digit verification code.';await refresh()}catch(e){q('#authNotice').textContent=e.message;await refresh()}finally{accountBusy=false;controls.forEach(b=>b.disabled=false)}}
-function renderFirewall(fw){const el=q('#firewallStatus');if(!el)return;const btn=q('#firewallInstall');if(fw==null){if(el.dataset.read==='1')return;el.textContent='Firewall state has not been read yet.';if(btn)btn.classList.add('hidden');return;}el.dataset.read='1';let text='Firewall: '+fw.state+'.';if(fw.state==='loaded')text='Firewall: anchor '+(fw.anchor||'com.ronininc.scripture-armor')+' loaded'+(typeof fw.rulesCount==='number'?' · '+fw.rulesCount+' rule(s)':'')+'.';else if(fw.state==='installed-not-loaded')text='Firewall: installed; the anchor is not loaded.';else if(fw.state==='not-installed')text='Firewall: not installed.';else if(fw.state==='unknown')text='Firewall: state unknown — the status read failed.';if(fw.blocklist&&fw.blocklist.count)text+=' Blocklist feed: '+fw.blocklist.count+' condemned address entr'+(fw.blocklist.count===1?'y':'ies')+(fw.blocklist.hosts&&fw.blocklist.hosts.length?' ('+fw.blocklist.hosts.join(', ')+')':'')+'.';if(fw.detail)text+=' '+fw.detail;el.textContent=text;if(btn)btn.classList.toggle('hidden',fw.state!=='not-installed');}
+function renderFirewall(fw){const el=q('#firewallStatus');if(!el)return;const btn=q('#firewallInstall'),view=firewallPresentation(fw);el.dataset.read='1';let text=view.label+'. '+view.detail;if(fw&&typeof fw.rulesCount==='number')text+=' Live anchor rule count: '+fw.rulesCount+'.';if(fw&&fw.blocklist&&typeof fw.blocklist.count==='number')text+=' Feed entries: '+fw.blocklist.count+'; feed size alone is not enforcement evidence.';if(fw&&fw.observedAt)text+=' Observed '+fw.observedAt+'.';el.textContent=text;if(btn)btn.classList.toggle('hidden',view.state!=='not-installed');}
 let firewallPolls=0;
 window.showFirewallStatus=function(payload){if(!payload)return;if(payload.ok===false){const el=q('#firewallStatus');el.dataset.read='1';el.textContent='Firewall: state unknown — '+(payload.error||'the status read failed.');return;}if(payload.firewall&&!(payload.firewall.install&&payload.firewall.install.running))firewallPolls=999;renderFirewall(payload.firewall);};
 window.showFirewallInstall=function(payload){const el=q('#firewallStatus');if(!payload||payload.ok===false){el.textContent='Firewall: install did not start — '+((payload&&payload.error)||'unknown error');return;}el.textContent=payload.alreadyRunning?'Firewall: install already running…':'Firewall: install started — the one-time admin prompt belongs to the installer. Checking status…';firewallPolls=0;const poll=()=>{if(firewallPolls>=40)return;window.webkit?.messageHandlers?.armorFirewallStatus?.postMessage({});firewallPolls++;if(firewallPolls<40)setTimeout(poll,3000);};setTimeout(poll,3000);};
