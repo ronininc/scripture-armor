@@ -1,0 +1,65 @@
+name: Build Scripture Armor macOS app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.4.0
+      - name: Fetch pinned private runtimes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/runtime-archives" "$RUNNER_TEMP/runtime-inputs"
+          gh api -H 'Accept: application/octet-stream' \
+            repos/ronininc/scripture-armor/releases/assets/787975523 \
+            > "$RUNNER_TEMP/runtime-archives/ghidra.tar.gz"
+          echo '2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9  ghidra.tar.gz' \
+            | (cd "$RUNNER_TEMP/runtime-archives" && shasum -a 256 -c -)
+          gh api -H 'Accept: application/octet-stream' \
+            repos/ronininc/scripture-armor/releases/assets/787975520 \
+            > "$RUNNER_TEMP/runtime-archives/jdk.tar.gz"
+          echo '65c2e36db4fbd04336a0a7c16a248c855a42a9c88e64aac95c595e7de789ef53  jdk.tar.gz' \
+            | (cd "$RUNNER_TEMP/runtime-archives" && shasum -a 256 -c -)
+          tar -C "$RUNNER_TEMP/runtime-inputs" -xzf "$RUNNER_TEMP/runtime-archives/ghidra.tar.gz"
+          tar -C "$RUNNER_TEMP/runtime-inputs" -xzf "$RUNNER_TEMP/runtime-archives/jdk.tar.gz"
+      - name: Verify source and runtime gates
+        env:
+          SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
+          SCRIPTURE_JDK_HOME: ${{ runner.temp }}/runtime-inputs/jdk
+        run: |
+          node --test scripture-armor/test/tool-terminal.test.mjs scripture-armor/test/protection-breakdown.test.mjs scripture-armor/test/firewall-heartbeat.test.mjs scripture-armor/test/standalone-package.test.mjs
+      - name: Build cloud app without release keys
+        env:
+          SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
+          SCRIPTURE_JDK_HOME: ${{ runner.temp }}/runtime-inputs/jdk
+          SCRIPTURE_PREPRUNED_GHIDRA: 1
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/armor-cloud-output"
+          sh scripture-armor/mac/build-native-app.sh "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app"
+          node scripture-armor/test/release-seams.mjs \
+            "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
+            scripture-armor/mac/ScriptureArmorApp.swift --daemon
+          ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
+            "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip"
+          shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip" \
+            | tee "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripture-armor-cloud-app-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip
+            ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
