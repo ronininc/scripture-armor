@@ -5,10 +5,27 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
+import { refreshBundleManifest, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'paid-activation.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
+
+test('release signing refreshes bundle hashes without self-hashing BUNDLE.json', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-manifest-refresh-'));
+  try {
+    const payload = path.join(temp, 'tools', 'ghidra', 'native-bin');
+    fs.mkdirSync(path.dirname(payload), { recursive: true });
+    fs.writeFileSync(payload, 'before-signing', { mode: 0o755 });
+    fs.writeFileSync(path.join(temp, 'BUNDLE.json'), JSON.stringify({
+      schema: 'scripture-armor.standalone-bundle/1', version: 'test', files: [],
+    }));
+    fs.writeFileSync(payload, 'after-signing', { mode: 0o755 });
+    assert.equal(refreshBundleManifest(temp), 1);
+    const manifest = JSON.parse(fs.readFileSync(path.join(temp, 'BUNDLE.json'), 'utf8'));
+    assert.deepEqual(manifest.files.map((record) => record.path), ['tools/ghidra/native-bin']);
+    assert.equal(manifest.files[0].sha256, 'f75e4c4dfb988c9654c87d4beee05a354eb15ca319ec2d7893dfb6446a81c91c');
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+});
 
 test('pre-pruned Ghidra mode verifies version and refuses any surviving denied path', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-prepruned-contract-'));

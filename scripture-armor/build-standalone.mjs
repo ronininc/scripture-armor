@@ -161,10 +161,23 @@ export function buildStandalone(args = process.argv.slice(2)) {
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.2.8', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.2.9', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`built ${out}: ${records.length} verified files`);
 
+}
+
+export function refreshBundleManifest(out) {
+  const manifestPath = path.join(out, 'BUNDLE.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (manifest.schema !== 'scripture-armor.standalone-bundle/1' || !Array.isArray(manifest.files)) {
+    throw new Error('release refused: invalid bundle manifest for refresh');
+  }
+  manifest.files = collectBundleRecords(out)
+    .filter((record) => record.path !== 'BUNDLE.json')
+    .sort((a, b) => a.path.localeCompare(b.path));
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest.files.length;
 }
 
 export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full' } = {}) {
@@ -343,7 +356,14 @@ export function copyRuntime(source, destination, { cloneRuntimes = false } = {})
   fs.cpSync(root, destination, { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true, ...(cloneRuntimes ? { mode: fs.constants.COPYFILE_FICLONE_FORCE } : {}) });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildStandalone();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const refreshAt = process.argv.indexOf('--refresh-manifest');
+  if (refreshAt >= 0) {
+    const out = process.argv[refreshAt + 1];
+    if (!out) throw new Error('release refused: --refresh-manifest requires a bundle path');
+    console.log(`refreshed ${refreshBundleManifest(path.resolve(out))} bundle records after signing`);
+  } else buildStandalone();
+}
 
 export function collectBundleRecords(out) {
   const records = [];

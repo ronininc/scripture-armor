@@ -64,8 +64,8 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Scripture Armor</string>
 <key>CFBundleIconFile</key><string>ScriptureArmor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.2.8</string>
-<key>CFBundleVersion</key><string>1.2.8</string>
+<key>CFBundleShortVersionString</key><string>1.2.9</string>
+<key>CFBundleVersion</key><string>1.2.9</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -120,6 +120,10 @@ ENTXML
   done < "$MACHO_LIST"
   [ "$SIGN_FAILED" = "0" ] || { echo "release refused: a nested binary failed release signing" >&2; exit 1; }
   echo "release signed nested binaries: $SIGN_COUNT (executables with hardened runtime: $EXEC_COUNT)"
+  # codesign changes the bytes of every nested Mach-O. Refresh the payload
+  # integrity manifest after that mutation so first launch verifies the exact
+  # signed binaries that ship, not their pre-signing inputs.
+  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor"
   codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
   # Notary audit (the anti-round-3 gate): re-walk every Mach-O in the
   # finished bundle and check it against ALL of Apple's rules at once —
