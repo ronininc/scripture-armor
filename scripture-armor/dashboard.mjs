@@ -308,6 +308,24 @@ function feed(type, message, extra = {}) {
 
 function readFeed() {return readProtectionFeed(feedFile);}
 
+// Resource headroom for runs the user explicitly starts by hand
+// (sandbox review routes). deviceResources() itself is unchanged and
+// still hard-gates the background lanes (device protection tick,
+// repository review). A user-initiated run is never refused for
+// headroom: the measurement only downgrades the run to a warning —
+// a feed line here, headroom:'low' on the response — because the
+// owner, not the gate, decides what runs on their machine. (Owner
+// defect report, 2026-11-23: the 503 refusal made the flagship web
+// test un-runnable on the 8 GB / low-disk hardware class it ships
+// to.) A measurement that throws counts as low headroom, not as a
+// refusal.
+async function userRunHeadroom() {
+  let ok = true;
+  try { ok = await (options.deviceResources||deviceResources)(identityDir); } catch { ok = false; }
+  if (!ok) feed('resource-headroom', 'Resource headroom is low on this device; running anyway at your request.');
+  return ok ? 'ok' : 'low';
+}
+
 function json(res, status, body) {
   const data = Buffer.from(JSON.stringify(body));
   res.writeHead(status, { 'content-type': 'application/json', 'content-length': data.length, 'cache-control': 'no-store' });
@@ -352,16 +370,37 @@ async function webTestResponse(input,res) {
     try{probe=JSON.parse(input.probe);}catch{return json(res,400,{ok:false,error:'The web test record could not be read.'});}
     try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
     if(!probe||probe.schema!=='scripture-armor.web-probe/1'||probe.url!==input.url)return json(res,400,{ok:false,error:'The web test record does not match the requested link.'});
-    if(!await(options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Web test paused to preserve memory and disk headroom.'});
+    const headroom=await userRunHeadroom();
+    // Sandbox review terminal (owner requirement, 2026-11-23): every
+    // stage of this run appends one feed line scoped to this run id;
+    // the review pane renders the latest run's lines as a live
+    // terminal. Every line below names a stage that actually runs —
+    // the worker's own stage events arrive through onProgress.
+    const runId=crypto.randomUUID();
+    const term=line=>{try{feed('run-terminal',line,{run:runId,term:1});}catch{}};
+    const progressLine=ev=>{if(!ev||typeof ev.tool!=='string')return;
+      if(ev.phase==='start')term('['+ev.tool+'] running…');
+      else if(ev.phase==='done')term('['+ev.tool+'] done'+(ev.detail?' — '+ev.detail:''));
+      else if(ev.phase==='skip')term('['+ev.tool+'] not run'+(ev.detail?' — '+ev.detail:''));};
+    term('[web-test] run started — '+input.url);
+    if(headroom==='low')term('[resources] headroom is low on this device — running anyway at your request');
     await device?.stop();let intake;
     try {
       const result=await exclusiveAnalysis(async()=>{
+        term('[intake] retrieving the page source…');
         intake=await retrieveReviewLink(input.url);
-        const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
+        term('[intake] done — '+intake.bytes.length+' bytes');
+        term('[source-review] running the page source through the review lane…');
+        const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir,onProgress:progressLine});
+        term('[source-review] done — '+(review.findings||[]).length+' source finding'+((review.findings||[]).length===1?'':'s'));
         const sourceScripts=[];
         try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
+        term('[cell-probe] compiling the sealed-cell record…');
         const compiled=compileWebTestFindings(probe,{sourceScripts});
+        term('[cell-probe] done — '+compiled.findings.length+' behavior finding'+(compiled.findings.length===1?'':'s'));
+        term('[host-resolution] resolving the names the page used…');
         const resolution=await hostResolutionFindings(probe,async(host)=>dnsPromises.lookup(host,{all:true,verbatim:true}));
+        term('[host-resolution] done — '+resolution.checkedHosts+' host'+(resolution.checkedHosts===1?'':'s')+' checked, '+resolution.findings.length+' private-address finding'+(resolution.findings.length===1?'':'s'));
         if(resolution.findings.length)compiled.findings=sortFindings([...compiled.findings,...resolution.findings]);
         const findings=compiled.findings.map(attachExplanation);
         review.risk.level=mergeDangerLevel(compiled.findings,review.findings||[]);
@@ -404,13 +443,15 @@ async function webTestResponse(input,res) {
         if (fed.added.length) feed('firewall-blocklist', `Web test verdict condemned ${[...new Set(fed.added.map((e) => e.host))].join(', ')}: ${fed.added.length} address entr${fed.added.length === 1 ? 'y' : 'ies'} added to the firewall blocklist feed (${fed.feedPath}). The pf anchor takes the feed at the firewall layer's next anchor load.`);
         if (fed.unresolved.length) feed('firewall-blocklist', 'Condemned host(s) could not be resolved for the blocklist feed: ' + fed.unresolved.join(', ') + '. Nothing was recorded for them.');
       } catch (error) { feed('firewall-blocklist', 'The blocklist feed could not be written: ' + error.message); }
-      return json(res,200,{ok:true,review:result,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
-    }finally{intake?.bytes.fill(0);device?.start('resume');}
+      term('[verdict] danger '+String(result.risk.level||'unknown').toUpperCase()+' — '+result.webTest.findings.length+' behavior finding'+(result.webTest.findings.length===1?'':'s')+', '+(result.findings||[]).length+' source finding'+((result.findings||[]).length===1?'':'s'));
+      return json(res,200,{ok:true,review:result,headroom,runId,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
+    }catch(error){term('[web-test] FAILED — '+(error&&error.message||'the run did not finish'));throw error;}
+    finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 async function reviewLinkResponse(input,res) {
     try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
     if(repositoryReference(input.url)){await device?.stop();const repositoryJob=repositoryReview.start(input.url);return json(res,202,{ok:true,repositoryJob});}
-    if(!await(options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Review paused to preserve memory and disk headroom.'});
+    const headroom=await userRunHeadroom();
     await device?.stop();let intake;
     try {
       const result=await exclusiveAnalysis(async()=>{
@@ -424,7 +465,7 @@ async function reviewLinkResponse(input,res) {
       }
       await enrichReviewResult(result);
       feed('link-review',`Public ${intake.source.kind} review: ${result.disposition}, danger ${result.risk.level}. No linked content was executed.`);
-      return json(res,200,{ok:true,review:result,source:intake.source});
+      return json(res,200,{ok:true,review:result,source:intake.source,headroom});
     }finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 
@@ -518,11 +559,11 @@ async function api(req, res, url) {
     }
     if(url.pathname==='/api/review/native-retain'){
       if(Object.keys(input).length!==1||typeof input.text!=='string'||!input.text.trim()||input.text.length>32768)return json(res,400,{ok:false,error:'Select up to 32 KiB of useful text.'});
-      if(!await(options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Retained-text review is waiting for memory and disk headroom. Try again shortly.'});
+      const headroom=await userRunHeadroom();
       await device?.stop();const bytes=Buffer.from(input.text,'utf8');
       try{const review=await exclusiveAnalysis(()=>reviewUploadedFile(bytes,'retained-notes.txt',{protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir}));
         if(review.disposition==='ejected'||review.status==='limited'||review.activeContent)return json(res,422,{ok:false,error:'Selected text still contains risk patterns or could not be fully inspected. Edit it before saving. The original has not been removed.'});
-        return json(res,200,{ok:true,retainedText:input.text});
+        return json(res,200,{ok:true,retainedText:input.text,headroom});
       }finally{bytes.fill(0);device?.start('resume');}
     }
     if(url.pathname==='/api/review/native-finding'){
@@ -541,7 +582,7 @@ async function api(req, res, url) {
       try{const ejection=await exclusiveAnalysis(()=>originalEjection.eject(input.id));feed('original-ejected',ejection.announcement);return json(res,200,{ok:true,ejection});}
       finally{device?.start('resume');}
     }
-    if(!await(options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Review paused to preserve memory and disk headroom.'});
+    const headroom=await userRunHeadroom();
     await device?.stop();let source;
     try {
       const review=await exclusiveAnalysis(async()=>{
@@ -554,7 +595,7 @@ async function api(req, res, url) {
       if(review.contentSha256&&source?.target?.path){purgeSourceId=crypto.randomUUID();purgeSources.set(purgeSourceId,{path:source.target.path,contentSha256:review.contentSha256,until:Date.now()+5*60000});for(const [pid,entry] of purgeSources)if(entry.until<Date.now())purgeSources.delete(pid);}
       await enrichReviewResult(review);
       feed('native-file-review',`Native file review: ${review.disposition}, danger ${review.risk.level}. Original removal requires confirmation.`);
-      return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,nativeSourcePath:source.target.path});
+      return json(res,200,{ok:true,review,sourceEjectionId,purgeSourceId,headroom,nativeSourcePath:source.target.path});
     }finally{source?.bytes.fill(0);device?.start('resume');}
   }
   if (req.headers['x-scripture-armor-token'] !== token) return json(res, 403, { ok: false, error: 'forbidden' });
@@ -684,14 +725,14 @@ async function api(req, res, url) {
     for await(const chunk of req){count+=chunk.length;if(count>16*1024*1024)return json(res,413,{ok:false,error:'The single-file limit is 16 MiB.'});chunks.push(chunk);}
     const upload=Buffer.concat(chunks);
     try {
-      if(!await (options.deviceResources||deviceResources)(identityDir))return json(res,503,{ok:false,error:'Review paused to preserve memory and disk headroom.'});
+      const headroom=await userRunHeadroom();
       await device?.stop();
       const result=await exclusiveAnalysis(async()=>{
         return reviewUploadedFile(upload,name,{readRoots:reviewToolRoots(upload,name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
       });
       await enrichReviewResult(result);
       feed('file-review',`Sandbox review of ${name}: ${result.disposition}, danger ${result.risk.level}. `+(result.execution?.attempted?(result.execution.timedOut?'The binary was run in the sealed execution sandbox and stopped at the time cap.':'The binary was also run in the sealed execution sandbox (exit '+result.execution.exitCode+').'):'Uploaded content was not executed.'));
-      return json(res,200,{ok:true,review:result});
+      return json(res,200,{ok:true,review:result,headroom});
     }finally{upload.fill(0);for(const chunk of chunks)chunk.fill(0);device?.start('resume');}
   }
   if(req.method==='POST'&&url.pathname==='/api/review/link') {

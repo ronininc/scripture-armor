@@ -271,7 +271,12 @@ q('#app').classList.toggle('hidden',!s.activated);
 q('#migrationText').textContent=s.migration.error?s.migration.error:(s.migration.count?String(s.migration.count)+' credential item(s) are ready for verified import into the local Armor vault.':'No credential migration manifest was supplied. Activation will create the protected vault without moving unrelated credentials.');
 q('#state').textContent=s.activated?'ACTIVE · '+(s.label||'this device'):'INACTIVE';
 q('#feed').innerHTML=(s.feed||[]).map(e=>'<div class="event"><span>'+new Date(e.at).toLocaleString()+'</span><b>'+esc(String(e.type).toUpperCase())+'</b><div>'+esc(e.message)+'</div></div>').join('')||'<p>No events yet.</p>';
-renderChart(s);renderTerminal(s.feed||[],d);renderFindings(s.feed||[]);}
+renderChart(s);renderTerminal(s.feed||[],d);renderFindings(s.feed||[]);
+// The sandbox review run terminal renders from the same feed of
+// record (review-controls registers window.renderRunTerminal when
+// the review pane is built), so run lines stream on this refresh
+// and are never wiped by it.
+window.renderRunTerminal?.(s.feed||[]);}
 async function refresh(){render(await call('/api/status'))}
 let accountBusy=false;
 async function accountAction(action){if(accountBusy)return;accountBusy=true;const password=q('#accountPassword').value;const code=q('#emailOtp').value;q('#accountPassword').value='';q('#emailOtp').value='';const controls=[...document.querySelectorAll('#accountPanel button,#accountLogout')];controls.forEach(b=>b.disabled=true);try{const payload=action==='verify'?{code}:action==='logout'?{}:action==='resend'?{password}:{name:q('#accountName').value,email:q('#accountEmail').value,password};const result=await call('/api/account/'+action,{method:'POST',body:JSON.stringify(payload)});q('#authNotice').textContent=result.authenticated?'Email verified. Current paid entitlement is checked when you activate.':'Check your registered email for the eight-digit verification code.';await refresh()}catch(e){q('#authNotice').textContent=e.message;await refresh()}finally{accountBusy=false;controls.forEach(b=>b.disabled=false)}}

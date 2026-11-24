@@ -38,14 +38,14 @@ export function macReviewPolicy({node,codeRoot,root,readRoots=[],readFiles=[],pr
 (allow file-write* (subpath ${q(path.join(root,'scratch'))}) (literal "/dev/null"))
 (allow process-exec ${executables.map(p=>`(literal ${q(p)})`).join(' ')} ${binary?readRoots.map(p=>`(subpath ${q(p)})`).join(' '):''})`;
 }
-export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots=[],retentionIdentityDir=null}={}) {
+export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots=[],retentionIdentityDir=null,onProgress=null}={}) {
   if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>16*1024*1024||typeof name!=='string'||name.length>256||/[\0\r\n]/.test(name))throw Error('A single nonempty file up to 16 MiB is required.');
   // Linux lane (owner ruling 2026-11-05: the lane ships in the product):
   // the namespace sandbox in sandbox-review-linux.mjs, behind this same
   // interface and the same guards. It refuses on its own when no lane is
   // available, so the fail-closed throw below still governs every platform
   // without a lane — review never runs unsandboxed.
-  if(process.platform==='linux'){const {reviewUploadedFile:linuxReview}=await import('./sandbox-review-linux.mjs');return linuxReview(bytes,name,{readRoots,protectedRoots,retentionIdentityDir});}
+  if(process.platform==='linux'){const {reviewUploadedFile:linuxReview}=await import('./sandbox-review-linux.mjs');return linuxReview(bytes,name,{readRoots,protectedRoots,retentionIdentityDir,onProgress});}
   if(process.platform!=='darwin'||!fs.existsSync('/usr/bin/sandbox-exec')||process.getuid?.()===0)throw Error('An unprivileged OS review sandbox is unavailable; review was not run.');
   const node=fs.realpathSync(process.execPath),root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-review-')));
   fs.chmodSync(root,0o700);const input=path.join(root,'upload'),scratch=path.join(root,'scratch');
@@ -77,7 +77,14 @@ export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots
       trackReview(child.pid,root);
       child.on('error',()=>finish(Error('OS sandbox could not start; review was not run.')));
       child.stdout.on('data',chunk=>{stdout+=chunk;if(stdout.length>1024*1024){kill();finish(Error('Review output limit exceeded.'));}});
-      child.stderr.on('data',chunk=>{if(stderr.length<16384)stderr+=chunk;});
+      // Worker stage progress arrives on stderr as JSON lines
+      // ({armorProgress:{...}}); forward each parsed event to the
+      // caller's onProgress. Other stderr keeps its existing
+      // capture-and-truncate treatment.
+      let progressBuffer='';
+      child.stderr.on('data',chunk=>{if(stderr.length<16384)stderr+=chunk;
+        if(onProgress){progressBuffer+=chunk;let nl;while((nl=progressBuffer.indexOf('\n'))>=0){const line=progressBuffer.slice(0,nl);progressBuffer=progressBuffer.slice(nl+1);
+          try{const parsed=JSON.parse(line);if(parsed&&parsed.armorProgress)onProgress(parsed.armorProgress);}catch{}}}});
       child.on('close',async code=>{if(code!==0)return finish(Error('OS sandbox review failed; no clean verdict was issued.'));
         try{const result=JSON.parse(stdout);if(result.schema!=='scripture-armor.file-review/1'||result.contentSha256!==crypto.createHash('sha256').update(bytes).digest('hex')||result.commandAuthority!==false||result.targetExecuted!==false)throw Error();
         // Shield-Builder B1 retention: emit the file-review record to
@@ -90,7 +97,9 @@ export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots
         // review's own targetExecuted:false contract untouched.
         let execution=null;
         if(classifyBuffer(bytes.subarray(0,16384),name)==='binary'){
+          if(onProgress)onProgress({tool:'execution-pass',phase:'start'});
           try{execution=await executeUploadedFile(bytes,name,{protectedRoots});}catch{execution={schema:'scripture-armor.file-execution/1',attempted:false,reason:'The execution pass could not run.'};}
+          if(onProgress)onProgress({tool:'execution-pass',phase:'done',detail:execution&&execution.attempted?('ran in the sealed sandbox — exit '+(execution.exitCode===null?'—':execution.exitCode)):'could not run'});
           if(execution&&execution.attempted&&Array.isArray(result.findings)){
             result.findings.push(execution.timedOut
               ?{rule:'file-execution-timeout',severity:'moderate',title:'File was still running when the sandbox stopped it',basis:'executed',location:name,detail:'The file was run inside the sealed sandbox — no network, writes confined to a throwaway workspace, the vault and the owner’s protected folders denied. It had not exited when the time cap ended, so the sandbox killed it. A program that does not finish a short bounded run has not earned a clean read.'}

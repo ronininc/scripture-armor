@@ -9,22 +9,33 @@ import {inspectAgnostic} from './agnostic-review.mjs';
 import {explainReview} from './review-presentation.mjs';
 import {scanSourceText,scanFile,DEFAULT_POLICY} from './scan.mjs';
 const [input,scratch,name]=process.argv.slice(2);
+// Stage progress for the sandbox review terminal: one JSON line per
+// real stage boundary on stderr (stdout carries only the result).
+// The parent lanes parse these lines and forward them; a parent that
+// ignores stderr loses nothing but the display.
+const progress=event=>{try{process.stderr.write(JSON.stringify({armorProgress:event})+'\n');}catch{}};
 try {
   if(!path.isAbsolute(input||'')||!path.isAbsolute(scratch||'')||!name||name.length>256)throw Error('invalid review request');
-  const bytes=fs.readFileSync(input);const parsed=inspectAgnostic(bytes,name),findings=[];
+  const bytes=fs.readFileSync(input);
+  progress({tool:'format-inspection',phase:'start'});
+  const parsed=inspectAgnostic(bytes,name),findings=[];
+  progress({tool:'format-inspection',phase:'done',detail:parsed.format+' · '+parsed.kind});
   for(const item of parsed.texts){
+    progress({tool:'source-scan',phase:'start',detail:item.name});
     const report=scanSourceText(item.text,item.name,crypto.createHash('sha256').update(item.text).digest('hex'));
     for(const f of report.findings)if(findings.length<100)findings.push({rule:f.rule,severity:f.severity,title:f.rule.replace(/[-_]+/g,' '),basis:f.basis,location:f.location,detail:f.detail,excerpt:f.excerpt,...(f.explanation?{explanation:f.explanation}:{})});
+    progress({tool:'source-scan',phase:'done',detail:item.name+' — '+report.findings.length+' pattern finding'+(report.findings.length===1?'':'s')});
   }
   let rea=null;
   const here=path.dirname(fileURLToPath(import.meta.url));
   const reaFile=[path.join(here,'rea','rea.mjs'),path.join(here,'..','lib','rea.mjs')].find(p=>fs.existsSync(p));
-  if(reaFile){try{const scanner=await import(pathToFileURL(reaFile));const r=scanner.inspect([input]);rea={verdict:r.verdict};}catch{parsed.limitations.push('REA inspection did not complete.');}}
-  else parsed.limitations.push('REA inspection is unavailable.');
+  if(reaFile){progress({tool:'rea-inspection',phase:'start'});try{const scanner=await import(pathToFileURL(reaFile));const r=scanner.inspect([input]);rea={verdict:r.verdict};progress({tool:'rea-inspection',phase:'done',detail:'verdict '+r.verdict});}catch{parsed.limitations.push('REA inspection did not complete.');progress({tool:'rea-inspection',phase:'done',detail:'did not complete'});}}
+  else {parsed.limitations.push('REA inspection is unavailable.');progress({tool:'rea-inspection',phase:'skip',detail:'REA inspection is unavailable in this build'});}
   let binary=null;
   if(parsed.kind==='binary') {
-    try {const result=await scanFile(input,{storeDir:scratch,policy:{...DEFAULT_POLICY,scan:{...DEFAULT_POLICY.scan,timeout_s:15}}});binary=result.record;}
-    catch{parsed.limitations.push('Binary analysis could not complete inside the sandbox; not marked clean.');}
+    progress({tool:'binary-analysis',phase:'start'});
+    try {const result=await scanFile(input,{storeDir:scratch,policy:{...DEFAULT_POLICY,scan:{...DEFAULT_POLICY.scan,timeout_s:15}}});binary=result.record;progress({tool:'binary-analysis',phase:'done',detail:'verdict '+(binary?.verdict||'unknown')});}
+    catch{parsed.limitations.push('Binary analysis could not complete inside the sandbox; not marked clean.');progress({tool:'binary-analysis',phase:'done',detail:'could not complete — not marked clean'});}
   }
   const limited=parsed.limitations.length>0;
   const result={schema:'scripture-armor.file-review/1',contentSha256:crypto.createHash('sha256').update(bytes).digest('hex'),format:parsed.format,kind:parsed.kind,

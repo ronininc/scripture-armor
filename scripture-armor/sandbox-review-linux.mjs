@@ -94,7 +94,7 @@ export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protected
 // Run an arbitrary command inside the same sandbox construction the review
 // worker runs in. Exported for the escape-probe proof (and for tests); the
 // review path below uses it with the stock worker command.
-export function runSandboxedCommand({root, codeRoot, readRoots = [], command, env, timeoutMs = 25000, stdoutCap = 1024 * 1024}) {
+export function runSandboxedCommand({root, codeRoot, readRoots = [], command, env, timeoutMs = 25000, stdoutCap = 1024 * 1024, onProgress = null}) {
   const libDir = path.join(path.dirname(codeRoot), 'lib');
   const pkgJson = path.join(path.dirname(codeRoot), 'package.json');
   const innerArgs = [
@@ -122,13 +122,20 @@ export function runSandboxedCommand({root, codeRoot, readRoots = [], command, en
     trackReview(child.pid, root);
     child.on('error', () => finish(Error('OS sandbox could not start; review was not run.')));
     child.stdout.on('data', (chunk) => { stdout += chunk; if (stdout.length > stdoutCap) { kill(); finish(Error('Review output limit exceeded.')); } });
-    child.stderr.on('data', (chunk) => { if (stderr.length < 16384) stderr += chunk; });
+    // Worker stage progress arrives on stderr as JSON lines
+    // ({armorProgress:{...}}); forward each parsed event to the
+    // caller's onProgress. Non-JSON stderr keeps its existing
+    // capture-and-truncate treatment and is otherwise ignored.
+    let progressBuffer = '';
+    child.stderr.on('data', (chunk) => { if (stderr.length < 16384) stderr += chunk;
+      if (onProgress) { progressBuffer += chunk; let nl; while ((nl = progressBuffer.indexOf('\n')) >= 0) { const line = progressBuffer.slice(0, nl); progressBuffer = progressBuffer.slice(nl + 1);
+        try { const parsed = JSON.parse(line); if (parsed && parsed.armorProgress) onProgress(parsed.armorProgress); } catch {} } } });
     child.on('close', (code) => finish(null, {code, stdout, stderr}));
     try { os.setPriority(child.pid, 19); } catch { kill(); finish(Error('Low-priority review could not start.')); }
   });
 }
 
-export async function reviewUploadedFile(bytes, name, {readRoots = [], protectedRoots = [], codeRoot = DEFAULT_CODE_ROOT, timeoutMs = 25000, retentionIdentityDir = null} = {}) {
+export async function reviewUploadedFile(bytes, name, {readRoots = [], protectedRoots = [], codeRoot = DEFAULT_CODE_ROOT, timeoutMs = 25000, retentionIdentityDir = null, onProgress = null} = {}) {
   if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length > 16 * 1024 * 1024 || typeof name !== 'string' || name.length > 256 || /[\0\r\n]/.test(name)) throw Error('A single nonempty file up to 16 MiB is required.');
   if (process.platform !== 'linux' || !fs.existsSync('/usr/bin/unshare') || !fs.existsSync('/usr/bin/setpriv') || !fs.existsSync('/usr/bin/prlimit')) throw Error('An unprivileged OS review sandbox is unavailable; review was not run.');
   const node = fs.realpathSync(process.execPath);
@@ -165,7 +172,7 @@ export async function reviewUploadedFile(bytes, name, {readRoots = [], protected
       } catch {}
     }
     const {code, stdout} = await runSandboxedCommand({
-      root, codeRoot, readRoots: tools, env, timeoutMs,
+      root, codeRoot, readRoots: tools, env, timeoutMs, onProgress,
       command: [node, '--max-old-space-size=192', '--max-semi-space-size=8',
         path.join('/armor/scripture-armor', 'review-worker.mjs'), '/work/upload', '/work/scratch', path.basename(name)],
     });
