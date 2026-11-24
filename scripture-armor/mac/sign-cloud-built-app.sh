@@ -3,6 +3,8 @@ set -eu
 
 APP=${1:?usage: sign-cloud-built-app.sh /path/to/Scripture\ Armor.app}
 IDENTITY=${SCRIPTURE_SIGN_IDENTITY:?Set SCRIPTURE_SIGN_IDENTITY to the approved Developer ID Application identity}
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
 
 test -d "$APP/Contents/Resources/armor" || { echo "release refused: Armor payload missing: $APP" >&2; exit 1; }
 test -s "$APP/Contents/Info.plist" || { echo "release refused: Info.plist missing: $APP" >&2; exit 1; }
@@ -41,7 +43,7 @@ while IFS= read -r file_path; do
   fi
 done < "$MACHO_LIST"
 
-node "$APP/Contents/Resources/armor/build-standalone.mjs" --refresh-manifest "$APP/Contents/Resources/armor"
+node "$ARMOR/build-standalone.mjs" --refresh-manifest "$APP/Contents/Resources/armor"
 codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 

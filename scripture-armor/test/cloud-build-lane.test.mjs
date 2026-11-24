@@ -21,6 +21,8 @@ test('owner-Mac signing seam refuses non-Developer-ID identities and audits ever
   const source=fs.readFileSync(path.join(ROOT,'scripture-armor/mac/sign-cloud-built-app.sh'),'utf8');
   assert.match(source,/Developer ID Application:/);
   assert.match(source,/--refresh-manifest/);
+  assert.match(source,/node "\$ARMOR\/build-standalone\.mjs"/);
+  assert.doesNotMatch(source,/\$APP\/Contents\/Resources\/armor\/build-standalone\.mjs/);
   assert.match(source,/codesign --verify --deep --strict/);
   assert.match(source,/test "\$AUDITED" = "\$SIGNED"/);
   assert.match(source,/secure timestamp missing/);
