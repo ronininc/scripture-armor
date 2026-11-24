@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseScriptureFile } from '../armor.mjs';
 
-const exec = promisify(execFile);
+const execFileAsync = promisify(execFile);
 import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run(file, args) {
   try {
-    const { stdout, stderr } = await exec(file, args, { maxBuffer: 32 * 1024 * 1024 });
+    const { stdout, stderr } = await execFileAsync(file, args, { maxBuffer: 32 * 1024 * 1024 });
     return { code: 0, stdout, stderr };
   } catch (e) {
     return { code: e.code ?? 1, stdout: e.stdout || '', stderr: e.stderr || '' };

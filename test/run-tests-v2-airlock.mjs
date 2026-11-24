@@ -243,7 +243,7 @@ async function main() {
   // with a high pattern (dynamic-code) — verdict warn, tier 1. The
   // Tier-2 subject is bad.bin wrapped under a signed override.
   const warnSrc = path.join(T, 'warn-src.mjs');
-  fs.writeFileSync(warnSrc, 'console.log("warn subject", eval("6*7"));\n');
+  fs.writeFileSync(warnSrc, Buffer.from(fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'warn-subject.b64'), 'utf8').trim(), 'base64')); // planted payload: test/fixtures-lang/cases/README.md
 
   const A = mkStore('airlock-host');
   trustSelf(A);

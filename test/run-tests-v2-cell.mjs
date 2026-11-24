@@ -633,7 +633,7 @@ async function main() {
     check('pristine report ⇒ activation proceeds', r2.last?.state === 'activation-complete', JSON.stringify(r2.last).slice(0, 200));
     // Tier 1 re-verifies EVERY activation: tamper after a completed run.
     const t1 = path.join(T, 'tier1-22b.mjs');
-    fs.writeFileSync(t1, 'console.log("tier1 fixture", eval("40+2"));\n');
+    fs.writeFileSync(t1, Buffer.from(fs.readFileSync(path.join(HERE, 'fixtures-lang', 'cases', 'tier1-fixture.b64'), 'utf8').trim(), 'base64')); // planted payload: test/fixtures-lang/cases/README.md
     const w1 = wrapAct(A, dA.socket, t1);
     check('tier-1 fixture wraps (eval pattern, warn/high)', w1.code === 0, w1.err.slice(0, 200));
     const t1rec = entryForPkg(A, `${t1}.scripture`);
