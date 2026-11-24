@@ -43,6 +43,7 @@ import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
+import {createDefensiveCheckRecorder,isLiveCheck} from './defensive-check-activity.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function analyzeDashboardFile(target, analyze = scanFile) {
@@ -311,11 +312,11 @@ const TOOL_IDS=new Map(TOOL_REGISTRY.tools.map(tool=>[tool.id,tool]));
 const TOOL_STAGES=new Set(TOOL_REGISTRY.stages.map(stage=>stage.id));
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
 const toolRunOrder=new Map();
-function toolActivity(scan,link,toolId,stage,state,status='') {
-  if(!TOOL_IDS.has(toolId)||!TOOL_STAGES.has(stage)||!TOOL_STATES.has(state))throw Error('invalid tool activity');
+function toolActivity(scan,link,toolId,stage,state,status='',linkLabel=null) {
+  if(!TOOL_IDS.has(toolId)||!isLiveCheck(TOOL_IDS.get(toolId),TOOL_REGISTRY)||!TOOL_STAGES.has(stage)||!TOOL_STATES.has(state))throw Error('invalid or non-live tool activity');
   const clean=String(status).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
   const order=(toolRunOrder.get(scan)||0)+1;toolRunOrder.set(scan,order);
-  feed('tool-activity',`${toolId} ${state}`,{scan,run:scan,link,order,toolId,stage,state,status:clean});
+  feed('tool-activity',`${toolId} ${state}`,{scan,run:scan,link,...(linkLabel?{linkLabel:String(linkLabel).slice(0,120)}:{}),order,toolId,stage,state,status:clean});
 }
 
 function readFeed() {return readProtectionFeed(feedFile);}
@@ -388,12 +389,13 @@ async function webTestResponse(input,res) {
     // the review pane renders the latest run's lines as a live
     // terminal. Every line below names a stage that actually runs —
     // the worker's own stage events arrive through onProgress.
-    const runId=crypto.randomUUID();
+    const requestedRun=typeof input.scanId==='string'&&/^[A-Za-z0-9-]{8,80}$/.test(input.scanId)?input.scanId:null;
+    const runId=requestedRun||crypto.randomUUID(),linkLabel=typeof input.linkLabel==='string'?input.linkLabel:input.url;
     const term=line=>{try{feed('run-terminal',line,{run:runId,term:1});}catch{}};
-    const progressLine=ev=>{if(!ev||typeof ev.tool!=='string')return;
-      const tool=TOOL_IDS.get(ev.tool),state={start:'started',done:'completed',skip:'skipped',fail:'failed'}[ev.phase];if(!tool||!state)return;
-      toolActivity(runId,input.url,ev.tool,tool.defaultStage,state,ev.detail||'');
-      term('['+ev.tool+'] '+({started:'running…',completed:'done',skipped:'not run',failed:'failed'}[state])+(ev.detail?' — '+ev.detail:''));};
+    const checkRecorder=createDefensiveCheckRecorder({scan:runId,link:input.url,label:linkLabel,emit:event=>{
+      toolActivity(event.scan,event.link,event.toolId,event.stage,event.state,event.status,event.linkLabel);
+      term('['+event.toolId+'] '+({started:'running…',completed:'done',skipped:'not run',failed:'failed'}[event.state])+(event.status?' — '+event.status:''));
+    }}),progressLine=checkRecorder.progress;
     term('[web-test] run started — '+input.url);
     if(headroom==='low')term('[resources] headroom is low on this device — running anyway at your request');
     await device?.stop();let intake;
@@ -404,6 +406,7 @@ async function webTestResponse(input,res) {
         term('[intake] done — '+intake.bytes.length+' bytes');
         term('[source-review] running the page source through the review lane…');
         const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir,onProgress:progressLine});
+        review.defensiveChecks=checkRecorder.report();
         term('[source-review] done — '+(review.findings||[]).length+' source finding'+((review.findings||[]).length===1?'':'s'));
         const sourceScripts=[];
         try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
@@ -779,7 +782,7 @@ async function api(req, res, url) {
       toolActivity(run,target,'source-scan','armor-scan','started','Analyzing the selected file.');
       try{
         const analyzed=await analyzeDashboardFile(target),engine=analyzed?.record?.engine?.name;
-        toolActivity(run,target,'binary-analysis','ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
+        if(isLiveCheck('binary-analysis',TOOL_REGISTRY))toolActivity(run,target,'binary-analysis','ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
         toolActivity(run,target,'source-scan','armor-scan','completed','Analysis completed.');
         return {rea,...analyzed};
       }catch(error){toolActivity(run,target,'source-scan','armor-scan','failed','Analysis did not complete.');throw error;}

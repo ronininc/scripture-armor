@@ -26,27 +26,32 @@
     {
       "id": "format-inspection",
       "displayName": "Format inspection",
-      "defaultStage": "sandbox-review"
+      "defaultStage": "sandbox-review",
+      "availability": "live"
     },
     {
       "id": "source-scan",
       "displayName": "Source scan",
-      "defaultStage": "armor-scan"
+      "defaultStage": "armor-scan",
+      "availability": "live"
     },
     {
       "id": "rea-inspection",
       "displayName": "REA inspection",
-      "defaultStage": "rea"
+      "defaultStage": "rea",
+      "availability": "live"
     },
     {
       "id": "binary-analysis",
       "displayName": "Ghidra binary analysis",
-      "defaultStage": "ghidra"
+      "defaultStage": "ghidra",
+      "availability": "unverified"
     },
     {
       "id": "execution-pass",
       "displayName": "Sandbox execution pass",
-      "defaultStage": "sandbox-review"
+      "defaultStage": "sandbox-review",
+      "availability": "unverified"
     },
     {
       "id": "colosseum-a-001",

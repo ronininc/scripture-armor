@@ -58,17 +58,17 @@ function requestBatchJobs(message){
   window.webkit.messageHandlers.armorBatchIntake.postMessage(message);
  });
 }
-function runWebTestJob(job){
+function runWebTestJob(job,scanId){
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{if(batchJobResolve){batchJobResolve=null;reject(new Error('The web test did not finish in time.'));}},150000);
   batchJobResolve=result=>{clearTimeout(timer);batchJobResolve=null;resolve(result);};
-  window.webkit.messageHandlers.armorWebTest.postMessage({url:job.url});
+  window.webkit.messageHandlers.armorWebTest.postMessage({url:job.url,scanId,linkLabel:job.label||job.url});
  });
 }
 async function runBatchJobs(jobs){
  reviewBusy=true;q('#reviewUpload').disabled=true;q('#reviewOpenLink').disabled=true;q('#reviewFullTest').disabled=true;clearReviewError();startTermWatch();
  const panel=q('#batchResults'),list=q('#batchList');panel.hidden=false;if(list.replaceChildren)list.replaceChildren();
- let completed=0,failed=0;
+ let completed=0,failed=0,scanId='batch-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
  for(const job of jobs){
   const ordinal=completed+failed+1,terminal=q('#reviewTerminal');if(terminal){const marker=document.createElement('div');marker.className='rt-dim';marker.textContent='Link '+ordinal+' of '+jobs.length+' · '+(job.label||job.url);terminal.append(marker);}
   const box=document.createElement('article');box.className='finding-box';
@@ -76,7 +76,7 @@ async function runBatchJobs(jobs){
   const title=document.createElement('span');title.className='finding-title';title.textContent=job.url;head.append(title);box.append(head);
   const line=document.createElement('p');line.className='finding-detail';line.textContent='RUNNING — the page is being loaded and watched inside the sealed cell…';box.append(line);list.append(box);
   try{
-   const result=await runWebTestJob(job);
+   const result=await runWebTestJob(job,scanId);
    if(!result||result.ok===false)throw new Error((result&&result.error)||'The web test was refused.');
    completed++;
    const r=result.review||{};const count=(r.webTest?.findings||[]).length;
