@@ -27,6 +27,16 @@ test('POSIX layout is byte-identical to the historical one', () => {
   }
 });
 
+test('long POSIX identity paths keep the owner socket within platform limits', () => {
+  for (const [platform, limit] of [['darwin', 103], ['linux', 107]]) {
+    const identityDir = '/tmp/' + 'long-identity-segment/'.repeat(4);
+    const t = transportFor(identityDir, platform);
+    assert.equal(t.ownerSocket, path.posix.join(identityDir, 'owner', 'o'));
+    assert.ok(Buffer.byteLength(t.ownerSocket, 'utf8') <= limit);
+    assert.equal(t.ownerTokenPath, path.posix.join(identityDir, 'owner', 'vaultd.sock.owner.token'));
+  }
+});
+
 test('win32 endpoints are legal named pipes derived from the identity dir', () => {
   const t = transportFor(WIN_DIR, 'win32');
   assert.equal(t.isPipe, true);

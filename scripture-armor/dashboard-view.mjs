@@ -160,7 +160,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 .feed{max-height:62vh;overflow-y:auto}
 #paletteGroups{max-height:66vh;overflow-y:auto}
 </style></head><body><main class="shell">
-<div class="top"><span class="version">INSTALLER V1.2.7</span><span class="label">SCRIPTURE ARMOR</span></div>
+<div class="top"><span class="version">INSTALLER V1.2.8</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}${reportLogo ? `<img id="reportCrest" alt="" src="data:image/png;base64,${reportLogo}" hidden>` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
 <nav class="views" aria-label="Home surface views"><button type="button" class="view-btn on" data-view="home">HOME</button><button type="button" class="view-btn" data-view="account">ACCOUNT</button><button type="button" class="view-btn" data-view="palette">PALETTE</button></nav>
 <p id="feedback" role="status" aria-live="polite"></p>

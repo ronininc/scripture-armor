@@ -521,11 +521,15 @@ async function main() {
     const daemonOut3 = path.join(tmp, 'daemon-out3');
     let daemon3 = null;
     try {
+      // One identity has one authenticated owner channel. Stop the primary
+      // before starting the short-window daemon so the auxiliary process does
+      // not replace the primary's owner socket/token while it is live.
+      await stopDaemon(daemon); daemon = null;
       daemon3 = await startDaemon(sock3, daemonOut3, idB, '800');
       const sock3Args = ['--socket', sock3, '--identity-dir', idB];
       const expPath = path.join(tmp, 'expire.txt');
       fs.writeFileSync(expPath, 'claim expiry probe\n');
-      const wExp = await armor(['wrap', expPath, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sock]);
+      const wExp = await armor(['wrap', expPath, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sock3]);
       const expCanary = (wExp.stderr.match(/canary:\s+(\S+)/) || [])[1];
       const expChild = spawn(NODE, [VAULTD, 'unwrap', `${expPath}.scripture`, 'exp-back.txt', ...sock3Args],
         { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -551,6 +555,7 @@ async function main() {
       await sleep(300);
     } finally {
       if (daemon3) await stopDaemon(daemon3);
+      daemon = await startDaemon(sock, daemonOut, idB);
     }
 
     // ---- raw socket abuse ------------------------------------------------------
@@ -570,11 +575,12 @@ async function main() {
     // approve-after-window on a second daemon with a 400 ms window
     const sock2 = path.join(tmp, 'vaultd2.sock');
     const daemonOut2 = path.join(tmp, 'daemon-out2');
+    await stopDaemon(daemon); daemon = null;
     daemon2 = await startDaemon(sock2, daemonOut2, idB, '400');
     const sock2Args = ['--socket', sock2, '--identity-dir', idB];
     const winPath = path.join(tmp, 'win.txt');
     fs.writeFileSync(winPath, 'window probe\n');
-    await armor(['wrap', winPath, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sock]);
+    await armor(['wrap', winPath, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sock2]);
     const winChild = spawn(NODE, [VAULTD, 'unwrap', `${winPath}.scripture`, 'win-back.txt', ...sock2Args],
       { stdio: ['ignore', 'pipe', 'pipe'] });
     let winOut = '';
@@ -592,6 +598,7 @@ async function main() {
       winOut.includes('approval-timeout') && lateApprove.stdout.includes('no-matching-pending-request'),
       '');
     await stopDaemon(daemon2); daemon2 = null;
+    daemon = await startDaemon(sock, daemonOut, idB);
 
     // ---- restore hardening ------------------------------------------------------
     const unwrapRepoRun = async (wrappedDir, intoDir) => {

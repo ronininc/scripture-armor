@@ -23,7 +23,7 @@ test('macOS native pane compiles against AppKit and WebKit', { skip: process.pla
   const out = path.join(process.env.TMPDIR || '/tmp', `scripture-armor-pane-${process.pid}`);
   try {
     execFileSync('swiftc', ['-j','1',
-      ...['ScriptureArmorApp.swift','LocalKeyAuthorization.swift','ProtectedIdentityVault.swift','ProtectedGenerationStore.swift','NativeKeyRotation.swift'].map(file=>path.join(ROOT,'mac',file)),
+      ...['ScriptureArmorApp.swift','WebProbe.swift','LocalKeyAuthorization.swift','ProtectedIdentityVault.swift','ProtectedGenerationStore.swift','NativeKeyRotation.swift'].map(file=>path.join(ROOT,'mac',file)),
       '-framework','AppKit','-framework','WebKit','-framework','LocalAuthentication','-framework','Security','-o',out,
     ], { stdio: 'pipe', timeout: 120000 });
     assert.ok(fs.statSync(out).size > 0);

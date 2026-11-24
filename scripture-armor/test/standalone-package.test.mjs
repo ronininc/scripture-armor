@@ -25,11 +25,14 @@ test('standalone bundle refuses fake-only prerequisites before writing output', 
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
-test('real standalone bundle closes dashboard imports, isolates product policy and records runnable prerequisites', { skip: !(process.env.SCRIPTURE_GHIDRA_HOME && process.env.JAVA_HOME) && 'Requires verified real Ghidra/JDK' }, () => {
+test('real standalone bundle closes dashboard imports, isolates product policy and records runnable prerequisites', { skip: !(process.env.SCRIPTURE_GHIDRA_HOME && (process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME)) && 'Requires verified real Ghidra/JDK' }, () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-real-standalone-'));
   const out = path.join(temp, 'bundle');
   try {
-  execFileSync(process.execPath, [path.join(ROOT, 'build-standalone.mjs'), '--out', out, '--ghidra-home', process.env.SCRIPTURE_GHIDRA_HOME, '--jdk-home', process.env.JAVA_HOME], { stdio: 'pipe', timeout: 180000 });
+  const jdkHome = process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
+  const args = [path.join(ROOT, 'build-standalone.mjs'), '--out', out, '--ghidra-home', process.env.SCRIPTURE_GHIDRA_HOME, '--jdk-home', jdkHome];
+  if (process.env.SCRIPTURE_CLONE_RUNTIMES === '1') args.push('--clone-runtimes');
+  execFileSync(process.execPath, args, { stdio: 'pipe', timeout: 180000 });
   const manifest = JSON.parse(fs.readFileSync(path.join(out, 'BUNDLE.json'), 'utf8'));
   const records = new Map(manifest.files.map((record) => [record.path, record]));
   for (const rel of REQUIRED) {

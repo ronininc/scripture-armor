@@ -36,6 +36,21 @@ import crypto from 'node:crypto';
 export const SOCKET_BASENAME = 'vaultd.sock';
 export const PIPE_PREFIX = '\\\\.\\pipe\\scripture-armor-vaultd-';
 
+// sockaddr_un.sun_path includes its terminating NUL. Darwin exposes 104
+// bytes and Linux 108, so usable endpoint paths are one byte shorter. Keep
+// the historical owner socket name whenever it fits; long identity paths use
+// a compact filename inside the same private owner directory. The token and
+// confirmation files retain their descriptive names because filesystem paths
+// do not share the socket endpoint limit.
+const POSIX_SOCKET_BYTES = Object.freeze({ darwin: 103, linux: 107 });
+
+function fittingOwnerSocket(ownerDir, platform, p) {
+  const historical = p.join(ownerDir, `${SOCKET_BASENAME}.owner`);
+  const limit = POSIX_SOCKET_BYTES[platform];
+  if (!limit || Buffer.byteLength(historical, 'utf8') <= limit) return historical;
+  return p.join(ownerDir, 'o');
+}
+
 function pathFor(platform) { return platform === 'win32' ? path.win32 : path.posix; }
 
 /** True when an endpoint string names a Windows pipe rather than a file. */
@@ -78,7 +93,7 @@ export function transportFor(identityDir, platform = process.platform) {
   const pipe = platform === 'win32';
   const socket = pipe ? pipeNameFor(identityDir) : p.join(identityDir, SOCKET_BASENAME);
   const ownerDir = p.join(identityDir, 'owner');
-  const ownerSocket = pipe ? `${socket}.owner` : p.join(ownerDir, `${SOCKET_BASENAME}.owner`);
+  const ownerSocket = pipe ? `${socket}.owner` : fittingOwnerSocket(ownerDir, platform, p);
   return Object.freeze({
     platform,
     isPipe: pipe,
