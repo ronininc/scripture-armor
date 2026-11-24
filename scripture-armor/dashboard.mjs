@@ -41,6 +41,7 @@ import { loadPqcWrapConfig, createPqcWrappedFetch } from './pqc-wrap.mjs';
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
+import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function analyzeDashboardFile(target, analyze = scanFile) {
@@ -304,6 +305,15 @@ async function runRea(target) {
 function feed(type, message, extra = {}) {
   fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 });
   appendProtectionFeed(feedFile,{ at: new Date().toISOString(), type, message, ...extra });
+}
+const TOOL_LABELS=new Set(TOOL_CATALOG);
+const TOOL_STATES=new Set(['started','completed','skipped','failed']);
+const toolRunOrder=new Map();
+function toolActivity(run,tool,state,status='') {
+  if(!TOOL_LABELS.has(tool)||!TOOL_STATES.has(state))throw Error('invalid tool activity');
+  const clean=String(status).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+  const order=(toolRunOrder.get(run)||0)+1;toolRunOrder.set(run,order);
+  feed('tool-activity',`${tool} ${state}`,{run,order,tool,state,status:clean});
 }
 
 function readFeed() {return readProtectionFeed(feedFile);}
@@ -754,12 +764,24 @@ async function api(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/scan') {
     try { await account.verifyEntitlement(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'A verified account and current membership are required.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'activate Scripture Armor first' });
-    const input = await body(req);
+    const input = await body(req),run=crypto.randomUUID();
     const targetState = safeTarget(input.path), target = targetState.path;
-    const {rea,cls,record} = await exclusiveAnalysis(async()=>{
-      const rea=await runRea(target);return {rea,...await analyzeDashboardFile(target)};
-    });
-    feed('scan', `Scanned ${path.basename(target)}: Armor ${record.verdict}, REA ${rea.verdict}`, { path: target, class: cls, verdict: record.verdict, rea: rea.verdict });
+    let result;
+    try{result=await exclusiveAnalysis(async()=>{
+      let rea;
+      toolActivity(run,'REA','started','Inspecting the selected file.');
+      try{rea=await runRea(target);toolActivity(run,'REA','completed','Inspection completed.');}
+      catch(error){toolActivity(run,'REA','failed','Inspection did not complete.');throw error;}
+      toolActivity(run,'Armor Scan','started','Analyzing the selected file.');
+      try{
+        const analyzed=await analyzeDashboardFile(target),engine=analyzed?.record?.engine?.name;
+        toolActivity(run,'Ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
+        toolActivity(run,'Armor Scan','completed','Analysis completed.');
+        return {rea,...analyzed};
+      }catch(error){toolActivity(run,'Armor Scan','failed','Analysis did not complete.');throw error;}
+    });}finally{toolRunOrder.delete(run);}
+    const {rea,cls,record}=result;
+    feed('scan', `Scanned ${path.basename(target)}: Armor ${record.verdict}, REA ${rea.verdict}`, { run, path: target, class: cls, verdict: record.verdict, rea: rea.verdict });
     return json(res, 200, { ok: true, class: cls, record, rea });
   }
   if (req.method === 'POST' && url.pathname === '/api/clean') {
