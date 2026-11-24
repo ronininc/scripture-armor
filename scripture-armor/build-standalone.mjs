@@ -123,8 +123,13 @@ export function buildStandalone(args = process.argv.slice(2)) {
     // "pre-signed upstream and drew no flags," which two notary rejections
     // disproved.)
     // The small flavor embeds no runtimes, so there is nothing to prune there.
-    const prune = applyGhidraPrune(path.join(out, 'tools', 'ghidra'));
-    console.log(`ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
+    const stagedGhidra = path.join(out, 'tools', 'ghidra');
+    const prune = args.includes('--prepruned-ghidra')
+      ? verifyGhidraAlreadyPruned(stagedGhidra)
+      : applyGhidraPrune(stagedGhidra);
+    console.log(args.includes('--prepruned-ghidra')
+      ? `ghidra prune: verified ${prune.entries} deny paths already absent`
+      : `ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Notarization seam (2026-11-23, submissions af853956 + 016c27b1): a
     // .jmod file is a zip archive, and Apple's notary unpacks it and checks
@@ -305,6 +310,20 @@ export function applyGhidraPrune(stagedGhidraHome, { manifest = loadGhidraPruneM
     removeEntry(entry, { required: false });
   }
   return { entries: manifest.deny.length, removedFiles, removedBytes, skippedIfPresent };
+}
+
+export function verifyGhidraAlreadyPruned(stagedGhidraHome, { manifest = loadGhidraPruneManifest() } = {}) {
+  const root = fs.realpathSync(stagedGhidraHome);
+  const props = fs.readFileSync(path.join(root, 'Ghidra', 'application.properties'), 'utf8');
+  const version = /^application.version=(.+)$/m.exec(props)?.[1]?.trim();
+  if (version !== manifest.ghidraVersion) {
+    throw new Error(`release refused: Ghidra prune manifest is written for Ghidra ${manifest.ghidraVersion}, staged home is ${version || 'unknown'}`);
+  }
+  const denied = [...manifest.deny, ...(manifest.denyIfPresent || [])]
+    .filter((entry) => fs.existsSync(path.join(root, entry.path)))
+    .map((entry) => entry.path);
+  if (denied.length) throw new Error(`release refused: pre-pruned Ghidra still contains denied path: ${denied[0]}`);
+  return { entries: manifest.deny.length + (manifest.denyIfPresent || []).length };
 }
 
 export function copyRuntime(source, destination, { cloneRuntimes = false } = {}) {

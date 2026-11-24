@@ -5,9 +5,22 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'paid-activation.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
+
+test('pre-pruned Ghidra mode verifies version and refuses any surviving denied path', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-prepruned-contract-'));
+  const props = path.join(temp, 'Ghidra', 'application.properties');
+  fs.mkdirSync(path.dirname(props), { recursive: true });
+  fs.writeFileSync(props, 'application.version=11.4.2\n');
+  const manifest = { ghidraVersion: '11.4.2', deny: [{ path: 'docs' }], denyIfPresent: [{ path: 'build' }] };
+  assert.deepEqual(verifyGhidraAlreadyPruned(temp, { manifest }), { entries: 2 });
+  fs.mkdirSync(path.join(temp, 'docs'));
+  assert.throws(() => verifyGhidraAlreadyPruned(temp, { manifest }), /still contains denied path: docs/);
+  fs.rmSync(temp, { recursive: true, force: true });
+});
 
 test('standalone bundle refuses fake-only prerequisites before writing output', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-standalone-contract-'));
@@ -32,6 +45,7 @@ test('real standalone bundle closes dashboard imports, isolates product policy a
   const jdkHome = process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const args = [path.join(ROOT, 'build-standalone.mjs'), '--out', out, '--ghidra-home', process.env.SCRIPTURE_GHIDRA_HOME, '--jdk-home', jdkHome];
   if (process.env.SCRIPTURE_CLONE_RUNTIMES === '1') args.push('--clone-runtimes');
+  if (process.env.SCRIPTURE_PREPRUNED_GHIDRA === '1') args.push('--prepruned-ghidra');
   execFileSync(process.execPath, args, { stdio: 'pipe', timeout: 180000 });
   const manifest = JSON.parse(fs.readFileSync(path.join(out, 'BUNDLE.json'), 'utf8'));
   const records = new Map(manifest.files.map((record) => [record.path, record]));

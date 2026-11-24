@@ -39,4 +39,6 @@ test('macOS release builder packages the approved crest as the application icon'
   assert.match(source, /ui\/scripture-armor-app-icon-dark\.png/);
   assert.match(source, /iconutil -c icns/);
   assert.match(source, /<key>CFBundleIconFile<\/key><string>ScriptureArmor<\/string>/);
+  assert.match(source, /SCRIPTURE_PREPRUNED_GHIDRA/);
+  assert.match(source, /--prepruned-ghidra/);
 });

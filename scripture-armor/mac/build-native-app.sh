@@ -51,6 +51,7 @@ chmod 755 "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
 # Clone mode is opt-in and fails closed if the filesystem cannot clone.
 set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
+if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 
 cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
