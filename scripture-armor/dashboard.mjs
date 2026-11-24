@@ -9,7 +9,7 @@ import {createRepositoryReview,repositoryReference} from './repository-review.mj
 import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
 import {compileWebTestFindings,mergeDangerLevel,hostResolutionFindings,sortFindings} from './web-test-findings.mjs';
 import {buildComplianceReport} from './compliance-report.mjs';
-import {extractLinks,parseLinkListFile,createBatchJobs} from './batch-intake.mjs';
+import {extractLinks,parseLinkListFile,parseLeadList,createDraftQueue,createBatchJobs} from './batch-intake.mjs';
 import {processCompletionEvents,completionRecordForWebTest} from './completion-watcher.mjs';
 import {createFirewallBridge} from './firewall-bridge.mjs';
 import {checkForUpdates, stageUpdate} from './updater.mjs';
@@ -42,6 +42,7 @@ import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
+import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function analyzeDashboardFile(target, analyze = scanFile) {
@@ -306,14 +307,15 @@ function feed(type, message, extra = {}) {
   fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 });
   appendProtectionFeed(feedFile,{ at: new Date().toISOString(), type, message, ...extra });
 }
-const TOOL_LABELS=new Set(TOOL_CATALOG);
+const TOOL_IDS=new Map(TOOL_REGISTRY.tools.map(tool=>[tool.id,tool]));
+const TOOL_STAGES=new Set(TOOL_REGISTRY.stages.map(stage=>stage.id));
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
 const toolRunOrder=new Map();
-function toolActivity(run,tool,state,status='') {
-  if(!TOOL_LABELS.has(tool)||!TOOL_STATES.has(state))throw Error('invalid tool activity');
+function toolActivity(scan,link,toolId,stage,state,status='') {
+  if(!TOOL_IDS.has(toolId)||!TOOL_STAGES.has(stage)||!TOOL_STATES.has(state))throw Error('invalid tool activity');
   const clean=String(status).replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
-  const order=(toolRunOrder.get(run)||0)+1;toolRunOrder.set(run,order);
-  feed('tool-activity',`${tool} ${state}`,{run,order,tool,state,status:clean});
+  const order=(toolRunOrder.get(scan)||0)+1;toolRunOrder.set(scan,order);
+  feed('tool-activity',`${toolId} ${state}`,{scan,run:scan,link,order,toolId,stage,state,status:clean});
 }
 
 function readFeed() {return readProtectionFeed(feedFile);}
@@ -389,9 +391,9 @@ async function webTestResponse(input,res) {
     const runId=crypto.randomUUID();
     const term=line=>{try{feed('run-terminal',line,{run:runId,term:1});}catch{}};
     const progressLine=ev=>{if(!ev||typeof ev.tool!=='string')return;
-      if(ev.phase==='start')term('['+ev.tool+'] running…');
-      else if(ev.phase==='done')term('['+ev.tool+'] done'+(ev.detail?' — '+ev.detail:''));
-      else if(ev.phase==='skip')term('['+ev.tool+'] not run'+(ev.detail?' — '+ev.detail:''));};
+      const tool=TOOL_IDS.get(ev.tool),state={start:'started',done:'completed',skip:'skipped',fail:'failed'}[ev.phase];if(!tool||!state)return;
+      toolActivity(runId,input.url,ev.tool,tool.defaultStage,state,ev.detail||'');
+      term('['+ev.tool+'] '+({started:'running…',completed:'done',skipped:'not run',failed:'failed'}[state])+(ev.detail?' — '+ev.detail:''));};
     term('[web-test] run started — '+input.url);
     if(headroom==='low')term('[resources] headroom is low on this device — running anyway at your request');
     await device?.stop();let intake;
@@ -487,14 +489,16 @@ async function batchIntakeResponse(input,res) {
   // file that is not a link list returns isLinkList:false with no
   // jobs, so the page falls back to the ordinary single-file review.
   if (typeof input.fileText === 'string') {
+    if(/\.(?:csv|json)$/i.test(String(input.fileName||''))){
+      try{const parsed=parseLeadList(input.fileText,input.fileName),urlColumn=typeof input.urlColumn==='string'?input.urlColumn:parsed.columns.find(column=>/^(?:url|website|link|target)$/i.test(column)),labelColumn=typeof input.labelColumn==='string'?input.labelColumn:parsed.columns.find(column=>/^(?:business(?: name)?|name|company)$/i.test(column));if(!urlColumn)return json(res,200,{ok:true,isLinkList:true,needsColumns:true,columns:parsed.columns,jobs:[]});const draft=createDraftQueue(parsed.rows,{urlColumn,labelColumn});return json(res,200,{ok:true,isLinkList:true,jobs:createBatchJobs(draft.valid.map(row=>row.url),{source:'file'}).map((job,index)=>({...job,label:draft.valid[index].label})),count:draft.valid.length,duplicates:draft.duplicates.length,rejected:draft.rejected.length});}catch(error){return json(res,400,{ok:false,error:'Lead list could not be read: '+error.message});}
+    }
     const parsed = parseLinkListFile(Buffer.from(input.fileText, 'utf8'), typeof input.fileName === 'string' ? input.fileName : 'dropped-file.txt');
     if (!parsed.isLinkList) return json(res, 200, { ok: true, isLinkList: false, jobs: [], rejectedLines: parsed.rejectedLines.length });
     return json(res, 200, { ok: true, isLinkList: true, jobs: createBatchJobs(parsed.links, { source: 'file' }), count: parsed.links.length });
   }
   if (typeof input.text === 'string') {
-    const { links, truncated } = extractLinks(input.text);
-    const jobs = createBatchJobs(links, { source: 'paste' });
-    return json(res, 200, { ok: true, isLinkList: false, truncated, jobs, count: jobs.length });
+    const draft=createDraftQueue(parseLeadList(input.text,'paste.txt').rows,{urlColumn:'url'}),jobs=createBatchJobs(draft.valid.map(row=>row.url),{source:'paste'}).map((job,index)=>({...job,label:draft.valid[index].label}));
+    return json(res,200,{ok:true,isLinkList:false,jobs,count:jobs.length,duplicates:draft.duplicates.length,rejected:draft.rejected.length,duplicateRows:draft.duplicates,rejectedRows:draft.rejected});
   }
   return json(res, 400, { ok: false, error: 'Batch intake needs pasted text or the text of a dropped file.' });
 }
@@ -520,7 +524,7 @@ async function firewallInstallResponse(input,res) {
   // inside that piece). The route answers 202 STARTED — never
   // "installed": the outcome is proven by a later status read once
   // the anchor is actually live, exactly as the card lane proved
-  // it (pfctl probe + blocklist curl on the Mac seat).
+  // it (pfctl probe + blocklist request on the Mac seat).
   const result = firewall.install();
   if (!result.ok) return json(res, 500, { ok: false, error: result.error });
   if (result.started) feed('firewall-install', 'Firewall first-install started from the app; its log is at ' + result.log + '. Its outcome is reported by the firewall status read, not by this start.');
@@ -769,16 +773,16 @@ async function api(req, res, url) {
     let result;
     try{result=await exclusiveAnalysis(async()=>{
       let rea;
-      toolActivity(run,'REA','started','Inspecting the selected file.');
-      try{rea=await runRea(target);toolActivity(run,'REA','completed','Inspection completed.');}
-      catch(error){toolActivity(run,'REA','failed','Inspection did not complete.');throw error;}
-      toolActivity(run,'Armor Scan','started','Analyzing the selected file.');
+      toolActivity(run,target,'rea-inspection','rea','started','Inspecting the selected file.');
+      try{rea=await runRea(target);toolActivity(run,target,'rea-inspection','rea','completed','Inspection completed.');}
+      catch(error){toolActivity(run,target,'rea-inspection','rea','failed','Inspection did not complete.');throw error;}
+      toolActivity(run,target,'source-scan','armor-scan','started','Analyzing the selected file.');
       try{
         const analyzed=await analyzeDashboardFile(target),engine=analyzed?.record?.engine?.name;
-        toolActivity(run,'Ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
-        toolActivity(run,'Armor Scan','completed','Analysis completed.');
+        toolActivity(run,target,'binary-analysis','ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
+        toolActivity(run,target,'source-scan','armor-scan','completed','Analysis completed.');
         return {rea,...analyzed};
-      }catch(error){toolActivity(run,'Armor Scan','failed','Analysis did not complete.');throw error;}
+      }catch(error){toolActivity(run,target,'source-scan','armor-scan','failed','Analysis did not complete.');throw error;}
     });}finally{toolRunOrder.delete(run);}
     const {rea,cls,record}=result;
     feed('scan', `Scanned ${path.basename(target)}: Armor ${record.verdict}, REA ${rea.verdict}`, { run, path: target, class: cls, verdict: record.verdict, rea: rea.verdict });

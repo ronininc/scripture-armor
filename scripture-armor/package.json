@@ -16,6 +16,7 @@
     "dashboard.mjs",
     "dashboard-view.mjs",
     "tool-catalog.json",
+    "tool-registry.json",
     "credential-vault.mjs",
     "entitlement-client.mjs",
     "activation-flow.mjs",

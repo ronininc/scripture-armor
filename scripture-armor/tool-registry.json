@@ -1,0 +1,1370 @@
+{
+  "schema": "scripture-armor.tool-display-registry/1",
+  "stages": [
+    {
+      "id": "rea",
+      "displayName": "REA"
+    },
+    {
+      "id": "armor-scan",
+      "displayName": "Armor Scan"
+    },
+    {
+      "id": "ghidra",
+      "displayName": "Ghidra"
+    },
+    {
+      "id": "sandbox-review",
+      "displayName": "Sandbox Review"
+    },
+    {
+      "id": "device-protection",
+      "displayName": "Device Protection"
+    }
+  ],
+  "tools": [
+    {
+      "id": "format-inspection",
+      "displayName": "Format inspection",
+      "defaultStage": "sandbox-review"
+    },
+    {
+      "id": "source-scan",
+      "displayName": "Source scan",
+      "defaultStage": "armor-scan"
+    },
+    {
+      "id": "rea-inspection",
+      "displayName": "REA inspection",
+      "defaultStage": "rea"
+    },
+    {
+      "id": "binary-analysis",
+      "displayName": "Ghidra binary analysis",
+      "defaultStage": "ghidra"
+    },
+    {
+      "id": "execution-pass",
+      "displayName": "Sandbox execution pass",
+      "defaultStage": "sandbox-review"
+    },
+    {
+      "id": "colosseum-a-001",
+      "displayName": "Caldera",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-002",
+      "displayName": "Atomic Red Team / Invoke-Atomic",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-003",
+      "displayName": "Mythic",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-004",
+      "displayName": "Sliver",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-005",
+      "displayName": "Ghostwriter",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-006",
+      "displayName": "VECTR",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-007",
+      "displayName": "Infection Monkey",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-a-008",
+      "displayName": "ATT&CK Navigator (the map — judges, does not fight)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-b-001",
+      "displayName": "PyRIT (microsoft/PyRIT — Azure repo archived)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-b-002",
+      "displayName": "garak",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-b-003",
+      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-b-004",
+      "displayName": "Counterfit",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-001",
+      "displayName": "BloodHound (+RustHound)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-002",
+      "displayName": "Impacket",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-003",
+      "displayName": "Certipy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-004",
+      "displayName": "Rubeus",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-005",
+      "displayName": "KrbRelayUp",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-006",
+      "displayName": "krbrelayx",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-007",
+      "displayName": "ForgeCert",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-008",
+      "displayName": "PKINITtools",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-c-009",
+      "displayName": "Whisker / pywhisker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-001",
+      "displayName": "mitm6",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-002",
+      "displayName": "Coercer (PetitPotam / DFSCoerce / ShadowCoerce)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-003",
+      "displayName": "WebClientServiceScanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-004",
+      "displayName": "DonPAPI",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-005",
+      "displayName": "gMSADumper",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-006",
+      "displayName": "LAPSToolkit / pyLAPS",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-007",
+      "displayName": "PowerUpSQL / MSSQLPwner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-008",
+      "displayName": "Snaffler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-009",
+      "displayName": "MANSPIDER",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-010",
+      "displayName": "PowerView",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-011",
+      "displayName": "BloodyAD",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-012",
+      "displayName": "SharpGPOAbuse / pyGPOAbuse",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-013",
+      "displayName": "Grouper2",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-014",
+      "displayName": "SharpSCCM / sccmhunter",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-015",
+      "displayName": "PXEThief",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-016",
+      "displayName": "SharpStay / PowerLurk",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-017",
+      "displayName": "GodPotato",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-018",
+      "displayName": "JuicyPotatoNG",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-019",
+      "displayName": "PrintSpoofer",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-020",
+      "displayName": "PrivescCheck",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-021",
+      "displayName": "SharpUp",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-022",
+      "displayName": "Nanodump",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-023",
+      "displayName": "pypykatz",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-024",
+      "displayName": "lsassy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-025",
+      "displayName": "SafetyKatz",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-026",
+      "displayName": "Seatbelt",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-027",
+      "displayName": "SharpView",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-028",
+      "displayName": "SysWhispers3",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-029",
+      "displayName": "Invoke-Obfuscation",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-030",
+      "displayName": "Chameleon",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-031",
+      "displayName": "SharpUnhooker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-032",
+      "displayName": "Perun's Fart",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-033",
+      "displayName": "AMSI.fail",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-034",
+      "displayName": "EtwPatcher",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-035",
+      "displayName": "EDRSandblast",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-036",
+      "displayName": "Backstab",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-037",
+      "displayName": "Terminus",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-038",
+      "displayName": "Spartacus",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-039",
+      "displayName": "Robber",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-040",
+      "displayName": "PipeViewer",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-041",
+      "displayName": "NamedPipeProwler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-042",
+      "displayName": "SSH-Snake",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-043",
+      "displayName": "ssh-agent-hijack",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-d-044",
+      "displayName": "showmount / nfspy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-001",
+      "displayName": "ROADtools",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-002",
+      "displayName": "GraphRunner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-003",
+      "displayName": "AADInternals",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-004",
+      "displayName": "TokenTactics",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-005",
+      "displayName": "MailSniper",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-006",
+      "displayName": "Ruler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-007",
+      "displayName": "MAAD-AF",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-008",
+      "displayName": "o365spray",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-009",
+      "displayName": "MFASweep",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-010",
+      "displayName": "SkyArk",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-011",
+      "displayName": "Pacu",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-012",
+      "displayName": "ScoutSuite",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-013",
+      "displayName": "CloudFox",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-014",
+      "displayName": "Prowler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-015",
+      "displayName": "aws_consoler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-016",
+      "displayName": "CloudEnum",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-e-017",
+      "displayName": "S3Scanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-001",
+      "displayName": "GraphQLmap / Clairvoyance",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-002",
+      "displayName": "InQL",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-003",
+      "displayName": "BatchQL",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-004",
+      "displayName": "GraphQL-Cop",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-005",
+      "displayName": "jwt_tool",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-006",
+      "displayName": "Kiterunner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-007",
+      "displayName": "Arjun",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-008",
+      "displayName": "Commix",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-009",
+      "displayName": "LFISuite / Kadimus",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-010",
+      "displayName": "XSStrike",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-011",
+      "displayName": "Autorize",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-012",
+      "displayName": "Turbo Intruder",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-013",
+      "displayName": "SSTImap / Tplmap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-014",
+      "displayName": "NoSQLMap / nosqli",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-015",
+      "displayName": "LDAPFragger",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-016",
+      "displayName": "XXEinjector",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-017",
+      "displayName": "ppfuzz",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-018",
+      "displayName": "Gopherus / SSRFmap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-019",
+      "displayName": "HTTP Request Smuggler / smuggler.py",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-020",
+      "displayName": "SAMLRaider",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-021",
+      "displayName": "OAuth-Tester / Burp OAuth scanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-022",
+      "displayName": "Corsy / CORScanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-023",
+      "displayName": "PostMessage-Tracker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-024",
+      "displayName": "git-dumper / GitTools",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-025",
+      "displayName": "ds_store_exp",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-026",
+      "displayName": "Subzy / subjack",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-027",
+      "displayName": "BypassWAF",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-028",
+      "displayName": "wafw00f",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-029",
+      "displayName": "ParamMiner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-030",
+      "displayName": "Singularity of Origin",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-031",
+      "displayName": "ShadowWorkers",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-032",
+      "displayName": "ysoserial",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-033",
+      "displayName": "ysoserial.net",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-034",
+      "displayName": "phpggc",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-035",
+      "displayName": "marshalsec",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-036",
+      "displayName": "Blacklist3r / ViewGen",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-f-037",
+      "displayName": "redis-rogue-server / RedisWriteFile",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-g-001",
+      "displayName": "TruffleHog",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-g-002",
+      "displayName": "Gitleaks",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-g-003",
+      "displayName": "GitRob",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-g-004",
+      "displayName": "Confused",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-001",
+      "displayName": "Peirates",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-002",
+      "displayName": "CDK",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-003",
+      "displayName": "kube-hunter",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-004",
+      "displayName": "deepce",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-005",
+      "displayName": "CDK-Zero / amicontained",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-006",
+      "displayName": "trivy-operator",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-007",
+      "displayName": "Kubescape",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-008",
+      "displayName": "ORAS",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-009",
+      "displayName": "crane",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-010",
+      "displayName": "Gato / Gato-X",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-011",
+      "displayName": "Pipeline-Goat / Cacheract",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-012",
+      "displayName": "Dependency-Check / OSV-Scanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-h-013",
+      "displayName": "Cosign / Rekor (audit mode)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-001",
+      "displayName": "PEASS-ng",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-002",
+      "displayName": "LinEnum",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-003",
+      "displayName": "LSE",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-004",
+      "displayName": "pspy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-005",
+      "displayName": "Traitor",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-006",
+      "displayName": "Sudomy / Sudo_Killer",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-007",
+      "displayName": "Chainbreaker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-008",
+      "displayName": "SwiftBelt",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-009",
+      "displayName": "LaZagne",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-010",
+      "displayName": "HackBrowserData / SharpChromium",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-011",
+      "displayName": "KeeThief / KeeFarce",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-012",
+      "displayName": "Mimikittenz / SharpDPAPI",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-013",
+      "displayName": "linux-inject / dlinject",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-014",
+      "displayName": "Diamorphine / Reptile",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-i-015",
+      "displayName": "bpftool / Tracee / eBPF-Kit",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-001",
+      "displayName": "Ligolo-ng",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-002",
+      "displayName": "Chisel",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-003",
+      "displayName": "sshuttle",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-004",
+      "displayName": "Yersinia",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-005",
+      "displayName": "bettercap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-006",
+      "displayName": "Ettercap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-007",
+      "displayName": "macchanger",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-008",
+      "displayName": "Scapy (infrastructure)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-009",
+      "displayName": "ike-scan",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-010",
+      "displayName": "SNMPwn / onesixtyone",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-011",
+      "displayName": "arp-scan",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-012",
+      "displayName": "fierce",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-013",
+      "displayName": "dnsrecon",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-014",
+      "displayName": "THC-IPv6",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-015",
+      "displayName": "EvilDNS / dnschef",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-j-016",
+      "displayName": "BGPSim / GoBGP",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-001",
+      "displayName": "Aircrack-ng",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-002",
+      "displayName": "hcxdumptool",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-003",
+      "displayName": "Wifiphisher / EAPHammer",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-004",
+      "displayName": "GNU Radio",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-005",
+      "displayName": "Universal Radio Hacker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-006",
+      "displayName": "TempestSDR",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-007",
+      "displayName": "SatDump",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-008",
+      "displayName": "Dump1090",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-009",
+      "displayName": "gr-iridium",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-010",
+      "displayName": "AIS-catcher",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-011",
+      "displayName": "rtl-amr",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-k-012",
+      "displayName": "gps-sdr-sim (shielded lab only)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-l-001",
+      "displayName": "MobSF",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-l-002",
+      "displayName": "Frida",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-l-003",
+      "displayName": "Objection",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-m-001",
+      "displayName": "ISF",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-m-002",
+      "displayName": "PLCScan",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-m-003",
+      "displayName": "BAC0",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-m-004",
+      "displayName": "KNXmap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-001",
+      "displayName": "DET",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-002",
+      "displayName": "PyExfil",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-003",
+      "displayName": "dnscat2",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-004",
+      "displayName": "godoh",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-005",
+      "displayName": "Steghide",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-006",
+      "displayName": "Cloakify",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-007",
+      "displayName": "quiet",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-o-008",
+      "displayName": "ggwave",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-p-001",
+      "displayName": "AFL++",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-p-002",
+      "displayName": "honggfuzz",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-p-003",
+      "displayName": "LibAFL",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-q-001",
+      "displayName": "SpiderFoot",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-q-002",
+      "displayName": "Maltego CE",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-q-003",
+      "displayName": "Maigret",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-q-004",
+      "displayName": "Sherlock",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-001",
+      "displayName": "Evilginx",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-002",
+      "displayName": "GoPhish",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-003",
+      "displayName": "FaceFusion",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-004",
+      "displayName": "RVC",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-005",
+      "displayName": "DeepFaceLive",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-r-006",
+      "displayName": "Bob",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-001",
+      "displayName": "PowerCLI / vCenter tools",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-002",
+      "displayName": "ipmitool / BMC audit scripts",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-003",
+      "displayName": "PRET",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-004",
+      "displayName": "SIPVicious",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-005",
+      "displayName": "DICOM tools / PyDicom",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-006",
+      "displayName": "HL7apy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-007",
+      "displayName": "PyRFC / Bizploit / Meta-SAP",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-008",
+      "displayName": "ISO8583 tools / PyISO8583",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-009",
+      "displayName": "Nmap NSE mainframe scripts",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-s-010",
+      "displayName": "TShOcker",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-001",
+      "displayName": "Proxmark3 (Iceman)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-002",
+      "displayName": "ChipWhisperer",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-003",
+      "displayName": "OpenOCD",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-004",
+      "displayName": "Flashrom",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-005",
+      "displayName": "PulseView / sigrok",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-006",
+      "displayName": "Bus Pirate / Shikra",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-007",
+      "displayName": "PCILeech",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-008",
+      "displayName": "P4wnP1 A.L.O.A.",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-009",
+      "displayName": "Hak5 (Rubber Ducky / Bash Bunny)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-010",
+      "displayName": "PoisonTap",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-011",
+      "displayName": "RFIDler",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-012",
+      "displayName": "NFCGate",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-013",
+      "displayName": "MAVProxy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-014",
+      "displayName": "DJI DroneID-Receiver",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-015",
+      "displayName": "can-utils",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-016",
+      "displayName": "CaringCaribou",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-017",
+      "displayName": "Kayak / UDSim",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-t-018",
+      "displayName": "rowhammer-test / TRRespass",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-001",
+      "displayName": "DetectionLab",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-002",
+      "displayName": "Security Onion",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-003",
+      "displayName": "srsRAN / Open5GS",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-004",
+      "displayName": "SigPloit",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-005",
+      "displayName": "ROS-PenTesting / ROS2-Security-Tools",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-u-006",
+      "displayName": "GridLAB-D",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-001",
+      "displayName": "RsaCtfTool",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-002",
+      "displayName": "PadBuster",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-003",
+      "displayName": "Untwister",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-004",
+      "displayName": "Z3 (infrastructure)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-005",
+      "displayName": "OQS-OpenSSL",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-006",
+      "displayName": "CHIPSEC",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-007",
+      "displayName": "Honeyscanner",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-008",
+      "displayName": "Slither",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-009",
+      "displayName": "Foundry",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-010",
+      "displayName": "Mythril",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-011",
+      "displayName": "CRXcavator",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-012",
+      "displayName": "ExtAnalysis",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-013",
+      "displayName": "dnSpyEx / ILSpy",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-014",
+      "displayName": "asar",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-015",
+      "displayName": "Volatility 3",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-016",
+      "displayName": "RegRipper / samdump2",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-017",
+      "displayName": "air-gap covert-channel PoCs (research)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-018",
+      "displayName": "LED/optical PoCs (research)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-019",
+      "displayName": "GPU memory dump PoCs (research)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-020",
+      "displayName": "CareLink/Medtronic decoders (lab research)",
+      "inventoryOnly": true
+    },
+    {
+      "id": "colosseum-v-021",
+      "displayName": "OpenQKD harnesses (category)",
+      "inventoryOnly": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "colosseum-entries-2026-11-24",
+      "path": "colosseum/ENTRIES.md",
+      "archiveEntries": 262,
+      "behavior": "display-only"
+    }
+  ]
+}

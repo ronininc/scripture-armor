@@ -3,7 +3,12 @@ export const REVIEW_INTAKE_MARKUP = `<section class="sandbox-intake" aria-label=
 
 export function attachReviewControls({q,call,feedback,refresh,document,window,location}) {
 
-let reviewBusy=false,originalEjectionId=null,findingReport=null;
+let reviewBusy=false,originalEjectionId=null,findingReport=null,batchDraft=[];
+// Draft-only bulk intake. Imported fields are rendered with textContent and
+// cannot contact a target until the explicit confirmation button is pressed.
+let bulkDraft=null,bulkSummary=null,bulkList=null,bulkConfirm=null;
+if(typeof document.createElement==='function'){bulkDraft=document.createElement('section');bulkDraft.id='bulkDraft';bulkDraft.className='armor-box';bulkDraft.hidden=true;const bulkTitle=document.createElement('h4');bulkTitle.textContent='DRAFT QUEUE — REVIEW BEFORE SUBMITTING';bulkSummary=document.createElement('p');bulkSummary.id='bulkDraftSummary';bulkList=document.createElement('div');bulkList.id='bulkDraftList';bulkConfirm=document.createElement('button');bulkConfirm.id='bulkConfirm';bulkConfirm.type='button';bulkConfirm.textContent='CONFIRM AND RUN READ-ONLY CHECKS';bulkDraft.append(bulkTitle,bulkSummary,bulkList,bulkConfirm);q('#reviewFullTest').after?.(bulkDraft);}
+function paintBatchDraft(payload){batchDraft=Array.isArray(payload.jobs)?payload.jobs:[];if(!bulkDraft)return;bulkDraft.hidden=false;bulkList.replaceChildren();for(const job of batchDraft){const row=document.createElement('p'),remove=document.createElement('button');row.textContent='VALID · '+(job.label?job.label+' — ':'')+job.url+' ';remove.type='button';remove.textContent='REMOVE';remove.onclick=()=>{batchDraft=batchDraft.filter(item=>item.jobId!==job.jobId);paintBatchDraft({jobs:batchDraft,duplicateRows:payload.duplicateRows,rejectedRows:payload.rejectedRows});};row.append(remove);bulkList.append(row);}for(const item of payload.duplicateRows||[]){const row=document.createElement('p');row.textContent='DUPLICATE · '+item.url+' — '+item.reason;bulkList.append(row);}for(const item of payload.rejectedRows||[]){const row=document.createElement('p');row.textContent='REJECTED · '+(item.url||'(empty)')+' — '+item.reason;bulkList.append(row);}bulkSummary.textContent=batchDraft.length+' valid · '+Number(payload.duplicates??payload.duplicateRows?.length??0)+' duplicates · '+Number(payload.rejected??payload.rejectedRows?.length??payload.rejectedLines??0)+' rejected. Import made no target requests.';bulkConfirm.disabled=!batchDraft.length;}
 // Loud failure surface (owner defect report, 2026-11-23): a refused
 // or failed run used to surface as one muted status line — or, via
 // the native chain's showEjection fallback, where it read as an
@@ -65,6 +70,7 @@ async function runBatchJobs(jobs){
  const panel=q('#batchResults'),list=q('#batchList');panel.hidden=false;if(list.replaceChildren)list.replaceChildren();
  let completed=0,failed=0;
  for(const job of jobs){
+  const ordinal=completed+failed+1,terminal=q('#reviewTerminal');if(terminal){const marker=document.createElement('div');marker.className='rt-dim';marker.textContent='Link '+ordinal+' of '+jobs.length+' · '+(job.label||job.url);terminal.append(marker);}
   const box=document.createElement('article');box.className='finding-box';
   const head=document.createElement('div');head.className='finding-head';
   const title=document.createElement('span');title.className='finding-title';title.textContent=job.url;head.append(title);box.append(head);
@@ -87,15 +93,17 @@ async function startBatch(message,fallbackFile){
  if(!native||!window.webkit?.messageHandlers?.armorBatchIntake){feedback('Batch scanning runs inside the Scripture Armor app.',true);return;}
  batchBusy=true;
  try{
-  const payload=await requestBatchJobs(message);
+  let payload=await requestBatchJobs(message);
   if(!payload||payload.ok!==true)throw new Error('The batch request was not accepted.');
+  if(payload.needsColumns){const choices=(payload.columns||[]).join(', '),urlColumn=window.prompt('Choose the URL column: '+choices,''),labelColumn=window.prompt('Choose the business-name column (optional): '+choices,'');if(!urlColumn)throw new Error('Choose a URL column before importing.');payload=await requestBatchJobs({...message,urlColumn,labelColumn:labelColumn||null});}
   if(fallbackFile&&payload.isLinkList!==true){batchBusy=false;return reviewIntake(fallbackFile);}
   const jobs=Array.isArray(payload.jobs)?payload.jobs:[];
   if(!jobs.length){feedback('No public links were found in that text.',true);return;}
-  await runBatchJobs(jobs);
+  paintBatchDraft(payload);feedback('Draft imported. Review or remove links, then confirm. No target was contacted.');
  }catch(error){feedback(error.message,true);}
  finally{batchBusy=false;}
 }
+if(bulkConfirm)bulkConfirm.onclick=async()=>{if(batchBusy||reviewBusy||!batchDraft.length)return;batchBusy=true;bulkConfirm.disabled=true;try{await runBatchJobs([...batchDraft]);bulkDraft.hidden=true;batchDraft=[];}finally{batchBusy=false;bulkConfirm.disabled=false;}};
 // The human download: the findings report as plain English text.
 // (Owner ruling, 2026-11-23: "Nobody wants to read JSON. I want to read
 // English — that's why it exists.") Composed entirely from the report's

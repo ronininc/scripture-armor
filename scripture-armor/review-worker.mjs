@@ -29,13 +29,13 @@ try {
   let rea=null;
   const here=path.dirname(fileURLToPath(import.meta.url));
   const reaFile=[path.join(here,'rea','rea.mjs'),path.join(here,'..','lib','rea.mjs')].find(p=>fs.existsSync(p));
-  if(reaFile){progress({tool:'rea-inspection',phase:'start'});try{const scanner=await import(pathToFileURL(reaFile));const r=scanner.inspect([input]);rea={verdict:r.verdict};progress({tool:'rea-inspection',phase:'done',detail:'verdict '+r.verdict});}catch{parsed.limitations.push('REA inspection did not complete.');progress({tool:'rea-inspection',phase:'done',detail:'did not complete'});}}
+  if(reaFile){progress({tool:'rea-inspection',phase:'start'});try{const scanner=await import(pathToFileURL(reaFile));const r=scanner.inspect([input]);rea={verdict:r.verdict};progress({tool:'rea-inspection',phase:'done',detail:'verdict '+r.verdict});}catch{parsed.limitations.push('REA inspection did not complete.');progress({tool:'rea-inspection',phase:'fail',detail:'did not complete'});}}
   else {parsed.limitations.push('REA inspection is unavailable.');progress({tool:'rea-inspection',phase:'skip',detail:'REA inspection is unavailable in this build'});}
   let binary=null;
   if(parsed.kind==='binary') {
     progress({tool:'binary-analysis',phase:'start'});
     try {const result=await scanFile(input,{storeDir:scratch,policy:{...DEFAULT_POLICY,scan:{...DEFAULT_POLICY.scan,timeout_s:15}}});binary=result.record;progress({tool:'binary-analysis',phase:'done',detail:'verdict '+(binary?.verdict||'unknown')});}
-    catch{parsed.limitations.push('Binary analysis could not complete inside the sandbox; not marked clean.');progress({tool:'binary-analysis',phase:'done',detail:'could not complete — not marked clean'});}
+    catch{parsed.limitations.push('Binary analysis could not complete inside the sandbox; not marked clean.');progress({tool:'binary-analysis',phase:'fail',detail:'could not complete — not marked clean'});}
   }
   const limited=parsed.limitations.length>0;
   const result={schema:'scripture-armor.file-review/1',contentSha256:crypto.createHash('sha256').update(bytes).digest('hex'),format:parsed.format,kind:parsed.kind,

@@ -30,6 +30,68 @@ function isHttpUrl(candidate) {
   }
 }
 
+function decodeText(bytes) {
+  if (typeof bytes === 'string') return bytes;
+  const view = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes;
+  return new TextDecoder('utf-8', {fatal:true}).decode(view);
+}
+
+function parseCsv(text) {
+  const rows=[]; let row=[], field='', quoted=false;
+  for(let i=0;i<=text.length;i++){
+    const ch=text[i] ?? '\n';
+    if(quoted && ch==='"' && text[i+1]==='"'){field+='"';i++;continue;}
+    if(ch==='"'){quoted=!quoted;continue;}
+    if(!quoted && (ch===',' || ch==='\n' || ch==='\r')){
+      if(ch==='\r' && text[i+1]==='\n')i++;
+      row.push(field);field='';
+      if(ch!==','){if(row.some(value=>value.trim()))rows.push(row);row=[];}
+      continue;
+    }
+    field+=ch;
+  }
+  return rows;
+}
+
+/** Parse data only. This function has no target/network capability. */
+export function parseLeadList(bytes, name='leads.txt') {
+  const text=decodeText(bytes), extension=name.toLowerCase().split('.').pop();
+  if(extension==='json'){
+    const value=JSON.parse(text); if(!Array.isArray(value))throw new Error('JSON lead lists must be an array.');
+    const rows=value.map(item=>item&&typeof item==='object'&&!Array.isArray(item)?item:{value:String(item??'')});
+    return {format:'json',columns:[...new Set(rows.flatMap(Object.keys))],rows};
+  }
+  if(extension==='csv'){
+    const table=parseCsv(text); const columns=(table.shift()||[]).map(value=>value.trim());
+    return {format:'csv',columns,rows:table.map(values=>Object.fromEntries(columns.map((key,index)=>[key,values[index]??''])))};
+  }
+  const rows=text.split(/[\n,]+/).map(value=>value.trim()).filter(Boolean).map(value=>({url:value}));
+  return {format:'txt',columns:['url'],rows};
+}
+
+export function createDraftQueue(rows,{urlColumn='url',labelColumn=null,max=MAX_LINKS}={}) {
+  const valid=[],duplicates=[],rejected=[],seen=new Set();
+  for(const [index,row] of (rows||[]).entries()){
+    const raw=String(row?.[urlColumn]??'').trim(), label=labelColumn?String(row?.[labelColumn]??'').trim():'';
+    let parsed;
+    try{parsed=new URL(raw);}catch{rejected.push({index,label,url:raw,reason:'Malformed URL.'});continue;}
+    if(!['http:','https:'].includes(parsed.protocol)){rejected.push({index,label,url:raw,reason:'Only HTTP(S) links are accepted.'});continue;}
+    if(parsed.protocol!=='https:'){rejected.push({index,label,url:raw,reason:'Out of scope: the configured defensive review lane requires public HTTPS.'});continue;}
+    const host=parsed.hostname.toLowerCase();
+    if(host==='localhost'||host.endsWith('.local')||host==='0.0.0.0'||host==='127.0.0.1'||host==='::1'||/^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host)){
+      rejected.push({index,label,url:raw,reason:'Out of scope: private or local targets are not accepted.'});continue;
+    }
+    const url=parsed.href;
+    if(seen.has(url)){duplicates.push({index,label,url,reason:'Duplicate of an earlier row.'});continue;}
+    seen.add(url);
+    if(valid.length>=max){rejected.push({index,label,url,reason:`Batch limit is ${max} links.`});continue;}
+    valid.push({draftId:`draft-${index}`,index,label:label||parsed.hostname,url});
+  }
+  return {valid,duplicates,rejected,confirmed:false};
+}
+
+export function removeDraftEntry(draft,draftId){return {...draft,valid:(draft.valid||[]).filter(row=>row.draftId!==draftId),confirmed:false};}
+
 /**
  * extractLinks(text)
  * Every http/https URL in arbitrary pasted text.
@@ -161,4 +223,20 @@ export async function runBatch(jobs, runOne) {
   return { results, completed, failed };
 }
 
-export default { MAX_LINKS, extractLinks, parseLinkListFile, createBatchJobs, runBatch };
+export async function runBatchSequential(jobs,runOne,{timeoutMs=150000,onProgress=()=>{}}={}){
+  const results=[]; let completed=0,skipped=0,failed=0,timeouts=0;
+  for(const [index,job] of (jobs||[]).entries()){
+    onProgress({phase:'started',index,total:jobs.length,job});
+    let timer;
+    try{
+      const result=await Promise.race([Promise.resolve().then(()=>runOne(job)),new Promise((_,reject)=>{timer=setTimeout(()=>{const error=new Error('Timed out.');error.code='TIMEOUT';reject(error);},timeoutMs);})]);
+      clearTimeout(timer);
+      const status=result?.status==='skipped'?'skipped':'completed';
+      if(status==='skipped')skipped++;else completed++;
+      const receipt={...job,status,result};results.push(receipt);onProgress({phase:status,index,total:jobs.length,job,receipt});
+    }catch(error){clearTimeout(timer);const status=error?.code==='TIMEOUT'?'timeout':'failed';if(status==='timeout')timeouts++;else failed++;const receipt={...job,status,error:String(error?.message||error)};results.push(receipt);onProgress({phase:status,index,total:jobs.length,job,receipt});}
+  }
+  return {results,completed,skipped,failed,timeouts};
+}
+
+export default { MAX_LINKS, extractLinks, parseLinkListFile, parseLeadList, createDraftQueue, removeDraftEntry, createBatchJobs, runBatch, runBatchSequential };
