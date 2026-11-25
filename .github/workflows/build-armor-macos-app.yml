@@ -56,18 +56,28 @@ jobs:
           node scripture-armor/test/release-seams.mjs \
             "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
             scripture-armor/mac/ScriptureArmorApp.swift --daemon
+          mkdir -p "$RUNNER_TEMP/armor-ghidra-proof"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/armor-ghidra-proof/source-sha.txt"
+          ARMOR_GHIDRA_HTML="$RUNNER_TEMP/armor-ghidra-proof/scan-report.html" \
+          ARMOR_GHIDRA_REPORT="$RUNNER_TEMP/armor-ghidra-proof/scan-receipt.json" \
           ARMOR_REVIEW_APP="$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
             node --test scripture-armor/test/ghidra-packaged-dashboard.test.mjs
           CANDIDATE="Scripture-Armor-defensive-roster-${GITHUB_SHA}.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
             "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE"
-          shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE" \
-            | tee "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE.sha256"
+          (cd "$RUNNER_TEMP/armor-cloud-output" && shasum -a 256 "$CANDIDATE") \
+            | tee "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE.sha256" "$RUNNER_TEMP/armor-ghidra-proof/zip-sha256.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: scripture-armor-cloud-app-${{ github.sha }}
           path: |
             ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-defensive-roster-*.zip
             ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-defensive-roster-*.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripture-armor-ghidra-proof-${{ github.sha }}
+          path: ${{ runner.temp }}/armor-ghidra-proof
           if-no-files-found: error
           retention-days: 14
