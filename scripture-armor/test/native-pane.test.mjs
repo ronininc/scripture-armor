@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('release version is consistent across package, bundle, plist and visible installer label', () => {
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-  assert.equal(version, '1.2.9');
+  assert.equal(version, '1.2.10');
   assert.match(fs.readFileSync(path.join(ROOT, 'build-standalone.mjs'), 'utf8'), new RegExp(`version: '${version.replaceAll('.', '\\.')}'`));
   const nativeBuild = fs.readFileSync(path.join(ROOT, 'mac', 'build-native-app.sh'), 'utf8');
   assert.equal((nativeBuild.match(new RegExp(`<string>${version.replaceAll('.', '\\.')}</string>`, 'g')) || []).length, 2);
