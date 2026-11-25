@@ -25,8 +25,10 @@ export async function deviceResources(directory) {
   return freePercent>=35 && Number(disk.bavail)*Number(disk.bsize)>=8*1024**3;
 }
 export function createDeviceProtection({identityDir,roots=deviceScanRoots(),analyze,isLicensed=()=>false,
-  resources=deviceResources,onEvent=()=>{},delayMs=1000,maxEntries=16,maxBytes=16*1024*1024}={}) {
+  resources=deviceResources,onEvent=()=>{},delayMs=1000,maxEntries=16,maxBytes=16*1024*1024,
+  rescanIntervalMs=30*60*1000,now=Date.now}={}) {
   if(!path.isAbsolute(identityDir||'') || typeof analyze!=='function' || roots.some(p=>!path.isAbsolute(p))) throw Error('device protection configuration required');
+  if(!Number.isSafeInteger(rescanIntervalMs)||rescanIntervalMs<1000||typeof now!=='function')throw Error('invalid automatic rescan interval');
   const protectedRoot=path.resolve(identityDir),reportDir=path.join(protectedRoot,'device-audit');
   const findingFiles=new Map();
   let timer=null,stopped=true,running=false,iterator=null,queue=[],cursor=0,drain=[],nextDelay=delayMs;
@@ -41,7 +43,7 @@ export function createDeviceProtection({identityDir,roots=deviceScanRoots(),anal
     if(n<=MAX_ATTEMPTS)retryQueue.push(file);
   }
   let state={state:'not_started',trigger:null,checked:0,findings:0,skipped:0,repaired:0,blocked:0,
-    scope:[...roots],wholeDeviceCoverageVerified:false,commandAuthority:false};
+    scope:[...roots],wholeDeviceCoverageVerified:false,commandAuthority:false,lastCompletedAt:null,nextRescanAt:null};
   const publish=(type,message)=>{try{onEvent(type,message);}catch{}};
   // Shield-Builder B1 retention: this lane's findings and counters live
   // only in this process's memory today. Flush them to the findings
@@ -107,7 +109,14 @@ export function createDeviceProtection({identityDir,roots=deviceScanRoots(),anal
       if(!await resources(protectedRoot)){state.state='paused_for_resources';return;}
       state.state='scanning';
       const file=retryQueue.length?retryQueue.shift():await nextFile();
-      if(file===null){state.state='completed_scoped_scan';stopped=true;flushFindingsToLedger();publish('device-scan','Automatic scoped device inspection completed. Unreadable and deferred items remain listed.');return;}
+      if(file===null){
+        const completed=now();
+        state.state='completed_scoped_scan';state.lastCompletedAt=completed;
+        state.nextRescanAt=completed+rescanIntervalMs;stopped=true;
+        if(timer){clearTimeout(timer);timer=null;}
+        flushFindingsToLedger();publish('device-scan','Automatic scoped device inspection completed. Unreadable and deferred items remain listed.');
+        return;
+      }
       if(!file)return;
       const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0)|fs.constants.O_NONBLOCK);
       let temporary;
@@ -146,7 +155,13 @@ export function createDeviceProtection({identityDir,roots=deviceScanRoots(),anal
       if(running)return;
       if(timer){if(['waiting_for_login','paused_for_resources'].includes(state.state)&&isLicensed()){clearTimeout(timer);timer=null;}else return;}
       if(state.state==='completed_scoped_scan') {
-        if(!['login','activation','manual'].includes(trigger))return;
+        // The native dashboard already resumes the licensed inspection
+        // during normal status polling. Do not restart on every poll,
+        // but don't leave files added after the first sweep uninspected.
+        const requested=['login','activation','manual'].includes(trigger);
+        if(!requested&&(trigger!=='resume'||!isLicensed()||now()<state.nextRescanAt))return;
+        if(!requested)trigger='scheduled-rescan';
+        state.nextRescanAt=null;
         findingFiles.clear();queue=[];cursor=0;retryQueue.length=0;attempts.clear();state.checked=0;state.findings=0;state.skipped=0;state.blocked=0;
       }
       stopped=false;state.trigger=trigger;

@@ -7,14 +7,14 @@ import crypto from 'node:crypto';
 import {createArmorDashboard} from '../dashboard.mjs';
 import {createLoopbackClient} from './loopback-http.mjs';
 
-test('real local account activation starts scanning automatically and Scan device accepts no path', {timeout:15000},async()=>{
+test('real local account activation starts scanning automatically and Scan device accepts no path', {timeout:24000},async()=>{
   const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-device-lifecycle-'))),scope=path.join(temp,'scope'),identityDir=path.join(temp,'identity');
   fs.mkdirSync(scope,{mode:0o700});const content='export const inertDeviceFixture = true;';fs.writeFileSync(path.join(scope,'inert.mjs'),content);
-  const now=Math.floor(Date.now()/1000),remote=[];let installation;
+  const now=Math.floor(Date.now()/1000),remote=[];let installation, scanClock=10000;
   const json=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json',...headers}});
   const nativeToken='e'.repeat(64);
   const repoCode=Buffer.from('export const repositoryFixture = true;\n'),repoSha='a'.repeat(40),treeSha='b'.repeat(40),blobSha=crypto.createHash('sha1').update(Buffer.from(`blob ${repoCode.length}\0`)).update(repoCode).digest('hex');
-  const server=createArmorDashboard({repositoryFetchBytes:async url=>({bytes:url.endsWith('/commits/HEAD')?Buffer.from(JSON.stringify({sha:repoSha,commit:{tree:{sha:treeSha}}})):url.includes('/git/trees/')?Buffer.from(JSON.stringify({tree:[{type:'blob',mode:'100644',path:'actual-source.mjs',sha:blobSha}]})):Buffer.from(repoCode)}),identityDir,nativeReviewToken:nativeToken,deviceProtection:true,deviceRoots:[scope],deviceResources:async()=>true,
+  const server=createArmorDashboard({repositoryFetchBytes:async url=>({bytes:url.endsWith('/commits/HEAD')?Buffer.from(JSON.stringify({sha:repoSha,commit:{tree:{sha:treeSha}}})):url.includes('/git/trees/')?Buffer.from(JSON.stringify({tree:[{type:'blob',mode:'100644',path:'actual-source.mjs',sha:blobSha}]})):Buffer.from(repoCode)}),identityDir,nativeReviewToken:nativeToken,deviceProtection:true,deviceRoots:[scope],deviceResources:async()=>true,deviceScanClock:{now:()=>scanClock,intervalMs:1000},
     fetchImpl:async(url,options)=>{
       assert.equal(new URL(url).origin,'https://www.ronininc.org');
       const action=new URL(url).pathname.split('/').pop(),body=options.body?JSON.parse(options.body):null;remote.push({action,body});
@@ -46,6 +46,19 @@ test('real local account activation starts scanning automatically and Scan devic
     for(let i=0;i<100;i++){observed=await status();if(observed.deviceScan.checked>0)break;await new Promise(resolve=>setTimeout(resolve,40));}
     assert.equal(observed.deviceScan.checked,1);assert.equal(observed.deviceScan.trigger,'activation');
     assert.equal(observed.deviceScan.wholeDeviceCoverageVerified,false);
+    for(let i=0;i<100;i++){observed=await status();if(observed.deviceScan.state==='completed_scoped_scan')break;await new Promise(resolve=>setTimeout(resolve,40));}
+    assert.equal(observed.deviceScan.lastCompletedAt,10000);
+    assert.equal(observed.deviceScan.nextRescanAt,11000);
+    const laterContent='export const postActivationFixture = true;';
+    fs.writeFileSync(path.join(scope,'later.mjs'),laterContent);
+    scanClock=10999;assert.equal((await status()).deviceScan.checked,1);
+    scanClock=11000;
+    for(let i=0;i<100;i++){observed=await status();if(observed.deviceScan.checked===2)break;await new Promise(resolve=>setTimeout(resolve,40));}
+    assert.equal(observed.deviceScan.checked,2);
+    assert.equal(observed.deviceScan.trigger,'scheduled-rescan');
+    assert.equal(observed.deviceScan.wholeDeviceCoverageVerified,false);
+    assert.equal(JSON.stringify(remote).includes(laterContent),false);
+
     const upload=await local('/api/review/upload',{method:'POST',headers:{...headers,'content-type':'application/octet-stream','x-armor-filename':'inert.json'},body:Buffer.from('{"inertUpload":true}')});
     assert.equal(upload.status,200,await upload.clone().text());
     const reviewed=(await upload.json()).review;

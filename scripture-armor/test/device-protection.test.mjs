@@ -79,3 +79,19 @@ test('actionable findings expose opaque IDs and names without granting a path or
  assert.equal(items.length,1);assert.deepEqual(Object.keys(items[0]).sort(),['id','name']);assert.equal(items[0].name,'flagged.mjs');
  assert.equal(f.audit.findingPath(items[0].id),file);assert.equal(f.audit.findingPath('unregistered'),null);assert.equal(fs.existsSync(file),true);
 });
+
+test('normal licensed resume picks up newly encountered files after the default-scope rescan is due',async t=>{
+  let time=10000,licensed=true;const f=fixture(t,{now:()=>time,rescanIntervalMs:1000,isLicensed:()=>licensed});
+  const first=path.join(f.scope,'first.mjs');fs.writeFileSync(first,'export const first=1;');
+  f.audit.start('activation');for(let i=0;i<4;i++)await f.audit.tick();
+  assert.equal(f.audit.state().state,'completed_scoped_scan');
+  assert.equal(f.audit.state().lastCompletedAt,10000);assert.equal(f.audit.state().nextRescanAt,11000);
+  fs.writeFileSync(path.join(f.scope,'later.mjs'),'export const later=2;');
+  time=10999;f.audit.start('resume');await f.audit.tick();assert.equal(f.calls.length,1);
+  time=11000;licensed=false;f.audit.start('resume');await f.audit.tick();assert.equal(f.calls.length,1);
+  licensed=true;f.audit.start('resume');for(let i=0;i<4;i++)await f.audit.tick();
+  assert.ok(f.calls.includes('export const later=2;'));
+  assert.equal(f.audit.state().trigger,'scheduled-rescan');
+  assert.equal(f.audit.state().wholeDeviceCoverageVerified,false);
+  assert.equal(f.audit.state().commandAuthority,false);
+});

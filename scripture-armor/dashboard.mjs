@@ -234,6 +234,7 @@ async function exclusiveAnalysis(operation) {
 }
 const device = options.deviceProtection === true ? createDeviceProtection({
   identityDir, ...(options.deviceRoots ? {roots:options.deviceRoots} : {}),
+  ...(options.deviceScanClock ? {now:options.deviceScanClock.now,rescanIntervalMs:options.deviceScanClock.intervalMs} : {}),
   resources:async dir=>!repositoryReview?.state()||['completed','completed_with_gaps','paused_by_admin'].includes(repositoryReview.state().state)?!analysisBusy && await (options.deviceResources||deviceResources)(dir):false,
   isLicensed:()=>account.state().authenticated && Date.now()<deviceLeaseUntil,
   onEvent:(type,message)=>feed(type,message),
