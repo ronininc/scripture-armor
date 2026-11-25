@@ -41,6 +41,7 @@ const crestB64 = fs.readFileSync(path.join(armorDir, 'ui', 'scripture-armor-cres
 globalThis.document = { querySelector: (sel) => sel === '#reportCrest' ? { src: 'data:image/png;base64,' + crestB64 } : null };
 const controlsSrc = fs.readFileSync(path.join(armorDir, 'review-controls.mjs'), 'utf8');
 function extractFn(src, name) { const at = src.indexOf('function ' + name); let depth = 0; for (let i = src.indexOf('{', at); i < src.length; i++) { if (src[i] === '{') depth++; if (src[i] === '}') { depth--; if (!depth) return eval('(' + src.slice(at, i + 1) + ')'); } } throw new Error('not found: ' + name); }
+const defensiveCheckLines = extractFn(controlsSrc, 'defensiveCheckLines');
 const findingsReportHtml = extractFn(controlsSrc, 'findingsReportHtml');
 const BAD = 'https://cdn.jsdelivr.net/gh/ronininc/armor-webtest-fixtures@main/bad.js';
 const probe = { schema: 'scripture-armor.web-probe/1', url: 'https://ronininc.github.io/armor-webtest-fixtures/bad.html?run=1', durationMs: 7400,
