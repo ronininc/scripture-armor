@@ -58,7 +58,7 @@ jobs:
             "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
             scripture-armor/mac/ScriptureArmorApp.swift --daemon
           ARMOR_REVIEW_APP="$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
-            node --test scripture-armor/test/ghidra-packaged-dashboard.test.mjs
+            node --test scripture-armor/test/ghidra-packaged-dashboard.test.mjs scripture-armor/test/pqc-wrap-channel.test.mjs
           CANDIDATE="Scripture-Armor-defensive-roster-${GITHUB_SHA}.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
             "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE"

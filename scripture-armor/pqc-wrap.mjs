@@ -28,9 +28,8 @@
 // guarded CRM-intake send, both to https://www.ronininc.org. Only
 // that origin is wrapped; every other destination passes through
 // untouched. Only body-carrying requests are sealed (the account
-// session's GET carries no payload); a wrap-marked response is
-// unwrapped whatever the method, so a body-less request still gets a
-// protected answer once the peer wraps its responses.
+// session's GET carries no payload), and every response from that peer
+// must be wrapped when this channel is enabled.
 //
 // Enablement: SCRIPTURE_ARMOR_PQC_WRAP=1 plus the pinned peer block
 // at SCRIPTURE_ARMOR_PQC_WRAP_PEER (default: pqc-wrap-peer.json in
@@ -114,6 +113,7 @@ export function createPqcWrapCore({ me, peer } = {}) {
       throw new Error('pqc-wrap: not a pqc-wrap envelope — refused');
     }
     const frame = envelope.frame;
+    if (frame.v !== 4 || frame.kem_alg !== 'ML-KEM-768') throw new Error('pqc-wrap: unsupported envelope version or KEM — refused');
     if (frame.sender_sign_pub !== peer.sign_pub || frame.sender_mldsa_pub !== peer.mldsa_pub) {
       throw new Error('pqc-wrap: the sender does not match the pinned peer — refused');
     }
@@ -162,11 +162,9 @@ export function loadPqcWrapConfig({ identityDir, env = process.env } = {}) {
 }
 
 // The fetch seam: wraps requests to the one Ronin-controlled origin
-// and unwraps wrap-marked responses from it. Any other origin, and
-// any unmarked response, passes through untouched. A wrap failure —
-// sealing, or a marked response that does not verify — throws: the
-// caller's own fail-closed error handling reports it, and no
-// plaintext ever leaves in its place.
+// and requires a verified wrapped response. Other origins pass through
+// untouched. Redirects and unwrapped responses from the pinned origin
+// fail closed when the channel is enabled.
 export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN } = {}) {
   if (!core || typeof core.wrapPayload !== 'function' || typeof core.unwrapPayload !== 'function') {
     throw new Error('pqc-wrap: createPqcWrappedFetch requires a wrap core');
@@ -177,7 +175,7 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
     let target;
     try { target = new URL(String(url)); } catch { return fetchImpl(url, init); }
     if (target.origin !== origin) return fetchImpl(url, init);
-    let requestInit = init;
+    let requestInit = { ...init, redirect: 'error' };
     if (init.body !== undefined && init.body !== null) {
       if (typeof init.body !== 'string' && !Buffer.isBuffer(init.body)) {
         throw new Error('pqc-wrap: refusing to send an unwrappable body type to the wrapped peer — fail closed');
@@ -187,12 +185,12 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
       const headers = new Headers(init.headers || {});
       headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
       headers.set(PQC_WRAP_HEADER, PQC_WRAP_SCHEMA);
-      requestInit = { ...init, headers, body: JSON.stringify(envelope) };
+      requestInit = { ...requestInit, headers, body: JSON.stringify(envelope) };
     }
     const response = await fetchImpl(url, requestInit);
     const marked = (response.headers.get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA)
       || (response.headers.get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE);
-    if (!marked) return response;
+    if (!marked) throw new Error('pqc-wrap: pinned peer returned an unwrapped response — refused');
     const text = await response.text();
     let envelope;
     try { envelope = JSON.parse(text); } catch {
