@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - candidate/1.2.9-ui-cloud-build
+      - ci/armor-ghidra-packaged-f99e319
 
 permissions:
   contents: read
@@ -55,6 +56,8 @@ jobs:
           node scripture-armor/test/release-seams.mjs \
             "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
             scripture-armor/mac/ScriptureArmorApp.swift --daemon
+          ARMOR_REVIEW_APP="$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
+            node --test scripture-armor/test/ghidra-packaged-dashboard.test.mjs
           CANDIDATE="Scripture-Armor-defensive-roster-${GITHUB_SHA}.zip"
           ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
             "$RUNNER_TEMP/armor-cloud-output/$CANDIDATE"
