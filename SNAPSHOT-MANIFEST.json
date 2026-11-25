@@ -1,0 +1,31 @@
+{
+ "tree": "crm-armor-funnel-build",
+ "base_head": "0844a19251a5cd10850654fe0c12a8a80dc936a4",
+ "local_snapshot_commit": "657ed895127016fc5680af337e1c6583977a0431",
+ "staged": [],
+ "unstaged_modified": [],
+ "deleted": [
+  "preview/server-armor-funnel.mjs",
+  "preview/server-prospector.mjs",
+  "preview/station-old.js",
+  "public/admin/admin.js",
+  "public/admin/agentic.js",
+  "public/admin/station.js",
+  "worker/admin.ts",
+  "worker/blog.ts",
+  "worker/newsletter.ts",
+  "worker/outreach.ts",
+  "worker/skill-catalog.json",
+  "worker/station/asset-packs.ts",
+  "worker/station/copy-desk.ts"
+ ],
+ "untracked_count": 0,
+ "captured_files": [],
+ "held_back_sensitive_names_only": [],
+ "held_back_cache": [],
+ "local_only_over_size_cap": [],
+ "reasons": {},
+ "bundle": "crm-armor-funnel-build-snapshot.bundle",
+ "bundle_sha256": "ee72c5267c81ceedfc17001e09dd0d887691c802d5d1793c6fc1b4cfad760186",
+ "note": "Root-commit API mirror of the local snapshot commit. The bundle carries the full snapshot commit with its base history; restore-test passed locally (head match, 0 missing files). Held-back files were never uploaded; they remain only in the original tree on htch-runtime."
+}
