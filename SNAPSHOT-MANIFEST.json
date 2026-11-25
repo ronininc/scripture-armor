@@ -1,0 +1,22 @@
+{
+ "tree": "scripture-armor-tests",
+ "base_head": "9f8b758c24278cc881268d9ba9a3c21cbbf26042",
+ "local_snapshot_commit": "b6d2d7dad3db193896b83dc14b90d1eec137ff5c",
+ "staged": [],
+ "unstaged_modified": [],
+ "deleted": [],
+ "untracked_count": 4,
+ "captured_files": [
+  "harness/grade-rerun-2026-11-11.json",
+  "harness/grade-rerun-2026-11-15.json",
+  "harness/probe-out.json",
+  "harness/results-2026-10-28-original.json"
+ ],
+ "held_back_sensitive_names_only": [],
+ "held_back_cache": [],
+ "local_only_over_size_cap": [],
+ "reasons": {},
+ "bundle": "scripture-armor-tests-snapshot.bundle",
+ "bundle_sha256": "7b80aa91cde57bad9546d1c5d74bcd356c9b9bd134494d58b014f815f6e9947b",
+ "note": "Root-commit API mirror of the local snapshot commit. The bundle carries the full snapshot commit with its base history; restore-test passed locally (head match, 0 missing files). Held-back files were never uploaded; they remain only in the original tree on htch-runtime."
+}
