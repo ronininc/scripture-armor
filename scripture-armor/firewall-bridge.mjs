@@ -49,6 +49,25 @@ export function receiptProvesLoaded(receipt, now = Date.now()) {
     && now - observed <= FW_RECEIPT_MAX_AGE_MS);
 }
 
+// Only recognize exact directional rules emitted by the shipped baseline,
+// not a table-name substring in an allow rule, label, or an inactive dump.
+export function readBaselineRuleCoverage(output) {
+  if (typeof output !== 'string') return null;
+  const lines = output.split('\n').map(line => line.replace(/\s+#.*$/, '').trim().replace(/\s+/g, ' '));
+  const has = rule => lines.includes(rule);
+  return {
+    inboundIPv4: has('block drop in quick inet from <armor_block4> to any'),
+    inboundIPv6: has('block drop in quick inet6 from <armor_block6> to any'),
+    outboundIPv4: has('block return out quick inet from any to <armor_block4>'),
+    outboundIPv6: has('block return out quick inet6 from any to <armor_block6>'),
+    defaultInboundDeny: has('block drop in quick all'),
+  };
+}
+export function referencesArmorAnchor(output) {
+  if (typeof output !== 'string') return null;
+  return /^\s*anchor\s+(?:"com\.ronininc\.scripture-armor"|'com\.ronininc\.scripture-armor'|com\.ronininc\.scripture-armor)(?:\s|$)/m.test(output);
+}
+
 // Map a carried-over status read onto the panel's firewall field.
 // Conservative by construction: a field is true only when the
 // source explicitly carries it; anything else stays false/null
@@ -59,8 +78,10 @@ export function normalizeFirewallState(raw, source, observedAt = new Date().toIS
   const pfEnabled = typeof r.pfEnabled === 'boolean' ? r.pfEnabled : null;
   const mainRulesetReferencesAnchor = typeof r.mainRulesetReferencesAnchor === 'boolean' ? r.mainRulesetReferencesAnchor : null;
   const liveAnchorRulesPresent = typeof r.liveAnchorRulesPresent === 'boolean' ? r.liveAnchorRulesPresent : null;
+  const baselineCoverage = r.baselineCoverage ?? null;
+  const baselineRulesVerified = baselineCoverage === null ? null : ['inboundIPv4','inboundIPv6','outboundIPv4','outboundIPv6','defaultInboundDeny'].every(key => baselineCoverage[key] === true);
   const enforcementActive = installationFilesPresent && pfEnabled === true
-    && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
+    && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true && baselineRulesVerified === true;
   const evidenceComplete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
   const rulesCount = typeof r.rulesCount === 'number' ? r.rulesCount
     : Array.isArray(r.rules) ? r.rules.length
@@ -75,9 +96,12 @@ export function normalizeFirewallState(raw, source, observedAt = new Date().toIS
     liveAnchorRulesPresent,
     anchorLoaded: liveAnchorRulesPresent === true,
     enforcementActive,
+    baselineCoverage,
+    baselineRulesVerified,
     evidenceComplete,
     state: !installationFilesPresent ? 'not-installed'
       : enforcementActive ? 'verified-active'
+      : evidenceComplete && pfEnabled && mainRulesetReferencesAnchor && liveAnchorRulesPresent ? 'baseline-unverified'
       : evidenceComplete ? 'verified-inactive'
       : 'installed-unverified',
     rulesCount,
@@ -130,10 +154,9 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
       const state = /^Status:[ \t]*(Enabled|Disabled)\b/m.exec(infoRead.output ?? '')?.[1];
       const pfEnabled = state ? state === 'Enabled' : null;
       const readErrors = { info: infoRead.error ?? (state ? null : 'unrecognized-status'), main: mainRead.error, anchor: anchorRead.error };
-      const escapedAnchor = FIREWALL_ANCHOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const mainRulesetReferencesAnchor = mainRules === null ? null
-        : new RegExp("anchor\\s+[\"']?" + escapedAnchor + "(?:[\"']|\\s|$)", 'i').test(mainRules);
-      const liveAnchorRulesPresent = rules === null ? null : rules.includes('armor_block4');
+      const mainRulesetReferencesAnchor = referencesArmorAnchor(mainRules);
+      const baselineCoverage = readBaselineRuleCoverage(rules);
+      const liveAnchorRulesPresent = baselineCoverage === null ? null : Object.values(baselineCoverage).some(Boolean);
       if (rules !== null) {
         rulesCount = rules.split('\n').filter((l) => l.trim().length > 0).length;
       }
@@ -145,11 +168,11 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
         } catch {}
       }
       const complete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
-      const active = pfEnabled === true && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
+      const active = pfEnabled === true && mainRulesetReferencesAnchor === true && baselineCoverage !== null && Object.values(baselineCoverage).every(Boolean);
       const detail = active ? 'Live PF status, main-ruleset anchor reference, and Armor anchor rules were read directly.'
         : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process.'
-        : 'Installed; the readable live PF evidence does not show enforcement active.';
-      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, readErrors, detail }, 'firewall-bridge/pfctl'), install } };
+        : 'Installed; readable live PF evidence did not establish the full Armor baseline.';
+      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, baselineCoverage, receiptLoaded, rulesCount, readErrors, detail }, 'firewall-bridge/pfctl'), install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };
     }

@@ -12,7 +12,7 @@ test('protection breakdown keeps distinct evidence badges and overlapping counts
     ],
     protection:{connected:true,state:'routed_work_active',sampledAt:'2026-11-24T17:59:59Z',receivedAt:'2026-11-24T17:59:59Z',checkedAt:'2026-11-24T17:59:59Z'},
     repositoryReview:{id:'fixture-review',scanned:5,deferred:1,findings:2,totalFiles:8},
-    firewall:{installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:true,liveAnchorRulesPresent:true},
+    firewall:{installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:true,liveAnchorRulesPresent:true,baselineRulesVerified:true},
   },{now,staleAfterMs:120_000});
   assert.equal(result.mode,'trend');
   assert.equal(result.stale,false);
@@ -66,8 +66,8 @@ test('firewall labels distinguish absent, unreadable, inactive and active eviden
   assert.match(denied.detail,/PF permission denied · main reference present · live anchor rules permission denied/);
   const inactive=firewallPresentation({installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:false,liveAnchorRulesPresent:false});
   assert.equal(inactive.label,'Firewall verified inactive');
-  const active=firewallPresentation({installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:true,liveAnchorRulesPresent:true});
-  assert.equal(active.label,'Firewall enforcement verified active');
+  const active=firewallPresentation({installationFilesPresent:true,pfEnabled:true,mainRulesetReferencesAnchor:true,liveAnchorRulesPresent:true,baselineRulesVerified:true});
+  assert.equal(active.label,'Firewall baseline verified active');
   assert.equal(active.tone,'verified');
 });
 
