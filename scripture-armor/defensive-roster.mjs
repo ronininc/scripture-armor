@@ -10,7 +10,7 @@ export const REQUIRED_DEFENSIVE_TOOLS=Object.freeze({
 
 const reasons=Object.freeze({
   archive:'Archive-only evaluation evidence; no reviewed packaged defensive implementation. Payload execution and bundling are prohibited.',
-  binary:'A defensive implementation exists, but this commit has no safe installed-candidate result for the pinned Ghidra lane; it is unsupported by this acceptance roster.',
+  binary:'The pinned Ghidra lane produces defensive evidence for local binary files only; it is outside this two-link acceptance roster.',
   execution:'Executes reviewed content in a sandbox and is outside this read-only defensive roster; excluded from this release proof.',
 });
 

@@ -25,7 +25,7 @@ export function createDefensiveCheckRecorder({scan,link,label=link,registry=TOOL
   const tools=new Map(registry.tools.map(tool=>[tool.id,tool])),events=[];
   const progress=event=>{
     const tool=tools.get(event?.tool),state=PHASE_STATE[event?.phase];
-    if(!tool||!state||!isLiveCheck(tool,registry))return false;
+    if(!tool||tool.surface==='local-file'||!state||!isLiveCheck(tool,registry))return false;
     const normalized={scan,run:scan,link,linkLabel:clean(label)||link,toolId:tool.id,stage:tool.defaultStage,state,status:clean(event.detail)};
     events.push(normalized);emit(normalized);return true;
   };

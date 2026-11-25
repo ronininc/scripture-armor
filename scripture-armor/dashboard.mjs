@@ -813,14 +813,16 @@ async function api(req, res, url) {
       toolActivity(run,target,'source-scan','armor-scan','started','Analyzing the selected file.');
       try{
         const analyzed=await analyzeDashboardFile(target),engine=analyzed?.record?.engine?.name;
-        if(isLiveCheck('binary-analysis',TOOL_REGISTRY))toolActivity(run,target,'binary-analysis','ghidra',engine==='ghidra-headless'?'completed':'skipped',engine==='ghidra-headless'?'Binary analysis completed.':'This file did not use the binary engine.');
+        if (analyzed?.cls === 'binary' && engine === 'ghidra-headless' && analyzed.record.analysis_confidence === 'full' && isLiveCheck('binary-analysis', TOOL_REGISTRY)) {
+          toolActivity(run, target, 'binary-analysis', 'ghidra', 'completed', 'Ghidra static binary analysis completed.');
+        }
         toolActivity(run,target,'source-scan','armor-scan','completed','Analysis completed.');
         return {rea,...analyzed};
       }catch(error){toolActivity(run,target,'source-scan','armor-scan','failed','Analysis did not complete.');throw error;}
     });}finally{toolRunOrder.delete(run);}
     const {rea,cls,record}=result;
     feed('scan', `Scanned ${path.basename(target)}: Armor ${record.verdict}, REA ${rea.verdict}`, { run, path: target, class: cls, verdict: record.verdict, rea: rea.verdict });
-    return json(res, 200, { ok: true, class: cls, record, rea });
+    return json(res, 200, { ok: true, runId: run, class: cls, record, rea });
   }
   if (req.method === 'POST' && url.pathname === '/api/clean') {
     try { await account.verifyEntitlement(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'A verified account and current membership are required.' }); }

@@ -45,7 +45,8 @@
       "id": "binary-analysis",
       "displayName": "Ghidra binary analysis",
       "defaultStage": "ghidra",
-      "availability": "unverified"
+      "availability": "live",
+      "surface": "local-file"
     },
     {
       "id": "execution-pass",
