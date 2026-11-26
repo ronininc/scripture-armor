@@ -4,7 +4,11 @@
 
 Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
 
-**Current release: Scripture Armor 1.2.7 for macOS** — download: [ronininc.org/scripture-armor](https://ronininc.org/scripture-armor). The download is open; your membership activates the app.
+**Public macOS download: Scripture Armor 1.2.10 for Apple silicon.** Use the [product page](https://ronininc.org/scripture-armor) or [signed update manifest](https://ronininc.org/armor/latest.json). The public DMG was fetched and matched the manifest SHA-256; this verifies artifact delivery, not clean-install acceptance or active firewall enforcement.
+
+**What's in this checkout:** the private Armor source, including the seal/restore CLI, vault daemon and approval flow, scanning and review modules, macOS service scripts, and test suites. The public DMG and deployed update endpoint are separate release artifacts. Do not infer the served installer version from this checkout's `package.json`.
+
+The [Ronin Skill Library](https://github.com/ronininc/ronin-skill-library) is a separate, free resource. Its access does not change Scripture Armor membership or activation.
 
 **Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month after 30 days free: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
 
@@ -839,21 +843,11 @@ The full battery runs every suite — `run-tests.mjs`,
 `run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
 `run-tests-gemini-fix.mjs` — in order, through `run-all-tests.mjs`
 (the scan suite additionally defers 4 checks to the cell suite).
-## Known gaps (honest)
+## Release verification and limits
 
-- **Updates are downloads.** 1.2.7 has no in-app updater; a new release
-  is a fresh download from the product page. An in-app updater — signed
-  update manifest, verified download, rollback on a failed first
-  start — ships in the follow-up release.
-- **The app does not yet install the macOS firewall rules.** Armor's pf
-  firewall (anchor `com.ronininc.scripture-armor`) is proven on the
-  card install; carrying it into the app's first run ships in the
-  follow-up release. The app today is the vault, the daemon it owns
-  and raises itself, and the review lanes.
-- **macOS is the proven platform.** The shipped app is macOS on Apple
-  silicon, end to end. Windows Armor is in build, its run-proof
-  pending; on Linux the daemon runs, but there is no packaged Linux
-  release yet.
+- **macOS delivery:** the 1.2.10 public DMG and signed manifest are available. A fresh install and in-app update, including rollback behavior, are separate acceptance checks.
+- **macOS firewall:** this repository contains macOS service scripts; having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
+- **Other platforms:** the macOS artifact check does not verify Windows or Linux packaging, install, or enforcement.
 
 ## License
 
