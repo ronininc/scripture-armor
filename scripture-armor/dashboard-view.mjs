@@ -292,7 +292,16 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 </div>
 <div id="view-account" class="hidden">
 <section id="accountPanel" class="panel"><h3>SIGN IN TO SCRIPTURE ARMOR</h3><p>Use your account password, then verify the eight-digit code sent to your registered email. Payment and email verification are checked separately.</p><div class="member-fields account-fields"><input id="accountName" autocomplete="name" placeholder="Name (for a new account)" aria-label="Account name"><input id="accountEmail" type="email" autocomplete="email" placeholder="Account email" aria-label="Account email"><input id="accountPassword" class="seat" type="password" autocomplete="current-password" placeholder="Account password · re-enter to resend code" aria-label="Account password"></div><div class="checkout"><button id="accountLogin">SIGN IN</button><button id="accountRegister">CREATE ACCOUNT</button><button id="accountReset">FORGOT PASSWORD</button></div><div id="codePanel" class="hidden"><p id="codeEmail"></p><input id="emailOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="Eight-digit email code" aria-label="Email verification code"><button id="accountVerify">VERIFY EMAIL</button><button id="accountResend">RESEND CODE</button></div><div id="resetPanel" class="hidden"><p>We email an eight-digit reset code to your account email. Enter it here with a new password — setting the password signs you in. The old password is not needed.</p><input id="resetOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="Eight-digit reset code" aria-label="Password reset code"><input id="resetPassword" class="seat" type="password" autocomplete="new-password" placeholder="New password (8–256 characters)" aria-label="New password"><button id="resetVerify">SET PASSWORD AND SIGN IN</button><button id="resetCancel">BACK TO SIGN IN</button></div><p id="authNotice" role="status" aria-live="polite">Sign in to continue. Returning from a hosted page does not authenticate this application.</p></section>
-<div class="checkout"><button id="accountLogout" class="hidden">SIGN OUT</button><button id="installationRevoke">REVOKE THIS INSTALLATION</button><button id="installationResume">RESUME THIS INSTALLATION</button><p>Installation IDs are billing metadata, not physical device attestation. Revoking blocks new licensed scans and cleaning; existing vault data remains yours. Discord admission is managed separately.</p></div>
+<div class="checkout"><button id="accountLogout" class="hidden">SIGN OUT</button><button id="accountDelete" type="button" class="hidden">DELETE ACCOUNT</button><button id="installationRevoke">REVOKE THIS INSTALLATION</button><button id="installationResume">RESUME THIS INSTALLATION</button><p>Installation IDs are billing metadata, not physical device attestation. Revoking blocks new licensed scans and cleaning; existing vault data remains yours. Discord admission is managed separately.</p></div>
+<p id="accountDeletionStatus" role="status" aria-live="polite"></p>
+<dialog id="accountDeleteDialog" aria-labelledby="accountDeleteTitle" aria-describedby="accountDeleteDetail">
+<h3 id="accountDeleteTitle">Delete your Scripture Armor account?</h3>
+<p id="accountDeleteDetail">This closes your online account and stops future Scripture Armor billing once confirmed. Protection already running on your devices stays in place. We can’t delete what you’re running locally, and we don’t want to. It’s yours, my friend.</p>
+<p>We’ll email you a verification code before deleting your account.</p>
+<button id="accountDeleteRequest" type="button">EMAIL ME A CODE</button>
+<div id="accountDeleteVerify" class="hidden"><label for="accountDeleteCode">Eight-digit email code</label><input id="accountDeleteCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="accountDeleteConfirm" type="button">DELETE MY ACCOUNT</button></div>
+<p id="accountDeleteNotice" role="status" aria-live="polite"></p><button id="accountDeleteCancel" type="button">CANCEL</button>
+</dialog>
 <section id="requestPanel" class="panel"><h3>CONTACT SUPPORT</h3><p>Submit a request to Ronin Inc — a brain, a method, a tool, or anything else. It is filed under your signed-in account and recorded as PENDING OWNER GATE. Filing a request never admits anything into any library.</p><div class="member-fields account-fields"><select id="requestType" aria-label="Request type"><option value="brain">Brain</option><option value="method">Method</option><option value="tool">Tool</option><option value="other">Other</option></select><input id="requestName" placeholder="Name of the thing" aria-label="Name of the thing"><input id="requestSource" placeholder="Source (repo URL or origin)" aria-label="Source (repo URL or origin)"><input id="requestLicense" placeholder="License, if known" aria-label="License, if known"></div><div class="member-fields"><input id="requestDescription" placeholder="What it does" aria-label="What it does"><input id="requestNotes" placeholder="Notes" aria-label="Notes"></div><div class="checkout"><button id="requestSubmit">SUBMIT A REQUEST TO RONIN INC</button></div><p id="requestNotice" role="status" aria-live="polite"></p></section><section id="installer" class="panel"><div class="install"><div><h3>ONE INSTALL · THIS DEVICE</h3><p id="migrationText">Preparing the governed vault migration…</p><div class="checkout"><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">GET PAID DOWNLOAD</a><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">BUY DISCORD MEMBERSHIP</a></div><p class="checkout-note">Checkout opens on Ronin Inc. Returning from payment does not activate this installation; access changes only after the server confirms a current entitlement. Protected Discord admission remains a separate verified security step.</p><p class="checkout-note">Activation requires your verified account and a current paid entitlement. Email codes and seat keys alone cannot activate this installation.</p><div class="checks"><label><input id="terms" type="checkbox"> I accept the activation terms</label><label><input id="migration" type="checkbox"> Import the listed credentials; preserve original files</label><label><input id="plaintextBackup" type="checkbox"> If the manifest requests moving originals, I consent to private plaintext rollback backups. Backups remain on this Mac until I remove them.</label></div></div><button id="activate" class="activate">VERIFY &amp; ACTIVATE</button></div><details><summary>Activation terms</summary><div class="terms">${TERMS_TEXT.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div></details></section>
 <section id="updatePanel" class="panel"><h3>UPDATES</h3><p id="updateStatus" role="status" aria-live="polite">Update state has not been checked yet.</p><div class="checkout"><button id="updateCheck">CHECK FOR UPDATES</button><button id="updateInstall" class="hidden">INSTALL UPDATE</button></div></section>
 </div>
@@ -314,7 +323,7 @@ const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[
 const selection=new URLSearchParams(location.search);
 if(selection.get('selectedFile')){q('#target').value=selection.get('selectedFile');q('#target').closest('details').open=true;}
 q('#file-picker').hidden=selection.get('native')!=='1';
-const API_PATHS=new Set(['/api/status','/api/account/register','/api/account/login','/api/account/verify','/api/account/resend','/api/account/logout','/api/account/reset-request','/api/account/reset-verify','/api/installation/revoke','/api/installation/resume','/api/activate','/api/device/scan','/api/review/upload','/api/review/link','/api/review/repository-control','/api/review/daemon-analysis','/api/request/submit','/api/scan','/api/clean','/api/settings/palette','/api/update/check','/api/update/stage']);
+const API_PATHS=new Set(['/api/status','/api/account/register','/api/account/login','/api/account/verify','/api/account/resend','/api/account/logout','/api/account/delete-request','/api/account/delete-confirm','/api/account/reset-request','/api/account/reset-verify','/api/installation/revoke','/api/installation/resume','/api/activate','/api/device/scan','/api/review/upload','/api/review/link','/api/review/repository-control','/api/review/daemon-analysis','/api/request/submit','/api/scan','/api/clean','/api/settings/palette','/api/update/check','/api/update/stage']);
 async function call(url,opts={}){if(!API_PATHS.has(url))throw new Error('Unsupported local API path');const r=await fetch(url,{...opts,headers:{...headers,...opts.headers,'x-scripture-armor-token':TOKEN},mode:'same-origin',credentials:'omit',redirect:'error'});const j=await r.json();if(!r.ok)throw new Error(j.error||'request failed');return j}
 for(const b of qa('.view-btn'))b.onclick=()=>{for(const x of qa('.view-btn'))x.classList.toggle('on',x===b);for(const v of ['home','account','palette'])q('#view-'+v).classList.toggle('hidden',v!==b.dataset.view);};
 for(const b of qa('.pane-btn'))b.onclick=()=>{for(const x of qa('.pane-btn'))x.classList.toggle('on',x===b);for(const p of qa('.pane'))p.classList.toggle('hidden',p.dataset.pane!==b.dataset.pane);};
@@ -366,6 +375,7 @@ const p=s.protection||{};
 q('#protectionStatus').textContent=({checking:'Checking the device daemon…',daemon_unavailable:'Automatic protection is not connected to this installation’s daemon.',owner_setup_required:'The daemon is connected; owner setup is still required.',waiting_for_routed_work:'Daemon connected. Waiting for work routed through Armor; no active analysis is reported.',routed_work_active:'Armor reports '+(p.activeAirlocks||0)+' active airlock(s) and '+(p.runningActivations||0)+' running activation(s). Ghidra runs when eligible binary content crosses the gate.'})[p.state]||'Automatic protection status is unavailable.';
 renderFirewall(s.firewall);
 q('#accountPanel').classList.toggle('hidden',s.account.authenticated);
+q('#accountDelete').classList.toggle('hidden',!s.account.authenticated||s.account.accountDeletionAvailable!==true);
 q('#accountLogout').classList.toggle('hidden',!s.account.authenticated);if(s.account.authenticated){const fb=q('#feedback');if(fb.textContent.includes('Access remains locked'))fb.textContent='';const an=q('#authNotice');if(an.textContent.includes('Access remains locked'))an.textContent='Email verified. Current paid entitlement is checked when you activate.';}
 q('#codePanel').classList.toggle('hidden',!s.account.challengePending);
 q('#codeEmail').textContent=s.account.challengePending?'Enter the code sent to '+s.account.email:'';
@@ -411,6 +421,31 @@ q('#accountRegister').onclick=()=>accountAction('register');
 q('#accountVerify').onclick=()=>accountAction('verify');
 q('#accountResend').onclick=()=>accountAction('resend');
 q('#accountLogout').onclick=()=>accountAction('logout');
+const deleteDialog=q('#accountDeleteDialog');
+q('#accountDelete').onclick=()=>{q('#accountDeletionStatus').textContent='';q('#accountDeleteNotice').textContent='';q('#accountDeleteCode').value='';q('#accountDeleteVerify').classList.add('hidden');deleteDialog.showModal();};
+q('#accountDeleteCancel').onclick=()=>deleteDialog.close();
+deleteDialog.addEventListener('close',()=>{q('#accountDeleteCode').value='';});
+async function deleteAccount(stage){
+  if(accountBusy)return;
+  accountBusy=true;
+  const controls=Array.from(deleteDialog.querySelectorAll('button'));
+  controls.forEach(x=>x.disabled=true);
+  const notice=q('#accountDeleteNotice');
+  try{
+    const code=q('#accountDeleteCode').value;
+    q('#accountDeleteCode').value='';
+    if(stage==='confirm'&&!/^[0-9]{8}$/.test(code)){notice.textContent='Enter the eight-digit email code.';return;}
+    const result=await call('/api/account/delete-'+stage,{method:'POST',body:JSON.stringify(stage==='confirm'?{code,confirm:'DELETE ACCOUNT'}:{})});
+    if(stage==='request'&&result.deletionCodeRequired===true){q('#accountDeleteVerify').classList.remove('hidden');q('#accountDeleteCode').focus();notice.textContent='Check your email for the deletion code.';return;}
+    if(stage!=='confirm'||result.accountDeactivated!==true||result.futureBillingStopped!==true||result.localProtectionUnchanged!==true)throw new Error('Account deletion has not been confirmed.');
+    deleteDialog.close();
+    q('#accountDeletionStatus').textContent='Account deleted. Future billing is stopped. Your local protection stays in place.';
+    try{await refresh()}catch{}
+  }catch(e){notice.textContent=e.message;}
+  finally{accountBusy=false;controls.forEach(x=>x.disabled=false);}
+}
+q('#accountDeleteRequest').onclick=()=>deleteAccount('request');
+q('#accountDeleteConfirm').onclick=()=>deleteAccount('confirm');
 q('#accountReset').onclick=()=>resetAction('request');
 q('#resetVerify').onclick=()=>resetAction('verify');
 q('#resetCancel').onclick=()=>{q('#resetPanel').classList.add('hidden');q('#authNotice').textContent='Sign in to continue.';};

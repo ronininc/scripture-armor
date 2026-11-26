@@ -58,15 +58,16 @@ function remoteAccountError(status, body) {
     : 'Account request failed. Access remains locked.';
 }
 /** Passwords are transient arguments. The remote cookie never leaves this private closure. */
-export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeoutMs = 10_000, entitlementVerifier = verifyArmorEntitlement, installationProvider = null, sessionStore = null, now = () => Math.floor(Date.now() / 1000) } = {}) {
+export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeoutMs = 10_000, entitlementVerifier = verifyArmorEntitlement, installationProvider = null, sessionStore = null, localProtectionContinuityReady = false, now = () => Math.floor(Date.now() / 1000) } = {}) {
   let cookie = null, pending = null, authenticatedEmail = null, sessionExpiresAt = 0;
-  let restoreAttempted = false;
-  const clear = () => { cookie = null; authenticatedEmail = null; sessionExpiresAt = 0; sessionStore?.clear(); };
+  let restoreAttempted = false, deletionAvailable = false, deletionChallenge = null;
+  const clear = () => { cookie = null; authenticatedEmail = null; sessionExpiresAt = 0; deletionAvailable = false; deletionChallenge = null; sessionStore?.clear(); };
   const state = () => {
     if (sessionExpiresAt && sessionExpiresAt <= now()) clear();
-    return { authenticated: Boolean(cookie && authenticatedEmail), email: authenticatedEmail || pending?.email || null, challengePending: Boolean(pending), purpose: pending?.purpose || null };
+    return { authenticated: Boolean(cookie && authenticatedEmail), email: authenticatedEmail || pending?.email || null, challengePending: Boolean(pending), purpose: pending?.purpose || null, ...(cookie && deletionAvailable ? { accountDeletionAvailable: true } : {}) };
   };
   async function request(action, data, requestCookie = cookie) {
+    const deletion = action === 'delete/request' || action === 'delete/confirm';
     const encodedBody = action === 'me' ? undefined : JSON.stringify(data || {});
     if (encodedBody !== undefined && Buffer.byteLength(encodedBody, 'utf8') > REQUEST_LIMIT) throw new Error('Account request exceeds the 64 KiB encoded payload limit. Access remains locked.');
     const controller = new AbortController(); let timer;
@@ -81,10 +82,10 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
         // body clear the session (see verifyEntitlement's doctrine comment).
         // Every other installation 403/503 keeps the saved login.
         const body = await readJson(response).catch((error) => {
-          if (response.status === 401 || (response.status === 403 && !action.endsWith('-installation'))) clear();
+          if (response.status === 401 || (response.status === 403 && !deletion && !action.endsWith('-installation'))) clear();
           throw error;
         });
-        if (response.status === 401 || (response.status === 403 && (!action.endsWith('-installation') || (action === 'check-installation' && body?.error === 'revoked')))) clear();
+        if (response.status === 401 || (response.status === 403 && !deletion && (!action.endsWith('-installation') || (action === 'check-installation' && body?.error === 'revoked')))) clear();
         if (response.status >= 300 && response.status < 400) throw new Error('Account redirects are refused. Access remains locked.');
         if (action === 'reserve-installation' && response.status === 409) throw Object.assign(new Error('Installation limit reached. Book an enterprise appointment for additional capacity.'), { status: 409 });
         if (![200, 202, ...(['reserve-installation', 'resume-installation'].includes(action) ? [201] : [])].includes(response.status)) throw new Error(remoteAccountError(response.status, body));
@@ -137,6 +138,10 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       if (result.status !== 200 || result.body.mfaVerified !== true || result.body.member?.email !== authenticatedEmail || !Number.isInteger(verifiedAt)
         || verifiedAt <= 0 || verifiedAt > now() + 300 || (expiresAt !== undefined ? !authoritativeExpiry : now() - verifiedAt > 43200)) throw new Error('Account session expired. Sign in again.');
       sessionExpiresAt = authoritativeExpiry ? expiresAt : verifiedAt + 43200;
+      // This client cannot advertise closure from server capability alone. The
+      // installed dashboard must prove authenticated-independent protection first.
+      deletionAvailable = localProtectionContinuityReady === true && result.body.accountDeletionAvailable === true;
+      if (!deletionAvailable) deletionChallenge = null;
       if (authoritativeExpiry) sessionStore?.save({ schema: 'ronin.customer-session/v1', cookie, email: authenticatedEmail, expiresAt: sessionExpiresAt });
       return state();
     } catch (error) { clear(); throw error; }
@@ -216,6 +221,39 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       // the verified login while refusing the licensed action on any failure.
       await installationRequest('check');
       return await entitlementVerifier({}, { fetchImpl, requestCookie: cookie, requireAccountSession: true });
+    },
+    async requestDeletion() {
+      if (!cookie || !authenticatedEmail) throw new Error('Sign in and verify your email before deleting your account.');
+      await ensureAuthenticated();
+      if (!deletionAvailable) throw new Error('Account deletion is not available for this account yet.');
+      deletionChallenge = null;
+      const result = await request('delete/request', {});
+      const { challengeId, expiresAt } = result.body;
+      if (result.status !== 202 || result.receivedAnyCookie || result.body.deletionCodeRequired !== true ||
+        typeof challengeId !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(challengeId) ||
+        !Number.isSafeInteger(expiresAt) || expiresAt <= now() || expiresAt > now() + 900) {
+        throw new Error('The deletion verification code could not be confirmed.');
+      }
+      deletionChallenge = { challengeId, expiresAt };
+      return { deletionCodeRequired: true };
+    },
+    async confirmDeletion(input) {
+      if (!cookie || !authenticatedEmail) throw new Error('Sign in and verify your email before deleting your account.');
+      if (input?.confirm !== 'DELETE ACCOUNT' || !/^\d{8}$/.test(String(input?.code || ''))) {
+        throw new Error('Enter the eight-digit email code and confirm account deletion.');
+      }
+      await ensureAuthenticated();
+      if (!deletionAvailable || !deletionChallenge || deletionChallenge.expiresAt <= now()) {
+        throw new Error('Request a new deletion verification code.');
+      }
+      const { challengeId } = deletionChallenge;
+      const result = await request('delete/confirm', { challengeId, code: String(input.code), confirm: 'DELETE ACCOUNT' });
+      if (result.status !== 200 || result.receivedCookie || result.body.accountDeactivated !== true ||
+        result.body.futureBillingStopped !== true || result.body.localProtectionUnchanged !== true) {
+        throw new Error('Account deletion has not been confirmed. Check the account before retrying.');
+      }
+      clear(); pending = null;
+      return { accountDeactivated: true, futureBillingStopped: true, localProtectionUnchanged: true };
     },
     async logout() { try { if (cookie) await request('logout', {}); } finally { clear(); pending = null; } return state(); },
   });

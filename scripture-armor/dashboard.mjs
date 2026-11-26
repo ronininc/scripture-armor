@@ -696,6 +696,17 @@ async function api(req, res, url) {
     }
     catch (error) { return json(res, 403, { ok: false, error: error.message, ...account.state() }); }
   }
+  // Account closure is not installation revocation. Do not stop or
+  // uninstall local protection here, erase keys, or mutate a device receipt.
+  if (req.method === 'POST' && ['/api/account/delete-request','/api/account/delete-confirm'].includes(url.pathname)) {
+    try {
+      const input = await body(req);
+      const result = url.pathname.endsWith('delete-request')
+        ? await account.requestDeletion()
+        : await account.confirmDeletion({ code: input.code, confirm: input.confirm });
+      return json(res, 200, { ok: true, ...result });
+    } catch (error) { return json(res, 403, { ok: false, error: error.message }); }
+  }
   if (req.method === 'POST' && /^\/api\/account\/(reset-request|reset-verify)$/.test(url.pathname)) {
     const action = url.pathname.endsWith('reset-request') ? 'resetRequest' : 'resetVerify';
     try {

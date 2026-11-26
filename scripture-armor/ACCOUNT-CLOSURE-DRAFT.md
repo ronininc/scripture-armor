@@ -1,0 +1,9 @@
+# Account closure: desktop draft, not enabled
+The Account screen has an email-code confirmation dialog. It remains hidden unless both the local continuity implementation and the verified server session advertise readiness. The shipped dashboard does not set local continuity readiness. Do not wire that option to an environment toggle, source smoke test, or a remote flag alone.
+
+## Deployment blockers
+- The current automatic scanner depends on an authenticated paid-service lease. Removing the login alone stops renewal. Separate the approved local protection baseline from the paid/runtime service lease and prove offline restart after closure on every supported installed client. Preserve the local vault, keys, rules and installation receipts. Do not change entitlement checks for new devices, new paid operations, or network features. Older installations must be covered or closure must remain unavailable; account deletion must never invoke installation revocation, uninstall, or data erasure.
+- The hosted payment path must lock future purchases and prevent pending unpaid intents from settling or resurrecting access. Verify fresh action-specific email confirmation, session revocation, repeat/retry behavior, privacy retention, and legacy checkout paths. Do not say money will be refunded or a recurring provider stopped until it is authoritatively verified.
+- Only show success after an exact terminal server receipt confirms account closure, future billing stopped, and previously installed protection unchanged. No request data can override the account bound to the session.
+
+Synthetic client checks cover the two readiness requirements, signed-out refusal, fresh closure OTP, explicit confirmation, incorrect and expired codes, and incomplete receipts. No hosted billing, account deletion, or installed-device behavior has been exercised.
