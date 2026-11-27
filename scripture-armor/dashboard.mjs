@@ -17,6 +17,7 @@ import {purgeFlaggedFiles, targetsFromReviewFindings, PURGE_CONFIRM_TOKEN} from 
 import {recordBlocklistVerdicts, readBlocklistLog} from './blocklist-feed.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
+import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -40,7 +41,7 @@ import { createGuardedSubmitTransport, createHttpSubmitSend, createVaultLiveness
 import { loadPqcWrapConfig, createPqcWrappedFetch } from './pqc-wrap.mjs';
 import { daemonSocketFor } from './daemon-transport.mjs';
 import { externalFile, sameExternalFile } from './vault-paths.mjs';
-import { installationMetadata } from './installation-metadata.mjs';
+import { installationMetadata, machineHash } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
 
@@ -111,7 +112,7 @@ const pqcWrapConfig = loadPqcWrapConfig({ identityDir });
 const egressFetch = pqcWrapConfig.enabled
   ? createPqcWrappedFetch({ core: pqcWrapConfig.core, fetchImpl: options.fetchImpl || globalThis.fetch })
   : (options.fetchImpl || globalThis.fetch);
-const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: egressFetch, installationProvider: () => installationMetadata(identityDir) });
+const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: egressFetch, installationProvider: () => ({ ...installationMetadata(identityDir), machineHash: machineHash() }) });
 const nativeReviewToken=options.nativeReviewToken||null;
 const originalEjection=createOriginalEjection({identityDir});
 // Flagship Part 1: the firewall bridge is the dashboard's one seam
@@ -220,6 +221,23 @@ function cleanPalette(input) {
 function readPalette() {
   try { return cleanPalette(JSON.parse(fs.readFileSync(dashboardSettingsFile, 'utf8'))?.palette); } catch { return null; }
 }
+// Gate scanners (flagship spec item 4): the second key in the same
+// settings file. Absent = ON — the whole program defaults on (owner
+// ruling, 2026-11-26); the user turns it off from the settings
+// surface. Both writers MERGE into the file: the palette writer
+// previously replaced the whole document, which would have erased
+// this key (and a gate writer doing the same would erase the
+// palette). One settings document, merged writes.
+function readDashboardSettings() {
+  try { const parsed = JSON.parse(fs.readFileSync(dashboardSettingsFile, 'utf8')); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; }
+}
+function writeDashboardSettings(patch) {
+  fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(dashboardSettingsFile, JSON.stringify({ ...readDashboardSettings(), ...patch }), { mode: 0o600 });
+}
+function gateScannersEnabledSetting() {
+  return readDashboardSettings().gateScanners !== false;
+}
 const quarantineDir = path.join(identityDir, 'quarantine');
 let analysisBusy = false, deviceLeaseUntil = 0, deviceRenewing = null, wasAuthenticated = false;
 async function exclusiveAnalysis(operation) {
@@ -320,6 +338,53 @@ function toolActivity(scan,link,toolId,stage,state,status='') {
 
 function readFeed() {return readProtectionFeed(feedFile);}
 
+// Flagship spec item 4: gate scanners — automatic scan-on-contact.
+// gate-scanners.mjs owns the trigger, the dedupe and the rate
+// limits; the pieces below are this dashboard's existing lanes,
+// injected: scanOne is the manual native-link lane's own core
+// (guarded intake -> source review -> nothing executed), and the
+// verdict recorder is the web-test lane's blocklist call, unchanged.
+// The gate runs only while this install is activated, like every
+// other native lane, and only while the settings toggle is on
+// (default on). Every outcome surfaces on the protection feed,
+// which status() already serves; status() also carries the
+// scanner's counters.
+const gateSeenFile = path.join(identityDir, 'gate-scanners-seen.json');
+async function runGateReview(job) {
+  await device?.stop(); let intake;
+  try {
+    return await exclusiveAnalysis(async () => {
+      intake = await retrieveReviewLink(job.url);
+      const review = await reviewUploadedFile(intake.bytes, intake.name, { readRoots: reviewToolRoots(intake.bytes, intake.name), protectedRoots: [identityDir, identityDir + '.installation'], retentionIdentityDir: identityDir });
+      if (intake.source.partial) { review.status = 'limited'; if (review.risk.level === 'low') review.risk.level = 'unknown'; }
+      await enrichReviewResult(review);
+      feed('gate-scan', `Gate scan (contact link review): ${review.disposition}, danger ${review.risk.level}. No linked content was executed. The full sealed-cell web test remains available from the review surface.`);
+      return { danger: review.risk.level, disposition: review.disposition, findings: review.findings || [] };
+    });
+  } finally { intake?.bytes.fill(0); device?.start('resume'); }
+}
+const gateScanner = createGateScanner({
+  isEnabled: () => gateScannersEnabledSetting() && status().activated,
+  scanOne: runGateReview,
+  recordVerdicts: ({ target, findings, runId }) => recordBlocklistVerdicts({ identityDir, target, findings, runId, lookup: async (host) => dnsPromises.lookup(host, { all: true, verbatim: true }) }),
+  onEvent: (type, record) => {
+    if (type === 'gate-refused') feed('gate-refused', `Gate scanner refused ${record.url}: ${record.reason}`);
+    else if (type === 'gate-blocklist') feed('firewall-blocklist', `Gate scan verdict condemned ${[...new Set(record.added.map((e) => e.host))].join(', ')}: ${record.added.length} address entr${record.added.length === 1 ? 'y' : 'ies'} added to the firewall blocklist feed. The pf anchor takes the feed at the firewall layer's next anchor load.`);
+    else if (type === 'gate-blocklist-unresolved') feed('firewall-blocklist', 'Gate-condemned host(s) could not be resolved for the blocklist feed: ' + record.unresolved.join(', ') + '. Nothing was recorded for them.');
+    else if (type === 'gate-blocklist-failed') feed('firewall-blocklist', 'The blocklist feed could not be written for a gate verdict: ' + record.error);
+    else if (type === 'gate-dropped') feed('gate-dropped', `Gate scanner dropped ${record.count} link(s) (${record.reason === 'queue-full' ? 'queue full' : 'hourly cap reached'}). They were not scanned.`);
+    else if (type === 'gate-scan-failed') feed('gate-scan-failed', `Gate scan failed for ${record.url}: ${record.error}`);
+    else if (type === 'gate-disabled-drop') feed('gate-scanner', 'Gate scanners are off, or this install is not activated; a contact link was not scanned.');
+  },
+  seenStore: createSeenStore({ file: gateSeenFile }),
+});
+const gatePoller = process.platform === 'darwin' ? createClipboardPoller({
+  readText: createPbpasteReader(),
+  intervalMs: 1000,
+  onContact: (contact) => gateScanner.handleContact(contact),
+  onError: (error) => feed('gate-scanner', 'Gate scanner clipboard watch could not read the clipboard: ' + error.message + '. Clipboard gate scanning is dark until a read succeeds; in-app link review is unaffected.'),
+}) : null;
+
 // Resource headroom for runs the user explicitly starts by hand
 // (sandbox review routes). deviceResources() itself is unchanged and
 // still hard-gates the background lanes (device protection tick,
@@ -366,6 +431,7 @@ function status() {
     protection,
     firewall: firewallState,
     repositoryReview:repositoryReview.state(),
+    gateScanners: gateScanner.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: machineLabel(identity),
     migration,
@@ -481,6 +547,17 @@ async function reviewLinkResponse(input,res) {
     }finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 
+async function gateContactResponse(input,res) {
+  // Spec item 4, native seam: the app shell's NSPasteboard
+  // changeCount watcher posts changed clipboard text here. The
+  // payload is identical to the built-in poller's contact, and the
+  // scanner cannot tell the two apart. Activation was already
+  // enforced above, with every other native route.
+  if (typeof input.text !== 'string' || !input.text) return json(res, 400, { ok: false, error: 'Gate contact needs clipboard text.' });
+  const receipt = gateScanner.handleContact({ source: typeof input.source === 'string' ? input.source : 'native', text: input.text.slice(0, 512 * 1024) });
+  return json(res, 200, { ok: true, gate: receipt });
+}
+
 async function batchIntakeResponse(input,res) {
   // Flagship Part 7 intake: pasted text, or a dropped file's text, is
   // parsed HERE — server-side, by batch-intake.mjs — and the caller
@@ -562,7 +639,7 @@ async function purgeResponse(input,res) {
 }
 
 async function api(req, res, url) {
-  if(req.method==='POST'&&['/api/review/native-status','/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest','/api/review/native-batch','/api/review/native-firewall-status','/api/review/native-firewall-install','/api/review/native-purge'].includes(url.pathname)) {
+  if(req.method==='POST'&&['/api/review/native-status','/api/review/native-file','/api/review/native-report','/api/review/native-finding','/api/review/native-retain','/api/review/native-link','/api/review/eject-original','/api/review/native-webtest','/api/review/native-batch','/api/review/native-firewall-status','/api/review/native-firewall-install','/api/review/native-purge','/api/review/native-gate-contact'].includes(url.pathname)) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
     // The native shell needs the same authoritative state as the panel even
@@ -571,7 +648,7 @@ async function api(req, res, url) {
     if(url.pathname==='/api/review/native-status')return json(res,200,{ok:true,...status()});
     try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
-    const input=await body(req, ['/api/review/native-webtest','/api/review/native-batch'].includes(url.pathname) ? 2*1024*1024 : undefined);
+    const input=await body(req, ['/api/review/native-webtest','/api/review/native-batch','/api/review/native-gate-contact'].includes(url.pathname) ? 2*1024*1024 : undefined);
     if(url.pathname==='/api/review/native-report'){
       const file=repositoryReview.report(input.id);res.writeHead(200,{'content-type':'application/x-ndjson','cache-control':'no-store'});fs.createReadStream(file).pipe(res);return;
     }
@@ -589,6 +666,7 @@ async function api(req, res, url) {
       input.path=device.findingPath(input.id);
     }
     if(url.pathname==='/api/review/native-link')return reviewLinkResponse(input,res);
+    if(url.pathname==='/api/review/native-gate-contact')return gateContactResponse(input,res);
     if(url.pathname==='/api/review/native-webtest')return webTestResponse(input,res);
     if(url.pathname==='/api/review/native-batch')return batchIntakeResponse(input,res);
     if(url.pathname==='/api/review/native-firewall-status')return firewallStatusResponse(input,res);
@@ -623,8 +701,19 @@ async function api(req, res, url) {
       const palette = cleanPalette((await body(req)).palette);
       if (!palette) return json(res, 400, { ok: false, error: 'palette must map known color names to #rrggbb values' });
       fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(dashboardSettingsFile, JSON.stringify({ palette }), { mode: 0o600 });
+      writeDashboardSettings({ palette });
       return json(res, 200, { ok: true, palette });
+    }
+    return json(res, 405, { ok: false, error: 'method not allowed' });
+  }
+  if (url.pathname === '/api/settings/gate-scanners') {
+    if (req.method === 'GET') return json(res, 200, { ok: true, gateScanners: { enabled: gateScannersEnabledSetting(), state: gateScanner.state() } });
+    if (req.method === 'POST') {
+      const input = await body(req);
+      if (typeof input.enabled !== 'boolean') return json(res, 400, { ok: false, error: 'enabled must be true or false' });
+      writeDashboardSettings({ gateScanners: input.enabled });
+      feed('gate-scanner', 'Gate scanners ' + (input.enabled ? 'enabled' : 'disabled') + ' from the settings surface. While on and activated, links that reach the clipboard or the app are reviewed on contact; links clicked inside a browser are not seen.');
+      return json(res, 200, { ok: true, gateScanners: { enabled: gateScannersEnabledSetting(), state: gateScanner.state() } });
     }
     return json(res, 405, { ok: false, error: 'method not allowed' });
   }
@@ -830,8 +919,8 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>device?.start('installation'));
-server.on('close',()=>{repositoryReview.close();void device?.stop();});
+server.on('listening',()=>{device?.start('installation');gatePoller?.start();});
+server.on('close',()=>{repositoryReview.close();gatePoller?.stop();void device?.stop();});
 return server;
 }
 
