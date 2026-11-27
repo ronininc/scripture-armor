@@ -63,6 +63,13 @@ const SOURCE_COMPONENTS = [
   // fixture-proven but never registered here, so the payload
   // shipped without it and the service exited at import).
   'gate-scanners.mjs',
+  // Arsenal wiring (2026-11-27, owner ruling: no inventory-only
+  // tools — every tool active): the Colosseum fold-in trees. They
+  // landed in the source tree on 2026-11-27 and were committed,
+  // but this list never named them, so every build shipped
+  // without the arsenal while the registry counted it. The
+  // registry bindings + stage runner ride the same wiring pass.
+  'tools/colosseum',
 ];
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
