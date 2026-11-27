@@ -63,6 +63,11 @@ const SOURCE_COMPONENTS = [
   // fixture-proven but never registered here, so the payload
   // shipped without it and the service exited at import).
   'gate-scanners.mjs',
+  // Arsenal wiring 3/3 (2026-11-27): the runner dashboard.mjs
+  // imports at startup to call the bound Colosseum tools in
+  // sequence — unlisted, the bundle dies at import, same rule
+  // as every module above.
+  'arsenal-runner.mjs',
   // Arsenal wiring (2026-11-27, owner ruling: no inventory-only
   // tools — every tool active): the Colosseum fold-in trees. They
   // landed in the source tree on 2026-11-27 and were committed,

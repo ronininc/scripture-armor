@@ -526,7 +526,7 @@
     {
       "id": "colosseum-e-006",
       "displayName": "Ruler",
-      "unavailable": "license-blocked"
+      "unavailable": "replaced-by-edict"
     },
     {
       "id": "colosseum-e-007",
@@ -771,7 +771,10 @@
     {
       "id": "colosseum-f-026",
       "displayName": "Subzy / subjack",
-      "unavailable": "license-blocked"
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/subjack",
+      "source": "colosseum"
     },
     {
       "id": "colosseum-f-027",
@@ -791,7 +794,10 @@
     {
       "id": "colosseum-f-030",
       "displayName": "Singularity of Origin",
-      "unavailable": "license-blocked"
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/singularity",
+      "source": "colosseum"
     },
     {
       "id": "colosseum-f-031",
@@ -972,7 +978,10 @@
     {
       "id": "colosseum-i-001",
       "displayName": "PEASS-ng",
-      "unavailable": "license-blocked"
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/peass-ng",
+      "source": "colosseum"
     },
     {
       "id": "colosseum-i-002",
