@@ -363,8 +363,12 @@ async function runGateReview(job) {
     });
   } finally { intake?.bytes.fill(0); device?.start('resume'); }
 }
+const gateActivated = () => {
+  const identity = loadIdentity(identityDir);
+  return Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity));
+};
 const gateScanner = createGateScanner({
-  isEnabled: () => gateScannersEnabledSetting() && status().activated,
+  isEnabled: () => gateScannersEnabledSetting() && gateActivated(),
   scanOne: runGateReview,
   recordVerdicts: ({ target, findings, runId }) => recordBlocklistVerdicts({ identityDir, target, findings, runId, lookup: async (host) => dnsPromises.lookup(host, { all: true, verbatim: true }) }),
   onEvent: (type, record) => {
