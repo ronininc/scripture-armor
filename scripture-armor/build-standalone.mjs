@@ -205,7 +205,12 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   for (const rel of SOURCE_COMPONENTS) {
     const source = path.join(HERE, rel);
     if (!fs.existsSync(source)) throw new Error(`release refused: mandatory component missing: ${rel}`);
-    fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true });
+    // dereference:false + verbatimSymlinks:true, the runtime copy's
+    // own rule below: without them cpSync rewrites relative links
+    // into absolute paths back into this source tree, and the
+    // bundle validator rightly refuses the staged result (first
+    // hit by the Colosseum trees' fixture links, 2026-11-27).
+    fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
   }
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
