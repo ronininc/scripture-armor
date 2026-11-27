@@ -57,6 +57,12 @@ const SOURCE_COMPONENTS = [
   // is the server-side unwrap counterpart and never ships in the
   // desktop payload.
   'pf-anchor-reload.mjs', 'issuer-key.pem',
+  // Step 8 (2026-11-27): the gate scanners. dashboard.mjs imports
+  // gate-scanners.mjs at startup — the frozen build's first boot
+  // died on exactly this omission (the module was landed and
+  // fixture-proven but never registered here, so the payload
+  // shipped without it and the service exited at import).
+  'gate-scanners.mjs',
 ];
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
