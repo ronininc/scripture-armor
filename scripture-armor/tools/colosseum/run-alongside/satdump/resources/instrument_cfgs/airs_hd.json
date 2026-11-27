@@ -1,0 +1,20 @@
+{
+    "name": "AIRS HD",
+    "presets": [
+        {
+            "name": "AIRS-HD 321",
+            "expression": "ch3,ch2,ch1",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": false
+                        }
+                    ]
+                ]
+            },
+            "autogen": true
+        }
+    ]
+}

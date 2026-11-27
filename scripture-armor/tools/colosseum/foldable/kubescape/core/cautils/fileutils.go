@@ -1,0 +1,2381 @@
+package cautils
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/bmatcuk/doublestar/v4"
+	"github.com/edsrzf/mmap-go"
+	"github.com/kubescape/go-logger"
+	"github.com/kubescape/go-logger/helpers"
+	"github.com/kubescape/k8s-interface/workloadinterface"
+	"github.com/kubescape/kubescape/v4/core/cautils/helmprovenance"
+	"github.com/kubescape/kubescape/v4/core/pkg/filesizelimit"
+	"github.com/kubescape/kubescape/v4/core/pkg/pathcontainment"
+	"github.com/kubescape/opa-utils/objectsenvelopes"
+	"github.com/kubescape/opa-utils/objectsenvelopes/localworkload"
+	"github.com/valyala/fastjson"
+	"gopkg.in/yaml.v3"
+	helmchartutil "helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v3/pkg/strvals"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes/scheme"
+	sigsyaml "sigs.k8s.io/yaml"
+)
+
+var (
+	YAML_PREFIX = []string{"yaml", "yml"}
+	JSON_PREFIX = []string{"json"}
+
+	// ErrNoManifestFiles lets resource orchestrators defer this specific error
+	// while another supported loader examines the same input.
+	ErrNoManifestFiles = errors.New("no YAML or JSON manifest files found")
+
+	// ErrManifestsNotLoaded is wrapped by the error for manifest files that were
+	// found but could not be read or parsed.
+	ErrManifestsNotLoaded = errors.New("failed to load one or more manifests")
+
+	// unrenderedHelmTemplateReason marks a chart template skipped because its chart was not rendered.
+	unrenderedHelmTemplateReason = "unrendered Helm template: its chart was not rendered"
+
+	// ErrHelmLoadFailed is returned when a discovered Helm chart cannot be loaded.
+	ErrHelmLoadFailed = errors.New("failed to load Helm chart")
+
+	// ErrHelmRenderFailed is returned when a discovered Helm chart cannot be rendered.
+	ErrHelmRenderFailed = errors.New("failed to render Helm chart")
+
+	// ErrFileTooLarge is returned when a manifest file exceeds the configured per-file size limit.
+	ErrFileTooLarge = errors.New("file too large")
+
+	// ErrNotRegularFile is returned when a discovered manifest path is a FIFO,
+	// device or other non-regular file, which is skipped rather than read.
+	ErrNotRegularFile = errors.New("not a regular file")
+)
+
+type FileFormat string
+
+const (
+	YAML_FILE_FORMAT    FileFormat = "yaml"
+	JSON_FILE_FORMAT    FileFormat = "json"
+	TerraformFileFormat FileFormat = "tf"
+
+	// DefaultMaxFileSize is the default per-file read cap for the file-scan path.
+	// 32 MiB is large enough for any legitimate manifest (the largest chart in the
+	// wild is <5 MiB) but stops a single attacker-supplied multi-GB YAML from OOMing
+	// a CI runner. Override via KUBESCAPE_MAX_FILE_SIZE env var (bytes).
+	DefaultMaxFileSize = filesizelimit.DefaultMaxFileSize
+
+	// MaxFileSizeEnvVar is the env var that overrides DefaultMaxFileSize.
+	// Value is parsed as decimal bytes (e.g. "33554432" or "67108864" for 64 MiB).
+	MaxFileSizeEnvVar = filesizelimit.MaxFileSizeEnvVar
+)
+
+type Chart struct {
+	Name string
+	Path string
+	// Provenance links this rendered source back to its template and the
+	// .Values keys that template reads. Zero value when extraction failed
+	// or no static refs were found — callers must tolerate empty fields.
+	Provenance helmprovenance.Provenance
+}
+
+// LoadResourcesFromHelmCharts scans a given path (recursively) for helm charts, renders the templates and returns a map of workloads and a map of chart names.
+// Helm value overrides and release identity supplied via valueOpts are merged over the chart defaults before rendering.
+// Pass an empty HelmValueOptions{} to render with chart defaults only (preserves prior behavior).
+//
+// If user-supplied overrides cannot be parsed (bad --set syntax, missing -f file, unreadable
+// --set-file path, etc.) the error is returned to the caller. We deliberately do not silently
+// fall back to chart defaults — scanning the wrong manifests is worse than failing fast.
+func LoadResourcesFromHelmCharts(ctx context.Context, basePath string, valueOpts HelmValueOptions) (map[string][]workloadinterface.IMetadata, map[string]Chart, []string, error) {
+	return loadResourcesFromHelmCharts(ctx, basePath, valueOpts, nil, nil)
+}
+
+// LoadResourcesFromHelmChartsExcludingDirectories behaves like LoadResourcesFromHelmCharts,
+// but leaves charts at or below excludedChartDirectories to another renderer that owns them.
+// The caller is responsible for including those directories in its plain-file exclusions once
+// that renderer succeeds.
+func LoadResourcesFromHelmChartsExcludingDirectories(ctx context.Context, basePath string, valueOpts HelmValueOptions, excludedChartDirectories []string) (map[string][]workloadinterface.IMetadata, map[string]Chart, []string, error) {
+	return loadResourcesFromHelmCharts(ctx, basePath, valueOpts, excludedChartDirectories, nil)
+}
+
+// LoadResourcesFromHelmChartsFiltered behaves like LoadResourcesFromHelmChartsExcludingDirectories,
+// and never renders a chart filter excludes. When workspace containment is configured via workspaceOpt,
+// chart directories, values files, and chart contents are verified to remain within the workspace.
+func LoadResourcesFromHelmChartsFiltered(ctx context.Context, basePath string, valueOpts HelmValueOptions, excludedChartDirectories []string, filter *PathFilter, workspaceOpt ...string) (map[string][]workloadinterface.IMetadata, map[string]Chart, []string, error) {
+	return loadResourcesFromHelmCharts(ctx, basePath, valueOpts, excludedChartDirectories, filter, workspaceOpt...)
+}
+
+// ProtectHelmPathSeparators escapes backslashes in the value portions of Helm key=value expressions
+// (and within brace lists {path1,path2}) that do not precede Helm syntax delimiters
+// (',', '{', '}', '[', ']', '=', '.') so that native Windows path separators (e.g. C:\dir\file.txt)
+// are preserved across strvals decoding rather than being consumed as escape prefixes.
+// Backslashes in keys (such as `my\ key` or `my\,key`) are preserved verbatim according to Helm key syntax.
+func ProtectHelmPathSeparators(s string) string {
+	var sb strings.Builder
+	runes := []rune(s)
+	n := len(runes)
+	inKey := true
+	afterEqual := false
+	inBraces := false
+
+	for i := 0; i < n; i++ {
+		r := runes[i]
+		if inKey {
+			if r == '\\' {
+				// Escape sequence in key (e.g. `\ `, `\,`, `\=`, `\.`, `\[`, `\\`).
+				// Preserve the backslash and the escaped rune verbatim without doubling.
+				sb.WriteRune(r)
+				if i+1 < n {
+					sb.WriteRune(runes[i+1])
+					i++
+				}
+				continue
+			}
+			if r == '=' {
+				sb.WriteRune(r)
+				inKey = false
+				afterEqual = true
+				inBraces = false
+				continue
+			}
+			sb.WriteRune(r)
+			continue
+		}
+
+		// We are in a value portion.
+		if afterEqual {
+			afterEqual = false
+			if r == '{' {
+				inBraces = true
+				sb.WriteRune(r)
+				continue
+			}
+		}
+
+		if inBraces {
+			if r == '}' {
+				sb.WriteRune(r)
+				inBraces = false
+				continue
+			}
+		} else {
+			if r == ',' {
+				// Top-level unescaped comma ends the value and begins the next key.
+				sb.WriteRune(r)
+				inKey = true
+				continue
+			}
+		}
+
+		if r == '\\' {
+			if i+1 < n {
+				next := runes[i+1]
+				switch next {
+				case ',', '{', '}', '[', ']', '=', '.':
+					sb.WriteRune(r)
+					sb.WriteRune(next)
+					i++
+					continue
+				}
+			}
+			sb.WriteString(`\\`)
+			continue
+		}
+
+		sb.WriteRune(r)
+	}
+	return sb.String()
+}
+
+// ParseHelmFileValuePaths decodes file paths from a Helm FileValues or --set-file expression,
+// preserving native Windows path separators while supporting Helm syntax such as
+// comma-separated values, brace lists ({path1,path2}), and escaped commas.
+// The callback fn is invoked for each decoded file path.
+func ParseHelmFileValuePaths(fv string, fn func(filePath string) error) error {
+	var callbackErr error
+	var pathsFound int
+	dest := map[string]interface{}{}
+	protected := ProtectHelmPathSeparators(fv)
+	if err := strvals.ParseIntoFile(protected, dest, func(rs []rune) (interface{}, error) {
+		pathsFound++
+		filePath := string(rs)
+		if filePath != "" {
+			if err := fn(filePath); err != nil {
+				callbackErr = err
+				return nil, err
+			}
+		}
+		return "", nil
+	}); err != nil {
+		if callbackErr != nil {
+			return callbackErr
+		}
+		return fmt.Errorf("failed parsing --set-file data %q: %w", fv, err)
+	}
+	if pathsFound == 0 {
+		parts := strings.SplitN(fv, "=", 2)
+		filePath := fv
+		if len(parts) == 2 {
+			filePath = parts[1]
+		}
+		if filePath != "" {
+			if err := fn(filePath); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func loadResourcesFromHelmCharts(ctx context.Context, basePath string, valueOpts HelmValueOptions, excludedChartDirectories []string, filter *PathFilter, workspaceOpt ...string) (map[string][]workloadinterface.IMetadata, map[string]Chart, []string, error) {
+	var workspaceDir string
+	if len(workspaceOpt) > 0 {
+		workspaceDir = workspaceOpt[0]
+	}
+
+	if workspaceDir != "" {
+		for _, vf := range valueOpts.ValueFiles {
+			if !pathcontainment.IsPathContained(workspaceDir, vf) {
+				return nil, nil, nil, fmt.Errorf("%w: Helm values file %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, vf)
+			}
+		}
+		for _, fv := range valueOpts.FileValues {
+			err := ParseHelmFileValuePaths(fv, func(filePath string) error {
+				if !pathcontainment.IsPathContained(workspaceDir, filePath) {
+					return fmt.Errorf("%w: Helm file-values file %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, filePath)
+				}
+				return nil
+			})
+			if err != nil {
+				return nil, nil, nil, err
+			}
+		}
+	}
+
+	helmDirectories, discoveryErrs := listHelmChartDirs(basePath, filter)
+	for _, err := range discoveryErrs {
+		logger.L().Ctx(ctx).Warning("Skipping path while discovering Helm charts", helpers.Error(err))
+	}
+	explicitHelmInput, _ := IsHelmDirectory(basePath)
+	if workspaceDir != "" && explicitHelmInput && !pathcontainment.IsPathContained(workspaceDir, basePath) {
+		return nil, nil, nil, fmt.Errorf("%w: Helm chart directory %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, basePath)
+	}
+	if len(excludedChartDirectories) > 0 {
+		excludedDirectories := newDirSet(normalizePaths(excludedChartDirectories))
+		remaining := make([]string, 0, len(helmDirectories))
+		for _, directory := range helmDirectories {
+			if !excludedDirectories.contains(normalizePath(directory)) {
+				remaining = append(remaining, directory)
+			}
+		}
+		helmDirectories = remaining
+	}
+
+	if workspaceDir != "" {
+		containedDirs := make([]string, 0, len(helmDirectories))
+		for _, directory := range helmDirectories {
+			if pathcontainment.IsPathContained(workspaceDir, directory) {
+				containedDirs = append(containedDirs, directory)
+			} else {
+				logger.L().Ctx(ctx).Warning("Skipping Helm chart directory outside workspace root", helpers.String("path", directory), helpers.String("workspace", workspaceDir))
+			}
+		}
+		helmDirectories = containedDirs
+	}
+
+	// Parse user-supplied value overrides once; reuse for every chart we render.
+	var userValues map[string]any
+	if !valueOpts.IsEmpty() {
+		var err error
+		userValues, err = valueOpts.MergeValues()
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("failed to parse Helm value overrides: %w", err)
+		}
+	}
+	releaseOpts := valueOpts.ReleaseOptions()
+	// Like a bad value override, a version that cannot be parsed fails the scan instead of
+	// failing every chart's render one warning at a time.
+	capOpts := valueOpts.CapabilityOptions()
+	if err := ValidateHelmKubeVersion(capOpts.KubeVersion); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to parse Helm capabilities: %w", err)
+	}
+
+	// A parent chart owns unpacked dependencies below its charts/ directory. Process
+	// parents before their descendants so a successful parent render can suppress a
+	// second, standalone render of the same dependency. listHelmChartDirs currently
+	// inherits filepath.Walk ordering, but keep the ownership rule independent of that
+	// implementation detail.
+	sort.Slice(helmDirectories, func(i, j int) bool {
+		leftDepth := pathDepth(helmDirectories[i])
+		rightDepth := pathDepth(helmDirectories[j])
+		if leftDepth != rightDepth {
+			return leftDepth < rightDepth
+		}
+		return helmDirectories[i] < helmDirectories[j]
+	})
+
+	sourceToWorkloads := map[string][]workloadinterface.IMetadata{}
+	sourceToChart := make(map[string]Chart, 0)
+	// renderedCharts holds chart directories covered by a successful Helm render. It includes
+	// dependencies rendered through a successful parent, even when the dependency intentionally
+	// emitted no resources. Callers use this list to keep those templates out of the plain-YAML
+	// fallback. A chart below a failed parent remains eligible for a standalone render.
+	renderedCharts := make([]string, 0, len(helmDirectories))
+	successfulCharts := make([]*HelmChart, 0, len(helmDirectories))
+	explicitChartDir := ""
+	if explicitHelmInput {
+		explicitChartDir = normalizePath(basePath)
+	}
+	for _, helmDir := range helmDirectories {
+		isExplicitChart := explicitHelmInput && normalizePath(helmDir) == explicitChartDir
+		if helmChartOwnedByAny(helmDir, successfulCharts) {
+			renderedCharts = append(renderedCharts, helmDir)
+			continue
+		}
+
+		if workspaceDir != "" {
+			if err := walkTreeContained(workspaceDir, helmDir, "Helm chart", helmDir); err != nil {
+				if isExplicitChart {
+					return nil, nil, nil, err
+				}
+				logger.L().Ctx(ctx).Warning("Skipping Helm chart with references outside workspace root", helpers.String("path", helmDir), helpers.String("workspace", workspaceDir), helpers.Error(err))
+				continue
+			}
+		}
+
+		chart, err := NewHelmChart(helmDir)
+		if err != nil {
+			loadErr := fmt.Errorf("%w at %q: %w", ErrHelmLoadFailed, helmDir, err)
+			// As with a render failure below: the chart the user asked to scan fails
+			// the scan with the cause, and a chart found inside a broader scan is skipped.
+			if isExplicitChart {
+				return nil, nil, nil, loadErr
+			}
+			logger.L().Ctx(ctx).Warning("Skipping Helm chart that failed to load", helpers.Error(loadErr))
+			continue
+		}
+		values := chart.GetDefaultValues()
+		if userValues != nil {
+			values = mergeMaps(values, userValues)
+		}
+		if capOpts.KubeVersion == "" {
+			logHelmKubeVersion(ctx, chart)
+		}
+		wls, errs := chart.GetWorkloadsWithCapabilities(values, releaseOpts, capOpts)
+		if len(errs) > 0 {
+			renderErr := fmt.Errorf("%w %q at %q: %w", ErrHelmRenderFailed, chart.GetName(), helmDir, errors.Join(errs...))
+			// The chart the user asked to scan fails the scan, as an explicit Kustomize
+			// input does. A chart found inside a broader scan is skipped with a warning
+			// so one broken chart does not block the rest of the repository.
+			if isExplicitChart {
+				return nil, nil, nil, renderErr
+			}
+			logger.L().Ctx(ctx).Warning("Skipping Helm chart that failed to render", helpers.Error(renderErr))
+			continue
+		}
+		renderedCharts = append(renderedCharts, helmDir)
+		successfulCharts = append(successfulCharts, chart)
+		chartName := chart.GetName()
+		prov := chart.Provenance()
+		for k, v := range wls {
+			if workspaceDir != "" && !pathcontainment.IsPathContained(workspaceDir, k) {
+				continue
+			}
+			sourceToWorkloads[k] = v
+			sourceToChart[k] = Chart{
+				Name:       chartName,
+				Path:       helmDir,
+				Provenance: prov[k],
+			}
+		}
+	}
+	return sourceToWorkloads, sourceToChart, renderedCharts, nil
+}
+
+// logHelmKubeVersion says which Kubernetes version chart is rendered for when --kube-version is
+// not set. The version decides which version-gated templates are rendered, and so scanned.
+func logHelmKubeVersion(ctx context.Context, chart *HelmChart) {
+	helmDefault := helmchartutil.DefaultCapabilities.KubeVersion.Version
+	constraint := chart.kubeVersionConstraint()
+	if constraint == "" {
+		logger.L().Ctx(ctx).Info("Rendering Helm chart for Kubernetes "+helmDefault+", as it declares no kubeVersion. Use --kube-version to choose another",
+			helpers.String("chart", chart.GetName()))
+		return
+	}
+	if kubeVersion := chart.defaultKubeVersion(); kubeVersion != nil {
+		logger.L().Ctx(ctx).Info("Rendering Helm chart for "+kubeVersion.Version+", the newest Kubernetes version its kubeVersion allows. Use --kube-version to choose another",
+			helpers.String("chart", chart.GetName()), helpers.String("kubeVersion", constraint))
+		return
+	}
+	logger.L().Ctx(ctx).Warning("No supported Kubernetes version satisfies the Helm chart's kubeVersion, rendering for "+helmDefault+". Use --kube-version to choose one",
+		helpers.String("chart", chart.GetName()), helpers.String("kubeVersion", constraint))
+}
+
+// helmChartOwnedByAny reports whether chartDir is inside the unpacked dependency
+// tree of a chart that has already rendered successfully. Merely being nested below
+// another chart is not enough: Helm only owns charts below its charts/ directory.
+func helmChartOwnedByAny(chartDir string, successfulCharts []*HelmChart) bool {
+	for _, chart := range successfulCharts {
+		if chart.ownsUnpackedDependency(chartDir) {
+			return true
+		}
+	}
+	return false
+}
+
+func pathDepth(path string) int {
+	depth := 0
+	for path = filepath.Clean(path); ; path = filepath.Dir(path) {
+		parent := filepath.Dir(path)
+		if parent == path {
+			return depth
+		}
+		depth++
+	}
+}
+
+// listHelmChartDirs scans a given path (recursively) and returns the directories holding a helm chart.
+// Subcharts are picked up by the same walk, since each carries its own Chart.yaml.
+func listHelmChartDirs(basePath string, filter *PathFilter) ([]string, []error) {
+	directories, errs := listDirs(basePath, filter)
+	helmDirectories := make([]string, 0)
+	for _, dir := range directories {
+		chartFile := filepath.Join(dir, "Chart.yaml")
+		if _, err := os.Stat(chartFile); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			errs = append(errs, fmt.Errorf("failed to inspect Helm chart metadata %q: %w", chartFile, err))
+			continue
+		}
+		ok, err := IsHelmDirectory(dir)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("failed to inspect %q as a Helm chart: %w", dir, err))
+			continue
+		}
+		if ok {
+			helmDirectories = append(helmDirectories, dir)
+		}
+	}
+	return helmDirectories, errs
+}
+
+// listKustomizeDirs scans a given path (recursively) and returns the directories holding a
+// Kustomize configuration (a kustomization.yaml/kustomization.yml/Kustomization file). Each
+// carries its own Kustomization file, so an overlay nested below basePath is found on its own
+// even when basePath itself is not a Kustomize directory.
+func listKustomizeDirs(basePath string, filter *PathFilter) ([]string, []error) {
+	directories, errs := listDirs(basePath, filter)
+	kustomizeDirectories := make([]string, 0)
+	for _, dir := range directories {
+		if isKustomizeDirectory(dir) {
+			kustomizeDirectories = append(kustomizeDirectories, dir)
+		}
+	}
+	return kustomizeDirectories, errs
+}
+
+// listTerraformDirs scans a given path (recursively) and returns the directories holding
+// Terraform (.tf) files. A module nested below basePath (e.g. modules/<name>/) is found on
+// its own the same way an overlay nested below a Kustomize root is, even when basePath itself
+// has no .tf files directly in it.
+func listTerraformDirs(basePath string, filter *PathFilter) ([]string, []error) {
+	directories, errs := listDirs(basePath, filter)
+	terraformDirectories := make([]string, 0)
+	for _, dir := range directories {
+		if isTerraformDirectory(dir) {
+			terraformDirectories = append(terraformDirectories, dir)
+		}
+	}
+	return terraformDirectories, errs
+}
+
+// excludeHelmTemplateFiles drops the files living under the templates/ directory of a helm chart.
+// LoadResourcesFromHelmCharts renders those templates, so passing them to the plain-YAML loader
+// as well duplicates the workloads it already renders, and warns on every raw template whose
+// "{{ ... }}" actions are not valid YAML. Only templates/ is excluded: helm renders nothing else,
+// so the rest of the chart (crds/ in particular, which helm does apply) stays plainly scanned.
+//
+// renderedCharts must be the chart directories covered by successful renders, including unpacked
+// dependencies covered through a parent. A chart that failed and was not covered by a parent must
+// NOT be included — otherwise its resources reach neither loader and vanish from the scan silently.
+func excludeHelmTemplateFiles(files, renderedCharts []string) []string {
+	if len(renderedCharts) == 0 {
+		return files
+	}
+
+	templateDirs := make([]string, 0, len(renderedCharts))
+	for _, helmDir := range renderedCharts {
+		templateDirs = append(templateDirs, filepath.Join(helmDir, "templates"))
+	}
+	templates := newDirSet(pathAliasesForPaths(templateDirs))
+
+	remaining := make([]string, 0, len(files))
+	for _, file := range files {
+		if !templates.containsAnyAlias(file) {
+			remaining = append(remaining, file)
+		}
+	}
+	return remaining
+}
+
+// excludeHelmChartMetadataFiles removes the fixed Helm chart-metadata files
+// (Chart.yaml, Chart.lock) from a plain-manifest glob. Chart.yaml always
+// declares a top-level apiVersion per Helm's own schema but is not a
+// Kubernetes manifest, so without this exclusion it would be flagged as a
+// skipped manifest on every directory scan that contains a chart. The files
+// are identified by their well-known name, the same way templates/ is
+// excluded by location.
+func excludeHelmChartMetadataFiles(files []string) []string {
+	remaining := make([]string, 0, len(files))
+	for _, file := range files {
+		switch filepath.Base(file) {
+		case "Chart.yaml", "Chart.lock":
+			continue
+		}
+		remaining = append(remaining, file)
+	}
+	return remaining
+}
+
+// IsUnderAnyDir reports whether path is inside one of dirs after normalizing
+// relative paths and resolving symlinks where the path already exists.
+func IsUnderAnyDir(path string, dirs []string) bool {
+	return newDirSet(pathAliasesForPaths(dirs)).containsAnyAlias(path)
+}
+
+// dirSet decides containment by walking a path's ancestors, so a lookup costs
+// path depth instead of one filepath.Rel per directory. Callers scanning many
+// paths against the same directories must build it once and reuse it.
+// Members must already be normalized, as must the paths passed to contains.
+type dirSet map[string]struct{}
+
+// newDirSet indexes dirs for lookup. Members are cleaned because the ancestor
+// walk compares exact strings, where the filepath.Rel comparison it replaces
+// cleaned its arguments itself: without this a trailing separator or a "."
+// segment would stop a directory matching the paths below it.
+func newDirSet(normalizedDirs []string) dirSet {
+	set := make(dirSet, len(normalizedDirs))
+	for _, dir := range normalizedDirs {
+		set[filepath.Clean(dir)] = struct{}{}
+	}
+	return set
+}
+
+// contains reports whether path is the set's member directory or lives below
+// it. A sibling merely sharing a prefix ("templates-docs" next to "templates")
+// is not an ancestor, so it stays outside.
+func (s dirSet) contains(path string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for dir := path; ; {
+		if _, ok := s[dir]; ok {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+// containsAny reports whether any of the already-normalized paths is contained.
+func (s dirSet) containsAny(paths []string) bool {
+	for _, path := range paths {
+		if s.contains(path) {
+			return true
+		}
+	}
+	return false
+}
+
+// containsAnyAlias resolves path's aliases and reports whether any is contained.
+func (s dirSet) containsAnyAlias(path string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	return s.containsAny(pathAliases(path))
+}
+
+func normalizePaths(paths []string) []string {
+	normalized := make([]string, 0, len(paths))
+	for _, path := range paths {
+		normalized = append(normalized, normalizePath(path))
+	}
+	return normalized
+}
+
+func pathAliasesForPaths(paths []string) []string {
+	aliases := make([]string, 0, len(paths)*2)
+	for _, path := range paths {
+		aliases = append(aliases, pathAliases(path)...)
+	}
+	return aliases
+}
+
+// pathAliases returns both the absolute lexical path and, when different, its
+// physical path. Keeping both matters for a symlinked template file: Helm owns
+// it by its lexical location below templates/, even if the link target is outside
+// the chart. The physical form still matches scans reached through a symlinked
+// parent directory.
+func pathAliases(path string) []string {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return []string{filepath.Clean(path)}
+	}
+	absPath = filepath.Clean(absPath)
+	resolvedPath, err := filepath.EvalSymlinks(absPath)
+	if err != nil || resolvedPath == absPath {
+		return []string{absPath}
+	}
+	return []string{absPath, resolvedPath}
+}
+
+func normalizePath(path string) string {
+	normalized, err := canonicalPath(path)
+	if err != nil {
+		if absPath, absErr := filepath.Abs(path); absErr == nil {
+			return filepath.Clean(absPath)
+		}
+		return filepath.Clean(path)
+	}
+	return normalized
+}
+
+// lexicalAbsPath returns path made absolute and cleaned, deliberately without
+// resolving symlinks the way normalizePath/canonicalPath do. Callers that go on
+// to compute a repo-relative source path (filepath.Rel against repoRoot, as
+// filesloader.go does) need the path the caller actually selected, not its
+// physical target: resolving a repo-local symlink here would silently swap a
+// path inside the repository for whatever it points at outside it, which then
+// escapes filepath.Rel's containment and gets the resource dropped by printers
+// that refuse an out-of-repo location (e.g. GitLab SAST). Opening the file
+// still works either way - the OS follows the symlink itself - so nothing here
+// depends on the physical path being resolved up front.
+func lexicalAbsPath(path string) string {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return filepath.Clean(absPath)
+}
+
+// RelativeToRoot returns path relative to root, the repository root reported
+// paths are anchored on. The repository root comes from go-git, which resolves
+// symlinks, while path keeps the form the scan was given. When the scan reached
+// the repository through a symlink (on macOS, anything under /tmp or /var), the
+// two differ in their leading components and the plain relation climbs out of
+// the root. Only then is the outermost ancestor of path that is the root's own
+// directory looked for, and path is taken relative to it: a repository-local
+// link back to the root (reenter -> .) is another such ancestor, below the one
+// the scan crossed, and keeps its name. Only that prefix is resolved:
+// every name below it, a repository-local symlink included, stays the one the
+// caller selected, as lexicalAbsPath requires, and path itself need not exist
+// (a template inside a packaged Helm dependency does not). If no ancestor is
+// the root, the plain relation is returned as before.
+func RelativeToRoot(root, path string) (string, error) {
+	rel, err := filepath.Rel(root, path)
+	if err == nil && !escapesRoot(rel) {
+		return rel, nil
+	}
+	rootInfo, statErr := os.Stat(root)
+	if statErr != nil {
+		return rel, err
+	}
+	outermost := ""
+	for ancestor := filepath.Clean(path); ; {
+		if info, statErr := os.Stat(ancestor); statErr == nil && os.SameFile(rootInfo, info) {
+			outermost = ancestor
+		}
+		parent := filepath.Dir(ancestor)
+		if parent == ancestor {
+			break
+		}
+		ancestor = parent
+	}
+	if outermost == "" {
+		return rel, err
+	}
+	if ancestorRel, relErr := filepath.Rel(outermost, path); relErr == nil {
+		return ancestorRel, nil
+	}
+	return rel, err
+}
+
+// escapesRoot reports whether a filepath.Rel result leaves the directory it was
+// computed against.
+func escapesRoot(rel string) bool {
+	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func canonicalPath(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	resolvedPath, err := filepath.EvalSymlinks(absPath)
+	if err == nil {
+		return resolvedPath, nil
+	}
+	// Missing paths are valid for remote charts that Kustomize has not pulled yet.
+	// The absolute lexical form is still sufficient because generic discovery cannot
+	// return a matching path until it exists.
+	if errors.Is(err, os.ErrNotExist) {
+		return filepath.Clean(absPath), nil
+	}
+	return "", err
+}
+
+// mergeMaps performs a deep merge of override into a copy of base, with override winning on conflicts.
+// This mirrors helm.sh/helm/v3 internal `chartutil.CoalesceTables` semantics for values overlay
+// and is used to layer user --set/-f values over a chart's defaults before rendering.
+func mergeMaps(base, override map[string]any) map[string]any {
+	out := make(map[string]any, len(base))
+	maps.Copy(out, base)
+	for k, v := range override {
+		if vMap, ok := v.(map[string]any); ok {
+			if baseMap, ok := out[k].(map[string]any); ok {
+				out[k] = mergeMaps(baseMap, vMap)
+				continue
+			}
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// If the contents at given path is a Kustomize Directory, LoadResourcesFromKustomizeDirectory will
+// generate yaml files using "Kustomize" & renders a map of workloads from those yaml files
+func LoadResourcesFromKustomizeDirectory(ctx context.Context, basePath string) (map[string][]workloadinterface.IMetadata, string, error) {
+	workloads, directoryName, _, err := loadKustomizeDirectory(ctx, basePath)
+	return workloads, directoryName, err
+}
+
+// loadKustomizeDirectory is LoadResourcesFromKustomizeDirectory that also
+// returns, keyed by workload ID, the local file each rendered workload came from
+// where Kustomize could tell.
+func loadKustomizeDirectory(ctx context.Context, basePath string) (map[string][]workloadinterface.IMetadata, string, map[string]string, error) {
+	isKustomizeDirectory := isKustomizeDirectory(basePath)
+	isKustomizeFile := IsKustomizeFile(basePath)
+	if ok := isKustomizeDirectory || isKustomizeFile; !ok {
+		return nil, "", nil, nil
+	}
+
+	sourceToWorkloads := map[string][]workloadinterface.IMetadata{}
+	kustomizeDirectory := NewKustomizeDirectory(basePath)
+	kustomizeDirectory.onDependency, _ = ctx.Value(kustomizeDependencyObserverKey{}).(func(string, bool))
+
+	var newBasePath string
+
+	if isKustomizeFile {
+		newBasePath = filepath.Dir(basePath)
+		logger.L().Info("Kustomize File Detected, Scanning the rendered Kubernetes Objects...")
+	} else {
+		newBasePath = basePath
+		logger.L().Info("Kustomize Directory Detected, Scanning the rendered Kubernetes Objects...")
+	}
+
+	wls, errs := kustomizeDirectory.GetWorkloads(newBasePath)
+	kustomizeDirectoryName := getKustomizeDirectoryName(newBasePath)
+
+	if len(errs) > 0 {
+		cause := errors.Join(errs...)
+		// Input edits can repair a build, but not the Helm installation.
+		if !errors.Is(cause, ErrKustomizeHelmSetup) {
+			cause = fmt.Errorf("%w: %w", ErrManifestsNotLoaded, cause)
+		}
+		err := fmt.Errorf("failed to render Kustomize resources from %q: %w", newBasePath, cause)
+		logger.L().Ctx(ctx).Error("Rendering yaml from Kustomize failed", helpers.Error(err))
+		return nil, kustomizeDirectoryName, nil, err
+	}
+
+	maps.Copy(sourceToWorkloads, wls)
+	return sourceToWorkloads, kustomizeDirectoryName, kustomizeDirectory.OriginFiles(), nil
+}
+
+// KustomizeRenderResult records the successful Kustomize renders and the input
+// paths they own. Ownership is claimed only after a build succeeds, so a broken
+// nested configuration remains available to the plain-manifest fallback.
+type KustomizeRenderResult struct {
+	SourceToWorkloads map[string][]workloadinterface.IMetadata
+	// OriginFiles maps a rendered workload's ID to the local file Kustomize read
+	// it from, for the workloads where that is known. A workload that is not
+	// listed, such as one from a remote base, is attributed to its Kustomize
+	// directory.
+	OriginFiles               map[string]string
+	OwnedSourcePaths          []string
+	OwnedHelmChartDirectories []string
+	OwnedHelmCRDDirectories   []string
+	ownedSourcePathSet        dirSet
+	ownedHelmChartSet         dirSet
+	ownedHelmCRDSet           dirSet
+}
+
+// OwnsPlainFile reports whether a successfully rendered Kustomize input already
+// covers path. Chart trees are handled specially: templates are removed by the
+// Helm-template exclusion, while raw CRDs are removed here only when the owning
+// helmCharts entry requested includeCRDs.
+func (result KustomizeRenderResult) OwnsPlainFile(path string) bool {
+	// Resolve once: every alias resolution walks the path's symlinks.
+	aliases := pathAliases(path)
+	if result.ownedHelmChartSet.containsAny(aliases) {
+		return result.ownedHelmCRDSet.containsAny(aliases) ||
+			result.ownedSourcePathSet.containsAny(aliases)
+	}
+	return result.ownedSourcePathSet.containsAny(aliases)
+}
+
+// LoadResourcesFromKustomizeDirectories renders the Kustomize configuration at
+// basePath, or discovers and renders Kustomize configurations below basePath when
+// the input itself is not one. A broad scan treats invalid nested configurations
+// as best-effort misses; an explicitly selected Kustomize input remains a hard
+// error, preserving its existing behavior.
+func LoadResourcesFromKustomizeDirectories(ctx context.Context, basePath string) (KustomizeRenderResult, error) {
+	return LoadResourcesFromKustomizeDirectoriesFiltered(ctx, basePath, nil)
+}
+
+// walkTreeContained recursively traverses rootDir, following symlinked directories that remain
+// within workspaceDir and checking every regular file and symlink target against workspaceDir.
+// It tracks resolved directories to prevent infinite loops from symlink cycles.
+func walkTreeContained(workspaceDir, rootDir, entityName, input string) error {
+	visitedDirs := make(map[string]bool)
+
+	var walkDir func(currentDir string) error
+	walkDir = func(currentDir string) error {
+		resolvedCur, err := filepath.EvalSymlinks(currentDir)
+		if err != nil {
+			return fmt.Errorf("evaluating symlink %q: %w", currentDir, err)
+		}
+		if visitedDirs[resolvedCur] {
+			return nil
+		}
+		visitedDirs[resolvedCur] = true
+
+		entries, err := os.ReadDir(currentDir)
+		if err != nil {
+			return err
+		}
+
+		for _, entry := range entries {
+			entryPath := filepath.Join(currentDir, entry.Name())
+			if !pathcontainment.IsPathContained(workspaceDir, entryPath) {
+				return fmt.Errorf("%w: %s %q references file %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, entityName, input, entryPath)
+			}
+
+			isDir := entry.IsDir()
+			if entry.Type()&os.ModeSymlink != 0 {
+				fi, err := os.Stat(entryPath)
+				if err != nil {
+					return fmt.Errorf("%w: %s %q has unresolvable symlink %q: %v", pathcontainment.ErrPathEscapesWorkspace, entityName, input, entryPath, err)
+				}
+				isDir = fi.IsDir()
+			}
+
+			if isDir {
+				if err := walkDir(entryPath); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+
+	return walkDir(rootDir)
+}
+
+func validateChartTreeContained(workspaceDir, chartDir, input string) error {
+	// If the chart directory does not exist yet (e.g. a remote chart not yet pulled by Kustomize),
+	// verify that its planned path and existing ancestors resolve within the workspace.
+	if _, err := os.Stat(chartDir); errors.Is(err, os.ErrNotExist) {
+		if _, err := pathcontainment.ResolveContainedPath(workspaceDir, chartDir); err != nil {
+			return fmt.Errorf("%w: Kustomize configuration %q references Helm chart %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, input, chartDir)
+		}
+		return nil
+	}
+
+	if !pathcontainment.IsPathContained(workspaceDir, chartDir) {
+		return fmt.Errorf("%w: Kustomize configuration %q references Helm chart %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, input, chartDir)
+	}
+
+	return walkTreeContained(workspaceDir, chartDir, "Helm chart", input)
+}
+
+func validateCRDTreeContained(workspaceDir, crdDir, input string) error {
+	if _, err := os.Stat(crdDir); errors.Is(err, os.ErrNotExist) {
+		if _, err := pathcontainment.ResolveContainedPath(workspaceDir, crdDir); err != nil {
+			return fmt.Errorf("%w: Kustomize configuration %q references Helm CRD directory %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, input, crdDir)
+		}
+		return nil
+	}
+
+	if !pathcontainment.IsPathContained(workspaceDir, crdDir) {
+		return fmt.Errorf("%w: Kustomize configuration %q references Helm CRD directory %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, input, crdDir)
+	}
+
+	return walkTreeContained(workspaceDir, crdDir, "Helm CRD directory", input)
+}
+
+// LoadResourcesFromKustomizeDirectoriesFiltered behaves like LoadResourcesFromKustomizeDirectories,
+// leaving out the configurations filter excludes. When workspace containment is configured via workspaceOpt,
+// every file Kustomize can load through resource references is verified to remain within the workspace before building.
+func LoadResourcesFromKustomizeDirectoriesFiltered(ctx context.Context, basePath string, filter *PathFilter, workspaceOpt ...string) (KustomizeRenderResult, error) {
+	var workspaceDir string
+	if len(workspaceOpt) > 0 {
+		workspaceDir = workspaceOpt[0]
+	}
+
+	kustomizeInputs, discoveryErrs := listKustomizeInputs(basePath, filter)
+	explicitKustomizeInput := IsKustomizeFile(basePath) || isKustomizeDirectory(basePath)
+	for _, err := range discoveryErrs {
+		logger.L().Ctx(ctx).Warning("Skipping path while discovering Kustomize configurations", helpers.Error(err))
+	}
+
+	result := KustomizeRenderResult{SourceToWorkloads: map[string][]workloadinterface.IMetadata{}, OriginFiles: map[string]string{}}
+	seenOwnedSourcePaths := map[string]struct{}{}
+	seenOwnedCharts := map[string]struct{}{}
+	seenOwnedCRDs := map[string]struct{}{}
+	for _, input := range kustomizeInputs {
+		directory := input
+		if IsKustomizeFile(input) {
+			directory = filepath.Dir(input)
+		}
+
+		if workspaceDir != "" {
+			ownership, err := KustomizeInputOwnershipForPath(ctx, input)
+			if err != nil {
+				if explicitKustomizeInput {
+					return KustomizeRenderResult{}, fmt.Errorf("failed to inspect Kustomization references in %q: %w", input, err)
+				}
+				logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration with unresolvable references", helpers.String("path", directory), helpers.Error(err))
+				continue
+			}
+			escaped := false
+			for _, src := range ownership.SourcePaths {
+				if !pathcontainment.IsPathContained(workspaceDir, src) {
+					containErr := fmt.Errorf("%w: Kustomize configuration %q references file %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, input, src)
+					if explicitKustomizeInput {
+						return KustomizeRenderResult{}, containErr
+					}
+					logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration referencing files outside workspace", helpers.String("path", directory), helpers.Error(containErr))
+					escaped = true
+					break
+				}
+			}
+			if escaped {
+				continue
+			}
+			for _, chartDir := range ownership.HelmChartDirectories {
+				if err := validateChartTreeContained(workspaceDir, chartDir, input); err != nil {
+					if explicitKustomizeInput {
+						return KustomizeRenderResult{}, err
+					}
+					logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration referencing Helm chart outside workspace", helpers.String("path", directory), helpers.Error(err))
+					escaped = true
+					break
+				}
+			}
+			if escaped {
+				continue
+			}
+			for _, crdDir := range ownership.HelmCRDDirectories {
+				if err := validateCRDTreeContained(workspaceDir, crdDir, input); err != nil {
+					if explicitKustomizeInput {
+						return KustomizeRenderResult{}, err
+					}
+					logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration referencing Helm CRD outside workspace", helpers.String("path", directory), helpers.Error(err))
+					escaped = true
+					break
+				}
+			}
+			if escaped {
+				continue
+			}
+		}
+
+		workloads, _, originFiles, err := loadKustomizeDirectory(ctx, input)
+		if err != nil {
+			if explicitKustomizeInput {
+				return KustomizeRenderResult{}, err
+			}
+			logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration that failed to render", helpers.String("path", directory), helpers.Error(err))
+			continue
+		}
+
+		// Inspect ownership after the build so a remotely pulled chart and its
+		// nested chart tree are present before generic Helm discovery begins.
+		ownership, err := KustomizeInputOwnershipForPath(ctx, input)
+		if err != nil {
+			if explicitKustomizeInput {
+				return KustomizeRenderResult{}, err
+			}
+			logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration with unresolved inputs", helpers.String("path", directory), helpers.Error(err))
+			continue
+		}
+
+		if workspaceDir != "" {
+			escaped := false
+			for _, chartDir := range ownership.HelmChartDirectories {
+				if err := validateChartTreeContained(workspaceDir, chartDir, input); err != nil {
+					if explicitKustomizeInput {
+						return KustomizeRenderResult{}, err
+					}
+					logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration with Helm chart outside workspace", helpers.String("path", directory), helpers.Error(err))
+					escaped = true
+					break
+				}
+			}
+			if escaped {
+				continue
+			}
+			for _, crdDir := range ownership.HelmCRDDirectories {
+				if err := validateCRDTreeContained(workspaceDir, crdDir, input); err != nil {
+					if explicitKustomizeInput {
+						return KustomizeRenderResult{}, err
+					}
+					logger.L().Ctx(ctx).Warning("Skipping nested Kustomize configuration with Helm CRD outside workspace", helpers.String("path", directory), helpers.Error(err))
+					escaped = true
+					break
+				}
+			}
+			if escaped {
+				continue
+			}
+			for wPath := range workloads {
+				if !pathcontainment.IsPathContained(workspaceDir, wPath) {
+					delete(workloads, wPath)
+				}
+			}
+		}
+
+		maps.Copy(result.SourceToWorkloads, workloads)
+		maps.Copy(result.OriginFiles, originFiles)
+		appendUniquePaths(&result.OwnedSourcePaths, seenOwnedSourcePaths, ownership.SourcePaths...)
+		appendUniquePaths(&result.OwnedHelmChartDirectories, seenOwnedCharts, ownership.HelmChartDirectories...)
+		appendUniquePaths(&result.OwnedHelmCRDDirectories, seenOwnedCRDs, ownership.HelmCRDDirectories...)
+	}
+	result.ownedSourcePathSet = newDirSet(pathAliasesForPaths(result.OwnedSourcePaths))
+	result.ownedHelmChartSet = newDirSet(pathAliasesForPaths(result.OwnedHelmChartDirectories))
+	result.ownedHelmCRDSet = newDirSet(pathAliasesForPaths(result.OwnedHelmCRDDirectories))
+
+	return result, nil
+}
+
+func appendUniquePaths(destination *[]string, seen map[string]struct{}, paths ...string) {
+	for _, path := range paths {
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		*destination = append(*destination, path)
+	}
+}
+
+// listKustomizeInputs preserves exact selection for a Kustomize file or
+// directory. For a broader input it discovers child configurations recursively,
+// matching repository-wide Helm and manifest discovery.
+func listKustomizeInputs(basePath string, filter *PathFilter) ([]string, []error) {
+	if IsKustomizeFile(basePath) || isKustomizeDirectory(basePath) {
+		if filter.Excluded(basePath, isKustomizeDirectory(basePath)) {
+			return nil, nil
+		}
+		return []string{basePath}, nil
+	}
+	// A concrete non-Kustomize file is an exact scan target. listDirs interprets
+	// a file path as a parent-directory pattern, which could otherwise discover
+	// an unrelated Kustomize directory sharing the file's basename.
+	if isFile(basePath) {
+		return nil, nil
+	}
+
+	directories, errs := listDirs(basePath, filter)
+	kustomizeDirectories := make([]string, 0)
+	for _, directory := range directories {
+		if isKustomizeDirectory(directory) {
+			kustomizeDirectories = append(kustomizeDirectories, directory)
+		}
+	}
+	return kustomizeDirectories, errs
+}
+
+// LoadResourcesFromNestedKustomizeDirectories preserves the existing nested-rendering API.
+// New callers that also need precise source and Helm ownership should use
+// LoadResourcesFromKustomizeDirectories.
+func LoadResourcesFromNestedKustomizeDirectories(ctx context.Context, basePath string) (map[string][]workloadinterface.IMetadata, []string) {
+	if isKustomizeDirectory(basePath) || IsKustomizeFile(basePath) {
+		return nil, nil
+	}
+
+	kustomizeDirs, discoveryErrs := listKustomizeDirs(basePath, nil)
+	for _, err := range discoveryErrs {
+		logger.L().Ctx(ctx).Warning("Skipping path while discovering Kustomize directories", helpers.Error(err))
+	}
+
+	sourceToWorkloads := map[string][]workloadinterface.IMetadata{}
+	renderedDirs := make([]string, 0, len(kustomizeDirs))
+	for _, dir := range kustomizeDirs {
+		wls, _, err := LoadResourcesFromKustomizeDirectory(ctx, dir)
+		if err != nil {
+			logger.L().Ctx(ctx).Warning("Skipping Kustomize directory that failed to render; its files remain available to the plain-manifest loader",
+				helpers.String("path", dir), helpers.Error(err))
+			continue
+		}
+		maps.Copy(sourceToWorkloads, wls)
+		renderedDirs = append(renderedDirs, dir)
+	}
+
+	return sourceToWorkloads, renderedDirs
+}
+
+// LoadResourcesFromTerraform loads Kubernetes resources embedded in Terraform files under
+// basePath. Unlike the Helm and Kustomize loaders, an explicit .tf file is scanned on its own
+// (Terraform files are not self-contained the way a chart or kustomization is), but a directory
+// input is discovered recursively: every directory under basePath that contains .tf files is
+// scanned, so a module nested below the scan root (e.g. modules/<name>/) is not silently skipped.
+func LoadResourcesFromTerraform(ctx context.Context, basePath string) (map[string][]workloadinterface.IMetadata, error) {
+	return LoadResourcesFromTerraformFiltered(ctx, basePath, nil)
+}
+
+// LoadResourcesFromTerraformFiltered behaves like LoadResourcesFromTerraform, leaving out
+// the files and directories filter excludes. When workspace containment is configured via workspaceOpt,
+// files and directories resolving outside the workspace are contained or skipped.
+func LoadResourcesFromTerraformFiltered(ctx context.Context, basePath string, filter *PathFilter, workspaceOpt ...string) (map[string][]workloadinterface.IMetadata, error) {
+	workloads, _, err := LoadResourcesFromTerraformFilteredWithSkips(ctx, basePath, filter, workspaceOpt...)
+	return workloads, err
+}
+
+// LoadResourcesFromTerraformFilteredWithSkips also reports nested modules that
+// failed to render, so best-effort repository scans can mark coverage incomplete.
+func LoadResourcesFromTerraformFilteredWithSkips(ctx context.Context, basePath string, filter *PathFilter, workspaceOpt ...string) (map[string][]workloadinterface.IMetadata, []SkippedManifest, error) {
+	var workspaceDir string
+	if len(workspaceOpt) > 0 {
+		workspaceDir = workspaceOpt[0]
+	}
+
+	if IsTerraformFile(basePath) {
+		if filter.Excluded(basePath, false) {
+			return nil, nil, nil
+		}
+		if workspaceDir != "" && !pathcontainment.IsPathContained(workspaceDir, basePath) {
+			return nil, nil, fmt.Errorf("%w: Terraform file %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, basePath)
+		}
+		dir := filepath.Dir(basePath)
+		td := NewTerraformDirectory(dir, workspaceDir)
+		wls, errs := td.GetWorkloads(dir)
+		if len(errs) > 0 {
+			return wls, nil, fmt.Errorf("failed to render Terraform resources from %q: %w", dir, errors.Join(errs...))
+		}
+		return wls, nil, nil
+	}
+
+	dirs, discoveryErrs := listTerraformDirs(basePath, filter)
+	for _, err := range discoveryErrs {
+		logger.L().Ctx(ctx).Warning("Skipping path while discovering Terraform directories", helpers.Error(err))
+	}
+	if len(dirs) == 0 {
+		return nil, nil, nil
+	}
+
+	explicitTerraformDir := isTerraformDirectory(basePath)
+
+	sourceToWorkloads := map[string][]workloadinterface.IMetadata{}
+	var skips []SkippedManifest
+	for _, dir := range dirs {
+		if workspaceDir != "" && !pathcontainment.IsPathContained(workspaceDir, dir) {
+			if explicitTerraformDir && dir == basePath {
+				return nil, skips, fmt.Errorf("%w: Terraform directory %q outside workspace root", pathcontainment.ErrPathEscapesWorkspace, dir)
+			}
+			logger.L().Ctx(ctx).Warning("Skipping Terraform directory outside workspace root", helpers.String("path", dir))
+			continue
+		}
+		td := NewTerraformDirectory(dir, workspaceDir)
+		wls, dirErrs := td.GetWorkloads(dir)
+		if len(dirErrs) > 0 {
+			// Override blocks with no primary definition are skipped without
+			// affecting the rest of the configuration, so the workloads it
+			// defines are kept. The configuration error is still reported.
+			overridesOnly := onlyTerraformMissingOverrideTargets(dirErrs)
+			if explicitTerraformDir && dir == basePath {
+				if overridesOnly {
+					maps.Copy(sourceToWorkloads, wls)
+				}
+				return sourceToWorkloads, skips, fmt.Errorf("failed to render Terraform resources from %q: %w", dir, errors.Join(dirErrs...))
+			}
+			if overridesOnly {
+				logger.L().Ctx(ctx).Warning("Nested Terraform configuration has override blocks that could not be applied; scanning the resources it defines without them",
+					helpers.String("path", dir), helpers.Error(errors.Join(dirErrs...)))
+				skips = append(skips, SkippedManifest{Path: dir, Reason: "some Terraform override blocks could not be applied; see scan logs for details"})
+				maps.Copy(sourceToWorkloads, wls)
+				continue
+			}
+			logger.L().Ctx(ctx).Warning("Skipping nested Terraform configuration that failed to render", helpers.String("path", dir), helpers.Error(errors.Join(dirErrs...)))
+			// HCL diagnostics contain source filenames and resource labels that
+			// report anonymization cannot safely identify; keep them in logs.
+			skips = append(skips, SkippedManifest{Path: dir, Reason: "failed to render Terraform configuration; see scan logs for details"})
+			continue
+		}
+		maps.Copy(sourceToWorkloads, wls)
+	}
+	return sourceToWorkloads, skips, nil
+}
+
+// LoadResourcesFromFiles globs input for plain YAML/JSON manifests and loads them. renderedCharts
+// are the chart directories LoadResourcesFromHelmCharts already rendered; their templates are left
+// to that render and skipped here. Pass nil to scan everything (e.g. when no charts were rendered).
+func LoadResourcesFromFiles(ctx context.Context, input, rootPath string, renderedCharts []string) (map[string][]workloadinterface.IMetadata, []SkippedManifest, error) {
+	return LoadResourcesFromFilesFiltered(ctx, input, rootPath, renderedCharts, nil)
+}
+
+// LoadResourcesFromFilesFiltered behaves like LoadResourcesFromFiles, leaving out the
+// manifests filter excludes. When workspace containment is configured via workspaceOpt,
+// files whose symlink targets resolve outside the workspace are skipped while preserving
+// processing for contained files.
+func LoadResourcesFromFilesFiltered(ctx context.Context, input, rootPath string, renderedCharts []string, filter *PathFilter, workspaceOpt ...string) (map[string][]workloadinterface.IMetadata, []SkippedManifest, error) {
+	// skip the plain-YAML glob for a kustomize directory; the kustomize render handles it
+	if isKustomizeDirectory(input) {
+		return nil, nil, nil
+	}
+
+	var workspaceDir string
+	if len(workspaceOpt) > 0 {
+		workspaceDir = workspaceOpt[0]
+	}
+
+	files, errs := listFiles(input, filter)
+	if len(errs) > 0 {
+		discoveryErr := fmt.Errorf("failed to discover all manifest files for %q: %w", input, errors.Join(errs...))
+		if len(files) == 0 {
+			return nil, nil, discoveryErr
+		}
+		logger.L().Ctx(ctx).Warning("Continuing with manifest files found before a discovery error", helpers.Error(discoveryErr))
+	}
+	if len(files) == 0 {
+		if filter != nil {
+			return nil, nil, fmt.Errorf("%w for input %q; path exclusions are in effect", ErrNoManifestFiles, input)
+		}
+		return nil, nil, fmt.Errorf("%w for input %q", ErrNoManifestFiles, input)
+	}
+
+	// skip the plain-YAML glob for the templates of charts the helm render already covered.
+	files = excludeHelmTemplateFiles(files, renderedCharts)
+
+	// chart metadata files (Chart.yaml, Chart.lock) are not manifests and carry
+	// a top-level apiVersion per Helm's own schema; drop them so they are never
+	// flagged as skipped manifests.
+	files = excludeHelmChartMetadataFiles(files)
+
+	var skips []SkippedManifest
+	if workspaceDir != "" {
+		containedFiles := make([]string, 0, len(files))
+		for _, f := range files {
+			if !pathcontainment.IsPathContained(workspaceDir, f) {
+				logger.L().Ctx(ctx).Warning("Skipping file outside workspace root", helpers.String("path", f), helpers.String("workspace", workspaceDir))
+				skips = append(skips, SkippedManifest{Path: f, Reason: "file or symlink target escapes workspace root"})
+				continue
+			}
+			containedFiles = append(containedFiles, f)
+		}
+		files = containedFiles
+	}
+
+	// excludeHelmTemplateFiles already dropped the templates of every rendered chart, so a
+	// template still here belongs to a chart that was not rendered. Scanning it as plain YAML
+	// would report it without its values or chart context. Symlink targets are checked too,
+	// as excludeHelmTemplateFiles does. A template named as the input is still scanned.
+	if !isFile(input) {
+		manifestFiles := files[:0]
+		for _, f := range files {
+			if slices.ContainsFunc(pathAliases(f), isUnrenderedHelmTemplate) {
+				skips = append(skips, SkippedManifest{Path: f, Reason: unrenderedHelmTemplateReason})
+				continue
+			}
+			manifestFiles = append(manifestFiles, f)
+		}
+		files = manifestFiles
+	}
+
+	workloads, loadSkips, loadErrs := loadFiles(rootPath, files)
+	skips = append(skips, loadSkips...)
+	if len(loadErrs) > 0 {
+		loadErr := fmt.Errorf("%w from %q: %w", ErrManifestsNotLoaded, input, errors.Join(loadErrs...))
+		// Directory and glob scans have historically been best effort. Keep the
+		// valid resources from mixed inputs, but make the skipped files visible.
+		// An explicitly requested file, or an input with no usable resources,
+		// remains a hard failure because returning success would scan nothing or
+		// conceal corruption in the exact file the user requested.
+		if isFile(input) || len(workloads) == 0 {
+			return workloads, skips, loadErr
+		}
+		logger.L().Ctx(ctx).Warning("Skipping invalid manifest files", helpers.Error(loadErr))
+	}
+
+	return workloads, skips, nil
+}
+
+func loadFiles(rootPath string, filePaths []string) (map[string][]workloadinterface.IMetadata, []SkippedManifest, []error) {
+	workloads := make(map[string][]workloadinterface.IMetadata, 0)
+	errs := []error{}
+	skips := []SkippedManifest{}
+	for i := range filePaths {
+		f, mapped, err := loadFile(filePaths[i])
+		if err != nil {
+			// Oversized files are recorded as skipped manifests rather than aborting the
+			// entire scan - a single attacker-supplied huge file in a repo must not
+			// deny service to the rest of the manifests.
+			if errors.Is(err, ErrFileTooLarge) {
+				skips = append(skips, SkippedManifest{Path: filePaths[i], Reason: err.Error()})
+				// Still append to errs so LoadResourcesFromFilesFiltered's best-effort
+				// vs hard-failure logic is preserved: directory scans warn, single-file
+				// inputs return the error to the caller.
+				errs = append(errs, err)
+				continue
+			}
+			errs = append(errs, err)
+			skips = append(skips, SkippedManifest{Path: filePaths[i], Reason: "read error: " + err.Error()})
+			continue
+		}
+		if len(f) == 0 {
+			continue // empty file
+		}
+
+		w, e := ReadFile(f, getFileFormat(filePaths[i]))
+		if mapped {
+			m := mmap.MMap(f)
+			if errUnmap := m.Unmap(); errUnmap != nil {
+				logger.L().Warning("failed to unmap file", helpers.String("path", filePaths[i]), helpers.Error(errUnmap))
+			}
+		}
+
+		if e != nil {
+			errs = append(errs, fmt.Errorf("failed to parse %q: %w", filePaths[i], e))
+			skips = append(skips, SkippedManifest{Path: filePaths[i], Reason: "parse error: " + e.Error()})
+		}
+		if len(w) != 0 {
+			path := filePaths[i]
+			if _, ok := workloads[path]; !ok {
+				workloads[path] = []workloadinterface.IMetadata{}
+			}
+			wSlice := workloads[path]
+			for j := range w {
+				lw := localworkload.NewLocalWorkload(w[j].GetObject())
+				if relPath, err := RelativeToRoot(rootPath, path); err == nil {
+					lw.SetPath(fmt.Sprintf("%s:%d", relPath, j))
+				} else {
+					lw.SetPath(fmt.Sprintf("%s:%d", path, j))
+				}
+				wSlice = append(wSlice, lw)
+			}
+			workloads[path] = wSlice
+		}
+	}
+	return workloads, skips, errs
+}
+
+// isUnrenderedHelmTemplate reports whether path lives below the templates/
+// directory of a Helm chart, detected with the same chart-directory check
+// chart discovery uses.
+func isUnrenderedHelmTemplate(path string) bool {
+	if !strings.Contains(filepath.ToSlash(path), "/templates/") {
+		return false
+	}
+	dir := filepath.Dir(path)
+	for {
+		if filepath.Base(dir) == "templates" {
+			if isChart, err := IsHelmDirectory(filepath.Dir(dir)); err == nil && isChart {
+				return true
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}
+
+// GetMaxFileSize returns the configured per-file size limit in bytes.
+// It reads MaxFileSizeEnvVar as decimal bytes when set, otherwise defaults to
+// DefaultMaxFileSize. Non-positive, unparsable, or math.MaxInt64 values fall
+// back to the default so the scan stays bounded and limit+1 does not overflow.
+func GetMaxFileSize() int64 {
+	return filesizelimit.GetMaxFileSize()
+}
+
+func getMaxFileSize() int64 {
+	return filesizelimit.GetMaxFileSize()
+}
+
+// loadFile returns the contents of filePath. mapped reports whether data is a
+// memory mapping, which the caller must release with mmap.MMap(data).Unmap().
+func loadFile(filePath string) (data []byte, mapped bool, err error) {
+	cleaned := filepath.Clean(filePath)
+	// O_NONBLOCK so opening a FIFO does not wait for a writer to appear; it
+	// has no effect on reading a regular file, and Windows ignores it.
+	f, err := os.OpenFile(cleaned, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+
+	limit := getMaxFileSize()
+
+	fi, statErr := f.Stat()
+	if statErr != nil {
+		return nil, false, statErr
+	}
+
+	// A FIFO or device reports no size and delivers its content on another
+	// process's schedule: reading one waits until the writer closes, however
+	// little it sent, and would stall the sequential scan behind it. Stat the
+	// opened descriptor so a path swapped after discovery cannot slip past.
+	if !fi.Mode().IsRegular() {
+		return nil, false, fmt.Errorf("%w: %q (%s)", ErrNotRegularFile, filePath, fi.Mode().Type())
+	}
+
+	if fi.Size() > limit {
+		return nil, false, fmt.Errorf("%w: %q size %d exceeds limit %d bytes", ErrFileTooLarge, filePath, fi.Size(), limit)
+	}
+
+	// /proc-style files report 0 whatever they hold, so a regular file with no
+	// known size is read rather than mapped, through a LimitReader at limit+1
+	// that still detects an oversized file; getMaxFileSize never returns
+	// math.MaxInt64.
+	if fi.Size() == 0 {
+		data, err = io.ReadAll(io.LimitReader(f, limit+1))
+		if err != nil {
+			return nil, false, err
+		}
+		if int64(len(data)) > limit {
+			return nil, false, fmt.Errorf("%w: %q size exceeds limit %d bytes", ErrFileTooLarge, filePath, limit)
+		}
+		return data, false, nil
+	}
+
+	// Use mmap to map the file into memory
+	mmapData, err := mmap.Map(f, mmap.RDONLY, 0)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to mmap file %q: %w", filePath, err)
+	}
+
+	return mmapData, true, nil
+}
+func ReadFile(fileContent []byte, fileFormat FileFormat) ([]workloadinterface.IMetadata, error) {
+
+	switch fileFormat {
+	case YAML_FILE_FORMAT:
+		return readYamlFile(fileContent)
+	case JSON_FILE_FORMAT:
+		return readJsonFile(fileContent)
+	default:
+		return nil, nil
+	}
+}
+
+// listFiles returns the absolute file paths and discovery errors for a scan input.
+func listFiles(pattern string, filter *PathFilter) ([]string, []error) {
+	return listFilesOrDirectories(pattern, globManifestFiles, filter)
+}
+
+// listDirs returns the list of absolute paths, full directories path and list of errors. The list of abs paths and full path have the same length
+func listDirs(pattern string, filter *PathFilter) ([]string, []error) {
+	return listFilesOrDirectories(pattern, globDirectories, filter)
+}
+
+// ScanGlobPaths lists files and renderer directories selected by a scan glob.
+func ScanGlobPaths(pattern string, filter *PathFilter) ([]string, []error) {
+	files, fileErrs := listFiles(pattern, filter)
+	dirs, dirErrs := listDirs(pattern, filter)
+	for _, dir := range dirs {
+		if isScanRendererDirectory(dir) {
+			files = append(files, dir)
+		}
+	}
+	return files, append(fileErrs, dirErrs...)
+}
+
+// ScanGlobCollisionPaths lists matched manifest candidates and renderer
+// directories for report destination validation.
+func ScanGlobCollisionPaths(pattern string, filter *PathFilter) ([]string, []error) {
+	return listFilesOrDirectories(pattern, globOutputPaths, filter)
+}
+
+func isScanRendererDirectory(dir string) bool {
+	isHelm, _ := IsHelmDirectory(dir)
+	return isHelm || isKustomizeDirectory(dir) || isTerraformDirectory(dir)
+}
+
+type globPathKind uint8
+
+const (
+	globManifestFiles globPathKind = iota
+	globDirectories
+	globOutputPaths
+)
+
+func listFilesOrDirectories(pattern string, kind globPathKind, filter *PathFilter) ([]string, []error) {
+	var paths []string
+	errs := []error{}
+
+	if !filepath.IsAbs(pattern) {
+		o, _ := os.Getwd()
+		pattern = filepath.Join(o, pattern)
+	}
+
+	if kind != globDirectories && isFile(pattern) {
+		if !filter.Excluded(pattern, false) {
+			paths = append(paths, pattern)
+		}
+		return paths, errs
+	}
+	// A concrete path is an exact scan target. Do not reinterpret a missing
+	// file as a recursive basename pattern and silently scan a nested namesake.
+	if !isDir(pattern) && !hasGlobMeta(pattern) {
+		return paths, errs
+	}
+
+	root, shouldMatch := pattern, "*"
+	if !isDir(pattern) {
+		root = literalDir(pattern)
+		relativePattern, err := filepath.Rel(root, pattern)
+		if err != nil {
+			return paths, append(errs, err)
+		}
+		shouldMatch = relativePattern
+	}
+
+	f, err := glob(root, shouldMatch, kind, filter)
+	paths = append(paths, f...)
+	if err != nil {
+		errs = append(errs, err)
+	}
+
+	return paths, errs
+}
+
+// hasGlobMeta mirrors the set of magic characters recognized by filepath.Match.
+func hasGlobMeta(path string) bool {
+	magicChars := `*?[`
+	if runtime.GOOS != "windows" {
+		magicChars = `*?[\`
+	}
+	return strings.ContainsAny(path, magicChars)
+}
+
+// WorkloadDocuments maps the workloads read from a YAML file, by the index the
+// loader gives them ("<path>:<n>"), to the documents they come from, numbered
+// as gopkg.in/yaml.v3 decodes the file. The two differ once a document yields
+// no workload, such as an empty or comment-only one or one that isn't a
+// Kubernetes object, or yields several, as a List does. A workload that came
+// out of a List maps to -1: it has no document of its own.
+func WorkloadDocuments(data []byte) ([]int, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	var documents []int
+	for i := 0; ; i++ {
+		var node yaml.Node
+		if err := decoder.Decode(&node); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			return nil, fmt.Errorf("document %d: %w", i, err)
+		}
+		doc, err := yaml.Marshal(&node)
+		if err != nil {
+			return nil, fmt.Errorf("document %d: %w", i, err)
+		}
+		// The loader keeps the workloads of a document that also reports an
+		// error, so they are counted here too.
+		workloads, _ := readYamlFile(doc)
+		document := i
+		if len(workloads) > 0 && isListEnvelope(doc) {
+			document = -1
+		}
+		for range workloads {
+			documents = append(documents, document)
+		}
+	}
+	// The loader splits the file into documents on its own, by lines. Where it
+	// doesn't split as the decoder does, as with lone CR line breaks, it reads
+	// other workloads than the documents hold, and they can't be matched up.
+	if loaded, _ := readYamlFile(data); len(loaded) != len(documents) {
+		return nil, fmt.Errorf("the loader reads %d workloads from the file and its documents hold %d", len(loaded), len(documents))
+	}
+	return documents, nil
+}
+
+func readYamlFile(yamlFile []byte) (yamlObjs []workloadinterface.IMetadata, err error) {
+	yamlObjs = []workloadinterface.IMetadata{}
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic during YAML parsing: %v", r)
+		}
+	}()
+
+	docs, splitErr := splitYAMLDocuments(yamlFile)
+
+	var parseErrs []error
+	if splitErr != nil {
+		// The scanner stopped before reaching the end of input. Any documents
+		// already split out are still reported below, but the caller must be
+		// told the file was not read in full rather than silently receiving
+		// what looks like a complete document list.
+		parseErrs = append(parseErrs, splitErr)
+	}
+	for i, doc := range docs {
+		var t any
+		if unmarshalErr := yaml.Unmarshal(doc, &t); unmarshalErr != nil {
+			parseErrs = append(parseErrs, fmt.Errorf("document %d: %w", i+1, unmarshalErr))
+			continue
+		}
+		j, conversionErr := convertYamlToJson(t)
+		if conversionErr != nil {
+			parseErrs = append(parseErrs, fmt.Errorf("document %d: %w", i+1, conversionErr))
+			continue
+		}
+		if j == nil {
+			continue
+		}
+		if obj, ok := j.(map[string]any); ok {
+			validationErr := validateManifestAgainstScheme(obj)
+			if validationErr != nil {
+				// yaml.v3 reads YAML 1.2, kubectl reads YAML 1.1, so a bare
+				// yes/no/on/off is a string here and a boolean for the cluster.
+				// Only a document that is already broken gets a second look.
+				if reparsed, ok := reparseAsYAML11(doc); ok && validateManifestAgainstScheme(reparsed) == nil {
+					obj, validationErr = reparsed, nil
+				}
+			}
+			if validationErr != nil {
+				parseErrs = append(parseErrs, fmt.Errorf("document %d: %w", i+1, validationErr))
+			}
+			objects, objectErr := manifestObjectToWorkloads(obj)
+			yamlObjs = append(yamlObjs, objects...)
+			if objectErr != nil {
+				parseErrs = append(parseErrs, fmt.Errorf("document %d: %w", i+1, objectErr))
+			}
+		}
+	}
+
+	return yamlObjs, errors.Join(parseErrs...)
+}
+
+// reparseAsYAML11 reads one document the way kubectl does (sigs.k8s.io/yaml,
+// YAML 1.1 booleans). It reports false if the document does not parse into a
+// mapping. Numbers are decoded as json.Number and then given the types the
+// primary reading gives them, because decoding them as float64 would round an
+// integer above 2^53.
+func reparseAsYAML11(doc []byte) (map[string]any, bool) {
+	var obj map[string]any
+	err := sigsyaml.Unmarshal(doc, &obj, func(d *json.Decoder) *json.Decoder {
+		d.UseNumber()
+		return d
+	})
+	if err != nil || obj == nil {
+		return nil, false
+	}
+	for k, v := range obj {
+		obj[k] = numbersToGoTypes(v)
+	}
+	return obj, true
+}
+
+// numbersToGoTypes replaces every json.Number below v with an int, a uint64
+// or a float64, as yaml.v3 decodes them, without passing an integer through
+// float64. Integers up to the uint64 range keep every digit. Beyond it the YAML
+// library has already rounded the value, and it becomes a float64 as it does in
+// the primary reading.
+func numbersToGoTypes(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			x[k] = numbersToGoTypes(e)
+		}
+	case []any:
+		for i, e := range x {
+			x[i] = numbersToGoTypes(e)
+		}
+	case json.Number:
+		if i, err := strconv.ParseInt(string(x), 10, 0); err == nil {
+			return int(i)
+		}
+		if u, err := strconv.ParseUint(string(x), 10, 64); err == nil {
+			return u
+		}
+		if f, err := strconv.ParseFloat(string(x), 64); err == nil {
+			return f
+		}
+	}
+	return v
+}
+
+// splitYAMLDocuments splits a YAML stream while retaining inline content and directive headers.
+func splitYAMLDocuments(data []byte) ([][]byte, error) {
+	return scanYAMLDocuments(bytes.NewReader(data), len(data)+1)
+}
+
+// scanYAMLDocuments is the reader-based core of splitYAMLDocuments, split out
+// so a scan failure mid-stream can be exercised directly in tests: with a
+// bytes.Reader the underlying Read never fails, so there is no way to observe
+// this error path through splitYAMLDocuments alone.
+func scanYAMLDocuments(r io.Reader, bufMax int) ([][]byte, error) {
+	var docs [][]byte
+	var current bytes.Buffer
+	flushCurrent := func() {
+		if doc := bytes.TrimSpace(current.Bytes()); len(doc) > 0 {
+			docs = append(docs, append([]byte{}, doc...))
+		}
+		current.Reset()
+	}
+	var hasDocumentContent, documentEnded, directiveHeader bool
+
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, bufio.MaxScanTokenSize), bufMax)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		// Directives belong to the next document. After an explicit end marker,
+		// publish the complete document before buffering its successor's header.
+		if len(line) > 0 && line[0] == '%' && (!hasDocumentContent || documentEnded) {
+			if documentEnded {
+				flushCurrent()
+				hasDocumentContent, documentEnded = false, false
+			}
+			directiveHeader = true
+		}
+		if isYAMLDocumentSeparator(line) {
+			keepMarker := directiveHeader
+			if !directiveHeader {
+				flushCurrent()
+			}
+			directiveHeader = false
+			hasDocumentContent, documentEnded = true, false
+			// A document may start on the marker's line. Preserve that line
+			// for the YAML decoder instead of discarding its inline content.
+			if !keepMarker {
+				if rest := bytes.TrimSpace(line[3:]); len(rest) == 0 || rest[0] == '#' {
+					continue
+				}
+			}
+		} else if !directiveHeader {
+			if content := bytes.TrimSpace(line); len(content) > 0 && content[0] != '#' {
+				hasDocumentContent = true
+				documentEnded = isYAMLDocumentEnd(line)
+			}
+		}
+		current.Write(line)
+		current.WriteByte('\n')
+	}
+	if err := scanner.Err(); err != nil {
+		// The scan stopped before reaching the end of input, so any bytes
+		// still buffered in current belong to a document that was never
+		// fully read; discard them rather than treat a truncated document as
+		// complete. Documents already appended to docs were each terminated
+		// by a real "---" separator or an explicit "..." before a directive
+		// header and remain valid, but the caller must still be told the read
+		// did not finish.
+		return docs, fmt.Errorf("scanning YAML input: %w", err)
+	}
+	flushCurrent()
+	return docs, nil
+}
+
+// isYAMLDocumentSeparator recognizes column-zero document-start markers, including CRLF input.
+func isYAMLDocumentSeparator(line []byte) bool {
+	line = bytes.TrimRight(line, "\r")
+	if !bytes.HasPrefix(line, []byte("---")) {
+		return false
+	}
+	return len(line) == 3 || line[3] == ' ' || line[3] == '\t'
+}
+
+// isYAMLDocumentEnd recognizes explicit document ends before a new directive header.
+func isYAMLDocumentEnd(line []byte) bool {
+	line = bytes.TrimRight(line, "\r")
+	return bytes.HasPrefix(line, []byte("...")) &&
+		(len(line) == 3 || line[3] == ' ' || line[3] == '\t')
+}
+
+func readJsonFile(jsonFile []byte) (workloads []workloadinterface.IMetadata, err error) {
+	workloads = []workloadinterface.IMetadata{}
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic during JSON parsing: %v", r)
+		}
+	}()
+
+	// A UTF-8 byte order mark is not part of the JSON text. Windows editors and
+	// PowerShell's Out-File -Encoding utf8 write one, the YAML reader skips it,
+	// and fastjson would reject the whole file at the first byte.
+	jsonFile = bytes.TrimPrefix(jsonFile, []byte("\xef\xbb\xbf"))
+
+	var p fastjson.Parser
+	v, err := p.ParseBytes(jsonFile)
+	if err != nil {
+		if strings.Contains(err.Error(), "unexpected tail") {
+			return workloads, errors.New("multiple top-level JSON values are not supported; use a JSON array or Kubernetes List")
+		}
+		return workloads, err
+	}
+
+	if convertErr := convertFastjsonToWorkloads(v, &workloads); convertErr != nil {
+		return workloads, convertErr
+	}
+
+	return workloads, nil
+}
+
+// convertFastjsonToWorkloads recurses so a manifest nested inside arrays is
+// still collected. Anything that is neither object nor array is skipped rather
+// than failing the file, the way readYamlFile skips a document that is not a
+// mapping.
+func convertFastjsonToWorkloads(v *fastjson.Value, workloads *[]workloadinterface.IMetadata) error {
+	switch v.Type() {
+	case fastjson.TypeObject:
+		objects, err := manifestObjectToWorkloads(convertFastjsonToMap(v))
+		*workloads = append(*workloads, objects...)
+		return err
+	case fastjson.TypeArray:
+		var itemErrs []error
+		for i, val := range v.GetArray() {
+			if err := convertFastjsonToWorkloads(val, workloads); err != nil {
+				itemErrs = append(itemErrs, fmt.Errorf("array item %d: %w", i, err))
+			}
+		}
+		return errors.Join(itemErrs...)
+	}
+	return nil
+}
+
+func convertFastjsonToMap(v *fastjson.Value) map[string]any {
+	if v == nil || v.Type() != fastjson.TypeObject {
+		return nil
+	}
+
+	m := make(map[string]any)
+	v.GetObject().Visit(func(key []byte, val *fastjson.Value) {
+		m[string(key)] = convertFastjsonValue(val)
+	})
+	return m
+}
+
+func convertFastjsonValue(v *fastjson.Value) any {
+	switch v.Type() {
+	case fastjson.TypeObject:
+		return convertFastjsonToMap(v)
+	case fastjson.TypeArray:
+		arr := v.GetArray()
+		res := make([]any, len(arr))
+		for i, val := range arr {
+			res[i] = convertFastjsonValue(val)
+		}
+		return res
+	case fastjson.TypeString:
+		b, _ := v.StringBytes()
+		return string(b)
+	case fastjson.TypeNumber:
+		b := v.MarshalTo(nil)
+		return json.Number(string(b))
+	case fastjson.TypeTrue:
+		return true
+	case fastjson.TypeFalse:
+		return false
+	case fastjson.TypeNull:
+		return nil
+	default:
+		return nil
+	}
+}
+
+// manifestObjectToWorkloads normalizes Kubernetes list envelopes before object
+// envelopes are created. Both YAML and JSON readers use it so the accepted
+// manifest shapes do not depend on the input format.
+func manifestObjectToWorkloads(obj map[string]any) ([]workloadinterface.IMetadata, error) {
+	kind, isList, err := listEnvelopeKind(obj)
+	if err != nil {
+		return nil, err
+	}
+	if isList {
+		return expandListEnvelope(obj, kind)
+	}
+
+	trimManifestNamespace(obj)
+	if o := objectsenvelopes.NewObject(obj); !isNilEnvelope(o) {
+		return []workloadinterface.IMetadata{o}, nil
+	}
+
+	// Only surface as skipped when the document looks like an attempted
+	// Kubernetes manifest (has apiVersion). Files without apiVersion —
+	// values.yaml, CI configs, docker-compose.yaml — are silently ignored
+	// as before. The known Helm chart-metadata files (Chart.yaml,
+	// Chart.lock) are removed earlier by filename in LoadResourcesFromFiles,
+	// so they are never flagged here.
+	if _, hasAPIVersion := obj["apiVersion"]; hasAPIVersion {
+		return nil, fmt.Errorf("not a valid Kubernetes object")
+	}
+	return nil, nil
+}
+
+// trimManifestNamespace trims metadata.namespace once at ingestion so resource
+// IDs, namespace filters, summaries and printers all see the same value. Real
+// namespaces are DNS-1123 labels, so only hand-edited manifests change.
+func trimManifestNamespace(obj map[string]any) {
+	metadata, _ := obj["metadata"].(map[string]any)
+	if ns, ok := metadata["namespace"].(string); ok {
+		metadata["namespace"] = strings.TrimSpace(ns)
+	}
+}
+
+// isNilEnvelope reports whether NewObject returned a nil pointer held in a
+// non-nil interface. The host sensor and cloud provider describe constructors
+// do that when a document carries their apiVersion but does not decode into
+// their struct, and both dereference the receiver in GetObject.
+func isNilEnvelope(o workloadinterface.IMetadata) bool {
+	if o == nil {
+		return true
+	}
+	switch v := reflect.ValueOf(o); v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
+}
+
+// listEnvelopeKind recognizes the canonical List kind and typed list
+// envelopes such as PodList. A typed list has no resource identity of its own;
+// requiring that property prevents a normal named CR such as AllowList from
+// being classified as a list merely because its kind ends in "List".
+func listEnvelopeKind(obj map[string]any) (kind string, isList bool, err error) {
+	kindValue, hasKind := obj["kind"]
+	if !hasKind {
+		return "", false, nil
+	}
+	kind, ok := kindValue.(string)
+	if !ok {
+		return "", false, fmt.Errorf("kind must be a string")
+	}
+	if kind == string(workloadinterface.TypeListWorkloads) {
+		return kind, true, nil
+	}
+	if !strings.HasSuffix(kind, string(workloadinterface.TypeListWorkloads)) || manifestHasIdentity(obj) {
+		return kind, false, nil
+	}
+	return kind, true, nil
+}
+
+func manifestHasIdentity(obj map[string]any) bool {
+	metadata, ok := obj["metadata"].(map[string]any)
+	if !ok {
+		return false
+	}
+	for _, field := range []string{"name", "generateName"} {
+		if value, ok := metadata[field].(string); ok && value != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func expandListEnvelope(obj map[string]any, listKind string) ([]workloadinterface.IMetadata, error) {
+	if _, ok := obj["items"].([]any); !ok {
+		return nil, fmt.Errorf("%s.items must be an array", listKind)
+	}
+
+	data, err := json.Marshal(obj)
+	if err != nil {
+		return nil, fmt.Errorf("invalid %s: %w", listKind, err)
+	}
+	decoded, _, err := unstructured.UnstructuredJSONScheme.Decode(data, nil, nil)
+	if err != nil {
+		return nil, fmt.Errorf("invalid %s: %w", listKind, err)
+	}
+	list, ok := decoded.(*unstructured.UnstructuredList)
+	if !ok {
+		return nil, fmt.Errorf("%s.items must be an array", listKind)
+	}
+	restoreTypedListItemTypeMeta(list, listKind)
+
+	workloads := make([]workloadinterface.IMetadata, 0, len(list.Items))
+	for i := range list.Items {
+		normalized, normalizeErr := manifestObjectToWorkloads(list.Items[i].Object)
+		if normalizeErr != nil {
+			return nil, fmt.Errorf("%s.items[%d]: %w", listKind, i, normalizeErr)
+		}
+		if len(normalized) == 0 {
+			return nil, fmt.Errorf("%s.items[%d] is not a Kubernetes object", listKind, i)
+		}
+		workloads = append(workloads, normalized...)
+	}
+
+	return workloads, nil
+}
+
+// restoreTypedListItemTypeMeta fills each missing field independently. The
+// Kubernetes unstructured decoder only inherits the parent type metadata when
+// both fields are absent, so an item that supplies just one of kind or
+// apiVersion would otherwise remain only partially identified. Explicit item
+// values remain authoritative.
+func restoreTypedListItemTypeMeta(list *unstructured.UnstructuredList, listKind string) {
+	if listKind == string(workloadinterface.TypeListWorkloads) {
+		return
+	}
+
+	itemKind := strings.TrimSuffix(listKind, string(workloadinterface.TypeListWorkloads))
+	listAPIVersion := list.GetAPIVersion()
+	for i := range list.Items {
+		if list.Items[i].GetKind() == "" {
+			list.Items[i].SetKind(itemKind)
+		}
+		if list.Items[i].GetAPIVersion() == "" {
+			list.Items[i].SetAPIVersion(listAPIVersion)
+		}
+	}
+}
+
+func convertYamlToJson(i any) (any, error) {
+	switch x := i.(type) {
+	case map[any]any:
+		m2 := make(map[string]any, len(x))
+		for k, v := range x {
+			var keyStr string
+			switch s := k.(type) {
+			case string:
+				keyStr = s
+			case nil:
+				keyStr = "null"
+			default:
+				keyStr = fmt.Sprintf("%v", k)
+			}
+			if _, exists := m2[keyStr]; exists {
+				return nil, fmt.Errorf("YAML keys collide after conversion to JSON key %q", keyStr)
+			}
+			converted, err := convertYamlToJson(v)
+			if err != nil {
+				return nil, fmt.Errorf("key %q: %w", keyStr, err)
+			}
+			m2[keyStr] = converted
+		}
+		return m2, nil
+	case map[string]any:
+		// Recurse into values: yaml.v3 decodes a nested mapping with a
+		// non-string key (e.g. `1:` or an unquoted YAML 1.1 `on:`) as
+		// map[interface{}]interface{} even under a string-keyed parent; it
+		// would otherwise survive and break json.Marshal when OPA builds its
+		// input (issue #2833).
+		for k, v := range x {
+			converted, err := convertYamlToJson(v)
+			if err != nil {
+				return nil, fmt.Errorf("key %q: %w", k, err)
+			}
+			x[k] = converted
+		}
+		return x, nil
+	case []any:
+		for i, v := range x {
+			converted, err := convertYamlToJson(v)
+			if err != nil {
+				return nil, fmt.Errorf("index %d: %w", i, err)
+			}
+			x[i] = converted
+		}
+		return x, nil
+	}
+	return i, nil
+}
+
+// removedButRealKinds are built-in Kubernetes kinds the bundled client-go scheme
+// no longer registers because the API itself was removed — not renamed, not
+// mistyped. A manifest still carrying one of these is legitimate historical
+// input (PodSecurityPolicy YAMLs are still common in older Helm charts), so it
+// must not be reported as a typo.
+var removedButRealKinds = map[schema.GroupKind]struct{}{
+	{Group: "policy", Kind: "PodSecurityPolicy"}:               {}, // removed in Kubernetes 1.25
+	{Group: "policy", Kind: "PodSecurityPolicyList"}:           {},
+	{Group: "auditregistration.k8s.io", Kind: "AuditSink"}:     {}, // removed in Kubernetes 1.19
+	{Group: "auditregistration.k8s.io", Kind: "AuditSinkList"}: {},
+}
+
+// validateManifestAgainstScheme checks a parsed YAML document against the
+// Kubernetes type scheme bundled with client-go. It is intentionally narrow:
+//
+//   - Documents without an apiVersion (values.yaml, Chart.yaml, CI configs)
+//     are ignored, matching the existing non-manifest handling.
+//   - Documents whose group is not registered in the client-go scheme are
+//     custom resources (CRDs) and are ignored — a CRD is not a typo.
+//   - A kind that no version of a built-in group registers is reported:
+//     Kubernetes forbids CRDs in built-in groups, so such a kind is reliably
+//     a typo (e.g. apps/v1 kind Deplyment) — unless the kind is a known
+//     removal (see removedButRealKinds), which is left alone.
+//   - A known kind in an unknown version (e.g. a future apiVersion) is left
+//     alone, since kubescape deliberately scans resources newer than the
+//     bundled scheme.
+//   - A registered kind that fails to decode (for example a string where a
+//     number is expected) is reported as structurally invalid.
+//
+// List envelopes are recursed into so a bad built-in resource nested inside a
+// List or typed list is surfaced too. The document is still loaded and scanned
+// by the caller; this only surfaces the missing diagnostic through the existing
+// error path.
+func validateManifestAgainstScheme(obj map[string]any) error {
+	var errs []error
+	if err := validateSingleManifest(obj); err != nil {
+		errs = append(errs, err)
+	}
+	// An items field is application data unless the object is a list envelope.
+	// Use the loader's classification so named custom resources such as AllowList
+	// are not treated as lists merely because of their kind's suffix.
+	if _, isList, _ := listEnvelopeKind(obj); !isList {
+		return errors.Join(errs...)
+	}
+	if items, ok := obj["items"].([]any); ok {
+		for i, item := range items {
+			if itemObj, ok := item.(map[string]any); ok {
+				if err := validateManifestAgainstScheme(itemObj); err != nil {
+					errs = append(errs, fmt.Errorf("item %d: %w", i, err))
+				}
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// validateSingleManifest validates one document's own type metadata and
+// structure, without descending into a list envelope.
+func validateSingleManifest(obj map[string]any) error {
+	apiVersion, _ := obj["apiVersion"].(string)
+	kind, _ := obj["kind"].(string)
+	if apiVersion == "" || kind == "" {
+		// Not a Kubernetes manifest (or missing type metadata); nothing to
+		// validate against the scheme.
+		return nil
+	}
+
+	gvk := schema.FromAPIVersionAndKind(apiVersion, kind)
+
+	if !scheme.Scheme.IsGroupRegistered(gvk.Group) {
+		// Unregistered group: a custom resource that is not part of the
+		// client-go scheme by design. Skip silently to avoid false positives.
+		return nil
+	}
+
+	if len(scheme.Scheme.VersionsForGroupKind(gvk.GroupKind())) == 0 {
+		if _, removed := removedButRealKinds[gvk.GroupKind()]; removed {
+			// A real kind dropped from the bundled scheme, not a typo.
+			return nil
+		}
+		// The group is built-in but no version of it registers this kind, so
+		// the kind itself is a typo rather than a future apiVersion.
+		return fmt.Errorf("%s %q is not a valid Kubernetes kind", apiVersion, kind)
+	}
+
+	if !scheme.Scheme.Recognizes(gvk) {
+		// A known kind in a version the bundled scheme does not register yet
+		// (e.g. autoscaling/v99): there is no concrete type to decode into, so
+		// structural validation is not possible. This is not a typo.
+		return nil
+	}
+
+	data, err := json.Marshal(obj)
+	if err != nil {
+		return fmt.Errorf("failed to re-encode %s %q for validation: %w", apiVersion, kind, err)
+	}
+	if _, _, err := scheme.Codecs.UniversalDeserializer().Decode(data, nil, nil); err != nil {
+		return fmt.Errorf("%s %q is structurally invalid: %w", apiVersion, kind, err)
+	}
+	return nil
+}
+
+func IsYaml(filePath string) bool {
+	return slices.Contains(YAML_PREFIX, strings.ToLower(strings.TrimPrefix(filepath.Ext(filePath), ".")))
+}
+
+func IsJson(filePath string) bool {
+	return slices.Contains(JSON_PREFIX, strings.ToLower(strings.TrimPrefix(filepath.Ext(filePath), ".")))
+}
+
+// OutputCollisionFileFormat identifies files that could be scan inputs for collision checks.
+func OutputCollisionFileFormat(filePath string) FileFormat {
+	ext := strings.ToLower(filepath.Ext(filePath))
+	switch {
+	case ext == ".tf":
+		return TerraformFileFormat
+	case ext == ".json" || IsJson(filePath):
+		return JSON_FILE_FORMAT
+	case ext == ".yaml" || ext == ".yml" || IsYaml(filePath):
+		return YAML_FILE_FORMAT
+	default:
+		return ""
+	}
+}
+
+func glob(root, pattern string, kind globPathKind, filter *PathFilter) ([]string, error) {
+	var matches, rendererDirs []string
+	// Basename-only patterns have historically matched at every depth.
+	separator := string(filepath.Separator)
+	patternSeparators := strings.Count(pattern, separator)
+	matchRelativePath := patternSeparators > 0
+	fixedDepth := matchRelativePath && !strings.Contains(pattern, "**")
+
+	// filepath.WalkDir does not follow symlinks, the root included, so a scan of a
+	// directory given as a symlink (a linked checkout, say) would list nothing.
+	// Walk its target and report each path under the root as given, which is
+	// the form the rest of the scan keeps.
+	walkRoot := root
+	if info, err := os.Lstat(root); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			walkRoot = resolved
+		}
+	}
+
+	err := filepath.WalkDir(walkRoot, func(path string, entry os.DirEntry, err error) error {
+		if walkRoot != root {
+			if rel, relErr := filepath.Rel(walkRoot, path); relErr == nil {
+				path = filepath.Join(root, rel)
+			}
+		}
+		if err != nil {
+			return err
+		}
+
+		isDirectory := entry.IsDir()
+		checkSymlink := kind == globOutputPaths && matchRelativePath && entry.Type()&os.ModeSymlink != 0
+		excluded := filter.Excluded(path, isDirectory)
+		if excluded && !checkSymlink {
+			if isDirectory {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
+		match, name := filepath.Match, filepath.Base(path)
+		var next error
+		if matchRelativePath {
+			name, err = filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			match = doublestar.PathMatch
+			if fixedDepth && isDirectory && strings.Count(name, separator) >= patternSeparators {
+				next = filepath.SkipDir
+			}
+		}
+		if kind == globOutputPaths {
+			if checkSymlink {
+				matches = append(matches, globFilesThroughSymlink(path, name, pattern, filter)...)
+			}
+			if excluded || !isDirectory && OutputCollisionFileFormat(path) == "" {
+				return next
+			}
+		} else if isDirectory != (kind == globDirectories) || (!isDirectory && !IsYaml(path) && !IsJson(path)) {
+			return next
+		}
+		matched, err := match(pattern, name)
+		if err != nil {
+			return err
+		}
+		if !matched && kind == globOutputPaths && matchRelativePath && !isDirectory {
+			// Legacy direct file matches can use syntax with different meanings in doublestar.
+			matched, _ = filepath.Match(pattern, name)
+		}
+		if !matched {
+			return next
+		}
+		if kind == globOutputPaths && isDirectory {
+			if isScanRendererDirectory(path) {
+				rendererDirs = append(rendererDirs, path)
+			}
+		} else if kind != globOutputPaths || isGlobRegularFile(path, entry) {
+			matches = append(matches, path)
+		}
+		return next
+	})
+	return append(matches, rendererDirs...), err
+}
+
+// globFilesThroughSymlink keeps the bounded directory-symlink matches of filepath.Glob.
+func globFilesThroughSymlink(link, relativePath, pattern string, filter *PathFilter) []string {
+	separator := string(filepath.Separator)
+	depth := strings.Count(relativePath, separator) + 1
+	parts := strings.SplitN(pattern, separator, depth+1)
+	if len(parts) <= depth {
+		return nil
+	}
+	matched, _ := filepath.Match(strings.Join(parts[:depth], separator), relativePath)
+	if !matched || filter.Excluded(link, true) || !isDir(link) {
+		return nil
+	}
+	return globFilesAtFixedDepth(link, parts[depth], filter)
+}
+
+func globFilesAtFixedDepth(dir, pattern string, filter *PathFilter) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		// filepath.Glob skips directories it cannot read.
+		return nil
+	}
+
+	component, remaining, nested := strings.Cut(pattern, string(filepath.Separator))
+	var matches []string
+	for _, entry := range entries {
+		matched, _ := filepath.Match(component, entry.Name())
+		if !matched {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if nested {
+			if !filter.Excluded(path, true) && (entry.IsDir() || entry.Type()&os.ModeSymlink != 0 && isDir(path)) {
+				matches = append(matches, globFilesAtFixedDepth(path, remaining, filter)...)
+			}
+		} else if OutputCollisionFileFormat(path) != "" && !filter.Excluded(path, false) && isGlobRegularFile(path, entry) {
+			matches = append(matches, path)
+		}
+	}
+	return matches
+}
+
+func isGlobRegularFile(path string, entry os.DirEntry) bool {
+	return entry.Type().IsRegular() || entry.Type()&os.ModeSymlink != 0 && isFile(path)
+}
+
+// isFile checks if a given path is a file
+func isFile(name string) bool {
+	if fi, err := os.Stat(name); err == nil {
+		if fi.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
+// isDir checks if a given path is a directory
+func isDir(name string) bool {
+	if info, err := os.Stat(name); err == nil {
+		if info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func getFileFormat(filePath string) FileFormat {
+	if IsYaml(filePath) {
+		return YAML_FILE_FORMAT
+	} else if IsJson(filePath) {
+		return JSON_FILE_FORMAT
+	} else {
+		return FileFormat(filePath)
+	}
+}

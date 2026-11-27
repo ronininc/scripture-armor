@@ -1,0 +1,38 @@
+{
+  "Provider": "kubernetes",
+  "CheckID": "core_minimize_allowPrivilegeEscalation_containers",
+  "CheckTitle": "Pod sets allowPrivilegeEscalation to false for all containers",
+  "CheckType": [],
+  "ServiceName": "core",
+  "SubServiceName": "",
+  "ResourceIdTemplate": "",
+  "Severity": "high",
+  "ResourceType": "Pod",
+  "ResourceGroup": "container",
+  "Description": "**Kubernetes Pods** are evaluated for explicit `securityContext.allowPrivilegeEscalation: false` in every regular, init, and ephemeral container. An omitted setting defaults to `true`. Pods that declare `windows` in `spec.os.name` are exempt under the Restricted Pod Security Standard v1.25 and later.",
+  "Risk": "Allowing privilege escalation lets processes acquire elevated rights, undermining container isolation. Attackers can abuse setuid paths and capabilities to tamper with workloads (**integrity**), read sensitive data (**confidentiality**), pivot within the cluster, or disrupt services (**availability**).",
+  "RelatedUrl": "",
+  "AdditionalURLs": [
+    "https://kubernetes.io/docs/tasks/configure-pod-container/security-context/",
+    "https://support.icompaas.com/support/solutions/articles/62000234205-minimize-the-admission-of-containers-with-allowprivilegeescalation",
+    "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+  ],
+  "Remediation": {
+    "Code": {
+      "CLI": "",
+      "NativeIaC": "",
+      "Other": "1. Open your Kubernetes Dashboard (or your cloud provider's Kubernetes console) and locate the workload managing the failing Pod (Deployment/StatefulSet/DaemonSet)\n2. Click Edit to modify the manifest (YAML)\n3. Set `securityContext.allowPrivilegeEscalation: false` in each regular and init container in the Pod template\n4. Save the changes and roll out replacement Pods. Recreate standalone Pods with the updated configuration\n5. Set `securityContext.allowPrivilegeEscalation: false` when adding ephemeral containers",
+      "Terraform": "```hcl\nresource \"kubernetes_pod\" \"main\" {\n  metadata {\n    name = \"<example_resource_name>\"\n  }\n  spec {\n    container {\n      name  = \"app\"\n      image = \"nginx\"\n      security_context {\n        allow_privilege_escalation = false # Critical: explicitly disable privilege escalation for the container\n      }\n    }\n  }\n}\n```"
+    },
+    "Recommendation": {
+      "Text": "Set `allowPrivilegeEscalation: false` explicitly in every regular, init, and ephemeral container. Apply **least privilege** by running as non-root, dropping capabilities (`drop: [\"ALL\"]`), avoiding `privileged`, and using `readOnlyRootFilesystem`. Enforce the settings through namespace admission policies such as PSA or OPA and monitor exceptions.",
+      "Url": "https://hub.prowler.com/check/core_minimize_allowPrivilegeEscalation_containers"
+    }
+  },
+  "Categories": [
+    "container-security"
+  ],
+  "DependsOn": [],
+  "RelatedTo": [],
+  "Notes": "Exceptions for containers requiring allowPrivilegeEscalation should be clearly defined and monitored."
+}

@@ -1,0 +1,158 @@
+/* Settings › Places: the place editor. Every class is .pe-; the colours are the shared tokens.
+   Only what the map draws with is kept here, as values the canvas can read. */
+#sys-places-body {container-type:inline-size;min-width:0;flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+
+.pe {
+  /* the map: read by places-editor.js, re-read when the theme flips */
+  --pe-shape-stroke: #2563c9;
+  --pe-shape-fill: rgba(37, 99, 201, 0.16);
+  --pe-vertex-fill: #f8f8fa;
+  --pe-vertex-stroke: #2563c9;
+  --pe-vertex-active-halo: rgba(37, 99, 201, 0.25);
+  --pe-midpoint-fill: rgba(28, 30, 33, 0.6);
+  --pe-context-stroke: #64748b;
+  --pe-context-fill: rgba(100, 116, 139, 0.12);
+  --pe-marker-fill: rgba(71, 85, 105, 0.6);
+}
+html.dark .pe, [data-theme="dark"] .pe {
+  --pe-shape-stroke: #5b9bf0;
+  --pe-shape-fill: rgba(91, 155, 240, 0.16);
+  --pe-vertex-stroke: #5b9bf0;
+  --pe-vertex-active-halo: rgba(91, 155, 240, 0.25);
+  --pe-midpoint-fill: rgba(236, 236, 238, 0.6);
+  --pe-context-stroke: #a1a1aa;
+  --pe-context-fill: rgba(161, 161, 170, 0.12);
+  --pe-marker-fill: rgba(212, 212, 216, 0.55);
+}
+
+.pe button:disabled {cursor:default;opacity:.45}
+.pe .pe-icon {width:18px;height:18px;flex-shrink:0;fill:currentColor}
+.pe svg.pe-icon[fill="none"] {fill:none}
+
+/* ---- layout ---- */
+.pe-body {flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px;padding-top:4px}
+
+/* ---- left: the place list ---- */
+.pe-sidebar {display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.pe-sidebar__actions {display:flex;gap:8px}
+.pe-sidebar__actions {justify-content:flex-end}
+.pe-sidebar__actions .st-btn--primary {flex:1 1 auto;max-width:220px}
+
+.pe-search {position:relative;display:flex;align-items:center}
+.pe-search .pe-icon {position:absolute;left:12px;width:15px;height:15px;color:var(--color-text-muted);pointer-events:none}
+.st.pe .st-input {font-size:14.5px}
+.st.pe .st-input::placeholder {color:var(--color-text-muted)}
+.st.pe .st-btn:not(.st-btn--primary) {background:transparent}
+.st.pe .st-input.select {padding-right:32px}
+.st.pe .pe-search .st-input {padding-left:36px;font-size:14px}
+.st.pe .st-input--mono {font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+
+.pe-list {flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:4px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-alt)}
+.pe .pe-place {width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--color-text-strong);text-align:left;flex-shrink:0}
+.pe .pe-place:hover {background:var(--color-hover)}
+.pe-place__icon {width:32px;height:32px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--color-hover);color:var(--color-text-muted)}
+.pe .pe-place__icon .pe-icon {width:17px;height:17px}
+.pe-place__text {flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pe-place__name {font-size:14.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-place__meta {font-size:12px;color:var(--color-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-place__code {font-family:var(--font-mono);font-size:11.5px;color:var(--color-text-muted)}
+.pe .pe-place[aria-selected="true"] {background:var(--color-accent-tint);box-shadow:inset 0 0 0 1px var(--color-focus-ring)}
+.pe-place[aria-selected="true"] .pe-place__icon {background:var(--color-accent);color:var(--color-accent-ink)}
+.pe-place[aria-selected="true"] .pe-place__name {font-weight:600}
+.pe-place[aria-selected="true"] .pe-place__code {color:var(--color-accent)}
+.pe-list__note {margin:0;padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--color-text-muted)}
+.pe-sidebar__count {padding:0 4px 4px;font-size:12.5px;color:var(--color-text-muted)}
+
+/* ---- right: the form and the map ---- */
+.pe-editor {display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
+/* a wrapping row: whichever fields the type shows share the width, so a hidden one leaves no hole */
+.pe-form {display:flex;flex-wrap:wrap;gap:12px;margin:0;padding:0;border:0;min-width:0}
+.st .pe-form .st-field {gap:6px;margin:0;flex:1 1 140px}
+.st .pe-form .st-field:first-child {flex:2 1 220px} /* the name */
+.st .pe-form .st-label {margin:0;font-size:12.5px;font-weight:400;color:var(--color-text-muted)}
+/* read-only while not editing: the values, not greyed-out controls */
+.st .pe-form:disabled .st-input {opacity:1;background-color:transparent;background-image:none;border-color:var(--color-border);color:var(--color-text-strong);-webkit-text-fill-color:var(--color-text-strong)}
+
+.pe-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px;border:1px dashed var(--color-field-border);border-radius:14px;color:var(--color-text-muted);text-align:center;font-size:14px}
+.pe-empty strong {color:var(--color-text-strong);font-size:15px}
+
+.pe-map {container:pe-map / inline-size;position:relative;flex:1;min-height:320px;overflow:hidden;border:1px solid var(--color-border);border-radius:14px;background:#263238}
+.pe-map__canvas {position:absolute;inset:0}
+.pe-map:fullscreen {border:0;border-radius:0}
+.pe-map.is-deleting .ol-viewport {cursor:crosshair}
+
+.pe-toolbar {position:absolute;z-index:2;display:flex;align-items:center;gap:2px;padding:4px;border-radius:12px;background:var(--color-surface-raised);box-shadow:var(--shadow-float)}
+.pe-toolbar--tools {top:12px;left:12px}
+.pe-toolbar--view {top:12px;right:12px}
+.pe .pe-tool {height:36px;min-width:36px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:9px;background:transparent;color:var(--color-icon);font-size:13px}
+.pe .pe-tool .pe-icon {width:18px;height:18px}
+.pe .pe-tool:hover:not(:disabled) {background:var(--color-hover)}
+.pe .pe-tool[aria-pressed="true"] {background:var(--color-accent-tint);color:var(--color-accent);font-weight:600}
+.pe .pe-tool--icon {padding:0;width:36px}
+.pe .pe-tool:disabled {opacity:.35}
+.pe-toolbar__sep {width:1px;align-self:stretch;margin:6px 2px;background:var(--color-field-border)}
+
+.pe-map__hint {position:absolute;z-index:2;left:12px;bottom:12px;max-width:calc(100% - 300px);display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;background:var(--color-surface-raised);box-shadow:var(--shadow-float);font-size:12.5px;color:var(--color-text)}
+.pe-map__hint strong {color:var(--color-text-strong);font-weight:600;white-space:nowrap}
+.pe-map__hint-sep {width:1px;height:12px;flex-shrink:0;background:var(--color-field-border)}
+
+.pe-toolbar--layers {right:12px;bottom:26px}
+.pe .pe-segment {height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:8px;background:transparent;color:var(--color-icon);font-size:12.5px;white-space:nowrap}
+.pe .pe-segment .pe-icon {width:15px;height:15px}
+.pe .pe-segment:hover {background:var(--color-hover)}
+.pe .pe-segment[aria-checked="true"] {background:var(--color-accent);color:var(--color-accent-ink);font-weight:600}
+
+.pe-attribution {position:absolute;z-index:1;right:0;bottom:0;max-width:100%;padding:2px 8px;border-top-left-radius:8px;background:var(--color-surface-raised);color:var(--color-text-muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pe-attribution a {color:inherit}
+
+.pe-paste {position:absolute;z-index:3;left:12px;right:12px;top:60px;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:var(--color-surface-raised);box-shadow:var(--shadow-menu)}
+.st.pe .pe-paste textarea {height:auto;min-height:130px;padding:10px 12px;font:12px/1.4 var(--font-mono);resize:vertical}
+.pe-paste__actions {display:flex;justify-content:flex-end;gap:8px}
+
+/* the map's own width decides: tool labels go first, then the hint moves above the style switch */
+@container pe-map (max-width: 760px) {
+  .pe .pe-tool__label {display:none}
+  .pe .pe-tool:not(.pe-tool--icon) {width:36px;padding:0}
+  .pe-map__hint {max-width:none;right:12px;bottom:72px}
+}
+@container pe-map (max-width: 470px) {
+  .pe-toolbar--tools {flex-wrap:wrap;max-width:calc(100% - 24px)}
+  .pe-toolbar--view {top:auto;bottom:108px}
+  .pe-map__hint {bottom:72px}
+}
+
+/* ---- footer ---- */
+.pe-footer {flex-shrink:0;display:flex;align-items:center;gap:10px;margin-top:16px;padding:14px 0 2px;border-top:1px solid var(--color-border)}
+.pe-feedback {font-size:13px;color:var(--color-text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pe-feedback:empty {display:none}
+.pe-feedback[data-error=true] {color:var(--color-danger)}
+.place-busy:before {content:'';display:inline-block;width:11px;height:11px;border:2px solid var(--color-field-border);border-top-color:var(--color-accent);border-radius:50%;animation:place-spin 1s linear infinite;margin-right:7px;vertical-align:-2px}
+@keyframes place-spin {to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {.place-busy:before {animation:none}}
+
+/* the toolbar's tooltip: the hub does not load the viewer's map.css */
+#toolbar-tooltip {position:fixed;z-index:1000;padding:3px 9px;border:1px solid var(--color-pill-border);border-radius:var(--radius-lg);background:var(--color-surface-alt);color:var(--color-text);font-size:var(--fs-xs);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 120ms ease-out;box-shadow:var(--shadow-md)}
+#toolbar-tooltip.show {opacity:1}
+
+/* the "enable places" question, shown once */
+.place-setup {max-width:430px;border:1px solid var(--color-border);border-radius:var(--radius-xl);padding:var(--space-6);background:var(--color-surface);color:var(--color-text-strong);box-shadow:0 12px 40px #0002}
+.place-setup::backdrop {background:#0f172a66}
+.place-setup h3 {margin:0 0 12px;font-size:var(--fs-xl)}
+.place-setup p {font-size:var(--fs-base);line-height:1.6}
+.place-setup code {display:block;overflow-wrap:anywhere;background:var(--color-surface-alt);padding:10px;border-radius:var(--radius-md);font-size:var(--fs-sm)}
+.place-top {display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+
+/* ---- narrow: the list over the map ---- */
+@container (max-width: 860px) {
+  .pe-body {grid-template-columns:1fr;grid-template-rows:auto auto;align-content:start;overflow-y:auto;gap:16px}
+  .pe-sidebar, .pe-editor {min-height:auto}
+  .pe-list {max-height:200px;flex:none}
+  .pe-map {flex:none;height:380px}
+  .pe-footer {flex-wrap:wrap}
+}
+@container (max-width: 560px) {
+  .pe-footer .st-dirty {order:-1;width:100%}
+  .pe-feedback {order:-1;width:100%}
+  .pe .st-btn--danger {padding:0 10px}
+  .st-btn--danger .st-btn__label {display:none}
+}

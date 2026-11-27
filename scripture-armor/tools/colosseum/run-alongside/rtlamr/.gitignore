@@ -1,0 +1,9 @@
+data
+*.exe
+scm/Makefile
+release.7z
+*.diff
+desktop.ini
+*~
+# Added by goreleaser init:
+dist/

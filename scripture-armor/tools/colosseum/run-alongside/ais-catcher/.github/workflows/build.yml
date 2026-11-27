@@ -1,0 +1,658 @@
+name: Build (Docker/Windows)
+
+on:
+  push:
+    branches:
+      - 'main'
+    tags-ignore:
+      - 'aiscat-*'
+  release:
+    types: [published]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Where build outputs are attached: the published GitHub Release on a `release` event,
+  # otherwise the rolling `Edge` pre-release on pushes to main.
+  RELEASE_TARGET: ${{ github.event_name == 'release' && github.event.release.tag_name || 'Edge' }}
+  # Build the tagged commit on a release, the pull request's own commit on a pull request,
+  # otherwise the tip of main, which includes the bake commit pushed by the first job.
+  CHECKOUT_REF: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
+
+jobs:
+  bakeHTML:
+    runs-on: ubuntu-latest
+    outputs:
+      run_number: ${{ steps.set_run_number.outputs.run_number }}
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 0
+
+    - name: Set run number for downstream jobs
+      id: set_run_number
+      run: |
+        echo "run_number=${{ github.run_number }}" >> $GITHUB_OUTPUT
+        echo "Run number: ${{ github.run_number }}"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: '20'
+
+    - name: Install required tools
+      run: |
+        sudo apt-get update
+        sudo apt-get install gzip xxd zopfli -y
+
+    - name: Run bake script
+      run: |
+        ./scripts/build-html.sh 
+        
+    - name: Commit and push changes
+      if: github.event_name == 'push'
+      run: |
+        git add -A
+        if git diff --cached --quiet; then
+          echo "Nothing to commit, working tree clean"
+          exit 0
+        else
+          echo "There are changes to be committed"
+          echo "Changed files:"
+          git diff --cached --name-only
+        fi
+        
+        git config --local user.email "action@github.com"
+        git config --local user.name "Github Action"
+        git commit -m "Bake HTML files in WebDB.cpp"
+        git push origin main
+
+  pre_build_checks:
+    name: Pre-Build Checks
+    needs: bakeHTML
+    runs-on: ubuntu-latest
+    outputs:
+      run_number: ${{ needs.bakeHTML.outputs.run_number }}
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+    - name: Spell Check with Typos
+      uses: crate-ci/typos@v1.46.0
+
+  warnings:
+    name: Warnings as Errors
+    needs: bakeHTML
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake pkg-config \
+          zlib1g-dev libssl-dev libsqlite3-dev libpq-dev \
+          librtlsdr-dev libusb-1.0-0-dev
+    - name: Configure
+      run: cmake -S . -B build -DWARNINGS_AS_ERRORS=ON
+    - name: Build
+      run: cmake --build build -j$(nproc)
+
+  armv6:
+    name: Raspberry Pi OS 32-bit (armv6)
+    needs: bakeHTML
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+    - name: Cross-compile and link for armv6
+      run: docker run --rm -v "$PWD":/src:ro debian:trixie bash /src/scripts/check-armv6.sh
+
+  static:
+    name: Alpine static (MINIMAL)
+    needs: bakeHTML
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+    - name: Build and run a minimal static binary on musl
+      run: docker run --rm -v "$PWD":/src:ro alpine:3.21 sh /src/scripts/check-static.sh
+
+  build_debian:
+    needs: pre_build_checks
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
+    strategy:
+      matrix:
+        distro: ['debian']
+        codename: ['bookworm', 'trixie']
+        arch: ['amd64', 'arm64', 'armhf']
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 0
+
+    - name: Set filename
+      run: echo "filename=ais-catcher_${{ matrix.distro }}_${{ matrix.codename }}_${{ matrix.arch }}.deb" >> $GITHUB_ENV
+
+    - name: Setup QEMU
+      uses: docker/setup-qemu-action@v4
+
+    - name: Setup Buildx
+      uses: docker/setup-buildx-action@v4
+
+    - name: Map architecture
+      id: arch
+      run: |
+        case "${{ matrix.arch }}" in
+          armhf) echo "platform=linux/arm/v7" >> $GITHUB_OUTPUT ;;
+          *)     echo "platform=linux/${{ matrix.arch }}" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Build package
+      run: |
+        mkdir -p output
+        docker run --rm \
+          --platform ${{ steps.arch.outputs.platform }} \
+          -v $(pwd):/src \
+          -v $(pwd)/output:/output \
+          -w /src \
+          -e RUN_NUMBER=${RUN_NUMBER} \
+          ${{ matrix.distro }}:${{ matrix.codename }} \
+          bash scripts/build-debian.sh -o /output
+        mv output/ais-catcher.deb ${{ env.filename }}
+
+    - name: Upload to release
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ env.filename }}
+        path: ${{ env.filename }}
+
+  build_ubuntu:
+    needs: pre_build_checks
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
+    strategy:
+      matrix:
+        distro: ['ubuntu']
+        codename: ['focal', 'jammy', 'noble', 'plucky', 'questing', 'resolute']
+        arch: ['amd64', 'arm64', 'armhf']
+        exclude:
+          - codename: 'focal'
+            arch: 'armhf'
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 0
+
+    - name: Set filename
+      run: echo "filename=ais-catcher_${{ matrix.distro }}_${{ matrix.codename }}_${{ matrix.arch }}.deb" >> $GITHUB_ENV
+
+    - name: Setup QEMU
+      uses: docker/setup-qemu-action@v4
+
+    - name: Setup Buildx
+      uses: docker/setup-buildx-action@v4
+
+    - name: Map architecture
+      id: arch
+      run: |
+        case "${{ matrix.arch }}" in
+          armhf) echo "platform=linux/arm/v7" >> $GITHUB_OUTPUT ;;
+          *)     echo "platform=linux/${{ matrix.arch }}" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Build package
+      run: |
+        mkdir -p output
+        docker run --rm \
+          --platform ${{ steps.arch.outputs.platform }} \
+          -v $(pwd):/src \
+          -v $(pwd)/output:/output \
+          -w /src \
+          -e RUN_NUMBER=${RUN_NUMBER} \
+          ${{ matrix.distro }}:${{ matrix.codename }} \
+          bash scripts/build-debian.sh -o /output
+        mv output/ais-catcher.deb ${{ env.filename }}
+
+    - name: Upload to release
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ env.filename }}
+        path: ${{ env.filename }}
+
+  build_fedora:
+    needs: pre_build_checks
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
+    strategy:
+      matrix:
+        version: ['43', '44']
+        arch: ['x86_64', 'aarch64']
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 0
+
+    - name: Set filename
+      run: echo "filename=ais-catcher_fedora_${{ matrix.version }}_${{ matrix.arch }}.rpm" >> $GITHUB_ENV
+
+    - name: Setup QEMU
+      uses: docker/setup-qemu-action@v4
+
+    - name: Setup Buildx
+      uses: docker/setup-buildx-action@v4
+
+    - name: Map architecture
+      id: arch
+      run: |
+        case "${{ matrix.arch }}" in
+          aarch64) echo "platform=linux/arm64" >> $GITHUB_OUTPUT ;;
+          *)       echo "platform=linux/amd64" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Build package
+      run: |
+        mkdir -p output
+        docker run --rm \
+          --platform ${{ steps.arch.outputs.platform }} \
+          -v $(pwd):/src \
+          -v $(pwd)/output:/output \
+          -w /src \
+          -e RUN_NUMBER=${RUN_NUMBER} \
+          fedora:${{ matrix.version }} \
+          bash scripts/build-fedora.sh -o /output
+        mv output/ais-catcher.rpm ${{ env.filename }}
+
+    - name: Upload to release
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
+      run: |
+        sha256sum "${{ env.filename }}" > "${{ env.filename }}.sha256"
+        gh release upload "${{ env.RELEASE_TARGET }}" "${{ env.filename }}" "${{ env.filename }}.sha256" --repo ${{ github.repository }} --clobber
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ env.filename }}
+        path: ${{ env.filename }}
+
+  test_install:
+    runs-on: ubuntu-latest
+    needs: [pre_build_checks, build_debian, build_ubuntu, build_fedora]
+    env:
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { distro: debian,  codename: bookworm,  arch: amd64  }
+          - { distro: debian,  codename: bookworm,  arch: arm64  }
+          - { distro: debian,  codename: bookworm,  arch: armhf  }
+          - { distro: debian,  codename: trixie,    arch: amd64  }
+          - { distro: debian,  codename: trixie,    arch: arm64  }
+          - { distro: debian,  codename: trixie,    arch: armhf  }
+          - { distro: ubuntu,  codename: focal,     arch: amd64  }
+          - { distro: ubuntu,  codename: focal,     arch: arm64  }
+          - { distro: ubuntu,  codename: jammy,     arch: amd64  }
+          - { distro: ubuntu,  codename: jammy,     arch: arm64  }
+          - { distro: ubuntu,  codename: jammy,     arch: armhf  }
+          - { distro: ubuntu,  codename: noble,     arch: amd64  }
+          - { distro: ubuntu,  codename: noble,     arch: arm64  }
+          - { distro: ubuntu,  codename: noble,     arch: armhf  }
+          - { distro: ubuntu,  codename: plucky,    arch: amd64  }
+          - { distro: ubuntu,  codename: plucky,    arch: arm64  }
+          - { distro: ubuntu,  codename: plucky,    arch: armhf  }
+          - { distro: fedora,  codename: '43',      arch: amd64  }
+          - { distro: fedora,  codename: '44',      arch: amd64  }
+          - { distro: fedora,  codename: '44',      arch: arm64  }
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v6
+
+    - name: Setup QEMU
+      uses: docker/setup-qemu-action@v4
+
+    - name: Map architecture to platform
+      id: arch
+      run: |
+        case "${{ matrix.arch }}" in
+          armhf) echo "platform=linux/arm/v7" >> $GITHUB_OUTPUT ;;
+          *)     echo "platform=linux/${{ matrix.arch }}" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Name this run's package
+      id: pkg
+      run: |
+        case "${{ matrix.distro }}" in
+          fedora) a=x86_64; [ "${{ matrix.arch }}" = arm64 ] && a=aarch64
+                  echo "file=ais-catcher_fedora_${{ matrix.codename }}_${a}.rpm" >> $GITHUB_OUTPUT ;;
+          *)      echo "file=ais-catcher_${{ matrix.distro }}_${{ matrix.codename }}_${{ matrix.arch }}.deb" >> $GITHUB_OUTPUT ;;
+        esac
+
+    - name: Download this run's package
+      uses: actions/download-artifact@v8
+      with:
+        name: ${{ steps.pkg.outputs.file }}
+        path: pkg
+
+    - name: Test package install and run
+      run: |
+        docker run --rm \
+          --platform ${{ steps.arch.outputs.platform }} \
+          -v $(pwd):/src:ro \
+          ${{ matrix.distro }}:${{ matrix.codename }} \
+          bash -c "
+            set -e
+            bash /src/scripts/aiscatcher-install --package-file /src/pkg/${{ steps.pkg.outputs.file }} --no-systemd --no-user
+            AIS-catcher -l
+            AIS-catcher -h build | tee /dev/stderr | grep -q -- '-${RUN_NUMBER}-g'
+          "
+
+  Docker:
+    runs-on: ubuntu-latest
+    needs: [pre_build_checks, build_debian]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          fetch-depth: 0
+
+      - name: Download this run's trixie packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ais-catcher_debian_trixie_*.deb
+          path: scripts/pkg
+          merge-multiple: true
+
+      - name: Calculate Container Metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=edge,branch=main
+            type=ref,event=tag
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Images
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64, linux/arm64, linux/arm/v7
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            RUN_NUMBER=${{ needs.pre_build_checks.outputs.run_number }}
+          no-cache: true
+
+  Windows:
+    runs-on: windows-2022
+    needs: pre_build_checks
+    env:
+      RUN_NUMBER: ${{ needs.pre_build_checks.outputs.run_number }}
+    strategy:
+      matrix:
+        platform: [x86, x64]
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 0
+    
+    - name: Add MSBuild to PATH
+      uses: microsoft/setup-msbuild@v3
+      with:
+        msbuild-architecture: ${{matrix.platform}}
+
+    - name: Restore vcpkg packages
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      run: vcpkg integrate install
+       
+    - name: Install vcpkg packages
+      working-directory: ${{env.GITHUB_WORKSPACE}}
+      run: |
+        vcpkg install libpq:${{matrix.platform}}-windows sqlite3:${{matrix.platform}}-windows openssl:${{matrix.platform}}-windows libusb:${{matrix.platform}}-windows pthread:${{matrix.platform}}-windows zlib:${{matrix.platform}}-windows soxr:${{matrix.platform}}-windows
+
+    - name: Setting up directories
+      run: |
+        mkdir output; cd output; mkdir plugins; mkdir Licenses; cd ..; mkdir include; cd include; mkdir curl; mkdir openssl; cd ..; mkdir release; mkdir lib;         
+        cp C:\vcpkg\installed\${{matrix.platform}}-windows\include\*.h include
+        cp C:\vcpkg\installed\${{matrix.platform}}-windows\include\openssl\*.h include\openssl
+        cp C:\vcpkg\installed\${{matrix.platform}}-windows\lib\*.lib lib
+        cp C:\vcpkg\installed\${{matrix.platform}}-windows\bin\*.dll release
+
+    - name: Create start.bat
+      run: |
+        cd output
+        echo "AIS-catcher -v 10 -X -u 127.0.0.1 10110 -N 8100 PLUGIN_DIR plugins`nPAUSE" |Out-File -FilePath start.bat -Encoding ascii
+        @'
+        @echo off
+        if "%1"=="browser" goto browser
+        start "" /min cmd /c ""%~f0" browser"
+        AIS-catcher -E 127.0.0.1:8118
+        PAUSE
+        exit /b
+        :browser
+        timeout /t 1 >nul
+        set "EDGE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
+        if not exist "%EDGE%" set "EDGE=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
+        if exist "%EDGE%" (start "" "%EDGE%" --app=http://127.0.0.1:8118/) else (start "" http://127.0.0.1:8118/)
+        exit /b
+        '@ | Out-File -FilePath start-GUI.bat -Encoding ascii
+        cd ..
+
+    - name: Building Libraries and AIS-catcher
+      run: |
+        echo "x64" > x64-a; echo "Win32" > x86-a; $msplatform = $(cat "${{matrix.platform}}-a")
+        $gen = "Visual Studio 17 2022"
+        $config = "Release"
+
+        $libusb_inc = "C:\vcpkg\installed\${{matrix.platform}}-windows\include\libusb-1.0"
+        $libusb_lib = "C:\vcpkg\installed\${{matrix.platform}}-windows\lib\libusb-1.0.lib"
+        $pthread_lib = "C:\vcpkg\installed\${{matrix.platform}}-windows\lib\pthreadVC3.lib"
+        $pthread_inc = "C:\vcpkg\installed\${{matrix.platform}}-windows\include"
+
+        echo "RTLSDR"
+        git clone https://github.com/jvde-github/rtl-sdr.git
+        cd rtl-sdr; mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DLIBUSB_FOUND=1  -DLIBUSB_INCLUDE_DIRS="$libusb_inc"
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform rtlsdr.sln
+        cd ..; cd ..
+        cp rtl-sdr\build\src\Release\*.dll release
+        cp rtl-sdr\build\src\Release\*.lib lib
+        cp rtl-sdr\include\*.h include
+        cp rtl-sdr\COPYING output\Licenses\RTLSDR
+
+        echo "AIRSPY HF+"
+        git clone https://github.com/airspy/airspyhf.git
+        cd airspyhf; mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc"
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform airspyhf_all.sln
+        cd ..; cd ..
+        cp airspyhf\build\libairspyhf\src\Release\*.dll release
+        cp airspyhf\build\libairspyhf\src\Release\*.lib lib
+        cp airspyhf\libairspyhf\src\airspyhf.h include
+        cp airspyhf\LICENSE.BSD output\Licenses\AIRSPYHF
+
+        echo "AIRSPY"
+        git clone https://github.com/airspy/airspyone_host.git
+        cd airspyone_host; git reset --hard b97309a6a24db161de990d6e4f0432fc94f72cd9; mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc"
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform airspy_all.sln
+        cd ..; cd .. 
+        cp airspyone_host\build\airspy-tools\src\*.dll release
+        cp airspyone_host\build\libairspy\src\Release\*.lib lib
+        cp airspyone_host\libairspy\src\*.h include
+        cp airspyone_host\airspy-tools\LICENSE.md output\Licenses\AIRSPY
+
+        echo "HACK RF"
+        git clone https://github.com/greatscottgadgets/hackrf.git
+        cd hackrf; git reset --hard 34cbbe7330d1e11e7967f84da39d04a61bfdf4f1; cd host\libhackrf; mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc"
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform libhackrf.sln
+        cd ..; cd ..; cd ..; cd ..
+        cp hackrf\host\libhackrf\build\src\Release\*.dll release
+        cp hackrf\host\libhackrf\build\src\Release\*.lib lib
+        cp hackrf\host\libhackrf\src\*.h include
+        cp hackrf\COPYING output\Licenses\HACKRF
+
+        # echo "HYDRASDR"
+        # git clone https://github.com/hydrasdr/hydrasdr-host.git
+        # cd hydrasdr-host; mkdir build; cd build
+        # cmake .. -A $msplatform -G $gen -DLIBUSB_LIBRARIES="$libusb_lib" -DLIBUSB_INCLUDE_DIR="$libusb_inc" -DTHREADS_PTHREADS_WIN32_LIBRARY="$pthread_lib" -DTHREADS_PTHREADS_INCLUDE_DIR="$pthread_inc"
+        # cmake --build . --config $config
+        # cd ..; cd ..
+        # cp hydrasdr-host\build\libhydrasdr\src\$config\*.lib lib
+        # cp hydrasdr-host\libhydrasdr\src\*.h include
+        # cp hydrasdr-host\LICENSE.md output\Licenses\HYDRASDR
+
+        echo "AIS-catcher"
+        mkdir build; cd build
+        cmake .. -A $msplatform -G $gen -DWINDOWS_INCLUDE_DIR=${{github.workspace}}\include -DWINDOWS_LIBRARY_DIR=${{github.workspace}}\lib -DWINDOWS_BINARY_DIR=${{github.workspace}}\release -DRUN_NUMBER=${{ env.RUN_NUMBER }}
+        msbuild /verbosity:quiet /m /p:Configuration=$config /p:Platform=$msplatform AIS-catcher.sln
+        cd ..
+        cp LICENSE output\Licenses\AIS-catcher
+
+    - name: Prepare output
+      run: cp build\*.dll output; cp build\Release\*.exe output; cp plugins\* output\plugins; cp README.md output;
+
+    - name: Smoke test artifact (x64 clean build)
+      if: matrix.platform == 'x64'
+      shell: pwsh
+      run: |
+        $dest = Join-Path $env:RUNNER_TEMP "smoke-${{matrix.platform}}"
+        Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue
+        Copy-Item -Recurse output $dest
+        Add-Type -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);' -Name S -Namespace N -PassThru | Out-Null
+        [N.S]::SetErrorMode(0x8003) | Out-Null
+        Push-Location $dest
+        & .\AIS-catcher.exe -h BUILD
+        $exit = $LASTEXITCODE
+        if ($exit -ne 0) {
+          Pop-Location
+          throw "Smoke test failed: AIS-catcher.exe -h BUILD exited with $exit (missing DLL or runtime error)"
+        }
+
+        # decode a sample to CSV: exercises the pipeline, the DBMS worker and
+        # the atomic file writes that a help screen never touches (issue #617)
+        Set-Content -Path sample.nmea -Value @(
+          '!AIVDM,1,1,,A,146i`8001H0k72>O?tWcUa=60`EP,0*77',
+          '!AIVDM,2,1,7,A,53bP?F41>b8u0<d:2204h8E9B0`tP4ppE>22220T5h041uHgN3lSlm3h,0*06',
+          '!AIVDM,2,2,7,A,jp8888888888880,2*39')
+        New-Item -ItemType Directory -Path csvout | Out-Null
+        & .\AIS-catcher.exe -r txt sample.nmea -D csv:csvout -X off -q
+        $exit = $LASTEXITCODE
+        if ($exit -ne 0 -or -not (Test-Path csvout\ais_state.csv)) {
+          Pop-Location
+          throw "Smoke test failed: CSV decode run exited with $exit or wrote no state file"
+        }
+
+        # managed mode must create its config, the exact path of issue #617
+        $p = Start-Process -FilePath .\AIS-catcher.exe -ArgumentList "-E","smoke.json","127.0.0.1:8123" -PassThru -NoNewWindow
+        Start-Sleep -Seconds 10
+        $alive = -not $p.HasExited
+        if ($alive) { Stop-Process -Id $p.Id -Force }
+        if (-not $alive -or -not (Test-Path smoke.json)) {
+          Pop-Location
+          throw "Smoke test failed: managed mode exited early or wrote no config file"
+        }
+
+        Pop-Location
+        Write-Host "Smoke test PASSED"
+
+    - name: Upload Artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: "AIS-catcher ${{matrix.platform}}"
+        path: output
+
+    - name: Compress, upload, and delete ZIP file
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        Compress-Archive -Path output/* -DestinationPath "output/AIS-catcher ${{matrix.platform}}.zip"
+        bash -c "gh release upload '${{ env.RELEASE_TARGET }}' './output/AIS-catcher ${{matrix.platform}}.zip' --repo ${{ github.repository }} --clobber"
+        del "output\AIS-catcher ${{matrix.platform}}.zip"
+
+    # No SDRPLAY build: sdrplay.com serves a bot challenge to runner IPs, so the
+    # API installer cannot be fetched here. The driver itself is unaffected and
+    # still builds on the platforms where users install the API themselves.
+
+  # Written only when every build above succeeded, so "latest built" and
+  # "latest pushed" cannot diverge: the control tool reads this manifest
+  # instead of the branch tip to decide whether an update is installable.
+  publish_manifest:
+    name: Publish build manifest
+    runs-on: ubuntu-22.04
+    needs: [bakeHTML, pre_build_checks, warnings, armv6, static, build_debian, build_ubuntu, build_fedora, test_install, Docker, Windows]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'release'
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ env.CHECKOUT_REF }}
+        fetch-depth: 1
+
+    - name: Write and upload latest.json
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        COMMIT=$(git rev-parse --short HEAD)
+        VERSION=$(grep -oP '#define VERSION\s+"\K[^"]+' Source/Application/AIS-catcher.h)
+        cat > latest.json <<JSON
+        {
+          "commit": "${COMMIT}",
+          "version": "${VERSION}",
+          "run": ${{ github.run_number }},
+          "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        }
+        JSON
+        cat latest.json
+        gh release upload "${{ env.RELEASE_TARGET }}" latest.json --repo ${{ github.repository }} --clobber

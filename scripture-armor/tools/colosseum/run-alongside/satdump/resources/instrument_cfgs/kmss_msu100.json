@@ -1,0 +1,110 @@
+{
+    "name": "MSU-100",
+    "presets": [
+        {
+            "name": "Natural color",
+            "expression": "lut=lut(lut/1d/kmss.png);lut(ch3, 0 , 0), lut(ch2, 0 , 0), lut(ch1, 0 , 0)",
+            "image": {
+                "filters": [
+                    [
+                        "white_balance",
+                        [
+                            true,
+                            null
+                        ]
+                    ],
+                    [
+                        "hue_saturation",
+                        {
+                            "overlap": 10.0,
+                            "hue": [
+                                0.0,
+                                0.3333333333333334,
+                                0.0,
+                                0.3888888888888885,
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "lightness": [
+                                0.0,
+                                0.02777777777777778,
+                                0.0,
+                                0.01111111111111111,
+                                0.0,
+                                0.0,
+                                0.0
+                            ],
+                            "saturation": [
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0,
+                                0.0
+                            ]
+                        }
+                    ]
+                ]
+            }
+        },
+        {
+            "name": "CIR (Color Infrared)",
+            "expression": "ch3, ch2, ch1",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ]
+            },
+            "description": "descriptions/CIR.md"
+        },
+        {
+            "name": "NDVI (Uncalibrated)",
+            "expression": "(ch3-ch2)/(ch3+ch2)",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": false
+                        }
+                    ]
+                ]
+            }
+        },
+        {
+            "name": "OSAVI (Uncalibrated)",
+            "expression": "(ch3-ch2)/(ch3+ch2+0.16)",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": false
+                        }
+                    ]
+                ]
+            }
+        },
+        {
+            "name": "Vegetation classification",
+            "expression": "ch2/ch1",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": false
+                        }
+                    ]
+                ]
+            }
+        }
+    ]
+}

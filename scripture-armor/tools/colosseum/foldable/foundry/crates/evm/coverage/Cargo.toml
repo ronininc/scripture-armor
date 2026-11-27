@@ -1,0 +1,36 @@
+[package]
+name = "foundry-evm-coverage"
+description = "EVM bytecode coverage analysis"
+
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+foundry-common.workspace = true
+foundry-compilers.workspace = true
+foundry-evm-core.workspace = true
+
+alloy-primitives.workspace = true
+evm2.workspace = true
+eyre.workspace = true
+semver.workspace = true
+tracing.workspace = true
+rayon.workspace = true
+solar.workspace = true
+
+[dev-dependencies]
+alloy-network.workspace = true
+
+[features]
+default = ["optimism"]
+monad = ["foundry-evm-core/monad"]
+base = ["foundry-common/base", "foundry-evm-core/base"]
+optimism = ["foundry-common/optimism", "foundry-evm-core/optimism"]

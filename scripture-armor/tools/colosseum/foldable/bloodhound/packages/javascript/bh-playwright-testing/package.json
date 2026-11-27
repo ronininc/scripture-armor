@@ -1,0 +1,31 @@
+{
+    "name": "bh-playwright-testing",
+    "description": "Shared Playwright testing utilities for BloodHound UI packages (axe scans, auth bootstrap, route stubs, theme matrix helpers)",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "test": "echo \"No tests for bh-playwright-testing\"",
+        "check-types": "tsc --noEmit --pretty",
+        "lint": "oxlint src --report-unused-disable-directives-severity error --max-warnings 0",
+        "format": "prettier --write \"src/**/*.@(ts|md|json)\"",
+        "check-format": "prettier --list-different \"src/**/*.@(ts|md|json)\""
+    },
+    "exports": {
+        ".": "./src/index.ts",
+        "./axe": "./src/axe.ts",
+        "./themes": "./src/themes.ts",
+        "./auth": "./src/auth.ts",
+        "./stubs": "./src/stubs/index.ts"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.13.0",
+        "@playwright/test": "^1.59.1",
+        "allure-playwright": "^3.4.3",
+        "axe-core": "^4.13.0",
+        "dotenv": "^17.4.2",
+        "oxlint": "1.89.0",
+        "playwright-core": "^1.59.1",
+        "prettier": "^3.2.5",
+        "typescript": "^5.9.3"
+    }
+}

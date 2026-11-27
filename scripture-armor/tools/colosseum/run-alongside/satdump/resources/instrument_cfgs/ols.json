@@ -1,0 +1,33 @@
+{
+    "name": "OLS",
+    "presets": [
+        {
+            "name": "VIS/IR Mix",
+            "expression": "1-chir, chvis, chvis",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ]
+            }
+        },
+        {
+            "name": "10.8µm Thermal IR (Uncalibrated)",
+            "expression": "1-chir",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ]
+            }
+        }
+    ]
+}

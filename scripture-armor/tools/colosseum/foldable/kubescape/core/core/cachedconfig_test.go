@@ -1,0 +1,633 @@
+package core
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/kubescape/k8s-interface/k8sinterface"
+	"github.com/kubescape/kubescape/v4/core/cautils"
+	"github.com/kubescape/kubescape/v4/core/cautils/getter"
+	metav1 "github.com/kubescape/kubescape/v4/core/meta/datastructures/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func isolateCachedConfigTest(t *testing.T) {
+	t.Helper()
+
+	originalStore := getter.DefaultLocalStore
+	getter.DefaultLocalStore = t.TempDir()
+	t.Cleanup(func() { getter.DefaultLocalStore = originalStore })
+
+	// Never read the host's in-cluster services discovery file, which would
+	// override the URLs under test.
+	t.Cleanup(cautils.SetServicesConfigPath(filepath.Join(t.TempDir(), "services.json")))
+
+	originalConnector := getter.GetKSCloudAPIConnector()
+	getter.SetKSCloudAPIConnector(nil)
+	t.Cleanup(func() { getter.SetKSCloudAPIConnector(originalConnector) })
+
+	for _, envVar := range []string{
+		"KS_ACCOUNT_ID",
+		"KS_ACCESS_KEY",
+		"KS_CLOUD_API_URL",
+		"KS_CLOUD_REPORT_URL",
+	} {
+		t.Setenv(envVar, "")
+	}
+}
+
+func readPersistedConfig(t *testing.T) cautils.ConfigObj {
+	t.Helper()
+
+	data, err := os.ReadFile(cautils.ConfigFileFullPath())
+	require.NoError(t, err)
+
+	var config cautils.ConfigObj
+	require.NoError(t, json.Unmarshal(data, &config))
+	return config
+}
+
+func TestViewCachedConfig_KeyedLookup(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	// Force the LocalConfig path so the test never reads the host's cluster
+	// ConfigMap/Secret/kube-context.
+	originalConnected := k8sinterface.IsConnectedToCluster()
+	k8sinterface.SetConnectedToCluster(false)
+	t.Cleanup(func() { k8sinterface.SetConnectedToCluster(originalConnected) })
+
+	// stub k8s API to prevent flaky tests in cluster-connected environments
+	origK8s := kubernetesAPIFunc
+	kubernetesAPIFunc = func() *k8sinterface.KubernetesApi { return nil }
+	t.Cleanup(func() { kubernetesAPIFunc = origK8s })
+
+	ks := NewKubescape(context.Background())
+
+	// Set cached config values
+	setConfig := &metav1.SetConfig{
+		Account:   "test-account-id",
+		AccessKey: "test-secret-key-123", // length > 8, should mask everything except last 4
+	}
+	require.NoError(t, ks.SetCachedConfig(setConfig))
+
+	tests := []struct {
+		name         string
+		key          string
+		format       string
+		includeEmpty bool
+		want         string
+		wantErr      string
+	}{
+		{
+			name:   "Found key",
+			key:    "accountID",
+			format: "text", // default
+			want:   "test-account-id\n",
+		},
+		{
+			name:   "Key normalization",
+			key:    "Account",
+			format: "",
+			want:   "test-account-id\n",
+		},
+		{
+			name:   "Masked access key",
+			key:    "accessKey",
+			format: "",
+			want:   "****-123\n", // Length > 8, masks last 4. 'test-secret-key-123' is 19 chars. last 4 is '-123'
+		},
+		{
+			name:    "Unsupported key",
+			key:     "unknownKey",
+			format:  "",
+			wantErr: `key "unknownKey" is not supported`,
+		},
+		{
+			name:    "Unset key",
+			key:     "cloudReportURL",
+			format:  "",
+			wantErr: `key "cloudReportURL" is not set`,
+		},
+		{
+			name:         "Unset key with include-empty text",
+			key:          "cloudReportURL",
+			format:       "text",
+			includeEmpty: true,
+			want:         "\n",
+		},
+		{
+			name:         "Unset key with include-empty json",
+			key:          "cloudReportURL",
+			format:       "json",
+			includeEmpty: true,
+			want:         "{\n  \"cloudReportURL\": \"\"\n}",
+		},
+		{
+			name:   "Format JSON",
+			key:    "accountID",
+			format: "json",
+			want:   "{\n  \"accountID\": \"test-account-id\"\n}",
+		},
+		{
+			name:   "Format YAML",
+			key:    "accountID",
+			format: "yaml",
+			want:   "accountID: test-account-id\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			viewConfig := &metav1.ViewConfig{
+				Key:          tt.key,
+				OutputFormat: tt.format,
+				IncludeEmpty: tt.includeEmpty,
+				Writer:       &buf,
+			}
+
+			err := ks.ViewCachedConfig(viewConfig)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, buf.String())
+			}
+		})
+	}
+}
+
+func TestSetCachedConfig_AllFieldsPersisted(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	ks := NewKubescape(context.Background())
+	setConfig := &metav1.SetConfig{
+		Account:        "test-account",
+		AccessKey:      "test-access-key",
+		CloudAPIURL:    "https://api.example.test",
+		CloudReportURL: "https://report.example.test",
+	}
+
+	require.NoError(t, ks.SetCachedConfig(setConfig))
+
+	persisted := readPersistedConfig(t)
+	assert.Equal(t, setConfig.Account, persisted.AccountID)
+	assert.Equal(t, setConfig.AccessKey, persisted.AccessKey)
+	assert.Equal(t, setConfig.CloudAPIURL, persisted.CloudAPIURL)
+	assert.Equal(t, setConfig.CloudReportURL, persisted.CloudReportURL)
+}
+
+func TestSetCachedConfig_EmptyFieldsDoNotOverride(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	ks := NewKubescape(context.Background())
+	require.NoError(t, ks.SetCachedConfig(&metav1.SetConfig{
+		Account:        "original-account",
+		AccessKey:      "original-access-key",
+		CloudAPIURL:    "https://original-api.example.test",
+		CloudReportURL: "https://original-report.example.test",
+	}))
+
+	before := readPersistedConfig(t)
+	require.NoError(t, ks.SetCachedConfig(&metav1.SetConfig{}))
+	after := readPersistedConfig(t)
+
+	assert.Equal(t, before, after)
+}
+
+func TestSetCachedConfig_ClusterName(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	ks := NewKubescape(context.Background())
+	setConfig := &metav1.SetConfig{
+		Account:     "test-account",
+		ClusterName: "production-cluster",
+	}
+
+	require.NoError(t, ks.SetCachedConfig(setConfig))
+	persisted := readPersistedConfig(t)
+	assert.Equal(t, "test-account", persisted.AccountID)
+	assert.Equal(t, "production-cluster", persisted.ClusterName)
+
+	// Verify reading back from a fresh config instance
+	freshKS := NewKubescape(context.Background())
+	var buf bytes.Buffer
+	require.NoError(t, freshKS.ViewCachedConfig(&metav1.ViewConfig{
+		Key:          "clusterName",
+		OutputFormat: "text",
+		Writer:       &buf,
+	}))
+	assert.Equal(t, "production-cluster\n", buf.String())
+}
+
+func TestViewCachedConfig_FullJSON(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	// Force the LocalConfig path so the test never reads the host's cluster
+	// ConfigMap, Secret, or kube-context.
+	originalConnected := k8sinterface.IsConnectedToCluster()
+	k8sinterface.SetConnectedToCluster(false)
+	t.Cleanup(func() { k8sinterface.SetConnectedToCluster(originalConnected) })
+
+	originalKubernetesAPIFunc := kubernetesAPIFunc
+	kubernetesAPIFunc = func() *k8sinterface.KubernetesApi { return nil }
+	t.Cleanup(func() { kubernetesAPIFunc = originalKubernetesAPIFunc })
+
+	ks := NewKubescape(context.Background())
+	const accessKey = "test-access-key-123"
+	require.NoError(t, ks.SetCachedConfig(&metav1.SetConfig{
+		Account:        "test-account",
+		AccessKey:      accessKey,
+		CloudAPIURL:    "https://api.example.test",
+		CloudReportURL: "https://report.example.test",
+	}))
+
+	var output bytes.Buffer
+	require.NoError(t, ks.ViewCachedConfig(&metav1.ViewConfig{
+		OutputFormat: "json",
+		Writer:       &output,
+	}))
+
+	var rendered map[string]string
+	require.NoError(t, json.Unmarshal(output.Bytes(), &rendered))
+	assert.Equal(t, "test-account", rendered["accountID"])
+	assert.Equal(t, "https://api.example.test", rendered["cloudAPIURL"])
+	assert.Equal(t, "https://report.example.test", rendered["cloudReportURL"])
+	assert.Equal(t, "****-123", rendered["accessKey"])
+	assert.NotContains(t, output.String(), accessKey)
+}
+
+func TestDeleteCachedConfig_RemovesCachedConfig(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	ks := NewKubescape(context.Background())
+	require.NoError(t, ks.SetCachedConfig(&metav1.SetConfig{Account: "test-account"}))
+	_, err := os.Stat(cautils.ConfigFileFullPath())
+	require.NoError(t, err)
+
+	require.NoError(t, ks.DeleteCachedConfig(&metav1.DeleteConfig{}))
+	_, err = os.Stat(cautils.ConfigFileFullPath())
+	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestDeleteCachedConfig_MissingFileIsNonFatal(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	_, err := os.Stat(cautils.ConfigFileFullPath())
+	require.ErrorIs(t, err, os.ErrNotExist)
+
+	ks := NewKubescape(context.Background())
+	require.NoError(t, ks.DeleteCachedConfig(&metav1.DeleteConfig{}))
+}
+
+func TestGetNormalizedKey(t *testing.T) {
+	tests := []struct {
+		name string
+		key  string
+		want string
+	}{
+		{
+			name: "account alias lowercase",
+			key:  "account",
+			want: "accountid",
+		},
+		{
+			name: "account alias titlecase",
+			key:  "Account",
+			want: "accountid",
+		},
+		{
+			name: "account alias uppercase",
+			key:  "ACCOUNT",
+			want: "accountid",
+		},
+		{
+			name: "accountid canonical",
+			key:  "accountid",
+			want: "accountid",
+		},
+		{
+			name: "account_id snake case",
+			key:  "account_id",
+			want: "accountid",
+		},
+		{
+			name: "account-id kebab case",
+			key:  "account-id",
+			want: "accountid",
+		},
+		{
+			name: "ACCOUNT-ID uppercase kebab case",
+			key:  "ACCOUNT-ID",
+			want: "accountid",
+		},
+		{
+			name: "clustername canonical",
+			key:  "clustername",
+			want: "clustername",
+		},
+		{
+			name: "cluster_name snake case",
+			key:  "cluster_name",
+			want: "clustername",
+		},
+		{
+			name: "cluster-name kebab case",
+			key:  "cluster-name",
+			want: "clustername",
+		},
+		{
+			name: "ClusterName camel case",
+			key:  "ClusterName",
+			want: "clustername",
+		},
+		{
+			name: "CLUSTER-NAME uppercase kebab case",
+			key:  "CLUSTER-NAME",
+			want: "clustername",
+		},
+		{
+			name: "cloudapiurl canonical",
+			key:  "cloudapiurl",
+			want: "cloudapiurl",
+		},
+		{
+			name: "cloud_api_url snake case",
+			key:  "cloud_api_url",
+			want: "cloudapiurl",
+		},
+		{
+			name: "cloud-api-url kebab case",
+			key:  "cloud-api-url",
+			want: "cloudapiurl",
+		},
+		{
+			name: "CloudAPIURL mixed case",
+			key:  "CloudAPIURL",
+			want: "cloudapiurl",
+		},
+		{
+			name: "cloudreporturl canonical",
+			key:  "cloudreporturl",
+			want: "cloudreporturl",
+		},
+		{
+			name: "cloud_report_url snake case",
+			key:  "cloud_report_url",
+			want: "cloudreporturl",
+		},
+		{
+			name: "cloud-report-url kebab case",
+			key:  "cloud-report-url",
+			want: "cloudreporturl",
+		},
+		{
+			name: "CloudReportURL mixed case",
+			key:  "CloudReportURL",
+			want: "cloudreporturl",
+		},
+		{
+			name: "accesskey canonical",
+			key:  "accesskey",
+			want: "accesskey",
+		},
+		{
+			name: "access_key snake case",
+			key:  "access_key",
+			want: "accesskey",
+		},
+		{
+			name: "access-key kebab case",
+			key:  "access-key",
+			want: "accesskey",
+		},
+		{
+			name: "AccessKey camel case",
+			key:  "AccessKey",
+			want: "accesskey",
+		},
+		{
+			name: "ACCESS_KEY uppercase snake case",
+			key:  "ACCESS_KEY",
+			want: "accesskey",
+		},
+		{
+			name: "empty string",
+			key:  "",
+			want: "",
+		},
+		{
+			name: "unsupported key stripped and lowercased",
+			key:  "UNKNOWN-KEY_NAME",
+			want: "unknownkeyname",
+		},
+		{
+			name: "surrounding whitespace trimmed",
+			key:  " accountID	",
+			want: "accountid",
+		},
+		{
+			name: "account alias with surrounding whitespace",
+			key:  " account ",
+			want: "accountid",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, getNormalizedKey(tt.key))
+		})
+	}
+}
+
+func TestDeleteCachedConfig_SelectiveKeyDeletion(t *testing.T) {
+	tests := []struct {
+		name       string
+		keys       []string
+		wantErr    string
+		wantConfig func(initial cautils.ConfigObj) cautils.ConfigObj
+	}{
+		{
+			name: "Delete single key with alias account",
+			keys: []string{"account"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccountID = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key account_id snake case",
+			keys: []string{"account_id"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccountID = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key ACCOUNT-ID upper kebab case",
+			keys: []string{"ACCOUNT-ID"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccountID = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key with surrounding whitespace",
+			keys: []string{" access-key "},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccessKey = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key Account title case",
+			keys: []string{"Account"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccountID = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key cluster-name kebab case",
+			keys: []string{"cluster-name"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				return initial
+			},
+		},
+		{
+			name: "Delete single key cloud_api_url snake case",
+			keys: []string{"cloud_api_url"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.CloudAPIURL = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key cloud-report-url kebab case",
+			keys: []string{"cloud-report-url"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.CloudReportURL = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete single key access_key snake case",
+			keys: []string{"access_key"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccessKey = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete multiple keys at once",
+			keys: []string{"account", "access-key", "cloud_report_url"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				initial.AccountID = ""
+				initial.AccessKey = ""
+				initial.CloudReportURL = ""
+				return initial
+			},
+		},
+		{
+			name: "Delete all supported keys",
+			keys: []string{"account", "cluster_name", "cloud_api_url", "cloud_report_url", "access_key"},
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				return cautils.ConfigObj{}
+			},
+		},
+		{
+			name:    "Attempt to delete unknown key",
+			keys:    []string{"unknown-key"},
+			wantErr: "unknown key: unknown-key",
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				return initial // unchanged
+			},
+		},
+		{
+			name:    "Attempt to delete valid key alongside unknown key",
+			keys:    []string{"account", "invalid_key"},
+			wantErr: "unknown key: invalid_key",
+			wantConfig: func(initial cautils.ConfigObj) cautils.ConfigObj {
+				return initial // unchanged
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolateCachedConfigTest(t)
+
+			originalConnected := k8sinterface.IsConnectedToCluster()
+			k8sinterface.SetConnectedToCluster(false)
+			t.Cleanup(func() { k8sinterface.SetConnectedToCluster(originalConnected) })
+
+			ks := NewKubescape(context.Background())
+			initial := cautils.ConfigObj{
+				AccountID:      "test-account-id",
+				CloudAPIURL:    "https://api.example.test",
+				CloudReportURL: "https://report.example.test",
+				AccessKey:      "test-access-key",
+			}
+
+			require.NoError(t, ks.SetCachedConfig(&metav1.SetConfig{
+				Account:        initial.AccountID,
+				AccessKey:      initial.AccessKey,
+				CloudAPIURL:    initial.CloudAPIURL,
+				CloudReportURL: initial.CloudReportURL,
+			}))
+
+			require.Equal(t, initial, readPersistedConfig(t))
+
+			deleteConfig := &metav1.DeleteConfig{
+				Keys: tt.keys,
+			}
+
+			err := ks.DeleteCachedConfig(deleteConfig)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+
+			persisted := readPersistedConfig(t)
+			expected := tt.wantConfig(initial)
+			assert.Equal(t, expected, persisted)
+
+			// When selective deletion occurs, the config file should still exist
+			_, statErr := os.Stat(cautils.ConfigFileFullPath())
+			require.NoError(t, statErr)
+		})
+	}
+}
+
+func TestSetCachedConfig_NilParam(t *testing.T) {
+	ks := NewKubescape(context.Background())
+	err := ks.SetCachedConfig(nil)
+	assert.Error(t, err)
+	assert.Equal(t, "uninitialized set parameters", err.Error())
+}
+
+func TestViewCachedConfig_NilParam(t *testing.T) {
+	isolateCachedConfigTest(t)
+
+	originalConnected := k8sinterface.IsConnectedToCluster()
+	k8sinterface.SetConnectedToCluster(false)
+	t.Cleanup(func() { k8sinterface.SetConnectedToCluster(originalConnected) })
+
+	originalKubernetesAPIFunc := kubernetesAPIFunc
+	kubernetesAPIFunc = func() *k8sinterface.KubernetesApi { return nil }
+	t.Cleanup(func() { kubernetesAPIFunc = originalKubernetesAPIFunc })
+
+	ks := NewKubescape(context.Background())
+	assert.NotPanics(t, func() {
+		err := ks.ViewCachedConfig(nil)
+		assert.NoError(t, err)
+	})
+}

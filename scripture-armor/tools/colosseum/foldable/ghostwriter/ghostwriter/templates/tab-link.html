@@ -1,0 +1,12 @@
+<li class="nav-item">
+    {% comment %}
+        The original tab-link.html did not allow modifying the nav-link element's classes. This version of the template,
+        used by Ghostwriter's `CustomTab()` class, allows users to pas a `link_css_class` argument to extend the nav-link
+        element's CSS classes.
+
+        It also adds a "spacer" below the tab to add a buffer before the tab's contents. The spacer is controlled by the
+        `form-spacer` CSS class.
+    {% endcomment %}
+    <a class="nav-link{% if 'active' in link.css_class %} active{% endif %} {{ link.link_css_class }}" href="{{ link.tab_hash }}" data-bs-target="#{{ link.css_id }}" data-tab-hash="{{ link.tab_hash }}" data-bs-toggle="tab">{{ link.name }}{% if link.count_badge %} <span class="tab-count-badge">{{ link.count_badge }}</span>{% endif %}{% if tab.errors %}!{% endif %}
+    </a>
+</li>

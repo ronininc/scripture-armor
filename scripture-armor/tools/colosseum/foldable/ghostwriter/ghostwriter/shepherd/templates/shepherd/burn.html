@@ -1,0 +1,30 @@
+{% extends "base_generic.html" %}
+{% load crispy_forms_tags %}
+
+{% block pagetitle %}Burn Domain{% endblock %}
+
+{% block content %}
+    <header class="resource-form-page-heading mb-4">
+        <span class="detail-eyebrow">Domain Health</span>
+        <h1>Mark {{ domain_name }} as burned</h1>
+        <p>Explain the signal or event that makes this domain unsafe for future operations.</p>
+    </header>
+
+    <!-- Form Error Section -->
+    {% if form.errors %}
+        <script>
+            {% for field in form %}
+                {% for error in field.errors %}
+                    displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+                {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+                displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+            {% endfor %}
+        </script>
+    {% endif %}
+
+    <div class="resource-form-shell">
+        {% crispy form form.helper %}
+    </div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{
+    "name": "SeaWiFS",
+    "presets": [
+        {
+            "name": "True Color",
+            "expression": "ch6, ch5, ch2",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            },
+            "description": "descriptions/TrueColor.md",
+            "autogen": true
+        },
+        {
+            "name": "AVHRR 221 False Color",
+            "expression": "ch8, ch8, ch5",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            },
+            "description": "descriptions/221.md",
+            "autogen": true
+        },
+        {
+            "name": "Bathymetric",
+            "expression": "ch6,ch4,ch2",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            }
+        }
+    ]
+}

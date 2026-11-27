@@ -1,0 +1,87 @@
+//! Estimates the data availability size of a block for opstack.
+
+use alloy_consensus::BlockHeader;
+use alloy_network::{BlockResponse, Ethereum, Network, eip2718::Encodable2718};
+use alloy_provider::Provider;
+use alloy_rpc_types::BlockId;
+use clap::Parser;
+use eyre::Result;
+use foundry_cli::{opts::RpcOpts, utils::LoadConfig};
+use foundry_common::provider::ProviderBuilder;
+use foundry_config::Config;
+use foundry_evm_networks::NetworkVariant;
+
+#[cfg(feature = "base")]
+use base_common_network::Base;
+
+#[cfg(feature = "optimism")]
+use op_alloy_network::Optimism;
+
+/// CLI arguments for `cast da-estimate`.
+#[derive(Debug, Parser)]
+pub struct DAEstimateArgs {
+    /// The block to estimate the data availability size for.
+    pub block: BlockId,
+    #[command(flatten)]
+    pub rpc: RpcOpts,
+    /// Specify the Network for correct encoding.
+    #[arg(long, short, num_args = 1, value_name = "NETWORK")]
+    network: Option<NetworkVariant>,
+}
+
+impl DAEstimateArgs {
+    pub async fn run(self) -> Result<()> {
+        let Self { block, rpc, network } = self;
+        let config = rpc.load_config()?;
+        let network = match network {
+            Some(n) => n,
+            None => super::resolve_transaction_network(&config, false).await?,
+        };
+        match network {
+            #[cfg(feature = "base")]
+            NetworkVariant::Base => da_estimate::<Base>(&config, block).await,
+            #[cfg(feature = "optimism")]
+            NetworkVariant::Optimism => da_estimate::<Optimism>(&config, block).await,
+            NetworkVariant::Ethereum => da_estimate::<Ethereum>(&config, block).await,
+            other => eyre::bail!(
+                "DA estimation is not supported for {other:?}: EIP-4844 blob transactions are not available on this network"
+            ),
+        }
+    }
+}
+
+async fn da_estimate<N: Network>(config: &Config, block_id: BlockId) -> Result<()> {
+    let provider = ProviderBuilder::<N>::from_config(config)?.build()?;
+    let block =
+        provider.get_block(block_id).full().await?.ok_or_else(|| eyre::eyre!("Block not found"))?;
+
+    let block_number = block.header().number();
+    let tx_count = block.transactions().len();
+    let da_estimate = block
+        .transactions()
+        .txns()
+        .map(|tx| op_alloy_flz::tx_estimated_size_fjord(&tx.as_ref().encoded_2718()))
+        .sum::<u64>();
+    sh_status!(
+        "Estimated data availability size for block {block_number} with {tx_count} transactions:"
+    )?;
+    sh_println!("{da_estimate}")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn rejects_networks_without_blob_transactions() {
+        let args = DAEstimateArgs {
+            block: BlockId::latest(),
+            rpc: RpcOpts::default(),
+            network: Some(NetworkVariant::Tempo),
+        };
+        let err = args.run().await.unwrap_err().to_string();
+        assert!(err.contains("Tempo"), "{err}");
+        assert!(err.contains("EIP-4844"), "{err}");
+    }
+}

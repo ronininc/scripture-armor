@@ -1,0 +1,232 @@
+use super::*;
+use alloy_sol_types::{
+    Panic, PanicKind, Revert, SolError,
+    abi::{AbiDecoderConfig, decode_with_config, token::PackedSeqToken},
+};
+use foundry_evm::core::decode::ASSERTION_FAILED_PREFIX;
+
+pub(crate) fn exp_expr_for_concrete_exponent(
+    cx: &mut SymCx,
+    base: SymExpr,
+    exponent: usize,
+) -> SymExpr {
+    if exponent == 0 {
+        return SymExpr::one(cx);
+    }
+    if let Some(base) = base.as_const() {
+        return SymExpr::constant(cx, base.wrapping_pow(U256::from(exponent)));
+    }
+
+    let mut expr = base.clone();
+    for _ in 1..exponent {
+        expr = SymExpr::binop(cx, SymBinOp::Mul, expr, base.clone());
+    }
+    expr
+}
+
+pub(crate) fn signextend(byte_index: U256, value: U256) -> U256 {
+    if byte_index >= U256::from(32) {
+        return value;
+    }
+    let bit_index = usize::try_from(byte_index).expect("checked byte index") * 8 + 7;
+    let sign_bit = U256::ONE << bit_index;
+    let mask = sign_bit - U256::ONE;
+    if (value & sign_bit).is_zero() { value & mask } else { value | !mask }
+}
+
+pub(crate) fn signextend_word(cx: &mut SymCx, byte_index: U256, value: SymExpr) -> SymExpr {
+    if byte_index >= U256::from(32) {
+        return value;
+    }
+    if let Some(value) = value.as_const() {
+        return SymExpr::constant(cx, signextend(byte_index, value));
+    }
+    let bit_index = usize::try_from(byte_index).expect("checked byte index") * 8 + 7;
+    let sign_bit = U256::ONE << bit_index;
+    let mask_value = sign_bit - U256::ONE;
+    let sign_bit = SymExpr::constant(cx, sign_bit);
+    let masked_sign = SymExpr::binop(cx, SymBinOp::And, value.clone(), sign_bit);
+    let zero = SymExpr::zero(cx);
+    let condition = SymBoolExpr::eq(cx, masked_sign, zero);
+    let inverse_mask = SymExpr::constant(cx, !mask_value);
+    let mask = SymExpr::constant(cx, mask_value);
+    let masked = SymExpr::binop(cx, SymBinOp::And, value.clone(), mask);
+    let extended = SymExpr::binop(cx, SymBinOp::Or, value, inverse_mask);
+    SymExpr::ite(cx, condition, masked, extended)
+}
+
+pub(crate) fn signextend_word_dynamic(
+    cx: &mut SymCx,
+    byte_index: SymExpr,
+    value: SymExpr,
+) -> SymExpr {
+    if let Some(byte_index) = byte_index.as_const() {
+        return signextend_word(cx, byte_index, value);
+    }
+
+    let mut result = value.clone();
+    for idx in (0..31).rev() {
+        let idx_expr = SymExpr::constant(cx, U256::from(idx));
+        let condition = SymBoolExpr::eq(cx, byte_index.clone(), idx_expr);
+        let value = signextend_word(cx, U256::from(idx), value.clone());
+        result = SymExpr::ite(cx, condition, value, result);
+    }
+    result
+}
+
+pub(crate) fn byte_word(cx: &mut SymCx, index: U256, word: SymExpr) -> SymExpr {
+    if index >= U256::from(32) {
+        return SymExpr::zero(cx);
+    }
+    let index = usize::try_from(index).expect("checked byte index");
+    if let Some(word) = word.as_const() {
+        SymExpr::constant(cx, U256::from(word.to_be_bytes::<32>()[index]))
+    } else {
+        byte_expr(cx, index, &word)
+    }
+}
+
+pub(crate) fn byte_word_dynamic(cx: &mut SymCx, index: SymExpr, word: SymExpr) -> SymExpr {
+    if let Some(index) = index.as_const() {
+        return byte_word(cx, index, word);
+    }
+
+    let mut result = SymExpr::zero(cx);
+    if let Some(word) = word.as_const() {
+        let bytes = word.to_be_bytes::<32>();
+        for idx in (0..32).rev() {
+            let idx_expr = SymExpr::constant(cx, U256::from(idx));
+            let condition = SymBoolExpr::eq(cx, index.clone(), idx_expr);
+            let byte = SymExpr::constant(cx, U256::from(bytes[idx]));
+            result = SymExpr::ite(cx, condition, byte, result);
+        }
+    } else {
+        for idx in (0..32).rev() {
+            let idx_expr = SymExpr::constant(cx, U256::from(idx));
+            let condition = SymBoolExpr::eq(cx, index.clone(), idx_expr);
+            let byte = byte_expr(cx, idx, &word);
+            result = SymExpr::ite(cx, condition, byte, result);
+        }
+    }
+    result
+}
+
+/// Returns the number of leading zero bits in `value`, or 256 when it is zero.
+pub(crate) fn clz_word(cx: &mut SymCx, value: SymExpr) -> SymExpr {
+    if let Some(value) = value.as_const() {
+        return SymExpr::constant(cx, U256::from(value.leading_zeros()));
+    }
+
+    // Binary search: shift out high zero halves and add their widths.
+    let mut count = SymExpr::zero(cx);
+    let mut word = value.clone();
+    for bits in [128, 64, 32, 16, 8, 4, 2, 1] {
+        let high_zero =
+            SymBoolExpr::cmp_word_const(cx, SymCmpOp::Ult, &word, U256::ONE << (256 - bits));
+        let added = SymExpr::constant(cx, U256::from(bits));
+        let added_count = SymExpr::binop(cx, SymBinOp::Add, count.clone(), added);
+        count = SymExpr::ite(cx, high_zero.clone(), added_count, count);
+        let shifted = shift_left(cx, word.clone(), bits);
+        word = SymExpr::ite(cx, high_zero, shifted, word);
+    }
+    let is_zero = SymBoolExpr::eq_word_const(cx, &value, U256::ZERO);
+    let full = SymExpr::constant(cx, U256::from(256));
+    SymExpr::ite(cx, is_zero, full, count)
+}
+
+/// Returns the byte extraction expression for a symbolic word.
+pub(crate) fn byte_expr(cx: &mut SymCx, index: usize, expr: &SymExpr) -> SymExpr {
+    debug_assert!(index < 32);
+    if let Some(byte) = expr.known_byte(index) {
+        return SymExpr::constant(cx, U256::from(byte));
+    }
+    expr.extracted_byte(cx, index)
+}
+
+pub(crate) fn shift_left(cx: &mut SymCx, value: SymExpr, bits: usize) -> SymExpr {
+    if let Some(value) = value.as_const() {
+        SymExpr::constant(cx, value << bits)
+    } else {
+        let bits = SymExpr::constant(cx, U256::from(bits));
+        SymExpr::binop(cx, SymBinOp::Shl, value, bits)
+    }
+}
+
+pub(crate) fn is_assertion_revert(data: &[u8]) -> bool {
+    Panic::abi_decode(data).is_ok_and(|panic| panic.kind() == Some(PanicKind::Assert))
+        || is_revert_assertion_failure(data)
+}
+
+pub(crate) fn cheatcode_error_revert_condition(
+    cx: &mut SymCx,
+    data: &SymReturnData,
+) -> Option<SymBoolExpr> {
+    let selector = SymBytes::concrete(cx, Vm::CheatcodeError::SELECTOR.to_vec());
+    let prefix = data.bytes.prefix_condition(cx, &selector)?;
+    let selector_len = SymExpr::constant(cx, U256::from(selector.len()));
+    let has_selector = SymBoolExpr::cmp_word_expr(cx, SymCmpOp::Uge, &data.len_word, selector_len);
+    Some(SymBoolExpr::and(cx, vec![has_selector, prefix]))
+}
+
+/// Returns the condition under which symbolic revert data is an assertion failure: a
+/// `Panic(0x01)` or an `Error(string)` whose message contains the assertion prefix.
+pub(crate) fn assertion_revert_condition(
+    cx: &mut SymCx,
+    data: &SymReturnData,
+) -> Option<SymBoolExpr> {
+    let mut encodings = Vec::new();
+    let panic = SymBytes::concrete(cx, Panic::from(PanicKind::Assert).abi_encode());
+    if let Some(prefix) = data.bytes.prefix_condition(cx, &panic) {
+        let len = SymExpr::constant(cx, U256::from(panic.len()));
+        let has_len = SymBoolExpr::cmp_word_expr(cx, SymCmpOp::Uge, &data.len_word, len);
+        encodings.push(SymBoolExpr::and(cx, vec![has_len, prefix]));
+    }
+    encodings.extend(assertion_message_condition(cx, data));
+    (!encodings.is_empty()).then(|| SymBoolExpr::or(cx, encodings))
+}
+
+/// Returns the condition under which symbolic revert data is an `Error(string)` whose message
+/// contains the assertion prefix, validated like `is_revert_assertion_failure`: the encoded length
+/// must be concrete and within the data, the concrete bytes must decode as UTF-8 and contain the
+/// prefix on their own, and every symbolic byte must be ASCII so the message stays valid UTF-8.
+fn assertion_message_condition(cx: &mut SymCx, data: &SymReturnData) -> Option<SymBoolExpr> {
+    let mut header = Revert::SELECTOR.to_vec();
+    header.extend(U256::from(32).to_be_bytes::<32>());
+    let header = SymBytes::concrete(cx, header);
+    let header = data.bytes.prefix_condition(cx, &header)?;
+    let message_len = usize::try_from(data.bytes.word_at(cx, 36).as_const()?).ok()?;
+    let end = ERROR_DATA_MIN_LEN.checked_add(message_len).filter(|end| *end <= data.len())?;
+    let mut conditions = vec![header];
+    let mut concrete = Vec::with_capacity(message_len);
+    for offset in ERROR_DATA_MIN_LEN..end {
+        let byte = data.bytes.byte(cx, offset);
+        match byte.as_const() {
+            Some(value) => concrete.push(u8::try_from(value).ok()?),
+            None => {
+                // The placeholder is outside the prefix, so symbolic bytes never complete it.
+                concrete.push(b'_');
+                let ascii = SymExpr::constant(cx, U256::from(0x80));
+                conditions.push(SymBoolExpr::cmp_word_expr(cx, SymCmpOp::Ult, &byte, ascii));
+            }
+        }
+    }
+    if !std::str::from_utf8(&concrete).ok()?.contains(ASSERTION_FAILED_PREFIX) {
+        return None;
+    }
+    let len = SymExpr::constant(cx, U256::from(end));
+    conditions.push(SymBoolExpr::cmp_word_expr(cx, SymCmpOp::Uge, &data.len_word, len));
+    Some(SymBoolExpr::and(cx, conditions))
+}
+
+pub(crate) fn is_revert_assertion_failure(data: &[u8]) -> bool {
+    if data.len() < ERROR_DATA_MIN_LEN {
+        return false;
+    }
+    let Some(data) = data.strip_prefix(&Revert::SELECTOR) else { return false };
+    // Decode a borrowed token to preserve strict UTF-8 checks without allocating a String.
+    let config = AbiDecoderConfig::new().memory_limit(data.len());
+    decode_with_config::<PackedSeqToken<'_>>(data, config)
+        .ok()
+        .and_then(|message| std::str::from_utf8(message.0).ok())
+        .is_some_and(|message| message.contains(ASSERTION_FAILED_PREFIX))
+}

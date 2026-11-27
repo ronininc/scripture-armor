@@ -1,0 +1,28 @@
+{
+    "name": "ASCAT",
+    "presets": [
+        {
+            "name": "Channel 1",
+            "expression": "ch1",
+            "image": {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ]
+            }
+        }
+    ],
+    "default": {
+        "calibration_ranges": {
+            "1": {
+                "unit": "backscatter",
+                "min": 0,
+                "max": 2576687
+            }
+        }
+    }
+}

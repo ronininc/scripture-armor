@@ -1,0 +1,195 @@
+{% extends "base_generic.html" %}
+
+{% block pagetitle %}Infrastructure Updates{% endblock %}
+
+
+{% block content %}
+  <div class="operations-page">
+    <header class="detail-page-heading resource-detail-heading">
+      <div class="detail-page-heading-main resource-detail-heading-main">
+        <span class="detail-eyebrow">Infrastructure Operations</span>
+        <h2 class="mb-0">Update Control Panel</h2>
+        <p class="resource-edit-intro mb-0">Run inventory and health jobs deliberately, then review the last known result for each integration.</p>
+      </div>
+    </header>
+
+    <div class="detail-guidance operations-guidance">
+      <strong>Before you run a job:</strong> these tasks can call external services and may take several minutes in larger workspaces.
+      Disabled integrations are omitted from this page.
+    </div>
+
+    <div class="operations-task-grid">
+      <section class="operations-task-card" aria-labelledby="dns-update-heading">
+        <div class="operations-task-header">
+          <span class="operations-task-icon"><i class="fas fa-network-wired" aria-hidden="true"></i></span>
+          <div>
+            <span class="detail-eyebrow">Inventory maintenance</span>
+            <h3 id="dns-update-heading">DNS Records</h3>
+          </div>
+          {% if dns_last_update_completed %}
+            <span class="library-tag {% if dns_last_update_completed == 'Failed' %}library-tag-danger{% else %}library-tag-success{% endif %}">
+              <i class="fas {% if dns_last_update_completed == 'Failed' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %}" aria-hidden="true"></i>
+              {{ dns_last_update_completed }}
+            </span>
+          {% else %}
+            <span class="library-tag library-tag-neutral"><i class="fas fa-minus-circle" aria-hidden="true"></i>Not run</span>
+          {% endif %}
+        </div>
+        <p class="operations-task-description">Refresh DNS records for every domain in the library.</p>
+        <dl class="operations-task-metadata">
+          <div><dt>Last requested</dt><dd class="operator-data">{{ dns_last_update_requested|default:"Not run yet" }}</dd></div>
+          {% if dns_last_update_completed and dns_last_update_completed != "Failed" %}
+            <div><dt>Duration</dt><dd class="operator-data">{{ dns_last_update_time }} minutes</dd></div>
+          {% endif %}
+        </dl>
+        {% if dns_last_update_completed == "Failed" and dns_last_result %}
+          <div class="alert alert-danger mb-0"><strong>Last error:</strong> {{ dns_last_result }}</div>
+        {% endif %}
+        <form class="js-queue-task operations-task-action" queue-task-url="{% url 'shepherd:ajax_update_dns' %}" method="POST">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-primary">
+            <i class="fas fa-sync-alt" aria-hidden="true"></i> Start DNS Update
+          </button>
+        </form>
+      </section>
+
+      {% if enable_namecheap %}
+        <section class="operations-task-card" aria-labelledby="namecheap-update-heading">
+          <div class="operations-task-header">
+            <span class="operations-task-icon"><i class="fas fa-cloud-download-alt" aria-hidden="true"></i></span>
+            <div>
+              <span class="detail-eyebrow">Registrar sync</span>
+              <h3 id="namecheap-update-heading">Namecheap Domains</h3>
+            </div>
+            {% if namecheap_last_update_completed %}
+              <span class="library-tag {% if namecheap_last_update_completed == 'Failed' %}library-tag-danger{% else %}library-tag-success{% endif %}">
+                <i class="fas {% if namecheap_last_update_completed == 'Failed' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %}" aria-hidden="true"></i>
+                {{ namecheap_last_update_completed }}
+              </span>
+            {% else %}
+              <span class="library-tag library-tag-neutral"><i class="fas fa-minus-circle" aria-hidden="true"></i>Not run</span>
+            {% endif %}
+          </div>
+          <p class="operations-task-description">Pull the current domain inventory from the configured Namecheap account.</p>
+          <dl class="operations-task-metadata">
+            <div><dt>Last requested</dt><dd class="operator-data">{{ namecheap_last_update_requested|default:"Not run yet" }}</dd></div>
+            {% if namecheap_last_update_completed and namecheap_last_update_completed != "Failed" %}
+              <div><dt>Duration</dt><dd class="operator-data">{{ namecheap_last_update_time }} minutes</dd></div>
+            {% endif %}
+          </dl>
+          {% if namecheap_last_update_completed == "Failed" and namecheap_last_result %}
+            <div class="alert alert-danger mb-0"><strong>Last error:</strong> {{ namecheap_last_result.errors }}</div>
+          {% endif %}
+          <form class="js-queue-task operations-task-action" queue-task-url="{% url 'shepherd:ajax_update_namecheap' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="fas fa-cloud-download-alt" aria-hidden="true"></i> Pull Domains
+            </button>
+          </form>
+        </section>
+      {% endif %}
+
+      {% if enable_vt %}
+        <section class="operations-task-card" aria-labelledby="domain-health-heading">
+          <div class="operations-task-header">
+            <span class="operations-task-icon"><i class="fas fa-heartbeat" aria-hidden="true"></i></span>
+            <div>
+              <span class="detail-eyebrow">Exposure review</span>
+              <h3 id="domain-health-heading">Domain Health</h3>
+            </div>
+            {% if cat_last_update_completed %}
+              <span class="library-tag {% if cat_last_update_completed == 'Failed' %}library-tag-danger{% else %}library-tag-success{% endif %}">
+                <i class="fas {% if cat_last_update_completed == 'Failed' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %}" aria-hidden="true"></i>
+                {{ cat_last_update_completed }}
+              </span>
+            {% else %}
+              <span class="library-tag library-tag-neutral"><i class="fas fa-minus-circle" aria-hidden="true"></i>Not run</span>
+            {% endif %}
+          </div>
+          <p class="operations-task-description">Refresh health status and categories for non-expired domains through VirusTotal.</p>
+          <dl class="operations-task-metadata">
+            <div><dt>Last requested</dt><dd class="operator-data">{{ cat_last_update_requested|default:"Not run yet" }}</dd></div>
+            <div><dt>Estimated minimum</dt><dd class="operator-data">{{ update_time }} minutes</dd></div>
+            <div><dt>Workload</dt><dd>{{ total_domains }} domains · {{ sleep_time }} second interval</dd></div>
+          </dl>
+          {% if cat_last_update_completed == "Failed" and cat_last_result %}
+            <div class="alert alert-danger mb-0"><strong>Last error:</strong> {{ cat_last_result }}</div>
+          {% endif %}
+          <form class="js-queue-task operations-task-action" queue-task-url="{% url 'shepherd:ajax_update_cat' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="fas fa-shield-virus" aria-hidden="true"></i> Start Health Update
+            </button>
+          </form>
+        </section>
+      {% endif %}
+
+      {% if enable_cloud_monitor %}
+        <section class="operations-task-card" aria-labelledby="cloud-review-heading">
+          <div class="operations-task-header">
+            <span class="operations-task-icon"><i class="fas fa-cloud" aria-hidden="true"></i></span>
+            <div>
+              <span class="detail-eyebrow">Cloud inventory</span>
+              <h3 id="cloud-review-heading">Cloud Infrastructure</h3>
+            </div>
+            {% if cloud_last_update_completed %}
+              <span class="library-tag {% if cloud_last_update_completed == 'Failed' %}library-tag-danger{% else %}library-tag-success{% endif %}">
+                <i class="fas {% if cloud_last_update_completed == 'Failed' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %}" aria-hidden="true"></i>
+                {{ cloud_last_update_completed }}
+              </span>
+            {% else %}
+              <span class="library-tag library-tag-neutral"><i class="fas fa-minus-circle" aria-hidden="true"></i>Not run</span>
+            {% endif %}
+          </div>
+          <p class="operations-task-description">Review configured cloud providers and update Ghostwriter’s infrastructure records.</p>
+          <dl class="operations-task-metadata">
+            <div><dt>Last requested</dt><dd class="operator-data">{{ cloud_last_update_requested|default:"Not run yet" }}</dd></div>
+            {% if cloud_last_update_completed and cloud_last_update_completed != "Failed" %}
+              <div><dt>Duration</dt><dd class="operator-data">{{ cloud_last_update_time }} minutes</dd></div>
+            {% endif %}
+          </dl>
+          {% if cloud_last_update_completed == "Failed" and cloud_last_result %}
+            <div class="alert alert-danger mb-0"><strong>Last error:</strong> {{ cloud_last_result }}</div>
+          {% endif %}
+          <form class="js-queue-task operations-task-action" queue-task-url="{% url 'shepherd:ajax_cloud_monitor' %}" method="POST">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary">
+              <i class="fas fa-search" aria-hidden="true"></i> Start Cloud Review
+            </button>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block morescripts %}
+  <script>
+    $('.js-queue-task').on('submit', function (event) {
+      event.preventDefault();
+      const form = $(this);
+      const button = form.find('button[type="submit"]');
+      const originalContent = button.html();
+      button.prop('disabled', true).html('<i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Queuing…');
+      $.ajax({
+        url: form.attr('queue-task-url'),
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          csrfmiddlewaretoken: form.find('input[name=csrfmiddlewaretoken]').val(),
+        },
+        complete: function () {
+          button.prop('disabled', false).html(originalContent);
+        },
+        success: function (data) {
+          if (data.message) {
+            displayToastTop({type: data.result, string: data.message, title: 'Task Update'});
+          }
+        },
+        error: function () {
+          displayToastTop({type: 'error', string: 'The update could not be queued.', title: 'Task Update'});
+        }
+      });
+    });
+  </script>
+{% endblock %}

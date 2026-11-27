@@ -1,0 +1,36 @@
+{% extends "base_generic.html" %}
+{% load crispy_forms_tags %}
+
+{% block pagetitle %}Domain Form{% endblock %}
+
+
+{% block content %}
+    <header class="resource-form-page-heading mb-4">
+        <span class="detail-eyebrow">Domain</span>
+        {% if object.pk %}
+            <h1>Edit {{ object.name }}</h1>
+            <p>Maintain lifecycle, health, and operator context for this reusable domain.</p>
+        {% else %}
+            <h1>Add domain</h1>
+            <p>Add a reusable domain to the asset library and establish its initial health state.</p>
+        {% endif %}
+    </header>
+
+    <!-- Form Error Section -->
+    {% if form.errors %}
+        <script>
+            {% for field in form %}
+                {% for error in field.errors %}
+                    displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+                {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+                displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+            {% endfor %}
+        </script>
+    {% endif %}
+
+    <div class="resource-form-shell tabbed-form-shell">
+        {% crispy form form.helper %}
+    </div>
+{% endblock %}

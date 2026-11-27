@@ -1,0 +1,327 @@
+
+body,
+html {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    /* stop iOS Safari inflating text in scrollable blocks (log view) */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    font-family: var(--font-sans);
+    /* color-scheme makes the UA default ink pure white in dark and pure black
+       in light; without this every element that does not name a token inherits
+       that instead of the theme's body ink */
+    color: var(--color-text);
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+    /*-webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;*/
+    -webkit-touch-callout: none;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.cursor-move {
+    cursor: move;
+}
+
+.draggable.dragging {
+    cursor: grabbing;
+}
+
+a {
+    color: var(--color-link);
+    text-decoration: none;
+}
+
+a:focus-visible {
+    color: var(--color-link-hover);
+    text-decoration: underline;
+}
+
+@media (hover: hover) {
+    a:hover {
+        color: var(--color-link-hover);
+        text-decoration: underline;
+    }
+}
+
+.header {
+    background: var(--color-brand);
+    flex: 0 0 var(--size-topbar);
+    font-size: var(--fs-2xl);
+    display: flex;
+    justify-content: stretch;
+    color: var(--color-brand-ink);
+    position: relative;
+}
+
+.header-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    background-color: var(--color-brand-accent);
+    border-top-right-radius: 25% 50%;
+    border-bottom-right-radius: 25% 50%;
+    display: flex;
+    flex-direction: row;
+    padding-right: 14px;
+    --header-divider: var(--color-brand-accent);
+}
+
+.header-title h1 {
+    margin: 0;
+    font: inherit;
+    padding: 15px;
+    padding-top: 17px;
+    line-height: 20px;
+    padding-right: 50px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.header-title div {
+    background: var(--color-brand);
+    padding: 10px;
+    margin: auto 0;
+    border-radius: var(--radius-2xl);
+    font-size: var(--fs-lg);
+    line-height: 15px;
+}
+
+.small-icon {
+    font-size: var(--fs-xl);
+}
+
+.tabcontent {
+    flex: 1 0 1px;
+}
+
+.addscrollbar {
+    overflow: auto;
+}
+
+.header-title div i {
+    padding: 0px 14px;
+    font-size: var(--fs-xl);
+    transition: var(--transition-hover);
+}
+
+@media (hover: hover) {
+    .header-title div i:hover {
+        cursor: pointer;
+        transform: var(--hover-lift);
+    }
+}
+
+.header-title div i.active {
+    color: var(--color-active);
+}
+
+.header-icon {
+    width: 35px;
+    flex: none;
+    border-radius: var(--radius-circle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition-hover);
+    font-size: var(--fs-lg);
+    line-height: 15px;
+}
+
+@media (hover: hover) {
+    .header-icon:hover {
+        cursor: pointer;
+        transform: var(--hover-lift);
+    }
+}
+
+.header-menubutton {
+    transition: var(--transition-hover);
+    font-size: 24px;
+    width: 40px;
+    flex: none;
+}
+
+.header-menubutton>div {
+    padding: 15px 9px;
+    margin: auto;
+}
+
+@media (hover: hover) {
+    .header-menubutton:hover {
+        cursor: pointer;
+    }
+}
+
+.bottombar {
+    display: none;
+    flex: 0 0 5px;
+    background: var(--color-bottombar);
+}
+
+#menubar-overlay {
+    z-index: var(--z-menu-scrim);
+}
+
+#menubar {
+    position: relative;
+    z-index: var(--z-menu);
+    background: var(--color-menu);
+    color: var(--color-text);
+    text-align: center;
+    align-items: stretch;
+    display: none;
+    flex-direction: row;
+    visibility: visible;
+    width: 100%;
+    margin: 0;
+    border-radius: 0;
+}
+
+#menubar div {
+    flex: 0 1 150px;
+    margin: 0 10px;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: var(--transition-hover);
+    flex-direction: column;
+}
+
+#menubar div i {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: var(--fs-3xl);
+    line-height: 24px;
+}
+
+#menubar div span {
+    padding-bottom: 10px;
+    font-size: var(--fs-2xs);
+    line-height: 10px;
+}
+
+#menubar div.active {
+    border-bottom: 4px solid var(--color-active);
+    color: var(--color-active);
+}
+
+#menubar.visible {
+    display: flex;
+}
+
+.mainspace-container {
+    flex: 1 0 0;
+    position: relative;
+    /* the workspace a side panel measures itself against */
+    container: workspace / inline-size;
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+}
+
+.mainspace {
+    background: var(--color-canvas);
+    margin: 0px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: stretch;
+}
+
+@media only screen and (max-height: 1000px) {
+    .header-menubutton {
+        display: block;
+    }
+}
+
+.graph-panel>header,
+.stat-panel>header {
+    margin: 20px auto 30px;
+    padding: 5px 0px;
+    border-radius: var(--radius-lg);
+    max-width: 400px;
+    width: calc(100% - 30px);
+    align-items: center;
+    border-left: 10px solid var(--color-band);
+    border-right: 10px solid var(--color-band);
+    background-color: var(--color-band-accent);
+    color: var(--color-text);
+    text-align: center;
+    font-size: var(--fs-base);
+    font-weight: var(--fw-medium);
+}
+
+/* Map styling */
+
+#map {
+    height: 100%;
+    width: 100%;
+    /* the chrome inside the pane anchors to the pane, not to the workspace */
+    position: relative;
+    /* void outside the loaded tiles; black in both themes on purpose */
+    background-color: black;
+}
+
+.crosshair_cursor {
+    cursor: crosshair;
+}
+
+.map-attribution-note a {
+    color: inherit;
+}
+
+.can-copy {
+    user-select: text;
+}
+
+.showflex {
+    display: flex;
+}
+
+/* glass disc over the map: translucent in both themes on purpose */
+.aiscatcher-logo-control {
+    background: rgba(0, 0, 0, 0.1) !important;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: var(--radius-circle) !important;
+    cursor: pointer;
+    transition: background var(--dur-slow) ease;
+    width: 60px !important;
+    height: 60px !important;
+    padding: 5px !important;
+    display: flex;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+@media (hover: hover) {
+    .aiscatcher-logo-control:hover {
+        background: rgba(0, 0, 0, 0.2) !important;
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+    }
+}
+
+.aiscatcher-logo-control.disconnected svg path {
+    fill: var(--color-alert) !important;
+}
+
+.aiscatcher-logo-control.connected svg path {
+    fill: var(--color-secondary) !important;
+}
+
+/* a station's range rows and charts stay away when its position is private */
+.range-hidden .range-row,
+.range-hidden .range-panel {
+    display: none;
+}

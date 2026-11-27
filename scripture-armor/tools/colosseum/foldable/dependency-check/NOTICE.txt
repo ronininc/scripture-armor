@@ -1,0 +1,19 @@
+dependency-check
+
+Copyright (c) 2012-2026 OWASP Dependency-Check Contributors. All Rights Reserved.
+
+This product includes or consumes third party software. CycloneDX SBOMs (*.cdx.json) listing the components and their licenses
+are included in release distributions and are separately published to Maven Central alongside each library artifact.
+
+This product downloads and utilizes data from the National Vulnerability Database hosted by NIST: https://nvd.nist.gov/vuln/data-feeds
+alongside other remote data sources as configured by the user's chosen Analyzers, documented at
+- https://dependency-check.github.io/DependencyCheck/data/
+- https://dependency-check.github.io/DependencyCheck/analyzers/
+
+This product includes data from the Common Weakness Enumeration (CWE), Copyright 2026, The MITRE Corporation. CWE and the CWE logo are trademarks of The MITRE Corporation.
+- https://cwe.mitre.org/about/termsofuse.html
+  CWE™ is free to use by any organization or individual for any research, development, and/or commercial purposes, per
+  these CWE Terms of Use. Accordingly, The MITRE Corporation hereby grants you a non-exclusive, royalty-free license to
+  use CWE for research, development, and commercial purposes. Any copy you make for such purposes is authorized on the
+  condition that you reproduce MITRE’s copyright designation and this license in any such copy. CWE is a trademark of
+  The MITRE Corporation. Please contact cwe@mitre.org if you require further clarification on this issue.

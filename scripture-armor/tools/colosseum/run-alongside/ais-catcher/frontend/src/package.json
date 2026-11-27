@@ -1,0 +1,17 @@
+{
+  "name": "@aiscatcher/viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "flag-icons": "6.6.6",
+    "marked": "17.0.6",
+    "ol": "10.9.0",
+    "ol-mapbox-style": "13.4.3",
+    "@aiscatcher/core": "1.0.0",
+    "@aiscatcher/ui": "1.0.0",
+    "@aiscatcher/map": "1.0.0"
+  }
+}

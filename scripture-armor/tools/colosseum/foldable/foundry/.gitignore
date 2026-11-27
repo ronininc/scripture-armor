@@ -1,0 +1,27 @@
+.DS_STORE
+/target*
+/*.sol
+CLAUDE.md
+
+# Foundry artifacts
+out/
+snapshots/
+
+# IDEs and extensions
+.idea
+**/.vscode/*
+!/.vscode/launch.json
+!/.vscode/tasks.json
+!/editors/vscode/.vscode/launch.json
+!/editors/vscode/.vscode/tasks.json
+.claude
+.zed
+
+.env
+node_modules
+_
+*.tgz
+.vercel
+.vite
+.wrangler
+*.zip

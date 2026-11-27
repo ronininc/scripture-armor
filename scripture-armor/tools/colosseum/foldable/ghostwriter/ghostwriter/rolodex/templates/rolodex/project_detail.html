@@ -1,0 +1,2468 @@
+{% extends "base_generic.html" %}
+
+{% load determine_primary bleach_tags custom_tags extra_fields report_tags settings_tags static json_enc %}
+
+{% block pagetitle %}{{ project.client }} {{ project.project_type }} Details{% endblock %}
+
+
+{% block content %}
+  <header class="detail-page-heading project-detail-heading">
+    <div class="detail-page-heading-main project-detail-heading-main">
+      <span class="detail-eyebrow">Project</span>
+      <h2 class="mb-0">{% if project.codename %}{{ project.codename }}{% else %}Project {{ project.id }}{% endif %}</h2>
+      <div class="project-context-badges" aria-label="Project context">
+        <a class="project-context-badge project-context-badge-client"
+           href="{% url 'rolodex:client_detail' project.client.id %}"
+           title="{{ project.client.name }}">
+          <i class="fas fa-building" aria-hidden="true"></i>
+          <span>{{ project.client.name }}</span>
+        </a>
+        <span class="project-context-badge" title="Project type: {{ project.project_type }}">
+          <i class="fas fa-crosshairs" aria-hidden="true"></i>
+          <span>{{ project.project_type }}</span>
+        </span>
+        <span class="project-context-badge" title="Execution window">
+          <i class="far fa-calendar-alt" aria-hidden="true"></i>
+          <span>{{ project.start_date|date:"DATE_FORMAT" }} – {{ project.end_date|date:"DATE_FORMAT" }}</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="dropdown detail-page-heading-actions">
+      <button id="project-actions-button"
+              type="button"
+              class="btn btn-outline-primary btn-sm dropdown-toggle"
+              data-bs-toggle="dropdown"
+              aria-haspopup="true"
+              aria-expanded="false">
+        <span>Actions</span>
+      </button>
+      <div class="dropdown-menu dropdown-menu-end" aria-labelledby="project-actions-button">
+        <button type="button"
+                class="dropdown-item js-work-pin"
+                data-work-type="project"
+                data-work-id="{{ project.id }}">
+          <i class="fas fa-thumbtack" aria-hidden="true"></i>
+          <span data-work-pin-label>Pin to sidebar</span>
+        </button>
+        {% if can_edit_project %}
+          <div class="dropdown-divider"></div>
+          <button type="button"
+                  id="js-project-status-action"
+                  class="dropdown-item js-toggle-project-status"
+                  data-project-complete="{% if project.complete %}true{% else %}false{% endif %}"
+                  toggle-project-status-csrftoken="{{ csrf_token }}"
+                  toggle-project-status-url="{% url 'rolodex:ajax_toggle_project' project.id %}"
+                  toggle-project-status-id="{{ project.id }}">
+            <i class="fas {% if project.complete %}fa-undo{% else %}fa-check-circle{% endif %}" aria-hidden="true"></i>
+            <span data-project-status-action-label>{% if project.complete %}Reopen project{% else %}Mark project complete{% endif %}</span>
+          </button>
+        {% endif %}
+        {% if request.user|is_privileged %}
+          <div class="dropdown-divider"></div>
+          <a class="dropdown-item icon edit-icon" href="{% url 'rolodex:project_update' project.id %}">Edit project</a>
+          <div class="dropdown-divider"></div>
+          <a class="dropdown-item icon trash-icon text-danger" href="{% url 'rolodex:project_delete' project.id %}">Delete project</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+  {% if project.tags.all %}
+    <div class="detail-tag-list" aria-label="Project tags">
+      {% for tag in project.tags.names %}<span class="library-tag library-tag-neutral">{{ tag|bleach }}</span>{% endfor %}
+    </div>
+  {% endif %}
+  <hr class="w-100 my-3"/>
+
+  <div>
+    {% comment %}
+      Navigation Tabs
+      Load tabs via AJAX so badges update with delete actions
+    {% endcomment %}
+    <ul id="tab-bar" class="nav nav-tabs nav-justified"
+        js-update-tabs-url="{% url 'rolodex:ajax_update_project_badges' project.id %}">
+      {% include "snippets/project_nav_tabs.html" %}
+    </ul>
+
+    <div class="tab-content">
+      {% comment %} Planning Tab {% endcomment %}
+      <div id="planning" class="tab-pane in active">
+        <div class="detail-layout project-overview-layout">
+          <section class="detail-panel" aria-labelledby="project-details-heading">
+            <div class="detail-panel-header">
+              <div>
+                <h4 id="project-details-heading">Project Details</h4>
+              </div>
+            </div>
+            <dl class="detail-grid detail-grid-three">
+              <div class="detail-field">
+                <dt>Project Status</dt>
+                <dd>
+                  <div id="js-project-status-summary"
+                       class="project-status-summary {{ project_status.style }}"
+                       aria-live="polite">
+                    <i id="js-project-status-icon" class="fas {{ project_status.icon }}" aria-hidden="true"></i>
+                    <span id="js-project-status">{{ project_status.label }}</span>
+                  </div>
+                  <span id="project-status-help" class="report-state-help">{{ project_status.help }}</span>
+                </dd>
+              </div>
+              <div class="detail-field">
+                <dt>Codename</dt>
+                <dd class="operator-data">{% if project.codename %}{{ project.codename }}{% else %}<span class="detail-empty">Not provided</span>{% endif %}</dd>
+              </div>
+              <div class="detail-field">
+                <dt>Execution Dates</dt>
+                <dd class="operator-data">{{ project.start_date|date:"DATE_FORMAT" }} – {{ project.end_date|date:"DATE_FORMAT" }}</dd>
+              </div>
+              <div class="detail-field">
+                <dt>Working Hours</dt>
+                <dd class="operator-data">{% if project.start_time and project.end_time %}{{ project.start_time|date:"G:i" }} to {{ project.end_time|date:"G:i" }} ({{ project.timezone }}){% else %}<span class="detail-empty">Not provided</span>{% endif %}</dd>
+              </div>
+              <div class="detail-field">
+                <dt>Slack Channel</dt>
+                <dd>{% if project.slack_channel %}{{ project.slack_channel }}{% else %}<span class="detail-empty">Not provided</span>{% endif %}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="detail-panel detail-panel-quiet" aria-labelledby="project-description-heading">
+            <div class="detail-panel-header">
+              <div>
+                <h4 id="project-description-heading">Project Description</h4>
+              </div>
+            </div>
+            <div id="projectDescription" class="detail-prose project-description-content" data-rich-text-tables>
+              {% if project.description %}
+                {{ project.description|bleach }}
+              {% else %}
+                <p>No description has been added for this project. <a class="clickable"
+                    href="{% url 'rolodex:project_update' project.id %}">Add a description</a>.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+
+        {% comment %} Calendar Section {% endcomment %}
+        <section class="detail-panel project-calendar-panel" aria-labelledby="project-calendar-heading">
+          <div class="detail-panel-header">
+            <div>
+              <span class="detail-eyebrow">Schedule</span>
+              <h4 id="project-calendar-heading">Project Calendar</h4>
+            </div>
+          </div>
+          <div id="calendar" class="gw-calendar" aria-label="Project calendar"></div>
+        </section>
+      </div>
+
+      {% comment %} People Tab {% endcomment %}
+      <div id="people" class="tab-pane">
+        {% comment %} Assignment Section {% endcomment %}
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Project Team Assignments</h4>
+            <p class="content-section-intro">Operators assigned here can access the project and track their role, working dates, and assignment notes.</p>
+          </div>
+          {% if request.user|is_privileged %}
+            <a class="icon edit-icon btn btn-primary btn-sm"
+               href="{% url 'rolodex:project_update' project.id %}#assignments">Add & Edit Assignments</a>
+          {% endif %}
+        </header>
+        {% if project.projectassignment_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="assignmentTable" class="tablesorter table">
+            <thead>
+            <th class="align-middle pe-4 text-start">Operator</th>
+            <th class="align-middle pe-4 text-start">Role</th>
+            <th class="sorter-date-range-dMMMyyyy align-middle pe-4 text-start">Dates</th>
+            <th class="sorter-false align-middle text-start">Note</th>
+            {% if request.user|is_privileged %}
+              <th class="sorter-false text-end align-middle">Options</th>{% endif %}
+            </thead>
+            {% for operator in project.projectassignment_set.all %}
+              <tr>
+                <td id="delete-target-content-assignment-{{ operator.id }}" class="align-middle text-start">
+                  <a class="table-primary-link" href="{% url 'users:user_detail' operator.operator.username %}">
+                    {% if operator.operator.name %}
+                      {{ operator.operator.name }}
+                    {% else %}
+                      Missing Full Name ({{ operator.operator.username|capfirst }})
+                    {% endif %}
+                  </a>
+                </td>
+                <td class="align-middle text-start">{{ operator.role }}</td>
+                <td class="align-middle text-start" data-text="{{ operator.start_date|date:"Y-m-d" }}">{{ operator.start_date|date:"DATE_FORMAT" }} –
+                  <br/> {{ operator.end_date|date:"DATE_FORMAT" }}</td>
+                <td class="text-justify align-middle text-start">
+                  {% if operator.description %}
+                    {{ operator.description|bleach }}
+                  {% else %}
+                    <span class="missing-value">Not provided</span>
+                  {% endif %}
+                </td>
+                {% if request.user|is_privileged %}
+                  <td class="align-middle text-end">
+                    <div class="table-row-actions">
+                        <a class="table-row-action"
+                           title="Edit this assignment"
+                           aria-label="Edit this assignment"
+                           href="{% url 'rolodex:project_update' project.id %}#assignments"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                        <a id="assignment-delete-button-{{ operator.id }}"
+                           title="Delete this assignment"
+                           aria-label="Delete this assignment"
+                           class="table-row-action table-row-action-danger js-confirm-delete" data-bs-toggle="modal"
+                           data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                           delete-target-csrftoken="{{ csrf_token }}"
+                           delete-target-url="{% url 'rolodex:ajax_delete_project_assignment' operator.id %}"
+                           delete-target-id="{{ operator.id }}" delete-target-type="assignment"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                    </div>
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No assignments yet</p>
+            <p class="empty-state-description">Assign operators to record their roles and working dates for this engagement.</p>
+          </div>
+        {% endif %}
+
+        <div id="project-contacts"
+             js-update-contacts-url="{% url 'rolodex:ajax_update_project_contacts' project.id %}">
+          {% include "snippets/project_contacts_table.html" %}
+        </div>
+
+        {% comment %} Invitations {% endcomment %}
+        {% if request.user|is_privileged %}
+          <section id="invitations" class="project-detail-section">
+            <header class="content-section-header">
+              <div class="content-section-heading">
+                <h4>Invited Collaborators</h4>
+                <p class="content-section-intro">Invited users can view this project without appearing as assigned operators.</p>
+              </div>
+              <a class="icon add-icon btn btn-primary btn-sm"
+                 href="{% url 'rolodex:project_update' project.id %}#invites">Add & Edit Invitations</a>
+            </header>
+            {% if project.projectinvite_set.all %}
+              <div class="table-responsive data-table-frame">
+                <table id="projectInviteTable" class="tablesorter table table-striped">
+                <thead>
+                <tr>
+                  <th class="align-middle pe-4 text-start">Name</th>
+                  <th class="align-middle pe-4 text-start">Comment</th>
+                  <th class="align-middle sorter-false text-end">Options</th>
+                </tr>
+                </thead>
+                {% for invite in project.projectinvite_set.all %}
+                  <tr>
+                    <td class="align-middle text-start">
+                      <a class="table-primary-link" href="{% url 'users:user_detail' invite.user.username %}">
+                        {% if invite.user.name %}
+                          {{ invite.user.name }}
+                        {% else %}
+                          Missing Full Name ({{ invite.user.username|capfirst }})
+                        {% endif %}
+                      </a>
+                    </td>
+
+                    <td class="align-middle text-start">
+                      {{ invite.comment|bleach }}
+                    </td>
+
+                    <td class="align-middle text-end">
+                      <div class="table-row-actions">
+                          <a class="table-row-action"
+                             title="Edit this invitation"
+                             aria-label="Edit this invitation"
+                             href="{% url 'rolodex:project_update' project.id %}#invites"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                          <a class="table-row-action table-row-action-danger js-confirm-delete" id="invite-delete-button-{{ invite.id }}"
+                             title="Delete this invitation"
+                             aria-label="Delete this invitation"
+                             data-bs-toggle="modal" data-bs-target="#confirm-delete-modal"
+                             href="javascript:void(0);" delete-target-csrftoken="{{ csrf_token }}"
+                             delete-target-url="{% url 'rolodex:ajax_delete_project_invite' invite.id %}"
+                             delete-target-id="{{ invite.id }}" delete-target-type="invitation"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                      </div>
+                    </td>
+
+                  </tr>
+                {% endfor %}
+                </table>
+              </div>
+            {% else %}
+              <div class="empty-state">
+                <p class="empty-state-title">No invitations yet</p>
+                <p class="empty-state-description">Invite users who need project visibility without an operator assignment.</p>
+              </div>
+            {% endif %}
+          </section>
+        {% endif %}
+      </div>
+
+      {% comment %} White Cards Tab {% endcomment %}
+      <div id="whitecards" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>White Cards</h4>
+            <p class="content-section-intro">Client-provided access, accounts, and actions that keep the assessment moving.</p>
+          </div>
+          <a class="icon edit-icon btn btn-primary btn-sm"
+             href="{% url 'rolodex:project_component_update' project.id %}#whitecards">Manage White Cards</a>
+        </header>
+        {% if project.whitecard_set.all %}
+          <div class="whitecard-ledger" aria-label="Assessment enablement records">
+            {% for card in project.whitecard_set.all %}
+              <article id="whitecard-card-{{ card.id }}" class="whitecard-entry">
+                <div class="whitecard-entry-marker" aria-hidden="true">
+                  <i class="fas fa-handshake"></i>
+                </div>
+                <div class="whitecard-entry-content">
+                  <header class="whitecard-entry-header">
+                    <div>
+                      <span class="detail-eyebrow">Assessment enablement</span>
+                      <h5>{% if card.title %}{{ card.title }}{% else %}Untitled white card{% endif %}</h5>
+                    </div>
+                    <div class="whitecard-issued">
+                      <span>Provided</span>
+                      {% if card.issued %}
+                        <time datetime="{{ card.issued|date:'c' }}">{{ card.issued|date:"d M Y @ H:i e" }}</time>
+                      {% else %}
+                        <strong>Time not recorded</strong>
+                      {% endif %}
+                    </div>
+                  </header>
+                  <div class="whitecard-description" data-rich-text-tables>
+                    {% if card.description %}
+                      {{ card.description|bleach }}
+                    {% else %}
+                      <p>No supporting details were recorded.</p>
+                    {% endif %}
+                  </div>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No white cards yet</p>
+            <p class="empty-state-description">Record client-provided access or actions that enable the assessment.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} Scope Tab {% endcomment %}
+      <div id="scopes" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Scope Lists</h4>
+            <p class="content-section-intro">Break large scopes into useful categories, such as external assets or individual objectives.</p>
+          </div>
+          <a class="icon edit-icon btn btn-primary btn-sm"
+             href="{% url 'rolodex:project_component_update' project.id %}#scopes">Add & Edit Scope Lists</a>
+        </header>
+
+        {% if project.projectscope_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="scopeTable" class="tablesorter table">
+            <thead>
+            <th class="align-middle pe-4 text-start">Name</th>
+            <th class="sorter-false align-middle text-start">Preview</th>
+            <th class="sorter-false align-middle text-start">Description</th>
+            <th class="sorter-false align-middle text-end">Options</th>
+            </thead>
+            {% for list in project.projectscope_set.all %}
+              <tr>
+                <td id="delete-target-content-scope-{{ list.id }}" class="text-start align-middle icon
+                                    {% if list.requires_caution %}
+                                        scope-warning-icon
+                                    {% endif %}
+                                    {% if list.disallowed %}
+                                        scope-block-icon
+                                    {% endif %}
+                                ">
+                  {{ list.name }}
+                </td>
+
+                {% with scope_limit=5 %}
+                  <td class="align-middle text-start">
+                    <div
+                      data-bs-toggle="tooltip"
+                      data-bs-placement="top"
+                      {% if list.count_lines > scope_limit %}
+                      title="The first {{ scope_limit }} of {{ list.count_lines }} line{{ list.count_lines|pluralize }}"
+                      {% else %}
+                      title="The full scope, {{ list.count_lines }} line{{ list.count_lines|pluralize }}"
+                      {% endif %}
+                    >
+                      {{ list.scope|get_scope_preview:scope_limit|linebreaks }}
+                      {% if list.count_lines > scope_limit %}
+                        Expand for more ...
+                      {% endif %}
+                    </div>
+                  </td>
+                {% endwith %}
+
+                <td class="text-justify align-middle text-start">{{ list.description|bleach }}</td>
+
+                <td class="align-middle text-end">
+                  <div class="table-row-actions">
+                      <button type="button" class="table-row-action"
+                         title="View and copy the {{ list.count_lines }} line{{ list.count_lines|pluralize }} in this scope"
+                         aria-label="View and copy this scope list"
+                         data-bs-toggle="modal"
+                         data-bs-target="#id_scope_{{ list.id }}"><i class="fas fa-external-link-alt" aria-hidden="true"></i></button>
+                      <a class="table-row-action"
+                         title="Edit this scope list"
+                         aria-label="Edit this scope list"
+                         href="{% url 'rolodex:project_component_update' project.id %}#scopes"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                      <a id="scope-export-button-{{ list.id }}"
+                         title="Export the list as a text file"
+                         aria-label="Export this scope list as a text file"
+                         class="table-row-action js-export-project-scope" href="javascript:void(0);"
+                         export-scope-url="{% url 'rolodex:ajax_export_project_scope' list.id %}"
+                         export-scope-name="{{ list.name }}"><i class="fas fa-download" aria-hidden="true"></i></a>
+                      <a id="scope-delete-button-{{ list.id }}" class="table-row-action table-row-action-danger s-confirm-delete"
+                         title="Delete this scope list"
+                         aria-label="Delete this scope list"
+                         data-bs-toggle="modal" data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                         delete-target-csrftoken="{{ csrf_token }}"
+                         delete-target-url="{% url 'rolodex:ajax_delete_project_scope' list.id %}"
+                         delete-target-id="{{ list.id }}" delete-target-type="scope"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No scope lists yet</p>
+            <p class="empty-state-description">Attach a scope list to organize the systems and boundaries included in the assessment.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <div id="objectives" class="tab-pane ">
+        {% include "snippets/project_objectives.html" %}
+      </div>
+
+      {% comment %} Targets Tab {% endcomment %}
+      <div id="targets" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Targets</h4>
+            <p class="content-section-intro">Call out specific targets, track compromise status, and retain operational context.</p>
+          </div>
+          <a class="icon edit-icon btn btn-primary btn-sm"
+             href="{% url 'rolodex:project_component_update' project.id %}#targets">Add & Edit Targets</a>
+        </header>
+
+        {% if project.projecttarget_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="targetTable" class="tablesorter table table-sm">
+            <thead>
+            <th class="align-middle pe-4 text-start">Owned</th>
+            <th class="align-middle pe-4 text-start">Target</th>
+            <th class="sorter-false align-middle pe-4 text-start">Note</th>
+            <th class="sorter-false text-end align-middle">Options</th>
+            </thead>
+            {% for target in project.projecttarget_set.all %}
+              <tr>
+                <td id="target-status-{{ target.id }}" class="align-middle text-start icon
+                                    {% if target.compromised %}
+                                        skull-icon
+                                    {% endif %}
+                                ">
+                </td>
+                <td id="delete-target-content-target-{{ target.id }}" class="align-middle text-start">
+                  {% if target.ip_address and target.hostname %}
+                    {{ target.hostname }} ({{ target.ip_address }})
+                  {% elif target.ip_address %}
+                    {{ target.ip_address }}
+                  {% elif target.hostname %}
+                    {{ target.hostname }}
+                  {% endif %}
+                </td>
+                <td class="text-justify align-middle text-start">{{ target.description|bleach }}</td>
+                <td class="align-middle text-end">
+                  <div class="table-row-actions">
+                      <a class="table-row-action table-row-action-fire js-compromise-target" href="javascript:void(0);"
+                         title="Toggle the target's compromised status"
+                         aria-label="Toggle the target's compromised status"
+                         compromise-target-csrftoken="{{ csrf_token }}" compromise-target-id="{{ target.id }}"
+                         compromise-target-url="{% url 'rolodex:ajax_toggle_project_target' target.id %}"><i class="fas fa-fire" aria-hidden="true"></i></a>
+                      <a class="table-row-action"
+                         title="Edit this target"
+                         aria-label="Edit this target"
+                         href="{% url 'rolodex:project_component_update' project.id %}#targets"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                      <a id="target-delete-button-{{ target.id }}"
+                         title="Delete this target"
+                         aria-label="Delete this target"
+                         class="table-row-action table-row-action-danger js-confirm-delete" data-bs-toggle="modal"
+                         data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                         delete-target-csrftoken="{{ csrf_token }}"
+                         delete-target-url="{% url 'rolodex:ajax_delete_project_target' target.id %}"
+                         delete-target-id="{{ target.id }}" delete-target-type="target"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No targets yet</p>
+            <p class="empty-state-description">Add targets to track in-scope hosts and their current assessment state.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} Logging Tab {% endcomment %}
+      <div id="activity" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Operation Logs</h4>
+            <p class="content-section-intro">Start a new operation log for this project or import an existing log.</p>
+          </div>
+          <div class="content-section-actions">
+            <a class="icon add-icon btn btn-primary btn-sm" href="{% url 'oplog:oplog_create' project.id %}">Start New Log</a>
+            <a class="icon upload-icon btn btn-outline-primary btn-sm" href="{% url 'oplog:oplog_import' %}">Import Log</a>
+          </div>
+        </header>
+
+        {% if project.oplog_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="oplogTable" class="tablesorter table">
+            <thead>
+            <th class="align-middle text-start">ID</th>
+            <th class="align-middle text-start">Name</th>
+            <th class="align-middle text-start">Last Activity</th>
+            <th class="align-middle text-end">Export CSV</th>
+            </thead>
+            {% for log in project.oplog_set.all %}
+              <tr>
+                <td class="oplog-id align-middle text-start">{{ log.id }}</td>
+                <td class="align-middle text-start"><a class="table-primary-link"
+                                            href="{% url 'oplog:oplog_entries' log.pk %}">{{ log.name }}</a></td>
+                <td class="align-middle text-start">
+                  {% if log.entries.all %}
+                    {% with log.entries.all.first as latest %}
+                      {{ latest.start_date }}
+                    {% endwith %}
+                  {% else %}
+                    No entries yet
+                  {% endif %}
+                </td>
+
+                <td class="align-middle text-end js-export-oplog">
+                  <div class="table-row-actions">
+                      <a href="javascript:void(0);" class="table-row-action"
+                         data-bs-toggle="tooltip"
+                         data-bs-placement="top"
+                         title="Export a CSV"
+                         aria-label="Export a CSV"><i class="fas fa-file-csv" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No operation logs yet</p>
+            <p class="empty-state-description">Start an activity log to record operator actions and supporting evidence.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} Reporting Section {% endcomment %}
+      <div id="documents" class="tab-pane ">
+        <section class="detail-panel project-document-generator" aria-labelledby="project-documents-heading">
+          <div class="detail-panel-header">
+            <div>
+              <span class="detail-eyebrow">Export</span>
+              <h4 id="project-documents-heading">Generate Project Documents</h4>
+            </div>
+          </div>
+          <p class="detail-prose">Generate JSON project data or select a project template for documents such as a statement of work or rules of engagement. Report data is not available in this export.</p>
+          <div class="input-group project-export-control">
+            <span class="input-group-text" id="projectExportFilename">Format</span>
+            <select class="form-select" id="projectExportSelector" data-url="{% url 'rolodex:ajax_project_generate_report' project.pk 'replaceme' %}">
+              <option value="json">JSON</option>
+              {% for template in export_templates %}
+                <option value="{{ template.pk }}">{{ template.name }} ({{ template.doc_type.extension }})</option>
+              {% endfor %}
+            </select>
+            <button id="projectExportButton" class="btn btn-outline-primary">Generate</button>
+          </div>
+        </section>
+
+        <header class="content-section-header project-report-section-header">
+          <div class="content-section-heading">
+            <h4>Project Reports & Findings</h4>
+            <p class="content-section-intro">Open a related report to view and edit its findings.</p>
+          </div>
+          {% if not project.complete %}
+            <a class="icon add-icon btn btn-primary btn-sm" href="{% url 'reporting:report_create' project.id %}">Add a Report</a>
+          {% endif %}
+        </header>
+
+        {% if project.complete %}
+          <div class="context-note access-note mb-3" role="note">This project is complete, so additional reports cannot be created.</div>
+        {% endif %}
+
+        {% if project.report_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="reportTable" class="tablesorter table">
+            <thead>
+            <th class="align-middle pe-4 text-start">Title</th>
+            <th class="align-middle pe-4 text-start">Status</th>
+            <th class="align-middle pe-4 text-start">Last Update</th>
+            <th class="align-middle pe-4 text-start">Created By</th>
+            <th class="sorter-false text-end align-middle">Options</th>
+            </thead>
+            {% for report in project.report_set.all %}
+              <tr>
+                <td class="align-middle text-start"><a class="table-primary-link"
+                                            href="{{ report.get_absolute_url }}">{{ report.title }}</a></td>
+                {% if report.complete %}
+                  {% if report.delivered %}
+                    <td class="align-middle text-start">Delivered</td>
+                  {% else %}
+                    <td class="align-middle text-start">Complete, Awaiting Delivery</td>
+                  {% endif %}
+                {% else %}
+                  <td class="align-middle text-start">In Progress</td>
+                {% endif %}
+                <td class="align-middle text-start">{{ report.last_update|date:"DATE_FORMAT" }}</td>
+                <td class="align-middle text-start">{% if report.created_by %}{{ report.created_by }}{% else %}Unknown{% endif %}</td>
+
+                <td class="align-middle text-end js-export-oplog">
+                  <div class="table-row-actions">
+                      <button type="button"
+                              data-bs-toggle="tooltip"
+                              data-bs-placement="top"
+                              title="{% if active_engagement.report.id == report.id %}Current working report{% else %}Use this report for library quick-adds{% endif %}"
+                              class="table-row-action js-activate-report{% if active_engagement.report.id == report.id %} selected-report{% endif %}"
+                              activate-report-csrftoken="{{ csrf_token }}"
+                              activate-report-url="{% url 'reporting:ajax_activate_report' report.id %}"
+                              activate-report-id="{{ report.id }}"
+                              data-report-title="{{ report.title }}"
+                              data-working-report-unselected-label="Use report">
+                        <i class="fas {% if active_engagement.report.id == report.id %}fa-bullseye{% else %}fa-crosshairs{% endif %}" aria-hidden="true"></i>
+                        <span class="visually-hidden" data-working-report-action-label>
+                          {% if active_engagement.report.id == report.id %}Working report{% else %}Use report{% endif %}
+                        </span>
+                      </button>
+                      <a class="table-row-action"
+                         data-bs-toggle="tooltip"
+                         data-bs-placement="top"
+                         title="Make a copy of this report on this project"
+                         aria-label="Make a copy of this report on this project"
+                         href="{% url 'reporting:report_clone' report.id %}"><i class="fas fa-clone" aria-hidden="true"></i></a>
+                      <a class="table-row-action"
+                         title="Archive this report"
+                         data-archive-tooltip="true"
+                         aria-label="Archive this report"
+                         href="{% url 'reporting:archive' report.id %}"
+                         data-bs-toggle="modal"
+                         data-bs-target="#confirm-archive-modal"
+                         data-archive-url="{% url 'reporting:archive' report.id %}"
+                         data-archive-title="{{ report.title }}"><i class="fas fa-archive" aria-hidden="true"></i></a>
+                      <a class="table-row-action table-row-action-danger"
+                         data-bs-toggle="tooltip"
+                         data-bs-placement="top"
+                         title="Delete this report"
+                         aria-label="Delete this report"
+                         href="{% url 'reporting:report_delete' report.id %}"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+
+          {% for report in project.report_set.all %}
+            {% if report.reportfindinglink_set.all %}
+              <header class="content-section-header project-findings-header">
+                <div class="content-section-heading">
+                  <span class="detail-eyebrow">Report findings</span>
+                  <h5>Findings in {{ report.title }}</h5>
+                </div>
+                <a class="btn btn-outline-primary btn-sm"
+                   href="{{ report.get_absolute_url }}#findings">Open report</a>
+              </header>
+              <div class="table-responsive data-table-frame findings-table-frame project-report-findings-frame">
+                <table class="table table-sm report-items-table report-findings-table project-report-findings-table">
+                  <colgroup>
+                    <col class="project-finding-title-column">
+                    <col class="project-finding-score-column">
+                    <col class="project-finding-owner-column">
+                    <col class="project-finding-status-column">
+                  </colgroup>
+                  <thead>
+                  <tr>
+                    <th class="align-middle text-start">Finding</th>
+                    <th class="align-middle text-start">CVSS</th>
+                    <th class="align-middle text-start">Owner</th>
+                    <th class="align-middle text-start">Status</th>
+                  </tr>
+                  </thead>
+                  {% group_by_severity report.reportfindinglink_set.all as severity_groups %}
+                  {% for group, values in severity_groups.items %}
+                    {% if values.findings %}
+                      <tbody class="report-severity-heading-group">
+                      <tr>
+                        <th class="severity-header report-severity-header {{ values.tpl_name }}" colspan="4" scope="colgroup">
+                          <span class="report-severity-label">
+                            <span class="report-severity-dot" aria-hidden="true"></span>
+                            <span>{{ group }}</span>
+                            <span class="report-severity-count">{{ values.findings|length }}</span>
+                          </span>
+                        </th>
+                      </tr>
+                      </tbody>
+                      <tbody>
+                      {% for finding in values.findings %}
+                        <tr class="report-item-row">
+                          <td class="report-item-primary-cell align-middle text-start">
+                            <a class="table-primary-link report-item-title"
+                               href="{% url 'reporting:local_edit' finding.id %}">{{ finding.title }}</a>
+                            {% if finding.added_as_blank %}
+                              <i class="fas fa-flag report-item-source-icon" aria-hidden="true"
+                                 data-bs-toggle="tooltip" data-bs-placement="top"
+                                 title="Started as a blank finding rather than a library template"></i>
+                            {% endif %}
+                          </td>
+                          <td class="align-middle text-start">
+                            {% if finding.cvss_score %}
+                              <span class="report-score-badge
+                                {% if finding.severity.weight == 1 %}cvss-critical
+                                {% elif finding.severity.weight == 2 %}cvss-high
+                                {% elif finding.severity.weight == 3 %}cvss-medium
+                                {% elif finding.severity.weight == 4 %}cvss-low
+                                {% else %}cvss-info{% endif %}"
+                                data-bs-toggle="tooltip" data-bs-placement="top"
+                                title="{{ finding.cvss_vector }}">{{ finding.cvss_score }}</span>
+                            {% else %}<span class="missing-value">Not scored</span>{% endif %}
+                          </td>
+                          <td class="align-middle text-start">
+                            {% if finding.assigned_to == request.user %}
+                              <span class="report-owner-badge is-current">You</span>
+                            {% elif finding.assigned_to %}
+                              <span class="report-owner-badge">{{ finding.assigned_to }}</span>
+                            {% else %}
+                              <span class="report-owner-badge is-unassigned">Unassigned</span>
+                            {% endif %}
+                          </td>
+                          <td class="align-middle text-start">
+                            <span class="report-status-badge {% if finding.complete %}is-ready{% else %}needs-editing{% endif %}">
+                              <i class="fas {% if finding.complete %}fa-check-circle{% else %}fa-pencil-alt{% endif %}" aria-hidden="true"></i>
+                              <span>{% if finding.complete %}Ready{% else %}Needs Editing{% endif %}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                      </tbody>
+                    {% endif %}
+                  {% endfor %}
+                </table>
+              </div>
+            {% else %}
+              <div class="empty-state project-report-empty-state">
+                <p class="empty-state-title">No findings in {{ report.title }}</p>
+                <p class="empty-state-description">This report does not contain any findings yet.</p>
+              </div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No reports yet</p>
+            <p class="empty-state-description">Create a report to begin organizing findings, observations, and evidence.</p>
+          </div>
+        {% endif %}
+
+      </div>
+
+      {% comment %} Infrastructure Tab {% endcomment %}
+      <div id="infrastructure" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Project Infrastructure</h4>
+            <p class="content-section-intro">Review checked-out domains and servers, add project cloud servers, and connect domains or subdomains to their infrastructure.</p>
+          </div>
+        </header>
+        {% comment %} Domain Section {% endcomment %}
+        <header class="content-section-header project-subsection-header">
+          <div class="content-section-heading"><h5>Domains</h5></div>
+        </header>
+
+        {% comment %} Search Section {% endcomment %}
+        <div class="search inline-search-bar mb-3">
+          <form action="{% url 'shepherd:domains' %}" method="GET">
+            <div class="input-group">
+              <span class="input-group-text" id="inner-domain-search-addon"><i class="fas fa-search" aria-hidden="true"></i></span>
+              <input autocomplete="off" type="text" class="form-control" name="domain"
+                     placeholder="Search domains by name or category..." aria-label="domains"
+                     aria-describedby="inner-domain-search-addon">
+            </div>
+            <input type="submit" style="display: none"/>
+          </form>
+        </div>
+
+        {% if project.history_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="domainTable" class="tablesorter table">
+            <thead>
+            <th class="align-middle text-start">Domain Name</th>
+            <th class="align-middle text-start">Purpose</th>
+            <th class="sorter-date-range-dMMMyyyy align-middle text-start">Date Range</th>
+            <th class="align-middle text-start">Checked Out By</th>
+            <th class="sorter-false align-middle text-end">Options</th>
+            </thead>
+            {% for domain in project.history_set.all %}
+              <tr>
+                <td nowrap class="text-start align-middle">
+                                    <span id="domain_{{ domain.domain.id }}" data-bs-toggle="tooltip" data-bs-placement="top"
+                                          title="Copy {{ domain.domain.name }}"
+                                          onclick="copyToClipboard('#domain_{{ domain.domain.id }}')" class="copy-link">
+                                        {{ domain.domain.name }}
+                                    </span>
+                </td>
+                <td class="align-middle text-start">{{ domain.activity_type }}</td>
+                <td class="align-middle text-start" data-text="{{ domain.start_date|date:"Y-m-d" }}">{{ domain.start_date|date:"DATE_FORMAT" }} – <br/>{{ domain.end_date|date:"DATE_FORMAT" }}
+                </td>
+                <td class="align-middle text-start">
+                  {% if domain.operator %}
+                    {% if domain.operator.name %}
+                      {{ domain.operator.name }} ({{ domain.operator.username }})
+                    {% else %}
+                      Missing Full Name ({{ domain.operator.username }})
+                    {% endif %}
+                  {% else %}
+                    Unknown/Deleted user
+                  {% endif %}
+                </td>
+
+                <td class="align-middle text-end">
+                  <div class="table-row-actions">
+                    <button type="button" class="table-row-action"
+                      title="View additional information"
+                      aria-label="View additional information for {{ domain.domain.name }}"
+                      data-bs-toggle="modal"
+                      data-bs-target="#domain_checkout_detail_{{ domain.id }}"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                    <a class="table-row-action"
+                       title="View the domain in a new tab"
+                       aria-label="View {{ domain.domain.name }} in a new tab"
+                       href="{% url 'shepherd:domain_detail' domain.domain.id %}"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+                    <a class="table-row-action"
+                       title="Edit this domain checkout"
+                       aria-label="Edit this domain checkout"
+                       href="{% url 'shepherd:history_update' domain.id %}"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                    <a class="table-row-action table-row-action-danger"
+                        title="Delete this domain checkout"
+                       aria-label="Delete this domain checkout"
+                       href="{% url 'shepherd:history_delete' domain.id %}"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No domains yet</p>
+            <p class="empty-state-description">Check out a domain when the engagement needs reusable infrastructure.</p>
+          </div>
+        {% endif %}
+
+        {% comment %} Server Section {% endcomment %}
+        <header class="content-section-header project-subsection-header">
+          <div class="content-section-heading"><h5>Servers</h5></div>
+          <a class="icon add-icon btn btn-primary btn-sm"
+             href="{% url 'shepherd:vps_create' project.id %}">Add a Cloud Server</a>
+        </header>
+
+        {% comment %} Search Section {% endcomment %}
+        <div class="search inline-search-bar mb-3">
+          <form action="{% url 'shepherd:servers' %}" method="GET">
+            <div class="input-group">
+              <span class="input-group-text" id="inner-server-search-addon"><i class="fas fa-search" aria-hidden="true"></i></span>
+              <input autocomplete="off" type="text" class="form-control" name="server"
+                     placeholder="Search servers by hostname or IP..." aria-label="servers"
+                     aria-describedby="inner-server-search-addon">
+            </div>
+            <input type="submit" style="display: none"/>
+          </form>
+        </div>
+
+        {% if project.serverhistory_set.all or project.transientserver_set.all %}
+          <div class="table-responsive data-table-frame">
+            <table id="serverTable" class="tablesorter table">
+            <thead>
+              <tr>
+                <th class="align-middle text-start">
+                  <div class="dropdown dropleft">
+                    <span id="address-info-btn" class="dropdown-info me-2" data-bs-toggle="dropdown" aria-haspopup="true"
+                          aria-expanded="false">Primary IP</span>
+                    <div id="address-info" class="dropdown-menu dropdown-info-content" aria-labelledby="address-info-btn">
+                      <p>The primary IP address is set in the database and used only to allow users to determine which IP
+                        address is used globally to refer to the server.<br/>
+                        Only <em>static servers</em> will be links.</p>
+                    </div>
+                  </div>
+                </th>
+                <th class="align-middle pe-4 text-start">Other Addresses</th>
+                <th class="align-middle pe-4 text-start">Name</th>
+                <th class="align-middle pe-4 text-start">Purpose</th>
+                <th class="align-middle pe-4 text-start">Role</th>
+                <th class="align-middle pe-4 text-start">Provider</th>
+                <th class="align-middle pe-4 text-start">Checked Out By</th>
+                <th class="sorter-false align-middle text-end">Options</th>
+              </tr>
+            </thead>
+            {% for server in project.serverhistory_set.all %}
+              {% get_primary_address server.server as primary_address %}
+              <tr>
+                <td nowrap class="text-start align-middle text-start">
+                                    <span id="server_{{ server.server.id }}" data-bs-toggle="tooltip" data-bs-placement="top"
+                                          title="Copy {{ primary_address }}"
+                                          onclick="copyToClipboard('#server_{{ server.server.id }}')" class="copy-link">
+                                        {{ primary_address }}
+                                    </span>
+                </td>
+                <td nowrap class="text-start align-middle text-start">
+                  {% if server.server.auxserveraddress_set %}
+                    {% for addy in server.server.auxserveraddress_set.all %}
+                      <div id="address_{{ addy.id }}" data-bs-toggle="tooltip" data-bs-placement="top" title="Copy {{ addy }}"
+                           onclick="copyToClipboard('#address_{{ addy.id }}')" class="copy-link">
+                        {{ addy }}
+                      </div>
+                    {% endfor %}
+                  {% else %}
+                    <span class="missing-value">Not provided</span>
+                  {% endif %}
+                </td>
+                <td class="align-middle text-start">{{ server.server.name }}</td>
+                <td class="align-middle text-start">{{ server.activity_type }}</td>
+                <td class="align-middle text-start">{{ server.server_role }}</td>
+                <td class="align-middle text-start">{{ server.server.server_provider }}</td>
+                <td class="align-middle text-start">
+                  {% if server.operator %}
+                    {% if server.operator.name %}
+                      {{ server.operator.name }} ({{ server.operator.username }})
+                    {% else %}
+                      Missing Full Name ({{ server.operator.username }})
+                    {% endif %}
+                  {% else %}
+                    Unknown/Deleted user
+                  {% endif %}
+                </td>
+                <td class="align-middle text-end">
+                  <div class="table-row-actions">
+                    <button type="button" class="table-row-action"
+                      title="View additional information"
+                      aria-label="View additional information for {{ server.server.name }}"
+                      data-bs-toggle="modal"
+                      data-bs-target="#server_checkout_detail_{{ server.id }}"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                    <a class="table-row-action"
+                       title="View the server in a new tab"
+                       aria-label="View {{ server.server.name }} in a new tab"
+                       href="{% url 'shepherd:server_detail' server.server.id %}"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+                    <a class="table-row-action"
+                       title="Edit this server checkout"
+                       aria-label="Edit this server checkout"
+                       href="{% url 'shepherd:server_history_update' server.id %}"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                    <a class="table-row-action table-row-action-danger"
+                       title="Delete this server checkout"
+                       aria-label="Delete this server checkout"
+                       href="{% url 'shepherd:server_history_delete' server.id %}"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            {% for server in project.transientserver_set.all %}
+              <tr>
+                <td nowrap class="text-start align-middle">
+                                    <span id="vps_{{ server.id }}" data-bs-toggle="tooltip" data-bs-placement="top"
+                                          title="Copy {{ server.ip_address }}"
+                                          onclick="copyToClipboard('#vps_{{ server.id }}')" class="copy-link">
+                                        {{ server.ip_address }}
+                                    </span>
+                </td>
+                <td class="align-middle text-start"> {{ server.aux_address|join:"<br />" }} </td>
+                <td id="delete-target-content-server-{{ server.id }}" class="align-middle text-start">{{ server.name }}</td>
+                <td class="align-middle text-start">{{ server.activity_type }}</td>
+                <td class="align-middle text-start">{{ server.server_role }}</td>
+                <td class="align-middle text-start">{{ server.server_provider }}</td>
+                <td class="align-middle text-start"><span class="missing-value">Not applicable</span></td>
+                <td class="align-middle text-end">
+                  <div class="table-row-actions">
+                    <button type="button" class="table-row-action"
+                      title="View additional information"
+                      aria-label="View additional information for {{ server.name }}"
+                      data-bs-toggle="modal"
+                      data-bs-target="#vps_detail_{{ server.id }}"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                      <a class="table-row-action"
+                         title="Edit this server"
+                         aria-label="Edit this server"
+                         href="{% url 'shepherd:vps_update' server.id %}"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                      <a class="table-row-action table-row-action-danger js-confirm-delete"
+                         title="Delete this server"
+                         aria-label="Delete this server"
+                         id="server-delete-button-{{ server.id }}" data-bs-toggle="modal"
+                         data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                         delete-target-csrftoken="{{ csrf_token }}"
+                         delete-target-url="{% url 'shepherd:ajax_delete_vps' server.id %}"
+                         delete-target-id="{{ server.id }}" delete-target-type="server"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No servers yet</p>
+            <p class="empty-state-description">Check out a server when the engagement needs reusable infrastructure.</p>
+          </div>
+        {% endif %}
+
+        {% comment %} DNS Section {% endcomment %}
+        {% comment %} Determine if at least one server and one domain {% endcomment %}
+        <header class="content-section-header project-subsection-header">
+          <div class="content-section-heading">
+            <h5>Domain and Server Connections</h5>
+            <p class="content-section-intro">Associate project domains and subdomains with the servers that handle their traffic.</p>
+          </div>
+          {% if project.transientserver_set.all or project.serverhistory_set.all and project.history_set.all %}
+            <a class="icon add-icon btn btn-primary btn-sm" href="{% url 'shepherd:link_create' project.id %}">Associate Domain + Server</a>
+          {% endif %}
+        </header>
+
+        {% if project.transientserver_set.all or project.serverhistory_set.all and project.history_set.all %}
+          {% if project.domainserverconnection_set.all %}
+            <div class="table-responsive data-table-frame">
+              <table class="table">
+              <tr>
+                <th class="align-middle pe-4 text-start">Domain</th>
+                <th class="align-middle pe-4 text-start">Server IP</th>
+                <th class="align-middle pe-4 text-start">Server name</th>
+                <th class="align-middle pe-4 text-start">CDN Endpoint</th>
+                <th class="sorter-false align-middle text-end">Options</th>
+              </tr>
+              {% for connection in project.domainserverconnection_set.all %}
+                <tr>
+                  <td id="delete-target-content-connection-{{ connection.id }}"
+                      class="align-middle text-start">{{ connection.subdomain }}.{{ connection.domain.domain.name }}</td>
+                  {% if connection.static_server %}
+                    <td class="align-middle text-start">{{ connection.static_server.server.ip_address }}</td>
+                    <td class="align-middle text-start">{{ connection.static_server.server.name }}</td>
+                  {% else %}
+                    <td class="align-middle text-start">{{ connection.transient_server.ip_address }}</td>
+                    <td class="align-middle text-start">{{ connection.transient_server.name }}</td>
+                  {% endif %}
+                  {% if connection.endpoint %}
+                    <td class="align-middle text-start">{{ connection.endpoint }}</td>
+                  {% else %}
+                    <td class="align-middle text-start"><span class="missing-value">No endpoint</span></td>
+                  {% endif %}
+
+                  <td class="align-middle text-end">
+                    <div class="table-row-actions">
+                        <a class="table-row-action"
+                           title="Edit this link"
+                           aria-label="Edit this link"
+                           href="{% url 'shepherd:link_update' connection.id %}"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                        <a class="table-row-action table-row-action-danger js-confirm-delete"
+                           title="Delete this link"
+                           aria-label="Delete this link"
+                           id="connection-delete-button-{{ connection.id }}" data-bs-toggle="modal"
+                           data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                           delete-target-csrftoken="{{ csrf_token }}"
+                           delete-target-url="{% url 'shepherd:ajax_delete_domain_link' connection.id %}"
+                           delete-target-id="{{ connection.id }}" delete-target-type="connection"><i class="fas fa-trash-alt" aria-hidden="true"></i></a>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state">
+              <p class="empty-state-title">No connections yet</p>
+              <p class="empty-state-description">Domains and servers are available, but none have been associated.</p>
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">Connections unavailable</p>
+            <p class="empty-state-description">Add or check out at least one domain and one server before creating an association.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} Deconflictions Tab {% endcomment %}
+      <div id="deconflictions" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Deconfliction Events</h4>
+            <p class="content-section-intro">Track client detections from the initial report through team attribution and closeout.</p>
+          </div>
+          <a class="icon add-icon btn btn-primary btn-sm"
+             href="{% url 'rolodex:project_deconfliction_create' project.id %}">Record a Deconfliction</a>
+        </header>
+
+        {% if project.deconfliction_set.all %}
+          <div class="deconfliction-workspace">
+            {% for event in project.deconfliction_set.all %}
+              {% with log_entries=event.log_entries %}
+                <article id="decon-card-{{ event.id }}"
+                         class="deconfliction-record {% if event.response_timestamp %}is-responded{% else %}is-awaiting-response{% endif %}"
+                         aria-labelledby="deconfliction-title-{{ event.id }}">
+                  <header class="deconfliction-record-header">
+                    <div class="deconfliction-record-identity">
+                      <span class="detail-eyebrow">Client detection</span>
+                      <h5 id="deconfliction-title-{{ event.id }}">
+                        <span id="delete-target-content-deconfliction-{{ event.id }}">{{ event.title|title }}</span>
+                      </h5>
+                      <div class="deconfliction-record-state">
+                        <span class="deconfliction-status">
+                          <i class="fas fa-shield-alt" aria-hidden="true"></i>
+                          {% if event.status %}{{ event.status }}{% else %}Status not set{% endif %}
+                        </span>
+                        {% if event.response_timestamp %}
+                          <span class="deconfliction-response-state is-complete">Team response recorded</span>
+                        {% else %}
+                          <span class="deconfliction-response-state is-pending">Awaiting team response</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                    <div class="deconfliction-record-actions">
+                      <a href="{% url 'rolodex:project_deconfliction_update' event.id %}"
+                         class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-pen" aria-hidden="true"></i>
+                        Update record
+                      </a>
+                      <a id="deconfliction-delete-button-{{ event.id }}"
+                         class="btn btn-outline-danger btn-sm js-confirm-delete"
+                         data-bs-toggle="modal" data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                         delete-target-csrftoken="{{ csrf_token }}"
+                         delete-target-url="{% url 'rolodex:ajax_delete_project_deconfliction' event.id %}"
+                         delete-target-id="{{ event.id }}" delete-target-type="deconfliction">
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                        Delete
+                      </a>
+                    </div>
+                  </header>
+
+                  <ol class="deconfliction-timeline" aria-label="Deconfliction response timeline">
+                    <li class="deconfliction-phase {% if event.alert_timestamp %}is-complete{% else %}is-pending{% endif %}">
+                      <span class="deconfliction-phase-marker" aria-hidden="true"><i class="fas fa-bell"></i></span>
+                      <div>
+                        <span class="deconfliction-phase-label">1 · Client detection</span>
+                        <strong>
+                          {% if event.alert_timestamp %}
+                            {{ event.alert_timestamp|date:"d M Y @ H:i:s e" }}
+                          {% else %}
+                            Detection time not recorded
+                          {% endif %}
+                        </strong>
+                        <small>{% if event.alert_source %}{{ event.alert_source }}{% else %}Alert source not recorded{% endif %}</small>
+                      </div>
+                    </li>
+                    <li class="deconfliction-phase is-complete">
+                      <span class="deconfliction-phase-marker" aria-hidden="true"><i class="fas fa-inbox"></i></span>
+                      <div>
+                        <span class="deconfliction-phase-label">2 · Report received</span>
+                        <strong>{{ event.report_timestamp|date:"d M Y @ H:i:s e" }}</strong>
+                        <small>Deconfliction opened with the team</small>
+                      </div>
+                    </li>
+                    <li class="deconfliction-phase {% if event.response_timestamp %}is-complete{% else %}is-current{% endif %}">
+                      <span class="deconfliction-phase-marker" aria-hidden="true"><i class="fas fa-user-check"></i></span>
+                      <div>
+                        <span class="deconfliction-phase-label">3 · Team attribution</span>
+                        <strong>
+                          {% if event.response_timestamp %}
+                            {{ event.response_timestamp|date:"d M Y @ H:i:s e" }}
+                          {% else %}
+                            Response pending
+                          {% endif %}
+                        </strong>
+                        <small>
+                          {% if event.response_timestamp %}
+                            Responded in {{ event.response_timestamp|timeuntil:event.report_timestamp }}
+                          {% else %}
+                            Confirm whether the activity belonged to the assessment
+                          {% endif %}
+                        </small>
+                      </div>
+                    </li>
+                  </ol>
+
+                  <div class="deconfliction-record-body">
+                    <section class="deconfliction-notes" aria-labelledby="deconfliction-notes-{{ event.id }}">
+                      <span class="detail-eyebrow">Living record</span>
+                      <h6 id="deconfliction-notes-{{ event.id }}">Investigation &amp; client closeout</h6>
+                      <div class="deconfliction-notes-content" data-rich-text-tables>
+                        {% if event.description %}
+                          {{ event.description|bleach }}
+                        {% else %}
+                          <p>No investigation or closeout notes have been recorded.</p>
+                        {% endif %}
+                      </div>
+                      <p class="deconfliction-notes-help">Use this record for attribution updates and any additional information received from the client.</p>
+                    </section>
+                    <aside class="deconfliction-support" aria-label="Supporting activity">
+                      <span class="detail-eyebrow">Supporting activity</span>
+                      {% if event.alert_timestamp and log_entries %}
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                data-bs-toggle="modal" data-bs-target="#id_deconfliction_{{ event.id }}">
+                          <i class="fas fa-list-alt" aria-hidden="true"></i>
+                          Review {{ log_entries|length }} nearby log entr{{ log_entries|length|pluralize:"y,ies" }}
+                        </button>
+                        <p>Activity recorded during the hour before the detection.</p>
+                      {% elif event.alert_timestamp %}
+                        <strong>No related activity</strong>
+                        <p>No operation-log entries were recorded during the hour before the detection.</p>
+                      {% else %}
+                        <strong>Alert time needed</strong>
+                        <p>Add the detection time to correlate nearby operation-log entries.</p>
+                      {% endif %}
+                    </aside>
+                  </div>
+                </article>
+              {% endwith %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No deconfliction events yet</p>
+            <p class="empty-state-description">Record a client detection when the team is asked to confirm whether activity belongs to the assessment.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      {% comment %} BloodHound Tab {% endcomment %}
+      {% if bh_api %}
+        <div id="bloodhound" class="tab-pane">
+          <header class="content-section-header bh-page-header">
+            <div class="content-section-heading">
+              <h4>BloodHound</h4>
+              <p class="content-section-intro">Review directory coverage and Enterprise exposure data for this project.</p>
+            </div>
+          </header>
+
+          <section class="bh-connection-panel{% if global_bloodhound_config.has_bloodhound_api and not project.has_bloodhound_api %} is-shared{% endif %}"
+                   aria-label="BloodHound connection">
+            <div class="bh-connection-source">
+              <span class="bh-connection-icon" aria-hidden="true">
+                {% if global_bloodhound_config.has_bloodhound_api and not project.has_bloodhound_api %}
+                  <i class="fas fa-share-alt"></i>
+                {% else %}
+                  <i class="fas fa-database"></i>
+                {% endif %}
+              </span>
+              <div class="bh-connection-copy">
+                {% if project.has_bloodhound_api %}
+                  <span class="bh-connection-eyebrow">Project data source</span>
+                  <strong>Project BloodHound connection</strong>
+                  <code>{{ project.bloodhound_api_root_url }}</code>
+                  <p>Fetched results are stored for this project.</p>
+                {% elif global_bloodhound_config.has_bloodhound_api %}
+                  <span class="bh-connection-eyebrow">Shared data source</span>
+                  <strong>Global BloodHound connection</strong>
+                  <code>{{ global_bloodhound_config.bloodhound_api_root_url }}</code>
+                  <p>Fetching here refreshes the shared cache for every project using this fallback.</p>
+                {% else %}
+                  <span class="bh-connection-eyebrow">Data source</span>
+                  <strong>BloodHound integration unavailable</strong>
+                  <p>Configure a project or global connection to fetch directory data.</p>
+                {% endif %}
+              </div>
+            </div>
+            {% if project.has_bloodhound_api or global_bloodhound_config.has_bloodhound_api %}
+            <div class="bh-connection-actions" role="group" aria-label="BloodHound connection actions">
+              <form id="bh-test-form" action="{% url 'rolodex:ajax_bloodhound_test' %}?project={{ project.id }}" method="POST">
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-outline-secondary btn-sm"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                        title="Verify the active BloodHound connection">
+                  <i class="fas fa-plug" aria-hidden="true"></i>
+                  Test connection
+                </button>
+              </form>
+              <form id="bh-fetch-form" action="{% url 'rolodex:ajax_bloodhound_fetch' %}?project={{ project.id }}" method="POST">
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-sm bh-connection-fetch"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                  {% if project.has_bloodhound_api %}
+                        title="Fetch the latest data from this project's BloodHound connection"
+                  {% else %}
+                        title="Refresh the shared BloodHound cache for every project using it"
+                  {% endif %}
+                >
+                  <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                  Fetch latest data
+                </button>
+              </form>
+            </div>
+            {% endif %}
+          </section>
+
+          {% include "snippets/bloodhound_info.html" with res=bh_api.bloodhound_results only %}
+        </div>
+      {% endif %}
+
+      <div id="collab_notes" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Collaborative Notes</h4>
+            <p class="content-section-intro">Capture shared project notes with live collaboration.</p>
+          </div>
+        </header>
+
+        <div id="collab_notes_container">
+          <p>Loading...</p>
+        </div>
+      </div>
+
+      {% comment %} Extra Fields Tab {% endcomment %}
+      {% if project_extra_fields_spec %}
+        <div id="extra-fields" class="tab-pane">
+          <header class="content-section-header">
+            <div class="content-section-heading">
+              <h4>Extra Fields</h4>
+              <p class="content-section-intro">Project-level values are available to templates using the reference shown on each card. Report-aware expressions are rendered from report detail pages.</p>
+            </div>
+            <a class="icon edit-icon btn btn-primary btn-sm"
+               href="{% url 'rolodex:project_component_update' project.id %}#extra-fields">Edit Extra Fields</a>
+          </header>
+
+          <div class="extra-fields-grid client-extra-fields-grid project-extra-fields-grid">
+            {% for field_spec in project_extra_fields_spec %}
+              <section class="extra-field-card" aria-labelledby="project-extra-field-{{ field_spec.internal_name }}">
+                <div class="extra-field-card-header">
+                  <h5 id="project-extra-field-{{ field_spec.internal_name }}" class="extra-field-name">{{ field_spec.display_name }}</h5>
+                  <span class="extra-field-type-badge">
+                    {% if field_spec.type == "rich_text" %}
+                      Rich Text
+                    {% else %}
+                      {{ field_spec.get_type_display }}
+                    {% endif %}
+                  </span>
+                </div>
+
+                <div class="extra-field-reference">
+                  <span>Template reference</span>
+                  <code>project.extra_fields.{{ field_spec.internal_name }}</code>
+                </div>
+
+                <div class="extra-field-value">
+                  <span class="extra-field-value-label">Current value</span>
+                  <div class="extra-field-value-content">
+                    {% if field_spec.type == "rich_text" %}
+                      <span class="extra-field-summary">Formatted content is available in Preview.</span>
+                    {% elif field_spec.type == "json" %}
+                      <span class="extra-field-summary">Structured content is available in View JSON.</span>
+                    {% else %}
+                      {% include "user_extra_fields/field.html" with extra_fields=project.extra_fields field_spec=field_spec preview_report=False %}
+                    {% endif %}
+                  </div>
+                </div>
+
+                {% if field_spec.type == "rich_text" or field_spec.type == "json" %}
+                  <footer class="extra-field-actions">
+                    {% if field_spec.type == "rich_text" %}
+                    <button type="button" class="btn btn-primary btn-sm icon view-icon" data-bs-toggle="modal"
+                            data-bs-target="#field_spec_{{ field_spec.internal_name }}">Preview
+                    </button>
+                    {% else %}
+                      <button type="button" class="btn btn-primary btn-sm icon code-icon" data-bs-toggle="modal"
+                              data-bs-target="#field_spec_{{ field_spec.internal_name }}">View JSON
+                      </button>
+                    {% endif %}
+                  </footer>
+                {% endif %}
+              </section>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% comment %} Notes Tab {% endcomment %}
+      {% if project.projectnote_set.all %}
+      <div id="legacy_comments" class="tab-pane">
+        <header class="content-section-header">
+          <div class="content-section-heading">
+            <h4>Project Legacy Comments</h4>
+          </div>
+          <a class="icon add-icon btn btn-primary btn-sm" href="{% url 'rolodex:project_note_add' project.id %}">Add a Comment</a>
+        </header>
+
+        {% if project.projectnote_set.all %}
+          <div class="note-card-list">
+            {% for note in project.projectnote_set.all reversed %}
+              <article id="note-container-{{ note.id }}" class="note-card">
+                <div class="note-card-body" data-rich-text-tables>
+                  {{ note.note|bleach }}
+                </div>
+
+                <footer class="note-card-footer">
+                  {% if request.user == note.operator or request.user|is_privileged %}
+                    <div class="note-card-actions" aria-label="Comment actions">
+                      <a class="btn btn-outline-primary btn-sm icon edit-icon"
+                         href="{% url 'rolodex:project_note_edit' note.id %}">Edit</a>
+                      <a id="note-delete-button-{{ note.id }}"
+                         class="btn btn-outline-danger btn-sm icon trash-icon js-confirm-delete"
+                         data-bs-toggle="modal" data-bs-target="#confirm-delete-modal" href="javascript:void(0);"
+                         delete-target-csrftoken="{{ csrf_token }}"
+                         delete-target-url="{% url 'rolodex:ajax_delete_project_note' note.id %}"
+                         delete-target-id="{{ note.id }}" delete-target-type="note">Delete</a>
+                    </div>
+                  {% endif %}
+                  <div class="note-card-meta">
+                    {% if note.operator %}
+                      <a class="note-card-author"
+                         href="{% url 'users:user_detail' note.operator.username %}">{{ note.operator.username }}</a>
+                    {% else %}
+                      <span class="note-card-author">Deleted user</span>
+                    {% endif %}
+                    <span aria-hidden="true">&middot;</span>
+                    <time class="note-card-time" datetime="{{ note.timestamp|date:'c' }}">{{ note.timestamp }}</time>
+                  </div>
+                </footer>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <p class="empty-state-title">No legacy comments yet</p>
+            <p class="empty-state-description">Use this area only for comments retained from the legacy project workflow.</p>
+          </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block morescripts %}
+  {% get_solo "commandcenter.ReportConfiguration" as report_config %}
+
+  <script>
+    $(document).ready(function() {
+      const projectExportSelector = $("#projectExportSelector");
+      const projectExportButton = $("#projectExportButton");
+      projectExportButton.on("click", function() {
+        const url = projectExportSelector.attr("data-url").replace("replaceme", projectExportSelector.val());
+        const a = document.createElement("a");
+        a.href = url;
+        a.click();
+      });
+    });
+
+    $(document).ready(function () {
+      update_project_contacts();
+      new ClipboardJS('.js-copy-scope');
+
+      {% comment %} jQuery Tablesorter {% endcomment %}
+      $('#contactTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#assignmentTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#serverTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#domainTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#objectiveTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#reportTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#scopeTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('#targetTable').tablesorter(
+        {
+          cssAsc: 'down',
+          cssDesc: 'up',
+          cssNone: 'none',
+        }
+      );
+      $('.tablesorter').trigger('update');
+    });
+
+    {% comment %} Toggle task lists under objectives {% endcomment %}
+
+    function resizeObjectiveTaskInputs(container = document) {
+      const root = $(container);
+      const fields = root.is('textarea.edit-todo-input') ? root : root.find('textarea.edit-todo-input');
+      fields.each(function () {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+      });
+    }
+
+    function expandObjective(ele, focusTask = false) {
+      const objectiveRow = ele.closest('.objective-row');
+      const accordionRow = objectiveRow.next('.objective-tasks-row');
+      const accordionContent = accordionRow.find('.accordion-content');
+      const isOpen = objectiveRow.hasClass('open');
+
+      if (!isOpen) {
+        objectiveRow.addClass('open');
+        ele.attr('aria-expanded', 'true');
+        accordionRow.css('display', 'block');
+        accordionContent.stop(true, true).slideDown(160, function () {
+          resizeObjectiveTaskInputs(accordionRow);
+          if (focusTask) {
+            accordionRow.find('.add-task').trigger('focus');
+          }
+        });
+      } else if (focusTask) {
+        accordionRow.find('.add-task').trigger('focus');
+      } else {
+        objectiveRow.removeClass('open');
+        ele.attr('aria-expanded', 'false');
+        accordionContent.stop(true, true).slideUp(160, function () {
+          accordionRow.hide();
+        });
+      }
+    }
+
+    function openNewSubtask(ele) {
+      const objectiveRow = ele.closest('.objective-row');
+      expandObjective(objectiveRow.find('.objective-expand-button'), true);
+    }
+
+    {% comment %} Sortable groups of objectives {% endcomment %}
+    {% group_by_priority project.projectobjective_set.all as priority_groups %}
+    {% for group in priority_groups %}
+      try {
+        let $objTable = $('#objectives-table')
+        let update_url = $objTable.attr('objectives-update-url');
+        let project_id = $objTable.attr('project-id');
+        let csrftoken = $objTable.attr('objectives-update-csrftoken');
+        const priority_{{ forloop.counter0 }}_element = document.getElementById('{{ group|lower|escapejs }}_priority');
+        let priority_{{ forloop.counter0 }}_sortable = Sortable.create(priority_{{ forloop.counter0 }}_element, {
+          items: 'tbody > tr',
+          group: 'priority',
+          animation: 150,
+          filter: '.priority-row-placeholder',
+          ghostClass: 'sortable-ghost',
+          handle: '.holdme',
+
+          // https://developer.mozilla.org/en-US/docs/Web/API/DataTransfer/setData
+          setData: function (dataTransfer, dragEl) {
+            dataTransfer.setData('Text', dragEl.textContent); // `dataTransfer` object of HTML5 DragEvent
+          },
+
+          {% comment %} Element is chosen {% endcomment %}
+          onChoose: function (event) {
+            {% comment %} Close the tasks view on pick-up {% endcomment %}
+            let $eventItem = $('#' + event.item.id)
+            if ($eventItem.hasClass('open')) {
+              expandObjective($eventItem.find('.objective-expand-button'));
+            }
+          },
+
+          {% comment %} Element is unchosen {% endcomment %}
+          onUnchoose: function (event) {
+          },
+
+          {% comment %} Element dragging started {% endcomment %}
+          onStart: function (event) {
+            event.item.startPos = event.oldIndex;
+          },
+
+          {% comment %} Element dragging started {% endcomment %}
+          onEnd: function (event) {
+            let $eventItem = $('#' + event.item.id)
+            let $tasksEventItem = $('#tasks-' + event.item.id)
+            {% comment %} Check if objective was moved to be after another objective {% endcomment %}
+            if (event.item.startPos < event.newIndex) {
+              {% comment %} Remove and clone the objective's tasks row {% endcomment %}
+              let child = $tasksEventItem.remove().clone();
+              {% comment %} Place the tasks row after the objective in its new position {% endcomment %}
+              $eventItem.after(child);
+              {% comment %} Move the orphaned tasks row before the moved objective {% endcomment %}
+              let childTr = $tasksEventItem.next('tr').remove().clone();
+              $eventItem.before(childTr);
+            } else {
+              let child = $('#tasks-' + event.item.id).remove().clone();
+              $('#' + event.item.id).after(child);
+            }
+            {% comment %} Re-init the click functions for task lists following removals and clones {% endcomment %}
+            prepareTodoList();
+          },
+
+          {% comment %} Element is dropped into the list from another list {% endcomment %}
+          onAdd: function (event) {
+            let placeholder = event.to.getElementsByClassName('priority-row-placeholder')[0];
+            let positions = priority_{{ forloop.counter0 }}_sortable.toArray();
+            $.ajaxSetup({
+              beforeSend: function (xhr, settings) {
+                if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+                  xhr.setRequestHeader('X-CSRFToken', csrftoken);
+                }
+              }
+            });
+            $.ajax(update_url, {
+              type: 'POST',
+              data: {
+                'project': project_id,
+                'priority': event.to.id,
+                'positions': JSON.stringify(positions)
+              },
+              success: function (data) {
+                console.log(data)
+              }
+            });
+
+            {% comment %} An "empty" group will have one row, the placeholder row {% endcomment %}
+            if (event.to.rows.length > 0) {
+              if (placeholder !== undefined) {
+                placeholder.parentNode.parentNode.deleteRow(placeholder.rowIndex)
+              }
+
+            }
+          },
+
+          {% comment %} Called by any change to the list (add / update / remove) {% endcomment %}
+          onSort: function (event) {
+            {% comment %} Code here triggers twice for the element if dragged to another group (two sorts) {% endcomment %}
+            [].forEach.call(event.item.parentNode.getElementsByClassName('priority_row'), function (el) {
+              let _ = el.getElementsByClassName('holdme')[0];
+            });
+          },
+
+          {% comment %} Changed sorting within list {% endcomment %}
+          onUpdate: function (event) {
+            let positions = priority_{{ forloop.counter0 }}_sortable.toArray();
+            $.ajaxSetup({
+              beforeSend: function (xhr, settings) {
+                if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+                  xhr.setRequestHeader('X-CSRFToken', csrftoken);
+                }
+              }
+            });
+            $.ajax(update_url, {
+              type: 'POST',
+              data: {
+                'project': project_id,
+                'priority': event.item.parentNode.id,
+                'positions': JSON.stringify(positions)
+              },
+              success: function (data) {
+                console.log(data);
+              }
+            });
+          },
+
+          {% comment %} Element is removed from the list into another list {% endcomment %}
+          onRemove: function (event) {
+            let placeholder = event.from.getElementsByClassName('priority-row-placeholder')[0];
+            let positions = priority_{{ forloop.counter0 }}_sortable.toArray();
+            $.ajaxSetup({
+              beforeSend: function (xhr, settings) {
+                if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+                  xhr.setRequestHeader('X-CSRFToken', csrftoken);
+                }
+              }
+            });
+            $.ajax(update_url, {
+              type: 'POST',
+              data: {
+                'project': project_id,
+                'priority': event.from.id,
+                'positions': JSON.stringify(positions)
+              },
+              success: function (data) {
+                console.log(data);
+              }
+            });
+
+            {% comment %}
+              This fires before ``onEnd()`` where we adjust the hidden tasks lists so
+              an "empty" row will still have the hidden row during the remove
+            {% endcomment %}
+            if (event.from.rows.length === 1) {
+              let placeholder_row = event.from.insertRow(0)
+              placeholder_row.id = '{{ group|lower|escapejs }}_placeholder'
+              placeholder_row.className = 'priority-row-placeholder'
+              placeholder_row.setAttribute('data-id', '{{ group|lower|escapejs }}_placeholder')
+              let cell = placeholder_row.insertCell(0);
+              cell.colSpan = 7
+              cell.textContent = 'Create a {{ group|escapejs }} objective or drag-and-drop an objective here to update its priority.'
+            } else {
+              if (placeholder !== undefined) {
+                placeholder.parentNode.parentNode.deleteRow(placeholder.rowIndex)
+              }
+
+            }
+
+          },
+
+          {% comment %} Event when you move an item in the list or between lists {% endcomment %}
+          onMove: function (event, originalEvent) {
+          },
+
+          {% comment %} Attempt to drag a filtered element {% endcomment %}
+          onFilter: function (event) {
+          },
+
+          {% comment %} Called when creating a clone of element {% endcomment %}
+          onClone: function (event) {
+          },
+
+          {% comment %} Called when dragging element changes position {% endcomment %}
+          onChange: function (event) {
+          },
+        });
+      } catch (error) {
+        console.log('No objectives found for the "{{ group|lower|escapejs }}" group, so the sortable list is not initialized.');
+      }
+    {% endfor %}
+
+    {% comment %} Cycle Project Objective Status with AJAX {% endcomment %}
+
+    function cycleStatus(ele) {
+      let badge = ele;
+      let url = ele.attr('obj-status-update-url');
+      let statusId = ele.attr('status-id');
+      let objectiveId = ele.attr('objective-id');
+      let csrftoken = ele.attr('obj-status-csrftoken');
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'status': statusId,
+          'objective': objectiveId
+        },
+        success: function (data) {
+          console.log(data);
+          badge.html(data['status']);
+          badge.attr('aria-label', 'Current objective status: ' + data['status'] + '. Select to advance.');
+        }
+      });
+    }
+
+    {% comment %} Update Project Completion with AJAX {% endcomment %}
+    $('.js-toggle-project-status').click(function () {
+      let statusAction = $(this);
+      let url = $(this).attr('toggle-project-status-url');
+      let projectId = $(this).attr('toggle-project-status-id');
+      let csrftoken = $(this).attr('toggle-project-status-csrftoken');
+      let statusText = $('#js-project-status');
+      let statusHelp = $('#project-status-help');
+      let statusSummary = $('#js-project-status-summary');
+      let statusIcon = $('#js-project-status-icon');
+      let actionLabel = statusAction.find('[data-project-status-action-label]');
+      let actionIcon = statusAction.find('i');
+      statusAction.prop('disabled', true);
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'project': projectId
+        },
+        success: function (data) {
+          if (data['result'] !== 'success') {
+            displayToastTop({
+              type: 'error',
+              string: data['message'] || 'Could not update project status.',
+              title: 'Project Update'
+            });
+            return;
+          }
+          let status = data['status'];
+          statusAction.attr('data-project-complete', Boolean(data['toggle']).toString());
+          actionLabel.text(data['toggle'] ? 'Reopen project' : 'Mark project complete');
+          actionIcon
+            .toggleClass('fa-check-circle', !data['toggle'])
+            .toggleClass('fa-undo', data['toggle']);
+          statusText.text(status['label']);
+          statusHelp.text(status['help']);
+          statusSummary
+            .removeClass('is-upcoming is-in-progress is-awaiting-completion is-complete')
+            .addClass(status['style']);
+          statusIcon
+            .removeClass('fa-calendar-alt fa-play-circle fa-hourglass-end fa-check-circle')
+            .addClass(status['icon']);
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Project Update'});
+          }
+        },
+        error: function () {
+          displayToastTop({type: 'error', string: 'Could not update project status.', title: 'Project Update'});
+        },
+        complete: function () {
+          statusAction.prop('disabled', false);
+        }
+      });
+    });
+
+    {% comment %} Set Project Target Status with AJAX {% endcomment %}
+    $('.js-compromise-target').each(function () {
+      $(this).click(function () {
+        let url = $(this).attr('compromise-target-url');
+        let targetId = $(this).attr('compromise-target-id');
+        let csrftoken = $(this).attr('compromise-target-csrftoken');
+        let statusCellId = '#target-status-' + targetId;
+        let statusCell = $(statusCellId);
+        $.ajaxSetup({
+          beforeSend: function (xhr, settings) {
+            if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+              xhr.setRequestHeader('X-CSRFToken', csrftoken);
+            }
+          }
+        });
+        $.ajax({
+          url: url,
+          type: 'POST',
+          dataType: 'json',
+          data: {
+            'target': targetId,
+          },
+          success: function (data) {
+            if (data['result'] === 'success') {
+              if (data['toggle'] == 0) {
+                statusCell.removeClass('skull-icon')
+              } else {
+                statusCell.addClass('skull-icon')
+              }
+            }
+            if (data['message']) {
+              displayToastTop({type: data['result'], string: data['message'], title: 'Target Update'});
+            }
+          }
+        });
+      });
+    });
+
+    {% comment %} Export functions for logs and scopes {% endcomment %}
+    $('.js-export-oplog').on('click', function () {
+      let id = $(this).parent().find('.oplog-id').html()
+      download(`/oplog/api/entries?export=csv&&oplog_id=${id}`, `exports_${id}.csv`);
+    });
+
+    $('.js-export-project-scope').click(function () {
+      let url = $(this).attr('export-scope-url');
+      let name = $(this).attr('export-scope-name');
+      download(url, name.concat('_scope.txt'));
+    });
+
+    {% comment %} FullCalendar rendering {% endcomment %}
+    document.addEventListener('DOMContentLoaded', function () {
+      {% comment %} Track the initial calendar view in local storage {% endcomment %}
+      const compactCalendar = window.matchMedia('(max-width: 767.98px)').matches;
+      let defaultView = compactCalendar
+        ? 'listWeek'
+        : (localStorage.getItem('fcDefaultViewProject') !== null ? localStorage.getItem('fcDefaultViewProject') : 'dayGridWeek');
+      let calendarEl = document.getElementById('calendar');
+      let calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: defaultView,
+        height: 'auto',
+        headerToolbar: compactCalendar
+          ? {
+              left: 'prev,next',
+              center: 'title',
+              right: 'listWeek'
+            }
+          : {
+              left: 'today prev,next',
+              center: 'title',
+              right: 'dayGridDay dayGridWeek dayGridMonth listWeek'
+            },
+
+        {% comment %} On view change, save the selected view to local storage, so it persists between page loads {% endcomment %}
+        viewClassNames: function (info) {
+          if (!compactCalendar) {
+            localStorage.setItem("fcDefaultViewProject", info.view.type);
+          }
+        }
+      });
+      calendar.render();
+
+      {% comment %} Add project execution window {% endcomment %}
+      let execWindows = {
+        title: 'Execution',
+        allDay: true,
+        start: '{{ project.start_date|date:"Y-m-d" }}',
+        end: '{{ project.end_date|plus_days:1|date:"Y-m-d" }}',
+        color: 'var(--gw-engagement-violet)',
+        className: 'calendar-exec-icon'
+      };
+      calendar.addEvent(execWindows);
+
+      let reportingWindows = {
+        title: 'Reporting',
+        allDay: true,
+        start: '{{ project.end_date|plus_days:1|date:"Y-m-d" }}',
+        end: '{{ project.end_date|add_days:report_config.target_delivery_date|plus_days:1|date:"Y-m-d" }}',
+        color: 'var(--gw-information-slate)',
+        className: 'calendar-report-icon'
+      };
+      calendar.addEvent(reportingWindows);
+
+      {% comment %} Add project assignments {% endcomment %}
+      {% for operator in project.projectassignment_set.all %}
+        let operator_{{ operator.id }} = {
+          title: {% if operator.operator.name %}'{{ operator.operator.name|escapejs }}'
+            {% else %}'{{ operator.operator.username|escapejs }}'{% endif %},
+          allDay: true,
+          startRecur: '{{ operator.start_date|date:"Y-m-d" }}',
+          endRecur: '{{ operator.end_date|plus_days:1|date:"Y-m-d" }}',
+          daysOfWeek: [1, 2, 3, 4, 5],
+          color: 'var(--gw-context-blue)',
+          className: 'calendar-user-icon'
+        };
+        calendar.addEvent(operator_{{ operator.id }});
+      {% endfor %}
+
+      {% comment %} Add project objectives {% endcomment %}
+      {% for objective in project.projectobjective_set.all %}
+        let obj_{{  objective.id }} = {
+          title: '{{ objective.objective|striptags|escapejs }}',
+          allDay: true,
+          start: '{{ objective.deadline|date:"Y-m-d" }}',
+          end: '{{ objective.deadline|date:"Y-m-d" }}',
+          color: 'var(--gw-context-orchid)',
+          className: 'calendar-objective-icon'
+        };
+        calendar.addEvent(obj_{{  objective.id }});
+
+        {% comment %} Add project tasks {% endcomment %}
+        {% if objective.projectsubtask_set.all %}
+          {% for task in objective.projectsubtask_set.all %}
+            let task_{{  task.id }} = {
+              title: '{{ task.task|striptags|escapejs }}',
+              allDay: true,
+              start: '{{ task.deadline|date:"Y-m-d" }}',
+              end: '{{ task.deadline|date:"Y-m-d" }}',
+              color: 'var(--gw-context-blue)',
+              className: 'calendar-task-icon'
+            };
+            calendar.addEvent(task_{{  task.id }});
+          {% endfor %}
+        {% endif %}
+      {% endfor %}
+    });
+
+    {% comment %} Objective and task status management {% endcomment %}
+
+    function toggleObjective(ele) {
+      let url = ele.attr('toggle-objective-url');
+      let objectiveId = ele.attr('objective-id');
+      let csrftoken = ele.attr('objective-csrftoken');
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'objective': objectiveId
+        },
+        success: function (data) {
+          if (data['result'] === 'success') {
+            updateObjectiveRow(ele);
+          }
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Objective Update'});
+          }
+          update_badges();
+        }
+      });
+    }
+
+    function toggleTodo(ele) {
+      let url = ele.attr('toggle-task-url');
+      let taskId = ele.attr('task-id');
+      let csrftoken = ele.attr('task-csrftoken');
+      let objectiveRowId = '#objective-row-' + ele.attr('objective-id');
+      let objectiveRow = $(objectiveRowId);
+      let checkbox = ele.find('input[type="checkbox"]');
+      let wasComplete = checkbox.is(':checked');
+      ele.addClass('is-updating').attr('aria-busy', 'true');
+      checkbox.prop('disabled', true);
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'task': taskId
+        },
+        success: function (data) {
+          if (data['result'] === 'success') {
+            updateObjectiveRow(objectiveRow);
+            updateTodoList(ele);
+          } else {
+            checkbox.prop('checked', !wasComplete).prop('disabled', false);
+            ele.removeClass('is-updating').removeAttr('aria-busy');
+          }
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Task Update'});
+          }
+        },
+        error: function () {
+          checkbox.prop('checked', !wasComplete).prop('disabled', false);
+          ele.removeClass('is-updating').removeAttr('aria-busy');
+        }
+      });
+    }
+
+    function createTodo(ele) {
+      let url = ele.attr('new-task-url');
+      let csrftoken = ele.attr('new-task-csrftoken');
+      let objectiveId = ele.attr('objective-id');
+      let task = ele.find('input[name="task"]').val()
+      let deadline = ele.find('input[name="deadline"]').val()
+      let objectiveRowId = '#objective-row-' + ele.attr('objective-id');
+      let objectiveRow = $(objectiveRowId);
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'objectiveId': objectiveId,
+          'task': task,
+          'deadline': deadline,
+        },
+        success: function (data) {
+          if (data['result'] === 'success') {
+            ele.trigger('reset');
+            updateObjectiveRow(objectiveRow);
+            updateTodoList(ele);
+          }
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Task Update'});
+          }
+        }
+      });
+    }
+
+    function deleteTodo(ele) {
+      let url = ele.attr('delete-task-url');
+      let csrftoken = ele.attr('task-csrftoken');
+      let taskId = ele.attr('task-id');
+      let objectiveRowId = '#objective-row-' + ele.attr('objective-id');
+      let objectiveRow = $(objectiveRowId);
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'taskId': taskId,
+        },
+        success: function (data) {
+          if (data['result'] === 'success') {
+            updateTodoList(ele);
+            updateObjectiveRow(objectiveRow);
+          }
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Task Deleted'});
+          }
+        }
+      });
+    }
+
+    function updateTodo(ele) {
+      let url = ele.attr('update-task-url');
+      let csrftoken = ele.attr('task-csrftoken');
+      let taskId = ele.attr('task-id');
+      let task = $('textarea[name="task-' + taskId + '"]').val();
+      let deadline = $('input[name="task-deadline-' + taskId + '"]').val();
+      $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+          if (!csrfSafeMethod(settings.type) && !this.crossDomain) {
+            xhr.setRequestHeader('X-CSRFToken', csrftoken);
+          }
+        }
+      });
+      $.ajax({
+        url: url,
+        type: 'POST',
+        dataType: 'json',
+        data: {
+          'taskId': taskId,
+          'task': task,
+          'deadline': deadline,
+        },
+        success: function (data) {
+          if (data['result'] === 'success') {
+            // Do Something
+          }
+          if (data['message']) {
+            displayToastTop({type: data['result'], string: data['message'], title: 'Task Updated'});
+          }
+        }
+      });
+    }
+
+    function updateObjectiveRow(ele) {
+      let url = ele.attr('refresh-objective-url');
+      let open = false;
+      if (ele.hasClass('open')) {
+        open = true;
+      }
+      if (url != null) {
+        $.get(url, function (data) {
+          data = $(data);
+          ele.replaceWith(data);
+          const checker = data.find('input:checkbox:first');
+          checker.tooltip('enable');
+          if (open) {
+            data.addClass('open');
+            data.find('.objective-expand-button').attr('aria-expanded', 'true');
+          }
+        });
+      }
+    }
+
+    function updateTodoList(ele) {
+      let objectiveId = ele.attr('objective-id');
+      let taskList = $('#task-list-' + objectiveId);
+      let url = ele.attr('refresh-task-url');
+      if (url != null) {
+        taskList.attr('aria-busy', 'true');
+        $.get(url, function (data) {
+          taskList.html(data);
+          window.gwInitRichTextTables?.(taskList[0]);
+          prepareTodoList();
+        }).always(function () {
+          taskList.removeAttr('aria-busy');
+        });
+      }
+    }
+
+    let todo = function () {
+      $('.todo-nav').each(function () {
+        const nav = $(this);
+        const todoList = nav.closest('.objective-task-workspace').find('.todo-list');
+
+        nav.find('a').off('click.objectiveTodo').on('click.objectiveTodo', function (event) {
+          event.preventDefault();
+        });
+
+        nav.find('.all-task').off('click.objectiveFilter').on('click.objectiveFilter', function () {
+          todoList.removeClass('only-active only-complete');
+          nav.find('li.active').removeClass('active');
+          $(this).addClass('active');
+        });
+
+        nav.find('.active-task').off('click.objectiveFilter').on('click.objectiveFilter', function () {
+          todoList.removeClass('only-complete').addClass('only-active');
+          nav.find('li.active').removeClass('active');
+          $(this).addClass('active');
+        });
+
+        nav.find('.completed-task').off('click.objectiveFilter').on('click.objectiveFilter', function () {
+          todoList.removeClass('only-active').addClass('only-complete');
+          nav.find('li.active').removeClass('active');
+          $(this).addClass('active');
+        });
+      });
+
+      $('#uniform-all-complete input').click(function () {
+        if ($(this).is(':checked')) {
+          $('.todo-item .checker span:not(.checked) input').click();
+        } else {
+          $('.todo-item .checker span.checked input').click();
+        }
+      });
+    };
+
+    function prepareTodoList() {
+      const editTodoInput = $('.edit-todo-input');
+      resizeObjectiveTaskInputs(document);
+
+      todo();
+
+      // Get current date with timezone offset
+      Date.prototype.toDateInputValue = (function () {
+        let local = new Date(this);
+        local.setMinutes(this.getMinutes() - this.getTimezoneOffset());
+        return local.toJSON().slice(0, 10);
+      });
+
+      // Set parent's deadline as placeholder value for deadline fields
+      let rows = document.querySelectorAll('.accordion-row');
+      rows.forEach(function (row) {
+        let parentDeadline = row.getAttribute('deadline-date');
+        let taskList = $('#task-list-' + row.getAttribute('objective-id'))[0];
+        let deadlineField = taskList?.querySelector('.add-deadline');
+        if (deadlineField && !deadlineField.value) {
+          deadlineField.value = parentDeadline;
+        }
+      });
+
+      // Toggle ``readonly`` attribute on fields and save
+      editTodoInput.off('click.objectiveTodo').on('click.objectiveTodo', function () {
+        $(this).attr('readonly', false);
+      });
+
+      editTodoInput.filter('textarea').off('input.objectiveTodo').on('input.objectiveTodo', function () {
+        resizeObjectiveTaskInputs(this);
+      });
+
+      editTodoInput.off('blur.objectiveTodo').on('blur.objectiveTodo', function () {
+        $(this).attr('readonly', true);
+        let currentValue = $(this).val();
+        let previousValue = $(this).attr('value');
+        $(this).attr('readonly', true);
+        if (currentValue != previousValue) {
+          const todoItem = $(this).closest('.todo-item');
+          updateTodo(todoItem);
+          updateTodoList(todoItem);
+        }
+      });
+    }
+
+    $(document).ready(function () {
+      "use strict";
+      prepareTodoList();
+    });
+
+    {% comment %} BloodHound actions {% endcomment %}
+    $(document).ready(() => {
+      const bindBloodHoundAsyncForm = (formId, inProgressTitle, inProgressMessage, successTitle, failureTitle) => {
+        const form = document.getElementById(formId);
+        if (!form) {
+          return;
+        }
+        form.addEventListener("submit", e => {
+          e.preventDefault();
+
+          displayToastTop({type: "info", string: inProgressMessage, title: inProgressTitle});
+          fetch(form.action, {
+            method: "POST",
+            body: new FormData(form, e.submitter),
+            headers: {
+              "X-GW-Async": "True"
+            },
+          }).then(async res => {
+            const message = await res.text();
+            if(res.status === 200)
+              displayToastTop({type: "success", string: message, delay: 0, title: successTitle});
+            else
+              displayToastTop({type: "error", string: message || "Please contact your administrator or consult the Ghostwriter logs.", title: failureTitle});
+          })
+        });
+      };
+
+      bindBloodHoundAsyncForm(
+        "bh-test-form",
+        "Testing BloodHound Connectivity",
+        "Testing the configured BloodHound connection.",
+        "Connectivity Test Complete",
+        "Connectivity Test Failed",
+      );
+      bindBloodHoundAsyncForm(
+        "bh-fetch-form",
+        "Fetching BloodHound Info",
+        "Please wait. Fetching can take several minutes.",
+        "Fetch Completed",
+        "Fetch Failed",
+      );
+    });
+  </script>
+
+  {% comment %} Generate modals for displaying the scope lists {% endcomment %}
+  {% for list in project.projectscope_set.all %}
+    <div class="modal fade detail-preview-modal project-scope-preview-modal" id="id_scope_{{ list.id }}" tabindex="-1" role="dialog"
+         aria-labelledby="scopeModal_{{ list.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <span class="detail-preview-modal-eyebrow">Project scope</span>
+              <h5 class="modal-title" id="scopeModal_{{ list.id }}">{{ list.name }}</h5>
+              <p class="project-inline-preview-intro">{{ list.count_lines_str }} available to review or copy.</p>
+            </div>
+            <button type="button" class="btn-close detail-preview-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="modal_scope_{{ list.id }}" class="project-scope-preview-content">
+              {{ list.scope|bleach|linebreaks }}
+            </div>
+          </div>
+          <div class="modal-footer detail-preview-modal-footer">
+            <button type="button" class="btn btn-primary js-copy-scope"
+                    data-clipboard-target="#modal_scope_{{ list.id }}"><i class="fas fa-copy" aria-hidden="true"></i> Copy scope</button>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+
+  {% comment %} Generate modals for displaying log entries for deconfliction events {% endcomment %}
+  {% for event in project.deconfliction_set.all %}
+    <div class="modal fade detail-preview-modal project-deconfliction-preview-modal" id="id_deconfliction_{{ event.id }}" tabindex="-1" role="dialog"
+         aria-labelledby="deconflictionModal_{{ event.id }}" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <span class="detail-preview-modal-eyebrow">Deconfliction activity</span>
+              <h5 class="modal-title" id="deconflictionModal_{{ event.id }}">Related log entries</h5>
+              <p class="project-inline-preview-intro">Activity from the hour before the client detection.</p>
+            </div>
+            <button type="button" class="btn-close detail-preview-modal-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div id="modal_deconfliction_{{ event.id }}" class="modal-body">
+            <div class="table-responsive data-table-frame project-deconfliction-log-table-frame">
+              <table class="table table-sm table-hover project-deconfliction-log-table">
+                <thead>
+                <tr>
+                  <th class="align-middle text-start">Start Date</th>
+                  <th class="align-middle text-start">Destination</th>
+                  <th class="align-middle text-start">Tool</th>
+                  <th class="align-middle text-start">User</th>
+                  <th class="align-middle text-start">Command</th>
+                  <th class="align-middle text-start">Description</th>
+                  <th class="align-middle text-start">Comments</th>
+                  <th class="align-middle text-start">Operator</th>
+                </tr>
+                </thead>
+                {% for entry in event.log_entries %}
+                  <tr>
+                    <td class="align-middle text-start">
+                      {% if entry.start_date %}{{ entry.start_date|date:"d M Y @ H:i:s e" }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.dest_ip %}{{ entry.dest_ip }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.tool %}{{ entry.tool }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.user_context %}{{ entry.user_context }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.command %}{{ entry.command }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.description %}{{ entry.description }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.comments %}{{ entry.comments }}{% endif %}</td>
+                    <td class="align-middle text-start">{% if entry.operator_name %}{{ entry.operator_name }}{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </table>
+            </div>
+          </div>
+
+          <div class="modal-footer detail-preview-modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+
+  {% comment %} Include the reusable delete confirmation modal and related scripts {% endcomment %}
+  {% include "confirm_delete_modal.html" %}
+  {% include "confirm_archive_modal.html" %}
+
+  {% comment %} Insert modals for RichText previews on extra fields {% endcomment %}
+  {% if project_extra_fields_spec %}
+    {% for field_spec in project_extra_fields_spec %}
+      {% url 'rolodex:project_extra_field_json' project.id field_spec.internal_name as extra_field_json_url %}
+      {% url 'rolodex:project_extra_field_richtext' project.id field_spec.internal_name as extra_field_richtext_url %}
+      {% include "user_extra_fields/extra_field_modal.html" with extra_fields=project.extra_fields field_spec=field_spec lazy_json_url=extra_field_json_url lazy_richtext_url=extra_field_richtext_url preview_report=False %}
+    {% endfor %}
+    {% include "user_extra_fields/lazy_json_modal_script.html" %}
+    {% include "user_extra_fields/lazy_richtext_modal_script.html" %}
+  {% endif %}
+
+  {% comment %} Insert modals for additional infrastructure entry details {% endcomment %}
+  {% for checkout in project.history_set.all %}
+    {% include "snippets/domain_checkout_detail_modal.html" with checkout=checkout %}
+  {% endfor %}
+
+  {% for checkout in project.serverhistory_set.all %}
+    {% include "snippets/server_checkout_detail_modal.html" with checkout=checkout %}
+  {% endfor %}
+
+  {% for vps in project.transientserver_set.all %}
+    {% include "snippets/vps_detail_modal.html" with vps=vps %}
+  {% endfor %}
+
+  {% include "collab_editing/attrs_snippet.html" %}
+  <script type="module" src="{% static "assets/collab_forms_project_collabnote.js" %}"></script>
+{% endblock %}

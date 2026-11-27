@@ -1,0 +1,20 @@
+# Build artifacts
+build/
+dist/
+*.egg-info/
+*.so
+*.pyd
+
+# Virtualenvs
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Benchmark fixtures (regenerable)
+benchmarks/*.nmea
+
+# Vendored upstream Source/ — populated by scripts/prepare_sdist.py for sdist builds
+Source/

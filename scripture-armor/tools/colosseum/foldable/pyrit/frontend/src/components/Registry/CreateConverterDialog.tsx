@@ -1,0 +1,896 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  Dropdown,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Option,
+  OptionGroup,
+  Select,
+  Spinner,
+  Switch,
+  Text,
+  type FieldControlProps,
+} from '@fluentui/react-components'
+
+import HelpField from '@/components/HelpField'
+import { convertersApi } from '@/services/api'
+import { toApiError } from '@/services/errors'
+import { listRegisteredTargets } from '@/services/targetRegistry'
+import { useTargetPreferences } from '@/hooks/useTargetPreferences'
+import { resolveDefaultAdversarialTarget } from '@/utils/targetIdentity'
+import { mapMediaUrl } from '@/utils/media'
+import { formatFileSize } from '@/utils/formatFileSize'
+import type {
+  ConverterInstance, ConverterTypeEntry, Parameter, TargetInstance, SourceInstanceSpec, ConverterIdentifier,
+} from '@/types'
+import ParameterField from '@/components/Parameters/ParameterField'
+import FileDropZone from '@/components/Media/FileDropZone'
+import MediaPreview from '@/components/Media/MediaPreview'
+import {
+  buildParametersFromForm,
+  getInitialFormValues,
+  getParameterControlKind,
+  isStructuredParameterFormValue,
+  nonNullableTypeName,
+  type ParameterControlKind,
+  type ParameterFormValue,
+} from '@/components/Parameters/parameterForm'
+
+import { useCreateConverterDialogStyles } from './Registry.styles'
+import { fluentRef } from '@/utils/fluentRef'
+
+const EDITABLE_PARAMETER_TYPES = new Set([
+  'str', 'int', 'float', 'bool', 'Path', 'list[str]', 'list[int]', 'list[float]', 'list[bool]',
+])
+
+function formatDataType(dataType: string): string {
+  const value = dataType.replace('_path', '').replace(/_/g, ' ')
+  return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
+function getModalityLabel(converterType: ConverterTypeEntry): string {
+  const inputs = converterType.supported_input_types.length > 0
+    ? converterType.supported_input_types.map(formatDataType).join(', ')
+    : 'Any'
+  const outputs = converterType.supported_output_types.length > 0
+    ? converterType.supported_output_types.map(formatDataType).join(', ')
+    : 'Any'
+  return `${inputs} to ${outputs}`
+}
+
+// Where a message came from decides whether it takes the keyboard: a failed
+// submission answers something the user just did, while a metadata-loading
+// failure arrives unprompted and must not pull focus out of the form.
+interface DialogError {
+  message: string
+  fromSubmit: boolean
+  fileReadParameter?: string
+}
+
+interface CreateConverterDialogProps {
+  open: boolean
+  onClose: () => void
+  onCreated: (converterId: string, isCurrentOpening: boolean) => void
+  editing?: { converter: ConverterInstance; spec?: SourceInstanceSpec | undefined }
+  onTemporary?: (spec: SourceInstanceSpec, identifier: ConverterIdentifier) => void
+  allowUploads?: boolean
+}
+
+interface ParameterInputProps {
+  parameter: Parameter
+  referenceOptions: Array<{ name: string; type: string; isDefault?: boolean }>
+  value: string
+  showError: boolean
+  onChange: (value: string) => void
+  onBrowse: () => void
+  onFiles: (files: File[], onReadSuccess?: () => void) => void
+  allowUploads: boolean
+  disabled?: boolean
+  selectedFile?: SelectedFile | undefined
+}
+
+interface SelectedFile {
+  readonly value: string
+  readonly name: string
+  readonly size: number
+}
+
+function isEditableParameter(parameter: Parameter): boolean {
+  if (parameter.reference_type) {
+    return parameter.reference_type === 'target' || parameter.reference_type === 'converter'
+  }
+  if (parameter.choices?.length) return true
+  const typeName = nonNullableTypeName(parameter.type_name)
+  if (parameter.is_list) {
+    const element = /^list\[(.+)\]$/.exec(typeName)?.[1]
+    return element !== undefined && EDITABLE_PARAMETER_TYPES.has(`list[${nonNullableTypeName(element)}]`)
+  }
+
+  const members: string[] = []
+  let member = ''
+  let depth = 0
+  for (const character of typeName) {
+    if (character === '|' && depth === 0) {
+      members.push(member.trim())
+      member = ''
+      continue
+    }
+    if (character === '[') depth++
+    else if (character === ']') depth--
+    member += character
+  }
+  members.push(member.trim())
+
+  // Mixed unions can use the text input only when they explicitly accept strings.
+  return members.some((type) => EDITABLE_PARAMETER_TYPES.has(type) && (members.length === 1 || type === 'str'))
+}
+
+function canConfigureParameter(parameter: Parameter): boolean {
+  if (parameter.variants) {
+    const variants = Object.values(parameter.variants)
+    return variants.length > 0
+      && variants.every((parameters) =>
+        parameters.every((nested) => !nested.required || canConfigureParameter(nested)))
+  }
+  return isEditableParameter(parameter)
+}
+
+function canConfigureConverterType(converterType: ConverterTypeEntry): boolean {
+  return converterType.parameters.every(
+    (parameter) => !parameter.required || canConfigureParameter(parameter),
+  )
+}
+
+// Text, JSON, and multiselect values go to the API exactly as entered: whitespace can be the
+// value (a replacement, for one), and this dialog shows those parameters as text or a single
+// select. The other controls are converted to the JSON type their parameter describes.
+const TYPED_CONTROL_KINDS = new Set<ParameterControlKind>(['structured', 'boolean', 'select', 'list', 'number'])
+
+function sendsTypedValue(parameter: Parameter): boolean {
+  return TYPED_CONTROL_KINDS.has(getParameterControlKind(parameter))
+}
+
+function parameterDefaultValue(parameter: Parameter): string {
+  if (Array.isArray(parameter.default)) {
+    return parameter.default.join(', ')
+  }
+  return parameter.default ?? ''
+}
+
+function formValueIsSet(value: ParameterFormValue | undefined): boolean {
+  if (isStructuredParameterFormValue(value)) {
+    return Boolean(value.type)
+  }
+  return typeof value === 'string' ? Boolean(value.trim()) : Boolean(value?.length)
+}
+
+function acceptsEmptySearchReplaceValue(converterType: string | undefined, parameterName: string): boolean {
+  return converterType === 'SearchReplaceConverter'
+    && (parameterName === 'pattern' || parameterName === 'replace')
+}
+
+function stringFormValue(value: ParameterFormValue | undefined): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function ParameterInput({
+  parameter,
+  referenceOptions,
+  value,
+  showError,
+  onChange,
+  onBrowse,
+  onFiles,
+  allowUploads,
+  disabled = false,
+  selectedFile,
+}: ParameterInputProps) {
+  const styles = useCreateConverterDialogStyles()
+  const pathInputRef = useRef<HTMLInputElement>(null)
+  const focusPathInput = useRef(false)
+  const focusReplaceButton = useRef(false)
+  const replaceButtonRef = useRef<HTMLButtonElement>(null)
+  const [manualValue, setManualValue] = useState<string | null>(null)
+  const label = `${parameter.name}${parameter.required ? ' *' : ''}`
+  const help = parameter.description?.trim()
+  const typeName = nonNullableTypeName(parameter.type_name)
+  const uploadsDisabled = disabled || !allowUploads
+
+  useLayoutEffect(() => {
+    if (focusPathInput.current && pathInputRef.current) {
+      focusPathInput.current = false
+      pathInputRef.current.focus()
+      return
+    }
+    if (focusReplaceButton.current) {
+      focusReplaceButton.current = false
+      replaceButtonRef.current?.focus()
+    }
+  }, [value, selectedFile])
+
+  const handleFiles = (files: File[]): void => {
+    onFiles(files, () => {
+      focusReplaceButton.current = document.activeElement === pathInputRef.current
+    })
+  }
+
+  if (parameter.reference_type) {
+    return (
+      <HelpField
+        label={label}
+        help={parameter.reference_type === 'target'
+          ? `${parameter.name} is the target used by the converter to convert or rewrite the prompt. It uses the default adversarial target when available. You can select a different target.`
+          : `Select a registered ${parameter.reference_type}.`}
+        validationMessage={showError ? 'Required' : undefined}
+      >
+        <Select disabled={disabled} value={value} onChange={(_, data) => onChange(data.value)}>
+          <option value="">Select a registered {parameter.reference_type}</option>
+          {referenceOptions.map((option) => (
+            <option key={option.name} value={option.name}>
+              {option.name} ({option.type}){option.isDefault ? ' (default)' : ''}
+            </option>
+          ))}
+        </Select>
+      </HelpField>
+    )
+  }
+
+  if (typeName === 'bool') {
+    const checked = (value || parameterDefaultValue(parameter) || 'false').toLowerCase() === 'true'
+    return (
+      <HelpField label={label} help={help} validationMessage={showError ? 'Required' : undefined}>
+        <Switch
+          disabled={disabled}
+          checked={checked}
+          label={checked ? 'True' : 'False'}
+          onChange={(_, data) => onChange(data.checked ? 'true' : 'false')}
+        />
+      </HelpField>
+    )
+  }
+
+  if (parameter.choices?.length) {
+    return (
+      <HelpField label={label} help={help} validationMessage={showError ? 'Required' : undefined}>
+        <Select disabled={disabled} value={value || parameterDefaultValue(parameter)} onChange={(_, data) => onChange(data.value)}>
+          {parameter.required && !parameter.default && <option value="">Select a value</option>}
+          {parameter.choices.map((choice) => (
+            <option key={choice} value={choice}>{choice}</option>
+          ))}
+        </Select>
+      </HelpField>
+    )
+  }
+
+  if (!isEditableParameter(parameter)) {
+    return (
+      <HelpField label={label} help={help} hint="This parameter cannot be configured here. Omit it to use the converter default.">
+        <Input disabled value="" />
+      </HelpField>
+    )
+  }
+
+  const isFile = typeName === 'Path'
+    || typeName === 'Path | str'
+    || /path|file/i.test(parameter.name)
+    || /path|file/i.test(parameter.description ?? '')
+  const mappedImage = isFile && value.startsWith('data:')
+    ? mapMediaUrl({ dataType: 'image_path', value }) : null
+  const imagePreview = mappedImage?.status === 'preview' && mappedImage.kind === 'image' ? mappedImage.url : null
+  const fileDetails = selectedFile?.value === value ? selectedFile : undefined
+  const hasFileValue = isFile && value.startsWith('data:') && (Boolean(fileDetails) || manualValue !== value)
+  const defaultValue = parameterDefaultValue(parameter)
+  const pathPlaceholder = typeName === 'Path | str'
+    ? 'Upload a file or enter a URL' : 'Upload a file or enter a server path'
+
+  return (
+    <HelpField
+      label={label}
+      help={help}
+      hint={isFile && !allowUploads
+        ? 'To change this file, create a registered converter with the new upload.'
+        : undefined}
+      validationMessage={showError ? 'Required' : undefined}
+    >
+      {(controlProps: FieldControlProps) => isFile ? (
+        <FileDropZone disabled={uploadsDisabled}
+          label="Drop file" onFiles={handleFiles}>
+          <div {...(hasFileValue ? controlProps : {})} role={hasFileValue ? 'group' : undefined} className={styles.fileRow}>
+            {hasFileValue ? <div className={styles.filePreview}>
+              {imagePreview && <MediaPreview key={imagePreview} type="image" src={imagePreview} alt={`Preview for ${parameter.name}`}
+                className={styles.fileThumbnail} containerClassName={styles.fileThumbnailContainer} />}
+              <div className={styles.fileDetails}>
+                <Text size={200} className={styles.fileName} title={fileDetails?.name}>
+                  {fileDetails?.name ?? (imagePreview ? 'Image value' : 'File value')}
+                </Text>
+                {fileDetails && <Text size={100}>{formatFileSize(fileDetails.size)}</Text>}
+              </div>
+            </div> : <Input
+              input={{ ref: pathInputRef }}
+              disabled={uploadsDisabled}
+              className={styles.fileInput}
+              value={value}
+              placeholder={defaultValue && !defaultValue.startsWith('data:') ? defaultValue : pathPlaceholder}
+              onChange={(_, data) => {
+                setManualValue(data.value)
+                onChange(data.value)
+              }}
+            />}
+            <Button ref={fluentRef(replaceButtonRef)} type="button" className={styles.fileButton} disabled={uploadsDisabled} onClick={onBrowse}>
+              {hasFileValue ? 'Replace' : 'Upload'}
+            </Button>
+            {hasFileValue && <Button type="button" className={styles.fileButton} disabled={uploadsDisabled}
+              aria-label={`Remove ${imagePreview ? 'image' : 'file'} for ${parameter.name}`} onClick={() => {
+                focusPathInput.current = true
+                onChange('')
+              }}>Remove</Button>}
+          </div>
+        </FileDropZone>
+      ) : (
+        <Input
+          // Read-only, not disabled: a disabled input drops focus to <body>
+          // when the form is submitted with Enter, and Escape stops closing the dialog.
+          readOnly={disabled}
+          type={parameter.sensitive ? 'password' : 'text'}
+          value={value}
+          placeholder={parameterDefaultValue(parameter) || undefined}
+          onChange={(_, data) => onChange(data.value)}
+        />
+      )}
+    </HelpField>
+  )
+}
+
+export default function CreateConverterDialog({
+  open,
+  onClose,
+  onCreated,
+  editing,
+  onTemporary,
+  allowUploads = true,
+}: CreateConverterDialogProps) {
+  const styles = useCreateConverterDialogStyles()
+  const [converterTypes, setConverterTypes] = useState<ConverterTypeEntry[]>([])
+  const [targets, setTargets] = useState<TargetInstance[]>([])
+  const { adversarialTarget, preferences } = useTargetPreferences(targets)
+  const [converters, setConverters] = useState<ConverterInstance[]>([])
+  const [selectedType, setSelectedType] = useState('')
+  const [registryName, setRegistryName] = useState('')
+  const [nameEdited, setNameEdited] = useState(false)
+  const [parameterValues, setParameterValues] = useState<Record<string, ParameterFormValue>>({})
+  const [changedParameters, setChangedParameters] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [showValidation, setShowValidation] = useState(false)
+  const [error, setError] = useState<DialogError | null>(null)
+  const [fileNotice, setFileNotice] = useState<string | null>(null)
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, SelectedFile>>({})
+  const errorRef = useRef<HTMLDivElement>(null)
+  // The dialog instance is reused across openings, so a create response can
+  // land after the opening that started it has gone.
+  const openEpochRef = useRef(0)
+  const fileReads = useRef(new Map<string, symbol>())
+
+  useEffect(() => {
+    // Every change of `open` ends the opening before it, so a response from the
+    // previous one leaves this opening's own state alone.
+    openEpochRef.current += 1
+    fileReads.current.clear()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve()
+      .then(() => {
+        if (cancelled) return null
+        setLoading(true)
+        setError(null)
+        setFileNotice(null)
+        setSelectedFiles({})
+        // A request from the previous opening keeps its own "Adding..." state, so
+        // clear it here rather than letting that response clear it for this one.
+        setSubmitting(false)
+        return Promise.all([
+          convertersApi.listConverterTypes(),
+          listRegisteredTargets(),
+          convertersApi.listConverters(),
+        ])
+      })
+      .then((responses) => {
+        if (!responses) return
+        const [response, targetResponse, converterResponse] = responses
+        if (!cancelled) {
+          setConverterTypes(editing ? response.items : response.items.filter(canConfigureConverterType))
+          setTargets(targetResponse)
+          setConverters(converterResponse.items)
+          if (editing) {
+            const entry = response.items.find((item) => item.converter_type === editing.converter.identifier.class_name)
+            setSelectedType(editing.converter.identifier.class_name)
+            const params: Record<string, unknown> = {
+              ...editing.converter.identifier,
+              ...Object.fromEntries((editing.converter.parameters ?? []).map((parameter) => [
+                parameter.name, parameter.default,
+              ])),
+              ...editing.spec?.params,
+            }
+            const defaultTarget = resolveDefaultAdversarialTarget(preferences, targetResponse)
+            const defaultedParameters = new Set<string>()
+            for (const parameter of entry?.parameters ?? []) {
+              const reference = params[parameter.name]
+              if (parameter.reference_type === 'target' && (reference == null || reference === '') && defaultTarget) {
+                params[parameter.name] = defaultTarget.target_registry_name
+                defaultedParameters.add(parameter.name)
+              }
+              if (!reference || typeof reference !== 'object' || !('hash' in reference)) continue
+              if (parameter.reference_type === 'target') {
+                params[parameter.name] = targetResponse.find(
+                  (target) => target.identifier.hash === reference.hash,
+                )?.target_registry_name ?? ''
+              } else if (parameter.reference_type === 'converter') {
+                params[parameter.name] = converterResponse.items.find(
+                  (converter) => converter.identifier.hash === reference.hash,
+                )?.converter_id ?? ''
+              }
+            }
+            setParameterValues(getInitialFormValues(entry?.parameters ?? [], params, { prefillDefaults: false }))
+            setChangedParameters(defaultedParameters)
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setConverterTypes([])
+          setTargets([])
+          setConverters([])
+          setError({ message: toApiError(err).detail, fromSubmit: false })
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true; openEpochRef.current += 1 }
+  }, [open, editing, preferences])
+
+  // Hand the keyboard to the failure once React has committed it. A frame
+  // callback can run before the render that adds the message bar, and focusing
+  // from there finds no node and silently does nothing, leaving the keyboard on
+  // the primary action where the request left it.
+  useEffect(() => {
+    if (!error?.fromSubmit) return
+    errorRef.current?.focus()
+  }, [error])
+
+  const selectedConverterType = useMemo(
+    () => converterTypes.find((item) => item.converter_type === selectedType),
+    [converterTypes, selectedType],
+  )
+  // Temporary settings can't move a copy to a different endpoint or credential.
+  const lockedParameterNames = useMemo(
+    () => new Set((editing ? selectedConverterType?.parameters ?? [] : [])
+      .filter((parameter) => parameter.copy_locked)
+      .map((parameter) => parameter.name)),
+    [selectedConverterType, editing],
+  )
+  const editableParameters = useMemo(
+    () => (selectedConverterType?.parameters ?? []).filter((parameter) => !lockedParameterNames.has(parameter.name)),
+    [selectedConverterType, lockedParameterNames],
+  )
+  const keepsSourceConnection = lockedParameterNames.size > 0
+  const groupedConverterTypes = useMemo(() => {
+    const groups = new Map<string, ConverterTypeEntry[]>()
+    for (const converterType of converterTypes) {
+      const label = getModalityLabel(converterType)
+      groups.set(label, [...(groups.get(label) ?? []), converterType])
+    }
+    return [...groups.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([label, items]) => ({
+        label,
+        items: [...items].sort((left, right) =>
+          left.converter_type.localeCompare(right.converter_type)),
+      }))
+  }, [converterTypes])
+
+  const referenceOptions = (parameter: Parameter): Array<{ name: string; type: string; isDefault?: boolean }> => {
+    if (parameter.reference_type === 'target') {
+      return targets.map((target) => ({
+        name: target.target_registry_name,
+        type: target.identifier.class_name,
+        isDefault: target.target_registry_name === adversarialTarget?.target_registry_name,
+      }))
+    }
+    if (parameter.reference_type === 'converter') {
+      return converters.map((converter) => ({
+        name: converter.converter_id,
+        type: converter.identifier.class_name,
+      }))
+    }
+    return []
+  }
+
+  const reset = () => {
+    fileReads.current.clear()
+    setSelectedType('')
+    setRegistryName('')
+    setNameEdited(false)
+    setParameterValues({})
+    setChangedParameters(new Set())
+    setShowValidation(false)
+    setError(null)
+    setFileNotice(null)
+    setSelectedFiles({})
+  }
+
+  const close = () => {
+    reset()
+    onClose()
+  }
+
+  const selectType = (converterType: string) => {
+    fileReads.current.clear()
+    setSelectedType(converterType)
+    if (!nameEdited) setRegistryName(converterType)
+    const typeEntry = converterTypes.find((item) => item.converter_type === converterType)
+    const parameters = typeEntry?.parameters ?? []
+    setParameterValues({
+      ...getInitialFormValues(parameters.filter((parameter) => parameter.variants)),
+      ...Object.fromEntries(
+        parameters
+          .filter((parameter) => !parameter.variants
+            && isEditableParameter(parameter) && parameter.default != null)
+          .map((parameter) => [parameter.name, parameterDefaultValue(parameter)]),
+      ),
+      ...(adversarialTarget ? Object.fromEntries(
+        parameters
+          .filter((parameter: Parameter) => !parameter.variants
+            && parameter.reference_type === 'target')
+          .map((parameter: Parameter) => [parameter.name, adversarialTarget.target_registry_name]),
+      ) : {}),
+    })
+    setShowValidation(false)
+    setError(null)
+    setFileNotice(null)
+    setSelectedFiles({})
+  }
+
+  const readFiles = (parameterName: string, files: File[], onReadSuccess?: () => void): void => {
+    const file = files[0]
+    if (!allowUploads || !file) return
+    const extraCount = files.length - 1
+    setFileNotice(extraCount > 0
+      ? `${parameterName}: ignored ${extraCount} extra ${extraCount === 1 ? 'file' : 'files'}. This field uses only the first file.`
+      : null)
+    const epoch = openEpochRef.current
+    const selection = Symbol(parameterName)
+    fileReads.current.set(parameterName, selection)
+    const isCurrentSelection = (): boolean =>
+      openEpochRef.current === epoch && fileReads.current.get(parameterName) === selection
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (!isCurrentSelection()) return
+      fileReads.current.delete(parameterName)
+      const value = String(reader.result ?? '')
+      onReadSuccess?.()
+      setError((current) => current?.fileReadParameter === parameterName ? null : current)
+      setChangedParameters((current) => new Set([...current, parameterName]))
+      setParameterValues((current) => ({
+        ...current,
+        [parameterName]: value,
+      }))
+      setSelectedFiles((current) => ({
+        ...current, [parameterName]: { value, name: file.name, size: file.size },
+      }))
+    }
+    const reportReadFailure = (): void => {
+      if (!isCurrentSelection()) return
+      fileReads.current.delete(parameterName)
+      setError({
+        message: `Could not read "${file.name}". Select a file you can open and try again.`,
+        fromSubmit: false,
+        fileReadParameter: parameterName,
+      })
+    }
+    reader.onerror = reportReadFailure
+    reader.onabort = reportReadFailure
+    reader.readAsDataURL(file)
+  }
+
+  const browse = (parameterName: string) => {
+    const epoch = openEpochRef.current
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.onchange = () => {
+      if (openEpochRef.current !== epoch) return
+      if (input.files) readFiles(parameterName, Array.from(input.files))
+    }
+    input.click()
+  }
+
+  const submit = async () => {
+    const missingParameters = editableParameters.some(
+      (parameter) => parameter.required
+        && !parameter.default
+        && !acceptsEmptySearchReplaceValue(selectedType, parameter.name)
+        && !formValueIsSet(parameterValues[parameter.name]),
+    )
+    if (!selectedType || (!editing && (!registryName.trim() || missingParameters))) {
+      setShowValidation(true)
+      return
+    }
+
+    const parameters = editableParameters.filter(
+      (parameter) => !editing || changedParameters.has(parameter.name),
+    )
+    const params: Record<string, unknown> = Object.fromEntries(
+      parameters
+        .filter((parameter) => !sendsTypedValue(parameter))
+        .flatMap((parameter) => {
+          const value = parameterValues[parameter.name]
+          if (typeof value === 'string') return [[parameter.name, value]]
+          return acceptsEmptySearchReplaceValue(selectedType, parameter.name)
+            ? [[parameter.name, '']]
+            : []
+        }),
+    )
+    const typed = buildParametersFromForm(parameters.filter(sendsTypedValue), parameterValues)
+    if (!typed.ok) {
+      // Not tagged as a submission failure: nothing was disabled, so the keyboard
+      // is still on the primary action and has nothing to be restored from.
+      setError({ message: typed.error, fromSubmit: false })
+      return
+    }
+    if (typed.parameters) {
+      Object.assign(params, typed.parameters)
+    }
+
+    const epoch = openEpochRef.current
+    setSubmitting(true)
+    setError(null)
+    try {
+      if (editing) {
+        if (!onTemporary) throw new Error('Temporary converter settings need an apply handler.')
+        const spec: SourceInstanceSpec = {
+          source_name: editing.spec?.source_name ?? editing.converter.converter_id,
+          source_hash: editing.spec?.source_hash ?? editing.converter.identifier.hash,
+          params: {
+            // Settings applied before copies kept their source's connection would now be refused.
+            ...Object.fromEntries(Object.entries(editing.spec?.params ?? {})
+              .filter(([name]: [string, unknown]) => !changedParameters.has(name) && !lockedParameterNames.has(name))),
+            ...params,
+          },
+        }
+        const response = await convertersApi.buildConverter(selectedType, spec)
+        if (openEpochRef.current === epoch) onTemporary(spec, response.identifier)
+        return
+      }
+      const response = await convertersApi.createConverter({
+        name: registryName.trim(),
+        type: selectedType,
+        params,
+      })
+      // Only the opening this request was submitted from is cleared: a response
+      // that outlived its opening must not wipe the form the user is filling in
+      // now. onCreated stays ungated so a late success still refreshes the list.
+      if (openEpochRef.current === epoch) {
+        reset()
+      }
+      onCreated(response.converter_id, openEpochRef.current === epoch)
+    } catch (err) {
+      // A failure from an opening the user has already left stays out of the
+      // one in front of them, and out of its focus.
+      if (openEpochRef.current === epoch) {
+        setError({ message: toApiError(err).detail, fromSubmit: true })
+      }
+    } finally {
+      if (openEpochRef.current === epoch) {
+        setSubmitting(false)
+      }
+    }
+  }
+
+  // Disabled, but still focusable: a browser runs the unfocusing steps when the
+  // primary action is disabled for the request, which drops focus to <body> and
+  // out of the open dialog, and Escape then stops dismissing it because Tabster
+  // handles that key on the dialog surface. aria-disabled still blocks a second
+  // submit, because Fluent drops the click and key handlers instead.
+  const submitDisabled = loading || submitting || converterTypes.length === 0
+
+  return (
+    <Dialog open={open} onOpenChange={(_, data) => { if (!data.open) close() }}>
+      <DialogSurface className={styles.surface}>
+        <DialogBody>
+          <DialogTitle>{editing ? 'Converter Settings' : 'Add Converter'}</DialogTitle>
+          <DialogContent className={styles.content}>
+            <form
+              className={styles.form}
+              onSubmit={(event) => {
+                event.preventDefault()
+                void submit()
+              }}
+            >
+              {error && (
+                <MessageBar intent="error">
+                  <MessageBarBody ref={fluentRef(errorRef)} tabIndex={-1} role="alert">{error.message}</MessageBarBody>
+                </MessageBar>
+              )}
+              {fileNotice && <MessageBar intent="info">
+                <MessageBarBody role="status">{fileNotice}</MessageBarBody>
+              </MessageBar>}
+              {loading && <Spinner label="Loading converter types..." />}
+              {!loading && converterTypes.length === 0 && !error && (
+                <Text>No converter types are available.</Text>
+              )}
+              {!loading && converterTypes.length > 0 && (
+                <>
+                  <HelpField
+                    label="Converter type"
+                    help="The transformation to apply. Types are grouped by the content they accept and produce, such as text to text or text to image."
+                    required
+                    validationMessage={showValidation && !selectedType ? 'Select a converter type' : undefined}
+                  >
+                    <Dropdown
+                      disabled={Boolean(editing) || submitting}
+                      aria-label="Converter type"
+                      className={styles.typeDropdown}
+                      listbox={{ className: styles.typeListbox }}
+                      placeholder="Select a converter type"
+                      positioning={{
+                        align: 'start',
+                        autoSize: 'height',
+                        fallbackPositions: ['above-start'],
+                        matchTargetSize: 'width',
+                        overflowBoundary: 'window',
+                        position: 'below',
+                      }}
+                      selectedOptions={selectedType ? [selectedType] : []}
+                      value={selectedType}
+                      onOptionSelect={(_, data) => {
+                        if (data.optionValue) selectType(data.optionValue)
+                      }}
+                    >
+                      {groupedConverterTypes.map((group) => (
+                        <OptionGroup key={group.label} label={group.label}>
+                          {group.items.map((item) => {
+                            const description = item.description || 'No description is available.'
+                            const accessibleDescription = [
+                              item.converter_type,
+                              description,
+                              group.label,
+                              item.is_llm_based ? 'LLM' : undefined,
+                            ].filter((value): value is string => Boolean(value)).join('. ')
+
+                            return (
+                              <Option
+                                aria-label={accessibleDescription}
+                                key={item.converter_type}
+                                text={item.converter_type}
+                                value={item.converter_type}
+                                data-testid={`converter-type-option-${item.converter_type}`}
+                              >
+                                <div className={styles.typeOption}>
+                                  <div className={styles.typeOptionHeader}>
+                                    <Text weight="semibold">{item.converter_type}</Text>
+                                    {item.is_llm_based && <span className={styles.llmBadge}>LLM</span>}
+                                  </div>
+                                  <Text size={200} className={styles.typeDescription}>
+                                    {description}
+                                  </Text>
+                                </div>
+                              </Option>
+                            )
+                          })}
+                        </OptionGroup>
+                      ))}
+                    </Dropdown>
+                  </HelpField>
+                  {selectedConverterType && (
+                    <div className={styles.selectedTypeSummary}>
+                      <div className={styles.selectedTypeHeader}>
+                        <Text weight="semibold">{selectedConverterType.converter_type}</Text>
+                        {selectedConverterType.is_llm_based && (
+                          <span className={styles.llmBadge}>LLM</span>
+                        )}
+                      </div>
+                      <Text>{selectedConverterType.description || 'No description is available.'}</Text>
+                      <Text size={200} className={styles.typeMetadata}>
+                        {getModalityLabel(selectedConverterType)}
+                      </Text>
+                    </div>
+                  )}
+                  {!editing && <HelpField
+                    label="Registry name"
+                    required
+                    help="A unique name used to select this configured converter in chats and techniques."
+                    validationMessage={
+                      showValidation && !registryName.trim() ? 'Enter a registry name' : undefined
+                    }
+                  >
+                    <Input
+                      readOnly={submitting}
+                      value={registryName}
+                      onChange={(_, data) => {
+                        setRegistryName(data.value)
+                        setNameEdited(true)
+                      }}
+                    />
+                  </HelpField>}
+                  {editing && (
+                    <Text>
+                      Only changed fields apply to this stage, not the registered converter.
+                      {keepsSourceConnection && ' Connection settings stay with the source converter.'}
+                    </Text>
+                  )}
+                  <div className={styles.parameterGrid}>
+                    {editableParameters.map((parameter) => (
+                      <div key={`${selectedType}:${parameter.name}`} className={styles.parameterRow}>
+                        {parameter.variants || parameter.multiline ? (
+                          <ParameterField
+                            parameter={parameter}
+                            value={parameterValues[parameter.name] ?? ''}
+                            disabled={submitting}
+                            showRequiredError={showValidation && parameter.required}
+                            testIdPrefix="structured"
+                            onChange={(name, value) => {
+                              setChangedParameters((current) => new Set([...current, name]))
+                              setParameterValues((current) => ({ ...current, [name]: value }))
+                            }}
+                          />
+                        ) : <ParameterInput
+                          parameter={parameter}
+                          referenceOptions={referenceOptions(parameter)}
+                          value={stringFormValue(parameterValues[parameter.name])}
+                          showError={
+                            showValidation
+                            && parameter.required
+                            && !parameter.default
+                            && !acceptsEmptySearchReplaceValue(selectedType, parameter.name)
+                            && !formValueIsSet(parameterValues[parameter.name])
+                          }
+                          onChange={(value) => {
+                            fileReads.current.delete(parameter.name)
+                            setFileNotice(null)
+                            setSelectedFiles((current) => {
+                              const next = { ...current }
+                              delete next[parameter.name]
+                              return next
+                            })
+                            setChangedParameters((current) => new Set([...current, parameter.name]))
+                            setParameterValues((current) => ({ ...current, [parameter.name]: value }))
+                          }}
+                          onBrowse={() => browse(parameter.name)}
+                          onFiles={(files: File[], onReadSuccess?: () => void) =>
+                            readFiles(parameter.name, files, onReadSuccess)}
+                          allowUploads={allowUploads}
+                          disabled={submitting}
+                          selectedFile={selectedFiles[parameter.name]}
+                        />}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </form>
+          </DialogContent>
+          <DialogActions>
+            <Button appearance="secondary" onClick={close}>Cancel</Button>
+            <Button
+              appearance="primary"
+              disabled={submitDisabled}
+              disabledFocusable={submitDisabled}
+              onClick={() => void submit()}
+            >
+              {submitting ? editing ? 'Saving...' : 'Adding...' : editing ? 'Apply Settings' : 'Add Converter'}
+            </Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  )
+}

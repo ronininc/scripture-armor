@@ -1,0 +1,811 @@
+import sys
+import struct
+import queue
+import socket
+import threading
+import errno
+import select
+import os
+import time
+
+import sshuttle.helpers as helpers
+from sshuttle.helpers import b, log, debug1, debug2, debug3, Fatal, set_non_blocking_io
+
+MAX_CHANNEL = 65535
+
+# Number of helper threads used to close finished sockets.
+#
+# close() on a socket is normally instant, but it can block in the kernel for
+# many seconds on hosts where a socket-filter network extension inspects flow
+# teardown (observed on macOS with third-party endpoint-security and VPN
+# clients installed: individual close() calls blocking 9-12 seconds with the
+# process at 0% CPU).
+#
+# sshuttle's event loop is single threaded, so one blocking close() stalls
+# every other connection in the tunnel, not just the one being closed. The
+# symptom is severe: requests that normally take 0.2s intermittently take
+# 5-15s, and unrelated connections stall together in bursts because they are
+# all queued behind the same close().
+#
+# Closing on helper threads keeps the event loop responsive. The threads only
+# ever sleep in close(), so the pool size just sets how fast a backlog drains:
+# CLOSERS/latency closes per second.
+CLOSERS = 4
+
+# Cap on the number of finished sockets waiting to be closed. Each one holds
+# its fd open until a helper gets to it, so an unbounded queue trades a stalled
+# event loop for fd exhaustion under sustained churn that outruns the closers.
+# Past this many, close_later() closes inline instead: at that point the
+# backlog is pathological and stalling is the lesser failure.
+MAX_CLOSE_BACKLOG = 512
+
+_close_q = None
+
+
+def close_later(sock):
+    """Close a finished socket without blocking the event loop.
+
+    Only call this for sockets whose handler has already been dropped from
+    the poll set, so nothing will touch them again. The socket object (not
+    the fd) is queued, which keeps it referenced until the helper closes it,
+    so the interpreter cannot close the same fd twice.
+
+    If closes run slower than connection churn, the finished sockets pile up
+    in the queue and hold their fds open until a helper gets to them. The
+    queue is capped at MAX_CLOSE_BACKLOG for that reason; beyond it we close
+    inline and take the stall, rather than run the process out of fds.
+    """
+    global _close_q
+    if sock is None:
+        return
+    if _close_q is None:
+        _close_q = queue.Queue(maxsize=MAX_CLOSE_BACKLOG)
+
+        def closer():
+            while True:
+                sock = _close_q.get()
+                try:
+                    sock.close()
+                except Exception as e:
+                    debug1('error closing %r: %s' % (sock, e))
+
+        for i in range(CLOSERS):
+            threading.Thread(target=closer, name='sshuttle-closer-%d' % i,
+                             daemon=True).start()
+    try:
+        _close_q.put_nowait(sock)
+    except queue.Full:
+        debug1('close backlog full (%d); closing inline' % MAX_CLOSE_BACKLOG)
+        try:
+            sock.close()
+        except Exception as e:
+            debug1('error closing %r: %s' % (sock, e))
+
+
+# Latency control sends a window of data, then a PING, and waits for the PONG
+# before sending more, so bulk data cannot fill ssh's buffers. The window
+# doubles while the latest PING is at most LATENCY_TARGET slower than the
+# fastest seen. It halves when the last LATENCY_SAMPLES all were, or one was
+# far slower, and otherwise holds (one slow PING may be jitter).
+LATENCY_BUFFER_SIZE = 32768
+LATENCY_BUFFER_MAX = 16 * 1024 * 1024
+LATENCY_TARGET = 0.03  # seconds of queueing a bulk transfer may add
+LATENCY_SAMPLES = 4
+
+# Most channel data per mux packet. Channels wait while the mux has
+# 2 * MAX_PACKET_DATA queued.
+MAX_PACKET_DATA = 32768
+
+SHUT_RD = 0
+SHUT_WR = 1
+SHUT_RDWR = 2
+
+HDR_LEN = 8
+
+CMD_EXIT = 0x4200
+CMD_PING = 0x4201
+CMD_PONG = 0x4202
+CMD_TCP_CONNECT = 0x4203
+CMD_TCP_STOP_SENDING = 0x4204
+CMD_TCP_EOF = 0x4205
+CMD_TCP_DATA = 0x4206
+CMD_ROUTES = 0x4207
+CMD_HOST_REQ = 0x4208
+CMD_HOST_LIST = 0x4209
+CMD_DNS_REQ = 0x420a
+CMD_DNS_RESPONSE = 0x420b
+CMD_UDP_OPEN = 0x420c
+CMD_UDP_DATA = 0x420d
+CMD_UDP_CLOSE = 0x420e
+
+cmd_to_name = {
+    CMD_EXIT: 'EXIT',
+    CMD_PING: 'PING',
+    CMD_PONG: 'PONG',
+    CMD_TCP_CONNECT: 'TCP_CONNECT',
+    CMD_TCP_STOP_SENDING: 'TCP_STOP_SENDING',
+    CMD_TCP_EOF: 'TCP_EOF',
+    CMD_TCP_DATA: 'TCP_DATA',
+    CMD_ROUTES: 'ROUTES',
+    CMD_HOST_REQ: 'HOST_REQ',
+    CMD_HOST_LIST: 'HOST_LIST',
+    CMD_DNS_REQ: 'DNS_REQ',
+    CMD_DNS_RESPONSE: 'DNS_RESPONSE',
+    CMD_UDP_OPEN: 'UDP_OPEN',
+    CMD_UDP_DATA: 'UDP_DATA',
+    CMD_UDP_CLOSE: 'UDP_CLOSE',
+}
+
+
+NET_ERRS = [errno.ECONNREFUSED, errno.ETIMEDOUT,
+            errno.EHOSTUNREACH, errno.ENETUNREACH,
+            errno.EHOSTDOWN, errno.ENETDOWN,
+            errno.ENETUNREACH, errno.ECONNABORTED,
+            errno.ECONNRESET]
+
+
+def _add(socks, elem):
+    if elem not in socks:
+        socks.append(elem)
+
+
+def _fd(sock):
+    try:
+        return sock.fileno()
+    except AttributeError:
+        return sock
+
+
+def _fds(socks):
+    return sorted(_fd(i) for i in socks)
+
+
+def _select(r, w, x, timeout=None):
+    """select.select() for descriptors of any number.
+
+    select() cannot watch a descriptor numbered FD_SETSIZE (1024) or more,
+    whatever the open file limit is. When it refuses, use poll() instead.
+    """
+    try:
+        return select.select(r, w, x, timeout)
+    except ValueError:
+        if not hasattr(select, 'poll'):  # Windows
+            raise
+    masks = {}
+    for socks, mask in ((r, select.POLLIN), (w, select.POLLOUT),
+                        (x, select.POLLPRI)):
+        for s in socks:
+            fd = _fd(s)
+            masks[fd] = masks.get(fd, 0) | mask
+    poller = select.poll()
+    for fd, mask in masks.items():
+        poller.register(fd, mask)
+    events = dict(poller.poll(None if timeout is None else timeout * 1000))
+    if any(ev & select.POLLNVAL for ev in events.values()):
+        raise OSError(errno.EBADF, os.strerror(errno.EBADF))
+    # poll() reports errors and hangups whether asked to or not; select()
+    # reports them as readable and writable, and so must we, or the caller
+    # would be woken up forever without being told why.
+    bad = select.POLLERR | select.POLLHUP
+
+    def ready(socks, mask):
+        return [s for s in socks if events.get(_fd(s), 0) & mask]
+    return (ready(r, select.POLLIN | bad), ready(w, select.POLLOUT | bad),
+            ready(x, select.POLLPRI))
+
+
+def _nb_clean(func, *args):
+    try:
+        return func(*args)
+    except (OSError, socket.error):
+        # Note: In python2 socket.error != OSError (In python3, they are same)
+        _, e = sys.exc_info()[:2]
+        if e.errno in (errno.EWOULDBLOCK, errno.EAGAIN):
+            if helpers.verbose >= 3:
+                debug3('%s: err was: %s' % (func.__name__, e))
+            return None
+        else:
+            # Re-raise other errors (including EPIPE) so they can be handled
+            # by the calling function appropriately
+            raise
+
+
+def _try_peername(sock):
+    try:
+        pn = sock.getpeername()
+        if pn:
+            return '%s:%s' % (pn[0], pn[1])
+    except socket.error:
+        _, e = sys.exc_info()[:2]
+        if e.args[0] == errno.EINVAL:
+            pass
+        elif e.args[0] not in (errno.ENOTCONN, errno.ENOTSOCK):
+            raise
+    except AttributeError:
+        pass
+    return 'unknown'
+
+
+_swcount = 0
+
+
+class SockWrapper:
+
+    def dispose(self):
+        """Hand our sockets to the closer pool.
+
+        Only called once the wrapper's handler has been dropped from the
+        poll set, so nothing will touch them again.
+        """
+        close_later(self.rsock)
+        if self.wsock is not self.rsock:
+            close_later(self.wsock)
+
+    def __init__(self, rsock, wsock, connect_to=None, peername=None):
+        global _swcount
+        _swcount += 1
+        debug3('creating new SockWrapper (%d now exist)' % _swcount)
+        self.exc = None
+        self.rsock = rsock
+        self.wsock = wsock
+        self.shut_read = self.shut_write = False
+        self.buf = []
+        self.connect_to = connect_to
+        self.peername = peername or _try_peername(self.rsock)
+        self.try_connect()
+
+    def __del__(self):
+        global _swcount
+        _swcount -= 1
+        debug1('%r: deleting (%d remain)' % (self, _swcount))
+        if self.exc:
+            debug1('%r: error was: %s' % (self, self.exc))
+
+    def __repr__(self):
+        if self.rsock == self.wsock:
+            fds = '#%d' % self.rsock.fileno()
+        else:
+            fds = '#%d,%d' % (self.rsock.fileno(), self.wsock.fileno())
+        return 'SW%s:%s' % (fds, self.peername)
+
+    def seterr(self, e):
+        if not self.exc:
+            self.exc = e
+        self.nowrite()
+        self.noread()
+
+    def try_connect(self):
+        if self.connect_to and self.shut_write:
+            self.noread()
+            self.connect_to = None
+        if not self.connect_to:
+            return  # already connected
+        self.rsock.setblocking(False)
+        debug3('%r: trying connect to %r' % (self, self.connect_to))
+        try:
+            self.rsock.connect(self.connect_to)
+            # connected successfully (Linux)
+            self.connect_to = None
+        except socket.error:
+            _, e = sys.exc_info()[:2]
+            debug3('%r: connect result: %s' % (self, e))
+            if e.args[0] == errno.EINVAL:
+                # this is what happens when you call connect() on a socket
+                # that is now connected but returned EINPROGRESS last time,
+                # on BSD, on python pre-2.5.1.  We need to use getsockopt()
+                # to get the "real" error.  Later pythons do this
+                # automatically, so this code won't run.
+                realerr = self.rsock.getsockopt(socket.SOL_SOCKET,
+                                                socket.SO_ERROR)
+                e = socket.error(realerr, os.strerror(realerr))
+                debug3('%r: fixed connect result: %s' % (self, e))
+            if e.args[0] in [errno.EINPROGRESS, errno.EALREADY]:
+                pass  # not connected yet
+            elif sys.platform == 'win32' and e.args[0] == errno.WSAEWOULDBLOCK:  # 10035
+                pass  # not connected yet
+            elif e.args[0] == 0:
+                if sys.platform == 'win32':
+                    # On Windows "real" error of EINVAL could be 0, when socket is in connecting state
+                    pass
+                else:
+                    # connected successfully (weird Linux bug?)
+                    # Sometimes Linux seems to return EINVAL when it isn't
+                    # invalid.  This *may* be caused by a race condition
+                    # between connect() and getsockopt(SO_ERROR) (ie. it
+                    # finishes connecting in between the two, so there is no
+                    # longer an error).  However, I'm not sure of that.
+                    #
+                    # I did get at least one report that the problem went away
+                    # when we added this, however.
+                    self.connect_to = None
+            elif e.args[0] == errno.EISCONN:
+                # connected successfully (BSD + Windows)
+                self.connect_to = None
+            elif e.args[0] in NET_ERRS + [errno.EACCES, errno.EPERM]:
+                # a "normal" kind of error
+                self.connect_to = None
+                self.seterr(e)
+            else:
+                raise  # error we've never heard of?!  barf completely.
+
+    def noread(self):
+        if not self.shut_read:
+            debug2('%r: done reading' % self)
+            self.shut_read = True
+
+    def nowrite(self):
+        if not self.shut_write:
+            debug2('%r: done writing' % self)
+            self.shut_write = True
+            try:
+                self.wsock.shutdown(SHUT_WR)
+            except socket.error:
+                _, e = sys.exc_info()[:2]
+                self.seterr('nowrite: %s' % e)
+
+    @staticmethod
+    def too_full():
+        return False  # fullness is determined by the socket's select() state
+
+    def uwrite(self, buf):
+        if self.connect_to:
+            return 0  # still connecting
+        self.wsock.setblocking(False)
+        try:
+            return _nb_clean(self.wsock.send, buf)
+        except (OSError, socket.error):
+            _, e = sys.exc_info()[:2]
+            if e.errno == errno.EPIPE:
+                debug1('%r: uwrite: got EPIPE' % self)
+                self.nowrite()
+                return 0
+            else:
+                # unexpected error... stream is dead
+                self.seterr('uwrite: %s' % e)
+                return 0
+
+    def write(self, buf):
+        assert buf
+        return self.uwrite(buf)
+
+    def uread(self):
+        if self.connect_to:
+            return None  # still connecting
+        if self.shut_read:
+            return
+        self.rsock.setblocking(False)
+        try:
+            return _nb_clean(self.rsock.recv, 65536)
+        except (OSError, socket.error):
+            _, e = sys.exc_info()[:2]
+            if e.errno == errno.EPIPE:
+                debug1('%r: uread: got EPIPE' % self)
+                self.noread()
+                return b('')  # treat broken pipe as EOF
+            else:
+                self.seterr('uread: %s' % e)
+                return b('')  # unexpected error... we'll call it EOF
+
+    def fill(self):
+        if self.buf:
+            return
+        rb = self.uread()
+        if rb:
+            self.buf.append(rb)
+        if rb == b'':  # empty string means EOF; None means temporarily empty
+            self.noread()
+
+    def copy_to(self, outwrap):
+        if self.buf and self.buf[0]:
+            wrote = outwrap.write(self.buf[0])
+            self.buf[0] = self.buf[0][wrote:]
+        while self.buf and not self.buf[0]:
+            self.buf.pop(0)
+        if not self.buf and self.shut_read:
+            outwrap.nowrite()
+
+
+class Handler:
+
+    def dispose(self):
+        pass
+
+    def __init__(self, socks=None, callback=None):
+        self.ok = True
+        self.socks = socks or []
+        if callback:
+            self.callback = callback
+
+    def pre_select(self, r, w, x):
+        for i in self.socks:
+            _add(r, i)
+
+    def callback(self, sock):
+        log('--no callback defined-- %r' % self)
+        (r, _, _) = _select(self.socks, [], [], 0)
+        for s in r:
+            v = s.recv(4096)
+            if not v:
+                log('--closed-- %r' % self)
+                self.socks = []
+                self.ok = False
+
+
+class Proxy(Handler):
+
+    def dispose(self):
+        self.wrap1.dispose()
+        self.wrap2.dispose()
+
+    def __init__(self, wrap1, wrap2):
+        Handler.__init__(self, [wrap1.rsock, wrap1.wsock,
+                                wrap2.rsock, wrap2.wsock])
+        self.wrap1 = wrap1
+        self.wrap2 = wrap2
+
+    def pre_select(self, r, w, x):
+        if self.wrap1.shut_write:
+            self.wrap2.noread()
+        if self.wrap2.shut_write:
+            self.wrap1.noread()
+
+        if self.wrap1.connect_to:
+            _add(w, self.wrap1.rsock)
+        elif self.wrap1.buf:
+            if not self.wrap2.too_full():
+                _add(w, self.wrap2.wsock)
+        elif not self.wrap1.shut_read:
+            _add(r, self.wrap1.rsock)
+
+        if self.wrap2.connect_to:
+            _add(w, self.wrap2.rsock)
+        elif self.wrap2.buf:
+            if not self.wrap1.too_full():
+                _add(w, self.wrap1.wsock)
+        elif not self.wrap2.shut_read:
+            _add(r, self.wrap2.rsock)
+
+    def callback(self, sock):
+        self.wrap1.try_connect()
+        self.wrap2.try_connect()
+        # Every Proxy wakes when the shared mux is ready, so only read the
+        # socket that woke us. select() is level triggered: nothing is lost.
+        if sock is self.wrap1.rsock:
+            self.wrap1.fill()
+        if sock is self.wrap2.rsock:
+            self.wrap2.fill()
+        self.wrap1.copy_to(self.wrap2)
+        self.wrap2.copy_to(self.wrap1)
+        if self.wrap1.buf and self.wrap2.shut_write:
+            self.wrap1.buf = []
+            self.wrap1.noread()
+        if self.wrap2.buf and self.wrap1.shut_write:
+            self.wrap2.buf = []
+            self.wrap2.noread()
+        if (self.wrap1.shut_read and self.wrap2.shut_read and
+                not self.wrap1.buf and not self.wrap2.buf):
+            self.ok = False
+            self.wrap1.nowrite()
+            self.wrap2.nowrite()
+
+
+class Mux(Handler):
+
+    def __init__(self, rfile, wfile):
+        Handler.__init__(self, [rfile, wfile])
+        self.rfile = rfile
+        self.wfile = wfile
+        self.new_channel = self.got_dns_req = self.got_routes = None
+        self.got_udp_open = self.got_udp_data = self.got_udp_close = None
+        self.got_host_req = self.got_host_list = None
+        self.channels = {}
+        self.chani = 0
+        self.want = 0
+        self.inbuf = b('')
+        self.outbuf = []
+        self.fullness = 0
+        self.too_full = False
+        self.window = LATENCY_BUFFER_SIZE
+        self.min_rtt = None
+        self.recent = []
+        self.pings = {b('chicken'): time.monotonic()}
+        self.queue_full = False
+        self.send(0, CMD_PING, b('chicken'))
+
+    def next_channel(self):
+        # channel 0 is special, so we never allocate it
+        for _ in range(1024):
+            self.chani += 1
+            if self.chani > MAX_CHANNEL:
+                self.chani = 1
+            if not self.channels.get(self.chani):
+                return self.chani
+
+    def amount_queued(self):
+        total = 0
+        for byte in self.outbuf:
+            total += len(byte)
+        return total
+
+    def check_fullness(self):
+        if self.fullness > self.window:
+            if not self.too_full:
+                self.pings[b('rttest')] = time.monotonic()
+                self.send(0, CMD_PING, b('rttest'))
+            self.too_full = True
+
+    def adapt_window(self, data):
+        sent = self.pings.pop(data, None)
+        if sent is None:
+            return
+        rtt = time.monotonic() - sent
+        if self.min_rtt is None or rtt < self.min_rtt:
+            self.min_rtt = rtt
+        debug2('PING %r rtt=%.1fms min=%.1fms window=%d'
+               % (data, rtt * 1000, self.min_rtt * 1000, self.window))
+        if data != b('rttest'):
+            return  # the initial PING only measures the idle round trip
+        self.recent = (self.recent + [rtt])[-LATENCY_SAMPLES:]
+        queued = rtt - self.min_rtt
+        if queued <= LATENCY_TARGET:
+            self.window = min(self.window * 2,
+                              max(LATENCY_BUFFER_MAX, LATENCY_BUFFER_SIZE))
+        elif (min(self.recent) - self.min_rtt > LATENCY_TARGET or
+                queued > 4 * LATENCY_TARGET):
+            self.window = max(self.window // 2, LATENCY_BUFFER_SIZE)
+
+    def send(self, channel, cmd, data):
+        assert isinstance(data, bytes)
+        assert len(data) <= 65535
+        p = struct.pack('!ccHHH', b('S'), b('S'), channel, cmd, len(data)) \
+            + data
+        self.outbuf.append(p)
+        if helpers.verbose >= 2:
+            debug2(' > channel=%d cmd=%s len=%d (fullness=%d)'
+                   % (channel, cmd_to_name.get(cmd, hex(cmd)),
+                      len(data), self.fullness))
+        # debug3('>>> data: %r' % data)
+        self.fullness += len(data)
+
+    def got_packet(self, channel, cmd, data):
+        if helpers.verbose >= 2:
+            debug2('<  channel=%d cmd=%s len=%d'
+                   % (channel, cmd_to_name.get(cmd, hex(cmd)), len(data)))
+        # debug3('<<< data: %r' % data)
+        if cmd == CMD_PING:
+            self.send(0, CMD_PONG, data)
+        elif cmd == CMD_PONG:
+            debug2('received PING response')
+            self.adapt_window(data)
+            if data == b('rttest'):
+                self.too_full = False
+                self.fullness = 0
+        elif cmd == CMD_EXIT:
+            self.ok = False
+        elif cmd == CMD_TCP_CONNECT:
+            assert not self.channels.get(channel)
+            if self.new_channel:
+                self.new_channel(channel, data)
+        elif cmd == CMD_DNS_REQ:
+            assert not self.channels.get(channel)
+            if self.got_dns_req:
+                self.got_dns_req(channel, data)
+        elif cmd == CMD_UDP_OPEN:
+            assert not self.channels.get(channel)
+            if self.got_udp_open:
+                self.got_udp_open(channel, data)
+        elif cmd == CMD_ROUTES:
+            if self.got_routes:
+                self.got_routes(data)
+            else:
+                raise Exception('got CMD_ROUTES without got_routes?')
+        elif cmd == CMD_HOST_REQ:
+            if self.got_host_req:
+                self.got_host_req(data)
+            else:
+                raise Exception('got CMD_HOST_REQ without got_host_req?')
+        elif cmd == CMD_HOST_LIST:
+            if self.got_host_list:
+                self.got_host_list(data)
+            else:
+                raise Exception('got CMD_HOST_LIST without got_host_list?')
+        else:
+            callback = self.channels.get(channel)
+            if not callback:
+                log('warning: closed channel %d got cmd=%s len=%d'
+                    % (channel, cmd_to_name.get(cmd, hex(cmd)), len(data)))
+            else:
+                callback(cmd, data)
+
+    def flush(self):
+        set_non_blocking_io(self.wfile.fileno())
+        # Write until the pipe is full, not one packet per select().
+        while self.outbuf:
+            wrote = _nb_clean(self.wfile.write, self.outbuf[0])
+            if helpers.verbose >= 2:
+                debug2('mux wrote: %r/%d' % (wrote, len(self.outbuf[0])))
+            if not wrote:
+                break
+            if wrote < len(self.outbuf[0]):
+                self.outbuf[0] = self.outbuf[0][wrote:]
+                break
+            del self.outbuf[0]
+        # Let channels refill this round once the queue has drained.
+        if self.queue_full:
+            self.queue_full = self.amount_queued() >= 2 * MAX_PACKET_DATA
+
+    def fill(self):
+        set_non_blocking_io(self.rfile.fileno())
+        try:
+            # If LATENCY_BUFFER_SIZE is inappropriately large, we will
+            # get a MemoryError here. Read no more than 1MiB, and at least
+            # 64 KiB so a full packet fits in one read.
+            read = _nb_clean(self.rfile.read,
+                             min(1048576, max(LATENCY_BUFFER_SIZE, 65536)))
+            if helpers.verbose >= 2:
+                debug2('mux read: %r' % len(read))
+        except OSError:
+            _, e = sys.exc_info()[:2]
+            raise Fatal('other end: %r' % e)
+        # log('<<< %r' % b)
+        if read == b(''):  # EOF
+            self.ok = False
+        if read:
+            self.inbuf += read
+
+    def handle(self):
+        self.fill()
+        while 1:
+            if len(self.inbuf) >= (self.want or HDR_LEN):
+                (s1, s2, channel, cmd, datalen) = \
+                    struct.unpack('!ccHHH', self.inbuf[:HDR_LEN])
+                assert s1 == b('S')
+                assert s2 == b('S')
+                self.want = datalen + HDR_LEN
+            if self.want and len(self.inbuf) >= self.want:
+                data = self.inbuf[HDR_LEN:self.want]
+                self.inbuf = self.inbuf[self.want:]
+                self.want = 0
+                self.got_packet(channel, cmd, data)
+            else:
+                break
+
+    def pre_select(self, r, w, x):
+        # Once per round, so every channel gets its turn.
+        self.queue_full = self.amount_queued() >= 2 * MAX_PACKET_DATA
+        _add(r, self.rfile)
+        if self.outbuf:
+            _add(w, self.wfile)
+
+    def callback(self, sock):
+        (r, w, _) = _select([self.rfile], [self.wfile], [], 0)
+        if self.rfile in r:
+            self.handle()
+        if self.outbuf and self.wfile in w:
+            self.flush()
+
+
+class MuxWrapper(SockWrapper):
+
+    def dispose(self):
+        # Our rsock/wsock are the mux's own stdin/stdout, shared by every
+        # channel; the mux owns them and they must outlive us.
+        pass
+
+    def __init__(self, mux, channel):
+        SockWrapper.__init__(self, mux.rfile, mux.wfile)
+        self.mux = mux
+        self.channel = channel
+        self.mux.channels[channel] = self.got_packet
+        self.socks = []
+        debug2('new channel: %d' % channel)
+
+    def __del__(self):
+        self.nowrite()
+        SockWrapper.__del__(self)
+
+    def __repr__(self):
+        return 'SW%r:Mux#%d' % (self.peername, self.channel)
+
+    def noread(self):
+        if not self.shut_read:
+            self.mux.send(self.channel, CMD_TCP_STOP_SENDING, b(''))
+            self.setnoread()
+
+    def setnoread(self):
+        if not self.shut_read:
+            debug2('%r: done reading' % self)
+            self.shut_read = True
+            self.maybe_close()
+
+    def nowrite(self):
+        if not self.shut_write:
+            self.mux.send(self.channel, CMD_TCP_EOF, b(''))
+            self.setnowrite()
+
+    def setnowrite(self):
+        if not self.shut_write:
+            debug2('%r: done writing' % self)
+            self.shut_write = True
+            self.maybe_close()
+
+    def maybe_close(self):
+        if self.shut_read and self.shut_write:
+            debug2('%r: closing connection' % self)
+            # remove the mux's reference to us.  The python garbage collector
+            # will then be able to reap our object.
+            self.mux.channels[self.channel] = None
+
+    def too_full(self):
+        return self.mux.too_full or self.mux.queue_full
+
+    def uwrite(self, buf):
+        if self.too_full():
+            return 0  # too much already enqueued
+        # At least 1, so a bad --latency-buffer-size cannot cut data off.
+        buf = buf[:max(1, min(LATENCY_BUFFER_SIZE, MAX_PACKET_DATA))]
+        self.mux.send(self.channel, CMD_TCP_DATA, buf)
+        return len(buf)
+
+    def uread(self):
+        if self.shut_read:
+            return b('')  # EOF
+        else:
+            return None  # no data available right now
+
+    def fill(self):
+        pass  # channel data and EOF arrive through got_packet()
+
+    def got_packet(self, cmd, data):
+        if cmd == CMD_TCP_EOF:
+            # Remote side already knows the status - set flag but don't notify
+            self.setnoread()
+        elif cmd == CMD_TCP_STOP_SENDING:
+            # Remote side already knows the status - set flag but don't notify
+            self.setnowrite()
+        elif cmd == CMD_TCP_DATA:
+            self.buf.append(data)
+        else:
+            raise Exception('unknown command %d (%d bytes)'
+                            % (cmd, len(data)))
+
+
+def connect_dst(family, ip, port):
+    debug2('Connecting to %s:%d' % (ip, port))
+    outsock = socket.socket(family)
+
+    return SockWrapper(outsock, outsock,
+                       connect_to=(ip, port),
+                       peername='%s:%d' % (ip, port))
+
+
+def runonce(handlers, mux):
+    r = []
+    w = []
+    x = []
+    to_remove = [s for s in handlers if not s.ok]
+    for h in to_remove:
+        handlers.remove(h)
+        h.dispose()
+
+    for s in handlers:
+        s.pre_select(r, w, x)
+    # Called every round: skip building the debug strings unless needed.
+    if helpers.verbose >= 2:
+        debug2('Waiting: %d r=%r w=%r x=%r (fullness=%d/%d)'
+               % (len(handlers), _fds(r), _fds(w), _fds(x),
+                  mux.fullness, mux.too_full))
+    (r, w, x) = _select(r, w, x)
+    if helpers.verbose >= 2:
+        debug2('  Ready: %d r=%r w=%r x=%r'
+               % (len(handlers), _fds(r), _fds(w), _fds(x)))
+    ready = r + w + x
+    did = {}
+    for h in handlers:
+        for s in h.socks:
+            if s in ready:
+                h.callback(s)
+                did[s] = 1
+    for s in ready:
+        if s not in did:
+            raise Fatal('socket %r was not used by any handler' % s)

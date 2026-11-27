@@ -1,0 +1,35 @@
+{% extends "base_generic.html" %}
+{% load crispy_forms_tags %}
+
+{% block pagetitle %}Domain + Server Connection{% endblock %}
+
+{% block content %}
+    <header class="resource-form-page-heading mb-4">
+        <span class="detail-eyebrow">Infrastructure Route</span>
+        {% if object.pk %}
+            <h1>Edit domain connection</h1>
+            <p>Update how a checked-out domain routes to infrastructure for this engagement.</p>
+        {% else %}
+            <h1>Connect domain and server</h1>
+            <p>Route a checked-out domain to one static or project-specific server.</p>
+        {% endif %}
+    </header>
+
+    <!-- Form Error Section -->
+    {% if form.errors %}
+        <script>
+            {% for field in form %}
+                {% for error in field.errors %}
+                    displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+                {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+                displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+            {% endfor %}
+        </script>
+    {% endif %}
+
+    <div class="resource-form-shell">
+        {% crispy form form.helper %}
+    </div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base_generic.html" %}
+{% load crispy_forms_tags %}
+
+{% block pagetitle %}Note{% endblock %}
+
+{% block content %}
+    <header class="resource-form-page-heading mb-4">
+        <span class="detail-eyebrow">Note</span>
+        <h1>{% if object.pk %}Edit note{% else %}Add note{% endif %}</h1>
+        <p>Add operator context for {{ note_object }}. Ghostwriter records the author and timestamp automatically.</p>
+    </header>
+
+    <!-- Form Error Section -->
+    {% if form.errors %}
+        <script>
+            {% for field in form %}
+                {% for error in field.errors %}
+                    displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+                {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
+                displayToastTop({type:'error', string:'{{ error|escapejs }}', context:'form'});
+            {% endfor %}
+        </script>
+    {% endif %}
+
+    <div class="resource-form-shell resource-note-form">
+        {% crispy form form.helper %}
+    </div>
+{% endblock %}

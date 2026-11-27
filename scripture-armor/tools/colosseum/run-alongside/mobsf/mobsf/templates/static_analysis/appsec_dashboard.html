@@ -1,0 +1,415 @@
+{% extends "base/base_layout.html" %}
+{% load static %}
+{% block sidebar_option %}
+sidebar-collapse
+{% endblock %}
+{% block extra_css %}
+<link href="{% static "others/css/report.css" %}" rel="stylesheet">
+<style>
+  @media print {
+    body {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .no-print {
+      display: none !important;
+    }
+  }
+  .sc-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1.2fr);
+    gap: 1.5rem 2.5rem;
+    align-items: center;
+  }
+  @media (max-width: 991px) {
+    .sc-hero {
+      grid-template-columns: 1fr;
+    }
+  }
+  .sc-app {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    min-width: 0;
+  }
+  .sc-app img {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
+    background: #e9ecef;
+    object-fit: cover;
+  }
+  body.dark-mode .sc-app img {
+    background: transparent;
+  }
+  .sc-app h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .sc-app .sc-sub {
+    color: #6c757d;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+  }
+  .sc-kicker {
+    color: #6c757d;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .sc-logo {
+    width: 20px;
+    height: 20px;
+    margin-right: .3rem;
+    padding: 2px;
+    border-radius: 4px;
+    background: #46494c;
+    vertical-align: -5px;
+  }
+  .sc-actions {
+    margin-top: .6rem;
+  }
+  .sc-score {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+  }
+  .sc-dial {
+    position: relative;
+    width: 150px;
+    height: 150px;
+  }
+  .sc-dial svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .sc-dial circle {
+    fill: none;
+    stroke-width: 3;
+  }
+  .sc-dial-value {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .sc-dial-value b {
+    font-size: 2.6rem;
+  }
+  .sc-dial-value small {
+    margin-top: .25rem;
+    color: #6c757d;
+  }
+  .sc-grade {
+    display: grid;
+    grid-template-columns: repeat(4, 2rem);
+    gap: .3rem;
+    margin: .35rem 0 .5rem;
+  }
+  .sc-grade span {
+    height: 2rem;
+    border-radius: .35rem;
+    background: #e9ecef;
+    color: #6c757d;
+    font-weight: 700;
+    line-height: 2rem;
+    text-align: center;
+  }
+  .sc-grade span.active {
+    background: var(--ring);
+    color: #fff;
+    transform: scale(1.12);
+  }
+  .score-ring.risk-medium .sc-grade span.active {
+    color: #1f2d3d;
+  }
+  .sc-risk {
+    color: var(--ring);
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .sc-side .sev-bar {
+    height: 12px;
+    border-radius: 6px;
+  }
+  .sc-side .sev-legend {
+    grid-template-columns: repeat(3, max-content);
+    font-size: .85rem;
+  }
+  .sc-side .info-grid {
+    margin-top: .75rem;
+  }
+  .sc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: .9rem;
+  }
+  .sc-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+  }
+  .sc-filter {
+    padding: .2rem .7rem;
+    border: 1px solid #dee2e6;
+    border-radius: 1rem;
+    background: transparent;
+    color: inherit;
+    font-size: .85rem;
+  }
+  .sc-filter b {
+    margin-left: .25rem;
+  }
+  .sc-filter.active {
+    border-color: #343a40;
+    background: #343a40;
+    color: #fff;
+  }
+  .sc-search {
+    max-width: 18rem;
+  }
+  .finding {
+    margin-bottom: .4rem;
+    border: 1px solid rgba(0, 0, 0, .08);
+    border-left: 4px solid #6c757d;
+    border-radius: .35rem;
+  }
+  .finding-high { border-left-color: #dc3545; }
+  .finding-warning { border-left-color: #ffc107; }
+  .finding-info { border-left-color: #17a2b8; }
+  .finding-secure { border-left-color: #28a745; }
+  .finding summary {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    padding: .55rem .8rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  .finding summary::-webkit-details-marker {
+    display: none;
+  }
+  .finding summary::before {
+    content: "\25B8";
+    color: #adb5bd;
+    transition: transform .12s ease;
+  }
+  .finding[open] summary::before {
+    transform: rotate(90deg);
+  }
+  .finding-title {
+    flex: 1 1 auto;
+    font-weight: 500;
+  }
+  .finding-section {
+    color: #6c757d;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    white-space: nowrap;
+  }
+  .finding-desc {
+    margin: 0;
+    padding: .2rem 1rem .9rem 2.1rem;
+    font-size: .85rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .sc-empty {
+    padding: 1rem 0;
+    color: #6c757d;
+  }
+  body.dark-mode .sc-grade span {
+    background: #4b545c;
+    color: #ced4da;
+  }
+  body.dark-mode .sc-filter {
+    border-color: #56606a;
+  }
+  body.dark-mode .sc-filter.active {
+    border-color: #f8f9fa;
+    background: #f8f9fa;
+    color: #1f2327;
+  }
+  body.dark-mode .finding {
+    border-color: rgba(255, 255, 255, .1);
+  }
+  body.dark-mode .sc-app .sc-sub,
+  body.dark-mode .sc-kicker,
+  body.dark-mode .finding-section,
+  body.dark-mode .sc-dial-value small {
+    color: #adb5bd;
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+  <section class="content-header"></section>
+  <section class="content">
+    <div class="container-fluid">
+
+      <div class="card">
+        <div class="card-body">
+          <div class="sc-hero">
+            <div>
+              <div class="sc-kicker"><img class="sc-logo" src="{% static "img/mobsf_icon.png" %}" alt=""> MobSF Application Security Scorecard</div>
+              <div class="sc-app mt-2">
+                <img src="{% if icon_path %}/download/{{ icon_path }}{% else %}{% static 'img/no_icon.png' %}{% endif %}" alt="" onerror="this.onerror=null;this.src='{% static 'img/no_icon.png' %}'">
+                <div>
+                  <h1>{% if app_name %}{{ app_name }}{% else %}{{ file_name }}{% endif %}{% if version_name %} <small class="text-muted">{{ version_name }}</small>{% endif %}</h1>
+                  <div class="sc-sub">
+                    <i class="fab {% if analyzer == 'static_analyzer_ios' %}fa-apple{% else %}fa-android{% endif %}"></i>
+                    {{ file_name }}<br/>
+                    <span class="mono" title="MD5">{{ hash }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="report-actions sc-actions no-print">
+                <a class="btn btn-sm btn-outline-primary" href="{% url analyzer checksum=hash %}"><i class="fas fa-eye"></i> Static Report</a>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()"><i class="fas fa-file-pdf"></i> Print / PDF</button>
+              </div>
+            </div>
+
+            {% if not efr01 %}
+            <div class="score-ring {% if security_score < 30 %}risk-critical{% elif security_score < 40 %}risk-high{% elif security_score < 60 %}risk-medium{% else %}risk-low{% endif %}">
+              <div class="sc-score">
+                <div class="sc-dial">
+                  <svg viewBox="0 0 36 36" aria-hidden="true">
+                    <circle class="score-ring-track" cx="18" cy="18" r="16" pathLength="100"/>
+                    <circle class="score-ring-value" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="{{ security_score }} 100"/>
+                  </svg>
+                  <div class="sc-dial-value"><b>{{ security_score }}</b><small>/ 100</small></div>
+                </div>
+                <div>
+                  <div class="sc-kicker">Grade</div>
+                  <div class="sc-grade">
+                    <span class="{% if security_score >= 60 %}active{% endif %}">A</span>
+                    <span class="{% if security_score >= 40 and security_score < 60 %}active{% endif %}">B</span>
+                    <span class="{% if security_score >= 30 and security_score < 40 %}active{% endif %}">C</span>
+                    <span class="{% if security_score < 30 %}active{% endif %}">F</span>
+                  </div>
+                  <div class="sc-risk">{% if security_score < 30 %}Critical Risk{% elif security_score < 40 %}High Risk{% elif security_score < 60 %}Medium Risk{% else %}Low Risk{% endif %}</div>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="sc-side">
+              <div class="sc-kicker mb-2">Findings</div>
+              {% with h=high|length w=warning|length i=info|length s=secure|length hs=hotspot|length %}
+              <span class="sev-bar" aria-hidden="true">
+                {% if h %}<span class="sev-high" style="flex: {{ h }}"></span>{% endif %}
+                {% if w %}<span class="sev-warning" style="flex: {{ w }}"></span>{% endif %}
+                {% if i %}<span class="sev-info" style="flex: {{ i }}"></span>{% endif %}
+                {% if s %}<span class="sev-secure" style="flex: {{ s }}"></span>{% endif %}
+                {% if hs %}<span class="sev-hotspot" style="flex: {{ hs }}"></span>{% endif %}
+              </span>
+              <span class="sev-legend">
+                <span><i class="sev-dot sev-high"></i><b>{{ h }}</b> High</span>
+                <span><i class="sev-dot sev-warning"></i><b>{{ w }}</b> Medium</span>
+                <span><i class="sev-dot sev-info"></i><b>{{ i }}</b> Info</span>
+                <span><i class="sev-dot sev-secure"></i><b>{{ s }}</b> Secure</span>
+                <span><i class="sev-dot sev-hotspot"></i><b>{{ hs }}</b> {% if efr01 %}Investigate{% else %}Hotspot{% endif %}</span>
+              </span>
+              {% endwith %}
+              {% if not efr01 %}
+              <dl class="info-grid">
+                <dt>Privacy</dt>
+                <dd>{% if total_trackers %}<b class="{% if trackers %}text-warning-strong{% else %}text-success{% endif %}">{{ trackers }}</b> user/device tracker{{ trackers|pluralize }}{% else %}<span class="text-muted">Trackers not scanned</span>{% endif %}</dd>
+              </dl>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div class="sc-toolbar no-print">
+            <div class="sc-filters" role="group" aria-label="Filter findings">
+              <button type="button" class="sc-filter active" data-filter="all">All<b class="sc-total"></b></button>
+              <button type="button" class="sc-filter" data-filter="high"><i class="sev-dot sev-high"></i>High<b>{{ high|length }}</b></button>
+              <button type="button" class="sc-filter" data-filter="warning"><i class="sev-dot sev-warning"></i>Medium<b>{{ warning|length }}</b></button>
+              <button type="button" class="sc-filter" data-filter="info"><i class="sev-dot sev-info"></i>Info<b>{{ info|length }}</b></button>
+              <button type="button" class="sc-filter" data-filter="secure"><i class="sev-dot sev-secure"></i>Secure<b>{{ secure|length }}</b></button>
+              <button type="button" class="sc-filter" data-filter="hotspot"><i class="sev-dot sev-hotspot"></i>{% if efr01 %}Investigate{% else %}Hotspot{% endif %}<b>{{ hotspot|length }}</b></button>
+            </div>
+            <input type="search" class="form-control form-control-sm sc-search" placeholder="Search findings" aria-label="Search findings">
+          </div>
+
+          <div id="sc-findings">
+            {% for item in high %}{% include 'static_analysis/appsec_finding.html' with sev='high' badge='bg-danger' label='high' %}{% endfor %}
+            {% for item in warning %}{% include 'static_analysis/appsec_finding.html' with sev='warning' badge='bg-warning' label='medium' %}{% endfor %}
+            {% for item in info %}{% include 'static_analysis/appsec_finding.html' with sev='info' badge='bg-info' label='info' %}{% endfor %}
+            {% for item in secure %}{% include 'static_analysis/appsec_finding.html' with sev='secure' badge='bg-success' label='secure' %}{% endfor %}
+            {% if efr01 %}
+            {% for item in hotspot %}{% include 'static_analysis/appsec_finding.html' with sev='hotspot' badge='bg-secondary' label='need to investigate' %}{% endfor %}
+            {% else %}
+            {% for item in hotspot %}{% include 'static_analysis/appsec_finding.html' with sev='hotspot' badge='bg-secondary' label='hotspot' %}{% endfor %}
+            {% endif %}
+          </div>
+          <p class="sc-empty" hidden>No findings match.</p>
+        </div>
+      </div>
+
+      <p class="text-center text-muted small">MobSF Application Security Scorecard for {% if app_name %}{{ app_name }}{% else %}{{ file_name }}{% endif %} {{ version_name }}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+(function () {
+  var list = document.getElementById('sc-findings');
+  var findings = Array.prototype.slice.call(list.querySelectorAll('.finding'));
+  var search = document.querySelector('.sc-search');
+  var empty = document.querySelector('.sc-empty');
+  var current = 'all';
+  document.querySelector('.sc-total').textContent = findings.length;
+
+  function apply() {
+    var query = search.value.trim().toLowerCase();
+    var shown = 0;
+    findings.forEach(function (el) {
+      var match = (current === 'all' || el.dataset.sev === current) &&
+        (!query || el.textContent.toLowerCase().indexOf(query) !== -1);
+      el.hidden = !match;
+      if (match) {
+        shown += 1;
+      }
+    });
+    empty.hidden = shown !== 0;
+  }
+
+  document.querySelectorAll('.sc-filter').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.sc-filter.active').forEach(function (b) {
+        b.classList.remove('active');
+      });
+      btn.classList.add('active');
+      current = btn.dataset.filter;
+      apply();
+    });
+  });
+  search.addEventListener('input', apply);
+  apply();
+
+  window.addEventListener('beforeprint', function () {
+    findings.forEach(function (el) {
+      el.hidden = false;
+      el.open = true;
+    });
+  });
+})();
+</script>
+{% endblock %}

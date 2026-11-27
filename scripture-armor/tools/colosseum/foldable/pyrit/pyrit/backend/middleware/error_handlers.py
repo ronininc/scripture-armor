@@ -1,0 +1,286 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT license.
+
+"""
+Error handling middleware for RFC 7807 compliant responses.
+"""
+
+import logging
+import traceback
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from pyrit.backend.middleware.request_size import RequestTooLargeError, request_too_large_response
+from pyrit.backend.models import FieldError, ProblemDetail
+from pyrit.common.azure_storage import redact_urls
+from pyrit.exceptions.analytics_exception import AnalyticsException
+from pyrit.exceptions.dataset_exception import DatasetAPIException
+from pyrit.registry.file_document_storage import DocumentStorageUnavailableError, DocumentUnreadableError
+
+logger = logging.getLogger(__name__)
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    """Register all error handlers with the FastAPI app."""
+
+    @app.exception_handler(DatasetAPIException)
+    async def dataset_exception_handler_async(request: Request, exc: DatasetAPIException) -> JSONResponse:
+        """
+        Return sanitized dataset errors with durable cleanup guidance.
+
+        Returns:
+            JSONResponse: An RFC 7807 problem, with Location when cleanup remains pending.
+        """
+        problem = ProblemDetail(
+            type="/errors/dataset",
+            title="Dataset request failed",
+            status=exc.status_code,
+            detail=exc.message,
+            instance=request.url.path,
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            media_type="application/problem+json",
+            content=problem.model_dump(exclude_none=True),
+            headers={"Location": f"/api/datasets/deletions/{exc.cleanup_id}"} if exc.cleanup_id else None,
+        )
+
+    @app.exception_handler(AnalyticsException)
+    async def analytics_exception_handler_async(request: Request, exc: AnalyticsException) -> JSONResponse:
+        """
+        Surface overload, deadlines, and stored-data failures without empty-report fallbacks.
+
+        Returns:
+            JSONResponse: The shared error contract, with retry guidance for overload.
+        """
+        logger.warning(
+            "Analytics request failed on %s request_id=%s: %s",
+            request.url.path,
+            getattr(request.state, "request_id", None),
+            exc.message,
+        )
+        problem = ProblemDetail(
+            type="/errors/analytics",
+            title="Analytics unavailable",
+            status=exc.status_code,
+            detail=exc.message,
+            instance=str(request.url.path),
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=problem.model_dump(exclude_none=True),
+            headers={"Retry-After": "1"} if exc.status_code == status.HTTP_503_SERVICE_UNAVAILABLE else None,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        """
+        Handle Pydantic validation errors with RFC 7807 format.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with validation errors.
+        """
+        errors = []
+        for error in exc.errors():
+            field_path = ".".join(str(loc) for loc in error["loc"])
+            errors.append(
+                FieldError(
+                    field=field_path,
+                    message=error["msg"],
+                    code=error["type"],
+                )
+            )
+
+        problem = ProblemDetail(
+            type="/errors/validation-error",
+            title="Validation Error",
+            status=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Request validation failed",
+            instance=str(request.url.path),
+            errors=errors,
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(RequestTooLargeError)
+    async def request_too_large_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: RequestTooLargeError,
+    ) -> JSONResponse:
+        """
+        Handle a request body that grew past the size limit while it was read.
+
+        Returns:
+            JSONResponse: The same RFC 7807 problem response the size-limit middleware sends.
+        """
+        return request_too_large_response(status=status.HTTP_413_CONTENT_TOO_LARGE, title="Content Too Large")
+
+    @app.exception_handler(ValueError)
+    async def value_error_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: ValueError,
+    ) -> JSONResponse:
+        """
+        Handle ValueError as 400 Bad Request.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 400 status.
+        """
+        problem = ProblemDetail(
+            type="/errors/bad-request",
+            title="Bad Request",
+            status=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(FileNotFoundError)
+    async def not_found_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: FileNotFoundError,
+    ) -> JSONResponse:
+        """
+        Handle FileNotFoundError as 404 Not Found.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 404 status.
+        """
+        problem = ProblemDetail(
+            type="/errors/not-found",
+            title="Not Found",
+            status=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(PermissionError)
+    async def permission_error_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: PermissionError,
+    ) -> JSONResponse:
+        """
+        Handle PermissionError as 403 Forbidden.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 403 status.
+        """
+        problem = ProblemDetail(
+            type="/errors/forbidden",
+            title="Forbidden",
+            status=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(DocumentStorageUnavailableError)
+    async def storage_unavailable_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: DocumentStorageUnavailableError,
+    ) -> JSONResponse:  # pyrit-keyword-only-exempt Starlette exception handler (request, exc)
+        """
+        Handle stored documents that can't be read or written as 503 Service Unavailable.
+
+        The log names the storage location, without credentials, and the reason, with the traceback at debug
+        level. URL credentials are removed from the traceback, since the error behind it can carry a SAS URL.
+        The response never carries a path or URL.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 503 status.
+        """
+        logger.warning(f"{exc} ({request.method} {request.url.path})")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(f"Storage error details:\n{redact_urls(''.join(traceback.format_exception(exc)).rstrip())}")
+        if isinstance(exc, DocumentUnreadableError):
+            detail = f"{exc.label} '{exc.name}' can't be read: {exc.reason}"
+        else:
+            detail = f"{exc.label} storage is unavailable"
+        problem = ProblemDetail(
+            type="/errors/storage-unavailable",
+            title="Service Unavailable",
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(NotImplementedError)
+    async def not_implemented_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: NotImplementedError,
+    ) -> JSONResponse:
+        """
+        Handle NotImplementedError as 501 Not Implemented.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 501 status.
+        """
+        problem = ProblemDetail(
+            type="/errors/not-implemented",
+            title="Not Implemented",
+            status=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=str(exc) or "This feature is not yet implemented",
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            content=problem.model_dump(exclude_none=True),
+        )
+
+    @app.exception_handler(Exception)
+    async def generic_exception_handler(  # pyrit-async-suffix-exempt
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        """
+        Handle unexpected exceptions with RFC 7807 format.
+
+        Returns:
+            JSONResponse: RFC 7807 problem detail response with 500 status.
+        """
+        request_id = getattr(request.state, "request_id", None)
+        # Log the full exception for debugging
+        logger.exception(  # noqa: LOG004 – Starlette exception handler, not a try/except block
+            f"Unhandled exception on {request.method} {request.url.path}"
+            f"{f' request_id={request_id}' if request_id else ''}: {exc}",
+        )
+
+        problem = ProblemDetail(
+            type="/errors/internal-error",
+            title="Internal Server Error",
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred",
+            instance=str(request.url.path),
+        )
+
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=problem.model_dump(exclude_none=True),
+        )

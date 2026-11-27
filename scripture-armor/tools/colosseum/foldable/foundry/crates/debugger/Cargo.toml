@@ -1,0 +1,47 @@
+[package]
+name = "foundry-debugger"
+
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+foundry-common.workspace = true
+foundry-compilers.workspace = true
+foundry-evm-traces.workspace = true
+foundry-evm-core.workspace = true
+foundry-tui.workspace = true
+
+alloy-primitives.workspace = true
+
+evm2.workspace = true
+eyre.workspace = true
+serde_json.workspace = true
+soldb-core.workspace = true
+soldb-debugger.workspace = true
+soldb-ethdebug.workspace = true
+soldb-repl.workspace = true
+soldb-tui.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+default = ["optimism"]
+base = [
+    "foundry-common/base",
+    "foundry-evm-core/base",
+    "foundry-evm-traces/base",
+]
+optimism = [
+    "foundry-common/optimism",
+    "foundry-evm-core/optimism",
+    "foundry-evm-traces/optimism",
+]

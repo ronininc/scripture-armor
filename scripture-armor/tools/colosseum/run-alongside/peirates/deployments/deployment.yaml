@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: totally-not-peirates
+  name: peirates
+  namespace: totally-innocuous
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: totally-not-peirates
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: totally-not-peirates
+    spec:
+      containers:
+      - name: peirates
+        image: ghcr.io/devsecfranklin/peirates:latest
+        imagePullPolicy: Always

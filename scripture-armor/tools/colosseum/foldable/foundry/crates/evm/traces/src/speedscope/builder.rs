@@ -1,0 +1,381 @@
+//! Speedscope profile generation for EVM execution traces.
+//!
+//! This module converts EVM execution traces into the speedscope evented profile format.
+//! Gas consumption is used as the value unit, so flame graph widths represent gas usage.
+
+use super::schema::{EventedProfile, Frame, Profile, SpeedscopeFile, ValueUnit};
+use crate::{
+    CallTraceArena, CallTraceNode, CallTraceStep, DecodedTraceStep, TraceMemberOrder,
+    folded_stack_trace::call_frame_name,
+};
+use alloy_primitives::map::HashMap;
+
+struct SpeedscopeBuilder<'a> {
+    file: SpeedscopeFile<'a>,
+    profile: EventedProfile<'a>,
+    frame_cache: HashMap<String, usize>,
+    cumulative_gas: u64,
+}
+
+impl<'a> SpeedscopeBuilder<'a> {
+    fn new(name: String) -> Self {
+        Self {
+            file: SpeedscopeFile::new(name.clone()),
+            profile: EventedProfile::new(name, ValueUnit::None),
+            frame_cache: HashMap::default(),
+            cumulative_gas: 0,
+        }
+    }
+
+    fn build(mut self) -> SpeedscopeFile<'a> {
+        self.profile.set_end_value(self.cumulative_gas);
+        self.file.add_profile(Profile::Evented(self.profile));
+        self.file
+    }
+
+    fn process_call_node(&mut self, nodes: &[CallTraceNode], idx: usize) {
+        let node = &nodes[idx];
+        let frame_idx = self.frame_idx(&call_frame_name(node));
+        let start_gas = self.cumulative_gas;
+        // Call gas is gross: refunds are only subtracted from the test's reported gas.
+        let gas_used = node.trace.gas_used;
+
+        self.profile.open_frame(frame_idx, self.cumulative_gas);
+
+        let mut step_exits = Vec::new();
+        for (order_idx, order) in node.ordering.iter().enumerate() {
+            match order {
+                TraceMemberOrder::Step(step_idx) => {
+                    self.exit_previous_steps(&mut step_exits, *step_idx);
+                    let is_call_step =
+                        matches!(node.ordering.get(order_idx + 1), Some(TraceMemberOrder::Call(_)));
+                    self.process_step(&node.trace.steps, *step_idx, is_call_step, &mut step_exits);
+                }
+                TraceMemberOrder::Call(child_idx) => {
+                    let child_node_idx = node.children[*child_idx];
+                    self.process_call_node(nodes, child_node_idx);
+                }
+                TraceMemberOrder::Log(_) => {}
+            }
+        }
+
+        while let Some(step_exit) = step_exits.pop() {
+            self.profile.close_frame(step_exit.frame_idx, self.cumulative_gas);
+        }
+
+        let consumed = self.cumulative_gas.saturating_sub(start_gas);
+        self.cumulative_gas = self.cumulative_gas.saturating_add(gas_used.saturating_sub(consumed));
+        self.profile.close_frame(frame_idx, self.cumulative_gas);
+    }
+
+    fn process_step(
+        &mut self,
+        steps: &[CallTraceStep],
+        step_idx: usize,
+        skip_gas: bool,
+        step_exits: &mut Vec<StepExit>,
+    ) {
+        let Some(step) = steps.get(step_idx) else { return };
+
+        if let Some(DecodedTraceStep::InternalCall(decoded, step_end_idx)) = step.decoded() {
+            let frame_idx = self.frame_idx(&decoded.func_name);
+            self.profile.open_frame(frame_idx, self.cumulative_gas);
+            step_exits.push(StepExit { step_idx: *step_end_idx, frame_idx });
+        }
+
+        if !skip_gas {
+            self.cumulative_gas = self.cumulative_gas.saturating_add(step.gas_cost);
+        }
+    }
+
+    fn exit_previous_steps(&mut self, step_exits: &mut Vec<StepExit>, step_idx: usize) {
+        while let Some(step_exit) = step_exits.pop_if(|exit| exit.step_idx <= step_idx) {
+            self.profile.close_frame(step_exit.frame_idx, self.cumulative_gas);
+        }
+    }
+
+    fn frame_idx(&mut self, name: &str) -> usize {
+        if let Some(idx) = self.frame_cache.get(name) {
+            return *idx;
+        }
+
+        let idx = self.file.add_frame(Frame::new(name.to_owned()));
+        self.frame_cache.insert(name.to_owned(), idx);
+        idx
+    }
+}
+
+struct StepExit {
+    step_idx: usize,
+    frame_idx: usize,
+}
+
+/// Builds a speedscope profile from a call trace arena.
+///
+/// Walks the trace arena directly so the Time Order view preserves execution order.
+pub fn build<'a>(
+    arena: &CallTraceArena,
+    test_name: &str,
+    contract_name: &str,
+) -> SpeedscopeFile<'a> {
+    let name = format!("{contract_name}::{test_name}");
+    let mut builder = SpeedscopeBuilder::new(name);
+
+    if !arena.nodes().is_empty() {
+        builder.process_call_node(arena.nodes(), 0);
+    }
+
+    builder.build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{CallKind, CallTrace, DecodedCallData, DecodedCallTrace};
+    use evm2::interpreter::{InstrStop, opcode::OpCode};
+    use snapbox::prelude::*;
+
+    fn trace_step(gas_cost: u64) -> CallTraceStep {
+        CallTraceStep {
+            pc: 0,
+            op: OpCode::STOP,
+            stack: None,
+            push_stack: None,
+            memory: None,
+            gas_remaining: 0,
+            gas_refund_counter: 0,
+            gas_cost,
+            state_gas_reservoir: None,
+            storage_change: None,
+            status: Some(InstrStop::Stop),
+            extra: None,
+        }
+    }
+
+    fn decoded_call(label: &str, signature: &str) -> Option<Box<DecodedCallTrace>> {
+        Some(Box::new(DecodedCallTrace {
+            label: Some(label.to_string()),
+            call_data: Some(DecodedCallData { signature: signature.to_string(), args: vec![] }),
+            return_data: None,
+        }))
+    }
+
+    #[test]
+    fn test_empty_profile() {
+        let arena = CallTraceArena::default();
+        let profile = build(&arena, "testExample", "TestContract");
+        let json = serde_json::to_string_pretty(&profile).unwrap();
+
+        snapbox::assert_data_eq!(
+            json.is_json(),
+            (snapbox::str![[r#"
+{
+  "$schema": "https://www.speedscope.app/file-format-schema.json",
+  "shared": {
+    "frames": [
+      {
+        "name": "fallback"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "type": "evented",
+      "name": "TestContract::testExample",
+      "unit": "none",
+      "startValue": 0,
+      "endValue": 0,
+      "events": [
+        {
+          "type": "O",
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "type": "C",
+          "frame": 0,
+          "at": 0
+        }
+      ]
+    }
+  ],
+  "name": "TestContract::testExample",
+  "exporter": "foundry"
+}
+"#]])
+            .is_json(),
+        );
+    }
+
+    #[test]
+    fn test_build_preserves_parent_work_ordering() {
+        let mut arena = CallTraceArena::default();
+        {
+            let root = &mut arena.nodes_mut()[0];
+            root.trace = CallTrace {
+                kind: CallKind::Call,
+                gas_used: 400,
+                steps: vec![
+                    trace_step(20),
+                    trace_step(1_000_000),
+                    trace_step(30),
+                    trace_step(1_000_000),
+                    trace_step(50),
+                ],
+                decoded: decoded_call("Parent", "run()"),
+                ..Default::default()
+            };
+            root.children = vec![1, 2];
+            root.ordering = vec![
+                TraceMemberOrder::Step(0),
+                TraceMemberOrder::Step(1),
+                TraceMemberOrder::Call(0),
+                TraceMemberOrder::Step(2),
+                TraceMemberOrder::Step(3),
+                TraceMemberOrder::Call(1),
+                TraceMemberOrder::Step(4),
+            ];
+        }
+
+        arena.nodes_mut().push(CallTraceNode {
+            parent: Some(0),
+            idx: 1,
+            trace: CallTrace {
+                depth: 1,
+                kind: CallKind::Call,
+                gas_used: 100,
+                decoded: decoded_call("Child", "first()"),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        arena.nodes_mut().push(CallTraceNode {
+            parent: Some(0),
+            idx: 2,
+            trace: CallTrace {
+                depth: 1,
+                kind: CallKind::Call,
+                gas_used: 200,
+                decoded: decoded_call("Child", "second()"),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+
+        let file = build(&arena, "test", "Test");
+        let json = serde_json::to_string_pretty(&file).unwrap();
+
+        snapbox::assert_data_eq!(
+            json.is_json(),
+            (snapbox::str![[r#"
+{
+  "$schema": "https://www.speedscope.app/file-format-schema.json",
+  "shared": {
+    "frames": [
+      {
+        "name": "Parent.run()"
+      },
+      {
+        "name": "Child.first()"
+      },
+      {
+        "name": "Child.second()"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "type": "evented",
+      "name": "Test::test",
+      "unit": "none",
+      "startValue": 0,
+      "endValue": 400,
+      "events": [
+        {
+          "type": "O",
+          "frame": 0,
+          "at": 0
+        },
+        {
+          "type": "O",
+          "frame": 1,
+          "at": 20
+        },
+        {
+          "type": "C",
+          "frame": 1,
+          "at": 120
+        },
+        {
+          "type": "O",
+          "frame": 2,
+          "at": 150
+        },
+        {
+          "type": "C",
+          "frame": 2,
+          "at": 350
+        },
+        {
+          "type": "C",
+          "frame": 0,
+          "at": 400
+        }
+      ]
+    }
+  ],
+  "name": "Test::test",
+  "exporter": "foundry"
+}
+"#]])
+            .is_json(),
+        );
+    }
+
+    #[test]
+    fn test_monotonic_events() {
+        let mut arena = CallTraceArena::default();
+        {
+            let root = &mut arena.nodes_mut()[0];
+            root.trace = CallTrace {
+                gas_used: 225,
+                steps: vec![trace_step(100), trace_step(75)],
+                decoded: decoded_call("A", "a()"),
+                ..Default::default()
+            };
+            root.children = vec![1];
+            root.ordering = vec![
+                TraceMemberOrder::Step(0),
+                TraceMemberOrder::Call(0),
+                TraceMemberOrder::Step(1),
+            ];
+        }
+        arena.nodes_mut().push(CallTraceNode {
+            parent: Some(0),
+            idx: 1,
+            trace: CallTrace {
+                depth: 1,
+                gas_used: 50,
+                decoded: decoded_call("B", "b()"),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+
+        let file = build(&arena, "test", "Test");
+
+        // Extract events
+        if let Profile::Evented(profile) = &file.profiles[0] {
+            let mut last_at = 0u64;
+            for event in &profile.events {
+                assert!(
+                    event.at >= last_at,
+                    "Event at {} is less than previous {}",
+                    event.at,
+                    last_at
+                );
+                last_at = event.at;
+            }
+        }
+    }
+}

@@ -1,0 +1,109 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/moond4rk/hackbrowserdata/internal/browser"
+	"github.com/moond4rk/hackbrowserdata/internal/browser/chromium"
+	"github.com/moond4rk/hackbrowserdata/internal/category"
+	"github.com/moond4rk/hackbrowserdata/internal/log"
+	"github.com/moond4rk/hackbrowserdata/internal/snapshot"
+)
+
+// ArchiveFlags are archive's command-line values as cobra parsed them.
+type ArchiveFlags struct {
+	Browser    string
+	Categories string
+	OutputPath string
+}
+
+type ArchiveOptions struct {
+	Browsers    []browser.Browser
+	HomeDir     string
+	Categories  []category.Category
+	ArchivePath string
+}
+
+// ValidateArchive takes no keychain password: an archive copies files and reads no secret.
+func ValidateArchive(flags ArchiveFlags) (ArchiveOptions, error) {
+	browsers, err := parseBrowsers(flags.Browser)
+	if err != nil {
+		return ArchiveOptions{}, err
+	}
+	categories, err := parseCategories(flags.Categories)
+	if err != nil {
+		return ArchiveOptions{}, err
+	}
+	if err := checkOutputFile(flags.OutputPath); err != nil {
+		return ArchiveOptions{}, err
+	}
+	home, err := homeDir()
+	if err != nil {
+		return ArchiveOptions{}, err
+	}
+	return ArchiveOptions{Browsers: browsers, HomeDir: home, Categories: categories, ArchivePath: flags.OutputPath}, nil
+}
+
+// Archive returns how many files and directories it captured. A Discovery without dirs means nothing was written.
+func Archive(ctx context.Context, options ArchiveOptions) (Discovery, int, error) {
+	discovery := discover(ctx, options.Browsers, browser.DiscoverOptions{HomeDir: options.HomeDir})
+	if len(discovery.Dirs) == 0 {
+		return discovery, 0, nil
+	}
+	var dirs []browser.UserDataDir
+	for _, dir := range discovery.Dirs {
+		if dir.Browser.Base == browser.Chromium {
+			dirs = append(dirs, dir)
+		}
+	}
+	files := archiveFiles(dirs, options.Categories)
+
+	root, err := snapshot.NewRoot()
+	if err != nil {
+		return Discovery{}, 0, err
+	}
+	defer closeRoot(root)
+	if err := root.Capture(ctx, files); err != nil {
+		return Discovery{}, 0, err
+	}
+	fileCount := countCaptured(root, files)
+	if fileCount == 0 {
+		return Discovery{}, 0, errors.New("no decryption-relevant files found to archive")
+	}
+	if err := root.Zip(options.ArchivePath); err != nil {
+		return Discovery{}, 0, fmt.Errorf("write archive %s: %w", options.ArchivePath, err)
+	}
+	return discovery, fileCount, nil
+}
+
+func archiveFiles(dirs []browser.UserDataDir, categories []category.Category) []snapshot.File {
+	var files []snapshot.File
+	added := make(map[snapshot.File]bool)
+	for _, dir := range dirs {
+		for _, profile := range dir.Profiles {
+			for _, source := range chromium.ArchiveSources() {
+				if file, ok, err := firstOnDisk(dir, source.DirRelativePaths(profile), source.IsDir); err == nil && ok {
+					files = appendNew(files, added, file)
+				}
+			}
+		}
+		_, categoryFiles, _ := planExtractions(dir, categories)
+		files = appendNew(files, added, categoryFiles...)
+	}
+	return files
+}
+
+// countCaptured counts the files that reached the snapshot, reporting each one whose copy failed.
+func countCaptured(root *snapshot.Root, files []snapshot.File) int {
+	fileCount := 0
+	for _, file := range files {
+		if _, err := root.Snapshot(file.UserDataDirID).Path(file.RelativePath); err != nil {
+			log.Warnf("archive: acquire %s/%s: %v", file.UserDataDirID, file.RelativePath, err)
+			continue
+		}
+		fileCount++
+	}
+	return fileCount
+}

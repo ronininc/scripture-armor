@@ -1,0 +1,29 @@
+name: Setup QEMU Fuzzers environment
+description: Sets up the QEMU fuzzers environment
+runs:
+  using: composite
+  steps:
+    - name: Install QEMU deps
+      shell: bash
+      run: |
+        sudo apt-get update 
+        sudo apt-get install -y qemu-utils sudo python3-msgpack python3-jinja2 curl python3-dev gcc-arm-none-eabi \
+          gcc-arm-linux-gnueabi g++-arm-linux-gnueabi cmake
+    - name: Remove old rust
+      shell: bash
+      run: sudo apt purge -y 'rust*' 'cargo*' 'rustup*'
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ env.CI_RUST_VERSION }}
+    - name: enable mult-thread for `make`
+      shell: bash
+      run: export MAKEFLAGS="-j$(expr $(nproc) \+ 1)"
+    - name: install just
+      uses: extractions/setup-just@v4
+    - uses: actions/checkout@v5
+      with:
+        submodules: true
+        fetch-depth: 0
+    - uses: ./.github/actions/ubuntu-prepare
+    - uses: Swatinem/rust-cache@v2
+      with: { shared-key: "${{ runner.os }}-shared-fuzzer-cache" }

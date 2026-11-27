@@ -1,0 +1,221 @@
+// The dashboard's statistics: the system, the receiver's throughput and outputs,
+// and the message counts over five periods, from api/stat.json at every refresh.
+
+import { getDistanceVal, getDistanceUnit } from '../../core/units.js';
+import { getDeltaTimeVal, sanitizeString, formatBytes, isHttpUrl } from '@aiscatcher/core/text.js';
+import { decodeHTMLEntities } from '@aiscatcher/ui/components.js';
+import { focus } from '../../data.js';
+import { refreshIntervalMs } from '../../poll.js';
+import { showDialogPlain, objectToTableHtml } from '../../dialog.js';
+import * as community from '../../overlays/community.js';
+import { hasStationChoice } from '../../features/station/station.js';
+import { stationLabel } from '../../core/config.js';
+import { setPageTitle } from '../../panels.js';
+import { fetchHealth } from '../../features/status/health-data.js';
+
+// the statistics of the station looked at, asked every ten seconds at most however often the page refreshes
+let last = null;
+async function fetchStatistics() {
+    if (last && last.of === focus && Date.now() - last.at < 10000) return last.stat;
+    try {
+        const response = await fetch("api/stat.json?stations=" + focus);
+        if (!response.ok) return;
+        last = { of: focus, at: Date.now(), stat: await response.json() };
+        return last.stat;
+    } catch (error) {
+        return;
+    }
+}
+
+// a column's message cells: the cell and the message types it adds up
+const MESSAGES = {
+    msg123: [1, 2, 3],
+    msg5: [5],
+    msg18: [18],
+    msg19: [19],
+    msg68: [6, 8],
+    msg1214: [12, 14],
+    msg24: [24],
+    msg4: [4],
+    msg9: [9],
+    msg21: [21, 28],
+    msg27: [27],
+    msgother: [7, 10, 11, 13, 15, 16, 17, 20, 22, 23, 25, 26],
+};
+
+function updateStat(stat, tf) {
+    const s = stat[tf], cell = (name) => document.getElementById("stat_" + tf + "_" + name);
+    const errors = s.errors || {};
+    const errorCount = cell("error_flagged");
+    const icon = document.createElement("i");
+    icon.className = "info_icon";
+    icon.setAttribute("aria-hidden", "true");
+    errorCount.replaceChildren((errors.flagged || 0).toLocaleString(), icon);
+    const errorRow = errorCount.parentElement;
+    errorRow.onclick = () => showDialogPlain(objectToTableHtml({
+        "Errors": (errors.flagged || 0).toLocaleString(),
+        "Undersized payload": (errors.undersized || 0).toLocaleString(),
+        "Oversized payload": (errors.oversized || 0).toLocaleString(),
+        "Invalid checksum": (errors.checksum || 0).toLocaleString(),
+    }));
+    errorRow.onkeydown = (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            errorRow.click();
+        }
+    };
+    [0, 1, 2, 3].forEach((e) => (cell("channel" + e).textContent = s.channel[e].toLocaleString()));
+    cell("count").textContent = s.count.toLocaleString();
+    if (!stat.range_hidden) cell("dist").textContent = getDistanceVal(s.dist) + " " + getDistanceUnit();
+    cell("vessel_count").textContent = s.vessels.toLocaleString();
+    for (const [name, types] of Object.entries(MESSAGES)) cell(name).textContent = types.reduce((n, t) => n + (s.msg[t - 1] || 0), 0).toLocaleString();
+}
+
+function renderDevices(stat) {
+    const el = document.getElementById("stat_devices");
+    if (!el) return;
+    const prod = stat.product || [], vend = stat.vendor || [], ser = stat.serial || [], mod = stat.model || [], rate = stat.sample_rate || [], dlab = stat.device_label || [], dst = stat.device_station || [], dup = stat.device_upstream || [];
+    const n = Math.max(prod.length, vend.length, ser.length, mod.length, rate.length, dlab.length);
+    el.replaceChildren();
+    for (let i = 0; i < n; i++) {
+        let name = dlab[i];
+        if (!name) {
+            name = prod[i] || mod[i] || "Device " + (i + 1);
+            if (ser[i] && ser[i] !== "-") name += " (" + ser[i] + ")";
+        }
+
+        const label = document.createElement("span");
+        label.textContent = i === 0 ? "Device" : "";
+        const icon = document.createElement("i");
+        icon.className = "info_icon";
+        // the receiver's health, as api/health tells it: receivers count from 1
+        const dot = document.createElement("i");
+        dot.className = "device-dot";
+        dot.dataset.receiver = i + 1;
+        const value = document.createElement("span");
+        value.className = "device-value";
+        value.append(dot, name, icon);
+        const row = document.createElement("div");
+        row.className = "device-row";
+        row.title = "Show device details";
+        row.append(label, value);
+        const engines = String(mod[i] || "").split("\n").filter((e) => e !== "");
+        const info = { Device: prod[i], Vendor: vend[i], Serial: ser[i] };
+        if (engines.length > 1) engines.forEach((e, k) => (info["Engine " + (k + 1)] = e));
+        else info.Engine = engines[0];
+        info["Sample rate"] = rate[i];
+        if (dst[i] !== undefined && (hasStationChoice() || dup[i])) info.Station = stationLabel(dst[i]) + (dup[i] ? ", or from upstream" : "");
+
+        row.onclick = () => showDialogPlain(objectToTableHtml(info));
+        el.appendChild(row);
+    }
+    fetchHealth().then((h) => {
+        if (!h) return;
+        const receivers = Object.assign({}, ...Object.values(h.stations).map((x) => x.ais.receivers));
+        el.querySelectorAll(".device-dot").forEach((dot) => {
+            const r = receivers[dot.dataset.receiver];
+            if (!r) return;
+            dot.dataset.state = r.status;
+            dot.title = r.input === "streaming" ? `Streaming, ${r.msgs_1m} messages in the last minute` : r.input === "lost" ? "The device is lost" : "Starting";
+        });
+    });
+}
+
+let shown = null;
+
+export async function update() {
+    const stat = await fetchStatistics();
+
+    // the same answer as last time is on the page already
+    if (stat && stat !== shown) {
+        shown = stat;
+        document.getElementById("stat").classList.toggle("range-hidden", !!stat.range_hidden);
+
+        // in bulk....
+        const statText = (v) => (Array.isArray(v) ? v.join(", ") : v != null ? v : "");
+        ["os", "hardware", "processor", "build_describe", "build_date", "station"].forEach(
+            (e) => (document.getElementById("stat_" + e).textContent = statText(e === "station" ? decodeHTMLEntities(stat[e]) : stat[e])),
+        );
+
+        renderDevices(stat);
+
+        if (stat.station_link != "") {
+            const el = document.getElementById("stat_station");
+            el.textContent = "";
+            const a = document.createElement("a");
+            a.href = isHttpUrl(stat.station_link) ? stat.station_link : "#";
+            a.textContent = decodeHTMLEntities(stat.station);
+            el.appendChild(a);
+        }
+
+        const statSharingElement = document.getElementById("stat_sharing");
+        community.updateSharingState(stat.sharing, stat.sharing_uuid, stat.engine_running);
+        const [sharingText, sharingClass] = community.sharingDisplay();
+        statSharingElement.innerHTML = `<a href="${isHttpUrl(stat.sharing_link) ? sanitizeString(stat.sharing_link) : "#"}" target="_blank" class="${sharingClass}">${sharingText}</a>`;
+
+        document.getElementById("stat_update_time").textContent = Number(refreshIntervalMs / 1000).toFixed(1) + " s";
+        let title = document.getElementById("stat_station").textContent;
+        if (title != "" && title != null) setPageTitle({ station: title });
+        document.getElementById("stat_memory").innerText = stat.memory ? Number(stat.memory / 1000000).toFixed(1) + " MB" : "N/A";
+        if (stat.track_time != null) {
+            const t = stat.track_time;
+            let age = "unlimited";
+            if (t > 0) {
+                const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+                age = [d && d + "d", h && h + "h", m && m + "m", s && s + "s"].filter(Boolean).join(" ");
+            }
+            const mem = stat.track_memory >= 1024 ? Number(stat.track_memory / 1024).toFixed(0) + " MB" : stat.track_memory + " KB";
+            document.getElementById("stat_track").innerText = age + " / " + mem;
+        }
+        document.getElementById("stat_received").innerText = formatBytes(stat.received);
+        document.getElementById("stat_msg_rate").innerText = Number(stat.msg_rate).toFixed(1) + " msg/s";
+        document.getElementById("stat_msg_min_rate").innerText = Number(stat.last_minute.count).toFixed(0) + " msg/min";
+        document.getElementById("stat_run_time").innerHTML = getDeltaTimeVal(stat.run_time);
+
+        updateStat(stat, "total");
+        updateStat(stat, "session");
+        updateStat(stat, "last_minute");
+        updateStat(stat, "last_hour");
+        updateStat(stat, "last_day");
+
+        document.getElementById("stat_total_vessel_count").innerText = "-";
+        document.getElementById("stat_session_vessel_count").innerText = stat.vessel_count;
+
+        let outputSection = document.getElementById("output_stats");
+        if (!outputSection) return;
+
+        if (stat.outputs && stat.outputs.length > 0) {
+            let html = "";
+            for (let i = 0; i < stat.outputs.length; i++) {
+                html += "<section>";
+                const o = stat.outputs[i];
+                const s = o.stats;
+                const showStatus = o.type !== "UDP" && !o.type.startsWith("HTTP");
+
+                let name = sanitizeString(o.description || o.type);
+                if (o.link && isHttpUrl(o.link)) {
+                    const href = sanitizeString(o.link);
+                    name = `<a href="${href}" target="_blank" rel="noopener" title="${href}" style="color:inherit">${name}` +
+                        ` <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" style="vertical-align:-1px"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H520v-80h320v320h-80v-184L388-332Z"/></svg></a>`;
+                }
+                html += `<div><span>Output</span><span>${name}</span></div>`;
+                if (showStatus) {
+                    const connected = s.connected ? "Connected" : "Not connected";
+                    html += `<div><span>Status</span><span class="${s.connected ? "status-ok" : "status-bad"}">${connected}</span></div>`;
+                }
+                html += `<div><span>Bytes out / in</span><span>${formatBytes(s.bytes_out)} / ${formatBytes(s.bytes_in)}</span></div>`;
+                if (o.type !== "UDP")
+                    html += `<div><span>Connect ok / fail</span><span>${s.connect_ok} / ${s.connect_fail}</span></div>`;
+                if (s.reconnects > 0)
+                    html += `<div><span>Reconnects</span><span>${s.reconnects}</span></div>`;
+                if (s.dropped > 0)
+                    html += `<div><span>Dropped</span><span>${s.dropped}</span></div>`;
+                html += "</section>";
+            }
+            outputSection.innerHTML = html;
+        } else {
+            outputSection.innerHTML = "";
+        }
+    }
+}
+

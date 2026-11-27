@@ -1,0 +1,50 @@
+{
+    "name": "CERES",
+    "presets": [
+        {
+            "name": "Longwave Radiation (Outgoing)",
+            "expression": "chl",
+            "image" : {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            }
+        },
+        {
+            "name": "Shortwave Radiation (Incoming)",
+            "expression": "chs",
+            "image" : {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            }
+        },
+        {
+            "name": "Total Radiation",
+            "expression": "cht",
+            "image" : {
+                "filters": [
+                    [
+                        "equalize",
+                        {
+                            "per_channel": true
+                        }
+                    ]
+                ],
+                "geocorrect": true
+            }
+        }
+    ]
+}

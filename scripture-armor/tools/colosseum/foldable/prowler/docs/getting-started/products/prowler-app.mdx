@@ -1,0 +1,78 @@
+---
+title: 'Overview'
+---
+
+Prowler Local Server is a self-hosted open source community supported application. It provides basic functionality except all what you can find at [prowler.com/pricing](https://prowler.com/pricing):
+
+- **User-friendly interface** for configuring and executing scans
+- Dashboard to **view results** and manage **security findings**
+
+![Prowler Local Server](/images/products/overview.png)
+
+## Premium capabilities
+
+Prowler Local Server shows which capabilities come with Prowler Cloud and Prowler Private Cloud, so you can tell them apart from the open source features:
+
+- **Premium badge**: Premium capabilities are marked **Cloud & Private Cloud** (or **Premium** in compact spots). Selecting the badge opens an upgrade dialog with links to start a Prowler Cloud trial or see plans, talk to sales about Prowler Private Cloud, and compare plans.
+- **Premium sidebar section**: Lists Exploitability issues, Realtime, AI Security, Alerts, Registry, Import findings, Scan configurations, and Cross-provider compliance. The **Configuration** section keeps only open source items.
+- **Preview pages**: Exploitability issues and Realtime open a preview page with the severity counts of your failed findings, instead of returning a 404 error.
+- **Compare editions**: The header indicator and the sidebar footer link to a page that compares Prowler Local Server, Prowler Cloud, and Prowler Private Cloud.
+
+These labels do not block or remove anything that works in Prowler Local Server.
+
+## Components
+
+Prowler Local Server consists of four main components:
+
+- **Prowler UI**: User-friendly web interface for running Prowler and viewing results, powered by Next.js
+- **Prowler API**: Backend API that executes Prowler scans and stores results, built with Django REST Framework
+- **Prowler SDK**: Python SDK that integrates with Prowler CLI for advanced functionality
+- **Prowler MCP Server**: Model Context Protocol server that exposes AI tools for Lighthouse, the AI-powered security assistant. Required dependency for Lighthouse.
+
+Supporting infrastructure includes:
+
+- **PostgreSQL**: Persistent storage of scan results
+- **Celery Workers**: Asynchronous execution of Prowler scans
+- **Celery Beat (API Scheduler)**: Schedules recurring scans and enqueues jobs on the broker
+- **Valkey**: In-memory database serving as message broker for Celery workers
+- **Neo4j**: Graph database used by the Attack Paths feature to combine cloud inventory with Prowler findings (currently populated by AWS scans)
+
+```mermaid
+flowchart TB
+    user([User / Security Team])
+    cli([Prowler CLI])
+
+    subgraph APP["Prowler Local Server"]
+        ui["Prowler UI<br/>(Next.js)"]
+        api["Prowler API<br/>(Django REST Framework)"]
+        worker["API Worker<br/>(Celery)"]
+        beat["API Scheduler<br/>(Celery Beat)"]
+        mcp["Prowler MCP Server<br/>(Lighthouse AI tools)"]
+    end
+
+    sdk["Prowler SDK<br/>(Python)"]
+
+    subgraph DATA["Data Layer"]
+        pg[("PostgreSQL")]
+        valkey[("Valkey / Redis")]
+        neo4j[("Neo4j")]
+    end
+
+    providers["Providers"]
+
+    user --> ui
+    user --> cli
+    ui -->|REST| api
+    ui -->|MCP HTTP| mcp
+    mcp -->|REST| api
+    api --> pg
+    api --> valkey
+    beat -->|enqueue jobs| valkey
+    valkey -->|dispatch| worker
+    worker --> pg
+    worker -->|Attack Paths| neo4j
+    worker -->|invokes| sdk
+    cli --> sdk
+
+    sdk --> providers
+```

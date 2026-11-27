@@ -1,0 +1,170 @@
+// Copyright 2023 Specter Ops, Inc.
+//
+// Licensed under the Apache License, Version 2.0
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+import {
+    LoginForm,
+    LoginViaSSOForm,
+    OneTimePasscodeForm,
+    apiClient,
+    getLoginDestination,
+    saveLoginRedirect,
+    useAppName,
+} from 'bh-shared-ui';
+import { LoadingSpinner } from 'doodle-ui';
+import React, { useEffect, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { useQuery, useQueryClient } from 'react-query';
+import { Navigate, useLocation } from 'react-router-dom';
+import LoginPage from 'src/components/LoginPage';
+
+import { login as loginAction, logout } from 'src/ducks/auth/authSlice';
+import { ROUTE_HOME, ROUTE_USER_DISABLED, loginRedirectOptions } from 'src/routes/constants';
+import { useAppDispatch, useAppSelector } from 'src/store';
+
+const Login: React.FC = () => {
+    /* Hooks */
+    const dispatch = useAppDispatch();
+    const location = useLocation();
+
+    const queryClient = useQueryClient();
+
+    const authState = useAppSelector((state) => state.auth);
+    const appName = useAppName();
+
+    const isAuthenticated = authState.sessionToken !== null && authState.user !== null;
+
+    const [useSSO, setUseSSO] = useState(false);
+
+    const [lastUsername, setLastUsername] = useState('');
+
+    const [lastPassword, setLastPassword] = useState('');
+
+    const title = (
+        <Helmet>
+            <title>Login | {appName}</title>
+        </Helmet>
+    );
+
+    // clear the react-query query cache between authenticated sessions
+    useEffect(() => {
+        queryClient.clear();
+    }, [queryClient]);
+
+    const listSSOProvidersQuery = useQuery(['listSSOProviders'], ({ signal }) =>
+        apiClient.listSSOProviders({ signal }).then((res) => res.data.data)
+    );
+
+    /* Event Handlers */
+    const resetForm = () => {
+        setUseSSO(false);
+        setLastUsername('');
+        setLastPassword('');
+        dispatch(logout());
+    };
+
+    const handleSubmitLoginForm = async (username: string, password: string) => {
+        setLastUsername(username);
+        setLastPassword(password);
+        dispatch(loginAction({ username, password }));
+    };
+
+    const handleSubmitLoginWithOneTimePasscodeForm = async (otp: string) => {
+        dispatch(loginAction({ username: lastUsername, password: lastPassword, otp }));
+    };
+
+    const handleSubmitLoginViaSSOForm = (providerSlug: string) => {
+        saveLoginRedirect(getLoginDestination(location.state, loginRedirectOptions));
+        window.location.assign(`/api/v2/sso/${providerSlug}/login`);
+    };
+
+    const handleLoginViaSSO = () => {
+        if (listSSOProvidersQuery.data?.length === 1) {
+            handleSubmitLoginViaSSOForm(listSSOProvidersQuery.data[0].slug);
+            return;
+        }
+        setUseSSO(true);
+    };
+
+    /* Implementation */
+
+    // Redirect if already logged in
+    if (isAuthenticated) return <Navigate to={ROUTE_HOME} state={location.state} replace />;
+
+    if (listSSOProvidersQuery.isLoading) {
+        return (
+            <LoginPage>
+                {title}
+                <div className='text-center'>
+                    <LoadingSpinner />
+                </div>
+            </LoginPage>
+        );
+    }
+
+    const userIsDisabled = authState.loginError?.response?.status === 403 || false;
+    if (userIsDisabled) {
+        return <Navigate to={ROUTE_USER_DISABLED} />;
+    }
+
+    const oneTimePasscodeRequired = authState.loginError?.response?.status === 400 || false;
+    if (oneTimePasscodeRequired) {
+        return (
+            <LoginPage>
+                {title}
+                <OneTimePasscodeForm
+                    onSubmit={handleSubmitLoginWithOneTimePasscodeForm}
+                    onCancel={resetForm}
+                    loading={authState.loginLoading}
+                />
+            </LoginPage>
+        );
+    }
+
+    if (listSSOProvidersQuery.isError || !listSSOProvidersQuery.data) {
+        return (
+            <LoginPage>
+                {title}
+                <LoginForm onSubmit={handleSubmitLoginForm} loading={authState.loginLoading} />
+            </LoginPage>
+        );
+    }
+
+    if (useSSO) {
+        return (
+            <LoginPage>
+                {title}
+                <LoginViaSSOForm
+                    providers={listSSOProvidersQuery.data}
+                    onSubmit={handleSubmitLoginViaSSOForm}
+                    onCancel={resetForm}
+                />
+            </LoginPage>
+        );
+    }
+
+    return (
+        <LoginPage>
+            {title}
+            <LoginForm
+                onSubmit={handleSubmitLoginForm}
+                onLoginViaSSO={handleLoginViaSSO}
+                loading={authState.loginLoading}
+            />
+        </LoginPage>
+    );
+};
+
+export default Login;

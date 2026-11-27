@@ -1,0 +1,43 @@
+{% load humanize %}
+
+<li class="nav-item active">
+    <a class="nav-link active icon info-icon" data-bs-toggle="tab" href="#details">
+        General
+        <span class=
+            {% if domain.is_expired %}
+                "domain-tab-status is-expired">EXPIRED
+            {% else %}
+                "domain-tab-status">{{ domain.get_domain_age_display }} old
+            {% endif %}
+        </span>
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link icon server-icon" data-bs-toggle="tab" href="#dns">
+    DNS Records</a>
+</li>
+<li class="nav-item">
+    <a class="nav-link icon heartbeat-icon" data-bs-toggle="tab" href="#health">
+        Health
+        <span class="domain-tab-status {% if domain.health_status.health_status == "Healthy" %}is-healthy{% else %}is-unhealthy{% endif %}">{{ domain.health_status }}</span>
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link icon history-icon" data-bs-toggle="tab" href="#history">
+        Project History
+        <span class="tab-count-badge">{{ domain.history_set.all.count }}</span>
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link icon comment-icon" data-bs-toggle="tab" href="#notes">
+        Notes
+        <span class="tab-count-badge">{{ domain.domainnote_set.all.count }}</span>
+    </a>
+</li>
+{% if domain_extra_fields_spec %}
+    <li class="nav-item">
+        <a id="id_extra-fields" class="nav-link icon custom-field-icon" data-bs-toggle="tab" href="#extra-fields">
+            Extra Fields <span class="tab-count-badge">{{ domain_extra_fields_spec|length }}</span>
+        </a>
+    </li>
+{% endif %}
