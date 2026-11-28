@@ -430,11 +430,30 @@ function status() {
   const identity = loadIdentity(identityDir);
   let migration = { count: 0, entries: [] };
   try { migration = previewMigration(migrationManifest, { identityDir }); } catch (error) { migration = { count: 0, entries: [], error: error.message }; }
+  const activatedNow = Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity));
+  // One protection verdict (2026-11-27, the continuity fix): every
+  // surface renders from these same fields — this panel's headline
+  // and the menu-bar companion reading /api/review/native-status —
+  // so the app can no longer tell the owner he is protected in one
+  // place and unprotected in another. The verdict names its gap in
+  // the same breath; the detail lines stay below it.
+  const daemonConnected = !!(protection && protection.state && !['checking', 'daemon_unavailable'].includes(protection.state));
+  const fwState = firewallState && firewallState.state;
+  const verdict = !activatedNow
+    ? { state: 'not-activated', headline: 'Not activated — sign in and activate to turn protection on.' }
+    : !daemonConnected
+      ? { state: 'daemon-down', headline: 'Not protected — the device daemon is not connected.' }
+      : fwState === 'verified-active'
+        ? { state: 'protected', headline: 'Protected — automatic protection is active and the firewall is verified.' }
+        : fwState === 'not-installed'
+          ? { state: 'protected-no-firewall', headline: 'Protected — automatic protection is active. The firewall is not installed.' }
+          : { state: 'protected-firewall-unverified', headline: 'Protected — automatic protection is active. Firewall enforcement is not yet verified; see the firewall line below.' };
   return {
-    activated: Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity)),
+    activated: activatedNow,
     account: account.state(),
     protection,
     firewall: firewallState,
+    verdict,
     repositoryReview:repositoryReview.state(),
     gateScanners: gateScanner.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},

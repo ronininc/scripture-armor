@@ -59,9 +59,20 @@ export function normalizeFirewallState(raw, source, observedAt = new Date().toIS
   const pfEnabled = typeof r.pfEnabled === 'boolean' ? r.pfEnabled : null;
   const mainRulesetReferencesAnchor = typeof r.mainRulesetReferencesAnchor === 'boolean' ? r.mainRulesetReferencesAnchor : null;
   const liveAnchorRulesPresent = typeof r.liveAnchorRulesPresent === 'boolean' ? r.liveAnchorRulesPresent : null;
-  const enforcementActive = installationFilesPresent && pfEnabled === true
-    && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
-  const evidenceComplete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
+  // Verification has two evidence legs (2026-11-27, the continuity
+  // fix): the three live pfctl reads — root-only on macOS, so from
+  // this unprivileged process they come back null forever — and the
+  // root daemon's reload receipt, fresh within FW_RECEIPT_MAX_AGE_MS
+  // with loaded:true. A fresh loaded receipt IS complete evidence:
+  // the daemon re-loads the anchor on a 30 s cadence and writes the
+  // receipt only from its own pfctl results. Before this fix the
+  // receipt was read into the payload and never used by the verdict,
+  // so the panel could only ever say "installed-unverified".
+  const receiptLoadedEarly = r.receiptLoaded === true;
+  const enforcementActive = installationFilesPresent && (receiptLoadedEarly
+    || (pfEnabled === true && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true));
+  const evidenceComplete = receiptLoadedEarly
+    || [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
   const rulesCount = typeof r.rulesCount === 'number' ? r.rulesCount
     : Array.isArray(r.rules) ? r.rules.length
     : Array.isArray(r.anchorRules) ? r.anchorRules.length
@@ -73,7 +84,7 @@ export function normalizeFirewallState(raw, source, observedAt = new Date().toIS
     pfEnabled,
     mainRulesetReferencesAnchor,
     liveAnchorRulesPresent,
-    anchorLoaded: liveAnchorRulesPresent === true,
+    anchorLoaded: liveAnchorRulesPresent === true || receiptLoadedEarly,
     enforcementActive,
     evidenceComplete,
     state: !installationFilesPresent ? 'not-installed'
@@ -130,17 +141,22 @@ export function createFirewallBridge({ here = HERE, identityDir, spawnImpl = spa
         rulesCount = rules.split('\n').filter((l) => l.trim().length > 0).length;
       }
       let receiptLoaded = false;
+      let receiptDetail = null;
       if (liveAnchorRulesPresent !== true) {
         try {
           const receipt = JSON.parse(fs.readFileSync(FW_RECEIPT_FILE, 'utf8'));
           receiptLoaded = receiptProvesLoaded(receipt);
+          if (receiptLoaded) receiptDetail = { pfEnabled: typeof receipt.pfEnabled === 'boolean' ? receipt.pfEnabled : null, anchorRules: typeof receipt.anchorRules === 'number' ? receipt.anchorRules : null, observedAt: receipt.observedAt };
         } catch {}
       }
-      const complete = [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
-      const active = pfEnabled === true && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true;
-      const detail = active ? 'Live PF status, main-ruleset anchor reference, and Armor anchor rules were read directly.'
-        : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process.'
+      const complete = receiptLoaded || [pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent].every(v => typeof v === 'boolean');
+      const active = (pfEnabled === true && mainRulesetReferencesAnchor === true && liveAnchorRulesPresent === true) || receiptLoaded === true;
+      const detail = active && receiptLoaded && liveAnchorRulesPresent !== true
+        ? 'Verified by the root firewall daemon’s reload receipt (fresh within 90 s, loaded=true): the daemon re-loads the Armor anchor every 30 s and writes the receipt from its own pfctl results. Direct PF reads are root-only from this process.'
+        : active ? 'Live PF status, main-ruleset anchor reference, and Armor anchor rules were read directly.'
+        : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process, and no fresh daemon reload receipt is present.'
         : 'Installed; the readable live PF evidence does not show enforcement active.';
+      if (receiptDetail && rulesCount === null && receiptDetail.anchorRules !== null) rulesCount = receiptDetail.anchorRules;
       return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };

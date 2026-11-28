@@ -9,6 +9,13 @@ export function firewallPresentation(firewall) {
   if (!firewall) return {state:'missing',tone:'unknown',label:'Firewall data missing',detail:'Enforcement unverified.'};
   const installed = firewall.installationFilesPresent === true || firewall.installed === true;
   if (!installed) return {state:'not-installed',tone:'inactive',label:'Firewall not installed',detail:'Installation files were not found.'};
+  // The bridge's verdict governs when it carries one (2026-11-27,
+  // the continuity fix): its evidence legs include the root
+  // daemon's fresh reload receipt, which the raw fields below
+  // cannot see — re-deriving from them alone pinned the panel at
+  // "enforcement unverified" forever.
+  if (firewall.state === 'verified-active' || firewall.enforcementActive === true) return {state:'verified-active',tone:'verified',label:'Firewall enforcement verified active',detail:firewall.receiptLoaded===true?'Verified by the root firewall daemon’s reload receipt — fresh within 90 s, loaded=true. The daemon re-loads the Armor anchor every 30 s; direct PF reads are root-only from the app.':'PF enabled · main ruleset references Armor · live Armor anchor rules present.'};
+  if (firewall.state === 'verified-inactive') return {state:'verified-inactive',tone:'inactive',label:'Firewall verified inactive',detail:firewall.detail||'The readable evidence does not show enforcement active.'};
   const parts = [firewall.pfEnabled, firewall.mainRulesetReferencesAnchor, firewall.liveAnchorRulesPresent];
   const complete = parts.every(value => typeof value === 'boolean');
   if (complete && parts.every(Boolean)) return {state:'verified-active',tone:'verified',label:'Firewall enforcement verified active',detail:'PF enabled · main ruleset references Armor · live Armor anchor rules present.'};
@@ -347,8 +354,8 @@ function render(s){window.showRepositoryProgress?.(s.repositoryReview);
 const d=s.deviceScan||{};
 q('#deviceScanStatus').textContent=({not_enabled:'Automatic device scanning is unavailable in this runtime.',not_started:'Device inspection is preparing…',queued:'Device inspection is queued.',waiting_for_login:'Sign in and activate to begin device analysis.',paused_for_resources:'Device inspection is waiting for resources or the active review to finish.',scanning:'Device inspection is running one file at a time.',completed_scoped_scan:'The configured device scope has been inspected.',inspection_incomplete:'Some checks could not complete; the device is not marked clean.',unsafe_audit_storage:'Audit storage needs attention before checks can run.',stopped:'Device inspection is stopped.'}[d.state]||'Device inspection status is unavailable.')+' '+(d.checked||0)+' code files checked · '+(d.findings||0)+' findings · '+(d.blocked||0)+' deferred or inaccessible. Coverage is limited to the configured accessible folders.';
 window.renderDeviceFindings?.(d.findingItems||[]);
-const p=s.protection||{};
-q('#protectionStatus').textContent=({checking:'Checking the device daemon…',daemon_unavailable:'Automatic protection is not connected to this installation’s daemon.',owner_setup_required:'The daemon is connected; owner setup is still required.',waiting_for_routed_work:'Daemon connected. Waiting for work routed through Armor; no active analysis is reported.',routed_work_active:'Armor reports '+(p.activeAirlocks||0)+' active airlock(s) and '+(p.runningActivations||0)+' running activation(s). Ghidra runs when eligible binary content crosses the gate.'})[p.state]||'Automatic protection status is unavailable.';
+const p=s.protection||{};const v=s.verdict||{};
+q('#protectionStatus').textContent=(v.headline?v.headline+' ':'')+({checking:'Checking the device daemon…',daemon_unavailable:'Automatic protection is not connected to this installation’s daemon.',owner_setup_required:'The daemon is connected; owner setup is still required.',waiting_for_routed_work:'Daemon connected. Waiting for work routed through Armor; no active analysis is reported.',routed_work_active:'Armor reports '+(p.activeAirlocks||0)+' active airlock(s) and '+(p.runningActivations||0)+' running activation(s). Ghidra runs when eligible binary content crosses the gate.'})[p.state]||'Automatic protection status is unavailable.';
 renderFirewall(s.firewall);
 q('#accountPanel').classList.toggle('hidden',s.account.authenticated);
 q('#accountLogout').classList.toggle('hidden',!s.account.authenticated);if(s.account.authenticated){const fb=q('#feedback');if(fb.textContent.includes('Access remains locked'))fb.textContent='';const an=q('#authNotice');if(an.textContent.includes('Access remains locked'))an.textContent='Email verified. Current paid entitlement is checked when you activate.';}
