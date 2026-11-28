@@ -68,6 +68,10 @@ const SOURCE_COMPONENTS = [
   // sequence — unlisted, the bundle dies at import, same rule
   // as every module above.
   'arsenal-runner.mjs',
+  // Green-up belt output (2026-11-27): data-form invocation
+  // templates the runner loads at startup, one per belt-verified
+  // tool. Ships empty until the belt's first verified greens land.
+  'arsenal-templates.json',
   // Arsenal wiring (2026-11-27, owner ruling: no inventory-only
   // tools — every tool active): the Colosseum fold-in trees. They
   // landed in the source tree on 2026-11-27 and were committed,
