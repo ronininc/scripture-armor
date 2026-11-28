@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "powerview"
+version = "2026.2.1"
+description = "Python based PowerView script"
+authors = [
+    { name = "Aniq Fakhrul", email = "aniqfakhrull@gmail.com" }
+]
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+classifiers = [
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "dnspython",
+    "future",
+    "gnureadline",
+    "validators",
+    "dsinternals",
+    "chardet>=3.0.2,<6",
+    "tabulate",
+    "argparse",
+    "requests_ntlm",
+    "python-dateutil",
+    "ldap3 @ git+https://github.com/cannatag/ldap3.git",
+    "impacket @ git+https://github.com/fortra/impacket.git",
+    "flask",
+    "flask-basicauth",
+    "pycryptodome",
+    "fastmcp",
+    "gssapi",
+    "ldapx"
+]
+
+[project.optional-dependencies]
+mcp = [
+    "fastmcp",
+]
+
+[project.urls]
+homepage = 'https://github.com/aniqfakhrul/powerview.py'
+repository = 'https://github.com/aniqfakhrul/powerview.py'
+
+[project.scripts]
+powerview = "powerview:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["powerview*"]

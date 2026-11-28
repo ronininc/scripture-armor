@@ -1,0 +1,14 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+pywinrm = {extras = ["credssp"], version = "*"}
+
+[dev-packages]
+ansible = "==8.5.0"
+pywinrm = "==0.4.3"
+
+[requires]
+python_version = "3.11"

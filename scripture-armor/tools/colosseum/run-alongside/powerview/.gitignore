@@ -1,0 +1,23 @@
+*.swp
+*.ccache
+*.pfx
+.claude
+__pycache__
+powerview.egg-info
+powerview.py.egg-info
+build
+dist
+powerview-venv
+venv
+.venv
+CLAUDE.md
+.python-version
+uv.lock
+win-libs
+ghidraScripts
+# tests/ was historically a local scratch area. Track committed test modules
+# so new ones are not silently ignored; keep ignoring scratch/fixture files.
+tests/*
+!tests/__init__.py
+!tests/test_*.py
+docs

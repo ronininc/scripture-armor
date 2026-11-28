@@ -1,0 +1,1184 @@
+.\" generated with Ronn-NG/v0.10.1
+.\" http://github.com/apjanke/ronn-ng/tree/0.10.1
+.TH "TERMINUSDB" "1" "November 2026" ""
+.SH "NAME"
+\fBterminusdb\fR \- command line interface to the terminusdb Graph DBMS
+.SH "SYNOPSIS"
+\fBterminusdb [command subcommand positional_arguments] flags\fR
+.SH "DESCRIPTION"
+The terminusdb(1) command line tool allows users to interact with a database, allowing common operations such as querying (and updating), database creation, data ingestion and maintainence\.
+.SH "COMMANDS"
+terminusdb accepts a command, sometimes followed by a subcommand\. The accepted commands are given here, along with their arguments\.
+.SS "help"
+\fBterminusdb help\fR
+.P
+Display help regarding terminusdb\.
+.TP
+\fB\-m\fR, \fB\-\-markdown\fR=[value]
+generate help as markdown
+.SS "test"
+\fBterminusdb test OPTIONS\fR
+.P
+Run internal TerminusDB tests\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for \fBtest\fR command
+.TP
+\fB\-t\fR, \fB\-\-test\fR=[value]
+Run a specific test
+.SS "serve"
+\fBterminusdb serve OPTIONS\fR
+.P
+Run the TerminusDB server\.
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+Print help for \fBserve\fR command
+.TP
+\fB\-i\fR, \fB\-\-interactive\fR=[value]
+Run server in interactive mode
+.TP
+\fB\-m\fR, \fB\-\-memory\fR=[value]
+Run server in\-memory, without a persistent store\. Takes a password as an optional argument\. The in\-memory store will be initialized with an admin account with the given password\. If absent, the admin account will have 'root' as a password\.
+.TP
+\fB\-p\fR, \fB\-\-port\fR=[value]
+Port to listen on\. Overrides TERMINUSDB_SERVER_PORT (default 6363)\.
+.TP
+\fB\-s\fR, \fB\-\-store\fR=[value]
+Storage root directory\. Overrides TERMINUSDB_STORE and TERMINUSDB_SERVER_DB_PATH (default ~~/\.terminusdb)\. The db lives at \fIroot\fR/db, vectorlink at \fIroot\fR/vectorlink\.
+.SS "mcp"
+\fBterminusdb mcp OPTIONS\fR
+.TS
+allbox;
+Run an MCP (Model Context Protocol) server on stdin/stdout against the local store\. No port is opened\. Connect a client such as Claude Code with \fBclaude mcp add terminusdb \-\- terminusdb mcp\fR\. Configuration is via environment variables: TERMINUSDB_STORE (storage root \(em the db lives at \fIroot\fR/db, vectorlink at \fIroot\fR/vectorlink; default ~/\.terminusdb) or the legacy TERMINUSDB_SERVER_DB_PATH (db dir directly), TERMINUSDB_INDEXER_BACKEND (semantic indexer \(em the embedded vectorlink backend is selected automatically at startup when an OpenAI\-compatible endpoint such as Ollama answers on localhost:11434, VECTORLINK_EMBED_URL to point elsewhere; set vectorlink	http_vectorlink	none explicitly to override), TERMINUSDB_MEMORY_PASSWORD (run in\-memory without a persistent store, with the value as admin password \(em empty means 'root')\.
+.TE
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+Print help for \fBmcp\fR command
+.SS "list"
+\fBterminusdb list OPTIONS\fR
+.P
+List available databases\. [DEPRECATED]
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBlist\fR command
+.TP
+\fB\-b\fR, \fB\-\-branches\fR=[value]
+also describe the available branches
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return a JSON as the result of the \fBlist\fR command
+.SS "optimize"
+\fBterminusdb optimize DB_SPEC OPTIONS\fR
+.P
+Optimize a database (including _system and _meta)\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBoptimize\fR command
+.SS "query"
+\fBterminusdb query DB_SPEC QUERY OPTIONS\fR
+.P
+Query a database\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBquery\fR command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-o\fR, \fB\-\-optimize\fR=[value]
+allow query reordering
+.TP
+\fB\-l\fR, \fB\-\-library\fR=[value]
+Add a WOQL library to use for defined predicates\.
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+return results as a json object
+.SS "push"
+\fBterminusdb push DB_SPEC\fR
+.P
+Push a branch\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBpush\fR command
+.TP
+\fB\-b\fR, \fB\-\-branch\fR=[value]
+set the origin branch for push
+.TP
+\fB\-e\fR, \fB\-\-remote\-branch\fR=[value]
+set the branch on the remote for push
+.TP
+\fB\-r\fR, \fB\-\-remote\fR=[value]
+the name of the remote to use
+.TP
+\fB\-x\fR, \fB\-\-prefixes\fR=[value]
+send prefixes for database
+.TP
+\fB\-t\fR, \fB\-\-token\fR=[value]
+machine access token
+.TP
+\fB\-u\fR, \fB\-\-user\fR=[value]
+the user on the remote
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+the password on the remote
+.SS "clone"
+\fBterminusdb clone URI <DB_SPEC>\fR
+.P
+Clone a database (into DB_SPEC)\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBclone\fR command
+.TP
+\fB\-t\fR, \fB\-\-token\fR=[value]
+machine access token
+.TP
+\fB\-u\fR, \fB\-\-user\fR=[value]
+the user on the remote
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+the password on the remote
+.TP
+\fB\-o\fR, \fB\-\-organization\fR=[value]
+organizational owner of the cloned database
+.TP
+\fB\-l\fR, \fB\-\-label\fR=[value]
+label to use for this database
+.TP
+\fB\-r\fR, \fB\-\-remote\fR=[value]
+remote to use for this database
+.TP
+\fB\-c\fR, \fB\-\-comment\fR=[value]
+long description of the cloned database
+.TP
+\fB\-b\fR, \fB\-\-public\fR=[value]
+whether the cloned database is to be public
+.SS "pull"
+\fBterminusdb pull BRANCH_SPEC\fR
+.P
+Pull a branch from a database\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBpull\fR command
+.TP
+\fB\-e\fR, \fB\-\-remote\-branch\fR=[value]
+set the branch on the remote for pull
+.TP
+\fB\-r\fR, \fB\-\-remote\fR=[value]
+the name of the remote to use
+.TP
+\fB\-t\fR, \fB\-\-token\fR=[value]
+machine access token
+.TP
+\fB\-u\fR, \fB\-\-user\fR=[value]
+the user on the remote
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+the password on the remote
+.SS "fetch"
+\fBterminusdb fetch DB_SPEC\fR
+.P
+fetch data from a remote\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBfetch\fR command
+.TP
+\fB\-r\fR, \fB\-\-remote\fR=[value]
+the name of the remote to use
+.TP
+\fB\-t\fR, \fB\-\-token\fR=[value]
+machine access token
+.TP
+\fB\-u\fR, \fB\-\-user\fR=[value]
+the user on the remote
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+the password on the remote
+.SS "rebase"
+\fBterminusdb rebase TO_DATABASE_SPEC FROM_DATABASE_SPEC OPTIONS\fR
+.P
+Rebase a database with commits from FROM_DATABASE_SPEC into TO_DATABASE_SPEC\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrebase\fR command
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+The author of the rebase
+.SS "squash"
+\fBterminusdb squash DATABASE_SPEC OPTIONS\fR
+.P
+Squash a commit\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBsquash\fR command
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+output result status as JSON
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.SS "rollup"
+\fBterminusdb rollup DATABASE_SPEC OPTIONS\fR
+.P
+Creates an optimisation layer for queries on the given commit\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrollup\fR command
+.SS "bundle"
+\fBterminusdb bundle DATABASE_SPEC OPTIONS\fR
+.P
+Create a pack for a given DATABASE_SPEC that can then be reconsistuted with \fBterminusdb unbundle\fR\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBbundle\fR command
+.TP
+\fB\-o\fR, \fB\-\-output\fR=[value]
+file name to use for pack output file (defaults to descriptor based name)\.
+.SS "unbundle"
+\fBterminusdb unbundle DATABASE_SPEC FILE OPTIONS\fR
+.P
+Unbundle a bundle file\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBunbundle\fR command
+.SS "diff"
+\fBterminusdb diff [Path] OPTIONS\fR
+.P
+Create a diff between two JSONs, a JSON and a commit (path required), or two commits (path required)\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdiff\fR command
+.TP
+\fB\-b\fR, \fB\-\-before\fR=[value]
+JSON document which is the \fIbefore\fR
+.TP
+\fB\-a\fR, \fB\-\-after\fR=[value]
+JSON document which is the \fIafter\fR
+.TP
+\fB\-k\fR, \fB\-\-keep\fR=[value]
+Skeleton of the document to retain as context
+.TP
+\fB\-c\fR, \fB\-\-copy\-value\fR, \fB\-\-copy_value\fR=[value]
+Maintain explit copies of diffs in lists
+.TP
+\fB\-u\fR, \fB\-\-unfold\fR=[value]
+Expand subdocuments inline when comparing documents from commits
+.TP
+\fB\-d\fR, \fB\-\-docid\fR=[value]
+document id to use for comparisons
+.TP
+\fB\-p\fR, \fB\-\-before_commit\fR, \fB\-\-before\-commit\fR=[value]
+Commit or branch of the \fIbefore\fR document(s)
+.TP
+\fB\-s\fR, \fB\-\-after_commit\fR, \fB\-\-after\-commit\fR=[value]
+Commit or branch of the \fIafter\fR document(s)
+.TP
+\fB\-n\fR, \fB\-\-start\fR=[value]
+How many diff results to skip before returning (ignored if not comparing resources)
+.TP
+\fB\-l\fR, \fB\-\-count\fR=[value]
+Number of results to return (ignored if not comparing resources)
+.SS "apply"
+\fBterminusdb apply [Path] OPTIONS\fR
+.P
+Apply a diff to path which is obtained from the differences between two commits
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBapply\fR command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-k\fR, \fB\-\-keep\fR=[value]
+Skeleton of the document to retain as context
+.TP
+\fB\-t\fR, \fB\-\-type\fR=[value]
+Variety of commit to create on apply (currently only squash)
+.TP
+\fB\-\-graph\-type\fR, \fB\-\-graph_type\fR=[value]
+Merge both graphs, schema only, or instance only
+.TP
+\fB\-f\fR, \fB\-\-match\-final\-state\fR, \fB\-\-match_final_state\fR=[value]
+Allow conflicting patch to apply if patch would yield the same final state
+.TP
+\fB\-p\fR, \fB\-\-before_commit\fR, \fB\-\-before\-commit\fR=[value]
+Commit of the \fIbefore\fR document(s)
+.TP
+\fB\-s\fR, \fB\-\-after_commit\fR, \fB\-\-after\-commit\fR=[value]
+Commit of the \fIafter\fR document(s)
+.SS "log"
+\fBterminusdb log DB_SPEC\fR
+.P
+Get the log for a branch given by DB_SPEC\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBlog\fR command
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+return log as JSON
+.TP
+\fB\-s\fR, \fB\-\-start\fR=[value]
+How far back in commit log to start giving results
+.TP
+\fB\-c\fR, \fB\-\-count\fR=[value]
+Number of results to return
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR=[value]
+Give back additional information on commits
+.SS "history"
+\fBterminusdb history DB_SPEC\fR
+.P
+Get the history for a given document by id in DB_SPEC\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBhistory\fR command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+The id of the document to provide history for
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+return history as JSON
+.TP
+\fB\-s\fR, \fB\-\-start\fR=[value]
+How far back in commit history to start giving results
+.TP
+\fB\-k\fR, \fB\-\-created\fR=[value]
+return time of creation (does not report all history)
+.TP
+\fB\-u\fR, \fB\-\-updated\fR=[value]
+return time of last update (does not report all history)
+.TP
+\fB\-c\fR, \fB\-\-count\fR=[value]
+Number of results to return
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR=[value]
+give back schema update information
+.SS "enrich\-history"
+\fBterminusdb enrich\-history DB_SPEC\fR
+.P
+Enrich legacy commits with document change tracking metadata\. Required before using fast=true on the history endpoint\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBenrich\-history\fR command
+.TP
+\fB\-f\fR, \fB\-\-force\fR=[value]
+force re\-enrichment of all commits, even those already enriched
+.TP
+\fB\-d\fR, \fB\-\-diagnose\fR=[value]
+diagnose enrichment: print what each commit would produce without writing
+.SS "reset"
+\fBterminusdb reset BRANCH_SPEC COMMIT_OR_COMMIT_SPEC\fR
+.P
+Reset the branch at BRANCH_SPEC to the COMMIT_OR_COMMIT_SPEC
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBreset\fR command
+.SS "migration"
+\fBterminusdb migration BRANCH_SPEC\fR
+.P
+Reset the branch at BRANCH_SPEC to the COMMIT_OR_COMMIT_SPEC
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBmigration\fR command
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-o\fR, \fB\-\-operations\fR=[value]
+operations to perform on the schema
+.TP
+\fB\-t\fR, \fB\-\-target\fR=[value]
+resource with a schema as migration target
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR=[value]
+give back schema update information
+.TP
+\fB\-d\fR, \fB\-\-dry_run\fR=[value]
+provide information about what would occur if the operations were performed
+.SS "concat"
+\fBterminusdb concat DB_SPEC\fR
+.P
+Concatenate any number of space\-separated COMMIT_SPEC or BRANCH_SPEC (provided they are base layers only) passed on standard\-input into a commit on DB_SPEC
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBconcat\fR command
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return a JSON readable commit identifier
+.SS "branch create"
+\fBterminusdb branch create BRANCH_SPEC OPTIONS\fR
+.P
+Create a branch\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBbranch create\fR sub command
+.TP
+\fB\-o\fR, \fB\-\-origin\fR=[value]
+the origin branch to use (false for none)
+.SS "branch delete"
+\fBterminusdb branch delete BRANCH_SPEC OPTIONS\fR
+.P
+Delete a branch\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBbranch delete\fR sub command
+.SS "db list"
+\fBterminusdb list DB_SPEC [\.\. DB_SPECN] OPTIONS\fR
+.P
+List available databases\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBlist\fR command
+.TP
+\fB\-b\fR, \fB\-\-branches\fR=[value]
+also describe the available branches
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR=[value]
+return lots of metadata
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return a JSON as the result of the \fBlist\fR command
+.SS "db create"
+\fBterminusdb db create DATABASE_SPEC OPTIONS\fR
+.P
+Create a database\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdb create\fR sub command
+.TP
+\fB\-o\fR, \fB\-\-organization\fR=[value]
+organizational owner of the database
+.TP
+\fB\-l\fR, \fB\-\-label\fR=[value]
+label to use for this database
+.TP
+\fB\-c\fR, \fB\-\-comment\fR=[value]
+long description of this database
+.TP
+\fB\-p\fR, \fB\-\-public\fR=[value]
+whether this database is to be public
+.TP
+\fB\-k\fR, \fB\-\-schema\fR=[value]
+whether to use a schema
+.TP
+\fB\-d\fR, \fB\-\-data_prefix\fR, \fB\-\-data\-prefix\fR=[value]
+uri prefix to use for data
+.TP
+\fB\-s\fR, \fB\-\-schema_prefix\fR, \fB\-\-schema\-prefix\fR=[value]
+uri prefix to use for schema
+.TP
+\fB\-x\fR, \fB\-\-prefixes\fR=[value]
+additional defined prefixes in JSON
+.SS "db delete"
+\fBterminusdb db delete DATABASE_SPEC OPTIONS\fR
+.P
+Delete a database\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdb delete\fR sub command
+.TP
+\fB\-o\fR, \fB\-\-organization\fR=[value]
+organizational owner of the database
+.TP
+\fB\-f\fR, \fB\-\-force\fR=[value]
+force the deletion of the database (unsafe)
+.SS "db update"
+\fBterminusdb db update DATABASE_SPEC OPTIONS\fR
+.P
+Update a database setting the OPTIONS in an existing database\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdb update\fR sub command
+.TP
+\fB\-l\fR, \fB\-\-label\fR=[value]
+label to use for this database
+.TP
+\fB\-c\fR, \fB\-\-comment\fR=[value]
+long description of this database
+.TP
+\fB\-p\fR, \fB\-\-public\fR=[value]
+whether this database is to be public
+.TP
+\fB\-k\fR, \fB\-\-schema\fR=[value]
+whether to use a schema
+.TP
+\fB\-x\fR, \fB\-\-prefixes\fR=[value]
+Explicitly defined prefix set (in JSON)
+.SS "doc insert"
+\fBterminusdb doc insert DATABASE_SPEC OPTIONS\fR
+.P
+Insert documents\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdoc insert\fR sub command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-g\fR, \fB\-\-graph_type\fR, \fB\-\-graph\-type\fR=[value]
+graph type (instance or schema)
+.TP
+\fB\-r\fR, \fB\-\-require\-migration\fR=[value]
+require an inferred migration (assuming this is a schema change)
+.TP
+\fB\-x\fR, \fB\-\-allow\-destructive\-migration\fR=[value]
+allow inferred migration to be destructive (assuming this is a schema change)
+.TP
+\fB\-d\fR, \fB\-\-data\fR=[value]
+document data
+.TP
+\fB\-j\fR, \fB\-\-raw_json\fR, \fB\-\-raw\-json\fR=[value]
+inserts as raw json
+.TP
+\fB\-s\fR, \fB\-\-merge_repeats\fR, \fB\-\-merge\-repeats\fR=[value]
+merge repeated documents into a single document record
+.TP
+\fB\-f\fR, \fB\-\-full_replace\fR, \fB\-\-full\-replace\fR=[value]
+delete all previous documents and substitute these
+.TP
+\fB\-z\fR, \fB\-\-compress_ids\fR, \fB\-\-compress\-ids\fR=[value]
+return compressed / minimized ids using default prefixes
+.SS "doc delete"
+\fBterminusdb doc delete DATABASE_SPEC OPTIONS\fR
+.P
+Delete documents\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdoc delete\fR sub command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-g\fR, \fB\-\-graph_type\fR, \fB\-\-graph\-type\fR=[value]
+graph type (instance or schema)
+.TP
+\fB\-r\fR, \fB\-\-require\-migration\fR=[value]
+require an inferred migration (assuming this is a schema change)
+.TP
+\fB\-x\fR, \fB\-\-allow\-destructive\-migration\fR=[value]
+allow inferred migration to be destructive (assuming this is a schema change)
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+document id to delete
+.TP
+\fB\-t\fR, \fB\-\-type\fR=[value]
+document type to delete
+.TP
+\fB\-d\fR, \fB\-\-data\fR=[value]
+document data
+.TP
+\fB\-n\fR, \fB\-\-nuke\fR=[value]
+nuke all documents
+.SS "doc replace"
+\fBterminusdb doc replace DATABASE_SPEC OPTIONS\fR
+.P
+Replace documents\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdoc replace\fR sub command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-g\fR, \fB\-\-graph_type\fR, \fB\-\-graph\-type\fR=[value]
+graph type (instance or schema)
+.TP
+\fB\-r\fR, \fB\-\-require\-migration\fR=[value]
+require an inferred migration (assuming this is a schema change)
+.TP
+\fB\-x\fR, \fB\-\-allow\-destructive\-migration\fR=[value]
+allow inferred migration to be destructive (assuming this is a schema change)
+.TP
+\fB\-d\fR, \fB\-\-data\fR=[value]
+document data
+.TP
+\fB\-j\fR, \fB\-\-raw_json\fR, \fB\-\-raw\-json\fR=[value]
+replace as raw json
+.TP
+\fB\-s\fR, \fB\-\-merge_repeats\fR, \fB\-\-merge\-repeats\fR=[value]
+merge repeated documents into a single document record
+.TP
+\fB\-c\fR, \fB\-\-create\fR=[value]
+create document if it does not exist
+.TP
+\fB\-z\fR, \fB\-\-compress_ids\fR, \fB\-\-compress\-ids\fR=[value]
+return compressed / minimized ids using default prefixes
+.SS "doc get"
+\fBterminusdb doc get DATABASE_SPEC OPTIONS\fR
+.P
+Query documents\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBdoc get\fR sub command
+.TP
+\fB\-g\fR, \fB\-\-graph_type\fR, \fB\-\-graph\-type\fR=[value]
+graph type (instance or schema)
+.TP
+\fB\-s\fR, \fB\-\-skip\fR=[value]
+number of documents to skip
+.TP
+\fB\-c\fR, \fB\-\-count\fR=[value]
+number of documents to return
+.TP
+\fB\-m\fR, \fB\-\-minimized\fR=[value]
+return minimized prefixes
+.TP
+\fB\-l\fR, \fB\-\-as_list\fR, \fB\-\-as\-list\fR=[value]
+return results as a JSON list (as opposed to JSON\-lines)
+.TP
+\fB\-u\fR, \fB\-\-unfold\fR=[value]
+include subdocuments, or only subdocument ids
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+id of document to retrieve
+.TP
+\fB\-\-ids\fR=[value]
+list of document ids to retrieve
+.TP
+\fB\-t\fR, \fB\-\-type\fR=[value]
+type of document to retrieve
+.TP
+\fB\-z\fR, \fB\-\-compress_ids\fR, \fB\-\-compress\-ids\fR=[value]
+return compressed / minimized ids using default prefixes
+.TP
+\fB\-q\fR, \fB\-\-query\fR=[value]
+document query search template
+.SS "role create"
+\fBterminusdb role create ROLE_NAME ACTION_1 \.\. ACTION_N OPTIONS\fR
+.P
+Create a new role with the listed actions\. Actions may be any of: "create_database", "delete_database", "class_frame", "clone", "fetch", "push", "branch", "rebase", "instance_read_access", "instance_write_access", "schema_read_access", "schema_write_access", "meta_read_access", "meta_write_access", "commit_read_access", "commit_write_access", "manage_capabilities", "search", "search_snippets", "reindex_write", "woql_main_exec", "woql_logic_exec", "woql_logic_read", "woql_logic_write", "woql_other_exec", "woql_search", "woql_instance_read", "woql_instance_write", "woql_schema_read", "woql_schema_write"
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrole create\fR sub command
+.SS "role delete"
+\fBterminusdb role create ROLE_ID_OR_ROLE_NAME\fR
+.P
+Delete a role from the system database
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrole delete\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as a role Id rather than a name\.
+.SS "role update"
+\fBterminusdb role update ROLE_ID_OR_ROLE_NAME ACTIONS OPTIONS\fR
+.P
+Update a role from the system database
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrole update\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as a role Id rather than a name\.
+.SS "role get"
+\fBterminusdb role get <ROLE_ID_OR_ROLE_NAME>\fR
+.P
+Get a role description from name or id, or all roles if unspecified\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBrole get\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as a role id rather than a name\.
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return answer as a JSON document
+.SS "organization create"
+\fBterminusdb organization create ORGANIZATION_NAME\fR
+.P
+Create an organization with a given name\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBorganization create\fR sub command
+.SS "organization delete"
+\fBterminusdb organization delete ORGANIZATION_NAME_OR_ID\fR
+.P
+Create an organization with a given name or id\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBorganization delete\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as an organization id rather than a name\.
+.SS "organization get"
+\fBterminusdb organization get <ORGANIZATION_NAME_OR_ID>\fR
+.P
+Get an organization from its name or id, or list all if unspecified\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBorganization get\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as an organization id rather than a name\.
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return answer as a JSON document
+.SS "user create"
+\fBterminusdb user create USER\fR
+.P
+Create a user with a given name USER
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBuser create\fR sub command
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+Specify the password to use for the user
+.SS "user delete"
+\fBterminusdb organization delete USER\fR
+.P
+Delete a user with a given name or ID\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBuser delete\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as an organization id rather than a name\.
+.SS "user get"
+\fBterminusdb user get <USER_NAME_OR_ID>\fR
+.P
+Get a user from its name or id, or list all if unspecified\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBorganization get\fR sub command
+.TP
+\fB\-i\fR, \fB\-\-id\fR=[value]
+Interpret argument as an organization id rather than a name\.
+.TP
+\fB\-c\fR, \fB\-\-capability\fR=[value]
+Report on all capabilities of this user\.
+.TP
+\fB\-j\fR, \fB\-\-json\fR=[value]
+Return answer as a JSON document
+.SS "user password"
+\fBterminusdb user password USER\fR
+.P
+Change password for user USER
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBuser create\fR sub command
+.TP
+\fB\-p\fR, \fB\-\-password\fR=[value]
+Specify the password to use for the user
+.SS "capability grant"
+\fBterminusdb capability grant USER SCOPE ROLE1 <\|\.\|\.\|\.ROLEN>\fR
+.P
+Grant ROLE1 \|\.\|\.\|\. ROLEN over SCOPE to USER
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBstore init\fR sub command
+.TP
+\fB\-s\fR, \fB\-\-scope_type\fR, \fB\-\-scope\-type\fR=[value]
+Should the scope be interpreted as a \fBdatabase\fR (default) or an \fBorganization\fR\. If \fBids\fR is specified then the parameters are assumed to be ids rather than names\.
+.SS "capability revoke"
+\fBterminusdb capability revoke USER SCOPE ROLE1 <\|\.\|\.\|\.ROLEN>\fR
+.P
+Revoke ROLE1 \|\.\|\.\|\. ROLEN over SCOPE from USER
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBstore init\fR sub command
+.TP
+\fB\-s\fR, \fB\-\-scope_type\fR, \fB\-\-scope\-type\fR=[value]
+Should the scope be interpreted as a \fBdatabase\fR (default) or an \fBorganization\fR\. If \fBids\fR is specified then the parameters are assumed to be ids rather than names\.
+.SS "store init"
+\fBterminusdb store init OPTIONS\fR
+.P
+Initialize a store for TerminusDB\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBstore init\fR sub command
+.TP
+\fB\-k\fR, \fB\-\-key\fR=[value]
+key to use for admin login
+.TP
+\fB\-f\fR, \fB\-\-force\fR=[value]
+force the creation of a new store even when one already exists
+.SS "triples dump"
+\fBterminusdb triples dump GRAPH_SPEC\fR
+.P
+Dump an RDF string\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBtriples dump\fR sub command
+.TP
+\fB\-f\fR, \fB\-\-format\fR=[value]
+format of RDF (can be one of: [turtle])
+.SS "triples update"
+\fBterminusdb triples update GRAPH_SPEC FILE\fR
+.P
+Update from an RDF file (replaces current content)\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBtriples update\fR sub command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-f\fR, \fB\-\-format\fR=[value]
+format of RDF (can be one of: [turtle])
+.SS "triples load"
+\fBterminusdb triples load GRAPH_SPEC FILE\fR
+.P
+Load triples from RDF file (Appending new)\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBtriples load\fR sub command
+.TP
+\fB\-m\fR, \fB\-\-message\fR=[value]
+message to associate with the commit
+.TP
+\fB\-a\fR, \fB\-\-author\fR=[value]
+author to place on the commit
+.TP
+\fB\-f\fR, \fB\-\-format\fR=[value]
+format of RDF (can be one of: [turtle])
+.SS "remote add"
+\fBterminusdb remote add DATABASE_SPEC REMOTE_NAME REMOTE_LOCATION OPTIONS\fR
+.P
+Add a remote\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBremote add\fR sub command
+.SS "remote remove"
+\fBterminusdb remote remove DATABASE_SPEC REMOTE_NAME OPTIONS\fR
+.P
+Remove a remote\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBremote remove\fR sub command
+.SS "remote set\-url"
+\fBterminusdb remote set\-url DATABASE_SPEC REMOTE_NAME REMOTE_LOCATION OPTIONS\fR
+.P
+Set the URL of a remote\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBremote set\-url\fR sub command
+.SS "remote get\-url"
+\fBterminusdb remote get\-url DATABASE_SPEC REMOTE_NAME OPTIONS\fR
+.P
+Get the URL of a remote\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBremote get\-url\fR sub command
+.TP
+\fB\-r\fR, \fB\-\-remote\fR=[value]
+the name of the remote to use
+.SS "remote list"
+\fBterminusdb remote list DATABASE_SPEC OPTIONS\fR
+.P
+List remotes\.
+.TP
+\fB\-\-impersonate\fR=[value]
+impersonate a particular user
+.TP
+\fB\-h\fR, \fB\-\-help\fR=[value]
+print help for the \fBremote list\fR sub command
+.SH "SYNTAX"
+The designation of databases, repositories, the associated commit graph of a database, and various graphs as used in the above command requires the use of an appropriate descriptor path which is referred to as the DB_SPEC\.
+.TP
+\fB_system\fR
+This is the system meta\-data, which contains the user information, organization information and database records\.
+.TP
+\fB<organization>/<database>\fR
+This is the most basic descriptor path and actually refers to the more specific default path \fB<organization>/<database>/local/branch/main\fR\.
+.TP
+\fB<organization>/<database>/_meta\fR
+This is the repository graph associated with \fBdatabase\fR\. It contains information about the local repository and all known remotes\.
+.TP
+\fB<organization>/<database>/<repository>\fR
+This is a longer form database designator which specifies which respository we would like to address\. It refers implicitly to \fB<organization>/<database>/<repository>/branch/main\fR\.
+.TP
+\fB<organization>/<database>/<repository>/_commits\fR
+The commit graph associated with a given database\. This graph contains metadata about branch histories with their commit objects including the authorship and time\.
+.TP
+\fB<organization>/<database>/<repository>/branch/<branch>\fR
+The most specific branch descriptor, allows you to address a branch other than main\.
+.TP
+\fB<organization>/<database>/<repository>/commit/<commit>\fR
+The descriptor which allows an individual commit to be addressed directly\.
+.P
+For commands that refer to a GRAPH_SPEC, it should be a DB_SPEC (specifying the precise branch if a database) followed by one of:
+.IP "\(bu" 4
+\fBDB_SPEC/instance\fR
+.IP "\(bu" 4
+\fBDB_SPEC/schema\fR
+.IP "" 0
+.P
+For example:
+.P
+\fBterminusdb triples dump admin/people/local/branch/main/schema\fR
+.SH "ENVIRONMENT"
+.TP
+\fBTERMINUSDB_SERVER_NAME\fR
+Set the servername to use for\fBterminusdb serve\fR\. Default is \fB127\.0\.0\.1\fR\.
+.TP
+\fBTERMINUSDB_SERVER_PORT\fR
+Set the port to use for\fBterminusdb serve\fR\. Default is \fB6363\fR\.
+.TP
+\fBTERMINUSDB_SERVER_WORKERS\fR
+Set the number of worker threads to use for \fBterminusdb serve\fR\. Default is \fB8\fR\.
+.TP
+\fBTERMINUSDB_SERVER_MAX_TRANSACTION_RETRIES\fR
+Set the transaction retry count\. Default is \fB3\fR\.
+.TP
+\fBTERMINUSDB_SERVER_DB_PATH\fR
+Set the location of the storage volume to be used by \fBterminusdb\fR operations\. Can be addressed relative to current path using \fB\./\fR\fIpath\fR\. Default is \fB\./storage/db\fR\.
+.TP
+\fBTERMINUSDB_SERVER_JWT_PUBLIC_KEY_PATH\fR
+Set the public key path for JWT\. Default is \fB''\fR\.
+.TP
+\fBTERMINUSDB_SERVER_JWT_PUBLIC_KEY_ID\fR
+Set the public key identifier for JWT\. Default is \fB''\fR\.
+.TP
+\fBTERMINUSDB_CONSOLE_BASE_URL\fR
+Set the console javascript load URL\. Default is \fBhttps://cdn\.terminusdb\.com/js_libs/terminusdb_console/dev\fR\.
+.TP
+\fBTERMINUSDB_AUTOLOGIN_ENABLED\fR
+If \fBtrue\fR then attempt to login automatically with default password\. Default is \fBtrue\fR\.
+.TP
+\fBTERMINUSDB_SERVER_PACK_DIR\fR
+Location of the prolog pack directory if loading third party modules\.
+.TP
+\fBTERMINUSDB_SERVER_TMP_PATH\fR
+Path to use for temporary files\.
+.TP
+\fBTERMINUSDB_IGNORE_REF_AND_REPO_SCHEMA\fR
+Assume that ref and repo operations are inherently correct\.
+.SH "EXIT STATUS"
+.TP
+0
+Successfully program execution\. Associated with \fBapi:success\fR\.
+.TP
+1
+A generic failure of the API to carry out the operation\. Associated with \fBapi:failure\fR\.
+.TP
+2
+The resource which was being requested was not found\. Associated with \fBapi:not_found\fR\.
+.TP
+13
+The user attempted to carry out an operation without appropriately authorizing or without permission\. Associated with \fBapi:unauthorized\fR or \fBapi:forbidden\fR\.
+.TP
+13
+Unauthorized access attempted\. Associated with \fBapi:unauthorized\fR\.
+.TP
+126
+An api command was attempted which is not possible\. Associated with \fBapi:method_not_allowed\fR\.
+.TP
+131
+Internal server error\. Associated with \fBapi:server_error\fR\.
+.SH "EXAMPLES"
+.TP
+\fBterminusdb db create admin/foo\fR
+Create a database in the organization \fBadmin\fR with the identifier \fBfoo\fR\.
+.TP
+\fBterminusdb db create admin/foo \-\-label="Foo"\fR
+Create a database in the organization \fBadmin\fR with the identifier \fBfoo\fR and name \fBFoo\fR\.
+.SH "COPYRIGHT"
+Copyright 2021 TerminusDB
+.P
+Licensed under the Apache License, Version 2\.0 (the "License"); you may not use this file except in compliance with the License\. You may obtain a copy of the License at
+.P
+http://www\.apache\.org/licenses/LICENSE\-2\.0
+.P
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied\. See the License for the specific language governing permissions and limitations under the License\.
+.SH "AUTHORS"
+Gavin Mendel\-Gleason \fIgavin@terminusdb\.com\fR
+.P
+Matthijs van Otterdijk \fImatthijs@terminusdb\.com\fR
+.P
+Robin de Rooij \fIrobin@terminusdb\.com\fR
+.P
+Anne Ogborn \fIanne@swi\-prolog\.org\fR
+.P
+Dmytri Kleiner \fIdk@terminusdb\.com\fR
+.P
+Paulo Moura \fIhttps://github\.com/pmoura\fR
+.P
+Sean Leather \fIsean@terminusdb\.com\fR

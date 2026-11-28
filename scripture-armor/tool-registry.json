@@ -91,17 +91,21 @@
     {
       "id": "colosseum-a-006",
       "displayName": "VECTR",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/vectr",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-a-007",
       "displayName": "Infection Monkey",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/infection-monkey",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-a-008",
       "displayName": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-b-001",
@@ -130,7 +134,9 @@
     {
       "id": "colosseum-b-004",
       "displayName": "Counterfit",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/counterfit",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-c-001",
@@ -167,7 +173,7 @@
     {
       "id": "colosseum-c-005",
       "displayName": "KrbRelayUp",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-c-006",
@@ -180,12 +186,14 @@
     {
       "id": "colosseum-c-007",
       "displayName": "ForgeCert",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-c-008",
       "displayName": "PKINITtools",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/pkinittools",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-c-009",
@@ -214,7 +222,9 @@
     {
       "id": "colosseum-d-003",
       "displayName": "WebClientServiceScanner",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/webclientservicescanner",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-004",
@@ -253,12 +263,16 @@
     {
       "id": "colosseum-d-009",
       "displayName": "MANSPIDER",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/manspider",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-010",
       "displayName": "PowerView",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/powerview",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-011",
@@ -279,7 +293,9 @@
     {
       "id": "colosseum-d-013",
       "displayName": "Grouper2",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/grouper2",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-014",
@@ -308,7 +324,7 @@
     {
       "id": "colosseum-d-016",
       "displayName": "SharpStay / PowerLurk",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-d-017",
@@ -321,12 +337,14 @@
     {
       "id": "colosseum-d-018",
       "displayName": "JuicyPotatoNG",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/juicypotatong",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-019",
       "displayName": "PrintSpoofer",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-020",
@@ -339,12 +357,14 @@
     {
       "id": "colosseum-d-021",
       "displayName": "SharpUp",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-d-022",
       "displayName": "Nanodump",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/nanodump",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-023",
@@ -365,7 +385,7 @@
     {
       "id": "colosseum-d-025",
       "displayName": "SafetyKatz",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-d-026",
@@ -378,7 +398,9 @@
     {
       "id": "colosseum-d-027",
       "displayName": "SharpView",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/sharpview",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-028",
@@ -391,17 +413,19 @@
     {
       "id": "colosseum-d-029",
       "displayName": "Invoke-Obfuscation",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/invoke-obfuscation",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-030",
       "displayName": "Chameleon",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-d-031",
       "displayName": "SharpUnhooker",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-032",
@@ -414,12 +438,12 @@
     {
       "id": "colosseum-d-033",
       "displayName": "AMSI.fail",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-034",
       "displayName": "EtwPatcher",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-035",
@@ -429,12 +453,14 @@
     {
       "id": "colosseum-d-036",
       "displayName": "Backstab",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-037",
       "displayName": "Terminus",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/terminus",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-d-038",
@@ -479,7 +505,7 @@
     {
       "id": "colosseum-d-043",
       "displayName": "ssh-agent-hijack",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-d-044",
@@ -513,7 +539,9 @@
     {
       "id": "colosseum-e-004",
       "displayName": "TokenTactics",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/tokentactics",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-e-005",
@@ -552,7 +580,9 @@
     {
       "id": "colosseum-e-010",
       "displayName": "SkyArk",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/skyark",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-e-011",
@@ -565,7 +595,9 @@
     {
       "id": "colosseum-e-012",
       "displayName": "ScoutSuite",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/scoutsuite",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-e-013",
@@ -586,7 +618,9 @@
     {
       "id": "colosseum-e-015",
       "displayName": "aws_consoler",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/aws-consoler",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-e-016",
@@ -623,7 +657,7 @@
     {
       "id": "colosseum-f-003",
       "displayName": "BatchQL",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-f-004",
@@ -668,12 +702,14 @@
     {
       "id": "colosseum-f-009",
       "displayName": "LFISuite / Kadimus",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-f-010",
       "displayName": "XSStrike",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/xsstrike",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-f-011",
@@ -707,7 +743,9 @@
     {
       "id": "colosseum-f-015",
       "displayName": "LDAPFragger",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/ldapfragger",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-f-016",
@@ -748,7 +786,7 @@
     {
       "id": "colosseum-f-022",
       "displayName": "Corsy / CORScanner",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-f-023",
@@ -766,7 +804,7 @@
     {
       "id": "colosseum-f-025",
       "displayName": "ds_store_exp",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-f-026",
@@ -779,7 +817,7 @@
     {
       "id": "colosseum-f-027",
       "displayName": "BypassWAF",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-f-028",
@@ -802,7 +840,7 @@
     {
       "id": "colosseum-f-031",
       "displayName": "ShadowWorkers",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-f-032",
@@ -844,7 +882,7 @@
     {
       "id": "colosseum-f-037",
       "displayName": "redis-rogue-server / RedisWriteFile",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-g-001",
@@ -865,12 +903,16 @@
     {
       "id": "colosseum-g-003",
       "displayName": "GitRob",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/gitrob",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-g-004",
       "displayName": "Confused",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/confused",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-h-001",
@@ -891,12 +933,16 @@
     {
       "id": "colosseum-h-003",
       "displayName": "kube-hunter",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/kube-hunter",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-h-004",
       "displayName": "deepce",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/deepce",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-h-005",
@@ -949,7 +995,7 @@
     {
       "id": "colosseum-h-011",
       "displayName": "Pipeline-Goat / Cacheract",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-h-012",
@@ -986,7 +1032,9 @@
     {
       "id": "colosseum-i-002",
       "displayName": "LinEnum",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/linenum",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-i-003",
@@ -1007,7 +1055,9 @@
     {
       "id": "colosseum-i-005",
       "displayName": "Traitor",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/traitor",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-i-006",
@@ -1028,12 +1078,16 @@
     {
       "id": "colosseum-i-008",
       "displayName": "SwiftBelt",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/swiftbelt",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-i-009",
       "displayName": "LaZagne",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/lazagne",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-i-010",
@@ -1046,7 +1100,7 @@
     {
       "id": "colosseum-i-011",
       "displayName": "KeeThief / KeeFarce",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-i-012",
@@ -1128,7 +1182,9 @@
     {
       "id": "colosseum-j-007",
       "displayName": "macchanger",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/macchanger",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-j-008",
@@ -1162,7 +1218,9 @@
     {
       "id": "colosseum-j-012",
       "displayName": "fierce",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/fierce",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-j-013",
@@ -1231,7 +1289,7 @@
     {
       "id": "colosseum-k-005",
       "displayName": "Universal Radio Hacker",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-k-006",
@@ -1281,7 +1339,9 @@
     {
       "id": "colosseum-k-012",
       "displayName": "gps-sdr-sim (shielded lab only)",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/gps-sdr-sim",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-l-001",
@@ -1310,12 +1370,16 @@
     {
       "id": "colosseum-m-001",
       "displayName": "ISF",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/isf",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-m-002",
       "displayName": "PLCScan",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/plcscan",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-m-003",
@@ -1357,27 +1421,37 @@
     {
       "id": "colosseum-o-004",
       "displayName": "godoh",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/godoh",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-o-005",
       "displayName": "Steghide",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/steghide",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-o-006",
       "displayName": "Cloakify",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/cloakify",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-o-007",
       "displayName": "quiet",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/quiet",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-o-008",
       "displayName": "ggwave",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/ggwave",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-p-001",
@@ -1427,7 +1501,9 @@
     {
       "id": "colosseum-q-004",
       "displayName": "Sherlock",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/sherlock",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-r-001",
@@ -1464,17 +1540,17 @@
     {
       "id": "colosseum-r-005",
       "displayName": "DeepFaceLive",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-clone-failed"
     },
     {
       "id": "colosseum-r-006",
       "displayName": "Bob",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-s-001",
       "displayName": "PowerCLI / vCenter tools",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-s-002",
@@ -1516,7 +1592,7 @@
     {
       "id": "colosseum-s-007",
       "displayName": "PyRFC / Bizploit / Meta-SAP",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-s-008",
@@ -1582,17 +1658,19 @@
     {
       "id": "colosseum-t-009",
       "displayName": "Hak5 (Rubber Ducky / Bash Bunny)",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/hak5",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-t-010",
       "displayName": "PoisonTap",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-license"
     },
     {
       "id": "colosseum-t-011",
       "displayName": "RFIDler",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-t-012",
@@ -1622,12 +1700,12 @@
     {
       "id": "colosseum-t-017",
       "displayName": "Kayak / UDSim",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-t-018",
       "displayName": "rowhammer-test / TRRespass",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-u-001",
@@ -1647,12 +1725,14 @@
     {
       "id": "colosseum-u-004",
       "displayName": "SigPloit",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/sigploit",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-u-005",
       "displayName": "ROS-PenTesting / ROS2-Security-Tools",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-u-006",
@@ -1670,12 +1750,16 @@
     {
       "id": "colosseum-v-002",
       "displayName": "PadBuster",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/padbuster",
+      "defaultStage": "rea",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-v-003",
       "displayName": "Untwister",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/untwister",
+      "defaultStage": "rea",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-v-004",
@@ -1685,7 +1769,7 @@
     {
       "id": "colosseum-v-005",
       "displayName": "OQS-OpenSSL",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-license-noassertion"
     },
     {
       "id": "colosseum-v-006",
@@ -1722,17 +1806,23 @@
     {
       "id": "colosseum-v-010",
       "displayName": "Mythril",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/mythril",
+      "defaultStage": "rea",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-v-011",
       "displayName": "CRXcavator",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/crxcavator",
+      "defaultStage": "rea",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-v-012",
       "displayName": "ExtAnalysis",
-      "unavailable": "not-landed"
+      "toolPath": "tools/colosseum/run-alongside/extanalysis",
+      "defaultStage": "rea",
+      "form": "run-alongside"
     },
     {
       "id": "colosseum-v-013",
@@ -1774,27 +1864,27 @@
     {
       "id": "colosseum-v-017",
       "displayName": "air-gap covert-channel PoCs (research)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-v-018",
       "displayName": "LED/optical PoCs (research)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-v-019",
       "displayName": "GPU memory dump PoCs (research)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-v-020",
       "displayName": "CareLink/Medtronic decoders (lab research)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-v-021",
       "displayName": "OpenQKD harnesses (category)",
-      "unavailable": "not-landed"
+      "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-a-002-invoke-atomicredteam",

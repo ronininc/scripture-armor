@@ -1,0 +1,16 @@
+*~
+\#*\#
+.\#*
+.deps
+*.index*
+**/*.md
+**/.git*
+httpd.log
+docs
+!docs/openapi.yaml
+storage
+tmp
+**/target
+**/*.so
+**/*.dylib
+terminusdb

@@ -1,0 +1,192 @@
+<img
+  src="https://github.com/terminusdb/terminusdb-web-assets/blob/master/readmes/terminusdb/TerminusDB-Logo-Colour_3.png"
+  alt="TerminusDB Logo"
+  width="30%"
+  align="center"
+/>
+
+---
+
+[![Native Build](https://github.com/terminusdb/terminusdb/actions/workflows/native-build.yml/badge.svg?branch=main&event=push)](https://github.com/terminusdb/terminusdb/actions/workflows/native-build.yml)
+[![Docker Build](https://github.com/terminusdb/terminusdb/actions/workflows/docker-images-publish.yml/badge.svg?branch=main)](https://github.com/terminusdb/terminusdb/actions/workflows/docker-images-publish.yml)
+
+[![Issues](https://img.shields.io/github/issues/terminusdb/terminusdb)](https://github.com/terminusdb/terminusdb/issues)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+
+## TerminusDB is a Knowledge Graph Database with Version Control
+
+**TerminusDB is the open-source knowledge graph database with git-like version control for graphs and vectors. Branch, merge, diff and hybrid search any commit.**
+
+TerminusDB allows you to link JSON and JSON-LD documents in a semantic knowledge graph through a powerful [document API](https://terminusdb.com/docs/document-insertion). It's designed as a system of record, making data management collaborative, versioned, and queryable.
+
+### Key Features
+
+- **Revision Control**: Commits for every update — track changes over time
+- **JSON Diff and Patch**: Differences between commits can be applied as patches
+- **Push/Pull/Clone**: Communicate diffs between nodes using familiar git-like operations
+- **Time-Travel Queries**: Query any state of the database at any historical commit
+- **Document + Knowledge Graph**: Link JSON documents in a knowledge graph using JSON-LD
+- **Multimodal**: Support for REST API, GraphQL, WOQL and using RDF semantics
+- **Goal seeking**: Built in unification, path queries, and a datalog logic engine
+
+### Join the community
+
+If TerminusDB looks useful to you, please **star the repo** ⭐ so you can find it again. Questions or ideas? Talk with us and other graph builders on **[Discord](https://discord.gg/yTJKAma)**.
+
+## Getting Started
+
+The easiest way to install TerminusDB as a developer is by following the [10-minutes docker getting started manual](https://terminusdb.com/docs/get-started/) with the latest [Docker TerminusDB Image](https://hub.docker.com/r/terminusdb/terminusdb-server). It can be installed locally using [Snap](https://snapcraft.io/terminusdb) as both git-for-data client and server to perform push and pull. Docker brings the server component, and snap the ability to try TerminusDB on the command line, for example for ML/Ops and AI use cases requiring deterministic symbolic AI processing.
+
+For deployments, copy the [docker-compose.yml](./docker-compose.yml) file from the repository.
+
+> **Try the 12.1 release candidate:** the [vectorsearch/](./vectorsearch/) folder has a docker compose setup for `12.1-rc` with built-in vector search and local embeddings (no API key needed). It is a release candidate, not a final release. See [vectorsearch/README.md](./vectorsearch/README.md).
+
+1. Add the following to a `.env` file in the source directory:
+
+```shell
+# Database administrator's password (required)
+TERMINUSDB_ADMIN_PASS=
+
+```
+
+Notes:
+ * TERMINUSDB_ADMIN_PASS is mandatory and must be set.
+
+
+1. `docker compose up`
+
+You should be able to view TerminusDB running by default at `localhost:6363`
+
+> If you're installing TerminusDB on Windows with Docker, follow the comprehensive guide for [TerminusDB on Windows with Docker]([https://dfrnt.com/blog/2023-02-25-run-terminusdb-on-windows-with-docker/](https://terminusdb.com/docs/install-terminusdb-docker-windows/)).
+
+You can also install TerminusDB from [Source Code](https://terminusdb.com/docs/install-terminusdb-from-source-code).
+
+## Usage
+
+### Quick Start with CLI
+
+Once installed, you can start using TerminusDB immediately. Here's a simple example creating a person with friends (or use the [Manual and more in-depth 15-minutes Getting Started Guide](https://terminusdb.com/docs/first-15-minutes/)):
+
+```shell
+terminusdb db create admin/example1
+terminusdb doc insert --graph_type=schema admin/example1 <<EOF
+{ "@id" : "Person",
+  "@type" : "Class",
+  "name" : "xsd:string",
+  "occupation" : "xsd:string",
+  "friends" : { "@type" : "Set",
+                "@class" : "Person" }}
+EOF
+terminusdb doc insert admin/example1 --message='adding Gavin' <<EOF
+{ "@type" : "Person","name" : "Gavin", "occupation" : "Coder"}
+EOF
+```
+
+### Key Resources
+
+- **[What is TerminusDB](https://terminusdb.com/docs/terminusdb-explanation/)**: Why TerminusDB is a unique Graph Database
+- **[Getting Started Guide](https://terminusdb.com/docs/get-started/)**: Complete onboarding tutorial
+- **[Document API](https://terminusdb.com/docs/document-insertion)**: Working with JSON documents
+- **[GraphQL Guide](https://terminusdb.com/docs/graphql-basics)**: Query your knowledge graph with GraphQL
+- **[WOQL](https://terminusdb.com/docs/what-is-datalog/)**: Web Object Query Language fundamentals
+- **[Release Notes](docs/RELEASE_NOTES.md)**: Latest changes and version history
+- **[TerminusDB Enterprise]()**: Full JSON-LD, Turtle, and RDF/XML documents, enterprise features, very fast commit history queries, higher write performance, clustering, API for data product backup and restore (beyond command line tools) 
+
+Found an issue in the docs? Please [open an issue or pull request](https://github.com/dfrnt-labs/terminusdb-docs-static) in our documentation repo or here.
+
+## Community
+
+Come visit us on **[Discord](https://discord.gg/yTJKAma)** to:
+
+- Ask questions and get help
+- Share your projects and use cases
+- Contribute to discussions
+- Stay updated on the latest developments
+
+### Client Libraries
+
+TerminusDB provides official client libraries for multiple languages:
+
+- 🐍 **[Python Client (v12)](https://pypi.org/project/terminusdb/)**: Full-featured Python library for TerminusDB
+- 🌐 **[JavaScript Client (v12)](https://www.npmjs.com/package/terminusdb)**: Browser and Node.js support
+- 🦀 **[Rust Client](https://github.com/ParapluOU/terminusdb-rs)**: Full-featured Rust library for TerminusDB, community contribution
+- 🔮 **[Elixir Client](https://hex.pm/packages/terminusdb_client)**: An idiomatic Elixir client, community contribution
+
+### What's New in Version 12
+
+[TerminusDB 12](https://github.com/terminusdb/terminusdb/releases/tag/v12.0.7) is maintained by the Gettier team and used in production today by many organizations. Now engineered for financial and industrial use cases with high precision math, temporal reasoning, and enterprise support. Version 12 additions by the [Gettier](https://gettier.ai?utm_source=github_terminusdb) team include:
+
+- **[Allen Integer Algebra and Temporal Reasoning](https://terminusdb.com/docs/woql-interval-algebra/)**: Support for temporal reasoning and storage of XSD time datatypes including temporal interval classification, storage and life cycle management with datalog reasoning
+- **[Range Queries over Succinct Data](https://terminusdb.com/docs/woql-triple-slice/)**: Extremely fast range queries with constant time retrieval over arbitrary size ordered data, which is great for knowledge graph processing over timestamp, numeric, and interval ranges; with strong temporal reasoning and classification
+- **[Raw JSON support](https://terminusdb.com/docs/raw-json/)**: Raw JSON support for documents where each object is only stored once (deduplicated) with unlimited size (seen up to 100mb JSON document loads)
+- **[JSON Git-for-Data (Linked Data)](https://terminusdb.com/docs/git-for-data-reference/)**: Git for data for JSON, JSON-LD, XML and Turtle documents with schema control (and also for deduplicated raw JSON documents)
+- **[REST API](https://terminusdb.com/docs/rest-api)**: Use REST API as a proper graph query language with deep link discovery, path queries and linked data
+- **[Arbitrary Precision xsd:decimal](https://terminusdb.com/docs/xsd-data-types/#xsd-decimal)**: Arbitrary rational precision xsd:decimal mathematics, including high precision JSON decimals over the wire for JSON, GraphQL and WOQL, see [ISO/IEC 21778:2017](https://www.iso.org/standard/71616.html)
+- **[GraphQL Support](https://terminusdb.com/docs/graphql-basics)**: Use GraphQL as a proper graph query language with deep link discovery and path queries
+- **[WOQL Datalog](https://terminusdb.com/docs/what-is-datalog)**: Use WOQL as a goal-seeking problem-solving toolbox, complete with triples across and within documents, path queries and variables unification
+- **[Schema Constraints](https://terminusdb.com/docs/schema-reference-guide/)**: Use schema constraints to enforce data quality and consistency, including for advanced typing
+- **`@unfoldable` Documents**: Unfold subdocuments within a frame to add all relevant data in one place
+- **`@shared` Documents with arbitrary IRI**: Load documents with arbitrary IRIs with cascading delete graph semantics
+- **`@metadata` Support**: Include additional metadata in document frames, including Markdown-formatted data
+## Documentation
+
+Full documentation is available at **[https://terminusdb.com/docs](https://terminusdb.com/docs/get-started-with-terminusdb/)**.
+
+## Contributing
+
+We welcome contributions from the community! Whether you're fixing bugs, adding features, or improving documentation, your help is appreciated.
+
+### How to Contribute
+
+1. **Fork the repository** and create your feature branch
+2. **Run tests** to ensure everything works: `make dev && ./terminusdb test`
+3. **Write clear commit messages** with descriptive titles
+4. **Submit a Pull Request** to the main branch
+
+### Development Setup
+
+Quick start for contributors:
+
+```bash
+# Clone your fork
+git clone git@github.com:[your_username]/terminusdb.git
+cd terminusdb
+
+# Build the project
+make dev
+
+# Start test server
+./tests/terminusdb-test-server.sh start
+
+# Run tests
+npx mocha tests/test/*.js
+```
+
+For detailed development instructions, coding conventions, and testing guidelines, see **[CONTRIBUTING.md](docs/CONTRIBUTING.md)**.
+
+### Reporting Issues
+
+Found a bug? Have a feature request? Please [open an issue](https://github.com/terminusdb/terminusdb/issues) using the bug template, with:
+
+- Clear description of the problem or suggestion
+- Steps to reproduce (for bugs)
+- Expected vs. actual behavior
+- Your environment details (OS, TerminusDB version)
+
+### Recognition
+
+<a href="https://trendshift.io/repositories/125203?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-125203" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/125203/monthly?language=Prolog" alt="terminusdb/terminusdb | #1 Prolog Repository Of The Month on Trendshift" width="250" height="55"/></a>
+
+## Community
+
+- ⭐ **Star the repo** so you can find it again.
+- 💬 **Join us on [Discord](https://discord.gg/yTJKAma)** to ask questions and share what you build.
+
+## License and copyright
+
+Copyright (c) 2026 [Gettier](https://gettier.ai). TerminusDB is licensed under the **Apache License 2.0**.
+
+You may obtain a copy of the license at: http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
