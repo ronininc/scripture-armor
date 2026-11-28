@@ -33,7 +33,7 @@ function renderRunTerminal(feed){
  if(!entries.length)return;
  const run=entries[0].run,lines=entries.filter(e=>e.run===run).reverse();
  el.dataset.read='1';
- if(el.replaceChildren){el.replaceChildren();for(const e of lines){const row=document.createElement('div');if(/FAILED/.test(e.message))row.className='rt-fail';row.textContent=e.message;el.append(row);}el.scrollTop=el.scrollHeight;}
+ if(el.replaceChildren){el.replaceChildren();const stamps=entries.filter(e=>e.run===run).map(e=>Date.parse(e.at)).filter(n=>Number.isFinite(n));if(stamps.length){const done=lines.some(l=>/\[verdict\]|FAILED/.test(l.message));const latest=Math.max(...stamps);const head=document.createElement('div');head.className='rt-dim';head.textContent=done?('LAST RUN — COMPLETED '+new Date(latest).toLocaleTimeString()+(Date.now()-latest>60000?' — NOT A LIVE RUN':'')):'RUN IN PROGRESS';el.append(head);}for(const e of lines){const row=document.createElement('div');if(/FAILED/.test(e.message))row.className='rt-fail';row.textContent=e.message;el.append(row);}el.scrollTop=el.scrollHeight;}
 }
 window.renderRunTerminal=renderRunTerminal;
 function pollTerm(){call('/api/status').then(s=>renderRunTerminal(s.feed||[])).catch(()=>{});}

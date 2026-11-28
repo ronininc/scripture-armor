@@ -81,6 +81,8 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var statusShown = -1
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
   private var nativeReviewBusy = false
+  private var nativeReviewBusySince: Date?
+  private var webProbeBusySince: Date?
   private var webProbe: WebProbe?
   private var webProbeBusy = false
   private var originalReviewReceipts: [String:String] = [:]
@@ -482,11 +484,27 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     NSApp.terminate(nil)
   }
 
+  // Busy-flag claims with staleness expiry (2026-11-27 fix): a flag
+  // whose owner died without clearing it must never refuse work
+  // forever. A probe cannot legitimately run past its 90-second hard
+  // timer, and a native request cannot outlive its 45-second timeout,
+  // so any flag older than those bounds is stale by construction.
+  private func claimProbe() -> Bool {
+    if webProbeBusy, let since = webProbeBusySince, Date().timeIntervalSince(since) < 120 { return false }
+    webProbeBusy = true; webProbeBusySince = Date(); return true
+  }
+  private func releaseProbe() { webProbeBusy = false; webProbeBusySince = nil }
+  private func claimNative() -> Bool {
+    if nativeReviewBusy, let since = nativeReviewBusySince, Date().timeIntervalSince(since) < 60 { return false }
+    nativeReviewBusy = true; nativeReviewBusySince = Date(); return true
+  }
+  private func releaseNative() { nativeReviewBusy = false; nativeReviewBusySince = nil }
+
   private func nativeReviewRequest(_ route: String, body: [String: Any]) {
-    guard !nativeReviewBusy, let base = dashboardURL,
+    guard let base = dashboardURL,
           ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
-    nativeReviewBusy = true
+    guard claimNative() else { return }
     var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval:45)
     request.httpMethod = "POST"
     request.setValue(base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/")), forHTTPHeaderField:"Origin")
@@ -497,7 +515,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     session.dataTask(with:request) { [weak self] data, response, error in
       session.finishTasksAndInvalidate()
       DispatchQueue.main.async {
-        guard let self else { return }; self.nativeReviewBusy = false
+        guard let self else { return }; self.releaseNative()
         guard let data, error == nil, data.count <= 1024*1024,
               var result = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else {
           if route == "/api/review/native-batch" {
@@ -514,6 +532,14 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
           }
           if route == "/api/review/native-firewall-install" {
             self.deliverFirewallInstall(["ok": false, "error": "The firewall install request did not finish."])
+            return
+          }
+          if route == "/api/review/native-webtest" {
+            // The service holds this response until the whole run —
+            // arsenal pass included — finishes, which outlasts the
+            // 45-second request timeout by design. The run's own
+            // terminal and feed lines are its receipt; a shell-side
+            // timeout here is expected, never an alert.
             return
           }
           let alert=NSAlert(); alert.messageText="Review did not finish"; alert.informativeText="No removal receipt was received. The file is not reported as removed."; alert.runModal(); return
@@ -623,12 +649,12 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
           let root = window.contentView, let base = dashboardURL else { return }
     clipboardBusy = true
-    webProbeBusy = true
+    webProbeBusy = true; webProbeBusySince = Date()
     let probe = WebProbe()
     webProbe = probe
     probe.run(url: url, hostView: root) { [weak self] record in
       guard let self else { return }
-      self.webProbeBusy = false
+      self.releaseProbe()
       self.webProbe = nil
       guard let endpoint = URL(string: "/api/review/native-webtest", relativeTo: base)?.absoluteURL else { self.clipboardBusy = false; return }
       var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 45)
@@ -662,14 +688,13 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   }
 
   private func runWebTest(_ urlString: String) {
-    guard !webProbeBusy, let url = URL(string: urlString), url.scheme?.lowercased() == "https",
-          let root = window.contentView else { return }
-    webProbeBusy = true
+    guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
+          let root = window.contentView, claimProbe() else { return }
     let probe = WebProbe()
     webProbe = probe
     probe.run(url: url, hostView: root) { [weak self] record in
       guard let self else { return }
-      self.webProbeBusy = false
+      self.releaseProbe()
       self.webProbe = nil
       self.nativeReviewRequest("/api/review/native-webtest", body: ["url": urlString, "probe": record])
     }
@@ -791,13 +816,13 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
           let body = message.body as? [String:Any], body.count == 1,
           let id = body["id"] as? String, UUID(uuidString:id) != nil,
           let sourcePath = originalReviewReceipts[id] else { return }
-    nativeReviewBusy = true
+    nativeReviewBusy = true; nativeReviewBusySince = Date()
     let alert = NSAlert(); alert.alertStyle = .critical
     alert.messageText = "Permanently remove the flagged original file?"
     alert.informativeText = "File: \(sourcePath)\n\nThis removes only the exact unchanged file tied to this review. It bypasses Trash and cannot guarantee SSD forensic erasure, remove unknown copies, or undo prior activity. Cancel preserves the original. No administrator credentials are requested."
     alert.addButton(withTitle:"Cancel"); alert.addButton(withTitle:"Permanently Remove")
     alert.beginSheetModal(for:window) { [weak self] response in
-      self?.nativeReviewBusy = false
+      self?.releaseNative()
       guard response == .alertSecondButtonReturn else { return }
       self?.nativeReviewRequest("/api/review/eject-original", body:["id":id,"confirm":"PERMANENTLY_REMOVE_REVIEWED_FILE"])
     }

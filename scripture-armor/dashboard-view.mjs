@@ -113,7 +113,7 @@ export function paintToolActivity(document,term,coverage,activity) {
  coverage.textContent=activity.reported?(activity.reported+' tools reported activity this run · '+activity.counts.completed+' completed · '+activity.counts.skipped+' skipped · '+activity.counts.failed+' failed · '+activity.counts.notObserved+' not observed.'):'No tools reported activity this run.';
  term.scrollTop=term.scrollHeight;
 }
-export function renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText, checkout }) {
+export function renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText, checkout, version }) {
 const TERMS_TEXT = termsText, armorCheckout = checkout;
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Scripture Armor</title><style>
 @font-face{font-family:'Uncial Antiqua';src:url(data:font/woff2;base64,${FONT_WOFF2_B64}) format('woff2');font-weight:400;font-style:normal;font-display:swap}
@@ -260,7 +260,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 #paletteGroups{max-height:66vh;overflow-y:auto}
 .status-badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0 12px}.status-badge{border:1px solid var(--line);padding:9px;background:var(--panel-deep)}.status-badge b,.status-badge span{display:block}.status-badge span{color:var(--muted);margin-top:4px}.status-badge[data-tone="verified"]{border-color:var(--green-deep)}.status-badge[data-tone="inactive"]{border-color:var(--danger-deep)}.corpus-title{margin:14px 0 6px;color:var(--gold-text);font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}.count-note{color:var(--muted);font-size:11px;margin:3px 0 8px}
 </style></head><body><main class="shell">
-<div class="top"><span class="version">INSTALLER V1.2.9</span><span class="label">SCRIPTURE ARMOR</span></div>
+<div class="top"><span class="version">INSTALLER V${version || '0.0.0'}</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}${reportLogo ? `<img id="reportCrest" alt="" src="data:image/png;base64,${reportLogo}" hidden>` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
 <nav class="views" aria-label="Home surface views"><button type="button" class="view-btn on" data-view="home">HOME</button><button type="button" class="view-btn" data-view="account">ACCOUNT</button><button type="button" class="view-btn" data-view="palette">PALETTE</button></nav>
 <p id="feedback" role="status" aria-live="polite"></p>
