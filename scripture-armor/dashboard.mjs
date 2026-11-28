@@ -554,7 +554,7 @@ async function webTestResponse(input,res) {
       try {
         term('[arsenal] calling the full arsenal in sequence…');
         const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => toolActivity(runId, input.url, toolId, stage, state, status) });
-        term('[arsenal] done — ' + arsenal.verified + ' callable, ' + arsenal.skipped + ' skipped with reason, ' + arsenal.failed + ' failed');
+        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable, ' + arsenal.skipped + ' skipped with reason, ' + arsenal.failed + ' failed');
       } catch (error) { feed('arsenal', 'The arsenal pass could not run: ' + error.message); }
       term('[verdict] danger '+String(result.risk.level||'unknown').toUpperCase()+' — '+result.webTest.findings.length+' behavior finding'+(result.webTest.findings.length===1?'':'s')+', '+(result.findings||[]).length+' source finding'+((result.findings||[]).length===1?'':'s'));
       return json(res,200,{ok:true,review:result,headroom,runId,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
