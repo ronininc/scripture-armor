@@ -146,7 +146,14 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
     const metadata = installationProvider?.();
     const installationId = metadata?.installationId, installationEvidenceRef = metadata?.installationEvidenceRef;
     if (!/^[a-f0-9]{64}$/.test(installationId || '') || !/^local-metadata-sha256:[a-f0-9]{64}$/.test(installationEvidenceRef || '')) throw new Error('Trusted local installation metadata is required.');
-    const result = await request(action + '-installation', { installationId, installationEvidenceRef });
+    const payload = { installationId, installationEvidenceRef };
+    // Trial machine anchor: the provider may also supply a machineHash —
+    // a SHA-256 of the platform hardware UUID (the UUID itself never
+    // leaves the device). It is forwarded only when it is exactly
+    // 64-hex; anything else is omitted, and the server treats absence
+    // as no anchor evidence, never as a fresh machine.
+    if (/^[a-f0-9]{64}$/.test(metadata?.machineHash || '')) payload.machineHash = metadata.machineHash;
+    const result = await request(action + '-installation', payload);
     if (result.status !== 200 && !(['reserve', 'resume'].includes(action) && result.status === 201)) throw new Error('Installation capacity could not be confirmed. Access remains locked.');
     if (result.body?.installationId !== installationId || result.body?.quotaReservationOnly !== true || result.body?.deviceAdmissionGranted !== false
       || (action === 'check' && (result.body?.ok !== true || result.body?.active !== true || result.body?.installationId !== installationId))
