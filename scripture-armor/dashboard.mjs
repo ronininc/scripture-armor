@@ -452,6 +452,7 @@ function status() {
     activated: activatedNow,
     account: account.state(),
     protection,
+    protectionAt: protectionCheckedAt ? new Date(protectionCheckedAt).toISOString() : null,
     firewall: firewallState,
     verdict,
     repositoryReview:repositoryReview.state(),

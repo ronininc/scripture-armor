@@ -48,6 +48,12 @@ export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), stale
     const sectionChecked = count(section.checked), sectionDeferred = count(section.deferred ?? section.inaccessible);
     corpus.push({key:String(section.key||section.label||'section'),label:String(section.label||section.key||'Corpus section'),checked:sectionChecked,deferred:sectionDeferred,remaining:sectionTotal==null?null:Math.max(0,sectionTotal-sectionChecked-sectionDeferred),findings:count(section.findings),total:sectionTotal});
   }
+  // The daemon/routed badges answer to the PROTECTION poll's own
+  // freshness (2026-11-27): they were slaved to the device-scan
+  // sample clock, so the daemon read "Stale" whenever the file
+  // inspection idled for 90 s — while the daemon itself was being
+  // polled fresh every 10 s. Each badge now ages by its own lane.
+  const protectionStale = snapshot.protectionAt ? now - Date.parse(snapshot.protectionAt) > staleAfterMs : stale;
   const daemonConnected = protection.state && !['checking','daemon_unavailable'].includes(protection.state);
   const routed = protection.state === 'routed_work_active';
   const whole = device.wholeDeviceCoverageVerified === true;
@@ -56,8 +62,8 @@ export function buildProtectionBreakdown(snapshot = {}, {now = Date.now(), stale
     latestAt,stale,mode:samples.length>1?'trend':'current',samples,
     current:{checked,awaitingReview:count(device.findings),deferred,remaining},corpus,
     badges:[
-      {key:'daemon',label:'Daemon connection',tone:stale?'unknown':daemonConnected?'verified':protection.state==='daemon_unavailable'?'inactive':'unknown',status:stale?'Stale':daemonConnected?'Connected':protection.state==='daemon_unavailable'?'Disconnected':'Unverified'},
-      {key:'routed',label:'Routed analysis',tone:stale?'unknown':routed?'verified':protection.state==='waiting_for_routed_work'?'inactive':'unknown',status:stale?'Stale':routed?'Active':protection.state==='waiting_for_routed_work'?'Waiting':'Unverified'},
+      {key:'daemon',label:'Daemon connection',tone:protectionStale?'unknown':daemonConnected?'verified':protection.state==='daemon_unavailable'?'inactive':'unknown',status:protectionStale?'Stale':daemonConnected?'Connected':protection.state==='daemon_unavailable'?'Disconnected':'Unverified'},
+      {key:'routed',label:'Routed analysis',tone:protectionStale?'unknown':routed?'verified':protection.state==='waiting_for_routed_work'?'inactive':'unknown',status:protectionStale?'Stale':routed?'Active':protection.state==='waiting_for_routed_work'?'Waiting':'Unverified'},
       {key:'whole',label:'Whole-device coverage',tone:whole?'verified':'unknown',status:whole?'Verified':'Unverified'},
       {key:'firewall',label:'Firewall enforcement',tone:firewall.tone,status:firewall.label,detail:firewall.detail},
     ],
@@ -319,7 +325,7 @@ function renderTerminal(feed,d){
  (${paintToolActivity.toString()})(document,q('#terminal'),q('#terminalCoverage'),activity);
 }
 function renderFindings(feed){
- const done=feed.filter(e=>['scan','clean','file-review','link-review','native-file-review','device-finding'].includes(e.type)).slice(-50).reverse();
+ const done=feed.filter(e=>['scan','web-test','clean','file-review','link-review','native-file-review','device-finding'].includes(e.type)).slice(-50).reverse();
  q('#findings').innerHTML=done.map(e=>{
   let det='';
   if(e.path)det+='<div>Path: '+esc(e.path)+'</div>';
