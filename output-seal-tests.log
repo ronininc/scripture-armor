@@ -1,0 +1,21 @@
+✔ actual hybrid possession and dual signature roundtrip bound to typed identity (2.679542ms)
+✔ fixed purpose rejects absent hybrid keys, audience, wrong key type, malformed ciphertext (0.860333ms)
+✔ existing v4 hybrid encrypt, dual receipt verification, recipient decrypt byte equality (5.341209ms)
+✔ bounded bytes, canonical encoding, fixed audience/language and recipient types (15.910375ms)
+✔ real synthetic daemon enforces owner read token and preserves limited public status (71.314875ms)
+✔ bundled policy separates store and service identity and rejects direct/aliased opposing stores (119.134333ms)
+✔ independent frozen opener requires an explicit absolute identity before reading any store (32.861542ms)
+✔ two synthetic product installs mint different keys and refuse adopting each other without modifying either store (158.628542ms)
+✔ render-only Mac/Linux service templates select separate stores and labels for both products (605.140625ms)
+✔ source guards reject vault aliases, direct symlinks and hardlinks without reading contents (1.390334ms)
+✔ source snapshot checks reject replacement between preview and read (0.775958ms)
+✔ migration refuses active-vault sources and manifests before secret reads or writes (5.785958ms)
+✔ npm files close every local top-level runtime import and include exporter/product policies (7.227209ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1236.502292
