@@ -1,0 +1,29 @@
+✔ rejects oversized terminated and unterminated frames by bytes (0.785583ms)
+✔ allows exact limit and multiple separately bounded frames (0.278584ms)
+✔ bounds remainder after a valid newline (0.410041ms)
+✔ preserves Unicode across every possible byte boundary (0.285458ms)
+✔ rejects malformed UTF8 and validates limit (0.120041ms)
+✔ MAC comparison accepts only canonical 32-byte SHA256 hex and compares decoded values (0.478459ms)
+✔ protected identity rejects changed or malformed HMAC (0.339542ms)
+✔ disk identity verifies then refuses tampering in isolated temporary store (2.696792ms)
+✔ v4 seal/open round-trip keeps signatures and clears derived wrap buffers (3.4185ms)
+✔ seal and unseal clear wrap buffer even when cipher construction throws (1.606083ms)
+✔ actual hybrid possession and dual signature roundtrip bound to typed identity (2.461833ms)
+✔ fixed purpose rejects absent hybrid keys, audience, wrong key type, malformed ciphertext (0.751208ms)
+✔ real synthetic daemon enforces owner read token and preserves limited public status (64.966583ms)
+✔ bundled policy separates store and service identity and rejects direct/aliased opposing stores (120.657083ms)
+✔ independent frozen opener requires an explicit absolute identity before reading any store (35.123917ms)
+✔ two synthetic product installs mint different keys and refuse adopting each other without modifying either store (162.197959ms)
+✔ render-only Mac/Linux service templates select separate stores and labels for both products (641.649625ms)
+✔ source guards reject vault aliases, direct symlinks and hardlinks without reading contents (1.436875ms)
+✔ source snapshot checks reject replacement between preview and read (0.62675ms)
+✔ migration refuses active-vault sources and manifests before secret reads or writes (6.255125ms)
+✔ npm files close every local top-level runtime import and include exporter/product policies (3.037958ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1298.718792
