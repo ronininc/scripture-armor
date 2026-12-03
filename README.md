@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/scripture-armor-logo.png" width="240"></p>
+
 # Scripture Armor
 
 **A sealed vault for your keys, your data, and your software — where nothing gets in or out without the owner's approval.**
