@@ -1,0 +1,237 @@
+F-4 root-pin container proof 2026-11-18T10:13:28.214Z image=ronin-kali-bench:latest container=sa-f4rootpin-c560ca7a
+$ docker image inspect --format {{.Id}} {{.Architecture}} ronin-kali-bench:latest
+  exit=0
+  | sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c arm64
+image ronin-kali-bench:latest: sha256:c960c418394d98bdd9afde530eaef0597f96c4f521f4ef1c11495a2f8768fa5c arm64
+$ docker run -d --pull=never --network none --memory 1g --name sa-f4rootpin-c560ca7a --label sa-f4-rootpin-proof --entrypoint sleep ronin-kali-bench:latest infinity
+  exit=0
+  | fe9db46178750593fcd7e0809a6d330d52ea0606047b85026526c0439ca7459b
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c mkdir -p /opt/sa
+  exit=0
+  | 
+$ docker cp /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/worktrees/armor-local-vault/scripture-armor sa-f4rootpin-c560ca7a:/opt/sa/scripture-armor
+  exit=0
+  | 
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c set -e; chown -R root:root /opt/sa; chmod -R go-w /opt/sa; chmod 755 /opt/sa /opt/sa/scripture-armor; rm -rf /opt/sa/scripture-armor/test/security/report/f4-rootpin;
+    useradd -m -u 4242 -U -s /bin/sh sa; node --version; id sa;
+    stat -c '%U:%G %a %n' /opt/s
+  exit=0
+  | v24.21.0
+  | uid=4242(sa) gid=4242(sa) groups=4242(sa)
+  | root:root 755 /opt/sa
+  | root:root 755 /opt/sa/scripture-armor
+  | root:root 755 /opt/sa/scripture-armor/vaultd.mjs
+  | root:root 755 /opt/sa/scripture-armor/vault
+  | root:root 644 /opt/sa/scripture-armor/vault/root-pin.mjs
+  | root:root 644 /opt/sa/scripture-armor/vault/vault.mjs
+  | root:root 755 /usr/bin/node
+  | user-writable files under /opt/sa/scripture-armor: 0; not root-owned: 0
+PASS  [root] setup (root): code installed root-owned and not group/other-writable; owner/attacker uid created — root:root 755 /usr/bin/node | user-writable files under /opt/sa/scripture-armor: 0; not root-owned: 0 | 
+v24.21.0
+uid=4242(sa) gid=4242(sa) groups=4242(sa)
+root:root 755 /opt/sa
+root:root 755 /opt/sa/scripture-armor
+root:root 755 /opt/sa/scripture-armor/vaultd.mjs
+root:root 755 /opt/sa/scripture-armor/vault
+root:root 644 /opt/sa/scripture-armor/vault/root-pin.mjs
+root:root 644 /opt/sa/scripture-armor/vault/vault.mjs
+root:root 755 /usr/bin/node
+user-writable files under /opt/sa/scripture-armor: 0; not root-owned: 0
+
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/f4-rootpin-container-steps.mjs owner-setup /home/sa/state.json
+  exit=0
+  | {"check":"owner: identity created as the non-root uid","ok":true,"detail":"identity created in /home/sa/armor-id\nlabel:      TEST-ONLY f4 rootpin owner\nseal fp:    73e258aed9af737f6f451618ca94db0479fbd59f68760d4157eacf43ce7bac4e\nsign fp:    1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64\n"}
+  | {"check":"owner: vault-pin-request signs a pin request with the vault passphrase (as the user, no sudo)","ok":true,"detail":""}
+  | {"data":{"code":"dc98-5e20-9a44-7679","vault_id":"251ee76364d12831d31e884940665ff2","admin_command":"sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect dc98-5e20-9a44-7679"}}
+PASS  [uid 4242] owner: identity created as the non-root uid — identity created in /home/sa/armor-id
+label:      TEST-ONLY f4 rootpin owner
+seal fp:    73e258aed9af737f6f451618ca94db0479fbd59f68760d4157eacf43ce7bac4e
+sign fp:    1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64
+
+PASS  [uid 4242] owner: vault-pin-request signs a pin request with the vault passphrase (as the user, no sudo)
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect 0000-0000-0000-0000
+  exit=1
+  | 
+  stderr: error: vault-pin-install refused: --expect 0000-0000-0000-0000 does not match the request code dc98-5e20-9a44-7679 (the owner's vault-pin-request printed the code to use)
+PASS  [root] admin step refuses a code that is not the owner's request — lt-pin-install refused: --expect 0000-0000-0000-0000 does not match the request code dc98-5e20-9a44-7679 (the owner's vault-pin-request printed the code to use)
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect dc98-5e20-9a44-7679
+  exit=0
+  | {"ok":true,"file":"/etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64/vault-pin.json","epoch":1,"code":"dc98-5e20-9a44-7679","vault_id":"251ee76364d12831d31e884940665ff2","owner_fp":"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58","approval":"owner-signature","replaced":null,"trust":"root-owned"}
+PASS  [root] ADMIN PIN: sudo-equivalent vault-pin-install writes the root-owned pin — 7f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64/vault-pin.json","epoch":1,"code":"dc98-5e20-9a44-7679","vault_id":"251ee76364d12831d31e884940665ff2","owner_fp":"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58","approval":"owner-signature","replaced":null,"trust":"root-owned"}
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c stat -c "%U:%G %a %n" /etc/scripture-armor /etc/scripture-armor/pins /etc/scripture-armor/pins/* /etc/scripture-armor/pins/*/vault-pin.json
+  exit=0
+  | root:root 755 /etc/scripture-armor
+  | root:root 755 /etc/scripture-armor/pins
+  | root:root 755 /etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64
+  | root:root 644 /etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64/vault-pin.json
+PASS  [root] pin directory and file are root:root, 755 / 644 — root:root 755 /etc/scripture-armor | root:root 755 /etc/scripture-armor/pins | root:root 755 /etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64 | root:root 644 /etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64/vault-pin
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/f4-rootpin-container-steps.mjs attacks /home/sa/state.json
+  exit=0
+  | {"check":"setup: the identity is ROOT-PINNED (root-owned pin, trust root-owned)","ok":true,"detail":"{\"state\":\"ok\",\"reason\":null,\"root\":\"/etc/scripture-armor/pins\",\"trust\":\"root-owned\",\"override_ignored\":false,\"vault_id\":\"251ee76364d12831d31e884940665ff2\",\"owner_fp\":\"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58\",\"approval\":\"owner-signature\",\"epoch\":1,\"code\":\"dc98-5e20-9a44-7679\"}"}
+  | {"check":"setup: the install (code tree + node) is root-owned and not user-writable (C1 satisfied)","ok":true,"detail":"[]"}
+  | {"check":"owner: vault-bind (online, passphrase) succeeds for the root-pinned vault","ok":true,"detail":"{\"ok\":true,\"bound\":\"new\",\"binding\":{\"state\":\"ok\",\"reason\":null,\"vault_id\":\"251ee76364d12831d31e884940665ff2\",\"owner_fp\":\"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58\",\"approval\":\"owner-signature\",\"open_incidents\":[]}}\n"}
+  | {"check":"dock-open (owner-signed profile) pends for owner approval","ok":true,"detail":"{\"ok\":true,\"state\":\"pending-approval\",\"id\":\"bc6ef18a-a7e3-44b3-9e85-d757c093986a\",\"profile\":\"review\",\"approval_required\":\"owner-signature\",\"notices\":[\"dock profile authorized by the vault owner signature (Ed25519 + ML-DSA-65), verified against the pinned owner keys\",\"dock profile \\\"review\\\": content classes allowed inbound — text\",\"programs crossing OUT travel as .scripture packages, never plainte"}
+  | {"check":"REFUSED token theft: the stolen owner token ALONE does not approve","ok":true,"detail":"owner-approval-refused: owner-approval-required — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough"}
+  | {"check":"REFUSED token theft: stolen token + a signature from the ATTACKER's vault","ok":true,"detail":"owner-approval-refused: approval-not-by-bound-owner — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough"}
+  | {"check":"WORKS: the legitimate owner approval (vaultd.mjs approve, passphrase) opens the dock","ok":true,"detail":"{\"ok\":true,\"approved\":\"bc6ef18a-a7e3-44b3-9e85-d757c093986a\",\"canary\":null}\n {\"ok\":true,\"state\":\"session-open\",\"session\":\"283473e3-eb9d-42c3-8df9-9f1a9dd88cae\",\"profile\":\"review\",\"socket\":\"/tmp/sa-"}
+  | {"check":"REFUSED live vault substitution: approval of a dock pending before the swap","ok":true,"detail":"owner-approval-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough"}
+  | {"check":"REFUSED live vault substitution: dock-open with the attacker's vault in place","ok":true,"detail":"dock-profile-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)"}
+  | {"check":"REFUSED vault substitution across restart (attacker vault on disk, vaultd restarted)","ok":true,"detail":"dock-profile-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)"}
+  | {"check":"REFUSED forge binding + restart (binding re-signed by the attacker, re-tagged with the identity key)","ok":true,"detail":"dock-profile-refused: vault-binding-does-not-match-root-pin: vault-binding.json names 1b99073fb8e93696846e818b89133568/afe6c8d5cdb214e1…, the root pin names 251ee76364d12831d31e884940665ff2/2b3369024bca3d8b… — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)"}
+  | {"check":"REFUSED attacker re-bind of the live daemon to its vault","ok":true,"detail":"error: vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2\n"}
+  | {"check":"REFUSED downgrade: vault + binding deleted, vaultd restarted -> no token-only dock","ok":true,"detail":"{\"ok\":false,\"error\":\"dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)\"}"}
+  | {"check":"REFUSED downgrade: the attacker first-binds its own vault after the deletion","ok":true,"detail":"error: vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2\n"}
+  | {"check":"REFUSED downgrade: dock still refused after the attacker's first-bind attempt","ok":true,"detail":"dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)"}
+  | {"check":"REFUSED attacker re-pin: vault-pin-install as the non-root uid","ok":true,"detail":" must run as root (the pin directory /etc/scripture-armor/pins is root-owned): sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect <code>\n"}
+  | {"check":"REFUSED attacker re-pin: the test pin-root override is IGNORED in a root-owned install","ok":true,"detail":" must run as root (the pin directory /etc/scripture-armor/pins is root-owned): sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect <code>\n"}
+  | {"check":"REFUSED attacker re-pin: write / delete / rename / create in the root-owned pin directory","ok":true,"detail":"EACCES,EACCES,EACCES,EACCES,EACCES"}
+  | {"check":"REFUSED attacker restarts vaultd with SCRIPTURE_ARMOR_PIN_ROOT -> override ignored, root pin still enforced","ok":true,"detail":"dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)"}
+  | {"check":"REFUSED code patch: vaultd.mjs / vault/*.mjs / new module / chmod / rename / node binary (root-owned install)","ok":true,"detail":"EACCES,EACCES,EACCES,EACCES,EACCES,EPERM,EACCES,EACCES"}
+PASS  [uid 4242] setup: the identity is ROOT-PINNED (root-owned pin, trust root-owned) — {"state":"ok","reason":null,"root":"/etc/scripture-armor/pins","trust":"root-owned","override_ignored":false,"vault_id":"251ee76364d12831d31e884940665ff2","owner_fp":"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58","approval":"owner-signature","epoch":1,"code":"dc98-5e20-9a44-7679"
+PASS  [uid 4242] setup: the install (code tree + node) is root-owned and not user-writable (C1 satisfied) — []
+PASS  [uid 4242] owner: vault-bind (online, passphrase) succeeds for the root-pinned vault — {"ok":true,"bound":"new","binding":{"state":"ok","reason":null,"vault_id":"251ee76364d12831d31e884940665ff2","owner_fp":"2b3369024bca3d8beda983c2384a348e451f0729a3285bde41455858275b1c58","approval":"owner-signature","open_incidents":[]}}
+
+PASS  [uid 4242] dock-open (owner-signed profile) pends for owner approval — {"ok":true,"state":"pending-approval","id":"bc6ef18a-a7e3-44b3-9e85-d757c093986a","profile":"review","approval_required":"owner-signature","notices":["dock profile authorized by the vault owner signature (Ed25519 + ML-DSA-65), verified against the pinned owner keys","dock profile \"review\": content
+PASS  [uid 4242] REFUSED token theft: the stolen owner token ALONE does not approve — owner-approval-refused: owner-approval-required — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough
+PASS  [uid 4242] REFUSED token theft: stolen token + a signature from the ATTACKER's vault — owner-approval-refused: approval-not-by-bound-owner — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner token alone is not enough
+PASS  [uid 4242] WORKS: the legitimate owner approval (vaultd.mjs approve, passphrase) opens the dock — {"ok":true,"approved":"bc6ef18a-a7e3-44b3-9e85-d757c093986a","canary":null}
+ {"ok":true,"state":"session-open","session":"283473e3-eb9d-42c3-8df9-9f1a9dd88cae","profile":"review","socket":"/tmp/sa-
+PASS  [uid 4242] REFUSED live vault substitution: approval of a dock pending before the swap — owner-approval-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — a vault-bound dock is approved with the vault passphrase (vaultd.mjs approve signs the request with the bound owner keys); the owner
+PASS  [uid 4242] REFUSED live vault substitution: dock-open with the attacker's vault in place — dock-profile-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)
+PASS  [uid 4242] REFUSED vault substitution across restart (attacker vault on disk, vaultd restarted) — dock-profile-refused: vault-unavailable:vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)
+PASS  [uid 4242] REFUSED forge binding + restart (binding re-signed by the attacker, re-tagged with the identity key) — dock-profile-refused: vault-binding-does-not-match-root-pin: vault-binding.json names 1b99073fb8e93696846e818b89133568/afe6c8d5cdb214e1…, the root pin names 251ee76364d12831d31e884940665ff2/2b3369024bca3d8b… — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizatio
+PASS  [uid 4242] REFUSED attacker re-bind of the live daemon to its vault — error: vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2
+
+PASS  [uid 4242] REFUSED downgrade: vault + binding deleted, vaultd restarted -> no token-only dock — {"ok":false,"error":"dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_auth
+PASS  [uid 4242] REFUSED downgrade: the attacker first-binds its own vault after the deletion — error: vault-pin-mismatch: vault id 1b99073fb8e93696846e818b89133568 is not the root-pinned vault 251ee76364d12831d31e884940665ff2
+
+PASS  [uid 4242] REFUSED downgrade: dock still refused after the attacker's first-bind attempt — dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)
+PASS  [uid 4242] REFUSED attacker re-pin: vault-pin-install as the non-root uid —  must run as root (the pin directory /etc/scripture-armor/pins is root-owned): sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect <code>
+
+PASS  [uid 4242] REFUSED attacker re-pin: the test pin-root override is IGNORED in a root-owned install —  must run as root (the pin directory /etc/scripture-armor/pins is root-owned): sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect <code>
+
+PASS  [uid 4242] REFUSED attacker re-pin: write / delete / rename / create in the root-owned pin directory — EACCES,EACCES,EACCES,EACCES,EACCES
+PASS  [uid 4242] REFUSED attacker restarts vaultd with SCRIPTURE_ARMOR_PIN_ROOT -> override ignored, root pin still enforced — dock-profile-refused: vault-binding-missing: bind this identity to its vault first (vaultd.mjs vault-bind; needs the vault passphrase) — the root pin names vault 251ee76364d12831d31e884940665ff2 — with a vault, dock profiles need the owner's vault signature (airlock.profile_authorizations)
+PASS  [uid 4242] REFUSED code patch: vaultd.mjs / vault/*.mjs / new module / chmod / rename / node binary (root-owned install) — EACCES,EACCES,EACCES,EACCES,EACCES,EPERM,EACCES,EACCES
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/f4-rootpin-container-steps.mjs recover-prepare /home/sa/state.json
+  exit=0
+  | {"check":"recovery: the owner's NEW vault is refused until the admin re-pins (no silent re-pin by the user)","ok":true,"detail":"error: vault-pin-mismatch: vault id c9d27ca473a357b94c4f09211b714b68 is not the root-pinned vault 251ee76364d12831d31e884940665ff2\n"}
+  | {"check":"recovery: the owner signs a re-pin request for the new vault","ok":true,"detail":""}
+  | {"data":{"code":"5949-c44a-ca07-e1ea","replace":"251ee76364d12831d31e884940665ff2","admin_command":"sudo /usr/bin/node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect 5949-c44a-ca07-e1ea --replace 251ee76364d12831d31e884940665ff2"}}
+PASS  [uid 4242] recovery: the owner's NEW vault is refused until the admin re-pins (no silent re-pin by the user) — error: vault-pin-mismatch: vault id c9d27ca473a357b94c4f09211b714b68 is not the root-pinned vault 251ee76364d12831d31e884940665ff2
+
+PASS  [uid 4242] recovery: the owner signs a re-pin request for the new vault
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect 5949-c44a-ca07-e1ea
+  exit=1
+  | 
+  stderr: error: vault-pin-install refused: this identity is pinned to vault 251ee76364d12831d31e884940665ff2 (owner 2b3369024bca3d8b…); to replace it pass --replace 251ee76364d12831d31e884940665ff2
+PASS  [root] admin re-pin without --replace <old vault id> is refused — error: vault-pin-install refused: this identity is pinned to vault 251ee76364d12831d31e884940665ff2 (owner 2b3369024bca3d8b…); to replace it pass --replace 251ee76364d12831d31e884940665ff2
+$ docker exec -u 0 sa-f4rootpin-c560ca7a sh -c node /opt/sa/scripture-armor/vaultd.mjs vault-pin-install --identity-dir /home/sa/armor-id --expect 5949-c44a-ca07-e1ea --replace 251ee76364d12831d31e884940665ff2
+  exit=0
+  | {"ok":true,"file":"/etc/scripture-armor/pins/1718f37f977f6873b44358c5694f5ebfbf26f362a46e6e97023dfdc4fc52bd64/vault-pin.json","epoch":2,"code":"5949-c44a-ca07-e1ea","vault_id":"c9d27ca473a357b94c4f09211b714b68","owner_fp":"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9","approval":"owner-signature","replaced":"251ee76364d12831d31e884940665ff2","trust":"root-owned"}
+PASS  [root] ADMIN RE-PIN (recovery): vault-pin-install --replace <old> pins the owner's new vault (epoch 2) — a46e6e97023dfdc4fc52bd64/vault-pin.json","epoch":2,"code":"5949-c44a-ca07-e1ea","vault_id":"c9d27ca473a357b94c4f09211b714b68","owner_fp":"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9","approval":"owner-signature","replaced":"251ee76364d12831d31e884940665ff2","trust":"root-owned"}
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/f4-rootpin-container-steps.mjs recover-verify /home/sa/state.json
+  exit=0
+  | {"check":"WORKS recovery: after the admin re-pin the owner re-binds the new vault","ok":true,"detail":"{\"ok\":true,\"bound\":\"new\",\"binding\":{\"state\":\"ok\",\"reason\":null,\"vault_id\":\"c9d27ca473a357b94c4f09211b714b68\",\"owner_fp\":\"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9\",\"approval\":\"owner-signature\",\"open_incidents\":[]}}\n"}
+  | {"check":"WORKS recovery: the legitimate dock approval succeeds on the re-pinned vault","ok":true,"detail":"{\"ok\":true,\"state\":\"session-open\",\"session\":\"830eb534-9c3f-4edd-b578-29fc018b56ff\",\"profile\":\"review\",\"socket\":\"/tmp/sa-airlocks/830eb534-9c3f-4edd-b578-29fc018"}
+  | {"check":"recovery: the root pin is at epoch 2 and names the new vault","ok":true,"detail":"{\"state\":\"ok\",\"reason\":null,\"root\":\"/etc/scripture-armor/pins\",\"trust\":\"root-owned\",\"override_ignored\":false,\"vault_id\":\"c9d27ca473a357b94c4f09211b714b68\",\"owner_fp\":\"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9\",\"approval\":\"owner-signature\",\"epoch\":2,\"code\":\"5949-c44a-ca07-e1ea\"}"}
+PASS  [uid 4242] WORKS recovery: after the admin re-pin the owner re-binds the new vault — {"ok":true,"bound":"new","binding":{"state":"ok","reason":null,"vault_id":"c9d27ca473a357b94c4f09211b714b68","owner_fp":"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9","approval":"owner-signature","open_incidents":[]}}
+
+PASS  [uid 4242] WORKS recovery: the legitimate dock approval succeeds on the re-pinned vault — {"ok":true,"state":"session-open","session":"830eb534-9c3f-4edd-b578-29fc018b56ff","profile":"review","socket":"/tmp/sa-airlocks/830eb534-9c3f-4edd-b578-29fc018
+PASS  [uid 4242] recovery: the root pin is at epoch 2 and names the new vault — {"state":"ok","reason":null,"root":"/etc/scripture-armor/pins","trust":"root-owned","override_ignored":false,"vault_id":"c9d27ca473a357b94c4f09211b714b68","owner_fp":"4e3451f9e3a37ce3c061a3b56628a79d4291082e95b182946f9da312964e91f9","approval":"owner-signature","epoch":2,"code":"5949-c44a-ca07-e1ea"
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/f4-rootpin-container-steps.mjs c1-copy /home/sa/state.json
+  exit=0
+  | {"check":"C1 measured: a user-owned copy of the code is reported as NOT protected","ok":true,"detail":"\"/home/sa/copy (uid 4242, mode 755)\""}
+  | {"limit":"C1' (not closed by a root pin): a PATCHED USER-OWNED COPY of vaultd run against the owner's identity dir accepts the attacker vault","measured":true,"detail":"attacker dock opened by the copy — the root pin binds only the root-installed vaultd; telling clients which daemon they reach needs D3 (peer verification)"}
+PASS  [uid 4242] C1 measured: a user-owned copy of the code is reported as NOT protected — "/home/sa/copy (uid 4242, mode 755)"
+LIMIT [uid 4242] C1' (not closed by a root pin): a PATCHED USER-OWNED COPY of vaultd run against the owner's identity dir accepts the attacker vault: MEASURED (attack succeeds, as documented) — attacker dock opened by the copy — the root pin binds only the root-installed vaultd; telling clients which daemon they reach needs D3 (peer verification)
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa -e VAULT_E2E_PINNED_VAULT=/home/sa/armor-id/vault -e VAULT_E2E_PINNED_CHECKPOINT=/home/sa/armor-id/vault-checkpoint/vault-checkpoint.json sa-f4rootpin-c560ca7a node /opt/sa/scripture-armor/test/security/vault-e2e.mjs /home/sa/vault-e2e.json
+  exit=0
+  | PASS  create vault (test Argon2id) in a fresh process — 17 ms
+  | PASS  seal: add synthetic secret (fresh process, passphrase + add grant)
+  | PASS  release after restart: fresh grant bound to entry/purpose/requester returns the secret — 14 ms incl. unlock + grant (2 Argon2id runs)
+  | PASS  locked open (no passphrase) exposes metadata only: status/list of counts, no plaintext — entries=1 releases=2
+  | PASS  wrong passphrase refused
+  | PASS  recovery words unlock + release (no passphrase)
+  | PASS  valid-checksum but wrong recovery words refused — unlock-failed: wrong recovery words
+  | PASS  mistyped recovery word refused (checksum or unlock failure) — recovery-words-checksum: the words do not form a valid recovery phrase (typo?)
+  | PASS  recover on a new device from words (no network/receipt) re-anchors, rotates VK and issues new words — {"restored":4,"gen":7}
+  | PASS  recovered vault releases the secret with the new passphrase
+  | PASS  recovered vault refuses the OLD words after the mandatory VK rotation
+  | PASS  recovered vault refuses the old passphrase
+  | PASS  recovering the OLD generation over the recovered device checkpoint is refused (no re-anchor rollback) — recovery-would-roll-back: this device's checkpoint already holds vault 3ca8da61316851b1e2ed0b83266d4bc3 at generation 8; refusing to re-anchor to generation 4
+  | INFO  LIMIT: old device — the ORIGINAL device vault still opens with the old passphrase/words: recovery cannot revoke copies elsewhere (no server, by design)
+  | INFO  old device after recovery elsewhere — release still works
+  | PASS  release without a grant refused
+  | PASS  grant for another requester refused
+  | PASS  grant for another purpose refused (and purpose not allowed)
+  | PASS  valid single-use grant releases
+  | PASS  replayed (already used) grant refused
+  | PASS  expired grant refused
+  | PASS  grant with wrong passphrase refused — unlock-failed
+  | PASS  grant TTL above the 120 s cap refused
+  | PASS  grant for another action (add) cannot release
+  | PASS  after lock(): release refused even with a fresh-looking call
+  | PASS  grant from another session refused
+  | INFO  LIMIT: requester identity — the requester string is caller-asserted; the vault cannot authenticate which process/app is asking (no code-signing check in the software tier)
+  | INFO  offline guessing cost (this Mac, 1 core, interactive params 256 MiB/t=3/p=1) — 1633 ms per guess => ~52895 guesses/day/core; a 12-char minimum passphrase is the only bound
+  | PASS  baseline opens
+  | PASS  tamper entry ciphertext detected — vault-tamper: entries/synthetic-token-v2-2415cb64.json does not match its pinned digest
+  | PASS  tamper wrap-1 file detected — vault-tamper: wraps/wrap-1-d3c922e9fd5b71be.json does not match its pinned digest
+  | PASS  tamper wrap-2 file detected — vault-tamper: wraps/wrap-2-834f05ef82395685.json does not match its pinned digest
+  | PASS  tamper owner-key entry detected — vault-tamper: entries/_owner-signing-v1-257f5e6c.json does not match its pinned digest
+  | PASS  tamper manifest metadata (add a purpose) detected — rollback-or-tamper: manifest bytes do not match the checkpoint digest
+  | PASS  tamper manifest MAC detected — rollback-or-tamper: manifest bytes do not match the checkpoint digest
+  | PASS  release-log truncation detected — log-tamper: release log truncated (1 < anchored 2)
+  | PASS  release-log record edit detected — log-tamper: release log broken at record 2
+  | PASS  checkpoint file corruption is a hard error (never "fresh") — checkpoint-corrupt: invalid record
+  | PASS  checkpoint deleted with vault files present: hard error — checkpoint-missing: vault files exist but the checkpoint is missing or was reset; refusing to treat this as a fresh vault (use recovery to re-anchor)
+  | PASS  ROLLBACK: older vault files restored alone (checkpoint kept) detected — rollback-detected: checkpoint is at generation 3; newest vault files on disk are generation 2 (older files restored?)
+  | PASS  ROLLBACK: older vault files + older checkpoint restored together is NOT detected (software tier, no hardware counter) — expected, documented — opens
+  | PASS  pinned configuration active: the ROOT-PINNED vault opens LOCKED before the swap and reports rootPin=ok — rootPin=ok
+  | PASS  VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4] — locked open ok=false, ownerFp changed=true, unlock with user passphrase: undefined, refused: vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68
+  | PASS  pinned configuration: the swap is refused BY THE ROOT PIN (vault-pin-mismatch), not by some other error — vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68
+  | PASS  pinned configuration: the real vault opens again once restored
+  | PASS  unreferenced injected entry file ignored (warning), not trusted
+  | PASS  referenced entry file deleted: detected — vault-tamper: referenced entries/synthetic-token-v2-2415cb64.json is missing
+  | PASS  manifest replaced by a symlink refused — vault-tamper: 3.json is not a regular file
+  | PASS  crash matrix create: SIGKILL before each of 32 mutating fs ops leaves an openable, consistent vault — {"absent(ok)":9,"interrupted -> explicit discard (quarantined) -> retry ok":19,"consistent(stored words open it)":4}
+  | PASS  crash matrix add: SIGKILL before each of 24 mutating fs ops leaves an openable, consistent vault — {"consistent(pre-add generation; add never acknowledged)":20,"consistent+releases":4}
+  | PASS  crash matrix release: SIGKILL before each of 20 mutating fs ops leaves an openable, consistent vault — {"consistent+releases":20}
+  | PASS  crash matrix set-record: SIGKILL before each of 20 mutating fs ops leaves an openable, consistent vault — {"consistent+releases":20}
+  | PASS  crash matrix rotate-owner: SIGKILL before each of 25 mutating fs ops leaves an openable, consistent vault — {"consistent+releases":25}
+  | PASS  crash matrix rotate-vk: SIGKILL before each of 65 mutating fs ops leaves an openable, consistent vault — {"consistent(passphrase ok, stored words ok)":65}
+  | PASS  crash matrix recover: SIGKILL before each of 98 mutating fs ops leaves an openable, consistent vault — {"absent(ok: retry recovery)":9,"interrupted -> explicit discard (quarantined) -> retry ok":20,"consistent":69}
+  | PASS  concurrent writers: two processes adding entries at once never brick the vault or silently lose an acknowledged write — {"ok+vault-stale => opens entries=[a-tok]":8,"vault-stale+ok => opens entries=[b-tok]":4}
+  | PASS  plaintext residue: no synthetic secret/passphrase bytes (raw/base64/hex) in any vault file, temp file, crash leftover or log under the disposable root
+  | INFO  crash leftovers — 0 *.tmp files left by killed processes (ciphertext/metadata only; ignored by the loader)
+  | INFO  NOT VERIFIED — swap / hibernation image / core dumps / APFS snapshots / Time Machine / SSD remapping: not inspectable without root; Node strings + GC copies cannot be wiped (wipe() is best effort). No secure-deletion claim is made.
+  | VAULT-E2E pass=53 fail=0 (root /tmp/sec-vault-e2e-gO9O6j; removed unless KEEP=1)
+$ docker cp sa-f4rootpin-c560ca7a:/home/sa/vault-e2e.json /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/worktrees/armor-local-vault/scripture-armor/test/security/report/f4-rootpin/vault-e2e-pinned.json
+  exit=0
+  | 
+  vault-e2e: PASS  pinned configuration active: the ROOT-PINNED vault opens LOCKED before the swap and reports rootPin=ok — rootPin=ok
+  vault-e2e: PASS  VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4] — locked open ok=false, ownerFp changed=true, unlock with user passphrase: undefined, refused: vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68
+  vault-e2e: PASS  pinned configuration: the swap is refused BY THE ROOT PIN (vault-pin-mismatch), not by some other error — vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68
+  vault-e2e: PASS  pinned configuration: the real vault opens again once restored
+PASS  [uid 4242] vault-e2e (pinned configuration): the F-4 VAULT SWAP case PASSES, refused by the root pin — PASS  pinned configuration active: the ROOT-PINNED vault opens LOCKED before the swap and reports rootPin=ok — rootPin=ok || PASS  VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4] — locked open ok=false, ownerFp changed=t
+PASS  [uid 4242] vault-e2e (pinned configuration): every check passes — pass=53 fail=0
+$ docker exec -u 4242 -e HOME=/home/sa -w /home/sa sa-f4rootpin-c560ca7a node --test --test-reporter=spec /opt/sa/scripture-armor/test/security/c2-owner-acts.test.mjs
+  exit=0
+  | ✔ C2: every owner act on a vault-bound identity — token-only, attacker-vault and replayed signatures REFUSED; the owner WORKS (944.311125ms)
+  | ✔ C2: the vaultd.mjs CLI signs owner acts with the passphrase (approve of an unwrap end to end); a wrong passphrase approves nothing (681.326417ms)
+  | ✔ C2: NO vault bound -> owner acts REFUSED by default ("create and bind a vault first"); the legacy token-only mode is opt-in, logged, and refused once a vault exists (663.42825ms)
+  | ✔ C2: ACTIVATION approval — token-only, attacker-vault, replay REFUSED; owner WORKS (682.710417ms)
+  | ℹ tests 4
+  | ℹ suites 0
+  | ℹ pass 4
+  | ℹ fail 0
+  | ℹ cancelled 0
+  | ℹ skipped 0
+  | ℹ todo 0
+  | ℹ duration_ms 3058.904335
+PASS  [uid 4242] C2 owner acts (container, uid 4242): token-only / attacker-vault / replay refused, owner works — pass=4 fail=0 skipped=0
+$ docker rm -f sa-f4rootpin-c560ca7a
+  exit=0
+  | sa-f4rootpin-c560ca7a
+F4-ROOTPIN-CONTAINER pass=37 fail=0 limits_measured=1 evidence=/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/worktrees/armor-local-vault/scripture-armor/test/security/report/f4-rootpin

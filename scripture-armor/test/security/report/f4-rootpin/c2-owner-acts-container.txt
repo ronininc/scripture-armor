@@ -1,0 +1,13 @@
+✔ C2: every owner act on a vault-bound identity — token-only, attacker-vault and replayed signatures REFUSED; the owner WORKS (944.311125ms)
+✔ C2: the vaultd.mjs CLI signs owner acts with the passphrase (approve of an unwrap end to end); a wrong passphrase approves nothing (681.326417ms)
+✔ C2: NO vault bound -> owner acts REFUSED by default ("create and bind a vault first"); the legacy token-only mode is opt-in, logged, and refused once a vault exists (663.42825ms)
+✔ C2: ACTIVATION approval — token-only, attacker-vault, replay REFUSED; owner WORKS (682.710417ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3058.904335
+

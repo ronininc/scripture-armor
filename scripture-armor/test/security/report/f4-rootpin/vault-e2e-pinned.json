@@ -1,0 +1,362 @@
+{
+  "root": "/tmp/sec-vault-e2e-gO9O6j",
+  "interactive": false,
+  "pass": 53,
+  "fail": 0,
+  "crashSummary": [
+    {
+      "op": "create",
+      "mutatingOps": 32,
+      "outcomes": {
+        "absent(ok)": 9,
+        "interrupted -> explicit discard (quarantined) -> retry ok": 19,
+        "consistent(stored words open it)": 4
+      }
+    },
+    {
+      "op": "add",
+      "mutatingOps": 24,
+      "outcomes": {
+        "consistent(pre-add generation; add never acknowledged)": 20,
+        "consistent+releases": 4
+      }
+    },
+    {
+      "op": "release",
+      "mutatingOps": 20,
+      "outcomes": {
+        "consistent+releases": 20
+      }
+    },
+    {
+      "op": "set-record",
+      "mutatingOps": 20,
+      "outcomes": {
+        "consistent+releases": 20
+      }
+    },
+    {
+      "op": "rotate-owner",
+      "mutatingOps": 25,
+      "outcomes": {
+        "consistent+releases": 25
+      }
+    },
+    {
+      "op": "rotate-vk",
+      "mutatingOps": 65,
+      "outcomes": {
+        "consistent(passphrase ok, stored words ok)": 65
+      }
+    },
+    {
+      "op": "recover",
+      "mutatingOps": 98,
+      "outcomes": {
+        "absent(ok: retry recovery)": 9,
+        "interrupted -> explicit discard (quarantined) -> retry ok": 20,
+        "consistent": 69
+      }
+    }
+  ],
+  "results": [
+    {
+      "name": "create vault (test Argon2id) in a fresh process",
+      "ok": true,
+      "detail": "17 ms"
+    },
+    {
+      "name": "seal: add synthetic secret (fresh process, passphrase + add grant)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "release after restart: fresh grant bound to entry/purpose/requester returns the secret",
+      "ok": true,
+      "detail": "14 ms incl. unlock + grant (2 Argon2id runs)"
+    },
+    {
+      "name": "locked open (no passphrase) exposes metadata only: status/list of counts, no plaintext",
+      "ok": true,
+      "detail": "entries=1 releases=2"
+    },
+    {
+      "name": "wrong passphrase refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recovery words unlock + release (no passphrase)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "valid-checksum but wrong recovery words refused",
+      "ok": true,
+      "detail": "unlock-failed: wrong recovery words"
+    },
+    {
+      "name": "mistyped recovery word refused (checksum or unlock failure)",
+      "ok": true,
+      "detail": "recovery-words-checksum: the words do not form a valid recovery phrase (typo?)"
+    },
+    {
+      "name": "recover on a new device from words (no network/receipt) re-anchors, rotates VK and issues new words",
+      "ok": true,
+      "detail": "{\"restored\":4,\"gen\":7}"
+    },
+    {
+      "name": "recovered vault releases the secret with the new passphrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recovered vault refuses the OLD words after the mandatory VK rotation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recovered vault refuses the old passphrase",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recovering the OLD generation over the recovered device checkpoint is refused (no re-anchor rollback)",
+      "ok": true,
+      "detail": "recovery-would-roll-back: this device's checkpoint already holds vault 3ca8da61316851b1e2ed0b83266d4bc3 at generation 8; refusing to re-anchor to generation 4"
+    },
+    {
+      "name": "LIMIT: old device",
+      "info": true,
+      "detail": "the ORIGINAL device vault still opens with the old passphrase/words: recovery cannot revoke copies elsewhere (no server, by design)"
+    },
+    {
+      "name": "old device after recovery elsewhere",
+      "info": true,
+      "detail": "release still works"
+    },
+    {
+      "name": "release without a grant refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grant for another requester refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grant for another purpose refused (and purpose not allowed)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "valid single-use grant releases",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "replayed (already used) grant refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expired grant refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grant with wrong passphrase refused",
+      "ok": true,
+      "detail": "unlock-failed"
+    },
+    {
+      "name": "grant TTL above the 120 s cap refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grant for another action (add) cannot release",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after lock(): release refused even with a fresh-looking call",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "grant from another session refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "LIMIT: requester identity",
+      "info": true,
+      "detail": "the requester string is caller-asserted; the vault cannot authenticate which process/app is asking (no code-signing check in the software tier)"
+    },
+    {
+      "name": "offline guessing cost (this Mac, 1 core, interactive params 256 MiB/t=3/p=1)",
+      "info": true,
+      "detail": "1633 ms per guess => ~52895 guesses/day/core; a 12-char minimum passphrase is the only bound"
+    },
+    {
+      "name": "baseline opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tamper entry ciphertext detected",
+      "ok": true,
+      "detail": "vault-tamper: entries/synthetic-token-v2-2415cb64.json does not match its pinned digest"
+    },
+    {
+      "name": "tamper wrap-1 file detected",
+      "ok": true,
+      "detail": "vault-tamper: wraps/wrap-1-d3c922e9fd5b71be.json does not match its pinned digest"
+    },
+    {
+      "name": "tamper wrap-2 file detected",
+      "ok": true,
+      "detail": "vault-tamper: wraps/wrap-2-834f05ef82395685.json does not match its pinned digest"
+    },
+    {
+      "name": "tamper owner-key entry detected",
+      "ok": true,
+      "detail": "vault-tamper: entries/_owner-signing-v1-257f5e6c.json does not match its pinned digest"
+    },
+    {
+      "name": "tamper manifest metadata (add a purpose) detected",
+      "ok": true,
+      "detail": "rollback-or-tamper: manifest bytes do not match the checkpoint digest"
+    },
+    {
+      "name": "tamper manifest MAC detected",
+      "ok": true,
+      "detail": "rollback-or-tamper: manifest bytes do not match the checkpoint digest"
+    },
+    {
+      "name": "release-log truncation detected",
+      "ok": true,
+      "detail": "log-tamper: release log truncated (1 < anchored 2)"
+    },
+    {
+      "name": "release-log record edit detected",
+      "ok": true,
+      "detail": "log-tamper: release log broken at record 2"
+    },
+    {
+      "name": "checkpoint file corruption is a hard error (never \"fresh\")",
+      "ok": true,
+      "detail": "checkpoint-corrupt: invalid record"
+    },
+    {
+      "name": "checkpoint deleted with vault files present: hard error",
+      "ok": true,
+      "detail": "checkpoint-missing: vault files exist but the checkpoint is missing or was reset; refusing to treat this as a fresh vault (use recovery to re-anchor)"
+    },
+    {
+      "name": "ROLLBACK: older vault files restored alone (checkpoint kept) detected",
+      "ok": true,
+      "detail": "rollback-detected: checkpoint is at generation 3; newest vault files on disk are generation 2 (older files restored?)"
+    },
+    {
+      "name": "ROLLBACK: older vault files + older checkpoint restored together is NOT detected (software tier, no hardware counter) — expected, documented",
+      "ok": true,
+      "detail": "opens"
+    },
+    {
+      "name": "pinned configuration active: the ROOT-PINNED vault opens LOCKED before the swap and reports rootPin=ok",
+      "ok": true,
+      "detail": "rootPin=ok"
+    },
+    {
+      "name": "VAULT SWAP (same-user writer replaces vault + checkpoint): LOCKED open must not accept a different owner key set silently [F-4]",
+      "ok": true,
+      "detail": "locked open ok=false, ownerFp changed=true, unlock with user passphrase: undefined, refused: vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68"
+    },
+    {
+      "name": "pinned configuration: the swap is refused BY THE ROOT PIN (vault-pin-mismatch), not by some other error",
+      "ok": true,
+      "detail": "vault-pin-mismatch: vault id c59be55f8745c8a1a96b7e549301376b is not the root-pinned vault c9d27ca473a357b94c4f09211b714b68"
+    },
+    {
+      "name": "pinned configuration: the real vault opens again once restored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unreferenced injected entry file ignored (warning), not trusted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "referenced entry file deleted: detected",
+      "ok": true,
+      "detail": "vault-tamper: referenced entries/synthetic-token-v2-2415cb64.json is missing"
+    },
+    {
+      "name": "manifest replaced by a symlink refused",
+      "ok": true,
+      "detail": "vault-tamper: 3.json is not a regular file"
+    },
+    {
+      "name": "crash matrix create: SIGKILL before each of 32 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"absent(ok)\":9,\"interrupted -> explicit discard (quarantined) -> retry ok\":19,\"consistent(stored words open it)\":4}"
+    },
+    {
+      "name": "crash matrix add: SIGKILL before each of 24 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"consistent(pre-add generation; add never acknowledged)\":20,\"consistent+releases\":4}"
+    },
+    {
+      "name": "crash matrix release: SIGKILL before each of 20 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"consistent+releases\":20}"
+    },
+    {
+      "name": "crash matrix set-record: SIGKILL before each of 20 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"consistent+releases\":20}"
+    },
+    {
+      "name": "crash matrix rotate-owner: SIGKILL before each of 25 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"consistent+releases\":25}"
+    },
+    {
+      "name": "crash matrix rotate-vk: SIGKILL before each of 65 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"consistent(passphrase ok, stored words ok)\":65}"
+    },
+    {
+      "name": "crash matrix recover: SIGKILL before each of 98 mutating fs ops leaves an openable, consistent vault",
+      "ok": true,
+      "detail": "{\"absent(ok: retry recovery)\":9,\"interrupted -> explicit discard (quarantined) -> retry ok\":20,\"consistent\":69}"
+    },
+    {
+      "name": "concurrent writers: two processes adding entries at once never brick the vault or silently lose an acknowledged write",
+      "ok": true,
+      "detail": "{\"ok+vault-stale => opens entries=[a-tok]\":8,\"vault-stale+ok => opens entries=[b-tok]\":4}"
+    },
+    {
+      "name": "plaintext residue: no synthetic secret/passphrase bytes (raw/base64/hex) in any vault file, temp file, crash leftover or log under the disposable root",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "crash leftovers",
+      "info": true,
+      "detail": "0 *.tmp files left by killed processes (ciphertext/metadata only; ignored by the loader)"
+    },
+    {
+      "name": "NOT VERIFIED",
+      "info": true,
+      "detail": "swap / hibernation image / core dumps / APFS snapshots / Time Machine / SSD remapping: not inspectable without root; Node strings + GC copies cannot be wiped (wipe() is best effort). No secure-deletion claim is made."
+    }
+  ],
+  "node": "v24.21.0",
+  "openssl": "3.6.5",
+  "at": "2026-11-18T10:14:54.775Z"
+}
