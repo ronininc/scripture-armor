@@ -1,0 +1,628 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "sqlmap",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f",
+  "findings": [
+    {
+      "file_sha256": "606fe26228598128c88bda035986281f117879ac7ff5833d88e293c156adc117",
+      "path": "sqlmap-1.10.11/sqlmap/data/procs/oracle/read_file_export_extension.sql",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "read_file_export_extension.sql"
+    },
+    {
+      "file_sha256": "606fe26228598128c88bda035986281f117879ac7ff5833d88e293c156adc117",
+      "path": "sqlmap-1.10.11/sqlmap/data/procs/oracle/read_file_export_extension.sql",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "read_file_export_extension.sql:1"
+    },
+    {
+      "file_sha256": "8c4b528855c2391c91ec1643aeff87cae14246570fd95dac01b3326f505cd26e",
+      "path": "sqlmap-1.10.11/sqlmap/extra/beep/beep.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "beep.py"
+    },
+    {
+      "file_sha256": "8c4b528855c2391c91ec1643aeff87cae14246570fd95dac01b3326f505cd26e",
+      "path": "sqlmap-1.10.11/sqlmap/extra/beep/beep.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "beep.py:41"
+    },
+    {
+      "file_sha256": "8c4b528855c2391c91ec1643aeff87cae14246570fd95dac01b3326f505cd26e",
+      "path": "sqlmap-1.10.11/sqlmap/extra/beep/beep.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "beep.py:44"
+    },
+    {
+      "file_sha256": "8c4b528855c2391c91ec1643aeff87cae14246570fd95dac01b3326f505cd26e",
+      "path": "sqlmap-1.10.11/sqlmap/extra/beep/beep.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "beep.py:53"
+    },
+    {
+      "file_sha256": "f53d208340982a7a846b6566c16c6609206c1ae565918ed8aeab6fa62da2bdef",
+      "path": "sqlmap-1.10.11/sqlmap/extra/dbwire/firebird.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "firebird.py"
+    },
+    {
+      "file_sha256": "f53d208340982a7a846b6566c16c6609206c1ae565918ed8aeab6fa62da2bdef",
+      "path": "sqlmap-1.10.11/sqlmap/extra/dbwire/firebird.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "firebird.py"
+    },
+    {
+      "file_sha256": "07c500a13c9fca3ee2915bf00db9f064fa7d4aa1631989ef86f87828bdf60c11",
+      "path": "sqlmap-1.10.11/sqlmap/extra/shutils/pypi.sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "pypi.sh"
+    },
+    {
+      "file_sha256": "07c500a13c9fca3ee2915bf00db9f064fa7d4aa1631989ef86f87828bdf60c11",
+      "path": "sqlmap-1.10.11/sqlmap/extra/shutils/pypi.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "pypi.sh:70"
+    },
+    {
+      "file_sha256": "cd100d6ac76f4e38ad3335568ddf840bc97a6fecc549ae9e74febdfdf2dec9ba",
+      "path": "sqlmap-1.10.11/sqlmap/lib/controller/controller.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "controller.py"
+    },
+    {
+      "file_sha256": "cd100d6ac76f4e38ad3335568ddf840bc97a6fecc549ae9e74febdfdf2dec9ba",
+      "path": "sqlmap-1.10.11/sqlmap/lib/controller/controller.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "controller.py:793"
+    },
+    {
+      "file_sha256": "44e11faf3ac00779f9f0484b4446a04e7b66561fc90133453540252ff75c777e",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/common.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "common.py:5202"
+    },
+    {
+      "file_sha256": "44e11faf3ac00779f9f0484b4446a04e7b66561fc90133453540252ff75c777e",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/common.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "common.py:6012"
+    },
+    {
+      "file_sha256": "44e11faf3ac00779f9f0484b4446a04e7b66561fc90133453540252ff75c777e",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/common.py",
+      "rule": "behavior-removal-resistance",
+      "severity": "medium",
+      "location": "common.py:2484"
+    },
+    {
+      "file_sha256": "44e11faf3ac00779f9f0484b4446a04e7b66561fc90133453540252ff75c777e",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/common.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "common.py"
+    },
+    {
+      "file_sha256": "44e11faf3ac00779f9f0484b4446a04e7b66561fc90133453540252ff75c777e",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/common.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "common.py"
+    },
+    {
+      "file_sha256": "2cb3b5bbfeed647daaed65341026df4364acd7f4f008fb391f87aafb397e4e52",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/option.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "option.py"
+    },
+    {
+      "file_sha256": "2cb3b5bbfeed647daaed65341026df4364acd7f4f008fb391f87aafb397e4e52",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/option.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "option.py"
+    },
+    {
+      "file_sha256": "d28640c213338b856ab43ec4cde4fe495e91e8bb96e52e094ff0e31b87a757ac",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/settings.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "settings.py:1301"
+    },
+    {
+      "file_sha256": "d28640c213338b856ab43ec4cde4fe495e91e8bb96e52e094ff0e31b87a757ac",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/settings.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "settings.py:393"
+    },
+    {
+      "file_sha256": "d28640c213338b856ab43ec4cde4fe495e91e8bb96e52e094ff0e31b87a757ac",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/settings.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "settings.py"
+    },
+    {
+      "file_sha256": "d28640c213338b856ab43ec4cde4fe495e91e8bb96e52e094ff0e31b87a757ac",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/settings.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "settings.py"
+    },
+    {
+      "file_sha256": "2e35312a405cb042a10cd12f37b789b94e4bb669ffb04575030841616f4fbd9d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/testing.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "testing.py"
+    },
+    {
+      "file_sha256": "2e35312a405cb042a10cd12f37b789b94e4bb669ffb04575030841616f4fbd9d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/testing.py",
+      "rule": "behavior-removal-resistance",
+      "severity": "medium",
+      "location": "testing.py:275"
+    },
+    {
+      "file_sha256": "2e35312a405cb042a10cd12f37b789b94e4bb669ffb04575030841616f4fbd9d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/testing.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "testing.py"
+    },
+    {
+      "file_sha256": "53e396902cb2546eaa09e77073fcba8be8827ee9ce055cfc899e81b0e6ad4d6d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/update.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "update.py:52"
+    },
+    {
+      "file_sha256": "53e396902cb2546eaa09e77073fcba8be8827ee9ce055cfc899e81b0e6ad4d6d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/update.py",
+      "rule": "src-py-subprocess-shell",
+      "severity": "high",
+      "location": "update.py:138"
+    },
+    {
+      "file_sha256": "53e396902cb2546eaa09e77073fcba8be8827ee9ce055cfc899e81b0e6ad4d6d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/update.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "update.py"
+    },
+    {
+      "file_sha256": "53e396902cb2546eaa09e77073fcba8be8827ee9ce055cfc899e81b0e6ad4d6d",
+      "path": "sqlmap-1.10.11/sqlmap/lib/core/update.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "update.py"
+    },
+    {
+      "file_sha256": "9b6e5913d0fee30ace3ea24a9693ba43020e41a81c1c57e25595d05f7d174dee",
+      "path": "sqlmap-1.10.11/sqlmap/lib/parse/cmdline.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "cmdline.py"
+    },
+    {
+      "file_sha256": "9b6e5913d0fee30ace3ea24a9693ba43020e41a81c1c57e25595d05f7d174dee",
+      "path": "sqlmap-1.10.11/sqlmap/lib/parse/cmdline.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "cmdline.py"
+    },
+    {
+      "file_sha256": "0e7d256974ee98e17158a84ebd20a8ee508b56404f15ba66c1bb3916bf6de837",
+      "path": "sqlmap-1.10.11/sqlmap/lib/request/connect.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "connect.py"
+    },
+    {
+      "file_sha256": "0e7d256974ee98e17158a84ebd20a8ee508b56404f15ba66c1bb3916bf6de837",
+      "path": "sqlmap-1.10.11/sqlmap/lib/request/connect.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "connect.py"
+    },
+    {
+      "file_sha256": "a016bf3db8eadba236039449ad132f69ea2ef27fc1cb3d799c3145f068b13ee0",
+      "path": "sqlmap-1.10.11/sqlmap/lib/request/inject.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "inject.py"
+    },
+    {
+      "file_sha256": "a016bf3db8eadba236039449ad132f69ea2ef27fc1cb3d799c3145f068b13ee0",
+      "path": "sqlmap-1.10.11/sqlmap/lib/request/inject.py",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "inject.py:832"
+    },
+    {
+      "file_sha256": "a016bf3db8eadba236039449ad132f69ea2ef27fc1cb3d799c3145f068b13ee0",
+      "path": "sqlmap-1.10.11/sqlmap/lib/request/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:832"
+    },
+    {
+      "file_sha256": "f522436fbd14bdab090a1d305fcac0361800cb8e36c8cbcb47933298376a71e0",
+      "path": "sqlmap-1.10.11/sqlmap/lib/takeover/registry.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "registry.py"
+    },
+    {
+      "file_sha256": "f522436fbd14bdab090a1d305fcac0361800cb8e36c8cbcb47933298376a71e0",
+      "path": "sqlmap-1.10.11/sqlmap/lib/takeover/registry.py",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "registry.py:43"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-child-process",
+      "severity": "medium",
+      "location": "inject.py:203"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:148"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:153"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:168"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:169"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:170"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "inject.py:182"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "inject.py:84"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "inject.py:86"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "inject.py:97"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "src-py-os-system",
+      "severity": "high",
+      "location": "inject.py:98"
+    },
+    {
+      "file_sha256": "3b1b6ca1ace0550e8983d05ec4ad7183f9be681a3c3b1f4681d501358952aa37",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/ssti/inject.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "inject.py"
+    },
+    {
+      "file_sha256": "b62ecc58b828742a94f12cbf75e40ae90bb9a8c19a6aaab3d0dc109d77c82e76",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xslt/inject.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "inject.py"
+    },
+    {
+      "file_sha256": "b62ecc58b828742a94f12cbf75e40ae90bb9a8c19a6aaab3d0dc109d77c82e76",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xslt/inject.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "inject.py:499"
+    },
+    {
+      "file_sha256": "cd79e8d346b8de288fa70d131f7e08c196170fa6b62e680e06f8b117322c1758",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xxe/inject.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "inject.py"
+    },
+    {
+      "file_sha256": "cd79e8d346b8de288fa70d131f7e08c196170fa6b62e680e06f8b117322c1758",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xxe/inject.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "inject.py:678"
+    },
+    {
+      "file_sha256": "cd79e8d346b8de288fa70d131f7e08c196170fa6b62e680e06f8b117322c1758",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xxe/inject.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "inject.py:693"
+    },
+    {
+      "file_sha256": "cd79e8d346b8de288fa70d131f7e08c196170fa6b62e680e06f8b117322c1758",
+      "path": "sqlmap-1.10.11/sqlmap/lib/techniques/xxe/inject.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "inject.py:836"
+    },
+    {
+      "file_sha256": "e357ac68fbb8464d765b79e48155cfb35412dad7161e7952a8a883514f353450",
+      "path": "sqlmap-1.10.11/sqlmap/lib/utils/api.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "api.py"
+    },
+    {
+      "file_sha256": "e357ac68fbb8464d765b79e48155cfb35412dad7161e7952a8a883514f353450",
+      "path": "sqlmap-1.10.11/sqlmap/lib/utils/api.py",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "api.py:1004"
+    },
+    {
+      "file_sha256": "e357ac68fbb8464d765b79e48155cfb35412dad7161e7952a8a883514f353450",
+      "path": "sqlmap-1.10.11/sqlmap/lib/utils/api.py",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "api.py:1005"
+    },
+    {
+      "file_sha256": "e357ac68fbb8464d765b79e48155cfb35412dad7161e7952a8a883514f353450",
+      "path": "sqlmap-1.10.11/sqlmap/lib/utils/api.py",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "api.py:1006"
+    },
+    {
+      "file_sha256": "e357ac68fbb8464d765b79e48155cfb35412dad7161e7952a8a883514f353450",
+      "path": "sqlmap-1.10.11/sqlmap/lib/utils/api.py",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "api.py:1007"
+    },
+    {
+      "file_sha256": "e1b90c4bbe39b2908d2426bed6b58939a46f725693113de2738dfd19eee320d9",
+      "path": "sqlmap-1.10.11/sqlmap/plugins/dbms/h2/takeover.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "takeover.py"
+    },
+    {
+      "file_sha256": "e1b90c4bbe39b2908d2426bed6b58939a46f725693113de2738dfd19eee320d9",
+      "path": "sqlmap-1.10.11/sqlmap/plugins/dbms/h2/takeover.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "takeover.py:32"
+    },
+    {
+      "file_sha256": "2937dc034a3b7e0c9cad257c8316df3b0820c72c75d24f5bcc182406d00f7e01",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_authrefresh.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "test_authrefresh.py"
+    },
+    {
+      "file_sha256": "2937dc034a3b7e0c9cad257c8316df3b0820c72c75d24f5bcc182406d00f7e01",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_authrefresh.py",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "test_authrefresh.py:50"
+    },
+    {
+      "file_sha256": "2937dc034a3b7e0c9cad257c8316df3b0820c72c75d24f5bcc182406d00f7e01",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_authrefresh.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "test_authrefresh.py:50"
+    },
+    {
+      "file_sha256": "694d8c87b2b98d7de6bc09fd634a2d32c436c7955c793cca6fa8790d3868f701",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_bigarray.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "test_bigarray.py"
+    },
+    {
+      "file_sha256": "694d8c87b2b98d7de6bc09fd634a2d32c436c7955c793cca6fa8790d3868f701",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_bigarray.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "test_bigarray.py:88"
+    },
+    {
+      "file_sha256": "694d8c87b2b98d7de6bc09fd634a2d32c436c7955c793cca6fa8790d3868f701",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_bigarray.py",
+      "rule": "src-py-pickle-loads",
+      "severity": "high",
+      "location": "test_bigarray.py:116"
+    },
+    {
+      "file_sha256": "e471240370927189c071a4e9e8f4f25b66f918cc1bef88652203e50c64cc6843",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_keyset_engine.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "test_keyset_engine.py"
+    },
+    {
+      "file_sha256": "e471240370927189c071a4e9e8f4f25b66f918cc1bef88652203e50c64cc6843",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_keyset_engine.py",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "test_keyset_engine.py:48"
+    },
+    {
+      "file_sha256": "e471240370927189c071a4e9e8f4f25b66f918cc1bef88652203e50c64cc6843",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_keyset_engine.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "test_keyset_engine.py:48"
+    },
+    {
+      "file_sha256": "7197ec09af60a23a83edfddb2fa36227a39edc0f048f124058ea53b701c83f56",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_option.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "test_option.py"
+    },
+    {
+      "file_sha256": "7197ec09af60a23a83edfddb2fa36227a39edc0f048f124058ea53b701c83f56",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_option.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "test_option.py"
+    },
+    {
+      "file_sha256": "75553344e30649f030aa4130a04bd666802d0b37ebbd986ce0528f6255db478e",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_xslt.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "test_xslt.py"
+    },
+    {
+      "file_sha256": "75553344e30649f030aa4130a04bd666802d0b37ebbd986ce0528f6255db478e",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_xslt.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "test_xslt.py:211"
+    },
+    {
+      "file_sha256": "75553344e30649f030aa4130a04bd666802d0b37ebbd986ce0528f6255db478e",
+      "path": "sqlmap-1.10.11/sqlmap/tests/test_xslt.py",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "test_xslt.py:228"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "src-eval-call",
+      "severity": "high",
+      "location": "bottle.py:3861"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "bottle.py:3602"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "behavior-remote-activation",
+      "severity": "medium",
+      "location": "bottle.py:3639"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bottle.py:143"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bottle.py:3861"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "bottle.py:4256"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "behavior-covert-exfiltration",
+      "severity": "high",
+      "location": "bottle.py"
+    },
+    {
+      "file_sha256": "c2789eacf2fbf7f5616cb900b5892e48baa371e6daa9a524b643cc861dd70c55",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/bottle/bottle.py",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "bottle.py"
+    },
+    {
+      "file_sha256": "c51c91f703d3d4b3696c923cb5fec213e05e75d9215393befac7f2fa6a3904df",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/six/__init__.py",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "__init__.py"
+    },
+    {
+      "file_sha256": "c51c91f703d3d4b3696c923cb5fec213e05e75d9215393befac7f2fa6a3904df",
+      "path": "sqlmap-1.10.11/sqlmap/thirdparty/six/__init__.py",
+      "rule": "src-py-eval-exec",
+      "severity": "high",
+      "location": "__init__.py:740"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "UGvmOFn8qkjYtieSMfebAdOckQPlwMO9jAVTNhTXkRqaTgfJkiX+f1OGcQkqDlixSO80RyMGOT+HdReRg+EqAg=="
+}

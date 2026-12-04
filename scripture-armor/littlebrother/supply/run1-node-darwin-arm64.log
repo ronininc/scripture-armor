@@ -1,0 +1,5 @@
+[supply 03:16:28] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-arm64.tar.xz
+[supply 03:18:24] node: scanning 1198 file(s) (1 binaries via Ghidra)
+[supply 03:55:07]   node-v26.13.1-darwin-arm64/bin/node: warn
+[supply 03:55:11] node: gate quarantined — {"not-applicable":1,"warn":13,"pass":1184}
+{"tool":"node","gate":"quarantined","scans":{"not-applicable":1,"warn":13,"pass":1184},"checksum":"verified","signatures":["openpgp:verified"]}

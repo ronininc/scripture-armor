@@ -1,0 +1,19 @@
+[supply 06:38:40] clamav: fetching https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.macos.universal.pkg
+[supply 06:39:53] clamav: scanning 32 file(s) (15 binaries via Ghidra)
+[supply 06:48:15]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libclamav.12.1.0.dylib: warn
+[supply 06:48:45]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libclamav_rust.a: pass
+[supply 06:48:55]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libclammspack.0.8.0.dylib: pass
+[supply 06:49:13]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libclamunrar.12.1.0.dylib: warn
+[supply 06:49:18]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libclamunrar_iface.12.1.0.dylib: pass
+[supply 06:50:47]   pkg/clamav-1.5.4.macos.universal-libraries.pkg/Payload/usr/local/clamav/lib/libfreshclam.4.0.0.dylib: warn
+[supply 06:50:58]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clambc: warn
+[supply 06:51:09]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clamconf: warn
+[supply 06:51:22]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clamdscan: warn
+[supply 06:51:40]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clamdtop: warn
+[supply 06:51:51]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clamscan: warn
+[supply 06:53:23]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/clamsubmit: warn
+[supply 06:53:33]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/freshclam: warn
+[supply 06:53:45]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/bin/sigtool: warn
+[supply 06:53:57]   pkg/clamav-1.5.4.macos.universal-programs.pkg/Payload/usr/local/clamav/sbin/clamd: warn
+[supply 06:53:57] clamav: gate quarantined — {"not-applicable":1,"pass":15,"warn":16}
+{"tool":"clamav","gate":"quarantined","scans":{"not-applicable":1,"pass":15,"warn":16},"checksum":"verified","signatures":["apple-pkg-signature:verified","openpgp:weak-hash-noted"]}

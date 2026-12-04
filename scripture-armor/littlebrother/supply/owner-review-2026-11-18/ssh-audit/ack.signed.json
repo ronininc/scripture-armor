@@ -1,0 +1,26 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "ssh-audit",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "618ec29801c3abefcef8bb8177f918dcba6b3542f0803ce510cd13bfcd13815d",
+  "findings": [
+    {
+      "file_sha256": "c6e113ca789094b445cc075115643a277b459039e9692928f6ac8bc72e3da6ff",
+      "path": "ssh-audit-3.9.0/test/docker/debug.sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "debug.sh"
+    },
+    {
+      "file_sha256": "c6e113ca789094b445cc075115643a277b459039e9692928f6ac8bc72e3da6ff",
+      "path": "ssh-audit-3.9.0/test/docker/debug.sh",
+      "rule": "behavior-silent-persistence",
+      "severity": "high",
+      "location": "debug.sh:6"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "ThV0kShyf2Tv5cSO44rK1fXpXAMhO1+OwQbWbJLNgQmIlFEkG/mVwCUquTRDT19A3Hc6VgwpMXP+XfeSNIhzCw=="
+}

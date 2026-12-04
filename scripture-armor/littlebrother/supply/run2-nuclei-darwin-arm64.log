@@ -1,0 +1,5 @@
+[supply 05:29:59] nuclei: fetching https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_macOS_arm64.zip
+[supply 05:30:21] nuclei: scanning 2 file(s) (1 binaries via Ghidra)
+[supply 05:37:26]   nuclei: unscanned-engine-error (GHIDRA_FAILED: GHIDRA_FAILED: exporter produced no observations (exit 1) — cause: out-of-memory: the analysis JVM ran ou)
+[supply 05:37:26] nuclei: gate quarantined — {"not-applicable":1,"unscanned-engine-error":1}
+{"tool":"nuclei","gate":"quarantined","scans":{"not-applicable":1,"unscanned-engine-error":1},"checksum":"verified","signatures":["gh-attestation:none-published"]}

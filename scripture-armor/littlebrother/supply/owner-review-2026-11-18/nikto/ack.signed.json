@@ -1,0 +1,271 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "nikto",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "d1ca1acb05d81a5a6f374c0afdd76b33afa0089278631a20673c0210a71d992f",
+  "findings": [
+    {
+      "file_sha256": "3da3f6a1f5ceb4eb69ff889ed1f2b43a30c6337203cb494ae5a44b441a0e8091",
+      "path": "nikto-2.6.1/program/nikto.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "nikto.pl"
+    },
+    {
+      "file_sha256": "3da3f6a1f5ceb4eb69ff889ed1f2b43a30c6337203cb494ae5a44b441a0e8091",
+      "path": "nikto-2.6.1/program/nikto.pl",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "nikto.pl:353"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "LW2.pm"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:104"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:115"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:124"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:133"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:184"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:187"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:198"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:1170"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:1318"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:1357"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3099"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3101"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3102"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3103"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3428"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3430"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3432"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3467"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3579"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:3670"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4565"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4853"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4873"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4874"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4876"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4879"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4975"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4976"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:4980"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:5236"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:5238"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:5246"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:5249"
+    },
+    {
+      "file_sha256": "075baeb701934a45439f23533ed69f9a088c5a4dc338018b2b13fbde3188e099",
+      "path": "nikto-2.6.1/program/plugins/LW2.pm",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "LW2.pm:5277"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "tFqjWyY8XeOe8Y0RohoAKn+W9aah0Lb+GG5f1WV0Y4tIc726Ud5PxplCd5vN1SwSvn5N5wJttcSF3KZK1Yp1Aw=="
+}

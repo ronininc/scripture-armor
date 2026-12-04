@@ -1,0 +1,18 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "sqlmap",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "b9f4f09a7c7fc044c359b8df2c4c12c565ec87049b7c07d3a176a67928df287f",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "0f5a9c84cb57809be8759f483c7d05f54847115e715521ac0ecf390c0aa68465",
+    "7027e214e014eb78b7adcc1ceda5aca713a79fc4f6a0c52c9da5b3e707e6ffe9",
+    "b1bbb62f5b272a6247d442d5e4f644a5bca7138e70776539ec84a5a90433fd13",
+    "d43a4139307da0af3cd89bd43a8830dc60198195a076990a122f6e9b7230824d",
+    "d846fdc47a11a58da9e463a948200f69265181f3dbc38148bfe4141fade10347"
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution [licence proposal sha256:cef36357121e4698d01f8e60c9f675a6bf7608b4c65649549f3b7c232ec3f129]",
+  "signature": "//4rd9+MTl2wTMjPQzZsp98+TLFGNmW/bgnc1cWxJDIhSMllaY0GQT+z2b+iMMPQWWZo9q36Zs6oHy1weHzyBQ=="
+}

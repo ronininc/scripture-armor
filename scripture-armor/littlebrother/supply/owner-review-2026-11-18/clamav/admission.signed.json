@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "clamav",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "df7fa753e2f9f67f3bc99b2a40a3be7ef559088c68ad6bdf66b4b5764e965bd6",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "0c4fd2fa9733fc9122503797648710851e4ee6d9e4969dd33fcbd8c63cd2f584"
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution [licence proposal sha256:95e129d4dba4101dfeff84534110ad6ad9c472d846fea9d3b478b21b0250b22e]",
+  "signature": "0n2xnKLt6QKVdJ2f2X3qcrhslUNysNevv7PLRRDeCVxO72WujAnD8+43SIJqeBubAcTZxLpM0GLJLhVlrKpmCw=="
+}

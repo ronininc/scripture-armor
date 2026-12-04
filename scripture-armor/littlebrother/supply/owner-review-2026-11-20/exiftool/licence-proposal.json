@@ -1,0 +1,47 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "exiftool",
+  "platform": "darwin-arm64",
+  "version": "13.64",
+  "kind": "upstream-source-release",
+  "upstream": "https://exiftool.org",
+  "artifact_url": "https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.64.tar.gz/download",
+  "artifact_sha256": "dcb9f6be1f6705ee826a92d1522e3fec1d0b3749cdc061b03c46873d5fe204fc",
+  "artifact_local": "not present locally",
+  "licence": {
+    "spdx": "Artistic-1.0-Perl OR GPL-1.0-or-later",
+    "class": "perl-terms",
+    "matrix": "Perl terms: 'same terms as Perl itself (either the Perl Artistic License or GPL)' — stated in README; no separate LICENSE file",
+    "matrixVerdict": "needs-owner-decision",
+    "matrixWhy": "Artistic-1.0-Perl OR GPL-1.0+: Artistic-1.0 permits aggregation in a commercial distribution, but its wording is widely considered ambiguous; choosing the Artistic path is an owner/legal decision."
+  },
+  "evidence": [
+    {
+      "path": "Image-ExifTool-13.64/README",
+      "sha256": "59f9e36a2c9b8872330011577645b2da4a7cb3e4a8513071c136bddd4d115611",
+      "source": "licence matrix 2026-11-17 (file scanned in this artifact)",
+      "localCheck": "artifact bytes not present locally (sha256 as recorded by the gate)"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "\"Same terms as Perl itself\": Artistic-1.0 or GPL-1.0+. Redistributing the unmodified Perl distribution with its README/licence statement satisfies both (the program IS its source). Modified copies must be documented/renamed (Artistic) or carry source (GPL). Runs on the system /usr/bin/perl (Apple, 5.34) — Perl itself is NOT shipped.",
+    "licence matrix: ship the README licence statement (and Artistic/GPL texts); no modification without the Artistic conditions",
+    "\"Same terms as Perl itself\": Artistic-1.0 OR GPL-1.0-or-later. Shipping it unmodified ships its source; on the GPL path the source is the program itself."
+  ],
+  "source_offer": "\"Same terms as Perl itself\": Artistic-1.0 OR GPL-1.0-or-later. Shipping it unmodified ships its source; on the GPL path the source is the program itself.",
+  "missing_before_release": [
+    "your choice of the Artistic-1.0 path (or GPL)",
+    "Artistic/GPL licence texts to ship beside the README statement",
+    "runtime dependency: uses the macOS system perl (/usr/bin/perl 5.34); Apple marks scripting runtimes deprecated — a future macOS may drop it"
+  ],
+  "stageable_today": "Perl source tree (uses macOS /usr/bin/perl) — NOT stageable today",
+  "proposed_decision": "needs-owner-decision",
+  "recommendation": "CURRENT GATE RECORD (recorded 2026-11-21T04:41:22.990Z): 1249 files, 3 critical, 0 incomplete; checksum verified; see findings.md. LICENCE ADVICE from the Nov 18 review (its scan statements are superseded by the gate record above): Owner/legal choice. Recommend signing only if you choose the Artistic path and accept reliance on macOS's /usr/bin/perl (Apple marks it deprecated). The 7 critical rows are Perl eval in tag-table modules — read them in findings.md.",
+  "not_admissible_by_signature": [],
+  "decision": null,
+  "decision_note": "Left for the owner. Signing admission.UNSIGNED.json (owner-ack.mjs sign-batch) records redistribution 'yes' with EXACTLY this evidence when apply-batch verifies it; not signing (or --exclude) records nothing.",
+  "generated": "2026-11-18",
+  "generator": "littlebrother/supply/owner-review.mjs (read-only on the inventory)",
+  "recommendation_nov18": "Owner/legal choice. Recommend signing only if you choose the Artistic path and accept reliance on macOS's /usr/bin/perl (Apple marks it deprecated). The 7 critical rows are Perl eval in tag-table modules — read them in findings.md."
+}

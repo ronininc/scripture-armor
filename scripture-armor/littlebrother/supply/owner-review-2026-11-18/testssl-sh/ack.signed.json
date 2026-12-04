@@ -1,0 +1,348 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "testssl-sh",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "23bb53d50ae093b89631e9fff547c087f632bf35f7a3d7dc78dd4ffff56cd779",
+  "findings": [
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TS_REQ_print_bio -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "s_server_main -> strcpy @ 100040d1e"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "JPAKE_CTX_new -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "ca_main -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "do_server -> strcpy @ 100040d1e"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "www_body -> strcpy @ 10008779b"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TS_TST_INFO_print_bio -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "str_copy -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "jpake_server_auth -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "dlfcn_name_converter -> sprintf @ 10013bc42"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "dlfcn_name_converter -> strcpy @ 10013bbc1"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "s_client_main -> strcpy @ 10008779b"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "s_client_main -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "CRYPTO_strdup -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "SSL_get_shared_ciphers -> strcpy @ 10008779b"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "sv_body -> strcpy @ 10008779b"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "sv_body -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "ocsp_main -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "BN_bn2hex -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "ts_main -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "dlfcn_merger -> strcpy @ 10013bdaa"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "dlfcn_merger -> strcpy @ 10013bdc1"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TS_ASN1_INTEGER_print_bio -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "prime_main -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "jpake_client_auth -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "TS_RESP_print_bio -> strcpy @ 1000a04e9"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dlfcn_name_converter -> sprintf"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "CRYPTO_strdup -> strcpy"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "do_server -> strcpy"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "SSL_get_shared_ciphers -> strcpy"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dlfcn_name_converter -> strcpy"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "dlfcn_merger -> strcpy"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 1001f8793"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 1001f8929"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "9aec79fe50c706e9d78c0eafcbab5aaf20bf658fa7e91c8ed8727bd64f82e520",
+      "path": "testssl.sh-3.2.5/bin/openssl.Darwin.x86_64",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "a282d38bc0cc2632e9e9a992ebf2bc7cbae64149249de4728369d153c15534fc",
+      "path": "testssl.sh-3.2.5/t/03_syntax_check.t",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "03_syntax_check.t"
+    },
+    {
+      "file_sha256": "a282d38bc0cc2632e9e9a992ebf2bc7cbae64149249de4728369d153c15534fc",
+      "path": "testssl.sh-3.2.5/t/03_syntax_check.t",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "03_syntax_check.t:52"
+    },
+    {
+      "file_sha256": "cf49497b6c43bd3b906a017a91ea87a8ca73d0f8682bf947f802f4df04acecb3",
+      "path": "testssl.sh-3.2.5/testssl.sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "testssl.sh"
+    },
+    {
+      "file_sha256": "cf49497b6c43bd3b906a017a91ea87a8ca73d0f8682bf947f802f4df04acecb3",
+      "path": "testssl.sh-3.2.5/testssl.sh",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "testssl.sh:24262"
+    },
+    {
+      "file_sha256": "cf49497b6c43bd3b906a017a91ea87a8ca73d0f8682bf947f802f4df04acecb3",
+      "path": "testssl.sh-3.2.5/testssl.sh",
+      "rule": "behavior-removal-resistance",
+      "severity": "medium",
+      "location": "testssl.sh:17819"
+    },
+    {
+      "file_sha256": "da711038baffffc9686bd9e0f253477f3217245fcb07ac94d88564689fa06d61",
+      "path": "testssl.sh-3.2.5/utils/update_client_sim_data.pl",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "update_client_sim_data.pl"
+    },
+    {
+      "file_sha256": "da711038baffffc9686bd9e0f253477f3217245fcb07ac94d88564689fa06d61",
+      "path": "testssl.sh-3.2.5/utils/update_client_sim_data.pl",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "update_client_sim_data.pl:21"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "qnVXlPqFl1PhFWZGXNNG+mnLpVWC+oN67zkmrqr4ObMQDFnx+z7qOxsHrI75+fqPoA3wDeEALUGTH55q4bHICQ=="
+}

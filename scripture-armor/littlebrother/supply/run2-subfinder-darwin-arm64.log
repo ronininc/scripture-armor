@@ -1,0 +1,5 @@
+[supply 06:21:53] subfinder: fetching https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_macOS_arm64.zip
+[supply 06:22:00] subfinder: scanning 2 file(s) (1 binaries via Ghidra)
+[supply 06:29:10]   subfinder: warn
+[supply 06:29:11] subfinder: gate quarantined — {"not-applicable":1,"warn":1}
+{"tool":"subfinder","gate":"quarantined","scans":{"not-applicable":1,"warn":1},"checksum":"verified","signatures":["gh-attestation:none-published"]}

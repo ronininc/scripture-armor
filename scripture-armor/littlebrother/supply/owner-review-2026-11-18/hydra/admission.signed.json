@@ -1,0 +1,17 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "hydra",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "8dbe11e5858b8c1aab7bd670bc39a3483accd09e147d3dd981fe11a7fa0d10de",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+    "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "afd7ad735bafdaf3f6c6d5f3d896786fc4c9ff5f04d9d2a99276d3824b3a0d5d",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution [licence proposal sha256:5fd21ba2d45d033a727466e41935164599ce906f1e7ff6275b49aea49c34e6cf]",
+  "signature": "6xx9rXnHYdNXfJgfwxFwdKFt9JqN+KJz+U3i1Uyt6bI8ZQqqeFNtGSnAzmxCj/CMftKEUP1qrP2TKiw1StEmBA=="
+}

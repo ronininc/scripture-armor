@@ -1,0 +1,5 @@
+[supply 06:55:08] ffuf: fetching https://github.com/ffuf/ffuf/releases/download/v2.3.0/ffuf_2.3.0_macOS_arm64.tar.gz
+[supply 06:55:12] ffuf: scanning 2 file(s) (1 binaries via Ghidra)
+[supply 06:56:13]   ffuf: warn
+[supply 06:56:14] ffuf: gate quarantined — {"not-applicable":1,"warn":1}
+{"tool":"ffuf","gate":"quarantined","scans":{"not-applicable":1,"warn":1},"checksum":"verified","signatures":["gh-attestation:none-published","openpgp:unknown-signer"]}

@@ -1,0 +1,10 @@
+[supply 04:41:22] exiftool: fetching https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.64.tar.gz/download
+[supply 04:41:47] exiftool: scanning 1249 file(s) (5 binaries via Ghidra)
+[supply 04:41:58]   Image-ExifTool-13.64/t/images/EXE.a: fixture archive member analysis -> pass (__.SYMDEF SORTED=not-applicable, test.o=pass)
+[supply 04:42:02]   Image-ExifTool-13.64/t/images/EXE.dylib: pass
+[supply 04:42:07]   Image-ExifTool-13.64/t/images/EXE.elf: pass
+[supply 04:42:19]   Image-ExifTool-13.64/t/images/EXE.exe: pass
+[supply 04:42:25]   Image-ExifTool-13.64/t/images/EXE.macho: pass
+[supply 04:42:30]   Image-ExifTool-13.64/t/images/EXE.so: pass
+[supply 04:42:30] exiftool: gate quarantined — {"not-applicable":854,"pass":362,"critical":3,"warn":22,"executable-not-analysed":8}
+{"tool":"exiftool","gate":"quarantined","scans":{"not-applicable":854,"pass":362,"critical":3,"warn":22,"executable-not-analysed":8},"checksum":"verified","signatures":["publisher-signature:none-published"]}

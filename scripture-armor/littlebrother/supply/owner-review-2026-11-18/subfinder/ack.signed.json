@@ -1,0 +1,19 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "subfinder",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+  "findings": [
+    {
+      "file_sha256": "ddef1d9d1eb6659987d3685b49fdf4a8680be4b4dbf14545d5c25a8aba436f92",
+      "path": "subfinder",
+      "rule": "verdict:unscanned-engine-error",
+      "severity": "gate",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "7vX+wl4scT7WiG2ocCmzih2LeXtOAXAzUUz2j4q0BQOdGhFtfGPUEBI9uSjSsOL2NCwfjwjjU3zqCDqiV8fODw=="
+}

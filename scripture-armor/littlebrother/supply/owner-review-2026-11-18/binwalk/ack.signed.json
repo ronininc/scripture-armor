@@ -1,0 +1,82 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "binwalk",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "06f595719417b70a592580258ed980237892eadc198e02363201abe6ca59e49a",
+  "findings": [
+    {
+      "file_sha256": "cd1371af854d7e1c665d3db06c7ed8c76f795e9663e74fe46b348ed8c437f3de",
+      "path": "binwalk-3.1.0/Dockerfile",
+      "rule": "src-shell-pipe-exec",
+      "severity": "high",
+      "location": "Dockerfile:22"
+    },
+    {
+      "file_sha256": "cd1371af854d7e1c665d3db06c7ed8c76f795e9663e74fe46b348ed8c437f3de",
+      "path": "binwalk-3.1.0/Dockerfile",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "Dockerfile:22"
+    },
+    {
+      "file_sha256": "cd1371af854d7e1c665d3db06c7ed8c76f795e9663e74fe46b348ed8c437f3de",
+      "path": "binwalk-3.1.0/Dockerfile",
+      "rule": "source-composite-critical",
+      "severity": "critical",
+      "location": "Dockerfile"
+    },
+    {
+      "file_sha256": "06d9af85a8cc6e7c43a24ee269c4e0657522c089b8dc95a8eaacef2a528fdc9e",
+      "path": "binwalk-3.1.0/dependencies/src.sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "src.sh"
+    },
+    {
+      "file_sha256": "06d9af85a8cc6e7c43a24ee269c4e0657522c089b8dc95a8eaacef2a528fdc9e",
+      "path": "binwalk-3.1.0/dependencies/src.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "src.sh:36"
+    },
+    {
+      "file_sha256": "06d9af85a8cc6e7c43a24ee269c4e0657522c089b8dc95a8eaacef2a528fdc9e",
+      "path": "binwalk-3.1.0/dependencies/src.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "src.sh:46"
+    },
+    {
+      "file_sha256": "8ae303678db386e7cc4b0565b784a15122aef8273a48049ef261d030e8115cb0",
+      "path": "binwalk-3.1.0/dependencies/ubuntu.sh",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "ubuntu.sh"
+    },
+    {
+      "file_sha256": "8ae303678db386e7cc4b0565b784a15122aef8273a48049ef261d030e8115cb0",
+      "path": "binwalk-3.1.0/dependencies/ubuntu.sh",
+      "rule": "src-shell-download",
+      "severity": "high",
+      "location": "ubuntu.sh:35"
+    },
+    {
+      "file_sha256": "c23f91a2d4ed3cef5f9bc3ddec4528fff8c882e8c42372538eb2e1c135c5f7d1",
+      "path": "binwalk-3.1.0/scripts/binwalk-ui",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "binwalk-ui"
+    },
+    {
+      "file_sha256": "c23f91a2d4ed3cef5f9bc3ddec4528fff8c882e8c42372538eb2e1c135c5f7d1",
+      "path": "binwalk-3.1.0/scripts/binwalk-ui",
+      "rule": "src-shell-eval",
+      "severity": "high",
+      "location": "binwalk-ui:30"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "fkMbm9L7cAZmbDyfJeFVdUP6v6CBSM9MapVI+8N3pkE16QzOsK+e6mIbIewXTjuFQW2UaLs2gtajkY7b8CmFAg=="
+}

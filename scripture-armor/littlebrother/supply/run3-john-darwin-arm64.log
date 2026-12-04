@@ -1,0 +1,4 @@
+[supply 06:56:14] john: fetching https://www.openwall.com/john/k/john-1.9.0-jumbo-1.tar.xz
+[supply 06:57:29] john: scanning 1892 file(s) (0 binaries via Ghidra)
+[supply 06:57:31] john: gate quarantined — {"not-applicable":661,"pass":1214,"warn":15,"critical":1,"executable-not-analysed":1}
+{"tool":"john","gate":"quarantined","scans":{"not-applicable":661,"pass":1214,"warn":15,"critical":1,"executable-not-analysed":1},"checksum":"not-verified","signatures":["openpgp:weak-hash-rejected"]}

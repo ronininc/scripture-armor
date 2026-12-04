@@ -1,0 +1,20 @@
+[supply 03:55:13] python-runtime: fetching https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2%2B20261110-aarch64-apple-darwin-install_only_stripped.tar.gz
+[supply 03:56:03] python-runtime: scanning 1171 file(s) (16 binaries via Ghidra)
+[supply 04:05:50]   python/bin/python3.15: warn
+[supply 04:06:08]   python/lib/itcl4.3.8/libitcl4.3.8.dylib: warn
+[supply 04:06:25]   python/lib/itcl4.3.8/libtcl9itcl4.3.8.dylib: warn
+[supply 04:16:25]   python/lib/libpython3.15.dylib: warn
+[supply 04:17:18]   python/lib/libtcl9.0.dylib: critical
+[supply 04:18:22]   python/lib/libtcl9tk9.0.dylib: warn
+[supply 04:18:28]   python/lib/python3.15/lib-dynload/_dbm.cpython-315-darwin.so: pass
+[supply 04:18:34]   python/lib/python3.15/lib-dynload/_tkinter.cpython-315-darwin.so: warn
+[supply 04:18:55]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t32.exe: warn
+[supply 04:19:17]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64-arm.exe: warn
+[supply 04:19:35]   python/lib/python3.15/site-packages/pip/_vendor/distlib/t64.exe: warn
+[supply 04:19:55]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w32.exe: warn
+[supply 04:20:16]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64-arm.exe: warn
+[supply 04:20:33]   python/lib/python3.15/site-packages/pip/_vendor/distlib/w64.exe: warn
+[supply 04:20:50]   python/lib/thread3.0.6/libtcl9thread3.0.6.dylib: warn
+[supply 04:21:06]   python/lib/thread3.0.6/libthread3.0.6.dylib: warn
+[supply 04:21:06] python-runtime: gate quarantined — {"not-applicable":1,"pass":1081,"warn":84,"critical":5}
+{"tool":"python-runtime","gate":"quarantined","scans":{"not-applicable":1,"pass":1081,"warn":84,"critical":5},"checksum":"verified","signatures":["gh-attestation:verified"]}

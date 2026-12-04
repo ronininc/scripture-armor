@@ -1,0 +1,5 @@
+[supply 04:42:31] httpx: fetching https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_macOS_arm64.zip
+[supply 04:42:39] httpx: scanning 2 file(s) (1 binaries via Ghidra)
+[supply 04:55:05]   httpx: warn
+[supply 04:55:05] httpx: gate quarantined — {"not-applicable":1,"warn":1}
+{"tool":"httpx","gate":"quarantined","scans":{"not-applicable":1,"warn":1},"checksum":"verified","signatures":["gh-attestation:failed"]}

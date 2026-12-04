@@ -1,0 +1,54 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "gobuster",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "dc37fdfcb67db44e90f54db785218e2ed4ba4fe7552979f9032c6cc8df93d94e",
+  "findings": [
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "8b44425f088dcd5d87f60cd16d31ef41a22031ccf55361690835175b2472160e",
+      "path": "gobuster",
+      "rule": "sink-reachability",
+      "severity": "critical",
+      "location": "runtime.osinit_hack_trampoline -> execve @ 10007c734"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "7JT3k0/tzv36BaUAOOH9tMcijkPuqMRCEUwpKoXSitCOToGLgK1bI1haZd8PWF69n4hBZkKlFdO+Ru8/J6W9Cg=="
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "httpx",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb"
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-21T08:41:16.548Z",
+  "statement": "SIGN 17 DRAFTS FOR 9 ENTRIES [licence proposal sha256:4b4a02abb6ae1bc4b8e3d2c6790e1e62b58f53f9b7831da9606b3240be01f8bd]",
+  "signature": "0ZOUgC+X2yPvk2oYbEvBMRrBpp4kn8nU4UapkbOtgi6aCKJyz1sSunwqvxU1YlLS7hwgzXcI5p8VQ96ZawRvAg=="
+}

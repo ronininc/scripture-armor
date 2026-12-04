@@ -1,0 +1,68 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "httpx",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "21d60328b383dba8a9fe249ac76b12edda4ec2e52a9cb21876c0a79123675569",
+  "findings": [
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "info",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "info",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "info",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "info",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "info",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: ptrace"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "network-exec-capability",
+      "severity": "high",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "34c76faace5657d2deb7e9ae4060e6a15c95c0b8311fcfb268d68f37dab0f67e",
+      "path": "httpx",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-21T08:41:16.548Z",
+  "statement": "SIGN 17 DRAFTS FOR 9 ENTRIES",
+  "signature": "8qpZadI9FKa4C69XAvaSPq8hO9ZtciyfQPhopLGj0hkhqiAh8YfAzr0s059zX7+wmzOm6jiNIwgPD7VOWt4mDg=="
+}

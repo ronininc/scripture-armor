@@ -1,0 +1,3 @@
+[supply 12:24:58] node: fetching https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-arm64.tar.xz
+[supply 12:26:54] node: scanning 4744 file(s) (1 binaries via Ghidra)
+[supply 13:05:27]   node-v26.13.1-darwin-arm64/bin/node: warn

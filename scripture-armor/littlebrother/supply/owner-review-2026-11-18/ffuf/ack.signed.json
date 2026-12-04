@@ -1,0 +1,61 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "ffuf",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "891e6358f7c72c951ce6fcef82a3736e91b34034e95edbd305505c9d31cfff13",
+  "findings": [
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "dangerous-import",
+      "severity": "medium",
+      "location": "import: ptrace"
+    },
+    {
+      "file_sha256": "e550d4c517867e584188cf1706de909302fb5ef017bf67caca26b426b45d79af",
+      "path": "ffuf",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "FuU/83BxknPvth37VFXqh5pxk9Lb1CvOO80XQ+opbm/mF+DxSWVedTs6uL45iQ3YY6a17eIs7eQBICicqUdOAA=="
+}

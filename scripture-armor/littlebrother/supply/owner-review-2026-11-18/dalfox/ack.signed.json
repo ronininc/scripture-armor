@@ -1,0 +1,187 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "dalfox",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+  "findings": [
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: accept"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: bind"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: connect"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: listen"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: socket"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a25cf6"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a267f5"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a57717"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a5fee2"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a653f0"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a66187"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a661e1"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a66267"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a6631d"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a663cb"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a6e709"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a6e722"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a6e747"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a74be2"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a75d2c"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a76599"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a765c5"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a765f6"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 100a7661b"
+    },
+    {
+      "file_sha256": "525adf49cc2deccde827c90d4909a3143677aabc4acf54634956b3e2518b8002",
+      "path": "dalfox-v3.3.0-macos-aarch64/dalfox",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    }
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution",
+  "signature": "RqVXUyc4O1l7FQTDguKIZGxungEwg2LPZpogbeW+dT5B5TPTfqRFMjxX1clnUNaqN2Vi/imMijXZMysZKTukCg=="
+}

@@ -1,0 +1,42 @@
+{
+  "schema": "scripture-armor.lb-supply-licence-proposal/1",
+  "tool": "dalfox",
+  "platform": "darwin-arm64",
+  "version": "3.3.0",
+  "kind": "tool",
+  "upstream": "https://github.com/hahwul/dalfox",
+  "artifact_url": "https://github.com/hahwul/dalfox/releases/download/v3.3.0/dalfox-v3.3.0-macos-aarch64.tar.gz",
+  "artifact_sha256": "081501f630d6df2bd83b8cdd98e9c2426f86025c0d14c4e8aff7193ec296818d",
+  "artifact_local": "not present locally (scratch cleaned; origin sha256 as recorded by the gate)",
+  "licence": {
+    "spdx": "MIT",
+    "class": "permissive",
+    "thirdParty": "dalfox is a static Go binary; its bundled Go module licences are the standard permissive set (MIT/BSD/Apache-2.0) — not individually gated in this record.",
+    "matrix": "MIT (dalfox)",
+    "matrixVerdict": "recommend-yes",
+    "matrixWhy": "MIT is cleanly permissive with no copyleft or GPL mention (unlike node aggregate LICENSE). Obligation is shipping the LICENSE + retaining the copyright notice. A one-line owner confirmation that the bundled Go module licences are the standard permissive set completes it."
+  },
+  "evidence": [
+    {
+      "path": "LICENSE (dalfox v3.3.0, from the source repo)",
+      "sha256": "ffb8b51dc4186526fa4cc8226e458f8655dcfa2feed8e90a8543d77441b8e572",
+      "source": "fetched from raw.githubusercontent.com/hahwul/dalfox/v3.3.0/LICENSE.txt — the macOS binary release tarball carries NO LICENSE file (the gate scan recorded only the archive + the dalfox binary), so the MIT grant is evidenced from the source repo at the pinned v3.3.0 tag",
+      "localCheck": "1073 bytes; MIT confirmed; the exact LICENSE bytes are placed in this review folder (./LICENSE) so the sha256 is reproducible"
+    }
+  ],
+  "linked_modules": null,
+  "obligations": [
+    "MIT: ship dalfox's LICENSE (1073 bytes) wherever dalfox is distributed. dalfox is native:false in TOOL_ROSTER (governed Linux fallback lane), so it is NOT folded into the sealed macOS bundle; the LICENSE ships with the fallback container/binary.",
+    "retain the copyright notice: Copyright (c) 2020 hahwul."
+  ],
+  "source_offer": null,
+  "missing_before_release": [
+    "owner signature on the admission (the final sitting) — nothing is recorded without it",
+    "owner confirmation that dalfox's bundled Go module licences are the standard permissive set (static Go binary)"
+  ],
+  "stageable_today": "tool — runs in the governed Linux fallback lane (TOOL_ROSTER native:false); not staged into the sealed macOS bundle",
+  "proposed_decision": "recommend-yes",
+  "recommendation": "CURRENT GATE RECORD (recorded 2026-11-17T10:59:16.546Z): 2 files, 0 critical, 0 incomplete; checksum verified; see findings.md. LICENCE ADVICE from the Nov 18 review (its scan statements are superseded by the gate record above): Recommend signing: dalfox is MIT (permissive); its scan is already owner-released (gate.status owner-released); the only obligation is shipping the LICENSE + copyright notice. NO decision is recorded here — Robbie signs the admission at the sitting.",
+  "not_admissible_by_signature": [],
+  "recommendation_nov18": "Recommend signing: dalfox is MIT (permissive); its scan is already owner-released (gate.status owner-released); the only obligation is shipping the LICENSE + copyright notice. NO decision is recorded here — Robbie signs the admission at the sitting."
+}

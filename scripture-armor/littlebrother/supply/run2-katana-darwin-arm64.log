@@ -1,0 +1,5 @@
+[supply 05:16:42] katana: fetching https://github.com/projectdiscovery/katana/releases/download/v1.8.0/katana_1.8.0_macOS_arm64.zip
+[supply 05:16:54] katana: scanning 2 file(s) (1 binaries via Ghidra)
+[supply 05:29:58]   katana: warn
+[supply 05:29:59] katana: gate quarantined — {"not-applicable":1,"warn":1}
+{"tool":"katana","gate":"quarantined","scans":{"not-applicable":1,"warn":1},"checksum":"verified","signatures":["gh-attestation:none-published"]}

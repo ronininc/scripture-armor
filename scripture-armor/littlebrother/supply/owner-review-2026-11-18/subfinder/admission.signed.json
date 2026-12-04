@@ -1,0 +1,14 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "subfinder",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "012d6ff91ef932ac6d1a321fb5735cf1412168d163e6adbc6cbe5fc42fe03c3b",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "cbcdaab87df3175107aa28915bd253cebdd618a49c9ac5d6c669c0b1cbebcacb"
+  ],
+  "acknowledged_by": "Robbie Glover",
+  "acknowledged_at": "2026-11-20T06:26:19.925Z",
+  "statement": "Approved node darwin-arm64 for redistribution [licence proposal sha256:453ac23e0ac9f8e6facf48faab4e58bb77fdd7be344f71c764b505a5ece17692]",
+  "signature": "cejzCxCau1sIblwJs7wXMnTF0FywRIGfpLh+B1HDHSqJT8h4PCNpkPzVeEtnkHWtMY56sMXHXkvO/NWjqsrECA=="
+}

@@ -1,0 +1,888 @@
+{
+  "schema": "scripture-armor.lb-supply-owner-ack/1",
+  "tool": "yara",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "61ab80084e3f83e1b73a95057058e2ae1db5f87f291e32654e191d410297f0e5",
+  "findings": [
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: GetDC"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> sprintf"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcpy @ 1000670a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcat @ 10006714"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcpy @ 10006963"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcat @ 1000696c"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcpy @ 100066c7"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcat @ 100066d1"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> CreateProcessA"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetIndex -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetIndex -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetDWORDArray -> strcpy @ 1000661d"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetDWORDArray -> strcat @ 10006626"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPResetTableIndex -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPResetTableIndex -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetLong -> strcpy @ 10006998"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetLong -> strcat @ 100069a1"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPExpand -> strcpy @ 1000670a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPExpand -> strcat @ 10006714"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPExpand -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPExpand -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit2 -> strcpy @ 1000670a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit2 -> strcat @ 10006714"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit2 -> strcpy @ 100066c7"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPInit2 -> strcat @ 100066d1"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetArray -> strcpy @ 100069cf"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetArray -> strcat @ 100069d8"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetLanguageTextX -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetLanguageTextX -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetString -> strcpy @ 1000670a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetString -> strcat @ 10006714"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetIndex2 -> strcpy @ 10007101"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetIndex2 -> strcat @ 1000710a"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetArray -> strcpy @ 10006670"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetArray -> strcat @ 10006679"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetString -> strcpy @ 10006963"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPSetString -> strcat @ 1000696c"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetLong -> strcpy @ 100066c7"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "sink-reachability",
+      "severity": "high",
+      "location": "STPGetLong -> strcat @ 100066d1"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetLong -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetString -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetString -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetIndex2 -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetDWORDArray -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetArray -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetLong -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetArray -> strcat"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetLong -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetString -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetString -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetIndex2 -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetDWORDArray -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPGetArray -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetLong -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "unbounded-copy-call",
+      "severity": "medium",
+      "location": "STPSetArray -> strcpy"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "path": "yara-4.6.0/tests/data/05cd06e6a202e12be22a02700ed6f1604e803ca8867277d852e8971efded0650",
+      "rule": "packed-content-unpacked",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "33fc70f99be6d2833ae48852d611c8048d0c053ed0b2c626db4dbe902832a08b",
+      "path": "yara-4.6.0/tests/data/33fc70f99be6d2833ae48852d611c8048d0c053ed0b2c626db4dbe902832a08b",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "path": "yara-4.6.0/tests/data/3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 180004198"
+    },
+    {
+      "file_sha256": "3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "path": "yara-4.6.0/tests/data/3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 18000430c"
+    },
+    {
+      "file_sha256": "3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "path": "yara-4.6.0/tests/data/3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 180004348"
+    },
+    {
+      "file_sha256": "3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "path": "yara-4.6.0/tests/data/3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "path": "yara-4.6.0/tests/data/3b8b90159fa9b6048cc5410c5d53f116943564e4d05b04a843f9b3d0540d0c1c",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "05c500dda4dfcf2b09c56ec0809a4bb469711eba9209a44437a1b36ef77810a8",
+      "path": "yara-4.6.0/tests/data/authenticode_short_digest",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "a092270ff57dfe12da568d9c650c3d3af1564cead9e556bfd240351e237a97d2",
+      "path": "yara-4.6.0/tests/data/bad_dotnet_pe",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "path": "yara-4.6.0/tests/data/ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: BitBlt"
+    },
+    {
+      "file_sha256": "ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "path": "yara-4.6.0/tests/data/ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "rule": "dangerous-import",
+      "severity": "high",
+      "location": "import: GetDC"
+    },
+    {
+      "file_sha256": "ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "path": "yara-4.6.0/tests/data/ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 0044d5f8"
+    },
+    {
+      "file_sha256": "ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "path": "yara-4.6.0/tests/data/ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "rule": "embedded-endpoint",
+      "severity": "info",
+      "location": "string @ 0044d61c"
+    },
+    {
+      "file_sha256": "ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "path": "yara-4.6.0/tests/data/ca21e1c32065352d352be6cde97f89c141d7737ea92434831f998080783d5386",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "02608d9114e04595415b4de7f017c003fbab0e0f076bb1369e2fb25c493a8ff0",
+      "path": "yara-4.6.0/tests/data/undersized_rich",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "02608d9114e04595415b4de7f017c003fbab0e0f076bb1369e2fb25c493a8ff0",
+      "path": "yara-4.6.0/tests/data/undersized_rich",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "41dff10975b39c3b6ea16fc2fcceac0f91e993e19a17d89cc5577534be4e1a9f",
+      "path": "yara-4.6.0/tests/gcov-summary",
+      "rule": "source-lane-notice",
+      "severity": "info",
+      "location": "gcov-summary"
+    },
+    {
+      "file_sha256": "41dff10975b39c3b6ea16fc2fcceac0f91e993e19a17d89cc5577534be4e1a9f",
+      "path": "yara-4.6.0/tests/gcov-summary",
+      "rule": "source-language",
+      "severity": "info",
+      "location": "gcov-summary"
+    },
+    {
+      "file_sha256": "41dff10975b39c3b6ea16fc2fcceac0f91e993e19a17d89cc5577534be4e1a9f",
+      "path": "yara-4.6.0/tests/gcov-summary",
+      "rule": "src-perl-system-interp",
+      "severity": "high",
+      "location": "gcov-summary:15"
+    },
+    {
+      "file_sha256": "902d6e22820aed467dd0b88ebcbd4b10a0d5ad99133d279184f1b1fac92e8b23",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/buggy_stream_names",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "ab1f47841776514f6ab7496167b88c2d0ae8ff95df6b8ea6c7497d57426bad09",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/clusterfuzz-testcase-minimized-dotnet_fuzzer-5105966966636544",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "2d565cb5f2ce0c86f3bbf2d0c2e9f3b855801b8b3a3327b3b90c77f5e3ddd8bb",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/clusterfuzz-testcase-minimized-dotnet_fuzzer-5195285818507264",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "5dcae409e1e6df2485a436aaad37df8b9751761086c555236e6315956ee74544",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/clusterfuzz-testcase-minimized-dotnet_fuzzer-5636481138556928",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "e0ec1f58fe1a1f37142e537aa2afd2f89bf3b9fc3fd6508ccbb1243e44f2ddd7",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/clusterfuzz-testcase-minimized-dotnet_fuzzer-5725060321509376",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "cd3b458e1660e490b7abe8bb598ad893b63e46a3fadc779be04b778689c1ef39",
+      "path": "yara-4.6.0/tests/oss-fuzz/dotnet_fuzzer_corpus/clusterfuzz-testcase-minimized-dotnet_fuzzer-5880393521430528",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "f3e7da91e072bdce89c10090dab397d1e7f32c8e7010f253c86d9b7c6aa6b4fc",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-03bca75466ee42801a8bff280de04afc3d1a3637",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "2d2ce22852702855ec12b31516defec74b3ecee94bd5433e529d6e37e2e7897f",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-086300bbce1c6537573057336a343a82d483e2c0",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "0b2f37a0d391c305b30fda0848ada4dc9ec12a1fe88826af82817317f668fdb8",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-2cafe4de66d87a83d83aaf65d8e4cea48f2c1144",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "faff433c6f3d612f397036a10aa78358b60ddb96b4a04f16d7cfba03d793a557",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-370485c5b087f780a2447a03d775f7188e323d31",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "87c1ed72ebc786dee96849a6d3d27112ba41f7b169c807efddabfc237a2319fc",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-49bb55d669fda0683f945b89396a6bd458caf2d8",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "d89eb3f8a8989a019451e3d22890896741ab3475e5fdb04abbc197fc176f09be",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-49d00b6b033eaeb07cd39809dbc1d7ba2df196ec",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "9aed09d7b6b49740887912f555a6f97e105858e48b89d54402a5e4c1cb62ed81",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-723296cdc1c0dba83ea767d69286429e608c46c3",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "3bc023b92222fb776d21e4c18fb1b30de842f6a7da25d8b3d714424fba9a193c",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-7dc27920ae1cb85333e7f2735a45014488134673",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "471b4da344711a944fac2022c389464e2d67c59037f33fd56992fb29bd521474",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-7e945ce5f43f515ea078c558a2e3205089d414e5",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "d6623c5a2be4bbc77f38717cb97b1ea1afd2426360503c3b9a2f9c63d54f3585",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-a809561e75b94bd5d4d8cf7488d9e2663fc1ccdc",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "ad24b72846671d18606fbc1f6b07b70d7950a003efca7f97e5a14521e37e7caf",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-a8715a38a94161c9509309f5dbb5a7936aba8376",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "3830414128309cdd00f3b12c964cfe09dd4cd3fd6574379e77f90fb4510ee24a",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-aee928239444a7b039500d4499035e6d30cb89da",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "f749f7443cd2e444b5be65455dfc4cd6ec12b9e800b847bd38461e568a9a9454",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-c4002396c52065d21fe1c1f05f8937aab8d59c18",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "8ae6c2e2e60cf526f70fcc582030928c9b860aadeef735162489cae92b90bf17",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-c610b3036f195ad7fb05248a530278aad37b438d",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "e7929521694e0a4d0578bd8505e2033962a5927393a6a2706d07f5693509611b",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-c6569e6e28f0a18bb2f3bf49c982333a359bed67",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "dd6699a6f24fc60081844538272ba59d6ab21130391683c4d165688ee14d05b0",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/crash-cc6844f44825a785de1b079c88f728e1c0f779fb",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "f95319ea6dfce1c1dc50f2dc2dd0cc848a61f8d69a3ee879a552048faf65e413",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/poc-6bf54fca69bb5029676d747b12c74b597dd8c5939343ea8f2cbfea9e666dd6b1",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "455c585361f9fe06dcd34c24caa120607e284b5eb78e26fbe681a413baefc89c",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/poc-939e9cd87b0d80834210fbf54edc66341aebf416d7509f6633f1d49766978b22",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "845596f80cf1afee8cdc4adfb5714732aa0e2087816ef2515bb3e0cd996ee012",
+      "path": "yara-4.6.0/tests/oss-fuzz/elf_fuzzer_corpus/poc-fa8bbacb5a12f057a0ed3999c37d78b4991e6b201bda4dc9a75a7c7970c7690d",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "1443c3cfb47c5eb41022a7063c24ab1bc9e45bfc31e98d5e6d3aa8377599b983",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/1443c3cfb47c5eb41022a7063c24ab1bc9e45bfc31e98d5e6d3aa8377599b983",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "589f7b0e30d885ed91229646e58ccc7615007d2fab06451fef8785c6126adba7",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/589f7b0e30d885ed91229646e58ccc7615007d2fab06451fef8785c6126adba7",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "5eefacbe52990526e4953802249447dd8c0a4b537459ca41e005a7173ca46138",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/5eefacbe52990526e4953802249447dd8c0a4b537459ca41e005a7173ca46138",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "678d89b32eecd7d01390aaaf3507935b27854f4f3a7055e3f6b1b0ccf0ca5072",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/678d89b32eecd7d01390aaaf3507935b27854f4f3a7055e3f6b1b0ccf0ca5072",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "797d1d450421b771482c0cc03f472e4eccbc9e4f544b6c12c1d4f070dec3c381",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/797d1d450421b771482c0cc03f472e4eccbc9e4f544b6c12c1d4f070dec3c381",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "85494d8cb5753f1ad09be39428135feb35eb4ef44f39d6e1e75e2ad30d93e158",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/85494d8cb5753f1ad09be39428135feb35eb4ef44f39d6e1e75e2ad30d93e158",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "b225048e85b14f08a43dd4752b9bb4b20840f5a8726eac0ff765d45c9e619828",
+      "path": "yara-4.6.0/tests/oss-fuzz/macho_fuzzer_corpus/b225048e85b14f08a43dd4752b9bb4b20840f5a8726eac0ff765d45c9e619828",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "00388b550a2603a9e219bcb48acaf8cc115653cb1ea84cb4bccceb1aabe755b6",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/00388b550a2603a9e219bcb48acaf8cc115653cb1ea84cb4bccceb1aabe755b6",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "00388b550a2603a9e219bcb48acaf8cc115653cb1ea84cb4bccceb1aabe755b6",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/00388b550a2603a9e219bcb48acaf8cc115653cb1ea84cb4bccceb1aabe755b6",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "99e98cb7096dee974e28fea0f76f1c30bc44fd5762cb12b2702910a28b28f95f",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/99e98cb7096dee974e28fea0f76f1c30bc44fd5762cb12b2702910a28b28f95f",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "99e98cb7096dee974e28fea0f76f1c30bc44fd5762cb12b2702910a28b28f95f",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/99e98cb7096dee974e28fea0f76f1c30bc44fd5762cb12b2702910a28b28f95f",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "6e25309cb29f486cd442e7ab3a6442db11b527b0e4780c5887ab4e142ae7df88",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-5211130361282560",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    },
+    {
+      "file_sha256": "0ed929d31c6253c8b36f09d6195fc1a6c069128180b608ea37e0b0909647111b",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-5839717883969536",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "0ed929d31c6253c8b36f09d6195fc1a6c069128180b608ea37e0b0909647111b",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-5839717883969536",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "30fe62bd868fed3ec33a71f79e381736798c3c302c322e328a39adf9dbb0f206",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-pe_fuzzer-5671228022718464",
+      "rule": "library-identification-status",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "30fe62bd868fed3ec33a71f79e381736798c3c302c322e328a39adf9dbb0f206",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-pe_fuzzer-5671228022718464",
+      "rule": "static-analysis-limited",
+      "severity": "info",
+      "location": "(whole file)"
+    },
+    {
+      "file_sha256": "e42914d0785db761c99ccc0f37ec161aa21b619e315b971803f8f945b4cbf2dc",
+      "path": "yara-4.6.0/tests/oss-fuzz/pe_fuzzer_corpus/clusterfuzz-testcase-minimized-pe_fuzzer-5741846293643264",
+      "rule": "fuzz-corpus-exception",
+      "severity": "exception",
+      "location": "(whole file)",
+      "detail": "fuzz corpus; Ghidra no-observations; the bytes ship only inside the test tree"
+    }
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}

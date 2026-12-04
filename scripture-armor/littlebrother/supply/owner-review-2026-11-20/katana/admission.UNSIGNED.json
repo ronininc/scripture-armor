@@ -1,0 +1,13 @@
+{
+  "schema": "scripture-armor.lb-supply-admission/1",
+  "tool": "katana",
+  "platform": "darwin-arm64",
+  "artifact_sha256": "52e9802e9f83012a089fe57fb1ac476b936f181ac033c71bfa55f913c07cede6",
+  "licence_decision": "yes",
+  "licence_evidence_sha256": [
+    "49982116f64385bdf8582a379e591a19d6040dec22e50e29dc311596d357af23"
+  ],
+  "acknowledged_by": "",
+  "acknowledged_at": "",
+  "statement": ""
+}
