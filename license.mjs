@@ -32,10 +32,17 @@ import { fileURLToPath } from 'node:url';
 export const LICENSE_MODULE_VERSION = 'license/3';
 export const SEAT_PRICE_USD = 1500;
 export const CONTACT_URL = 'https://ronininc.org/contact';
-export const BUY_SEAT_HINT = `Buy a $${SEAT_PRICE_USD} seat in the Ronin Inc Discord (paid in crypto via K-Pay; seat key issued after payment). Fallback: ${CONTACT_URL}`;
-// TODO(Robbie): replace placeholders with the real Discord invite.
-export const DISCORD_LIBRARY_INVITE = 'https://discord.gg/REPLACE_WITH_RONIN_INC_INVITE';
-export const JOIN_LIBRARY_HINT = `Free individual use is only for members admitted to the Ronin Inc Discord library (${DISCORD_LIBRARY_INVITE}). Once admitted you receive a library membership token. Fallback: ${CONTACT_URL}`;
+// WHAT AN UNACTIVATED COPY SAYS (owner, 2026-11-10): one door, for everyone. Not "buy a seat", not "apply in
+// Discord" — "Sign up", with the note "(make an account to activate)". Scripture Armor activates on its own; the
+// Ronin Launcher, where present, only validates the ecosystem and is never required for this.
+// A surface that draws a button uses SIGN_UP_LABEL for the button and SIGN_UP_NOTE as the line under it.
+export const ACCOUNT_URL = 'https://ronininc.org';
+export const SIGN_UP_LABEL = 'Sign up';
+export const SIGN_UP_NOTE = '(make an account to activate)';
+export const SIGN_UP_HINT = `${SIGN_UP_LABEL} ${SIGN_UP_NOTE}: ${ACCOUNT_URL} — fallback: ${CONTACT_URL}`;
+// The two older hints keep their names for existing callers and status fields; both now say the same thing.
+export const BUY_SEAT_HINT = SIGN_UP_HINT;
+export const JOIN_LIBRARY_HINT = SIGN_UP_HINT;
 export const LICENSE_AUTHORITY_PUB_X = 'CRJKsYrY5aSfh36jBxyZG8vs2MnsZ_VImtKGro9yOzU';
 
 export const TOTP_FAIL_BAN_THRESHOLD = 5;
@@ -807,6 +814,7 @@ function baseStatus(detection) {
     seat_price_usd: SEAT_PRICE_USD,
     buy_seat_hint: BUY_SEAT_HINT,
     join_library_hint: JOIN_LIBRARY_HINT,
+    sign_up: { label: SIGN_UP_LABEL, note: SIGN_UP_NOTE, url: ACCOUNT_URL },
     note: null,
   };
 }
@@ -916,12 +924,12 @@ export function evaluateLicense({
       }
       status.pending_library = true;
       status.state = 'pending-library';
-      status.note = `PENDING LIBRARY ADMISSION — membership token not recognized (attempt ${hit.attempts}/${LIBRARY_CLAIM_BAN_THRESHOLD}). ${JOIN_LIBRARY_HINT}`;
+      status.note = `NOT ACTIVATED — membership token not recognized (attempt ${hit.attempts}/${LIBRARY_CLAIM_BAN_THRESHOLD}). ${JOIN_LIBRARY_HINT}`;
       return emit('pending-library');
     }
     status.pending_library = true;
     status.state = 'pending-library';
-    status.note = `PENDING LIBRARY ADMISSION — ${JOIN_LIBRARY_HINT} Companies: ${BUY_SEAT_HINT}`;
+    status.note = `NOT ACTIVATED — ${SIGN_UP_HINT}`;
     return emit('pending-library');
   }
 
@@ -990,7 +998,7 @@ export function evaluateLicense({
   status.pending_payment = true;
   status.seat_error = 'seat-key-missing';
   status.state = 'pending-payment';
-  status.note = `PENDING PAYMENT — ${BUY_SEAT_HINT}`;
+  status.note = `NOT ACTIVATED — ${SIGN_UP_HINT}`;
   return emit('pending-payment');
 }
 
