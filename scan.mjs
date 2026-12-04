@@ -26,11 +26,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import readline from 'node:readline';
-import {
-  EXT_LANG, CODE_LANGS, detectLangs, createLineScanner, htmlFindings, manifestFindings,
-  multilineFindings, composeAndClean,
-} from './scan-langs.mjs';
 
 export const SCAN_RULES_VERSION = 'scan-rules/1';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -281,48 +276,27 @@ export function tierParams(tier, policy) {
 // Classification (SPEC §1.3) — in this order: binary magic, source, data.
 // ---------------------------------------------------------------------------
 
-// Every extension whose language is executable code (scan-langs.mjs
-// CODE_LANGS) is source. Config/markup-data (json/yaml/toml/plist) stays
-// data-class for wrapping purposes, but scanFile still runs the generic
-// and config packs over it and upgrades it to source when it carries
-// code-risk findings (CI injection, install hooks, LaunchAgent exec...).
-const SOURCE_EXTS = new Set(Object.entries(EXT_LANG).filter(([, l]) => CODE_LANGS.has(l)).map(([e]) => e));
-const MANIFEST_NAMES = new Set(['package.json', 'requirements.txt', 'pipfile', 'gemfile', 'cargo.toml', 'setup.py', 'composer.json',
-  'dockerfile', 'containerfile', 'makefile', 'gnumakefile', 'rakefile', 'podfile', 'vagrantfile', 'pkgbuild']);
-
-// Magic-byte identification (finding 3): classification is by CONTENT,
-// never by extension — an ELF named logo.png is a binary.
-export function magicKind(b) {
-  if (!b || b.length < 4) return null;
-  if (b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) return 'elf';
-  if (b[0] === 0x4d && b[1] === 0x5a) return 'pe';
-  const m32 = b.readUInt32BE(0);
-  if (m32 === 0xfeedface || m32 === 0xfeedfacf || m32 === 0xcefaedfe || m32 === 0xcffaedfe) return 'macho';
-  if (m32 === 0xcafebabe || m32 === 0xcafebabf) {
-    // Mach-O universal vs Java class share CAFEBABE: a fat header's
-    // nfat_arch is small; a class file's major version is >= 45.
-    if (b.length >= 8 && b.readUInt16BE(6) >= 45 && b.readUInt16BE(4) < 0x100) return 'java-class';
-    return 'macho';
-  }
-  if (b.length >= 8 && b.subarray(0, 8).toString('latin1') === '!<arch>\n') return 'ar';
-  if (b.length >= 8 && b.subarray(0, 4).toString('latin1') === 'dex\n') return 'dex';
-  if (m32 === 0x0061736d) return 'wasm';
-  if (m32 === 0xd0cf11e0) return 'ole'; // legacy Office (doc/xls/ppt) — macro container
-  if (m32 === 0x504b0304) return 'zip'; // zip / OOXML / jar / apk
-  return null;
-}
-// Kinds Ghidra can load (ELF, PE, Mach-O, ar, JVM class, Dalvik).
-const GHIDRA_KINDS = new Set(['elf', 'pe', 'macho', 'java-class', 'ar', 'dex']);
+const SOURCE_EXTS = new Set([
+  '.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.sh', '.bash', '.zsh',
+  '.rb', '.pl', '.pm', '.php', '.c', '.h', '.cc', '.cpp', '.hpp', '.rs',
+  '.go', '.java', '.kt', '.swift', '.lua', '.ps1', '.bat', '.cmd',
+]);
+const MANIFEST_NAMES = new Set(['package.json', 'requirements.txt', 'pipfile', 'gemfile', 'cargo.toml']);
 
 export function classifyBuffer(buf, name = '') {
   const b = buf || Buffer.alloc(0);
-  const kind = magicKind(b);
-  if (kind && (GHIDRA_KINDS.has(kind) || kind === 'wasm')) return 'binary';
+  if (b.length >= 4) {
+    if (b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) return 'binary'; // ELF
+    if (b[0] === 0x4d && b[1] === 0x5a) return 'binary'; // MZ / PE
+    const m32 = b.readUInt32BE(0);
+    if (m32 === 0xfeedface || m32 === 0xfeedfacf || m32 === 0xcefaedfe || m32 === 0xcffaedfe) return 'binary'; // Mach-O
+    if (m32 === 0xcafebabe || m32 === 0xcafebabf) return 'binary'; // Mach-O fat
+    if (b.subarray(0, 8).toString('latin1') === '!<arch>\n') return 'binary'; // ar archive
+  }
   const base = path.basename(name || '');
   if (MANIFEST_NAMES.has(base.toLowerCase())) return 'source';
-  if (/^(?:dockerfile|containerfile|makefile)[._-]/i.test(base)) return 'source';
   const ext = path.extname(base).toLowerCase();
-  if (SOURCE_EXTS.has(ext) && !kind) return 'source';
+  if (SOURCE_EXTS.has(ext)) return 'source';
   // Shebang on an extensionless/unknown file still means source.
   if (b.length >= 2 && b[0] === 0x23 && b[1] === 0x21) return 'source';
   // Phase 4 (FIX 4): classify by CONTENT, not by the staged name. The
@@ -332,7 +306,7 @@ export function classifyBuffer(buf, name = '') {
   // strong code signals IS source, whatever its name claims. Binary
   // formats are already excluded above or carry NUL bytes; prose does
   // not contain these tokens.
-  if (!kind && !b.subarray(0, 8192).includes(0)) {
+  if (!b.subarray(0, 8192).includes(0)) {
     const head = b.subarray(0, 16384).toString('utf8');
     if (SOURCE_SNIFFS.some((re) => re.test(head))) return 'source';
   }
@@ -429,239 +403,136 @@ function computeVerdictRisk(findings, confidence) {
 // ride as behavior-* rules; provenance is never an input.
 // ---------------------------------------------------------------------------
 
-// The rule packs live in scan-langs.mjs (every language, language-
-// scoped — finding 1 of the 2026-10-28 inventory). Phase 4 FIX 4 still
-// holds: a file's languages are its name PLUS whatever its content
-// sniffs as, so a shell payload in .mjs clothing gets the shell pack.
+const SRC_PACKS = [
+  // --- JS / TS ---
+  { rule: 'src-eval-call', sev: 'high', langs: ['js'], re: /\beval\s*\(/, detail: 'eval() executes a string as code' },
+  { rule: 'src-dynamic-function', sev: 'high', langs: ['js'], re: /new\s+Function\s*\(/, detail: 'new Function() compiles a string into code' },
+  { rule: 'src-vm-run', sev: 'high', langs: ['js'], re: /\bvm\.runIn(NewContext|ThisContext|Context)\s*\(|runInNewContext\s*\(/, detail: 'vm.runIn* executes a string as code' },
+  { rule: 'src-child-process-exec-interp', sev: 'high', langs: ['js'], re: /\b(exec|execSync)\s*\(\s*(`[^`]*\$\{|[^)]*\+)/, detail: 'child_process exec with an interpolated/concatenated command string' },
+  { rule: 'src-child-process', sev: 'medium', langs: ['js'], re: /child_process/, detail: 'child_process import — process execution surface (inventory)' },
+  { rule: 'src-dynamic-import', sev: 'medium', langs: ['js'], re: /\bimport\s*\(\s*[^\s'"`)]/, detail: 'dynamic import() of a non-literal specifier' },
+  { rule: 'behavior-remote-activation', sev: 'medium', langs: ['js'], re: /\b(createServer|WebSocketServer)\s*\(|\.listen\s*\(/, detail: 'opens a listening socket / server — remotely activatable surface [behavior: remote-activation]' },
+  { rule: 'behavior-sensor-access', sev: 'high', langs: ['js'], re: /getUserMedia|navigator\.mediaDevices|AVCaptureDevice|kCGWindowList|\\\\.\\pipe\\|node-microphone|node-webcam/, detail: 'camera/microphone capture API [behavior: sensor-access]' },
+  // --- shell ---
+  { rule: 'src-shell-pipe-exec', sev: 'high', langs: ['sh'], re: /\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(sh|bash|zsh)\b/, detail: 'downloads a script and pipes it into a shell' },
+  { rule: 'src-shell-download', sev: 'high', langs: ['sh'], re: /\b(curl|wget)\b[^\n]*https?:\/\//, detail: 'fetches a remote payload over http(s) — the download half of download-and-execute' },
+  { rule: 'src-shell-eval', sev: 'high', langs: ['sh'], re: /(^|\s)eval\s+/, detail: 'shell eval of a constructed string' },
+  { rule: 'src-shell-decode-exec', sev: 'high', langs: ['sh'], re: /base64\s+(-d|--decode)[^|\n]*\|\s*(sh|bash)/, detail: 'base64-decodes into a shell — encoded payload execution' },
+  // --- python ---
+  { rule: 'src-py-eval-exec', sev: 'high', langs: ['py'], re: /\b(eval|exec)\s*\(/, detail: 'eval/exec of a string as code' },
+  { rule: 'src-py-os-system', sev: 'high', langs: ['py'], re: /\bos\.system\s*\(|\bos\.popen\s*\(/, detail: 'os.system/os.popen shell execution' },
+  { rule: 'src-py-subprocess-shell', sev: 'high', langs: ['py'], re: /subprocess\.[a-zA-Z]+\([^)]*shell\s*=\s*True/, detail: 'subprocess with shell=True' },
+  { rule: 'src-py-pickle-loads', sev: 'high', langs: ['py'], re: /\bpickle\.loads?\s*\(/, detail: 'pickle deserialization executes embedded opcodes' },
+  // --- cross-language behavior classes ---
+  { rule: 'behavior-silent-persistence', sev: 'high', langs: ['js', 'sh', 'py', 'any'], re: /crontab|systemd|\/etc\/init\.d|LaunchAgents|LaunchDaemons|CurrentVersion\\Run|RegSetValue|reg add|autostart/i, detail: 'installs a persistence mechanism (cron/systemd/launchd/registry-run) [behavior: silent-persistence]' },
+  { rule: 'behavior-removal-resistance', sev: 'medium', langs: ['js', 'sh', 'py', 'any'], re: /IsDebuggerPresent|ptrace\s*\(|anti-?debug|respawn|watchdog/i, detail: 'anti-analysis or self-respawn mechanism [behavior: removal-resistance]' },
+];
 
-// Self-allowlist (finding 4) — by CONTENT HASH, never by path: the
-// scanner's own rule files are full of the very patterns they hunt.
-// Only the exact bytes of the running scanner are exempt; a renamed
-// copy is still exempt (it is the same bytes), an edited one is not.
-const SELF_FILES = ['scan.mjs', 'scan-langs.mjs', 'ghidra-scripts/ScriptureScan.java'];
-let selfHashes = null;
-export function selfAllowlistHashes() {
-  if (selfHashes) return selfHashes;
-  selfHashes = new Set();
-  for (const f of SELF_FILES) {
-    try { selfHashes.add(crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, f))).digest('hex')); } catch {}
-  }
-  return selfHashes;
-}
-
-// Fixture allowlist — PATH + CONTENT HASH, both required. The planted-
-// malware fixtures (test/fixtures-lang/**) and the suite that embeds
-// payload strings are exempt ONLY when the caller names them by their
-// exact repo-relative path (as the PR scanner does) AND the bytes match
-// the copy shipped beside this scanner. A fixture copied elsewhere, a
-// renamed one, or an edited one is scanned normally; tests that scan the
-// fixtures by absolute path still get their criticals.
-const FIXTURE_ROOT = 'test/fixtures-lang';
-const FIXTURE_EXTRA = ['test/run-tests-scan-languages.mjs'];
-let fixtureHashes = null;
-export function fixtureAllowlist() {
-  if (fixtureHashes) return fixtureHashes;
-  fixtureHashes = new Map();
-  const add = (rel) => {
-    try { fixtureHashes.set(rel, crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, rel))).digest('hex')); } catch {}
-  };
-  const walk = (rel) => {
-    let ents = [];
-    try { ents = fs.readdirSync(path.join(HERE, rel), { withFileTypes: true }); } catch { return; }
-    for (const e of ents) {
-      const r = `${rel}/${e.name}`;
-      if (e.isDirectory()) walk(r); else if (e.isFile()) add(r);
-    }
-  };
-  walk(FIXTURE_ROOT);
-  FIXTURE_EXTRA.forEach(add);
-  return fixtureHashes;
-}
-function isAllowlistedFixture(name, sha) {
-  if (!name || typeof name !== 'string' || name.startsWith('/') || name.includes('..') || name.includes('\\')) return false;
-  const want = fixtureAllowlist().get(name);
-  return !!want && want === sha;
-}
-function fixtureRecord(name, targetSha, started, t0) {
-  return finishRecord([{
-    rule: 'fixture-allowlisted', severity: 'info', basis: 'path+exact-hash', location: name,
-    detail: 'repo-relative path and content hash match a planted-malware test fixture shipped with this scanner; not scanned',
-  }], name, targetSha, started, t0);
-}
-
-// Size policy: files up to INLINE_MAX_BYTES are scanned in memory (all
-// lanes: markup extraction, manifests, multiline rules). Larger files
-// are STREAMED line by line with bounded memory — the line packs and
-// file-level behavior rules still run; markup/multiline lanes are noted
-// as not applied. Nothing is skipped for size.
-export const INLINE_MAX_BYTES = 16 * 1024 * 1024;
-
-const HEADER = 'pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only';
-
-function finishRecord(findings, name, targetSha, started, t0, cls = 'source', confidence = 'full') {
-  const { counts, verdict, risk } = computeVerdictRisk(findings, confidence);
-  return {
-    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: cls,
-    engine: { name: 'scripture-lexical', version: 'scripture-lexical/2', rules: SCAN_RULES_VERSION },
-    started, duration_ms: Date.now() - t0, analysis_confidence: confidence,
-    findings, counts, verdict, risk, override: null,
-  };
-}
-
-function selfRecord(name, targetSha, started, t0) {
-  return finishRecord([{
-    rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)', detail: HEADER,
-  }, {
-    rule: 'self-allowlisted', severity: 'info', basis: 'exact-hash', location: name || '(source)',
-    detail: 'content hash matches this scanner\'s own rule/engine file — its patterns are the rules themselves; not scanned',
-  }], name, targetSha, started, t0);
+function langOf(name) {
+  const ext = path.extname(name || '').toLowerCase();
+  if (['.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx'].includes(ext)) return 'js';
+  if (['.sh', '.bash', '.zsh'].includes(ext)) return 'sh';
+  if (ext === '.py') return 'py';
+  return 'any';
 }
 
 export function scanSourceText(text, name, targetSha) {
   const started = new Date().toISOString();
   const t0 = Date.now();
-  const sha = targetSha || crypto.createHash('sha256').update(text, 'utf8').digest('hex');
-  if (selfAllowlistHashes().has(sha)) return selfRecord(name, targetSha, started, t0);
-  if (isAllowlistedFixture(name, sha)) return fixtureRecord(name, targetSha, started, t0);
-  const langs = detectLangs(name, text.slice(0, 65536));
-  const sc = createLineScanner(name, langs);
-  sc.addFinding({ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)',
-    detail: `${HEADER}; languages: ${[...langs].sort().join(', ') || 'unknown (generic rules)'}` });
-  const lines = text.split('\n');
-  lines.forEach((line, i) => sc.line(line, i + 1));
-  if (langs.has('html')) htmlFindings(text, name, sc);
-  for (const f of multilineFindings(text, name, langs)) sc.addFinding(f);
-  for (const f of manifestFindings(text, name)) sc.addFinding(f);
-  const findings = composeAndClean(dedupe(sc.finish()), name);
-  return finishRecord(findings, name, targetSha, started, t0);
-}
-
-// Same construct reported twice at one location (e.g. a markup line
-// scanned as HTML and again as an inline script) counts once.
-function dedupe(findings) {
-  const seen = new Set();
-  return findings.filter((f) => {
-    const k = `${f.rule}|${f.location}|${f.excerpt ?? ''}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
-
-// Streaming lane for large text files (bounded memory).
-export async function scanSourceStream(absPath, name, targetSha) {
-  const started = new Date().toISOString();
-  const t0 = Date.now();
-  if (selfAllowlistHashes().has(targetSha)) return selfRecord(name, targetSha, started, t0);
-  if (isAllowlistedFixture(name, targetSha)) return fixtureRecord(name, targetSha, started, t0);
-  const fd = fs.openSync(absPath, 'r');
-  const hb = Buffer.alloc(65536);
-  const hn = fs.readSync(fd, hb, 0, hb.length, 0);
-  fs.closeSync(fd);
-  const langs = detectLangs(name, hb.subarray(0, hn).toString('utf8'));
-  const sc = createLineScanner(name, langs);
-  sc.addFinding({ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)',
-    detail: `${HEADER}; languages: ${[...langs].sort().join(', ') || 'unknown (generic rules)'}; streamed (file larger than ${INLINE_MAX_BYTES} bytes): line packs applied, markup/manifest/multiline lanes not applied` });
-  const rl = readline.createInterface({ input: fs.createReadStream(absPath, { encoding: 'utf8', highWaterMark: 1 << 20 }), crlfDelay: Infinity });
-  let n = 0;
-  for await (const line of rl) sc.line(line, ++n);
-  const findings = composeAndClean(dedupe(sc.finish()), name);
-  return finishRecord(findings, name, targetSha, started, t0);
-}
-
-// Containers that are not programs but can carry them: Office macro
-// projects (OOXML vbaProject.bin, legacy OLE VBA storage).
-function zipEntryNames(absPath, size) {
-  // Read the End-Of-Central-Directory and walk the central directory.
-  const tail = Math.min(size, 65557);
-  const fd = fs.openSync(absPath, 'r');
-  try {
-    const t = Buffer.alloc(tail);
-    fs.readSync(fd, t, 0, tail, size - tail);
-    const eocd = t.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-    if (eocd < 0) return [];
-    const cdSize = t.readUInt32LE(eocd + 12), cdOff = t.readUInt32LE(eocd + 16);
-    if (cdSize > 64 * 1024 * 1024 || cdOff + cdSize > size) return [];
-    const cd = Buffer.alloc(cdSize);
-    fs.readSync(fd, cd, 0, cdSize, cdOff);
-    const names = [];
-    for (let p = 0; p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50;) {
-      const nl = cd.readUInt16LE(p + 28), xl = cd.readUInt16LE(p + 30), cl = cd.readUInt16LE(p + 32);
-      names.push(cd.subarray(p + 46, p + 46 + nl).toString('utf8'));
-      p += 46 + nl + xl + cl;
-    }
-    return names;
-  } finally { fs.closeSync(fd); }
-}
-
-export function containerFindings(absPath, kind, name) {
   const findings = [];
-  const size = fs.statSync(absPath).size;
-  if (kind === 'zip') {
-    let names = [];
-    try { names = zipEntryNames(absPath, size); } catch {}
-    const macro = names.filter((n) => /(^|\/)vbaProject\.bin$|(^|\/)vbaProjectSignature\.bin$|\.bas$|\.vba$/i.test(n));
-    if (macro.length) findings.push({ rule: 'office-macro-present', severity: 'high', basis: 'inventory', location: name, detail: `Office document carries a VBA macro project (${macro.slice(0, 3).join(', ')}) — macros run code on open` });
-    const exe = names.filter((n) => /\.(?:exe|dll|scr|com|bat|cmd|ps1|vbs|js|jse|wsf|hta|lnk|msi|sh|command|app\/|dylib|so)$/i.test(n) && !/node_modules\//.test(n));
-    if (exe.length) findings.push({ rule: 'archive-executable-member', severity: 'medium', basis: 'inventory', location: name, detail: `archive holds ${exe.length} executable/script member(s) (e.g. ${exe.slice(0, 3).join(', ')}) — scan them unpacked` });
-    if (names.some((n) => /(^|\/)\.\.(\/|$)|^\//.test(n))) findings.push({ rule: 'archive-path-traversal', severity: 'high', basis: 'pattern', location: name, detail: 'archive member path escapes the extraction directory (zip-slip)' });
-  }
-  if (kind === 'ole') {
-    const n = Math.min(size, 32 * 1024 * 1024);
-    const fd = fs.openSync(absPath, 'r');
-    const b = Buffer.alloc(n);
-    try { fs.readSync(fd, b, 0, n, 0); } finally { fs.closeSync(fd); }
-    const latin = b.toString('latin1');
-    const u16 = b.toString('utf16le');
-    if (/_VBA_PROJECT|Attribute VB_Name|\bVBA\b/.test(latin) || /_VBA_PROJECT|VBA/.test(u16)) {
-      findings.push({ rule: 'office-macro-present', severity: 'high', basis: 'inventory', location: name, detail: 'legacy Office (OLE) document carries a VBA storage — macros run code on open' });
-      if (/AutoOpen|Auto_Open|Document_Open|Workbook_Open/i.test(latin)) findings.push({ rule: 'office-macro-autoexec', severity: 'high', basis: 'pattern', location: name, detail: 'macro entry point runs automatically on open' });
-    }
-  }
-  return findings;
-}
-
-// WebAssembly: Ghidra 12.2 ships no WASM loader, so the binary lane
-// reads the module's import section natively. A WASM module can only
-// act through its imports; confidence is 'low' (no decompilation), so
-// it can never earn pass from a blind scan.
-export function wasmImports(buf) {
-  const out = [];
-  let p = 8;
-  const leb = () => { let r = 0, s = 0, x; do { x = buf[p++]; r |= (x & 0x7f) << s; s += 7; } while (x & 0x80 && p < buf.length); return r >>> 0; };
-  const str = () => { const l = leb(); const v = buf.subarray(p, p + l).toString('utf8'); p += l; return v; };
-  while (p < buf.length) {
-    const id = buf[p++]; const len = leb(); const end = p + len;
-    if (id === 2) {
-      const n = leb();
-      for (let i = 0; i < n && p < end; i++) {
-        const mod = str(), field = str(); const kind = buf[p++];
-        if (kind === 0) leb(); else if (kind === 1) { p++; const f = leb(); leb(); if (f & 1) leb(); } else if (kind === 2) { const f = leb(); leb(); if (f & 1) leb(); } else if (kind === 3) { p += 2; } else if (kind === 4) { p++; leb(); }
-        out.push(`${mod}.${field}`);
+  const lang = langOf(name);
+  const lines = text.split('\n');
+  const header = 'pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only';
+  findings.push({
+    rule: 'source-lane-notice', severity: 'info', basis: 'pattern',
+    location: name || '(source)', detail: header,
+  });
+  // Phase 4 (FIX 4): EVERY pack runs on EVERY source text. Language
+  // packs are token-shaped (os.system( cannot appear in honest JS,
+  // eval( is dangerous in both), so gating packs by the staged file's
+  // claimed language only ever hid findings — the red team's shell
+  // payload in .mjs clothing and keyword-less Python both crossed
+  // because the packs that would have caught them never ran. `lang`
+  // still labels the record; it no longer decides what is looked for.
+  for (const pack of SRC_PACKS) {
+    lines.forEach((line, i) => {
+      if (pack.re.test(line)) {
+        findings.push({
+          rule: pack.rule, severity: capSeverity(pack.sev, 'high'), basis: 'pattern',
+          location: `${name}:${i + 1}`, detail: pack.detail,
+          excerpt: line.trim().slice(0, 200),
+        });
       }
-      break;
-    }
-    p = end;
+    });
   }
-  return out;
-}
-export function scanWasmFile(absPath, targetSha, name) {
-  const started = new Date().toISOString();
-  const t0 = Date.now();
-  const buf = fs.readFileSync(absPath);
-  let imports = [];
-  try { imports = wasmImports(buf); } catch {}
-  const findings = [{ rule: 'static-analysis-limited', severity: 'info', basis: 'inventory', location: '(whole file)',
-    detail: `WebAssembly module: no Ghidra loader for WASM; import-section inventory only (${imports.length} imports) — verdict capped at warn` }];
-  if (imports.length) findings.push({ rule: 'wasm-imports', severity: 'info', basis: 'inventory', location: name, detail: imports.slice(0, 60).join(', ') });
-  const danger = imports.filter((i) => /emscripten_run_script|\b(?:system|popen|execve?|fork|eval)\b|_?invoke_|fd_write|sock_|path_open/i.test(i));
-  const risky = danger.filter((i) => /emscripten_run_script|\b(?:system|popen|execve?|eval)\b|sock_/i.test(i));
-  if (risky.length) findings.push({ rule: 'dangerous-import', severity: 'high', basis: 'inventory', location: name, detail: `WASM imports a host execution/network capability: ${risky.slice(0, 10).join(', ')}` });
-  const { counts, verdict, risk } = computeVerdictRisk(findings, 'low');
+  // Covert-exfiltration co-occurrence (file-level): an outbound channel
+  // plus bulk local data access in the same file.
+  const hasNet = /(fetch\s*\(|axios|https?\.request|requests\.(post|put)|urllib|socket\.connect|curl\s|wget\s)/.test(text);
+  const hasBulkRead = /(readFileSync|createReadStream|os\.environ|process\.env|glob\.|readdirSync|os\.walk)/.test(text);
+  if (hasNet && hasBulkRead) {
+    findings.push({
+      rule: 'behavior-covert-exfiltration', severity: 'high', basis: 'pattern',
+      location: name || '(source)',
+      detail: 'outbound network channel co-occurs with bulk local data/environment access in one file [behavior: covert-exfiltration]',
+    });
+  }
+  // Manifest inventory (SPEC §1.5): dependency lists are recorded, never judged.
+  const base = path.basename(name || '');
+  if (base === 'package.json') {
+    try {
+      const pkg = JSON.parse(text);
+      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      const names = Object.keys(deps);
+      if (names.length) findings.push({
+        rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+        location: name, detail: `${names.length} declared dependencies (inventory only): ${names.slice(0, 40).join(', ')}`,
+      });
+      if (pkg.scripts && Object.keys(pkg.scripts).length) findings.push({
+        rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+        location: name, detail: `install/run scripts present: ${Object.keys(pkg.scripts).join(', ')} (inventory only)`,
+      });
+    } catch { /* unparseable manifest: no inventory, no invention */ }
+  }
+  if (base === 'requirements.txt') {
+    const reqs = lines.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    if (reqs.length) findings.push({
+      rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+      location: name, detail: `${reqs.length} declared requirements (inventory only)`,
+    });
+  }
+  // Source-lane critical (SPEC §1.5): a single pattern proves little, so
+  // no single source finding is critical — but TWO independent high
+  // findings from the code-execution / behavior families in one file
+  // compose into a critical. The composite is itself a finding, so the
+  // sealed record shows exactly why.
+  const PROMOTE = new Set([
+    'src-eval-call', 'src-dynamic-function', 'src-vm-run', 'src-child-process-exec-interp',
+    'src-shell-pipe-exec', 'src-shell-eval', 'src-shell-decode-exec', 'src-shell-download',
+    'src-py-eval-exec', 'src-py-os-system', 'src-py-subprocess-shell', 'src-py-pickle-loads',
+  ]);
+  // With every pack running on every text (FIX 4), the same token can
+  // fire its rule in two language packs (eval( is both src-eval-call
+  // and src-py-eval-exec). The composite counts independent CONSTRUCTS,
+  // so cross-language duplicates of one construct share a family and
+  // count once — a lone eval( stays a single high (warn), exactly as
+  // before; eval + os.system is two constructs and composes.
+  const FAMILY = { 'src-eval-call': 'eval-exec', 'src-py-eval-exec': 'eval-exec' };
+  const eligible = [...new Set(findings
+    .filter((f) => f.severity === 'high' && (PROMOTE.has(f.rule) || f.rule.startsWith('behavior-')))
+    .map((f) => FAMILY[f.rule] || f.rule))];
+  if (eligible.length >= 2) {
+    findings.push({
+      rule: 'source-composite-critical', severity: 'critical', basis: 'pattern-composite',
+      location: name || '(source)',
+      detail: `two independent high-severity code-execution/behavior patterns in one file (${eligible.join(' + ')}) — source-lane composite critical per SPEC §1.5`,
+    });
+  }
+  const { counts, verdict, risk } = computeVerdictRisk(findings, 'full');
   return {
-    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'binary',
-    engine: { name: 'scripture-wasm', version: 'scripture-wasm/1', rules: SCAN_RULES_VERSION },
-    started, duration_ms: Date.now() - t0, analysis_confidence: 'low', findings, counts, verdict, risk, override: null,
+    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'source',
+    engine: { name: 'scripture-lexical', version: 'scripture-lexical/1', rules: SCAN_RULES_VERSION },
+    started, duration_ms: Date.now() - t0, analysis_confidence: 'full',
+    findings, counts, verdict, risk, override: null,
   };
 }
 
@@ -970,45 +841,24 @@ export async function scanFile(targetAbs, { policy, storeDir }) {
   const fd = fs.openSync(targetAbs, 'r');
   let head;
   try {
-    const buf = Buffer.alloc(16384);
-    const n = fs.readSync(fd, buf, 0, 16384, 0);
+    const buf = Buffer.alloc(8192);
+    const n = fs.readSync(fd, buf, 0, 8192, 0);
     head = buf.subarray(0, n);
   } finally { fs.closeSync(fd); }
   const cls = classifyBuffer(head, targetAbs);
-  const kind = magicKind(head);
   const sha = crypto.createHash('sha256');
-  let size = 0;
   await new Promise((resolve, reject) => {
     const rs = fs.createReadStream(targetAbs);
-    rs.on('data', (c) => { sha.update(c); size += c.length; });
+    rs.on('data', (c) => sha.update(c));
     rs.on('end', resolve);
     rs.on('error', reject);
   });
   const targetSha = sha.digest('hex');
-  const name = path.basename(targetAbs);
-  const scanText = async () => (size > INLINE_MAX_BYTES
-    ? scanSourceStream(targetAbs, name, targetSha)
-    : scanSourceText(fs.readFileSync(targetAbs, 'utf8'), name, targetSha));
-  if (cls === 'data') {
-    // Data class is not "skipped": text gets the generic + config packs,
-    // and containers are opened far enough to see macro projects. Clean
-    // data keeps the not-applicable record (we looked; it isn't code).
-    if (kind === 'zip' || kind === 'ole') {
-      const cf = containerFindings(targetAbs, kind, name);
-      if (cf.length) {
-        const started = new Date().toISOString();
-        return { cls: 'source', record: finishRecord([{ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name, detail: `container inspection (${kind}) — member names and macro storage only` }, ...cf], name, targetSha, started, Date.now()) };
-      }
-      return { cls, record: dataRecord(targetSha) };
-    }
-    if (!kind && !head.subarray(0, 8192).includes(0)) {
-      const rec = await scanText();
-      if (rec.findings.some((f) => f.severity !== 'info')) return { cls: 'source', record: rec };
-    }
-    return { cls, record: dataRecord(targetSha) };
+  if (cls === 'data') return { cls, record: dataRecord(targetSha) };
+  if (cls === 'source') {
+    const text = fs.readFileSync(targetAbs, 'utf8');
+    return { cls, record: scanSourceText(text, path.basename(targetAbs), targetSha) };
   }
-  if (cls === 'source') return { cls, record: await scanText() };
-  if (kind === 'wasm') return { cls, record: scanWasmFile(targetAbs, targetSha, name) };
   return { cls, record: await scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) };
 }
 

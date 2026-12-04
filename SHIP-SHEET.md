@@ -1,5 +1,12 @@
 # SHIP SHEET — Scripture Armor in the Ronin Launcher (prepared, NOT committed)
 
+> **SUPERSEDED (owner ruling, 2026-10-28):** the ship plan below
+> assumed the repo would be pushed and later flipped public. That
+> posture is reversed: Scripture Armor is private, commercial,
+> application-gated software — the repo stays private, there is no
+> public flip, and Armor is not a self-serve listing. This sheet is
+> a dated draft, kept for the record; its batch is not to be run.
+
 Placement (Robbie's ruling, 2026-10-24 01:01): the **Ronin Launcher**, in the
 tool/downloads area, **in the same spot as the Update Kingmaker area**. Not the
 dashboard. No installer, no second app, no UI — the armor is a headless layer

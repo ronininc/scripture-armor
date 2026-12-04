@@ -27,12 +27,11 @@ import {
 } from '../armor.mjs';
 import { scanFile, scanDigestOf, tierParams, loadPolicy, canonicalScanRecord } from '../scan.mjs';
 
-import { licenseTestStore, licenseTestDaemon, nextApproverCode } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
 const VAULTD = path.join(ROOT, 'vaultd.mjs');
-const ARMOR_V1 = path.join(ROOT, 'test', 'fixtures-v1', 'armor.mjs'); // in-repo v1.0.0 fixture
+const ARMOR_V1 = path.join(os.homedir(), 'workspace', 'scripture-armor-standalone', 'armor.mjs');
 const NODE = process.execPath;
 
 let passed = 0, failed = 0;
@@ -85,7 +84,6 @@ function vaultLog(storeDir) {
   try { return fs.readFileSync(path.join(storeDir, 'vaultd.log'), 'utf8'); } catch { return ''; }
 }
 async function startDaemon(storeDir, { mesh = false } = {}) {
-  licenseTestStore(storeDir); // test-only: throwaway TOTP + library membership
   const socket = path.join(storeDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', '120000'], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -99,7 +97,6 @@ async function startDaemon(storeDir, { mesh = false } = {}) {
     });
     proc.on('exit', (c) => { clearTimeout(to); reject(new Error(`daemon exited ${c}: ${out}`)); });
   });
-  await licenseTestDaemon(socket, storeDir);
   return { proc, socket, storeDir };
 }
 async function stopDaemon(d) {
@@ -289,12 +286,11 @@ async function main() {
       JSON.stringify(Object.keys(pub)));
     const own = await ownerRpc(dB.socket, { cmd: 'status' });
     check('owner status carries the full view', own.ok === true && own.seal_fp === idB.sealFp);
-    // (f) PR #6: owner acts are authorised by the approver, not a token
-    // file. An approver refusal must stop the act; no token file exists.
-    const badCode = await rpcOnce(ownerSocketFor(dB.socket), { cmd: 'approve', id: pend.id, approver_code: '000000' });
-    check('owner act with an approver-refused code is refused', badCode.ok === false && /approver-code-invalid/.test(badCode.error || ''),
-      JSON.stringify(badCode).slice(0, 160));
-    check('no owner token file exists beside the owner socket (PR #6)', !fs.existsSync(ownerTokenPathFor(dB.socket)));
+    // (f) The owner socket itself demands the token.
+    const noTok = await rpcOnce(ownerSocketFor(dB.socket), { cmd: 'approve', id: pend.id });
+    check('owner socket without the token refused', noTok.ok === false && /owner-auth-required/.test(noTok.error || ''));
+    const badTok = await rpcOnce(ownerSocketFor(dB.socket), { cmd: 'approve', id: pend.id, owner_token: 'deadbeef' });
+    check('owner socket with a wrong token refused', badTok.ok === false && /owner-auth-required/.test(badTok.error || ''));
     // (g) The owner's own approval still completes the loop.
     const appr = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id });
     const msgs = await p.final;
@@ -335,25 +331,23 @@ async function main() {
     const pend = await p.pending;
     check('Tier-2 presentation pends for DUAL approval', !!pend && pend.approvals_required === 2,
       JSON.stringify(pend?.approvals_required));
-    // PR #6: no confirmation code exists anywhere — stage 2 is a second
-    // owner act carrying an approver code from a LATER time step.
-    const c1 = nextApproverCode();
-    const a1 = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id, approver_code: c1 });
+    const a1 = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id });
+    const conf = readConfirm(dB.socket, pend.id);
     check('stage 1 records; the response carries NO confirm code',
-      a1.ok === true && a1.approved_stage === 1 && !('confirm_code' in a1),
+      a1.ok === true && a1.approved_stage === 1 && !('confirm_code' in a1)
+      && !!conf && /^[0-9]{6}$/.test(conf.code) && !JSON.stringify(a1).includes(conf.code),
       JSON.stringify(a1).slice(0, 220));
-    check('no confirmation-code state file is written beside the owner socket',
-      !fs.existsSync(ownerConfirmPathFor(dB.socket, pend.id)));
-    const bad = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id, approver_code: c1 });
-    check('same-step code refused (dual-confirm-mismatch)', bad.ok === false && /dual-confirm-mismatch/.test(bad.error || ''));
-    const c2 = nextApproverCode();
-    const atk = await rpcOnce(dB.socket, { cmd: 'approve', id: pend.id, approver_code: c2 });
-    check('even a valid code is refused on the requester channel',
+    const confMode = fs.statSync(ownerConfirmPathFor(dB.socket, pend.id)).mode & 0o777;
+    check('the code sits in a 0600 owner-channel state file', confMode === 0o600, `mode=${confMode.toString(8)}`);
+    const bad = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id, confirm: conf.code === '000000' ? '111111' : '000000' });
+    check('wrong code refused (dual-confirm-mismatch)', bad.ok === false && /dual-confirm-mismatch/.test(bad.error || ''));
+    const atk = await rpcOnce(dB.socket, { cmd: 'approve', id: pend.id, confirm: conf.code });
+    check('even the RIGHT code is refused on the requester channel',
       atk.ok === false && /owner-channel-required/.test(atk.error || ''), JSON.stringify(atk).slice(0, 160));
-    const a2 = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id, approver_code: c2 });
+    const a2 = await ownerRpc(dB.socket, { cmd: 'approve', id: pend.id, confirm: conf.code });
     const msgs = await p.final;
     const last = msgs[msgs.length - 1];
-    check('owner stage 2 with a later-step approver code unwraps byte-identical',
+    check('owner stage 2 with the out-of-band code unwraps byte-identical',
       a2.ok === true && last?.state === 'unwrapped'
       && fs.readFileSync(path.join(B, 'out', 'evil-back.mjs'), 'utf8') === fs.readFileSync(evil, 'utf8'),
       JSON.stringify(last).slice(0, 200));
@@ -365,7 +359,7 @@ async function main() {
     const od = path.join(B, 'owner');
     check('owner directory is 0700', (fs.statSync(od).mode & 0o777) === 0o700);
     check('owner socket is 0600', (fs.statSync(ownerSocketFor(dB.socket)).mode & 0o777) === 0o600);
-    check('no owner token file is written (approver codes replace it, PR #6)', !fs.existsSync(ownerTokenPathFor(dB.socket)));
+    check('owner token file is 0600', (fs.statSync(ownerTokenPathFor(dB.socket)).mode & 0o777) === 0o600);
     check('requester socket is 0600', (fs.statSync(dB.socket).mode & 0o777) === 0o600);
     const sharedSock = path.join(os.tmpdir(), `p4-shared-${process.pid}.sock`);
     const r = spawnSync(NODE, [VAULTD, 'serve', '--identity-dir', B, '--socket', sharedSock],

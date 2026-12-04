@@ -26,10 +26,9 @@ import {
   ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor,
 } from '../armor.mjs';
 
-import { licenseTestStore, licenseTestDaemon, nextApproverCode } from './license-helper.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
-const V1 = path.join(ROOT, 'test', 'fixtures-v1'); // in-repo v1.0.0 fixture
+const V1 = path.join(ROOT, '..', 'scripture-armor-standalone');
 const ARMOR = path.join(ROOT, 'armor.mjs');
 const VAULTD = path.join(ROOT, 'vaultd.mjs');
 const NODE = process.execPath;
@@ -110,7 +109,6 @@ function entryForPkg(storeDir, pkgPath) {
 }
 
 async function startDaemon(storeDir, { windowMs = 120000 } = {}) {
-  licenseTestStore(storeDir); // test-only: throwaway TOTP + library membership
   const socket = path.join(storeDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir, '--approval-window-ms', String(windowMs)], {
     env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -121,7 +119,6 @@ async function startDaemon(storeDir, { windowMs = 120000 } = {}) {
     proc.stdout.on('data', (d) => { out += d; if (out.includes('listening')) { clearTimeout(to); resolve(); } });
     proc.on('exit', (c) => { clearTimeout(to); reject(new Error(`daemon exited ${c}: ${out}`)); });
   });
-  await licenseTestDaemon(socket, storeDir);
   return { proc, socket, storeDir };
 }
 function stopDaemon(d) {
@@ -189,10 +186,13 @@ async function activateAndApprove(socket, pkgPath, { entry = null, dual = false 
     const msgs = await s.final;
     return { pend: null, appr: null, msgs, last: msgs[msgs.length - 1] };
   }
-  let appr = await ownerRpc(socket, { cmd: 'approve', id: pend.id, approver_code: nextApproverCode() });
+  let appr = await ownerRpc(socket, { cmd: 'approve', id: pend.id });
   if (dual && appr?.approved_stage === 1) {
-    // PR #6: stage 2 is a second owner act with a LATER approver code.
-    appr = await ownerRpc(socket, { cmd: 'approve', id: pend.id, approver_code: nextApproverCode() });
+    // The confirm code lives in the owner channel state (FIX 1) — it
+    // is never delivered on any socket, activation stream included.
+    await sleep(300);
+    const code = readConfirm(socket, pend.id)?.code;
+    if (code) appr = await ownerRpc(socket, { cmd: 'approve', id: pend.id, confirm: code });
   }
   const msgs = await s.final;
   return { pend, appr, msgs, last: msgs[msgs.length - 1] };

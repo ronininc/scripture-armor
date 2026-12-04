@@ -22,13 +22,6 @@
 //
 // Commands:
 //   identity [--label <name>] [--identity-dir <dir>]
-//   seal-identity [--identity-dir <dir>]    seal the private keys at rest under
-//       the passphrase in SCRIPTURE_IDENTITY_PASSPHRASE (or the file named by
-//       SCRIPTURE_IDENTITY_PASSPHRASE_FILE); the same variable unlocks it later
-//   unseal-identity [--identity-dir <dir>]  put the identity back in plaintext
-//   rotate-identity --new-identity-dir <dir> [--label <name>] [--identity-dir <dir>]
-//       mint a replacement identity in a new store, signed for by the old one;
-//       the old store keeps opening its packages but seals nothing new
 //   trust <label> <public-identity-block> [--identity-dir <dir>]
 //   wrap <file> --to <label> [--expires <ISO date>] [--identity-dir <dir>]
 //             [--register-socket <path>] [--no-scan] [--override-scan <reason>]
@@ -172,82 +165,6 @@ export function storeIntegrityKey(sealPrivB64url) {
     Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/store'),
     Buffer.from('scripture-armor/store/v1'), 32));
 }
-
-// Testimony MAC key (vaultd.log and beacon.log). Same HKDF inputs the
-// daemon has always used for vaultd.log, so existing chains still verify.
-export function testimonyMacKey(sealPrivB64url) {
-  return Buffer.from(crypto.hkdfSync('sha256',
-    Buffer.from(sealPrivB64url, 'base64url'), Buffer.from('scripture-armor/log'),
-    Buffer.from('scripture-armor/log/v1'), 32));
-}
-
-// Verify one hash-chained HMAC testimony file. Returns a list of break
-// descriptions (empty means the bytes that are present chain from an
-// anchor). A wiped-to-empty file has no lines and is not itself a break —
-// there is nothing left to anchor against.
-export function verifyTestimonyText(text, key) {
-  const lines = String(text || '').split('\n').filter(Boolean);
-  const breaks = [];
-  let prevHash = null;
-  for (let i = 0; i < lines.length; i++) {
-    let rec;
-    try { rec = JSON.parse(lines[i]); }
-    catch { breaks.push(`line ${i + 1}: unparseable`); break; }
-    if (!rec || !rec.mac || rec.prev == null) {
-      breaks.push(`line ${i + 1}: unsealed record`);
-      break;
-    }
-    const { mac, ...rest } = rec;
-    const expect = crypto.createHmac('sha256', key).update(JSON.stringify(rest)).digest('hex');
-    if (expect !== mac) {
-      breaks.push(`line ${i + 1}: HMAC mismatch — this record was altered after writing`);
-      break;
-    }
-    if (i === 0 && rec.prev !== 'GENESIS' && rec.prev_kind !== 'segment') {
-      breaks.push('line 1: prefix missing — testimony does not start at GENESIS');
-      break;
-    }
-    if (rec.chain_break) {
-      breaks.push(`line ${i + 1}: recorded chain break (${rec.chain_break})`);
-      break;
-    }
-    if (i > 0 && rec.prev !== prevHash) {
-      breaks.push(`line ${i + 1}: prev does not match the previous line's hash`);
-      break;
-    }
-    prevHash = crypto.createHash('sha256').update(lines[i]).digest('hex');
-  }
-  return breaks;
-}
-
-// Append one beacon.log record as a testimony link. A broken chain already
-// on disk is recorded on the new line (chain_break) so the next audit sees
-// it; the record is still appended — sight, not a silent drop.
-export function appendBeaconRecord(dir, record) {
-  let id;
-  try { id = loadIdentity(dir); } catch { id = null; }
-  if (!id?.seal_priv) return false;
-  const key = testimonyMacKey(id.seal_priv);
-  const file = path.join(dir, 'beacon.log');
-  let prev = 'GENESIS';
-  let chainBreak = null;
-  if (fs.existsSync(file)) {
-    const text = fs.readFileSync(file, 'utf8');
-    const lines = text.split('\n').filter(Boolean);
-    if (lines.length) {
-      const breaks = verifyTestimonyText(text, key);
-      if (breaks.length) chainBreak = breaks[0];
-      else prev = crypto.createHash('sha256').update(lines[lines.length - 1]).digest('hex');
-    }
-  }
-  const rec = { ...record, prev };
-  if (chainBreak) rec.chain_break = chainBreak;
-  const mac = crypto.createHmac('sha256', key).update(JSON.stringify(rec)).digest('hex');
-  fs.appendFileSync(file, JSON.stringify({ ...rec, mac }) + '\n', { mode: 0o600 });
-  try { fs.chmodSync(file, 0o600); } catch {}
-  if (chainBreak) console.error(`WARNING: beacon.log testimony chain break (${chainBreak})`);
-  return true;
-}
 function storeTag(key, canonical) {
   return crypto.createHmac('sha256', key).update(canonical, 'utf8').digest('hex');
 }
@@ -261,237 +178,20 @@ function docCanonical(doc) {
 export function identityTag(doc) {
   return storeTag(storeIntegrityKey(doc.seal_priv), docCanonical(doc));
 }
-// ---------------------------------------------------------------------------
-// IDENTITY SEALED AT REST.
-//
-// THE FLAW: identity.json carried the four private keys in the clear.
-// Mode 0600 was the whole defence, so a backup, a synced folder, a disk
-// image, another account with read access, or any file-read bug handed
-// over the vault itself.
-//
-// THE CLOSURE: a sealed identity.json holds the ENTIRE plaintext
-// identity document as one ChaCha20-Poly1305 ciphertext under a key
-// derived by scrypt from an unlock passphrase that is NOT in the store.
-// The public halves stay readable beside it (and are bound into the
-// ciphertext as associated data, so they cannot be swapped). Without the
-// passphrase the file is ciphertext and public keys — nothing else.
-//
-// The passphrase reaches the process one of two ways, never as an
-// argument (arguments are visible in process listings):
-//   SCRIPTURE_IDENTITY_PASSPHRASE        the passphrase itself
-//   SCRIPTURE_IDENTITY_PASSPHRASE_FILE   a file holding it (a mounted
-//       secret / service credential) — refused if it lives inside the
-//       identity store, which would be the same flaw one file over
-// Cells and other sandboxed children are spawned with a constructed
-// environment and never inherit either.
-//
-// WHAT IT DOES NOT CLOSE: a process running as the owner while the daemon
-// is unlocked can read the daemon's memory, or its environment where the
-// OS allows that. This closes the at-rest exposure; threshold custody
-// (custody.mjs) is the answer for an estate that must survive one whole
-// machine being taken.
-// ---------------------------------------------------------------------------
-
-export const IDENTITY_PASSPHRASE_ENV = 'SCRIPTURE_IDENTITY_PASSPHRASE';
-export const IDENTITY_PASSPHRASE_FILE_ENV = 'SCRIPTURE_IDENTITY_PASSPHRASE_FILE';
-export const IDENTITY_PASSPHRASE_MIN = 12;
-const IDENTITY_SEAL_V = 1;
-const IDENTITY_SCRYPT = { N: 1 << 15, r: 8, p: 1 };
-const IDENTITY_PRIV_FIELDS = ['seal_priv', 'sign_priv', 'kem_priv', 'mldsa_priv'];
-const IDENTITY_PUB_FIELDS = ['seal_pub', 'sign_pub', 'kem_pub', 'mldsa_pub'];
-const IDENTITY_BACKUP = 'identity.json.pre-migration-backup';
-
-function insideDir(file, dir) {
-  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
-  const rel = path.relative(real(dir), real(file));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
-// The unlock passphrase for a store, or null when none is configured.
-function identityPassphrase(dir) {
-  const direct = process.env[IDENTITY_PASSPHRASE_ENV];
-  if (direct) return direct;
-  const file = process.env[IDENTITY_PASSPHRASE_FILE_ENV];
-  if (!file) return null;
-  if (dir && insideDir(file, dir)) {
-    throw new Error(`identity-seal: ${IDENTITY_PASSPHRASE_FILE_ENV} points inside the identity store — a passphrase kept beside the key it unlocks protects nothing; move it out`);
-  }
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
-    throw new Error(`identity-seal: cannot read ${IDENTITY_PASSPHRASE_FILE_ENV} (${e.code || e.message})`);
-  }
-  return text.replace(/\r?\n$/, '') || null;
-}
-
-function identityKek(passphrase, salt, params) {
-  const { N, r, p } = params;
-  return crypto.scryptSync(Buffer.from(passphrase, 'utf8'), salt, 32, { N, r, p, maxmem: 256 * 1024 * 1024 });
-}
-
-// The public header of a sealed file. It is the associated data of the
-// seal, so editing any of it (a swapped public key, a relabel) fails the
-// open instead of producing an identity whose halves do not belong together.
-function sealedHeader(doc) {
-  const head = { sealed_identity: IDENTITY_SEAL_V, v: doc.v, label: doc.label, created: doc.created };
-  for (const f of IDENTITY_PUB_FIELDS) head[f] = doc[f];
-  return head;
-}
-
-// Seal a plaintext identity document (the exact text identity.json held).
-function sealIdentityText(plainText, passphrase) {
-  const doc = JSON.parse(plainText);
-  for (const f of [...IDENTITY_PRIV_FIELDS, ...IDENTITY_PUB_FIELDS]) {
-    if (!doc[f]) throw new Error(`identity-seal: only a complete v4 identity can be sealed (missing ${f})`);
-  }
-  const head = sealedHeader(doc);
-  const salt = crypto.randomBytes(16);
-  const nonce = crypto.randomBytes(12);
-  const kek = identityKek(passphrase, salt, IDENTITY_SCRYPT);
-  const cipher = crypto.createCipheriv('chacha20-poly1305', kek, nonce, { authTagLength: 16 });
-  cipher.setAAD(Buffer.from(JSON.stringify(head), 'utf8'));
-  const ct = Buffer.concat([cipher.update(Buffer.from(plainText, 'utf8')), cipher.final()]);
-  kek.fill(0);
-  return JSON.stringify({
-    ...head,
-    sealed: {
-      alg: 'chacha20-poly1305', kdf: 'scrypt', ...IDENTITY_SCRYPT,
-      salt: b64(salt), nonce: b64(nonce), ct: b64(ct), tag: b64(cipher.getAuthTag()),
-    },
-  }, null, 2);
-}
-
-// Opened documents, per file content: scrypt is deliberately slow and the
-// store key is asked for on every registry load. The daemon holds the keys
-// in memory for its whole life anyway; this adds no new exposure.
-const openedIdentities = new Map();
-
-// Open a sealed identity file's parsed JSON into the plaintext document.
-function openSealedIdentity(outer, dir) {
-  const sb = outer.sealed;
-  if (outer.sealed_identity !== IDENTITY_SEAL_V || !sb || sb.alg !== 'chacha20-poly1305' || sb.kdf !== 'scrypt') {
-    throw new Error('identity-seal: identity.json is sealed in a format this build does not read');
-  }
-  const N = Number(sb.N), r = Number(sb.r), p = Number(sb.p);
-  // Parameters are read from the file, so they are bounded: a hostile file
-  // must not be able to weaken the derivation or exhaust memory.
-  if (!Number.isInteger(N) || N < (1 << 14) || N > (1 << 20) || (N & (N - 1)) !== 0 || r !== 8 || p !== 1) {
-    throw new Error('identity-seal: identity.json carries out-of-range key-derivation parameters — refusing to open it');
-  }
-  const cacheKey = `${path.resolve(dir)}\u0000${sb.salt}\u0000${sb.nonce}\u0000${sb.tag}`;
-  const hit = openedIdentities.get(cacheKey);
-  if (hit) return JSON.parse(hit);
-  const passphrase = identityPassphrase(dir);
-  if (!passphrase) {
-    throw new Error(`identity-seal: this identity is sealed at rest — set ${IDENTITY_PASSPHRASE_ENV} (or ${IDENTITY_PASSPHRASE_FILE_ENV}) to unlock it`);
-  }
-  const kek = identityKek(passphrase, unb64(sb.salt), { N, r, p });
-  let plain;
-  try {
-    const decipher = crypto.createDecipheriv('chacha20-poly1305', kek, unb64(sb.nonce), { authTagLength: 16 });
-    decipher.setAAD(Buffer.from(JSON.stringify(sealedHeader(outer)), 'utf8'));
-    decipher.setAuthTag(unb64(sb.tag));
-    plain = Buffer.concat([decipher.update(unb64(sb.ct)), decipher.final()]).toString('utf8');
-  } catch {
-    throw new Error('identity-seal: could not unlock identity.json — wrong passphrase, or the file was altered');
-  } finally { kek.fill(0); }
-  const doc = JSON.parse(plain);
-  for (const f of IDENTITY_PUB_FIELDS) {
-    if (doc[f] !== outer[f]) throw new Error(`identity-seal: the sealed identity's ${f} does not match its public header`);
-  }
-  openedIdentities.set(cacheKey, plain);
-  return doc;
-}
-
-// The plaintext identity document for a store (opening it when sealed),
-// or null when the store has none.
-function readIdentityDoc(dir) {
-  const file = path.join(dir, 'identity.json');
-  if (!fs.existsSync(file)) return null;
-  const outer = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return outer.sealed ? { doc: openSealedIdentity(outer, dir), sealed: true } : { doc: outer, sealed: false };
-}
-
-// How this store keeps its identity: 'sealed' | 'plaintext' | 'absent'.
-// Reads only the file's shape — it never needs the passphrase.
-export function identityAtRest(dir) {
-  const file = path.join(dir, 'identity.json');
-  if (!fs.existsSync(file)) return 'absent';
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')).sealed ? 'sealed' : 'plaintext'; } catch { return 'plaintext'; }
-}
-
-function checkPassphrase(passphrase) {
-  if (typeof passphrase !== 'string' || passphrase.length < IDENTITY_PASSPHRASE_MIN) {
-    throw new Error(`identity-seal: the passphrase must be at least ${IDENTITY_PASSPHRASE_MIN} characters`);
-  }
-}
-
-// Best-effort overwrite then unlink. On SSDs and copy-on-write filesystems
-// old blocks can survive: a disk that ever held the plaintext should be
-// treated as having held it.
-function shredFile(file) {
-  if (!fs.existsSync(file)) return false;
-  const size = fs.statSync(file).size;
-  const fd = fs.openSync(file, 'r+');
-  try { if (size) { fs.writeSync(fd, crypto.randomBytes(size), 0, size, 0); fs.fsyncSync(fd); } } finally { fs.closeSync(fd); }
-  fs.rmSync(file);
-  return true;
-}
-
-// Seal a store's plaintext identity in place. The passphrase comes from
-// the environment (see above). The new file is written atomically, then
-// re-read and opened to prove it yields the same identity BEFORE the
-// plaintext pre-migration backup (the same keys in the clear) is removed.
-export function sealIdentityAtRest(dir) {
-  const file = path.join(dir, 'identity.json');
-  if (!fs.existsSync(file)) throw new Error(`identity-seal: no identity in ${dir}`);
-  const plainText = fs.readFileSync(file, 'utf8');
-  if (JSON.parse(plainText).sealed) throw new Error('identity-seal: this identity is already sealed');
-  const before = loadIdentity(dir); // integrity-verified (and PQ-migrated) before anything is sealed
-  const passphrase = identityPassphrase(dir);
-  if (!passphrase) throw new Error(`identity-seal: set ${IDENTITY_PASSPHRASE_ENV} (or ${IDENTITY_PASSPHRASE_FILE_ENV}) to the passphrase to seal under`);
-  checkPassphrase(passphrase);
-  const current = fs.readFileSync(file, 'utf8'); // loadIdentity may have migrated it
-  writeSecret(file, sealIdentityText(current, passphrase));
-  let after;
-  try { after = loadIdentity(dir); } catch (e) {
-    writeSecret(file, current);
-    throw new Error(`identity-seal: the sealed file did not open on re-read (${e.message}) — the plaintext identity was restored`);
-  }
-  for (const f of [...IDENTITY_PRIV_FIELDS, ...IDENTITY_PUB_FIELDS, 'integrity']) {
-    if (after[f] !== before[f]) {
-      writeSecret(file, current);
-      throw new Error(`identity-seal: field ${f} did not survive sealing — the plaintext identity was restored`);
-    }
-  }
-  const backupRemoved = shredFile(path.join(dir, IDENTITY_BACKUP));
-  return { sealed: true, sign_fp: after.signFp, backup_removed: backupRemoved };
-}
-
-// Reverse it, deliberately (moving a store, changing the passphrase).
-export function unsealIdentityAtRest(dir) {
-  const file = path.join(dir, 'identity.json');
-  const read = readIdentityDoc(dir);
-  if (!read) throw new Error(`identity-seal: no identity in ${dir}`);
-  if (!read.sealed) throw new Error('identity-seal: this identity is not sealed');
-  writeSecret(file, JSON.stringify(read.doc, null, 2));
-  return { sealed: false };
-}
-
 // The store key for a directory, read straight from its identity
 // file (no recursive load — verification order is the caller's job).
 function storeKeyForDir(dir) {
   try {
-    const read = readIdentityDoc(dir);
-    if (read && read.doc.seal_priv) return storeIntegrityKey(read.doc.seal_priv);
+    const idDoc = JSON.parse(fs.readFileSync(path.join(dir, 'identity.json'), 'utf8'));
+    if (idDoc && idDoc.seal_priv) return storeIntegrityKey(idDoc.seal_priv);
   } catch {}
   return null;
 }
 
 export function loadIdentity(dir) {
   const file = path.join(dir, 'identity.json');
-  const read = readIdentityDoc(dir);
-  if (!read) return null;
-  const id = read.doc;
+  if (!fs.existsSync(file)) return null;
+  const id = JSON.parse(fs.readFileSync(file, 'utf8'));
   // Store integrity: verified BEFORE anything trusts these keys.
   if (id.integrity !== undefined && id.integrity !== identityTag(id)) {
     throw new Error('store-integrity: identity.json failed its integrity check (HMAC mismatch) — the identity store was altered outside the armor; refusing to load it');
@@ -500,12 +200,6 @@ export function loadIdentity(dir) {
   // v4 migration: a pre-v4 identity gains PQ keys IN PLACE — the seal and
   // sign keys (and therefore both fingerprints, every trust relationship,
   // every registry entry) are untouched; only new fields are added.
-  if (read.sealed && (dirty || !id.kem_pub || !id.mldsa_pub)) {
-    // Only a complete, tagged v4 identity is ever sealed, so this is a file
-    // that was not written by sealIdentityAtRest. Rewriting it here would
-    // put the plaintext back on disk.
-    throw new Error('identity-seal: the sealed identity is incomplete — refusing to migrate it in place');
-  }
   if (!id.kem_pub || !id.mldsa_pub) {
     if (!pqAvailable()) throw new Error('PQ migration requires Node >= 24 (ML-KEM unavailable in this runtime) — refusing to load a classical-only identity for v4 work');
     const kem = pqGen('ml-kem-768');
@@ -587,77 +281,8 @@ export function createIdentity(dir, label) {
     mldsa_priv: mldsa.priv,
   };
   id.integrity = identityTag(id);
-  // With an unlock passphrase configured, a new identity is born sealed:
-  // its private keys never reach the disk in the clear.
-  const text = JSON.stringify(id, null, 2);
-  const passphrase = identityPassphrase(dir);
-  if (passphrase) checkPassphrase(passphrase);
-  writeSecret(path.join(dir, 'identity.json'), passphrase ? sealIdentityText(text, passphrase) : text);
+  writeSecret(path.join(dir, 'identity.json'), JSON.stringify(id, null, 2));
   return loadIdentity(dir);
-}
-
-// --- identity rotation ------------------------------------------------------
-// A copied identity.json cannot be un-copied: the only remedy is a NEW
-// identity. rotateIdentity mints one in a separate store, has the old
-// identity sign a succession record naming it, and marks the old store as
-// rotated. A rotated store still OPENS what was sealed to it (so its
-// packages can be re-sealed to the successor), but it refuses to seal or
-// sign anything new. The succession record proves only that the holder of
-// the old signing key named the successor — if the old key was stolen the
-// thief can sign one too, so peers still compare the SAS out of band.
-export const ROTATION_FILE = 'rotated.json';
-export const SUCCESSION_FILE = 'succession.json';
-
-export function verifySuccession(rec) {
-  if (!rec || rec.type !== 'identity-succession' || !verifyPayload(rec)) return false;
-  const b = rec.body || {};
-  return typeof b.successor_block === 'string' && !!b.successor_seal_fp && !!b.successor_sign_fp;
-}
-
-/** The verified rotation record of a store, or null when it was never rotated. A marker that does not verify refuses. */
-export function identityRotation(dir) {
-  const file = path.join(dir, ROTATION_FILE);
-  if (!fs.existsSync(file)) return null;
-  let rec;
-  try { rec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { rec = null; }
-  if (!verifySuccession(rec)) throw new Error(`identity-rotation: ${ROTATION_FILE} is present but does not verify — refusing to use this store until it is repaired or removed by its owner`);
-  return rec;
-}
-
-export function assertNotRotated(dir, act = 'seal') {
-  const rec = identityRotation(dir);
-  if (rec) throw new Error(`identity-rotated: this identity was rotated on ${rec.at} to sign fp ${rec.body.successor_sign_fp} — it can still open what was sealed to it, but it will not ${act} anything new. Use the successor store.`);
-}
-
-export function rotateIdentity(oldDir, newDir, { label, allowPlaintext = false } = {}) {
-  const oldAbs = path.resolve(oldDir);
-  const newAbs = path.resolve(newDir);
-  if (oldAbs === newAbs) throw new Error('rotate-identity: the new store must be a different directory from the old one');
-  if (insideDir(newAbs, oldAbs) || insideDir(oldAbs, newAbs)) throw new Error('rotate-identity: the new store must not sit inside the old one (or the reverse)');
-  const old = loadIdentity(oldAbs);
-  if (!old) throw new Error('rotate-identity: no identity in the old store');
-  assertNotRotated(oldAbs, 'be rotated again from here; rotate the successor instead, and it will not seal');
-  if (fs.existsSync(path.join(newAbs, 'identity.json'))) throw new Error('rotate-identity: the new store already holds an identity — choose an empty directory');
-  if (!identityPassphrase(newAbs) && !allowPlaintext) {
-    throw new Error(`rotate-identity: no unlock passphrase is configured (${IDENTITY_PASSPHRASE_ENV} or ${IDENTITY_PASSPHRASE_FILE_ENV}), so the new private keys would be written in plaintext — the same exposure this rotation is meant to end. Set a passphrase, or pass --allow-plaintext to accept that.`);
-  }
-  const next = createIdentity(newAbs, label || old.label);
-  const record = signPayload(old, {
-    type: 'identity-succession',
-    to_seal_fp: next.sealFp,
-    body: {
-      successor_block: publicBlock(next),
-      successor_seal_fp: next.sealFp,
-      successor_sign_fp: next.signFp,
-      successor_sas: sasForBlock(next),
-      previous_seal_fp: old.sealFp,
-      previous_sign_fp: old.signFp,
-    },
-  });
-  const text = JSON.stringify(record, null, 2) + '\n';
-  writeSecret(path.join(newAbs, SUCCESSION_FILE), text);
-  writeSecret(path.join(oldAbs, ROTATION_FILE), text);
-  return { record, successor: next, at_rest: identityAtRest(newAbs) };
 }
 
 export function publicBlock(id) {
@@ -1237,10 +862,12 @@ export function readOwnerConfirm(socketPath, id) {
 // (this CLI, the batteries): reads the token the daemon left beside
 // the owner socket and presents it with the request.
 export function ownerRpc(socketPath, obj, timeoutMs = 5000) {
-  // Approval hardening: no owner token file exists any more. Owner ACTS
-  // need a fresh approver code (SCRIPTURE_APPROVER_CODE or obj.approver_code).
-  const code = obj.approver_code ?? process.env.SCRIPTURE_APPROVER_CODE;
-  return daemonRpc(ownerSocketFor(socketPath), { ...obj, ...(code ? { approver_code: String(code) } : {}) }, timeoutMs);
+  let token = null;
+  try { token = fs.readFileSync(ownerTokenPathFor(socketPath), 'utf8').trim(); } catch {}
+  if (!token) {
+    return Promise.reject(new Error('owner channel unavailable: no owner token beside the daemon socket (is the daemon running?)'));
+  }
+  return daemonRpc(ownerSocketFor(socketPath), { ...obj, owner_token: token }, timeoutMs);
 }
 
 // Signed local registration (FIX 1): a registration arriving on the
@@ -1284,55 +911,6 @@ export function verifyLocalRegister(doc) {
 
 function outboxPath(dir) { return path.join(dir, 'registry-outbox.jsonl'); }
 
-// Outbox lines are HMAC'd with the store key (F3). The MAC is over a
-// canonical JSON form of the entry with the mac field removed, so a
-// hand-written line cannot be synced unless it was sealed by a holder
-// of this identity. The mac stays in the queue file; it is stripped
-// before a registration is signed onto the wire.
-function canonicalOutboxJson(value) {
-  if (Array.isArray(value)) return `[${value.map((v) => canonicalOutboxJson(v)).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
-    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalOutboxJson(value[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
-function outboxMac(key, entry) {
-  const copy = { ...entry };
-  delete copy.mac;
-  return crypto.createHmac('sha256', key).update(canonicalOutboxJson(copy), 'utf8').digest('hex');
-}
-function outboxMacEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || a.length === 0) return false;
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-function sealOutboxEntry(dir, entry) {
-  const key = storeKeyForDir(dir);
-  if (!key) return null;
-  const sealed = { ...entry };
-  delete sealed.mac;
-  sealed.mac = outboxMac(key, sealed);
-  return sealed;
-}
-export function outboxEntryAuthentic(dir, entry) {
-  const key = storeKeyForDir(dir);
-  if (!key || !entry || typeof entry !== 'object') return false;
-  return outboxMacEqual(entry.mac, outboxMac(key, entry));
-}
-function stripOutboxMac(entry) {
-  if (!entry || entry.mac == null) return entry;
-  const copy = { ...entry };
-  delete copy.mac;
-  return copy;
-}
-export function appendOutboxEntry(dir, entry) {
-  const sealed = sealOutboxEntry(dir, entry);
-  if (!sealed) throw new Error('outbox: no identity to seal the queue entry');
-  const file = outboxPath(dir);
-  fs.appendFileSync(file, JSON.stringify(sealed) + '\n', { mode: 0o600 });
-  try { fs.chmodSync(file, 0o600); } catch {}
-}
-
 // OUTBOX CORRUPTION (Codex gap 8): the outbox is parsed LINE-WISE.
 // One unparseable line used to fail the whole read, the catch
 // returned [], and the next registerIssuances rewrite silently
@@ -1372,8 +950,7 @@ function readOutbox(dir) {
     try {
       const v = JSON.parse(line);
       if (typeof v !== 'object' || v === null || Array.isArray(v)) { bad.push({ line, reason: 'not-an-entry-object' }); continue; }
-      if (!outboxEntryAuthentic(dir, v)) { bad.push({ line, reason: 'outbox-mac-invalid' }); continue; }
-      entries.push(stripOutboxMac(v));
+      entries.push(v);
     } catch (e) {
       bad.push({ line, reason: `json-parse: ${e.message}` });
     }
@@ -1392,13 +969,7 @@ function writeOutbox(dir, entries) {
   ensureDir(dir);
   // Atomic (gap 8): the previous file survives intact until the new
   // content is complete on disk and renamed over it.
-  const sealed = [];
-  for (const e of entries) {
-    const s = sealOutboxEntry(dir, e);
-    if (!s) throw new Error('outbox: no identity to seal the queue entry');
-    sealed.push(s);
-  }
-  writeSecretAtomic(file, sealed.map((e) => JSON.stringify(e)).join('\n') + '\n');
+  writeSecretAtomic(file, entries.map((e) => JSON.stringify(e)).join('\n') + '\n');
 }
 
 // The offline queue, summarized for status surfaces (Gemini fix 1b):
@@ -1627,7 +1198,7 @@ export async function registerIssuances(dir, transport, frames, extrasByCanary =
     } else relevant.push(e);
   }
   const byCanary = new Map();
-  for (const e of [...relevant, ...fresh]) if (!byCanary.has(e.canary)) byCanary.set(e.canary, stripOutboxMac(e));
+  for (const e of [...relevant, ...fresh]) if (!byCanary.has(e.canary)) byCanary.set(e.canary, e);
   const all = [...byCanary.values()];
   if (!all.length) return { synced: 0, queued: others.length, refused: [] };
   let resp = null;
@@ -1883,8 +1454,6 @@ function cmdIdentity(flags) {
   console.error(`label:      ${id.label}`);
   console.error(`seal fp:    ${id.sealFp}`);
   console.error(`sign fp:    ${id.signFp}`);
-  const atRest = identityAtRest(dir);
-  console.error(`at rest:    ${atRest === 'sealed' ? 'sealed (private keys encrypted under the unlock passphrase)' : 'PLAINTEXT — the private keys are readable by anything that can read this file; run `armor seal-identity`'}`);
   const ob = outboxSummary(dir);
   if (ob.count) {
     console.error(`outbox:     ${ob.count} issuance(s) UNSYNCED (oldest ${ob.age_s}s) — those packages are refused as never-issued until the queue syncs (next wrap or \`armor register\`)`);
@@ -2096,7 +1665,6 @@ function assertPeerNotRevoked(dir, peer, label) {
 async function cmdWrap(flags, pos) {
   const [file] = pos;
   if (!file) throw new Error('usage: wrap <file> --to <label>');
-  assertNotRotated(identityDir(flags));
   const { me, peer, dir } = loadSenderAndPeer(flags);
   assertPeerNotRevoked(dir, peer, flags.to);
   const transport = registrationTransport(flags, dir, peer);
@@ -2235,7 +1803,7 @@ function cmdInspect(flags, pos) {
     };
     console.error(`BEACON ${JSON.stringify(record)}`);
     if (fs.existsSync(dir)) {
-      try { appendBeaconRecord(dir, record); } catch {}
+      try { fs.appendFileSync(path.join(dir, 'beacon.log'), JSON.stringify(record) + '\n', { mode: 0o600 }); } catch {}
     }
   }
   console.log(`canary:        ${frame.canary}`);
@@ -2326,7 +1894,6 @@ function partName(index) {
 async function cmdWrapRepo(flags, pos) {
   const [srcArg] = pos;
   if (!srcArg) throw new Error('usage: wrap-repo <dir> --to <label> [--out <dir>]');
-  assertNotRotated(identityDir(flags));
   const srcAbs = path.resolve(srcArg);
   if (!fs.statSync(srcAbs).isDirectory()) throw new Error(`${srcArg} is not a directory`);
   const { me, peer, dir } = loadSenderAndPeer(flags);
@@ -2811,7 +2378,6 @@ async function cmdReseal(flags, pos) {
   const [pkg] = pos;
   if (!pkg) throw new Error('usage: reseal <file.scripture> [--socket <path>] [--daemon-out-dir <dir>] [--out <new-package>]');
   const dir = identityDir(flags);
-  assertNotRotated(dir, 're-seal to itself; open the package and seal it from the successor store, and it will not seal');
   const me = loadIdentity(dir);
   if (!me) throw new Error('no identity in this copy — run `identity` first');
   const pkgAbs = path.resolve(pkg);
@@ -3047,24 +2613,6 @@ function main() {
   });
   try {
     if (cmd === 'identity') cmdIdentity(flags);
-    else if (cmd === 'seal-identity') {
-      const r = sealIdentityAtRest(identityDir(flags));
-      console.error(`identity sealed at rest (sign fp ${r.sign_fp})${r.backup_removed ? '; the plaintext pre-migration backup was removed' : ''}. Keep the passphrase: without it this identity, and every package sealed to it, is unrecoverable.`);
-    } else if (cmd === 'unseal-identity') {
-      unsealIdentityAtRest(identityDir(flags));
-      console.error('identity is now PLAINTEXT at rest.');
-    }
-    else if (cmd === 'rotate-identity') {
-      const to = flags['new-identity-dir'];
-      if (!to) throw new Error('usage: rotate-identity --new-identity-dir <empty dir> [--label <name>] [--identity-dir <old dir>] [--allow-plaintext]');
-      const r = rotateIdentity(identityDir(flags), to, { label: flags.label, allowPlaintext: !!flags['allow-plaintext'] });
-      console.error(`identity rotated. New store: ${path.resolve(to)} (${r.at_rest} at rest)`);
-      console.error(`new seal fp: ${r.successor.sealFp}`);
-      console.error(`new sign fp: ${r.successor.signFp}`);
-      console.error(`SAS to read to each peer: ${r.record.body.successor_sas}`);
-      console.error('The old store still opens its packages but will not seal anything new. Re-seal what it holds from the new store, have each peer trust the new block below, then delete the old store.');
-      console.log(r.record.body.successor_block);
-    }
     else if (cmd === 'trust') cmdTrust(flags, pos);
     else if (cmd === 'untrust') cmdUntrust(flags, pos);
     else if (cmd === 'enroll') done(cmdEnroll(flags, pos));
@@ -3076,7 +2624,7 @@ function main() {
     else if (cmd === 'verify') cmdVerify(flags, pos);
     else if (cmd === 'reseal') done(cmdReseal(flags, pos));
     else {
-      console.error('usage: armor.mjs <identity|seal-identity|unseal-identity|rotate-identity|trust|untrust|enroll|wrap|register|inspect|wrap-repo|unwrap-repo|verify|reseal> …');
+      console.error('usage: armor.mjs <identity|trust|untrust|enroll|wrap|register|inspect|wrap-repo|unwrap-repo|verify|reseal> …');
       process.exit(2);
     }
   } catch (err) {

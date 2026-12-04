@@ -12,9 +12,7 @@
     "vaultd.mjs",
     "cell.mjs",
     "airlock.mjs",
-    "approverd.mjs",
     "scan.mjs",
-    "scan-langs.mjs",
     "launch.mjs",
     "terms.mjs",
     "open-standalone.mjs",
@@ -22,10 +20,7 @@
     "FORMAT.md",
     "LICENSE",
     "dns-profiles",
-    "mac",
-    "license.mjs",
-    "custody.mjs",
-    "docs"
+    "mac"
   ],
   "name": "scripture-armor",
   "scripts": {
@@ -34,5 +29,6 @@
   },
   "type": "module",
   "version": "1.1.1",
-  "license": "PolyForm-Noncommercial-1.0.0"
+  "private": true,
+  "license": "UNLICENSED"
 }

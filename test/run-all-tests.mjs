@@ -17,22 +17,17 @@ import path from 'node:path';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const SUITES = [
-  'run-tests-rescan-hardening.mjs',
   'run-tests.mjs',
   'run-tests-v2-scan.mjs',
-  'run-tests-scan-languages.mjs',
   'run-tests-v2-cell.mjs',
   'run-tests-v2-airlock.mjs',
   'run-tests-v2-estate.mjs',
   'run-tests-v4-pq.mjs',
   'run-tests-v2-phase4.mjs',
+  'run-tests-v2-approver-pin.mjs',
   'run-tests-gemini-fix.mjs',
   'run-tests-codex-gaps.mjs',
-  'run-tests-license.mjs',
-  'run-tests-approval-hardening.mjs',
-  'run-tests-custody.mjs',
-  'run-tests-identity-seal.mjs',
-  'run-tests-identity-rotation.mjs',
+  'run-tests-v2-attempts.mjs',
 ];
 const allowlist = fs.existsSync(path.join(HERE, 'aggregate-allowlist.txt'))
   ? fs.readFileSync(path.join(HERE, 'aggregate-allowlist.txt'), 'utf8')

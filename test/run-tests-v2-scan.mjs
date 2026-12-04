@@ -27,10 +27,9 @@ const scanRec = async (f, opts) => (await scanFile(f, opts)).record;
 import { TERMS_VERSION, termsSha256 } from '../terms.mjs';
 
 const execFileP = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon, nextApproverCode } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.join(HERE, '..');
-const V1 = path.join(ROOT, 'test', 'fixtures-v1'); // in-repo v1.0.0 fixture
+const V1 = path.join(ROOT, '..', 'scripture-armor-standalone');
 const ARMOR = path.join(ROOT, 'armor.mjs');
 const VAULTD = path.join(ROOT, 'vaultd.mjs');
 const LAUNCH = path.join(ROOT, 'launch.mjs');
@@ -78,7 +77,6 @@ function writePolicy(storeDir, policy) {
 function clearPolicy(storeDir) { try { fs.unlinkSync(path.join(storeDir, 'policy.json')); } catch {} }
 
 async function startDaemon(storeDir, { windowS = 120 } = {}) {
-  licenseTestStore(storeDir); // test-only: throwaway TOTP + library membership
   const socket = path.join(storeDir, 'vaultd.sock');
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', storeDir], {
     env: { ...process.env, VAULTD_WINDOW_S: String(windowS) },
@@ -90,7 +88,6 @@ async function startDaemon(storeDir, { windowS = 120 } = {}) {
     proc.stdout.on('data', (d) => { out += d; if (out.includes('listening')) { clearTimeout(to); resolve(); } });
     proc.on('exit', (c) => { clearTimeout(to); reject(new Error(`daemon exited ${c}: ${out}`)); });
   });
-  await licenseTestDaemon(socket, storeDir);
   return { proc, socket, storeDir };
 }
 function rpcOnce(socket, obj) {
@@ -143,15 +140,13 @@ function readConfirm(socket, id) {
   try { return JSON.parse(fs.readFileSync(ownerConfirmPathFor(socket, id), 'utf8')); } catch { return null; }
 }
 async function approveFlow(socket, pendingMsg, { dual = false } = {}) {
-  // PR #6: each owner act carries a single-use approver code; Tier-2's
-  // second approval must come from a LATER time step than the first.
-  const c1 = nextApproverCode();
-  const a1 = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id, approver_code: c1 });
+  const a1 = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id });
   if (!dual) return a1;
-  const stage1 = { ...a1, no_code_in_response: !JSON.stringify(a1).includes('confirm_code') };
-  if (a1.approved_stage !== 1) return { stage1 };
-  const badTry = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id, approver_code: c1 });
-  const a2 = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id, approver_code: nextApproverCode() });
+  const code = readConfirm(socket, pendingMsg.id)?.code ?? null;
+  const stage1 = { ...a1, confirm_code: code };
+  if (a1.approved_stage !== 1 || !code) return { stage1 };
+  const badTry = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id, confirm: '000000' === code ? '111111' : '000000' });
+  const a2 = await ownerRpc(socket, { cmd: 'approve', id: pendingMsg.id, confirm: code });
   return { stage1, badTry, final: a2 };
 }
 async function presentAndApprove(socket, pkgPath, outName, { dual = false } = {}) {
@@ -209,8 +204,8 @@ async function main() {
   if (gcc.code !== 0) throw new Error(`gcc fixture build failed: ${gcc.err}`);
   const badBin = path.join(BIN, 'bad.bin'), cleanBin = path.join(BIN, 'clean.bin');
   let packedBin = null;
-  const upxPath = [process.env.SCRIPTURE_TEST_UPX, path.join(ROOT, '..', 'tools', 'upx', 'upx'),
-    path.join(os.homedir(), 'workspace', 'tools', 'upx', 'upx')].find((p) => p && fs.existsSync(p)) || 'upx';
+  const upxPath = fs.existsSync(path.join(os.homedir(), 'workspace', 'tools', 'upx', 'upx'))
+    ? path.join(os.homedir(), 'workspace', 'tools', 'upx', 'upx') : 'upx';
   const upx = run(upxPath, ['-q', '--best', '-o', path.join(BIN, 'packed.bin'), badBin]);
   if (upx.code === 0) packedBin = path.join(BIN, 'packed.bin');
 
@@ -313,9 +308,7 @@ async function main() {
     check('packed.bin carries the static-analysis-limited finding',
       scanPacked.findings.some((f) => f.rule === 'static-analysis-limited'));
   } else {
-    // Environment-bound: no UPX on this machine. Skip loudly (allowlisted
-    // in aggregate-allowlist.txt by its exact reason) instead of failing.
-    console.log('  SKIP  case 6 packed-binary: upx not installed on this machine');
+    check('packed fixture available (UPX)', false, 'upx not found — case 6 cannot run');
   }
   console.log('\n[7] confidence-reported');
   check('clean scan reports confidence full', scanClean.analysis_confidence === 'full');
@@ -474,11 +467,11 @@ async function main() {
   console.log('\n[20] tier2-dual-approval');
   {
     const pa = await presentAndApprove(DR.socket, badPartPkg, 'bad-part.out', { dual: true });
-    check('tier-2 part: first approve returns stage 1, does NOT unwrap',
-      pa.appr.stage1?.approved_stage === 1 && pa.appr.stage1?.no_code_in_response);
-    check('tier-2 part: second approve reusing the stage-1 time step refused',
+    check('tier-2 part: first approve returns stage 1 + confirmation code, does NOT unwrap',
+      pa.appr.stage1?.approved_stage === 1 && !!pa.appr.stage1?.confirm_code);
+    check('tier-2 part: wrong confirmation code refused',
       pa.appr.badTry?.ok === false && /dual-confirm-mismatch/.test(pa.appr.badTry?.error || ''));
-    check('tier-2 part: second approve with a later-step code unwraps byte-identical',
+    check('tier-2 part: second approve with the code unwraps byte-identical',
       pa.last?.state === 'unwrapped' && sha256Hex(fs.readFileSync(path.join(RR, 'out', 'bad-part.out'))) === sha256Hex(fs.readFileSync(badBin)));
     const pc = await presentAndApprove(DR.socket, cleanPartPkg, 'clean-part.out');
     check('tier-0 part in the same repo: single approval unwraps',

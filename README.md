@@ -1,20 +1,27 @@
-<p align="center"><img src=".github/scripture-armor-logo.png" width="240"></p>
+# Scripture Armor — standalone
 
-# Scripture Armor
+**Seal any file — or an entire repository — inside a closed loop only its
+own machine can open, and know by hash if it ever comes back wrong.**
+Zero-dependency Node.js ≥ 24. No npm install, no network, no account.
+`node:crypto`, `node:fs`, `node:net`, and nothing else.
 
-**A sealed vault for your keys, your data, and your software — where nothing gets in or out without the owner's approval.**
+Scripture Armor began as a design for one person's key vault. It is
+released on its own because the problem it answers is everyone's:
+public-key cryptography is under a closing window (see *Threat model*),
+recorded ciphertext is a time capsule for whoever breaks the math later,
+and most "encrypted file" tools still reduce to a password somebody can
+phish, reuse, or brute-force offline. Scripture Armor has no password.
+There is a *machine* instead: the copy you sealed to, a registry of the
+hashes that machine issued, and an owner who approves every opening.
 
-Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
-
-**Public macOS download: Scripture Armor 1.2.10 for Apple silicon.** Use the [product page](https://ronininc.org/scripture-armor) or [signed update manifest](https://ronininc.org/armor/latest.json). The public DMG was fetched and matched the manifest SHA-256; this verifies artifact delivery, not clean-install acceptance or active firewall enforcement.
-
-**What's in this checkout:** the private Armor source, including the seal/restore CLI, vault daemon and approval flow, scanning and review modules, macOS service scripts, and test suites. The public DMG and deployed update endpoint are separate release artifacts. Do not infer the served installer version from this checkout's `package.json`.
-
-The [Ronin Skill Library](https://github.com/ronininc/ronin-skill-library) is a separate, free resource. Its access does not change Scripture Armor membership or activation.
-
-**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership is $99/month after 30 days free: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
-
-*How it works — the mechanism, for the technical reader — is documented below.*
+- `armor.mjs` — the client: identity, address book, wrap, register,
+  inspect, and whole-repo wrap / unwrap / verify.
+- `vaultd.mjs` — the vault daemon: the loop's boundary keeper. It alone
+  can open what was sealed to its copy, it checks every returning package
+  against the hashes it issued, and it acts only after the owner approves.
+- `dns-profiles/` — configuration profiles that point a phone's or a
+  computer's DNS lookups at a resolver inside your own loop (see
+  *DNS: the agnostic-tracks surface for traffic*).
 
 ---
 
@@ -414,8 +421,23 @@ the tree ships a service path:
 | Platform | Default service registration |
 |---|---|
 | **macOS** | **Implemented — the default.** `mac/install-armor.sh` installs vaultd as a system **LaunchDaemon** (`org.ronininc.scripture-vaultd`, `RunAtLoad` + `KeepAlive`): started by launchd at boot, **before any login**, running as the owner user, surviving logout. A pre-existing per-user LaunchAgent install is booted out and its plist is moved aside as a backup, never deleted. |
-| **Linux** | **NOT IMPLEMENTED in this tree.** No systemd unit or Linux installer ships here; run `vaultd.mjs serve` under your own supervisor (or let Kingmaker's `launch.mjs` bring it up). The `dns-profiles/` files are resolver configuration, not service registration. |
-| **Windows** | **NOT IMPLEMENTED in this tree.** No Windows service wrapper ships here; run `vaultd.mjs serve` under your own service host. The `dns-profiles/` files are resolver configuration, not service registration. |
+| **Linux** | **Implemented — the default.** `linux/install-armor.sh` installs vaultd as a system **systemd service** (`scripture-vaultd.service`, enabled for `multi-user.target`, `Restart=always`): started by systemd at boot, **before any login**, running as the owner user, surviving logout. The unit is hardened and health-gated (its start completes only when vaultd's own status answer comes back), and refuses to restart-loop configuration-class exits (78) — corrected 2026-10-26 against the ecosystem's original production-service pattern; the per-user twin is `scripture-vaultd-user.service`. A pre-existing per-user unit install is disabled and its file moved aside as a backup, never deleted. |
+| **Windows** | **Implemented — the default; NOT YET RUN on a live Windows host.** `windows/install-armor.ps1` registers vaultd as a **Task Scheduler boot task** (`ScriptureArmorVaultd`, AtStartup trigger, S4U principal: runs as the owner, no stored password, before any login; restart-on-failure without limit). See the Windows hosting note below for why a boot task and not an SCM service, and for what is unverified. A pre-existing fallback logon task is exported to an XML backup, never silently deleted. |
+
+**Windows hosting note.** Stock Windows cannot run a Node script as a
+true Service Control Manager service without a service-host binary,
+and none (WinSW / NSSM / node-windows) ships anywhere in this
+ecosystem — so the Windows default is a Task Scheduler boot task,
+which delivers the same posture (boot, pre-login, owner identity,
+restart-on-failure) through the mechanism the platform actually
+provides. Two honesty labels, also printed by the installer itself:
+the Windows installer has been statically reviewed but **not run on
+Windows** (no Windows host was available), and vaultd's control
+channel is a Unix-domain socket path — `vaultd.mjs` carries no
+Windows named-pipe path — so the daemon's socket behavior on Windows
+is unverified. The installer's identity step is plain Node file I/O
+and cross-platform; the daemon's first live Windows run is the open
+item.
 
 **Designated hosts (macOS).** On a host designated as an always-on
 armor node, the standard install also sets the system sleep policy so
@@ -433,6 +455,34 @@ migration, and the sleep-policy change are each printed as they
 happen, and a non-designated install leaves sleep untouched and says
 so.
 
+**Designated hosts (Linux).** `bash linux/install-armor.sh
+--designated-host` masks the systemd sleep targets — the standard
+systemd mechanism:
+
+```sh
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+# revert: sudo systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target
+```
+
+The installer prints the change and the revert as it makes it;
+without the flag, sleep is untouched and the installer says so. The
+per-user fallback cannot change system sleep.
+
+**Designated hosts (Windows).** `windows\install-armor.ps1
+-DesignatedHost` sets the AC standby and hibernate timeouts to
+never:
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change hibernate-timeout-ac 0
+# revert: powercfg /change standby-timeout-ac <minutes> (and hibernate-timeout-ac likewise)
+```
+
+The installer prints the change as it makes it — including the
+previous standby value for the revert when it could be read — and
+leaves the power plan untouched, saying so, without the flag. The
+logon-task fallback cannot change the power plan.
+
 **Opting out (macOS).** The always-on daemon is the default, not a
 trap:
 
@@ -445,6 +495,37 @@ trap:
   `sudo launchctl bootout system /Library/LaunchDaemons/org.ronininc.scripture-vaultd.plist`
   and delete that plist; restore sleep with
   `sudo pmset -a disablesleep 0` if the designated-host policy was set.
+
+**Opting out (Linux).** The same three postures, same flag shapes:
+
+- Lighter fallback (starts with your systemd user session — at boot
+  only if you enable linger as root, `loginctl enable-linger
+  <user>`): `bash linux/install-armor.sh --user-service` — the
+  per-user twin unit (`scripture-vaultd-user.service`).
+- No service at all: `bash linux/install-armor.sh --no-daemon`
+  (or `SCRIPTURE_ARMOR_DAEMON=off`). Manual foreground:
+  `node vaultd.mjs serve`.
+- Removing the default service later:
+  `sudo systemctl disable --now scripture-vaultd`, delete
+  `/etc/systemd/system/scripture-vaultd.service`, then
+  `sudo systemctl daemon-reload`; restore sleep with
+  `sudo systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target`
+  if the designated-host policy was set.
+
+**Opting out (Windows).** The same three postures:
+
+- Lighter fallback (starts at login, ends at logoff):
+  `windows\install-armor.ps1 -UserTask` — the
+  `ScriptureArmorVaultdLogon` task.
+- No task at all: `windows\install-armor.ps1 -NoDaemon`
+  (or `SCRIPTURE_ARMOR_DAEMON=off`). Manual foreground:
+  `node vaultd.mjs serve`.
+- Removing the default task later:
+  `Unregister-ScheduledTask -TaskName ScriptureArmorVaultd -Confirm:$false`;
+  restore the power plan with
+  `powercfg /change standby-timeout-ac <minutes>` (and
+  `hibernate-timeout-ac` likewise) if the designated-host policy
+  was set.
 
 The manual `serve` commands above remain the way to run the daemon in
 the foreground (development, or under Kingmaker's launcher).
@@ -529,8 +610,7 @@ recipient, signature validity — **without** unwrapping, and beacons
 
 | Path | What |
 |---|---|
-| `~/.scripture-armor/identity.json` | this copy's private identity (0600) — sealed under the unlock passphrase after `seal-identity` |
-| `~/.scripture-armor/custody.json` | the record of a split identity: threshold, custodians, public keys — never key material (0600) |
+| `~/.scripture-armor/identity.json` | this copy's private identity (0600) |
 | `~/.scripture-armor/addressbook.json` | trusted peers' public blocks |
 | `~/.scripture-armor/registry.json` | the daemon's issued-hash registry (0600) |
 | `~/.scripture-armor/registry-outbox.jsonl` | issuances queued while the daemon was unreachable (0600) |
@@ -545,6 +625,13 @@ recipient, signature validity — **without** unwrapping, and beacons
 | `mac/install-daemon.sh` | renders + installs the vaultd service (system LaunchDaemon by default; LaunchAgent only as explicit fallback) |
 | `mac/org.ronininc.scripture-vaultd.plist` | the launchd template the daemon installer renders with the owner's paths |
 | `/Library/LaunchDaemons/org.ronininc.scripture-vaultd.plist` | the installed default daemon (macOS, after install) |
+| `linux/install-armor.sh` | the standard Linux install — identity + the default always-on daemon |
+| `linux/install-daemon.sh` | renders + installs the vaultd service (system systemd service by default; per-user twin unit only as explicit fallback) and verifies the start against vaultd's own status answer |
+| `linux/scripture-vaultd.service` | the system systemd unit template the daemon installer renders with the owner's paths (hardened, health-gated; corrected against the original production-service pattern) |
+| `linux/scripture-vaultd-user.service` | the per-user twin unit template (fallback posture; same health gate + restart discipline, no hardening block) |
+| `/etc/systemd/system/scripture-vaultd.service` | the installed default service (Linux, after install) |
+| `windows/install-armor.ps1` | the standard Windows install — identity + the default always-on boot task (Task Scheduler; not yet run on a live Windows host) |
+| `ScriptureArmorVaultd` (Task Scheduler task) | the installed default boot task (Windows, after install) |
 
 ## DNS: the agnostic-tracks surface for traffic
 
@@ -610,109 +697,6 @@ an encrypted channel, and your machine's resolver logs are the
 testimony of what was asked. The loop gained ears at its edge; the
 keys stayed home.
 
-## Identity sealed at rest
-
-`identity.json` used to carry the four private keys in the clear, with
-file mode 0600 as the only defence. A sealed store keeps the whole
-identity as one ChaCha20-Poly1305 ciphertext under a key derived (scrypt)
-from an unlock passphrase that is **not in the store**. The public keys
-stay readable beside it and are bound into the ciphertext, so they
-cannot be swapped.
-
-```
-export SCRIPTURE_IDENTITY_PASSPHRASE='…at least 12 characters…'
-node armor.mjs seal-identity            # seal an existing store in place
-node armor.mjs identity                 # "at rest: sealed"
-node vaultd.mjs serve                   # the daemon unlocks with the same variable
-```
-
-**If the identity may have been copied, rotate it.** Sealing protects the
-file from now on; it cannot un-copy a key that was already readable.
-
-```bash
-node armor.mjs rotate-identity --new-identity-dir ~/.scripture-armor-new
-```
-
-This mints a new identity in the new folder (sealed, so a passphrase must be
-set), has the old identity sign a succession record naming it, and marks the
-old store as rotated. The rotated store still opens what was sealed to it,
-but refuses to seal anything new. Afterwards: have each peer `trust` the new
-public block (compare the printed SAS out of band — a thief holding the old
-key could sign a succession record too), re-seal what the old store holds
-from the new one, then delete the old store. Anyone who already holds both a
-copy of the old key and a copy of a package can still open that copy.
-
-
-- The passphrase is read from `SCRIPTURE_IDENTITY_PASSPHRASE`, or from
-  the file named by `SCRIPTURE_IDENTITY_PASSPHRASE_FILE` (a mounted
-  secret or service credential). It is never taken as an argument. A
-  passphrase file inside the identity store is refused.
-- With either variable set, a **new** identity is born sealed; its
-  private keys never reach the disk in the clear.
-- Sealing re-reads and opens the new file before it removes
-  `identity.json.pre-migration-backup`, which holds the same keys in the
-  clear.
-- Without the passphrase the daemon exits 78 and says why. With a
-  plaintext store it still starts, warns on stderr, and its owner
-  `status` reports `identity_at_rest: "plaintext"`.
-- Any edit to a sealed file — a swapped public key, a changed label, a
-  flipped byte, weakened derivation parameters — refuses to open.
-- Sandboxed cells are spawned with a constructed environment and do not
-  inherit the passphrase.
-
-**Lose the passphrase and the identity is gone**, along with every
-package sealed to it. Keep it somewhere that is not this machine's disk.
-
-**What this does not close.** A process running as the owner while the
-daemon is unlocked can read the daemon's memory, and on some systems its
-environment. An existing plaintext store stays plaintext until
-`seal-identity` is run on it. The overwrite of the old backup is best
-effort on SSDs and copy-on-write filesystems. `license-wrap.key` is
-still a plain file in the store.
-
-## Threshold identity custody
-
-`identity.json` holds the vault identity's four private keys whole and in
-the clear. File mode 0600 is all that stands between them and anyone who
-can read the store — a backup, a disk image, another process under the
-same uid. `custody.mjs` removes that condition for a store that opts in:
-
-- **Split.** `splitIdentity` cuts each private key — X25519, Ed25519,
-  ML-KEM-768 and ML-DSA-65, all four — into k-of-n Shamir shares
-  (default 2-of-3). Each share is sealed as an ordinary v4 package to
-  one custodian and written into that custodian's store. `custody.json`
-  records the split and holds public data only. Nothing is deleted.
-- **Ceremony.** `reconstructIdentity` takes shares released by k
-  custodians, rebuilds the keys in memory, and checks every rebuilt key
-  against the recorded public key before returning it. Below the
-  threshold, or with a wrong, foreign or tampered share, it refuses.
-  Call `zero()` on the result when done.
-- **Retire.** `retireIdentity` is the step that takes the whole key off
-  the machine. It first proves the shares it is handed reconstruct the
-  identity on disk, then overwrites and removes `identity.json` and
-  `identity.json.pre-migration-backup`. It is irreversible: lose the
-  custodians' shares below the threshold and every package sealed to
-  that identity is gone.
-- **Recovery legs.** `buildRecoveryLeg` bundles one custodian's sealed
-  shares into a package sealed to the vault identity; the floor is three
-  legs in three places, and recovery also needs a custodian-signed
-  recovery act.
-
-Splitting, reconstructing, threshold-signing, retiring and building a
-recovery leg are protected operations: they run only on a store the
-license gate (`license.mjs`) clears, like the daemon's own commands.
-
-**Limits, stated plainly.** Custody is for an estate that must survive
-one whole machine being taken; sealing at rest (above) is what protects
-a single machine's store. `vaultd` starts from `identity.json` — sealed
-or not — and does not run the ceremony itself, so a store whose identity
-was retired cannot serve as a daemon store. The
-overwrite before removal is best effort — on SSDs and copy-on-write
-filesystems old blocks can survive, so a disk that ever held the whole
-key should be treated as having held it. A reconstructed key lives in
-process memory while it is used. `license-wrap.key` is still a plain
-file in the store.
-
 ## Threat model
 
 **What this is for.** Content that must survive exposure of the
@@ -744,24 +728,20 @@ never carry confidentiality.
   repaired. (That is tamper-EVIDENCE, not countersignature: a
   writer who holds the whole store, identity included, stands
   inside the local trust boundary and can re-derive the tag.) The
-  **registration outbox** (`registry-outbox.jsonl`) lines carry an
-  HMAC under the same store key. A line with a missing or wrong
-  MAC is quarantined and is not synced; a corrupt line is no
-  longer silently dropped with the whole queue, and the
-  corruption is counted in daemon status. A holder of the
-  identity can still produce a valid MAC — that is the
-  store-compromise void, not a gap in the check. The **testimony log**
-  (`vaultd.log`) is an HMAC-sealed hash chain keyed from the
-  daemon's identity — alter, insert, reorder, or truncate a line
-  and `vaultd.mjs log-verify` names where the chain breaks. A
-  truncate or outside edit while the daemon is running is recorded
-  on the next line (`chain_break`) and fails verification. On
-  daemon start the closed log is rotated into `log-segments/`,
-  sealed as an ordinary v4 package to the same identity, so
-  history at rest is ciphertext. `beacon.log` (inspect) uses the
-  same chain; `log-verify` checks it too. A file wiped to empty
-  before any process is watching is indistinguishable from a new
-  log. Their only protection is the store
+  **registration outbox** (`registry-outbox.jsonl`) still carries
+  no MAC: the daemon trusts its well-formed entries as written,
+  and a forged outbox entry would be believed — but a corrupt
+  LINE is no longer silently dropped with the whole queue: bad
+  lines are quarantined verbatim and the corruption is counted
+  in daemon status. The **testimony log**
+  (`vaultd.log`) is no longer in that class: every record is a link
+  in an HMAC-sealed hash chain keyed from the daemon's identity —
+  alter, insert, reorder, or truncate a line and
+  `vaultd.mjs log-verify` names the exact line where the chain
+  breaks — and on daemon start the closed log is rotated into
+  `log-segments/`, sealed as an ordinary v4 package to the same
+  identity, so history at rest is ciphertext. (`beacon.log`, the
+  CLI-side beacon record, remains a plain append-only file.) Their only protection is the store
   itself — identity directory mode 0700, files mode 0600, one owner's
   uid. This is a known limit, not an oversight that snuck in: an
   attacker who can write inside the store already holds the very
@@ -839,31 +819,26 @@ prompt, a 20,000-zero-byte-file flood restored only under an informed
 approval); `trust` refusing garbage; store permissions; and the
 `dns-profiles/` templates parsing with their placeholders intact.
 
-The full battery runs every suite — `run-tests.mjs`,
+The full battery across every suite registered in
+`test/run-all-tests.mjs` — `run-tests.mjs`,
 `run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
 `run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
-`run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
-`run-tests-gemini-fix.mjs` — in order, through `run-all-tests.mjs`
-(the scan suite additionally defers 4 checks to the cell suite).
-## Release verification and limits
-
-- **macOS delivery:** the 1.2.10 public DMG and signed manifest are available. A fresh install and in-app update, including rollback behavior, are separate acceptance checks.
-- **macOS firewall:** this repository contains macOS service scripts; having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
-- **Other platforms:** the macOS artifact check does not verify Windows or Linux packaging, install, or enforcement.
+`run-tests-v4-pq.mjs`, `run-tests-v2-phase4.mjs`,
+`run-tests-v2-approver-pin.mjs`, `run-tests-gemini-fix.mjs`,
+`run-tests-codex-gaps.mjs`, and `run-tests-v2-attempts.mjs` —
+each suite reports its own tally, and the aggregate runner fails
+on any non-allowlisted FAIL/SKIP line; the scan suite additionally
+defers 4 checks to the cell suite.
 
 ## License
 
-Scripture Armor is private and commercial. The download is public at
-<https://ronininc.org/scripture-armor>; access and licensing run
-through the application on that page: you apply, you're screened, and
-membership is **$99/month after 30 days free**. No seat is sold
-anywhere else.
-
-When a membership lapses, improvements lock — the service does not.
-What you already run keeps running; what is new waits for renewal.
-
-Versions published before the licence change were released under the
-Apache License 2.0 and remain available under those terms.
+**Proprietary — see `LICENSE`.** Scripture Armor is private,
+commercial software: not free, and not open source. Access is
+application-gated — membership is arranged in direct conversation
+with Ronin Inc ($1,500 per quarter), and there is no self-serve
+checkout. Membership covers improvements: if a membership lapses,
+the version you already hold keeps working in full; only future
+upgrades stop. What you wrap in the armor stays yours.
 
 ## Origin
 
