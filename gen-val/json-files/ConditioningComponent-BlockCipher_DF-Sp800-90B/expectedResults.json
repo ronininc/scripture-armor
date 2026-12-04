@@ -1,0 +1,159 @@
+{
+  "vsId": 42,
+  "algorithm": "ConditioningComponent",
+  "mode": "BlockCipher_DF",
+  "revision": "SP800-90B",
+  "isSample": true,
+  "testGroups": [
+    {
+      "tgId": 1,
+      "tests": [
+        {
+          "tcId": 1,
+          "requestedBits": "4608DCC029166E3624C574740F45107D"
+        },
+        {
+          "tcId": 2,
+          "requestedBits": "A2E855640FD7ADB446F7FB4075C185F3"
+        },
+        {
+          "tcId": 3,
+          "requestedBits": "C54FA0B985C7A20689CB66E1A64A39B2"
+        },
+        {
+          "tcId": 4,
+          "requestedBits": "87836D7CF8C2B1B613C00F33753B05CD"
+        },
+        {
+          "tcId": 5,
+          "requestedBits": "2802B7D204B27E20085ABD724161F1BD"
+        }
+      ]
+    },
+    {
+      "tgId": 2,
+      "tests": [
+        {
+          "tcId": 6,
+          "requestedBits": "0603401D4A82D6F0A2018B45E8ACF4E4"
+        },
+        {
+          "tcId": 7,
+          "requestedBits": "F1D0573E8E1A2E9544693395127FFB1D"
+        },
+        {
+          "tcId": 8,
+          "requestedBits": "B0380445E7254118D2BC6B5C1CBD2E1F"
+        },
+        {
+          "tcId": 9,
+          "requestedBits": "B1DFBC11975057696C1713245DE8CC96"
+        },
+        {
+          "tcId": 10,
+          "requestedBits": "18CFECC67BFD5E96F794BA3E5C797288"
+        }
+      ]
+    },
+    {
+      "tgId": 3,
+      "tests": [
+        {
+          "tcId": 11,
+          "requestedBits": "BE05C9812EEE3302B16DBD15CD6419E4"
+        },
+        {
+          "tcId": 12,
+          "requestedBits": "EF5F442FE0299B0447054DB480A89516"
+        },
+        {
+          "tcId": 13,
+          "requestedBits": "B2AEDF3068E3F72F89FE769FCDFD4EAF"
+        },
+        {
+          "tcId": 14,
+          "requestedBits": "8BB6D3E2AA4F504CFD1479C1F95D1CA8"
+        },
+        {
+          "tcId": 15,
+          "requestedBits": "FE7C16F85269E8D3B6E604DEF5191263"
+        }
+      ]
+    },
+    {
+      "tgId": 4,
+      "tests": [
+        {
+          "tcId": 16,
+          "requestedBits": "3F3ED5F2BB6AFE4E166875FAD6808B45F6A72425576D2AA10694D0AAAEE88C0C34FEDA70881A7522D7BCAEC22F428A75D6D0908BB4577FDCBD1DCE9CBBEC3929"
+        },
+        {
+          "tcId": 17,
+          "requestedBits": "8F68A53781CC5D6285DA7C0BD11E056A3787296AAAC96BEEF80482367A534D520B0EE9D3C1F8769F21450C92F911E6A6D6ABA4D1E35ECFCFABE12612245192E9"
+        },
+        {
+          "tcId": 18,
+          "requestedBits": "8C8FCC7612E7C6D63C6E12B4C49FDFEF11DB641E567905A58F907872647FC52DE75429D0BD3796A67B286FE5002830EE33E88C7BBD4E5D5C0E6EA7F858ADB513"
+        },
+        {
+          "tcId": 19,
+          "requestedBits": "387CC2F525F3A4B3EAB73E3F7022603DDED6507AAFD7B64942D88C420B55C4D6EB299F3E17A24A6936DB5B3E6F2D834B6D2B9784698E459A29B86A0F7800087D"
+        },
+        {
+          "tcId": 20,
+          "requestedBits": "BFCBAAF46422676A68F5D51CD0D3F012D97B3E075BB9FD1777DDA01FD0D86C9AC6B1FEC62197B93F2DB16A107389B977F8AFC559FE342866B4756242B3B2A0C3"
+        }
+      ]
+    },
+    {
+      "tgId": 5,
+      "tests": [
+        {
+          "tcId": 21,
+          "requestedBits": "15D5ACAA7D84508FC55C71A8CBFAB48B774150629B38B5651A2C90DDB97AEB74EC4647A46A0C7165D7CAB763B074BB75162363BA1E0046C4C6C655F734B9E2CF"
+        },
+        {
+          "tcId": 22,
+          "requestedBits": "0498E33D0BDFEE76418C964A9FA5ECE4E3C543202081E23F346268BAFBF38034EDC3D5E9FFCC8FED4F6413969ADF7131E20FE739D489445D13CB246E8E545234"
+        },
+        {
+          "tcId": 23,
+          "requestedBits": "886B2C25EA622FD71BEF1F84B2E4CB6F6D0A7CFBEA05235FBEA41974D6F0F5235E6FFF45E56B8201C57C31153A4CD58A12EBC450AC82052C5CCEEF99290BFD1E"
+        },
+        {
+          "tcId": 24,
+          "requestedBits": "4C254B23116224FCE94DEC7C3F533DA3DC24784230D5EFF935978D1674FE08F63EE55D6306A63B19B7D603102E18F8C76BB39AC070F377879A9A3E324A242E5F"
+        },
+        {
+          "tcId": 25,
+          "requestedBits": "28616E2B69C70EB2EE63808003B2EF008B554163AD103B7BC2DFABB129C0EED275D9791EFA48AB877CE2254E11BF84D9D161DB3083A205ED61FF60ECD4D4741A"
+        }
+      ]
+    },
+    {
+      "tgId": 6,
+      "tests": [
+        {
+          "tcId": 26,
+          "requestedBits": "144F6DBE170E54B28E385078A91C96D254E3F4A88EB1488CCD401B6487FD86151A4051D113330F21DD7D1BB07E8D32D65CE67C75B92368FF0CDAD99FD968AEBE"
+        },
+        {
+          "tcId": 27,
+          "requestedBits": "D8EFF47097F4CA5E2A846E9BF2108B2D6398CBA41A0C66E0E80536A553C1731C65CF9C85778F97AA0A87468B507E8CBAF3FA8C391AF715AF20E6F21E2A2F17AB"
+        },
+        {
+          "tcId": 28,
+          "requestedBits": "E732A7CD83A1EC5EAF006A9ACDFB35F2FA0DE0F283A47BF2EC12AB74B63617FE2239366A850163DC63CA4A8D647F01AE5BBAA6FD11468DF3D652687933921D61"
+        },
+        {
+          "tcId": 29,
+          "requestedBits": "EE4C52898BD7BA3478A5A1C8AC5FB1398F87437D96BA8A731DC980C25A889E3C2E6C5A514D492522BD177FF8AA4A18C21C40E9B2F9E0A9A6AFDA551F87C595C5"
+        },
+        {
+          "tcId": 30,
+          "requestedBits": "8F111E4613CE51E037B9A09B78A0899F677FA015F7A63B6EE298B437A164473F80E222F9B4DAE0423F79998C7AB45623D73AE5BA26358E7C8451A5951350F31C"
+        }
+      ]
+    }
+  ]
+}

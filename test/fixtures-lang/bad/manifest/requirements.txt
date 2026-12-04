@@ -1,2 +1,0 @@
-reqeusts==2.31.0
-numpi==1.0
