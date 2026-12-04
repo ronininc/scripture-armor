@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Scripture Armor DNS Shield — iOS/iPadOS/macOS encrypted-DNS fallback profile.
+
+  PURPOSE: always-on filtering DNS for the iPhone. Every lookup goes,
+  encrypted (DNS-over-HTTPS), to the Scripture Armor DNS Shield Cloudflare
+  Worker (cloudflare/dns-shield/), which blocks HaGeZi threat-intel and
+  tracker domains and forwards the rest to Quad9 (fallback 1.1.1.1).
+  It does not depend on the Mac being awake.
+
+  TEMPLATE: __DOH_TOKEN__ is the Worker's secret path token. The real
+  profile (with the token) is generated outside git; never commit it.
+    sed "s/__DOH_TOKEN__/$TOKEN/" dns-shield.mobileconfig.template > dns-shield.mobileconfig
+
+  UNSIGNED on purpose: iOS shows "Not Signed" at install. Expected.
+
+  This is DNS filtering, not file encryption.
+-->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>DNSSettings</key>
+      <dict>
+        <key>DNSProtocol</key>
+        <string>HTTPS</string>
+        <key>ServerURL</key>
+        <string>https://scripture-dns-shield.robbiebrown2026.workers.dev/dns-query/__DOH_TOKEN__</string>
+      </dict>
+      <key>ProhibitDisablement</key>
+      <false/>
+      <key>PayloadDisplayName</key>
+      <string>Scripture Armor DNS Shield (Cloudflare DoH)</string>
+      <key>PayloadIdentifier</key>
+      <string>org.ronininc.scripture-armor.dns-shield.doh</string>
+      <key>PayloadType</key>
+      <string>com.apple.dnsSettings.managed</string>
+      <key>PayloadUUID</key>
+      <string>B1013A59-B7A0-4997-82AC-238B975E2223</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>Encrypted, filtering DNS (DNS-over-HTTPS to the Scripture Armor DNS Shield on Cloudflare): blocks malware, phishing and trackers. DNS filtering only — not file encryption.</string>
+  <key>PayloadDisplayName</key>
+  <string>Scripture Armor DNS Shield</string>
+  <key>PayloadIdentifier</key>
+  <string>org.ronininc.scripture-armor.dns-shield</string>
+  <key>PayloadOrganization</key>
+  <string>Ronin Inc</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>9D40C22A-1C36-4A50-BE24-0D229DCE44FB</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

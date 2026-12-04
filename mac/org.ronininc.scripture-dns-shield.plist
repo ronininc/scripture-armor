@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Scripture Armor DNS Shield — launchd template.
+     Rendered by mac/install-dns-shield.sh and installed as a system
+     LaunchDaemon running as the _scripturearmor service account.
+     macOS (10.14+) lets an unprivileged user bind port 53, so the
+     resolver never runs as root. It binds loopback + the tailnet
+     address only (100.64.0.0/10); never the LAN. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>org.ronininc.scripture-dns-shield</string>
+  <key>UserName</key>
+  <string>__SERVICE_USER__</string>
+  <key>GroupName</key>
+  <string>__SERVICE_USER__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__NODE_BIN__</string>
+    <string>__INSTALL_DIR__/dns-shield.mjs</string>
+    <string>serve</string>
+    <string>--state-dir</string>
+    <string>__STATE_DIR__</string>
+    <string>--log</string>
+    <string>__QUERY_LOG__</string>
+    <string>--allowlist</string>
+    <string>__INSTALL_DIR__/dns-shield/allowlist.txt</string>
+    <string>--port</string>
+    <string>53</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__STATE_DIR__</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__DAEMON_LOG__</string>
+  <key>StandardErrorPath</key>
+  <string>__DAEMON_LOG__</string>
+</dict>
+</plist>

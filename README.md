@@ -871,3 +871,16 @@ Designed by Robbie Glover (Ronin Inc) — Scripture Armor: a closed loop
 that generates a hash as information leaves, wraps it in unreadable,
 untranslatable glyphs under symmetric math, and waits for the return
 hash to match.
+
+## DNS Shield (iPhone over OpenHead)
+
+`dns-shield.mjs` is a filtering DNS resolver for the owner's Mac that
+serves other devices (the iPhone) over the Headscale tailnet: loopback +
+tailnet IP only, DoH upstream (Quad9/Cloudflare), HaGeZi threat + tracker
+blocklists with an allowlist, and a hash-chained query/block log the
+beacon log can cite. Install with `sudo bash mac/install-dns-shield.sh --install-and-start`
+(LaunchDaemon, `_scripturearmor` service account).
+`dns-profiles/dns-shield.mobileconfig` is the tunnel-off fallback.
+
+**Honest scope: this is DNS filtering, not file encryption.** Sealed-file
+protection still only applies on the Mac. See `docs/dns-shield.md`.

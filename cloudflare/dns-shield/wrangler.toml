@@ -1,0 +1,16 @@
+name = "scripture-dns-shield"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+preview_urls = false
+# No routes / custom domains on purpose: workers.dev only.
+
+[triggers]
+crons = ["17 */8 * * *"]   # refresh HaGeZi blocklists every 8h
+
+[[d1_databases]]
+binding = "LOG"   # holds both the block log and the compact blocklist
+database_name = "scripture-dns-shield-log"
+database_id = "33b1ecfb-dd2a-4fc0-b930-c13b827664ba"
+
+# Secret (not in git):  wrangler secret put TOKEN

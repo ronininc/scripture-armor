@@ -1,0 +1,12 @@
+# Scripture Armor DNS Shield — allowlist.
+# One domain per line. A listed domain AND all its subdomains are never
+# blocked, whatever the blocklists say. Edit, then restart the daemon:
+#   sudo launchctl kickstart -k system/org.ronininc.scripture-dns-shield
+#
+# Keep the tailnet control plane reachable no matter what:
+headscale.ronininc.org
+ronininc.org
+# Apple push / activation (iPhone breaks without these):
+push.apple.com
+apple.com
+icloud.com

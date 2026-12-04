@@ -1,7 +1,8 @@
 {
   "bin": {
     "scripture-armor": "./armor.mjs",
-    "scripture-vaultd": "./vaultd.mjs"
+    "scripture-vaultd": "./vaultd.mjs",
+    "scripture-dns-shield": "./dns-shield.mjs"
   },
   "description": "Seal any file \u2014 or an entire repository \u2014 so only its matching copy can open it. Symmetric AEAD underneath, a Rosetta-keyed ancient-script skin over it, a signed frame around it, and a vault daemon that answers only to its owner.",
   "engines": {
@@ -9,6 +10,8 @@
   },
   "files": [
     "armor.mjs",
+    "dns-shield.mjs",
+    "dns-shield",
     "vaultd.mjs",
     "cell.mjs",
     "airlock.mjs",
