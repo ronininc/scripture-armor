@@ -10,9 +10,8 @@ ships is membership:
 - **Apply and get screened.** Access starts with the application at
   <https://ronininc.org/scripture-armor>. Ronin Inc screens every
   applicant; the Discord denylist overrides payment.
-- **30 days free, then $99/month.** An approved membership opens with
-  30 days free; the first $99 falls due on day 31. One free term per
-  member.
+- **30 days free.** An approved membership opens with one free term per
+  member; paid membership begins on day 31.
 - **Enterprise is negotiated per person.** There is no public enterprise
   price. A custom price — discount, increase, or waived — is attached to
   the member's account when Ronin Inc generates their login in the CRM,

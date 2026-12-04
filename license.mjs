@@ -10,7 +10,7 @@
 //      in library-registry.json (Oct 27 2026 owner change). No / unknown
 //      token → pending-library (NOT a ban).
 //      Commercial without a registered seat hash → pending-payment
-//      (Discord / K-Pay $1,500; key issued after payment) — NOT a ban.
+//      (key issued after payment) — NOT a ban.
 //   3) Ban only on circumvention: repeated 2FA failures (≥5), forged or
 //      unregistered seat key, license/registry integrity mismatch, or
 //      repeated protected-ops while unpaid (≥5), or repeated attempts to
@@ -30,7 +30,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LICENSE_MODULE_VERSION = 'license/3';
-export const SEAT_PRICE_USD = 1500;
 export const CONTACT_URL = 'https://ronininc.org/contact';
 // WHAT AN UNACTIVATED COPY SAYS (owner, 2026-11-10): one door, for everyone. Not "buy a seat", not "apply in
 // Discord" — "Sign up", with the note "(make an account to activate)". Scripture Armor activates on its own; the
@@ -282,7 +281,6 @@ export function writeBan(storeDir, record) {
     at: new Date().toISOString(),
     host: os.hostname(),
     contact: CONTACT_URL,
-    seat_price_usd: SEAT_PRICE_USD,
     module: LICENSE_MODULE_VERSION,
     ...record,
   };
@@ -811,7 +809,6 @@ function baseStatus(detection) {
     banned: false,
     ban: null,
     contact: CONTACT_URL,
-    seat_price_usd: SEAT_PRICE_USD,
     buy_seat_hint: BUY_SEAT_HINT,
     join_library_hint: JOIN_LIBRARY_HINT,
     sign_up: { label: SIGN_UP_LABEL, note: SIGN_UP_NOTE, url: ACCOUNT_URL },
