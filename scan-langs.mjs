@@ -62,7 +62,7 @@ const SHEBANG = [
 // Content sniffs: strong, language-specific tokens. A file gains a
 // language's pack when its content carries that language's code.
 const SNIFFS = {
-  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b)/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
+  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b(?=[ \t]*(?:$|[,;#]|as\b)))/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
   sh: [/^#!.*\b(?:ba|z)?sh\b/, /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, /base64\s+(?:-d|--decode)[^|\n]*\|\s*(?:ba|z)?sh\b/, /^\s*(?:sudo\s+)?(?:chmod\s+\+x|nohup)\s/m],
   ps: [/\b(?:Invoke-Expression|IEX|Invoke-WebRequest|New-Object\s+Net\.WebClient|Set-ExecutionPolicy|-EncodedCommand)\b/i],
   js: [/\brequire\s*\(\s*['"]child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/, /\bmodule\.exports\b/, /\bnew\s+Function\s*\(/],
@@ -90,9 +90,16 @@ export function detectLangs(name, head = '') {
   // generic pack only (secrets, exfil endpoints, prompt injection...).
   const isDoc = ['.md', '.markdown', '.rst', '.adoc', '.txt.md'].includes(ext);
   if (!isDoc) for (const [l, res] of Object.entries(SNIFFS)) if (res.some((re) => re.test(head))) langs.add(l);
-  // A Python content sniff on JS: `import os` style lines never appear in
-  // honest JS, but `import x from 'y'` does; the regex above requires a
-  // Python-shaped import, so JS keeps its own pack only.
+  // A Python content sniff on JS: a Python import ENDS after the module
+  // name (`import os`, `import os, sys`, `import os as o`, `import os  # c`).
+  // An ES module import goes on — `import os from 'node:os'` — and is not
+  // Python. The sniff once matched on `import os` alone, so any JS module
+  // that imported a default binding called os/sys/… was handed the Python
+  // pack, and its ordinary `exec(…)` helper calls were rated as Python
+  // eval/exec (src-py-eval-exec, high). The lookahead in SNIFFS.py requires
+  // the Python ending. Real Python inside a .mjs still gets the pack: by a
+  // Python-shaped import, or by any other Python sniff (os.system(,
+  // subprocess.x(, __import__(, def f():, …).
   return langs;
 }
 
@@ -117,7 +124,11 @@ export const RULES = [
   R('src-js-string-timer', 'medium', ['js'], /\bset(?:Timeout|Interval)\s*\(\s*['"`]/, 'setTimeout/setInterval with a string body executes code'),
   R('src-js-document-write-decoded', 'high', ['js', 'html'], /document\.write\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(/, 'document.write of decoded content — classic injected-loader shape', { promote: true }),
   R('behavior-remote-activation', 'medium', ['js'], /\b(?:createServer|WebSocketServer)\s*\(|(?:server|app|srv|http|net)\.listen\s*\(/, 'opens a listening socket / server — remotely activatable surface [behavior: remote-activation]'),
-  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /navigator\.mediaDevices\.getUserMedia|\bgetUserMedia\s*\(|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
+  // Member calls are capability-shaped regardless of the receiver's name.
+  // Any access to navigator's native property is also blocking: assigning it
+  // to an alias is enough to invoke it later, with or without bind(). Literal
+  // computed access and an injected navigator-shaped object remain visible.
+  R('behavior-sensor-access', 'high', ['js', 'swift', 'c', 'py', 'cs', 'java'], /(?:navigator\s*(?:(?:\?\.|\.)mediaDevices|(?:\?\.)?\[\s*['"]mediaDevices['"]\s*\])\s*(?:(?:\?\.|\.)getUserMedia|(?:\?\.)?\[\s*['"]getUserMedia['"]\s*\])|\b[A-Za-z_$][\w$]*(?:\?\.|\.)getUserMedia\s*(?:\?\.\s*)?\(|\bmediaDevices\s*:\s*\{[^\n]*\bgetUserMedia\s*:|\{[^\n]*\bgetUserMedia\b[^\n]*\}\s*=\s*navigator(?:\?\.|\.)mediaDevices|\{[^\n]*\bmediaDevices\b[^\n]*\bgetUserMedia\b[^\n]*\}\s*=\s*navigator\b)|AVCaptureDevice|CGWindowListCreateImage|node-microphone|node-webcam|\bImageGrab\.grab\b|\bpyaudio\b|\bcv2\.VideoCapture\s*\(|SetWindowsHookEx|\bpynput\b|keyboard\.on_press|CGEventTapCreate/, 'camera/microphone/screen/keystroke capture API [behavior: sensor-access]'),
   // ---------------- Python ----------------
   R('src-py-eval-exec', 'high', ['py'], /(?<![\w.])(?:eval|exec)\s*\(/, 'eval/exec of a string as code', { promote: true, fam: 'eval-exec' }),
   R('src-py-os-system', 'high', ['py'], /\bos\.(?:system|popen|exec[lv]p?e?)\s*\(/, 'os.system/os.popen/os.exec* shell execution', { promote: true, fam: 'shell-exec' }),
@@ -181,7 +192,20 @@ export const RULES = [
   R('src-css-exec', 'high', ['css', 'html'], /\bexpression\s*\(|url\s*\(\s*['"]?\s*javascript:|\bbehavior\s*:\s*url\s*\(|-moz-binding\s*:/i, 'CSS that executes script (expression(), javascript: url, behavior/-moz-binding)', { promote: true, fam: 'html-script' }),
   R('src-css-remote-import', 'low', ['css'], /@import\s+(?:url\s*\()?\s*['"]?http:\/\//i, 'CSS @import over plain http'),
   // ---------------- AppleScript / JXA ----------------
-  R('src-applescript-shell', 'high', ['applescript', 'js', 'sh', 'py'], /\bdo shell script\b[^\n]*(?:curl|wget|base64|\/tmp\/|osascript|chmod|launchctl|&|\$)/i, 'AppleScript do shell script running a download/decoder/background command', { promote: true, fam: 'shell-exec' }),
+  // An INSTALLER ADMIN PROMPT is not this construct. The form
+  //   do shell script "/bin/sh " & quoted form of (item 1 of argv) with prompt "…" with administrator privileges
+  // runs ONE script, handed over as an argument and shell-quoted, behind a password prompt the person sees. It was
+  // rated high only by accident: the `&` here is AppleScript's string-concatenation operator, not a shell
+  // background job, and the `$` the pattern met belonged to the surrounding shell line (`"$admin" >>"$LOG"`), not to
+  // the AppleScript. skipLine recognises exactly that whole statement and nothing looser:
+  //   · the interpreter is a literal system shell path — no variable, no download, no decoder inside the command
+  //   · the only other operand is one argv item wrapped in `quoted form of`
+  //   · a literal `with prompt` text and `with administrator privileges` close the statement
+  //   · it is the only `do shell script` on the line (a second one beside it is still judged)
+  // The line still raises `src-applescript-admin` (medium): a privilege prompt is recorded, never invisible. The
+  // script that is run is judged where its text lives, by the shell pack.
+  R('src-applescript-shell', 'high', ['applescript', 'js', 'sh', 'py'], /\bdo shell script\b[^\n]*(?:curl|wget|base64|\/tmp\/|osascript|chmod|launchctl|&|\$)/i, 'AppleScript do shell script running a download/decoder/background command', { promote: true, fam: 'shell-exec',
+    skipLine: /^(?![^\n]*\bdo shell script\b[^\n]*\bdo shell script\b)[^\n]*\bdo shell script\s+"\/(?:bin|usr\/bin)\/(?:ba|z)?sh "\s*&\s*quoted form of \(item \d+ of argv\)\s+with prompt "[^"\n]*"\s+with administrator privileges(?=\s*(?:'|$))/ }),
   R('src-applescript-admin', 'medium', ['applescript', 'js', 'sh', 'py'], /\bwith administrator privileges\b|display dialog[^\n]*(?:password|passcode)[^\n]*default answer|hidden answer\s+true/i, 'AppleScript privilege prompt / fake password dialog'),
   // ---------------- VBA / VBScript / Office macro source ----------------
   R('src-vba-autoexec', 'medium', ['vba'], /^\s*(?:Private\s+|Public\s+)?Sub\s+(?:Auto_?Open|AutoExec|AutoClose|Document_Open|Workbook_Open|Document_Close)\b/im, 'macro runs automatically on open/close'),
@@ -406,7 +430,34 @@ export function htmlFindings(text, name, scanner) {
 // Package manifests: install hooks and typosquats.
 // ---------------------------------------------------------------------------
 
-const POPULAR_NPM = ['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs'];
+// Registry metadata checked 2026-11-01. These are exact identities grouped by
+// independently reviewable provenance, not trusted-scope wildcards. Registry
+// existence alone is insufficient: every group records its publisher/source.
+export const VERIFIED_SCOPED_NPM_PROVENANCE = Object.freeze({
+  definitelyTyped: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'types <ts-npm-types@microsoft.com>',
+    repository: 'https://github.com/DefinitelyTyped/DefinitelyTyped',
+    packages: Object.freeze(['@types/react', '@types/react-dom', '@types/express', '@types/lodash', '@types/debug', '@types/request', '@types/webpack', '@types/jquery', '@types/eslint', '@types/jest', '@types/mocha', '@types/yargs', '@types/body-parser', '@types/cors', '@types/nodemailer', '@types/bcrypt', '@types/jsonwebtoken', '@types/ws', '@types/node-fetch', '@types/event-stream', '@types/ua-parser-js', '@types/rc', '@types/better-sqlite3', '@types/pg', '@types/mysql', '@types/semver', '@types/minimist', '@types/qs', '@types/node']),
+  }),
+  microsoftTypesStubs: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'types <ts-npm-types@microsoft.com> / types <ryan.cavanaugh@microsoft.com>',
+    repository: 'npm metadata identifies Microsoft types publisher; packages are exact legacy/stub identities and may point at their owning upstream',
+    packages: Object.freeze(['@types/axios', '@types/chalk', '@types/commander', '@types/moment', '@types/typescript', '@types/vue', '@types/next', '@types/dotenv', '@types/prettier', '@types/uuid', '@types/mongoose', '@types/socket.io', '@types/rollup', '@types/tailwindcss', '@types/stripe', '@types/puppeteer', '@types/electron', '@types/colors', '@types/eslint-scope', '@types/fsevents', '@types/sqlite3', '@types/redis', '@types/sharp', '@types/glob']),
+  }),
+  officialOrganizations: Object.freeze({
+    checkedAt: '2026-11-01',
+    registry: 'https://registry.npmjs.org/',
+    publisher: 'organization maintainers corroborated by each upstream repository',
+    repository: 'modelcontextprotocol/typescript-sdk; babel/babel; eslint/eslint; cloudflare/workerd; cloudflare/puppeteer',
+    packages: Object.freeze(['@modelcontextprotocol/server', '@babel/core', '@eslint/js', '@cloudflare/workers-types', '@cloudflare/puppeteer']),
+  }),
+});
+export const VERIFIED_SCOPED_NPM = Object.freeze(Object.values(VERIFIED_SCOPED_NPM_PROVENANCE).flatMap((group) => group.packages));
+export const POPULAR_NPM = Object.freeze(['react', 'react-dom', 'express', 'lodash', 'axios', 'chalk', 'commander', 'debug', 'moment', 'request', 'webpack', 'typescript', 'vue', 'next', 'jquery', 'dotenv', 'cross-env', 'eslint', 'prettier', 'jest', 'mocha', 'uuid', 'yargs', 'body-parser', 'cors', 'mongoose', 'nodemailer', 'bcrypt', 'jsonwebtoken', 'socket.io', 'ws', 'wrangler', 'hono', 'vite', 'esbuild', 'rollup', 'tailwindcss', 'postcss', 'zod', 'stripe', 'openai', 'discord.js', 'puppeteer', 'playwright', 'electron', 'node-fetch', 'colors', 'coffee-script', 'babel-cli', 'eslint-scope', 'event-stream', 'ua-parser-js', 'rc', 'coa', 'crossenv', 'fsevents', 'sqlite3', 'better-sqlite3', 'pg', 'mysql', 'redis', 'sharp', 'semver', 'glob', 'minimist', 'qs', ...VERIFIED_SCOPED_NPM]);
 const POPULAR_PY = ['requests', 'urllib3', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'setuptools', 'pyyaml', 'cryptography', 'pillow', 'matplotlib', 'scipy', 'tensorflow', 'torch', 'beautifulsoup4', 'selenium', 'colorama', 'python-dateutil', 'openai', 'fastapi', 'pydantic', 'jinja2', 'click', 'pytest', 'six', 'certifi', 'idna', 'aiohttp', 'httpx', 'discord.py', 'web3', 'paramiko'];
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -418,14 +469,49 @@ function lev(a, b) {
   }
   return d[a.length][b.length];
 }
+function npmIdentity(value) {
+  const full = String(value).toLowerCase();
+  const m = full.match(/^@([^/]+)\/(.+)$/);
+  return m ? { full, scope: m[1], base: m[2] } : { full, scope: null, base: full };
+}
+function npmNameTypo(candidate, reference) {
+  const norm = (s) => s.replace(/[-_.]/g, '');
+  return (norm(candidate) === norm(reference) && candidate !== reference)
+    || (reference.length >= 4 && lev(candidate, reference) === 1);
+}
 export function typosquatOf(dep, popular) {
-  const n = dep.toLowerCase().replace(/^@[^/]+\//, '');
-  if (popular.includes(dep.toLowerCase()) || popular.includes(n)) return null;
-  for (const p of popular) {
-    if (n === p) return null;
-    const norm = (s) => s.replace(/[-_.]/g, '');
-    if (norm(n) === norm(p) && n !== p) return p;
-    if (p.length >= 4 && lev(n, p) === 1) return p;
+  const candidate = npmIdentity(dep);
+  const references = popular.map(npmIdentity);
+  if (references.some((reference) => candidate.full === reference.full)) return null;
+  // Resolve an explicitly-known scoped family before considering whether its
+  // basename impersonates an unscoped package (for example server/semver).
+  const ordered = candidate.scope
+    ? [...references.filter((reference) => reference.scope), ...references.filter((reference) => !reference.scope)]
+    : references;
+  for (const reference of ordered) {
+    if (candidate.scope && reference.scope) {
+      // A scoped identity is canonical as a whole. Only compare its components
+      // with another explicitly-known scoped identity; never compare its
+      // basename with unrelated unscoped names.
+      if ((candidate.scope === reference.scope && npmNameTypo(candidate.base, reference.base))
+        || (candidate.base === reference.base && npmNameTypo(candidate.scope, reference.scope))) return reference.full;
+      continue;
+    }
+    // Scoped and unscoped npm identities occupy different namespaces. Sharing
+    // a basename is not itself a one-edit typosquat; namespace shadowing is
+    // reported separately below without claiming equivalence.
+    if (candidate.scope && !reference.scope) continue;
+    if (!candidate.scope && !reference.scope && npmNameTypo(candidate.base, reference.base)) return reference.full;
+  }
+  return null;
+}
+export function namespaceShadowOf(dep, popular) {
+  const candidate = npmIdentity(dep);
+  if (!candidate.scope) return null;
+  const references = popular.map(npmIdentity);
+  if (references.some((reference) => candidate.full === reference.full)) return null;
+  for (const reference of references) {
+    if (!reference.scope && (candidate.base === reference.base || npmNameTypo(candidate.base, reference.base))) return reference.full;
   }
   return null;
 }
@@ -452,6 +538,10 @@ export function manifestFindings(text, name) {
     for (const d of names) {
       const t = typosquatOf(d, POPULAR_NPM);
       if (t) F('manifest-typosquat', 'high', `dependency "${d}" is one edit from popular package "${t}" — possible typosquat`);
+      else {
+        const shadow = namespaceShadowOf(d, POPULAR_NPM);
+        if (shadow) F('manifest-namespace-shadow', 'high', `scoped dependency "${d}" resembles unscoped package "${shadow}" but is a distinct npm identity — verify namespace/publisher provenance`);
+      }
       const spec = String(deps[d]);
       if (/^(?:https?:|git\+|git:|github:|[\w-]+\/[\w.-]+(?:#.*)?$)/.test(spec) && !/^workspace:|^file:|^link:|^npm:/.test(spec)) F('src-manifest-git-dep', 'low', `dependency "${d}" resolves from ${spec.slice(0, 100)}, not the registry`);
     }
