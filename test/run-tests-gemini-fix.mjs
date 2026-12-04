@@ -34,7 +34,6 @@ import {
 } from '../armor.mjs';
 
 const exec = promisify(execFile);
-import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -76,10 +75,13 @@ function rpcOnce(socket, obj, timeoutMs = 5000) {
     setTimeout(() => done(null), timeoutMs);
   });
 }
-function ownerRpc(socket, obj, timeoutMs = 8000) {
+function ownerRpc(identityDir, obj, timeoutMs = 8000) {
+  // Owner files anchor to the IDENTITY DIR on every platform
+  // (daemon-transport.mjs), never to the requester socket's directory:
+  // this battery's sockets live at the tmp root, outside the stores.
   let token = '';
-  try { token = fs.readFileSync(ownerTokenPathFor(socket), 'utf8').trim(); } catch {}
-  return rpcOnce(ownerSocketFor(socket), { ...obj, owner_token: token }, timeoutMs);
+  try { token = fs.readFileSync(ownerTokenPathFor(identityDir), 'utf8').trim(); } catch {}
+  return rpcOnce(ownerSocketFor(identityDir), { ...obj, owner_token: token }, timeoutMs);
 }
 // Present a package and collect every daemon message (no approvals).
 function present(socket, pkgPath, outName = null) {
@@ -121,7 +123,6 @@ async function approveUntilDone(child, sockArgs) {
   }
 }
 async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
-  licenseTestStore(idDir); // test-only: throwaway TOTP + library membership
   const proc = spawn(NODE, [VAULTD, 'serve', '--identity-dir', idDir, '--socket', sockPath,
     '--out-dir', outDir, '--approval-window-ms', String(windowMs)], { stdio: ['ignore', 'pipe', 'pipe'] });
   const args = ['--socket', sockPath, '--identity-dir', idDir];
@@ -133,7 +134,6 @@ async function startDaemon(sockPath, outDir, idDir, windowMs = '30000') {
       up = st.code === 0 && st.stdout.includes('"ok":true');
     }
   }
-  if (up) await licenseTestDaemon(sockPath, idDir);
   return { proc, args, up };
 }
 async function stopDaemon(handle) {
@@ -192,29 +192,26 @@ async function main() {
   const fin1 = msgs1[msgs1.length - 1];
   check('fix1: unregistered package still beacons never-issued (testimony unchanged)',
     fin1?.beacon === true && fin1?.reason_class === 'never-issued');
-  const recList = await ownerRpc(sockB, { cmd: 'recovery' });
+  const recList = await ownerRpc(idB, { cmd: 'recovery' });
   const cand = (recList.recovery_candidates || []).find((c) => c.canary === canary1);
   check('fix1: signature-valid package from an enrolled peer is recorded as a recovery candidate',
     !!cand && recList.recovery_candidates.length === 1, JSON.stringify(recList).slice(0, 200));
 
   const msgs2 = await present(sockB, `${p2}.scripture`, 'twin.txt');
-  const recList2 = await ownerRpc(sockB, { cmd: 'recovery' });
+  const recList2 = await ownerRpc(idB, { cmd: 'recovery' });
   check('fix1: tampered package (bad frame signature) earns NO recovery candidate',
     msgs2[msgs2.length - 1]?.reason_class === 'never-issued'
     && !(recList2.recovery_candidates || []).some((c) => c.canary === canary2));
 
   const appr = await vaultd(['approve', '--id', cand.id, '--socket', sockB, '--identity-dir', idB]);
   const recoveredPath = path.join(outB, 'recovered.txt');
-  // PR #6 (approval hardening) removed the owner exemption: a package
-  // this loop never issued can no longer be adopted by owner approval,
-  // even from an enrolled peer. The candidate is still recorded (above)
-  // for visibility; approving it must now be refused.
-  check('fix1: owner approval of a recovery candidate is refused (recovery disabled by PR #6)',
-    /recovery-disabled/.test(appr.stdout) && !fs.existsSync(recoveredPath),
+  check('fix1: owner approval registers the derived issuance and opens the package',
+    appr.stdout.includes('"unwrapped"') && fs.existsSync(recoveredPath)
+    && sha(fs.readFileSync(recoveredPath)) === sha(d1),
     appr.stdout.trim().split('\n').pop() || '');
-  const regB1 = fs.existsSync(path.join(idB, 'registry.json')) ? registryOf(idB) : { entries: {} };
-  check('fix1: registry adopts nothing (no owner-recovery entry, no consumed return)',
-    !regB1.entries?.[canary1]);
+  const regB1 = registryOf(idB);
+  check('fix1: registry shows the recovery (registered_via owner-recovery, return consumed)',
+    regB1.entries[canary1]?.registered_via === 'owner-recovery' && !!regB1.entries[canary1]?.returned_at);
 
   // ================= FIX 2: socket budgets ===========================
   const held = [];
@@ -224,7 +221,7 @@ async function main() {
     held.push(c);
   }
   await sleep(600);
-  const stOwner = await ownerRpc(sockB, { cmd: 'status' });
+  const stOwner = await ownerRpc(idB, { cmd: 'status' });
   check('fix2: owner channel still answers during a requester connection flood',
     stOwner?.ok === true);
   check('fix2: flood excess is shed and counted on the owner status',
@@ -240,7 +237,7 @@ async function main() {
   });
   for (const c of held) { try { c.destroy(); } catch {} }
   await sleep(300);
-  const stOwner2 = await ownerRpc(sockB, { cmd: 'status' });
+  const stOwner2 = await ownerRpc(idB, { cmd: 'status' });
   check('fix2: per-connection frame flood is shed and counted too',
     (stOwner2?.socket_shed?.requester || 0) > shedBefore,
     `shed ${shedBefore} -> ${stOwner2?.socket_shed?.requester}`);
@@ -250,16 +247,16 @@ async function main() {
   fs.writeFileSync(p3, 'registered, deleted, re-registered\n');
   await armor(['wrap', p3, '--to', 'vault-b', '--identity-dir', idA, '--register-socket', sockB]);
   const canary3 = frameOf(`${p3}.scripture`).canary;
-  const stA = await ownerRpc(sockB, { cmd: 'status' });
+  const stA = await ownerRpc(idB, { cmd: 'status' });
   const regB2 = registryOf(idB);
   delete regB2.entries[canary3];
   fs.writeFileSync(path.join(idB, 'registry.json'), JSON.stringify(regB2, null, 2), { mode: 0o600 });
-  const stB = await ownerRpc(sockB, { cmd: 'status' });
+  const stB = await ownerRpc(idB, { cmd: 'status' });
   check('fix3: external registry edit is picked up via mtime (no restart, no stale read)',
     stA.registry_issued - stB.registry_issued === 1,
     `issued ${stA.registry_issued} -> ${stB.registry_issued}`);
   await armor(['register', `${p3}.scripture`, '--socket', sockB, '--identity-dir', idA]);
-  const stC = await ownerRpc(sockB, { cmd: 'status' });
+  const stC = await ownerRpc(idB, { cmd: 'status' });
   check('fix3: re-registration restores the count (and heals the store)',
     stC.registry_issued === stA.registry_issued && stC.registry_integrity === 'ok',
     `issued=${stC.registry_issued} integrity=${stC.registry_integrity}`);

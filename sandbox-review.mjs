@@ -1,111 +1,92 @@
-/** Narrow static-only macOS lane. Deny-default Seatbelt pattern adapted from 1.2.5. */
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {createHash} from 'node:crypto';
-import {realpathSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {classifyBuffer} from './scan.mjs';
+import {emitFileReview} from './shield-ledger.mjs';
+const HERE=path.dirname(fileURLToPath(import.meta.url));
+const q=value=>JSON.stringify(value);
+const liveReviews=new Map();
+function cleanupReviews(){
+  for(const [pid,root] of liveReviews){try{process.kill(-pid,'SIGKILL');}catch{}try{fs.rmSync(root,{recursive:true,force:true});}catch{}}
+}
+function removeReviewHandlers(){process.removeListener('exit',cleanupReviews);process.removeListener('SIGTERM',onReviewTerm);process.removeListener('SIGINT',onReviewInterrupt);}
+function endReviewHost(signal){cleanupReviews();removeReviewHandlers();if(process.listenerCount(signal)===0)process.kill(process.pid,signal);}
+function onReviewTerm(){endReviewHost('SIGTERM');}
+function onReviewInterrupt(){endReviewHost('SIGINT');}
+function trackReview(pid,root){
+  if(!Number.isInteger(pid))return;
+  if(!liveReviews.size){process.once('exit',cleanupReviews);process.on('SIGTERM',onReviewTerm);process.on('SIGINT',onReviewInterrupt);}
+  liveReviews.set(pid,root);
+}
+function untrackReview(pid){liveReviews.delete(pid);if(!liveReviews.size)removeReviewHandlers();}
 
-const LIMIT = 16 * 1024 * 1024;
-const RESULT_LIMIT = 8192;
-const TIMEOUT_MS = 8000;
-const WORKER = fileURLToPath(new URL('./sandbox-review-static-worker.mjs', import.meta.url));
-const CONTAINERS = /\.(?:zip|jar|war|apk|docx|xlsx|pptx|epub|gz|bz2|xz|zst|tar|tgz|7z|rar|iso|dmg)$/i;
-const REASONS = new Set(['narrow_static_checks_only','unsupported_text','container_not_scanned','text_limits_exceeded']);
-const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED']);
-const REFUSAL = 'OS sandbox review unavailable or invalid; no review receipt was issued.';
-
-function profile(node, worker) {
-  // Only the selected Homebrew runtime's library-format paths are admitted;
-  // never allow the Cellar tree, working copy, owner-home, or supplied paths.
-  const brew = /^\/(opt\/homebrew|usr\/local)\/Cellar\/node\//.exec(node)?.[1];
-  const brewDylibs = brew
-    ? `(regex #"^/${brew}/(Cellar/[^/]+/[^/]+|opt/[^/]+)/lib/[^/]+[.]dylib$")`
-    : '';
+export function macReviewPolicy({node,codeRoot,root,readRoots=[],readFiles=[],protectedRoots=[],binary=false}) {
+  const read=[codeRoot,root,path.dirname(node),...readRoots,'/System','/usr/lib','/usr/share','/private/var/db/dyld','/opt/homebrew/Cellar'];
+  const executables=[node,...(binary?['/usr/bin/env','/bin/sh','/bin/bash','/usr/bin/dirname','/usr/bin/basename','/usr/bin/uname','/usr/bin/readlink','/usr/bin/sed','/usr/bin/grep','/usr/bin/head','/usr/bin/cut','/usr/bin/which']:[])];
   return `(version 1) (deny default)
 (import "dyld-support.sb")
 (allow syscall*) (allow mach-bootstrap) (allow system-fcntl)
 (allow sysctl-read) (allow process-fork) (allow process-info* (target self))
-(allow file-read-metadata)
+(allow file-read-metadata) (allow file-map-executable)
 (allow mach-lookup (global-name "com.apple.system.logger"))
-(allow file-read-data (literal ${JSON.stringify(node)}) (literal ${JSON.stringify(worker)})
-  (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom")
-  (subpath "/System/Library") (subpath "/usr/lib") (subpath "/private/var/db/dyld") ${brewDylibs})
-(allow file-map-executable (literal ${JSON.stringify(node)})
-  (subpath "/System/Library") (subpath "/usr/lib") (subpath "/private/var/db/dyld") ${brewDylibs})
-(allow process-exec (literal ${JSON.stringify(node)}))
-(deny network*)
-(deny file-write*)`;
+(deny file-read-data ${[...['.scripture-armor','.scripture-armor.installation','.ssh','.codex','.kingmaker','.aws'].map(p=>path.join(os.homedir(),p)),...protectedRoots].map(p=>`(subpath ${q(p)})`).join(' ')})
+(allow file-read* ${readFiles.map(p=>`(literal ${q(p)})`).join(' ')} ${read.map(p=>`(subpath ${q(p)})`).join(' ')} (literal "/opt/homebrew/etc/openssl@3/openssl.cnf") (literal "/usr/local/etc/openssl@3/openssl.cnf") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (subpath "/private/etc/ssl"))
+(allow file-write* (subpath ${q(path.join(root,'scratch'))}) (literal "/dev/null"))
+(allow process-exec ${executables.map(p=>`(literal ${q(p)})`).join(' ')} ${binary?readRoots.map(p=>`(subpath ${q(p)})`).join(' '):''})`;
 }
-
-function workerResult(stdout, containerHint) {
-  const parsed = JSON.parse(stdout);
-  if (!REASONS.has(parsed?.reason) || !Array.isArray(parsed.findings) || parsed.findings.length > 25 ||
-      typeof parsed.moreFindings !== 'boolean' ||
-      (parsed.reason === 'narrow_static_checks_only' && containerHint) ||
-      (parsed.reason !== 'narrow_static_checks_only' && (parsed.findings.length !== 0 || parsed.moreFindings)))
-    throw Error(REFUSAL);
-  const findings = parsed.findings.map(f => {
-    if (!RULES.has(f?.rule) || !Number.isInteger(f.line) || f.line < 1 || f.line > 10000)
-      throw Error(REFUSAL);
-    return {rule:f.rule, line:f.line};
-  });
-  return {findings, limitations:[parsed.reason, ...(parsed.moreFindings ? ['findings_truncated'] : [])]};
-}
-
-function runWorker(snapshot, node, worker, containerHint) {
-  return new Promise((resolve,reject) => {
-    const child = spawn('/usr/bin/sandbox-exec', ['-p',profile(node,worker),node,
-      '--max-old-space-size=96','--max-semi-space-size=4',worker,containerHint ? 'container' : 'auto'],
-      {cwd:'/',env:{HOME:'/var/empty',PATH:'/usr/bin:/bin',LANG:'C',OPENSSL_CONF:'/dev/null'},
-       stdio:['pipe','pipe','ignore'],detached:true});
-    let size = 0;
-    const output = [];
-    let failed = false;
-    const fail = () => {
-      failed = true;
-      if (child.pid) {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch {}
-      }
-    };
-    const timer = setTimeout(fail,TIMEOUT_MS);
-    child.stdout.on('data', chunk => {
-      size += chunk.length;
-      if (size > RESULT_LIMIT) fail();
-      else output.push(chunk);
-    });
-    child.stdin.on('error',fail);
-    child.on('error',fail);
-    child.on('close',(code, signal) => {
-      clearTimeout(timer);
-      if (failed || code !== 0 || signal) return reject(Error(REFUSAL));
-      try { resolve(workerResult(Buffer.concat(output).toString('utf8'), containerHint)); }
-      catch { reject(Error(REFUSAL)); }
-    });
-    child.stdin.end(snapshot);
-  });
-}
-
-/** Only this single, fixed-purpose worker is eligible. No caller-supplied policies. */
-export async function reviewUploadedFile(bytes,name,options={}) {
-  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > LIMIT ||
-      typeof name !== 'string' || !name || name.length > 256 || /[\0\r\n]/.test(name) ||
-      !options || Object.keys(options).some(key => !['readRoots','retentionIdentityDir'].includes(key)) ||
-      ('readRoots' in options && (!Array.isArray(options.readRoots) || options.readRoots.length !== 0)) ||
-      ('retentionIdentityDir' in options && options.retentionIdentityDir !== null))
-    throw Error('Use one nonempty bounded file with no extra read roots or retention.');
-  if (process.platform !== 'darwin' || typeof process.getuid !== 'function' || process.getuid() === 0)
-    throw Error(REFUSAL);
-  const snapshot = Buffer.from(bytes);
+export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots=[],retentionIdentityDir=null}={}) {
+  if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>16*1024*1024||typeof name!=='string'||name.length>256||/[\0\r\n]/.test(name))throw Error('A single nonempty file up to 16 MiB is required.');
+  // Linux lane (owner ruling 2026-11-05: the lane ships in the product):
+  // the namespace sandbox in sandbox-review-linux.mjs, behind this same
+  // interface and the same guards. It refuses on its own when no lane is
+  // available, so the fail-closed throw below still governs every platform
+  // without a lane — review never runs unsandboxed.
+  if(process.platform==='linux'){const {reviewUploadedFile:linuxReview}=await import('./sandbox-review-linux.mjs');return linuxReview(bytes,name,{readRoots,protectedRoots,retentionIdentityDir});}
+  if(process.platform!=='darwin'||!fs.existsSync('/usr/bin/sandbox-exec')||process.getuid?.()===0)throw Error('An unprivileged OS review sandbox is unavailable; review was not run.');
+  const node=fs.realpathSync(process.execPath),root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-review-')));
+  fs.chmodSync(root,0o700);const input=path.join(root,'upload'),scratch=path.join(root,'scratch');
   try {
-    const node = realpathSync(process.execPath);
-    const worker = realpathSync(WORKER);
-    const contentSha256 = createHash('sha256').update(snapshot).digest('hex');
-    const report = await runWorker(snapshot,node,worker,CONTAINERS.test(name));
-    return {schema:'scripture-armor.file-review/1', status:'limited', sandbox:'macos-seatbelt',
-      contentSha256, ...report, targetExecuted:false, commandAuthority:false,
-      isolation:{network:false, vault:false, ownerKeysCopied:false, workspaceDestroyedOnReturn:true}};
-  } catch {
-    throw Error(REFUSAL);
-  } finally {
-    snapshot.fill(0);
-  }
+    fs.mkdirSync(scratch,{mode:0o700});fs.writeFileSync(input,bytes,{mode:0o400,flag:'wx'});
+    // Only trusted packaged tool roots may be added by the native caller;
+    // neither the upload name nor any request field becomes a policy path.
+    const tools=readRoots.map(p=>fs.realpathSync(p));
+    const reaFiles=[path.join(HERE,'rea','rea.mjs'),path.join(HERE,'..','lib','rea.mjs')];
+    const rea=reaFiles.find(file=>fs.existsSync(file));
+    const readFiles=rea?[rea,path.join(path.dirname(rea),'rea-rules.mjs'),path.join(HERE,'..','package.json')]:[];
+    if(tools.some(p=>p===path.parse(p).root||p===os.homedir()||os.homedir().startsWith(p+path.sep)||p===os.tmpdir()))throw Error('Unsafe review runtime scope.');
+    const reviewId=crypto.randomUUID();
+    const policy=macReviewPolicy({node,codeRoot:HERE,root,readRoots:tools,readFiles,protectedRoots,binary:classifyBuffer(bytes.subarray(0,16384),name)==='binary'});
+    const policySha256=crypto.createHash('sha256').update(policy).digest('hex');
+    fs.writeFileSync(path.join(root,'review-shield.json'),JSON.stringify({reviewId,policySha256,network:false,vault:false,ownerKeysCopied:false}),{mode:0o400,flag:'wx'});
+    const env={PATH:'/usr/bin:/bin',HOME:os.homedir(),TMPDIR:scratch,LANG:'en_US.UTF-8',
+      _JAVA_OPTIONS:`-Xmx512m -XX:ActiveProcessorCount=1 -Djava.io.tmpdir=${scratch}`};
+    for(const key of ['SCRIPTURE_GHIDRA_HOME','JAVA_HOME']) {
+      if(!process.env[key]||!tools.length)continue;
+      try{if(tools.includes(fs.realpathSync(process.env[key])))env[key]=process.env[key];}catch{}
+    }
+    return await new Promise((resolve,reject)=>{
+      let stdout='',stderr='',settled=false;
+      const child=spawn('/usr/bin/sandbox-exec',['-p',policy,node,'--max-old-space-size=192','--max-semi-space-size=8',path.join(HERE,'review-worker.mjs'),input,scratch,path.basename(name)],{env,cwd:scratch,stdio:['ignore','pipe','pipe'],detached:true});
+      const kill=()=>{try{process.kill(-child.pid,'SIGKILL');}catch{}};
+      const finish=(error,result)=>{if(settled)return;settled=true;clearTimeout(timer);untrackReview(child.pid);error?reject(error):resolve(result);};
+      const timer=setTimeout(()=>{kill();finish(Error('Sandbox review timed out; no clean verdict was issued.'));},25000);
+      trackReview(child.pid,root);
+      child.on('error',()=>finish(Error('OS sandbox could not start; review was not run.')));
+      child.stdout.on('data',chunk=>{stdout+=chunk;if(stdout.length>1024*1024){kill();finish(Error('Review output limit exceeded.'));}});
+      child.stderr.on('data',chunk=>{if(stderr.length<16384)stderr+=chunk;});
+      child.on('close',code=>{if(code!==0)return finish(Error('OS sandbox review failed; no clean verdict was issued.'));
+        try{const result=JSON.parse(stdout);if(result.schema!=='scripture-armor.file-review/1'||result.contentSha256!==crypto.createHash('sha256').update(bytes).digest('hex')||result.commandAuthority!==false||result.targetExecuted!==false)throw Error();
+        // Shield-Builder B1 retention: emit the file-review record to
+        // the findings ledger before the finally destroys the workspace.
+        // Collection failure never fails a review.
+        if(retentionIdentityDir){try{emitFileReview(retentionIdentityDir,result,result.contentSha256);}catch{}}
+        finish(null,{...result,sandbox:'macos-seatbelt',isolation:{reviewId,policySha256,network:false,vault:false,ownerKeysCopied:false,workspaceDestroyedOnReturn:true,nextReview:'fresh-workspace',originalFileRemoved:false}});}
+        catch{finish(Error('Review returned an invalid result.'));}
+      });
+      try{os.setPriority(child.pid,19);}catch{kill();finish(Error('Low-priority review could not start.'));}
+    });
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
 }

@@ -25,30 +25,13 @@ const args = process.argv.slice(2);
 const pkgPath = args[0];
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 if (!pkgPath) { console.error('usage: open-standalone.mjs <package.scripture> --identity-dir <dir> [--out <file>]'); process.exit(2); }
-const idDir = opt('--identity-dir') || path.join(process.env.HOME, '.scripture-armor');
+// A frozen independent opener cannot infer which product issued the package.
+// Require the owner to choose a store; never silently adopt either install.
+const idDir = opt('--identity-dir');
+if (!idDir || !path.isAbsolute(idDir)) { console.error('an explicit absolute --identity-dir is required; no identity was read'); process.exit(2); }
 const outPath = opt('--out');
 
-let id = JSON.parse(fs.readFileSync(path.join(idDir, 'identity.json'), 'utf8'));
-// An identity sealed at rest (armor.mjs seal-identity): the whole plaintext
-// document is one ChaCha20-Poly1305 ciphertext under scrypt(passphrase), with
-// the public header as associated data. Opened here with the same two
-// environment variables the armor reads — no armor code involved.
-if (id.sealed) {
-  const sb = id.sealed;
-  let pass = process.env.SCRIPTURE_IDENTITY_PASSPHRASE;
-  if (!pass && process.env.SCRIPTURE_IDENTITY_PASSPHRASE_FILE) pass = fs.readFileSync(process.env.SCRIPTURE_IDENTITY_PASSPHRASE_FILE, 'utf8').replace(/\r?\n$/, '');
-  if (!pass) { console.error('this identity is sealed at rest — set SCRIPTURE_IDENTITY_PASSPHRASE to unlock it'); process.exit(1); }
-  const N = Number(sb.N);
-  if (sb.alg !== 'chacha20-poly1305' || sb.kdf !== 'scrypt' || !(N >= 16384 && N <= 1048576) || sb.r !== 8 || sb.p !== 1) { console.error('unsupported identity seal'); process.exit(1); }
-  const head = { sealed_identity: id.sealed_identity, v: id.v, label: id.label, created: id.created, seal_pub: id.seal_pub, sign_pub: id.sign_pub, kem_pub: id.kem_pub, mldsa_pub: id.mldsa_pub };
-  const kek = crypto.scryptSync(Buffer.from(pass, 'utf8'), Buffer.from(sb.salt, 'base64'), 32, { N, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
-  try {
-    const d = crypto.createDecipheriv('chacha20-poly1305', kek, Buffer.from(sb.nonce, 'base64'), { authTagLength: 16 });
-    d.setAAD(Buffer.from(JSON.stringify(head), 'utf8'));
-    d.setAuthTag(Buffer.from(sb.tag, 'base64'));
-    id = JSON.parse(Buffer.concat([d.update(Buffer.from(sb.ct, 'base64')), d.final()]).toString('utf8'));
-  } catch { console.error('could not unlock the sealed identity — wrong passphrase, or the file was altered'); process.exit(1); }
-}
+const id = JSON.parse(fs.readFileSync(path.join(idDir, 'identity.json'), 'utf8'));
 const okp = (crv, x, d) => d
   ? crypto.createPrivateKey({ key: { kty: 'OKP', crv, x, d }, format: 'jwk' })
   : crypto.createPublicKey({ key: { kty: 'OKP', crv, x }, format: 'jwk' });
@@ -151,6 +134,5 @@ if (frame.v >= 3) {
   if (h !== frame.sha256) { console.error('SHA-256 MISMATCH'); process.exit(1); }
 }
 
-const OPEN_NOTE = 'standalone open: the frame signature verifies against the key EMBEDDED in the package and the content integrity checks out — that proves the package is SELF-CONSISTENT, not that the sender is anyone you know (no identity or address-book check is performed here), and this open bypasses the daemon registry and its one-shot return rule, so the same package can be opened here any number of times.';
-if (outPath) { fs.writeFileSync(outPath, plaintext); console.error(`opened ${plaintext.length} bytes -> ${outPath}`); console.error(OPEN_NOTE); }
-else { process.stdout.write(plaintext); console.error(OPEN_NOTE); }
+if (outPath) { fs.writeFileSync(outPath, plaintext); console.error(`opened ${plaintext.length} bytes -> ${outPath} (signatures verified, integrity verified)`); }
+else process.stdout.write(plaintext);

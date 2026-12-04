@@ -7,7 +7,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>org.ronininc.scripture-vaultd</string>
+  <string>__LABEL__</string>
   __USERNAME_ENTRY__
   <key>ProgramArguments</key>
   <array>
@@ -27,8 +27,6 @@
     <string>__OWNER_HOME__</string>
     <key>PATH</key>
     <string>__PATH_VALUE__</string>
-    <key>SCRIPTURE_APPROVER_SOCKET</key>
-    <string>/var/run/scripture-armor-approver/s/approver.sock</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

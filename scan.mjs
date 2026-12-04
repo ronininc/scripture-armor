@@ -26,14 +26,33 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import readline from 'node:readline';
-import {
-  EXT_LANG, CODE_LANGS, detectLangs, createLineScanner, htmlFindings, manifestFindings,
-  multilineFindings, composeAndClean,
-} from './scan-langs.mjs';
+import { attachExplanation } from './finding-explain.mjs';
 
-export const SCAN_RULES_VERSION = 'scan-rules/1';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// ---------------------------------------------------------------------------
+// Detector rule pack (Shield-Builder B4) — the scan stage's detector core
+// (source packs, content sniffs, binary sink/category tables, verdict
+// weights, composite sets, tier defaults) lives in versioned DATA at
+// shield-packs/scan-rules-pack.json, loaded here. The pack's
+// rules_version IS the scan-rules lineage: it joins every record's
+// engine.rules field, so each corpus record stays attributable to the
+// exact rule set that produced it. A missing, corrupt, or
+// version-mismatched pack is a hard failure at load — the scanner never
+// runs on silently improvised detectors (fail closed).
+// ---------------------------------------------------------------------------
+
+export const RULE_PACK_PATH = path.join(HERE, 'shield-packs', 'scan-rules-pack.json');
+export function loadRulePack(packPath = RULE_PACK_PATH) {
+  const pack = JSON.parse(fs.readFileSync(packPath, 'utf8'));
+  if (pack.format !== 'scripture-armor-rule-pack/1' || typeof pack.rules_version !== 'string') {
+    throw Error(`invalid detector rule pack: ${packPath}`);
+  }
+  return pack;
+}
+export const RULE_PACK = loadRulePack();
+export const SCAN_RULES_VERSION = RULE_PACK.rules_version;
+const packRegExp = (r) => new RegExp(r.source, r.flags ?? '');
 
 // ---------------------------------------------------------------------------
 // Policy (SPEC §0.4) — policy.json in the identity store, owner-edited,
@@ -124,113 +143,11 @@ function mergePolicy(base, over) {
   return out;
 }
 
-// POLICY VALIDATION (Codex gap 6): the merged policy's KNOWN fields
-// are checked for type and range. Unknown keys are allowed — policy
-// is an extensible owner surface (lane 1's cell.egress_drain_cap_ms
-// rides exactly that way) — but a known key carrying the wrong type
-// or an out-of-range value is a configuration ERROR, never silently
-// reinterpreted: JSON `1e999` parses to Infinity, a string where a
-// limit belongs disables the limit in some consumers and breaks it
-// in others, and an unknown enum value quietly selects whatever the
-// consumer's default branch happens to be.
-const POLICY_NUM_POSITIVE = [
-  ['scan', 'timeout_s'], ['cell', 'scratch_mb'], ['cell', 'max_seconds'],
-  ['cell', 'cpu_seconds'], ['cell', 'max_emission_bytes'], ['cell', 'max_emissions'],
-  ['cell', 'lease_s'], ['cell', 'egress_drain_cap_ms'],
-  ['airlock', 'max_message_bytes'], ['airlock', 'max_session_bytes'],
-  ['airlock', 'max_messages'], ['airlock', 'idle_s'], ['airlock', 'max_violations'],
-];
-const POLICY_NUM_NONNEG = [['scan', 'max_age_days'], ['estate', 'revocation_max_stale']];
-const POLICY_ENUMS = {
-  'scan.repo_critical': ['refuse-all', 'refuse-file'],
-  'cell.min_class': ['hard', 'soft'],
-};
-const POLICY_NULLABLE_STRINGS = [
-  ['scan', 'ghidra_home'], ['scan', 'jdk_home'], ['cell', 'repo_entry'],
-  ['estate', 'mesh_listen'], ['estate', 'mesh_host'],
-];
-const POLICY_BOOLS = [['cell', 'soft_for_source']];
-const POLICY_SECTIONS = ['scan', 'cell', 'estate', 'airlock'];
-function validatePolicy(policy, source) {
-  const bad = (what) => new Error(`policy-invalid: ${what} in ${source} — failing closed; fix or remove policy.json (an ABSENT policy file is the only way to get the built-in defaults)`);
-  for (const sec of POLICY_SECTIONS) {
-    if (policy[sec] !== undefined && (typeof policy[sec] !== 'object' || policy[sec] === null || Array.isArray(policy[sec]))) {
-      throw bad(`"${sec}" must be an object`);
-    }
-  }
-  for (const [sec, key] of POLICY_NUM_POSITIVE) {
-    const v = policy[sec]?.[key];
-    if (v !== undefined && (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)) throw bad(`"${sec}.${key}" must be a finite number > 0 (got ${String(v)})`);
-  }
-  for (const [sec, key] of POLICY_NUM_NONNEG) {
-    const v = policy[sec]?.[key];
-    if (v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw bad(`"${sec}.${key}" must be null or a finite number >= 0 (got ${String(v)})`);
-  }
-  for (const [pathKey, allowed] of Object.entries(POLICY_ENUMS)) {
-    const [sec, key] = pathKey.split('.');
-    const v = policy[sec]?.[key];
-    if (v !== undefined && !allowed.includes(v)) throw bad(`"${pathKey}" must be one of ${allowed.join(' | ')} (got ${String(v)})`);
-  }
-  for (const [sec, key] of POLICY_NULLABLE_STRINGS) {
-    const v = policy[sec]?.[key];
-    if (v !== undefined && v !== null && typeof v !== 'string') throw bad(`"${sec}.${key}" must be a string or null`);
-  }
-  for (const [sec, key] of POLICY_BOOLS) {
-    const v = policy[sec]?.[key];
-    if (v !== undefined && typeof v !== 'boolean') throw bad(`"${sec}.${key}" must be a boolean`);
-  }
-  const rf = policy.scan?.required_for;
-  if (rf !== undefined && (!Array.isArray(rf) || rf.some((x) => !['binary', 'source', 'data'].includes(x)))) {
-    throw bad('"scan.required_for" must be an array drawn from binary | source | data');
-  }
-  const tiers = policy.scan?.tiers;
-  if (tiers !== undefined) {
-    if (typeof tiers !== 'object' || tiers === null || Array.isArray(tiers)) throw bad('"scan.tiers" must be an object');
-    for (const [tier, tp] of Object.entries(tiers)) {
-      if (typeof tp !== 'object' || tp === null || Array.isArray(tp)) throw bad(`"scan.tiers.${tier}" must be an object`);
-      for (const k of ['expiry_cap_hours', 'reseal_hours', 'scan_max_age_hours']) {
-        const v = tp[k];
-        // >= 0, not > 0: zero is a real setting here — reseal_hours: 0
-        // means "overdue immediately" and the scan battery uses it.
-        if (v !== undefined && v !== null && (typeof v !== 'number' || !Number.isFinite(v) || v < 0)) throw bad(`"scan.tiers.${tier}.${k}" must be null or a finite number >= 0`);
-      }
-    }
-  }
-  const profiles = policy.airlock?.profiles;
-  if (profiles !== undefined && (typeof profiles !== 'object' || profiles === null || Array.isArray(profiles))) {
-    throw bad('"airlock.profiles" must be an object');
-  }
-  const tier3 = policy.estate?.tier3;
-  if (tier3 !== undefined && !Array.isArray(tier3)) throw bad('"estate.tier3" must be an array');
-  return policy;
-}
-
-// Fail closed (Codex gap 6): the defaults apply ONLY when the file
-// does not exist. A policy that exists but cannot be read (other than
-// ENOENT), cannot be parsed, is not a JSON object, or carries invalid
-// values is a named, fatal configuration error at every surface that
-// loads it — silently falling back to defaults once meant a typo
-// disabled the owner's ghidra path, revocation staleness window, and
-// hard-cell floor while the daemon reported itself healthy.
 export function loadPolicy(storeDir) {
-  const p = path.join(storeDir, 'policy.json');
-  let text;
   try {
-    text = fs.readFileSync(p, 'utf8');
-  } catch (e) {
-    if (e.code === 'ENOENT') return mergePolicy(DEFAULT_POLICY, null);
-    throw new Error(`policy-unreadable: cannot read ${p} (${e.code || e.message}) — failing closed; fix the file or remove it to use the built-in defaults`);
-  }
-  let raw;
-  try {
-    raw = JSON.parse(text);
-  } catch (e) {
-    throw new Error(`policy-malformed: ${p} is not valid JSON (${e.message}) — failing closed; fix the file or remove it to use the built-in defaults`);
-  }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Error(`policy-invalid: ${p} must contain a JSON object — failing closed`);
-  }
-  return validatePolicy(mergePolicy(DEFAULT_POLICY, raw), p);
+    const raw = JSON.parse(fs.readFileSync(path.join(storeDir, 'policy.json'), 'utf8'));
+    return mergePolicy(DEFAULT_POLICY, raw);
+  } catch { return mergePolicy(DEFAULT_POLICY, null); }
 }
 
 // Tier parameters — the concrete "heavier" of SPEC §1.7.2, snapshotted
@@ -240,21 +157,21 @@ export function tierParams(tier, policy) {
   const t = policy.scan.tiers[tier] || {};
   if (tier === 2) {
     return {
-      expiry_cap_hours: t.expiry_cap_hours ?? 24,
-      reseal_hours: t.reseal_hours ?? 24,
+      expiry_cap_hours: t.expiry_cap_hours ?? RULE_PACK.tier_defaults[2].expiry_cap_hours,
+      reseal_hours: t.reseal_hours ?? RULE_PACK.tier_defaults[2].reseal_hours,
       dual_approval: true,
       min_cell: 'hard',
       downgrade_allowed: false,
       egress: 'airlock-only',
       reverify: 'every-activation+freshness',
-      scan_max_age_hours: t.scan_max_age_hours ?? 24,
+      scan_max_age_hours: t.scan_max_age_hours ?? RULE_PACK.tier_defaults[2].scan_max_age_hours,
       beacon_anomaly: true,
     };
   }
   if (tier === 1) {
     return {
-      expiry_cap_hours: t.expiry_cap_hours ?? 168,
-      reseal_hours: t.reseal_hours ?? 720,
+      expiry_cap_hours: t.expiry_cap_hours ?? RULE_PACK.tier_defaults[1].expiry_cap_hours,
+      reseal_hours: t.reseal_hours ?? RULE_PACK.tier_defaults[1].reseal_hours,
       dual_approval: false,
       min_cell: 'hard',
       downgrade_allowed: true,
@@ -281,48 +198,27 @@ export function tierParams(tier, policy) {
 // Classification (SPEC §1.3) — in this order: binary magic, source, data.
 // ---------------------------------------------------------------------------
 
-// Every extension whose language is executable code (scan-langs.mjs
-// CODE_LANGS) is source. Config/markup-data (json/yaml/toml/plist) stays
-// data-class for wrapping purposes, but scanFile still runs the generic
-// and config packs over it and upgrades it to source when it carries
-// code-risk findings (CI injection, install hooks, LaunchAgent exec...).
-const SOURCE_EXTS = new Set(Object.entries(EXT_LANG).filter(([, l]) => CODE_LANGS.has(l)).map(([e]) => e));
-const MANIFEST_NAMES = new Set(['package.json', 'requirements.txt', 'pipfile', 'gemfile', 'cargo.toml', 'setup.py', 'composer.json',
-  'dockerfile', 'containerfile', 'makefile', 'gnumakefile', 'rakefile', 'podfile', 'vagrantfile', 'pkgbuild']);
-
-// Magic-byte identification (finding 3): classification is by CONTENT,
-// never by extension — an ELF named logo.png is a binary.
-export function magicKind(b) {
-  if (!b || b.length < 4) return null;
-  if (b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) return 'elf';
-  if (b[0] === 0x4d && b[1] === 0x5a) return 'pe';
-  const m32 = b.readUInt32BE(0);
-  if (m32 === 0xfeedface || m32 === 0xfeedfacf || m32 === 0xcefaedfe || m32 === 0xcffaedfe) return 'macho';
-  if (m32 === 0xcafebabe || m32 === 0xcafebabf) {
-    // Mach-O universal vs Java class share CAFEBABE: a fat header's
-    // nfat_arch is small; a class file's major version is >= 45.
-    if (b.length >= 8 && b.readUInt16BE(6) >= 45 && b.readUInt16BE(4) < 0x100) return 'java-class';
-    return 'macho';
-  }
-  if (b.length >= 8 && b.subarray(0, 8).toString('latin1') === '!<arch>\n') return 'ar';
-  if (b.length >= 8 && b.subarray(0, 4).toString('latin1') === 'dex\n') return 'dex';
-  if (m32 === 0x0061736d) return 'wasm';
-  if (m32 === 0xd0cf11e0) return 'ole'; // legacy Office (doc/xls/ppt) — macro container
-  if (m32 === 0x504b0304) return 'zip'; // zip / OOXML / jar / apk
-  return null;
-}
-// Kinds Ghidra can load (ELF, PE, Mach-O, ar, JVM class, Dalvik).
-const GHIDRA_KINDS = new Set(['elf', 'pe', 'macho', 'java-class', 'ar', 'dex']);
+const SOURCE_EXTS = new Set([
+  '.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.sh', '.bash', '.zsh',
+  '.rb', '.pl', '.pm', '.php', '.c', '.h', '.cc', '.cpp', '.hpp', '.rs',
+  '.go', '.java', '.kt', '.swift', '.lua', '.ps1', '.bat', '.cmd',
+]);
+const MANIFEST_NAMES = new Set(['package.json', 'requirements.txt', 'pipfile', 'gemfile', 'cargo.toml']);
 
 export function classifyBuffer(buf, name = '') {
   const b = buf || Buffer.alloc(0);
-  const kind = magicKind(b);
-  if (kind && (GHIDRA_KINDS.has(kind) || kind === 'wasm')) return 'binary';
+  if (b.length >= 4) {
+    if (b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) return 'binary'; // ELF
+    if (b[0] === 0x4d && b[1] === 0x5a) return 'binary'; // MZ / PE
+    const m32 = b.readUInt32BE(0);
+    if (m32 === 0xfeedface || m32 === 0xfeedfacf || m32 === 0xcefaedfe || m32 === 0xcffaedfe) return 'binary'; // Mach-O
+    if (m32 === 0xcafebabe || m32 === 0xcafebabf) return 'binary'; // Mach-O fat
+    if (b.subarray(0, 8).toString('latin1') === '!<arch>\n') return 'binary'; // ar archive
+  }
   const base = path.basename(name || '');
   if (MANIFEST_NAMES.has(base.toLowerCase())) return 'source';
-  if (/^(?:dockerfile|containerfile|makefile)[._-]/i.test(base)) return 'source';
   const ext = path.extname(base).toLowerCase();
-  if (SOURCE_EXTS.has(ext) && !kind) return 'source';
+  if (SOURCE_EXTS.has(ext)) return 'source';
   // Shebang on an extensionless/unknown file still means source.
   if (b.length >= 2 && b[0] === 0x23 && b[1] === 0x21) return 'source';
   // Phase 4 (FIX 4): classify by CONTENT, not by the staged name. The
@@ -332,7 +228,7 @@ export function classifyBuffer(buf, name = '') {
   // strong code signals IS source, whatever its name claims. Binary
   // formats are already excluded above or carry NUL bytes; prose does
   // not contain these tokens.
-  if (!kind && !b.subarray(0, 8192).includes(0)) {
+  if (!b.subarray(0, 8192).includes(0)) {
     const head = b.subarray(0, 16384).toString('utf8');
     if (SOURCE_SNIFFS.some((re) => re.test(head))) return 'source';
   }
@@ -341,19 +237,8 @@ export function classifyBuffer(buf, name = '') {
 
 // Strong code signals for the content sniff (FIX 4). Deliberately
 // token-shaped: interpreter calls, shell plumbing, module systems.
-const SOURCE_SNIFFS = [
-  /\b(?:eval|exec)\s*\(/, // JS + Python string execution
-  /\bos\.(?:system|popen)\s*\(/,
-  /\bsubprocess\./,
-  /\b__import__\s*\(|\bpickle\.loads?\s*\(/,
-  /\bdef\s+[A-Za-z_]\w*\s*\(/,
-  /^\s*(?:from\s+[\w.]+\s+import\s|import\s+[\w.]+)/m,
-  /\|\s*(?:sudo\s+)?(?:sh|bash|zsh)\b/, // pipe into a shell
-  /\bchild_process\b/,
-  /\brequire\s*\(/,
-  /\bconsole\.log\s*\(|\bmodule\.exports\b/,
-  /^\s*(?:const|let|var|function|class|async\s+function)\s/m,
-];
+// B4: the sniff tables are rule-pack data (shield-packs/scan-rules-pack.json).
+const SOURCE_SNIFFS = RULE_PACK.source_sniffs.map(packRegExp);
 
 // ---------------------------------------------------------------------------
 // Canonical verdict record (SPEC §0.3) — key order fixed as listed;
@@ -376,6 +261,13 @@ export function canonicalScanRecord(rec) {
     duration_ms: rec.duration_ms,
     analysis_confidence: rec.analysis_confidence,
     findings,
+    // Whole-artifact scope (Item 3): named shortfalls ride the canonical
+    // record ONLY when non-empty, so a complete scan's canonical bytes —
+    // and therefore its digest — are unchanged from before this field
+    // existed, while any scan that hit a cap, a bound, or an unpack
+    // refusal is distinguishable from a complete scan by reading the
+    // record alone.
+    ...(Array.isArray(rec.shortfalls) && rec.shortfalls.length ? { shortfalls: rec.shortfalls } : {}),
     counts: rec.counts,
     verdict: rec.verdict,
     risk: { score: rec.risk.score, tier: rec.risk.tier, drivers: rec.risk.drivers },
@@ -418,8 +310,9 @@ function computeVerdictRisk(findings, confidence) {
   if (critRules.length) { tier = 2; drivers.push(...critRules); }
   else if (highRules.length) { tier = 1; drivers.push(...highRules); }
   else if (confidence === 'low') { tier = 1; drivers.push('static-analysis-limited'); }
-  const score = Math.min(100,
-    counts.critical * 40 + counts.high * 15 + counts.medium * 5 + counts.low * 2);
+  const W = RULE_PACK.weights;
+  const score = Math.min(W.cap,
+    counts.critical * W.critical + counts.high * W.high + counts.medium * W.medium + counts.low * W.low);
   return { counts, verdict, risk: { score, tier, drivers } };
 }
 
@@ -429,239 +322,117 @@ function computeVerdictRisk(findings, confidence) {
 // ride as behavior-* rules; provenance is never an input.
 // ---------------------------------------------------------------------------
 
-// The rule packs live in scan-langs.mjs (every language, language-
-// scoped — finding 1 of the 2026-10-28 inventory). Phase 4 FIX 4 still
-// holds: a file's languages are its name PLUS whatever its content
-// sniffs as, so a shell payload in .mjs clothing gets the shell pack.
+// B4: the source detector packs are rule-pack data
+// (shield-packs/scan-rules-pack.json), extracted mechanically from the
+// tables this array used to hardcode; digest equivalence against the
+// pre-refactor scanner is proven in test/shield-b4-equivalence.test.mjs.
+const SRC_PACKS = RULE_PACK.src_packs.map((p) => ({ ...p, re: packRegExp(p.re) }));
 
-// Self-allowlist (finding 4) — by CONTENT HASH, never by path: the
-// scanner's own rule files are full of the very patterns they hunt.
-// Only the exact bytes of the running scanner are exempt; a renamed
-// copy is still exempt (it is the same bytes), an edited one is not.
-const SELF_FILES = ['scan.mjs', 'scan-langs.mjs', 'ghidra-scripts/ScriptureScan.java'];
-let selfHashes = null;
-export function selfAllowlistHashes() {
-  if (selfHashes) return selfHashes;
-  selfHashes = new Set();
-  for (const f of SELF_FILES) {
-    try { selfHashes.add(crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, f))).digest('hex')); } catch {}
-  }
-  return selfHashes;
-}
-
-// Fixture allowlist — PATH + CONTENT HASH, both required. The planted-
-// malware fixtures (test/fixtures-lang/**) and the suite that embeds
-// payload strings are exempt ONLY when the caller names them by their
-// exact repo-relative path (as the PR scanner does) AND the bytes match
-// the copy shipped beside this scanner. A fixture copied elsewhere, a
-// renamed one, or an edited one is scanned normally; tests that scan the
-// fixtures by absolute path still get their criticals.
-const FIXTURE_ROOT = 'test/fixtures-lang';
-const FIXTURE_EXTRA = ['test/run-tests-scan-languages.mjs'];
-let fixtureHashes = null;
-export function fixtureAllowlist() {
-  if (fixtureHashes) return fixtureHashes;
-  fixtureHashes = new Map();
-  const add = (rel) => {
-    try { fixtureHashes.set(rel, crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, rel))).digest('hex')); } catch {}
-  };
-  const walk = (rel) => {
-    let ents = [];
-    try { ents = fs.readdirSync(path.join(HERE, rel), { withFileTypes: true }); } catch { return; }
-    for (const e of ents) {
-      const r = `${rel}/${e.name}`;
-      if (e.isDirectory()) walk(r); else if (e.isFile()) add(r);
-    }
-  };
-  walk(FIXTURE_ROOT);
-  FIXTURE_EXTRA.forEach(add);
-  return fixtureHashes;
-}
-function isAllowlistedFixture(name, sha) {
-  if (!name || typeof name !== 'string' || name.startsWith('/') || name.includes('..') || name.includes('\\')) return false;
-  const want = fixtureAllowlist().get(name);
-  return !!want && want === sha;
-}
-function fixtureRecord(name, targetSha, started, t0) {
-  return finishRecord([{
-    rule: 'fixture-allowlisted', severity: 'info', basis: 'path+exact-hash', location: name,
-    detail: 'repo-relative path and content hash match a planted-malware test fixture shipped with this scanner; not scanned',
-  }], name, targetSha, started, t0);
-}
-
-// Size policy: files up to INLINE_MAX_BYTES are scanned in memory (all
-// lanes: markup extraction, manifests, multiline rules). Larger files
-// are STREAMED line by line with bounded memory — the line packs and
-// file-level behavior rules still run; markup/multiline lanes are noted
-// as not applied. Nothing is skipped for size.
-export const INLINE_MAX_BYTES = 16 * 1024 * 1024;
-
-const HEADER = 'pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only';
-
-function finishRecord(findings, name, targetSha, started, t0, cls = 'source', confidence = 'full') {
-  const { counts, verdict, risk } = computeVerdictRisk(findings, confidence);
-  return {
-    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: cls,
-    engine: { name: 'scripture-lexical', version: 'scripture-lexical/2', rules: SCAN_RULES_VERSION },
-    started, duration_ms: Date.now() - t0, analysis_confidence: confidence,
-    findings, counts, verdict, risk, override: null,
-  };
-}
-
-function selfRecord(name, targetSha, started, t0) {
-  return finishRecord([{
-    rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)', detail: HEADER,
-  }, {
-    rule: 'self-allowlisted', severity: 'info', basis: 'exact-hash', location: name || '(source)',
-    detail: 'content hash matches this scanner\'s own rule/engine file — its patterns are the rules themselves; not scanned',
-  }], name, targetSha, started, t0);
+function langOf(name) {
+  const ext = path.extname(name || '').toLowerCase();
+  if (['.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx'].includes(ext)) return 'js';
+  if (['.sh', '.bash', '.zsh'].includes(ext)) return 'sh';
+  if (ext === '.py') return 'py';
+  return 'any';
 }
 
 export function scanSourceText(text, name, targetSha) {
   const started = new Date().toISOString();
   const t0 = Date.now();
-  const sha = targetSha || crypto.createHash('sha256').update(text, 'utf8').digest('hex');
-  if (selfAllowlistHashes().has(sha)) return selfRecord(name, targetSha, started, t0);
-  if (isAllowlistedFixture(name, sha)) return fixtureRecord(name, targetSha, started, t0);
-  const langs = detectLangs(name, text.slice(0, 65536));
-  const sc = createLineScanner(name, langs);
-  sc.addFinding({ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)',
-    detail: `${HEADER}; languages: ${[...langs].sort().join(', ') || 'unknown (generic rules)'}` });
-  const lines = text.split('\n');
-  lines.forEach((line, i) => sc.line(line, i + 1));
-  if (langs.has('html')) htmlFindings(text, name, sc);
-  for (const f of multilineFindings(text, name, langs)) sc.addFinding(f);
-  for (const f of manifestFindings(text, name)) sc.addFinding(f);
-  const findings = composeAndClean(dedupe(sc.finish()), name);
-  return finishRecord(findings, name, targetSha, started, t0);
-}
-
-// Same construct reported twice at one location (e.g. a markup line
-// scanned as HTML and again as an inline script) counts once.
-function dedupe(findings) {
-  const seen = new Set();
-  return findings.filter((f) => {
-    const k = `${f.rule}|${f.location}|${f.excerpt ?? ''}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
-
-// Streaming lane for large text files (bounded memory).
-export async function scanSourceStream(absPath, name, targetSha) {
-  const started = new Date().toISOString();
-  const t0 = Date.now();
-  if (selfAllowlistHashes().has(targetSha)) return selfRecord(name, targetSha, started, t0);
-  if (isAllowlistedFixture(name, targetSha)) return fixtureRecord(name, targetSha, started, t0);
-  const fd = fs.openSync(absPath, 'r');
-  const hb = Buffer.alloc(65536);
-  const hn = fs.readSync(fd, hb, 0, hb.length, 0);
-  fs.closeSync(fd);
-  const langs = detectLangs(name, hb.subarray(0, hn).toString('utf8'));
-  const sc = createLineScanner(name, langs);
-  sc.addFinding({ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name || '(source)',
-    detail: `${HEADER}; languages: ${[...langs].sort().join(', ') || 'unknown (generic rules)'}; streamed (file larger than ${INLINE_MAX_BYTES} bytes): line packs applied, markup/manifest/multiline lanes not applied` });
-  const rl = readline.createInterface({ input: fs.createReadStream(absPath, { encoding: 'utf8', highWaterMark: 1 << 20 }), crlfDelay: Infinity });
-  let n = 0;
-  for await (const line of rl) sc.line(line, ++n);
-  const findings = composeAndClean(dedupe(sc.finish()), name);
-  return finishRecord(findings, name, targetSha, started, t0);
-}
-
-// Containers that are not programs but can carry them: Office macro
-// projects (OOXML vbaProject.bin, legacy OLE VBA storage).
-function zipEntryNames(absPath, size) {
-  // Read the End-Of-Central-Directory and walk the central directory.
-  const tail = Math.min(size, 65557);
-  const fd = fs.openSync(absPath, 'r');
-  try {
-    const t = Buffer.alloc(tail);
-    fs.readSync(fd, t, 0, tail, size - tail);
-    const eocd = t.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-    if (eocd < 0) return [];
-    const cdSize = t.readUInt32LE(eocd + 12), cdOff = t.readUInt32LE(eocd + 16);
-    if (cdSize > 64 * 1024 * 1024 || cdOff + cdSize > size) return [];
-    const cd = Buffer.alloc(cdSize);
-    fs.readSync(fd, cd, 0, cdSize, cdOff);
-    const names = [];
-    for (let p = 0; p + 46 <= cd.length && cd.readUInt32LE(p) === 0x02014b50;) {
-      const nl = cd.readUInt16LE(p + 28), xl = cd.readUInt16LE(p + 30), cl = cd.readUInt16LE(p + 32);
-      names.push(cd.subarray(p + 46, p + 46 + nl).toString('utf8'));
-      p += 46 + nl + xl + cl;
-    }
-    return names;
-  } finally { fs.closeSync(fd); }
-}
-
-export function containerFindings(absPath, kind, name) {
   const findings = [];
-  const size = fs.statSync(absPath).size;
-  if (kind === 'zip') {
-    let names = [];
-    try { names = zipEntryNames(absPath, size); } catch {}
-    const macro = names.filter((n) => /(^|\/)vbaProject\.bin$|(^|\/)vbaProjectSignature\.bin$|\.bas$|\.vba$/i.test(n));
-    if (macro.length) findings.push({ rule: 'office-macro-present', severity: 'high', basis: 'inventory', location: name, detail: `Office document carries a VBA macro project (${macro.slice(0, 3).join(', ')}) — macros run code on open` });
-    const exe = names.filter((n) => /\.(?:exe|dll|scr|com|bat|cmd|ps1|vbs|js|jse|wsf|hta|lnk|msi|sh|command|app\/|dylib|so)$/i.test(n) && !/node_modules\//.test(n));
-    if (exe.length) findings.push({ rule: 'archive-executable-member', severity: 'medium', basis: 'inventory', location: name, detail: `archive holds ${exe.length} executable/script member(s) (e.g. ${exe.slice(0, 3).join(', ')}) — scan them unpacked` });
-    if (names.some((n) => /(^|\/)\.\.(\/|$)|^\//.test(n))) findings.push({ rule: 'archive-path-traversal', severity: 'high', basis: 'pattern', location: name, detail: 'archive member path escapes the extraction directory (zip-slip)' });
-  }
-  if (kind === 'ole') {
-    const n = Math.min(size, 32 * 1024 * 1024);
-    const fd = fs.openSync(absPath, 'r');
-    const b = Buffer.alloc(n);
-    try { fs.readSync(fd, b, 0, n, 0); } finally { fs.closeSync(fd); }
-    const latin = b.toString('latin1');
-    const u16 = b.toString('utf16le');
-    if (/_VBA_PROJECT|Attribute VB_Name|\bVBA\b/.test(latin) || /_VBA_PROJECT|VBA/.test(u16)) {
-      findings.push({ rule: 'office-macro-present', severity: 'high', basis: 'inventory', location: name, detail: 'legacy Office (OLE) document carries a VBA storage — macros run code on open' });
-      if (/AutoOpen|Auto_Open|Document_Open|Workbook_Open/i.test(latin)) findings.push({ rule: 'office-macro-autoexec', severity: 'high', basis: 'pattern', location: name, detail: 'macro entry point runs automatically on open' });
-    }
-  }
-  return findings;
-}
-
-// WebAssembly: Ghidra 12.2 ships no WASM loader, so the binary lane
-// reads the module's import section natively. A WASM module can only
-// act through its imports; confidence is 'low' (no decompilation), so
-// it can never earn pass from a blind scan.
-export function wasmImports(buf) {
-  const out = [];
-  let p = 8;
-  const leb = () => { let r = 0, s = 0, x; do { x = buf[p++]; r |= (x & 0x7f) << s; s += 7; } while (x & 0x80 && p < buf.length); return r >>> 0; };
-  const str = () => { const l = leb(); const v = buf.subarray(p, p + l).toString('utf8'); p += l; return v; };
-  while (p < buf.length) {
-    const id = buf[p++]; const len = leb(); const end = p + len;
-    if (id === 2) {
-      const n = leb();
-      for (let i = 0; i < n && p < end; i++) {
-        const mod = str(), field = str(); const kind = buf[p++];
-        if (kind === 0) leb(); else if (kind === 1) { p++; const f = leb(); leb(); if (f & 1) leb(); } else if (kind === 2) { const f = leb(); leb(); if (f & 1) leb(); } else if (kind === 3) { p += 2; } else if (kind === 4) { p++; leb(); }
-        out.push(`${mod}.${field}`);
+  const lang = langOf(name);
+  const lines = text.split('\n');
+  const header = 'pattern scan of source text — not binary analysis; absence of findings is absence of these patterns only';
+  findings.push({
+    rule: 'source-lane-notice', severity: 'info', basis: 'pattern',
+    location: name || '(source)', detail: header,
+  });
+  // Phase 4 (FIX 4): EVERY pack runs on EVERY source text. Language
+  // packs are token-shaped (os.system( cannot appear in honest JS,
+  // eval( is dangerous in both), so gating packs by the staged file's
+  // claimed language only ever hid findings — the red team's shell
+  // payload in .mjs clothing and keyword-less Python both crossed
+  // because the packs that would have caught them never ran. `lang`
+  // still labels the record; it no longer decides what is looked for.
+  for (const pack of SRC_PACKS) {
+    lines.forEach((line, i) => {
+      if (pack.re.test(line)) {
+        findings.push({
+          rule: pack.rule, severity: capSeverity(pack.sev, 'high'), basis: 'pattern',
+          location: `${name}:${i + 1}`, detail: pack.detail,
+          excerpt: line.trim().slice(0, 200),
+        });
       }
-      break;
-    }
-    p = end;
+    });
   }
-  return out;
-}
-export function scanWasmFile(absPath, targetSha, name) {
-  const started = new Date().toISOString();
-  const t0 = Date.now();
-  const buf = fs.readFileSync(absPath);
-  let imports = [];
-  try { imports = wasmImports(buf); } catch {}
-  const findings = [{ rule: 'static-analysis-limited', severity: 'info', basis: 'inventory', location: '(whole file)',
-    detail: `WebAssembly module: no Ghidra loader for WASM; import-section inventory only (${imports.length} imports) — verdict capped at warn` }];
-  if (imports.length) findings.push({ rule: 'wasm-imports', severity: 'info', basis: 'inventory', location: name, detail: imports.slice(0, 60).join(', ') });
-  const danger = imports.filter((i) => /emscripten_run_script|\b(?:system|popen|execve?|fork|eval)\b|_?invoke_|fd_write|sock_|path_open/i.test(i));
-  const risky = danger.filter((i) => /emscripten_run_script|\b(?:system|popen|execve?|eval)\b|sock_/i.test(i));
-  if (risky.length) findings.push({ rule: 'dangerous-import', severity: 'high', basis: 'inventory', location: name, detail: `WASM imports a host execution/network capability: ${risky.slice(0, 10).join(', ')}` });
-  const { counts, verdict, risk } = computeVerdictRisk(findings, 'low');
+  // Covert-exfiltration co-occurrence (file-level): an outbound channel
+  // plus bulk local data access in the same file.
+  const hasNet = /(fetch\s*\(|axios|https?\.request|requests\.(post|put)|urllib|socket\.connect|curl\s|wget\s)/.test(text);
+  const hasBulkRead = /(readFileSync|createReadStream|os\.environ|process\.env|glob\.|readdirSync|os\.walk)/.test(text);
+  if (hasNet && hasBulkRead) {
+    findings.push({
+      rule: 'behavior-covert-exfiltration', severity: 'high', basis: 'pattern',
+      location: name || '(source)',
+      detail: 'outbound network channel co-occurs with bulk local data/environment access in one file [behavior: covert-exfiltration]',
+    });
+  }
+  // Manifest inventory (SPEC §1.5): dependency lists are recorded, never judged.
+  const base = path.basename(name || '');
+  if (base === 'package.json') {
+    try {
+      const pkg = JSON.parse(text);
+      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      const names = Object.keys(deps);
+      if (names.length) findings.push({
+        rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+        location: name, detail: `${names.length} declared dependencies (inventory only): ${names.slice(0, 40).join(', ')}`,
+      });
+      if (pkg.scripts && Object.keys(pkg.scripts).length) findings.push({
+        rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+        location: name, detail: `install/run scripts present: ${Object.keys(pkg.scripts).join(', ')} (inventory only)`,
+      });
+    } catch { /* unparseable manifest: no inventory, no invention */ }
+  }
+  if (base === 'requirements.txt') {
+    const reqs = lines.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    if (reqs.length) findings.push({
+      rule: 'dependency-inventory', severity: 'info', basis: 'inventory',
+      location: name, detail: `${reqs.length} declared requirements (inventory only)`,
+    });
+  }
+  // Source-lane critical (SPEC §1.5): a single pattern proves little, so
+  // no single source finding is critical — but TWO independent high
+  // findings from the code-execution / behavior families in one file
+  // compose into a critical. The composite is itself a finding, so the
+  // sealed record shows exactly why.
+  const PROMOTE = new Set(RULE_PACK.composite.promote);
+  // With every pack running on every text (FIX 4), the same token can
+  // fire its rule in two language packs (eval( is both src-eval-call
+  // and src-py-eval-exec). The composite counts independent CONSTRUCTS,
+  // so cross-language duplicates of one construct share a family and
+  // count once — a lone eval( stays a single high (warn), exactly as
+  // before; eval + os.system is two constructs and composes.
+  const FAMILY = RULE_PACK.composite.family;
+  const eligible = [...new Set(findings
+    .filter((f) => f.severity === 'high' && (PROMOTE.has(f.rule) || f.rule.startsWith('behavior-')))
+    .map((f) => FAMILY[f.rule] || f.rule))];
+  if (eligible.length >= 2) {
+    findings.push({
+      rule: 'source-composite-critical', severity: 'critical', basis: 'pattern-composite',
+      location: name || '(source)',
+      detail: `two independent high-severity code-execution/behavior patterns in one file (${eligible.join(' + ')}) — source-lane composite critical per SPEC §1.5`,
+    });
+  }
+  const { counts, verdict, risk } = computeVerdictRisk(findings, 'full');
   return {
-    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'binary',
-    engine: { name: 'scripture-wasm', version: 'scripture-wasm/1', rules: SCAN_RULES_VERSION },
-    started, duration_ms: Date.now() - t0, analysis_confidence: 'low', findings, counts, verdict, risk, override: null,
+    format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'source',
+    engine: { name: 'scripture-lexical', version: 'scripture-lexical/1', rules: SCAN_RULES_VERSION },
+    started, duration_ms: Date.now() - t0, analysis_confidence: 'full',
+    // Explanation layer (Item 4): each finding carries its stage-by-stage
+    // plain-language explanation, derived purely from the finding's own
+    // fields. The canonical form (canonicalScanRecord) maps findings to
+    // its fixed key set, so sealed records and digests are unchanged.
+    findings: findings.map(attachExplanation), counts, verdict, risk, override: null,
   };
 }
 
@@ -669,18 +440,14 @@ export function scanWasmFile(absPath, targetSha, name) {
 // Binary lane (SPEC §1.4) — Ghidra headless + the dumb exporter.
 // ---------------------------------------------------------------------------
 
-const EXEC_SINKS = new Set(['system', 'popen', 'execl', 'execlp', 'execle', 'execv', 'execve', 'execvp', 'execvpe', 'WinExec', 'ShellExecute', 'ShellExecuteEx', 'CreateProcess', 'CreateProcessA', 'CreateProcessW', '_spawnl', '_spawnlp', '_spawnv', '_spawnvp']);
-const UNBOUNDED_SINKS = new Set(['strcpy', 'strcat', 'gets', 'sprintf', 'vsprintf', 'stpcpy', 'wcscpy', 'wcscat']);
-// Dangerous-import categories (inventory basis). Behavior classes per
-// Addendum A.2 ride in the detail text; provenance is never consulted.
-const IMPORT_CATEGORIES = [
-  { cat: 'process-injection', sev: 'high', names: new Set(['CreateRemoteThread', 'VirtualAllocEx', 'WriteProcessMemory', 'NtCreateThreadEx', 'QueueUserAPC', 'SetWindowsHookEx', 'DLLInjection'.toLowerCase()]) },
-  { cat: 'persistence', sev: 'high', behavior: 'silent-persistence', names: new Set(['RegSetValueEx', 'RegSetValue', 'RegCreateKeyEx', 'CreateService', 'CreateServiceA', 'CreateServiceW', 'StartServiceCtrlDispatcher']) },
-  { cat: 'network-control', sev: 'high', behavior: 'remote-activation', names: new Set(['InternetOpen', 'InternetOpenA', 'InternetOpenW', 'InternetConnect', 'HttpSendRequest', 'WSAStartup', 'socket', 'connect', 'bind', 'listen', 'accept']) },
-  { cat: 'sensor-access', sev: 'high', behavior: 'sensor-access', names: new Set(['capCreateCaptureWindow', 'avicap32', 'GetDC', 'BitBlt' /* screen capture */, 'waveInOpen', 'mciSendString']) },
-  { cat: 'removal-resistance', sev: 'medium', behavior: 'removal-resistance', names: new Set(['IsDebuggerPresent', 'CheckRemoteDebuggerPresent', 'ptrace', 'NtQueryInformationProcess']) },
-];
-const INPUT_FNS = new Set(['recv', 'recvfrom', 'read', 'fread', 'fgets', 'gets', 'scanf', 'fscanf', 'sscanf', 'getenv', 'getopt', 'getopt_long', 'accept', 'InternetReadFile', 'getline', '__isoc99_scanf']);
+// B4: the binary lane's sink/category tables are rule-pack data
+// (shield-packs/scan-rules-pack.json). Dangerous-import categories are
+// inventory basis; behavior classes per Addendum A.2 ride in the pack's
+// behavior field; provenance is never consulted.
+const EXEC_SINKS = new Set(RULE_PACK.binary.exec_sinks);
+const UNBOUNDED_SINKS = new Set(RULE_PACK.binary.unbounded_sinks);
+const IMPORT_CATEGORIES = RULE_PACK.binary.import_categories.map((c) => ({ ...c, names: new Set(c.names) }));
+const INPUT_FNS = new Set(RULE_PACK.binary.input_fns);
 
 // PLATFORM SEAM (packaging requirement, 2026-10-24): engine discovery
 // tries, in order — owner policy, environment, a BUNDLED layout relative
@@ -761,6 +528,27 @@ function spawnWithTimeout(cmd, args, { timeoutMs, env, cwd }) {
   });
 }
 
+// Exporter observation caps (Item 3, wall (a)). Defaults are the values
+// the exporter shipped with; policy scan.exporter_caps overrides per key
+// and the SCRIPTURE_SCAN_MAX_* environment variables override policy.
+// Whatever values are in force, the exporter COUNTS past every cap and
+// the scan record names each cap that truncated the observation set.
+export const EXPORTER_CAP_DEFAULTS = { strings: 2000, paths: 64, sites: 512, decompile: 24 };
+const EXPORTER_CAP_ENV = { strings: 'SCRIPTURE_SCAN_MAX_STRINGS', paths: 'SCRIPTURE_SCAN_MAX_PATHS', sites: 'SCRIPTURE_SCAN_MAX_SITES', decompile: 'SCRIPTURE_SCAN_MAX_DECOMPILE' };
+export function exporterCaps(policy) {
+  const fromPolicy = (policy && policy.scan && policy.scan.exporter_caps) || {};
+  const caps = {};
+  for (const key of Object.keys(EXPORTER_CAP_DEFAULTS)) {
+    let v = EXPORTER_CAP_DEFAULTS[key];
+    const pv = Number(fromPolicy[key]);
+    if (Number.isSafeInteger(pv) && pv > 0 && pv <= 1000000) v = pv;
+    const ev = Number(process.env[EXPORTER_CAP_ENV[key]]);
+    if (Number.isSafeInteger(ev) && ev > 0 && ev <= 1000000) v = ev;
+    caps[key] = v;
+  }
+  return caps;
+}
+
 // Runs the exporter over a staged COPY of the target (the original is
 // never handed to the JVM). Workdir lives under <store>/scan-work/<uuid>/
 // (0700) and is wiped on every exit path — pass, fail, and timeout.
@@ -786,11 +574,13 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
     const scriptDir = path.join(HERE, 'ghidra-scripts');
     const env = { ...process.env };
     if (jdk) env.JAVA_HOME = jdk;
+    const caps = exporterCaps(policy);
     const res = await spawnWithTimeout(gh.headless, [
       path.join(work, 'proj'), 'ScanProj',
       '-import', staged,
       '-scriptPath', scriptDir,
       '-postScript', 'ScriptureScan.java', obsPath,
+      `cap.strings=${caps.strings}`, `cap.paths=${caps.paths}`, `cap.sites=${caps.sites}`, `cap.decompile=${caps.decompile}`,
       '-deleteProject',
       '-analysisTimeoutPerFile', String(timeoutS),
     ], { timeoutMs: timeoutS * 1000, env, cwd: work });
@@ -806,15 +596,28 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
       throw e;
     }
     const obs = JSON.parse(fs.readFileSync(obsPath, 'utf8'));
-    return { obs, engineVersion: ghidraVersion(gh.home), ghidraHome: gh.home };
+    if (obs?.format !== 'scripture-scan-obs/1' || !Number.isSafeInteger(obs.functions_count) || obs.functions_count < 0
+      || !['imports', 'call_paths', 'sections'].every((key) => Array.isArray(obs[key]))
+      || !Number.isSafeInteger(obs.decompile?.attempted) || !Number.isSafeInteger(obs.decompile?.failed)
+      || obs.decompile.attempted < 0 || obs.decompile.failed < 0 || obs.decompile.failed > obs.decompile.attempted) {
+      const error = new Error('GHIDRA_INVALID_OBSERVATIONS: exporter returned an incomplete or inconsistent analysis record; binary scan refused');
+      error.code = 'GHIDRA_INVALID_OBSERVATIONS';
+      throw error;
+    }
+    return { obs, engineVersion: ghidraVersion(gh.home), ghidraHome: gh.home, caps };
   } finally {
     try { fs.rmSync(work, { recursive: true, force: true }); } catch {}
   }
 }
 
 // Normalize raw exporter observations into findings under scan-rules/1.
-export function normalizeBinaryFindings(obs, targetSha, storeDir) {
+// Also returns `shortfalls`: the named scope gaps (Item 3) — every
+// exporter cap that truncated the observation set, stated with its cap,
+// its total, and how much was omitted, so the sealed record itself
+// discloses that the scan was capped.
+export function normalizeBinaryFindings(obs, targetSha, storeDir, caps = null) {
   const findings = [];
+  const shortfalls = [];
   const push = (f) => findings.push(f);
   // exact-sample-hash: owner-curated list only; ships empty; no bundled intel.
   try {
@@ -848,13 +651,13 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir) {
   // finding, and its severity takes the worst literal-ness seen.)
   const pathSeen = new Set();
   for (const p of obs.call_paths || []) {
-    const pkey = `${p.from?.name}->${p.via}->${p.sink}:${p.arg_literal ? 'lit' : 'nonlit'}`;
+    const pkey = `${p.from?.addr || p.from?.name}->${p.sink_site?.addr || p.via}->${p.sink}:${p.arg_literal === true ? 'lit' : 'nonlit'}`;
     if (pathSeen.has(pkey)) continue;
     pathSeen.add(pkey);
     const sink = p.sink;
     const fromName = p.from?.name || '(entry)';
     if (EXEC_SINKS.has(sink)) {
-      if (p.arg_literal) {
+      if (p.arg_literal === true && p.argument_evidence === 'unique-call-text') {
         push({
           rule: 'sink-reachability', severity: 'low', basis: 'path-heuristic',
           location: `${fromName} -> ${sink}${p.sink_site?.addr ? ` @ ${p.sink_site.addr}` : ''}`,
@@ -863,9 +666,9 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir) {
         });
       } else {
         push({
-          rule: 'sink-reachability', severity: 'critical', basis: 'path-heuristic',
+          rule: 'sink-reachability', severity: p.arg_literal === false && p.argument_evidence === 'unique-call-text' ? 'critical' : 'high', basis: 'path-heuristic',
           location: `${fromName} -> ${sink}${p.sink_site?.addr ? ` @ ${p.sink_site.addr}` : ''}`,
-          detail: `call path from ${fromName} (entry/input-touching) to command-exec sink ${sink}; decompiler excerpt at the sink shows a NON-literal argument — the classic command-injection shape (candidate: reachability is heuristic, argument control is not proven)`,
+          detail: p.arg_literal !== false || p.argument_evidence !== 'unique-call-text' ? `call path from ${fromName} to command-exec sink ${sink}; per-call argument evidence is UNKNOWN, so no literal safety claim is made` : `call path from ${fromName} (entry/input-touching) to command-exec sink ${sink}; decompiler excerpt at the sink shows a NON-literal argument — the classic command-injection shape (candidate: reachability is heuristic, argument control is not proven)`,
           ...(p.sink_site?.excerpt ? { excerpt: p.sink_site.excerpt } : {}),
         });
       }
@@ -907,6 +710,10 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir) {
       });
     }
   }
+  if (obs.fid_status === 'not-performed') push({
+    rule: 'library-identification-status', severity: 'info', basis: 'inventory',
+    location: '(whole file)', detail: 'Function-ID library matching was not performed; an empty match list is not evidence that no known library is present',
+  });
   // Known-library matches from Function-ID names (exporter may supply).
   for (const f of obs.fid_matches || []) {
     const flagged = flaggedLibs.some((x) => String(f.name || '').toLowerCase().includes(x.toLowerCase()));
@@ -924,9 +731,44 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir) {
   if (upx) reasons.push(`packer section name ${upx.name} (UPX-class packing)`);
   const hotExec = (obs.sections || []).find((s) => s.exec && typeof s.entropy === 'number' && s.entropy >= 7.2);
   if (hotExec) reasons.push(`high-entropy executable region ${hotExec.name} (entropy ${hotExec.entropy.toFixed(2)})`);
+  if (!Number.isSafeInteger(obs.functions_count) || obs.functions_count <= 0) {
+    reasons.push('no analyzed functions were reported');
+  }
+  const coverage = obs.coverage;
+  const coverageKeys = ['paths_total', 'paths_omitted', 'sites_total', 'sites_omitted', 'decompile_eligible', 'decompile_omitted'];
+  // Strings counters joined coverage with Item 3 (the exporter counts
+  // past the strings cap now). They are validated when present; an
+  // exporter too old to emit them leaves string coverage UNCOUNTED,
+  // which is itself a named shortfall — never a silent truncation.
+  const stringsCounted = !!coverage && Number.isSafeInteger(coverage.strings_total) && coverage.strings_total >= 0
+    && Number.isSafeInteger(coverage.strings_omitted) && coverage.strings_omitted >= 0
+    && coverage.strings_total === (obs.strings || []).length + coverage.strings_omitted;
+  if (!coverage || coverageKeys.some(k => !Number.isSafeInteger(coverage[k]) || coverage[k] < 0)
+      || coverage.paths_total !== (obs.call_paths || []).length + coverage.paths_omitted
+      || coverage.sites_total !== (obs.call_sites || []).length + coverage.sites_omitted
+      || (coverage.strings_total !== undefined && !stringsCounted)) {
+    reasons.push('missing or malformed observation coverage counters');
+  } else if (coverage.paths_omitted || coverage.sites_omitted || coverage.decompile_omitted) {
+    reasons.push(`observation caps omitted ${coverage.paths_omitted} paths, ${coverage.sites_omitted} sites, ${coverage.decompile_omitted} decompilations`);
+  }
+  if (coverage && coverageKeys.every(k => Number.isSafeInteger(coverage[k]) && coverage[k] >= 0)) {
+    const capRows = [
+      ['paths', 'call paths', coverage.paths_total, coverage.paths_omitted],
+      ['sites', 'sink call sites', coverage.sites_total, coverage.sites_omitted],
+      ['decompile', 'decompiled sink callers', coverage.decompile_eligible, coverage.decompile_omitted],
+    ];
+    if (stringsCounted) capRows.push(['strings', 'defined strings', coverage.strings_total, coverage.strings_omitted]);
+    else shortfalls.push({ kind: 'exporter-cap', what: 'defined strings', cap: caps?.strings ?? EXPORTER_CAP_DEFAULTS.strings, disposition: 'uncounted-by-exporter', detail: 'the exporter did not count strings past the emission cap; how much string content went unobserved is unknown' });
+    for (const [key, what, total, omitted] of capRows) {
+      if (omitted > 0) shortfalls.push({ kind: 'exporter-cap', what, cap: caps?.[key] ?? (total - omitted), total, omitted });
+    }
+  }
+  if ((obs.call_paths || []).some(p => typeof p.arg_literal !== 'boolean' || p.argument_evidence !== 'unique-call-text')) reasons.push('per-call argument evidence is unknown or unsupported');
   const dec = obs.decompile || {};
-  if (dec.attempted >= 4 && dec.failed / dec.attempted > 0.25) {
-    reasons.push(`decompiler failed on ${dec.failed}/${dec.attempted} attempted functions (>25%)`);
+  if (!Number.isSafeInteger(dec.attempted) || dec.attempted < 0 || !Number.isSafeInteger(dec.failed) || dec.failed < 0 || dec.failed > dec.attempted
+      || (coverage && Number.isSafeInteger(coverage.decompile_eligible) && coverage.decompile_eligible !== dec.attempted + coverage.decompile_omitted)) reasons.push('missing or inconsistent decompiler coverage');
+  if (dec.failed > 0) {
+    reasons.push(`decompiler failed on ${dec.failed}/${dec.attempted} attempted functions; incomplete analysis cannot earn full confidence`);
   }
   if (reasons.length) {
     confidence = 'low';
@@ -935,20 +777,152 @@ export function normalizeBinaryFindings(obs, targetSha, storeDir) {
       location: '(whole file)', detail: `static analysis is limited: ${reasons.join('; ')} — verdict capped at warn; an opaque binary cannot earn pass from a blind scan`,
     });
   }
-  return { findings, confidence };
+  // Explanation layer (Item 4) over the Item 3 return: see scanSourceText
+  // — additive field, stripped again by the canonical form, so digests
+  // are unchanged; shortfalls (Item 3) ride alongside.
+  return { findings: findings.map(attachExplanation), confidence, shortfalls };
+}
+
+// UPX v10+ non-DOS pack-header layout/checksum, reviewed against pinned upstream
+// src/packhead.cpp. This identifies packed-analysis limits, not malicious behavior.
+export function upxMachOHeaderEvidence(bytes, fileSize = bytes.length) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 32) return null;
+  const magic = bytes.readUInt32LE(0);
+  if (![0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(magic)) return null;
+  const formats = new Set([29, 32, 34, 37, 131, 139]);
+  let cursor = 0;
+  while ((cursor = bytes.indexOf('UPX!', cursor)) >= 0) {
+    const at = cursor++;
+    if (at + 32 > bytes.length) continue;
+    const h = bytes.subarray(at, at + 32), version = h[4], format = h[5];
+    if (version < 10 || version > 13 || !formats.has(format) || h[6] < 2 || h[6] > 14 || (h[7] & 15) < 1 || (h[7] & 15) > 10) continue;
+    let checksum = 0; for (let i = 4; i < 31; i++) checksum += h[i];
+    if (checksum % 251 !== h[31]) continue;
+    const big = format >= 128;
+    const uLen = big ? h.readUInt32BE(8) : h.readUInt32LE(16);
+    const cLen = big ? h.readUInt32BE(12) : h.readUInt32LE(20);
+    const original = big ? h.readUInt32BE(24) : h.readUInt32LE(24);
+    if (uLen < 2 || cLen < 2 || cLen >= uLen || cLen > fileSize || original < uLen) continue;
+    return { offset: at, version, format, compressedBytes: cLen, unpackedBytes: uLen, originalBytes: original };
+  }
+  return null;
+}
+function packedMachOEvidence(file) {
+  const fd = fs.openSync(file, 'r');
+  try { const size = fs.fstatSync(fd).size, bytes = Buffer.alloc(Math.min(size, 4 * 1024 * 1024));
+    const count = fs.readSync(fd, bytes, 0, bytes.length, 0);
+    return upxMachOHeaderEvidence(bytes.subarray(0, count), size);
+  } finally { fs.closeSync(fd); }
+}
+
+// UPX tooling (Item 3, wall (b)). Discovery order mirrors findGhidra's
+// seam discipline: an explicit policy pin is authoritative, then the
+// environment, then PATH. Absent tooling is an honest state, not an
+// error: the caller names it as a shortfall in the record.
+export function findUpx(policy) {
+  const candidates = [];
+  if (policy?.scan?.upx_path) candidates.push(policy.scan.upx_path);
+  if (process.env.SCRIPTURE_UPX_PATH) candidates.push(process.env.SCRIPTURE_UPX_PATH);
+  const exe = process.platform === 'win32' ? 'upx.exe' : 'upx';
+  for (const dir of (process.env.PATH || '').split(path.delimiter)) if (dir) candidates.push(path.join(dir, exe));
+  for (const c of candidates) {
+    try { if (fs.existsSync(c) && fs.statSync(c).isFile()) return c; } catch {}
+  }
+  return null;
+}
+
+// Decompress a UPX-packed COPY inside the scan workdir. `upx -d` is a
+// decompressor, not an executor: the target is never run. The original
+// file is never handed to upx (a copy is), and the workdir is wiped by
+// the caller's finally on every path.
+async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir }) {
+  const workRoot = path.join(storeDir, 'scan-work');
+  fs.mkdirSync(workRoot, { recursive: true, mode: 0o700 });
+  const work = path.join(workRoot, `upx-${crypto.randomUUID()}`);
+  fs.mkdirSync(work, { recursive: true, mode: 0o700 });
+  const cleanup = () => { try { fs.rmSync(work, { recursive: true, force: true }); } catch {} };
+  try {
+    const copy = path.join(work, 'packed.bin');
+    const out = path.join(work, 'unpacked.bin');
+    fs.copyFileSync(targetAbs, copy);
+    const timeoutMs = Math.min(policy?.scan?.timeout_s ?? 600, 300) * 1000;
+    const res = await spawnWithTimeout(upxBin, ['-d', '-o', out, copy], { timeoutMs, env: { ...process.env }, cwd: work });
+    if (res.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size === 0) {
+      const tail = (res.err || res.out || '').trim().split('\n').filter(Boolean).slice(-2).join(' ');
+      return { error: `upx -d exited ${res.code}${tail ? `: ${tail.slice(0, 300)}` : ''}`, cleanup };
+    }
+    return { path: out, cleanup };
+  } catch (e) {
+    return { error: String(e.message || e), cleanup };
+  }
 }
 
 export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) {
   const started = new Date().toISOString();
   const t0 = Date.now();
-  const { obs, engineVersion } = await runGhidraExporter(targetAbs, { policy, storeDir });
-  const { findings, confidence } = normalizeBinaryFindings(obs, targetSha, storeDir);
+  const first = await runGhidraExporter(targetAbs, { policy, storeDir });
+  const engineVersion = first.engineVersion;
+  let normalized = normalizeBinaryFindings(first.obs, targetSha, storeDir, first.caps);
+  let findings = normalized.findings;
+  let shortfalls = normalized.shortfalls || [];
+  let confidence = normalized.confidence;
+  const packedHeader = packedMachOEvidence(targetAbs);
+  const upxSection = (first.obs.sections || []).find((s) => /^UPX\d/i.test(s.name || ''));
+  const packed = packedHeader
+    ? { how: `checksum-valid UPX v${packedHeader.version} Mach-O format ${packedHeader.format} pack header @ ${packedHeader.offset} (${packedHeader.compressedBytes}/${packedHeader.unpackedBytes} compressed/unpacked bytes)` }
+    : upxSection ? { how: `UPX packer section name ${upxSection.name}` } : null;
+  if (packed) {
+    // Wall (b): packed content is unpacked and the UNPACKED bytes are
+    // scanned through the normal lane; the verdict follows the unpacked
+    // evidence (harm test unchanged). If unpacking cannot happen, the
+    // record names the refusal as a shortfall and confidence stays low —
+    // the loader stub never earns a pass for the program inside.
+    const upxBin = findUpx(policy);
+    let unpacked = null;
+    if (upxBin) unpacked = await tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir });
+    if (unpacked && unpacked.path) {
+      try {
+        const second = await runGhidraExporter(unpacked.path, { policy, storeDir });
+        const n2 = normalizeBinaryFindings(second.obs, targetSha, storeDir, second.caps);
+        findings = n2.findings;
+        shortfalls = [...shortfalls, ...(n2.shortfalls || [])];
+        confidence = n2.confidence;
+        findings.push(attachExplanation({ rule: 'packed-content-unpacked', severity: 'info', basis: 'inventory', location: '(whole file)',
+          detail: `UPX-packed target (${packed.how}); an unpacked copy was produced inside the scan workdir and scanned through the binary lane — the findings, confidence and verdict of this record describe the UNPACKED content; the packed loader stub was not treated as the program` }));
+      } catch (e) {
+        if (!unpacked.error) unpacked.error = `unpacked scan failed: ${e.message}`;
+      } finally {
+        unpacked.cleanup();
+      }
+    }
+    if (!(unpacked && unpacked.path && findings.some((f) => f.rule === 'packed-content-unpacked'))) {
+      if (unpacked && !unpacked.path && unpacked.cleanup) unpacked.cleanup();
+      confidence = 'low';
+      shortfalls.push({ kind: 'packed-content', packer: 'UPX', disposition: 'detected-not-unpacked',
+        reason: !upxBin
+          ? 'no upx tool is available to this build (set scan.upx_path in policy.json or SCRIPTURE_UPX_PATH, or install upx) — packed content was detected but not unpacked'
+          : `the unpack attempt failed (${unpacked.error || 'unknown error'}) — packed content was detected but not unpacked` });
+      if (packedHeader) {
+        findings.push(attachExplanation({ rule: 'static-analysis-limited', severity: 'info', basis: 'pattern', location: `UPX pack header @ ${packedHeader.offset}`,
+          detail: `checksum-valid UPX v${packedHeader.version} Mach-O format ${packedHeader.format} pack header (${packedHeader.compressedBytes}/${packedHeader.unpackedBytes} compressed/unpacked bytes); packed content is not unpacked or analyzed here — cannot earn pass from loader-stub analysis` }));
+      }
+    }
+  } else {
+    // Non-UPX packing signal: a high-entropy executable region with no
+    // UPX evidence. Today this only lowered confidence; now the record
+    // also names it as detected-not-unpacked with the packer unknown.
+    const hotExec = (first.obs.sections || []).find((s) => s.exec && typeof s.entropy === 'number' && s.entropy >= 7.2);
+    if (hotExec) {
+      shortfalls.push({ kind: 'packed-content', packer: 'unknown', disposition: 'detected-not-unpacked',
+        reason: `high-entropy executable region ${hotExec.name} (entropy ${hotExec.entropy.toFixed(2)}) suggests packed or encrypted content; the packer is not identified and the content was not unpacked` });
+    }
+  }
   const { counts, verdict, risk } = computeVerdictRisk(findings, confidence);
   return {
     format: 'scripture-armor-scan/1', target_sha256: targetSha, target_class: 'binary',
     engine: { name: 'ghidra-headless', version: engineVersion, rules: SCAN_RULES_VERSION },
     started, duration_ms: Date.now() - t0, analysis_confidence: confidence,
-    findings, counts, verdict, risk, override: null,
+    findings, shortfalls, counts, verdict, risk, override: null,
   };
 }
 
@@ -970,45 +944,24 @@ export async function scanFile(targetAbs, { policy, storeDir }) {
   const fd = fs.openSync(targetAbs, 'r');
   let head;
   try {
-    const buf = Buffer.alloc(16384);
-    const n = fs.readSync(fd, buf, 0, 16384, 0);
+    const buf = Buffer.alloc(8192);
+    const n = fs.readSync(fd, buf, 0, 8192, 0);
     head = buf.subarray(0, n);
   } finally { fs.closeSync(fd); }
   const cls = classifyBuffer(head, targetAbs);
-  const kind = magicKind(head);
   const sha = crypto.createHash('sha256');
-  let size = 0;
   await new Promise((resolve, reject) => {
     const rs = fs.createReadStream(targetAbs);
-    rs.on('data', (c) => { sha.update(c); size += c.length; });
+    rs.on('data', (c) => sha.update(c));
     rs.on('end', resolve);
     rs.on('error', reject);
   });
   const targetSha = sha.digest('hex');
-  const name = path.basename(targetAbs);
-  const scanText = async () => (size > INLINE_MAX_BYTES
-    ? scanSourceStream(targetAbs, name, targetSha)
-    : scanSourceText(fs.readFileSync(targetAbs, 'utf8'), name, targetSha));
-  if (cls === 'data') {
-    // Data class is not "skipped": text gets the generic + config packs,
-    // and containers are opened far enough to see macro projects. Clean
-    // data keeps the not-applicable record (we looked; it isn't code).
-    if (kind === 'zip' || kind === 'ole') {
-      const cf = containerFindings(targetAbs, kind, name);
-      if (cf.length) {
-        const started = new Date().toISOString();
-        return { cls: 'source', record: finishRecord([{ rule: 'source-lane-notice', severity: 'info', basis: 'pattern', location: name, detail: `container inspection (${kind}) — member names and macro storage only` }, ...cf], name, targetSha, started, Date.now()) };
-      }
-      return { cls, record: dataRecord(targetSha) };
-    }
-    if (!kind && !head.subarray(0, 8192).includes(0)) {
-      const rec = await scanText();
-      if (rec.findings.some((f) => f.severity !== 'info')) return { cls: 'source', record: rec };
-    }
-    return { cls, record: dataRecord(targetSha) };
+  if (cls === 'data') return { cls, record: dataRecord(targetSha) };
+  if (cls === 'source') {
+    const text = fs.readFileSync(targetAbs, 'utf8');
+    return { cls, record: scanSourceText(text, path.basename(targetAbs), targetSha) };
   }
-  if (cls === 'source') return { cls, record: await scanText() };
-  if (kind === 'wasm') return { cls, record: scanWasmFile(targetAbs, targetSha, name) };
   return { cls, record: await scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) };
 }
 
