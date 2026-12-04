@@ -1,0 +1,905 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of the ACVP test apparatus; no NIST server, lab, or certificate is involved.",
+ "vsId": 42,
+ "disposition": "passed",
+ "twinNotGradeable": 177,
+ "tests": [
+  {
+   "tcId": 1,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 2,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 3,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 4,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 5,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 6,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 7,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 8,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 9,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 10,
+   "result": "passed"
+  },
+  {
+   "tcId": 11,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 12,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 13,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 14,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 15,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 16,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 17,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 18,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 19,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 20,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 21,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 22,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 23,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 24,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 25,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 26,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 27,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 28,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 29,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 30,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 31,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 32,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 33,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 34,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 35,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 36,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 37,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 38,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 39,
+   "result": "passed"
+  },
+  {
+   "tcId": 40,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 41,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 42,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 43,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 44,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 45,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 46,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 47,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 48,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 49,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 50,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 51,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 52,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 53,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 54,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 55,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 56,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 57,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 58,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 59,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 60,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 61,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 62,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 63,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 64,
+   "result": "passed"
+  },
+  {
+   "tcId": 65,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 66,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 67,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 68,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 69,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 70,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 71,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 72,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 73,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 74,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 75,
+   "result": "notGradeable",
+   "reason": "non-empty context"
+  },
+  {
+   "tcId": 76,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 77,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 78,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 79,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 80,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 81,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 82,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 83,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 84,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 85,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 86,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 87,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 88,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 89,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 90,
+   "result": "notGradeable",
+   "reason": "preHash"
+  },
+  {
+   "tcId": 91,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 92,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 93,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 94,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 95,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 96,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 97,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 98,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 99,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 100,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 101,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 102,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 103,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 104,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 105,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 106,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 107,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 108,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 109,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 110,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 111,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 112,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 113,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 114,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 115,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 116,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 117,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 118,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 119,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 120,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 121,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 122,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 123,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 124,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 125,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 126,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 127,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 128,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 129,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 130,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 131,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 132,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 133,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 134,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 135,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 136,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 137,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 138,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 139,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 140,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 141,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 142,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 143,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 144,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 145,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 146,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 147,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 148,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 149,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 150,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 151,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 152,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 153,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 154,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 155,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 156,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 157,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 158,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 159,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 160,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 161,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 162,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 163,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 164,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 165,
+   "result": "notGradeable",
+   "reason": "externalMu"
+  },
+  {
+   "tcId": 166,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 167,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 168,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 169,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 170,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 171,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 172,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 173,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 174,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 175,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 176,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 177,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 178,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 179,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 180,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  }
+ ]
+}

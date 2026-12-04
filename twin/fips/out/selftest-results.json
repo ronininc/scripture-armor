@@ -1,0 +1,146 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+ "boundary": "/home/hatch/workspace/scripture-armor-v2/armor.mjs",
+ "state": "OPERATIONAL",
+ "tests": [
+  {
+   "id": "INTEGRITY-HMAC-SHA-256",
+   "kind": "integrity",
+   "fipsRef": "FIPS 140-3 §4.10.1 (pre-operational software/firmware integrity test)",
+   "result": "passed",
+   "detail": "boundary sha256=d5365c48e9348809… hmac match=true"
+  },
+  {
+   "id": "KAT:SHA-256/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "FIPS 180-4 example (one-block); got BA7816BF8F01CFEA414140DE…"
+  },
+  {
+   "id": "KAT:SHA-256/2",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "FIPS 180-4 example (two-block, 448-bit message); got 248D6A61D20638B8E5C02693…"
+  },
+  {
+   "id": "KAT:HMAC-SHA-256/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 4231 Test Case 1; got B0344C61D8DB38535CA8AFCE…"
+  },
+  {
+   "id": "KAT:HMAC-SHA-256/2",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 4231 Test Case 2; got 5BDCC146BF60754E6A042426…"
+  },
+  {
+   "id": "KAT:HKDF-SHA-256/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 5869 Test Case 1; got 3CB25F25FAACD57A90434F64…"
+  },
+  {
+   "id": "KAT:ChaCha20-Poly1305/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 8439 Appendix A.5 (fetched from rfc-editor.org 2026-10-28; encrypt direction compared byte-exact, tag included); got 64A0861575861AF460F062C7…"
+  },
+  {
+   "id": "KAT:X25519/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 7748 §6.1 (Curve25519 Diffie-Hellman example; transcribed from rfc-editor.org text fetched 2026-10-28); checks={\"alicePubDerived\":true,\"bobPubDerived\":true,\"sharedAB\":true,\"sharedBA\":true}"
+  },
+  {
+   "id": "KAT:Ed25519/1",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "RFC 8032 §7.1 TEST 1 (empty message); checks={\"pkDerived\":true,\"sigByteExact\":true,\"verify\":true}"
+  },
+  {
+   "id": "KAT:ML-KEM-768+ML-DSA-65",
+   "kind": "CAST",
+   "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+   "result": "passed",
+   "detail": "usnistgov/ACVP-Server @ 975de31 gen-val internalProjection (extracted at runtime); keyGen tg2/tc26, decaps tg5/tc86, dsaKeyGen tg2/tc26, sigVer tg3/tc39; checks={\"mlKemKeyGen\":true,\"mlKemDecaps\":true,\"mlDsaKeyGen\":true,\"mlDsaSigVer\":true}"
+  },
+  {
+   "id": "PCT:x25519",
+   "kind": "conditional",
+   "fipsRef": "FIPS 140-3 §4.10.2 (pairwise consistency test at key generation)",
+   "result": "passed",
+   "detail": "generate -> operate -> cross-check"
+  },
+  {
+   "id": "PCT:ed25519",
+   "kind": "conditional",
+   "fipsRef": "FIPS 140-3 §4.10.2 (pairwise consistency test at key generation)",
+   "result": "passed",
+   "detail": "generate -> operate -> cross-check"
+  },
+  {
+   "id": "PCT:mlKem768",
+   "kind": "conditional",
+   "fipsRef": "FIPS 140-3 §4.10.2 (pairwise consistency test at key generation)",
+   "result": "passed",
+   "detail": "generate -> operate -> cross-check"
+  },
+  {
+   "id": "PCT:mlDsa65",
+   "kind": "conditional",
+   "fipsRef": "FIPS 140-3 §4.10.2 (pairwise consistency test at key generation)",
+   "result": "passed",
+   "detail": "generate -> operate -> cross-check"
+  },
+  {
+   "id": "PCT:negative-control",
+   "kind": "conditional",
+   "fipsRef": "FIPS 140-3 §4.10.2 (PCT must be able to fail)",
+   "result": "passed",
+   "detail": "signature from key A rejected under unrelated key B"
+  },
+  {
+   "id": "RNG:RCT",
+   "kind": "conditional",
+   "fipsRef": "SP 800-90B §4.4.1 repetition count test (FIPS 140-3 §4.10.2 entropy health role)",
+   "result": "passed",
+   "detail": "1 MiB CSPRNG output, cutoff C=6"
+  },
+  {
+   "id": "RNG:APT",
+   "kind": "conditional",
+   "fipsRef": "SP 800-90B §4.4.2 adaptive proportion test (FIPS 140-3 §4.10.2 entropy health role)",
+   "result": "passed",
+   "detail": "1 MiB CSPRNG output, window=512, cutoff C=13"
+  },
+  {
+   "id": "RNG:RCT-negative-control",
+   "kind": "conditional",
+   "fipsRef": "SP 800-90B §4.4.1 (health test must be able to fail)",
+   "result": "passed",
+   "detail": "constant stream alarms at sample 5"
+  },
+  {
+   "id": "RNG:APT-negative-control",
+   "kind": "conditional",
+   "fipsRef": "SP 800-90B §4.4.2 (health test must be able to fail)",
+   "result": "passed",
+   "detail": "50%-biased stream alarms in window 0 (count 256 >= 13)"
+  }
+ ],
+ "probe": {
+  "attempted": true,
+  "refused": false,
+  "service": "HKDF-SHA-256 derive (gated)",
+  "outputSha256Prefix": "0a9835192efb6913"
+ }
+}

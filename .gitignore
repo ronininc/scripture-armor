@@ -1,16 +1,9 @@
-node_modules/
-*.log
-.DS_Store
+.venv-ref/
+acvp-repo/
 
-# wrapped output (user data, not source)
-*.scripture
-*.scripture-repo/
-out/
-
-# identity material must never be committed
-.scripture-armor/
-identity.json
-addressbook.json
-
-# test scratch
-test/.tmp/
+# Twin prompt/expected splits: deterministic splits of pinned gen-val sources
+# (sha256 of each source recorded in twin/acvp/out/session-summary.json); regenerate via session.mjs
+twin/acvp/out/replay/*.prompt.json
+twin/acvp/out/replay/*.expected.json
+twin/acvp/out/fresh/*.prompt.json
+twin/acvp/out/fresh/*.expected.json

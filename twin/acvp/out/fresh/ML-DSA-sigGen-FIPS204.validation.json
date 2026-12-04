@@ -1,0 +1,278 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of the ACVP test apparatus; no NIST server, lab, or certificate is involved.",
+ "vsId": 910004,
+ "disposition": "passed",
+ "twinNotGradeable": 30,
+ "tests": [
+  {
+   "tcId": 1,
+   "result": "passed"
+  },
+  {
+   "tcId": 2,
+   "result": "passed"
+  },
+  {
+   "tcId": 3,
+   "result": "passed"
+  },
+  {
+   "tcId": 4,
+   "result": "passed"
+  },
+  {
+   "tcId": 5,
+   "result": "passed"
+  },
+  {
+   "tcId": 6,
+   "result": "passed"
+  },
+  {
+   "tcId": 7,
+   "result": "passed"
+  },
+  {
+   "tcId": 8,
+   "result": "passed"
+  },
+  {
+   "tcId": 9,
+   "result": "passed"
+  },
+  {
+   "tcId": 10,
+   "result": "passed"
+  },
+  {
+   "tcId": 1,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 2,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 3,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 4,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 5,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 6,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 7,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 8,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 9,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 10,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 1,
+   "result": "passed"
+  },
+  {
+   "tcId": 2,
+   "result": "passed"
+  },
+  {
+   "tcId": 3,
+   "result": "passed"
+  },
+  {
+   "tcId": 4,
+   "result": "passed"
+  },
+  {
+   "tcId": 5,
+   "result": "passed"
+  },
+  {
+   "tcId": 6,
+   "result": "passed"
+  },
+  {
+   "tcId": 7,
+   "result": "passed"
+  },
+  {
+   "tcId": 8,
+   "result": "passed"
+  },
+  {
+   "tcId": 9,
+   "result": "passed"
+  },
+  {
+   "tcId": 10,
+   "result": "passed"
+  },
+  {
+   "tcId": 1,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 2,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 3,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 4,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 5,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 6,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 7,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 8,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 9,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 10,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 1,
+   "result": "passed"
+  },
+  {
+   "tcId": 2,
+   "result": "passed"
+  },
+  {
+   "tcId": 3,
+   "result": "passed"
+  },
+  {
+   "tcId": 4,
+   "result": "passed"
+  },
+  {
+   "tcId": 5,
+   "result": "passed"
+  },
+  {
+   "tcId": 6,
+   "result": "passed"
+  },
+  {
+   "tcId": 7,
+   "result": "passed"
+  },
+  {
+   "tcId": 8,
+   "result": "passed"
+  },
+  {
+   "tcId": 9,
+   "result": "passed"
+  },
+  {
+   "tcId": 10,
+   "result": "passed"
+  },
+  {
+   "tcId": 1,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 2,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 3,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 4,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 5,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 6,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 7,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 8,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 9,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  },
+  {
+   "tcId": 10,
+   "result": "notGradeable",
+   "reason": "internal interface"
+  }
+ ]
+}

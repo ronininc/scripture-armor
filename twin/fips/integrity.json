@@ -1,0 +1,8 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+ "algorithm": "HMAC-SHA-256",
+ "keyHex": "BA9DC8566943F1B1A1AF9E7167C57A24284D5D99B78B0B7E3717AE1A109F280A",
+ "hmacSha256": "087C106C32DBE41EFD9433FF59833045BF6602ADFBC56CC9C74061DE4037CCED",
+ "sealedAt": "2026-10-28T11:10:28.804Z",
+ "note": "Twin seal step (the module build step in FIPS terms). In a validated module the integrity key is provisioned inside the boundary at build time; the twin stores it beside the value purely so the run is reproducible from files on disk."
+}

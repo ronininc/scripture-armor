@@ -1,0 +1,147 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of the NIST ACVP server and the FIPS 140-3 self-test battery; no NIST server, lab, or certificate is involved.",
+ "ranAt": "2026-10-28T11:10:29.091Z",
+ "twin1_acvp": {
+  "vectorSource": {
+   "repo": "usnistgov/ACVP-Server",
+   "commit": "975de31eb83d87039ec88934fdc47d8c312b892d",
+   "tree": "acvp-repo/gen-val/json-files @ pinned checkout (HEAD verified)"
+  },
+  "censusReproduced": true,
+  "replay": {
+   "cases": 1770,
+   "gradeable": 534,
+   "passed": 534,
+   "failed": 0,
+   "notGradeable": 1236,
+   "byteExactPassed": 240
+  },
+  "fresh": {
+   "cases": 375,
+   "gradeable": 345,
+   "passed": 345,
+   "failed": 0,
+   "notGradeable": 30,
+   "byteExactPassed": 225
+  },
+  "perSet": {
+   "replay:ML-KEM-keyGen-FIPS203": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   },
+   "replay:ML-KEM-encapDecap-FIPS203": {
+    "cases": 165,
+    "gradeable": 165,
+    "passed": 165,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 30
+   },
+   "replay:ML-KEM-encapDecap-FIPS203-tr1": {
+    "cases": 195,
+    "gradeable": 195,
+    "passed": 195,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 60
+   },
+   "replay:ML-DSA-keyGen-FIPS204": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   },
+   "replay:ML-DSA-sigGen-FIPS204": {
+    "cases": 360,
+    "gradeable": 8,
+    "passed": 8,
+    "failed": 0,
+    "notGradeable": 352,
+    "byteExactPassed": 0
+   },
+   "replay:ML-DSA-sigGen-FIPS204-tr1": {
+    "cases": 720,
+    "gradeable": 13,
+    "passed": 13,
+    "failed": 0,
+    "notGradeable": 707,
+    "byteExactPassed": 0
+   },
+   "replay:ML-DSA-sigVer-FIPS204": {
+    "cases": 180,
+    "gradeable": 3,
+    "passed": 3,
+    "failed": 0,
+    "notGradeable": 177,
+    "byteExactPassed": 0
+   },
+   "fresh:ML-DSA-keyGen-FIPS204": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   },
+   "fresh:ML-DSA-sigGen-FIPS204": {
+    "cases": 60,
+    "gradeable": 30,
+    "passed": 30,
+    "failed": 0,
+    "notGradeable": 30,
+    "byteExactPassed": 0
+   },
+   "fresh:ML-DSA-sigVer-FIPS204": {
+    "cases": 60,
+    "gradeable": 60,
+    "passed": 60,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 0
+   },
+   "fresh:ML-KEM-encapDecap-FIPS203": {
+    "cases": 105,
+    "gradeable": 105,
+    "passed": 105,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   },
+   "fresh:ML-KEM-keyGen-FIPS203": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  }
+ },
+ "twin2_fips": {
+  "boundary": "/home/hatch/workspace/scripture-armor-v2/armor.mjs",
+  "finalState": "OPERATIONAL",
+  "testsRun": 19,
+  "testsPassed": 19,
+  "probeServed": true,
+  "errorDemos": {
+   "corruptedBoundary": {
+    "state": "ERROR",
+    "stoppedAt": "integrity",
+    "testsRunBeforeHalt": 1,
+    "probeRefused": true
+   },
+   "corruptedKat": {
+    "state": "ERROR",
+    "stoppedAt": "CAST HKDF-SHA-256/1",
+    "testsRunBeforeHalt": 6,
+    "probeRefused": true
+   }
+  }
+ }
+}

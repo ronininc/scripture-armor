@@ -1,0 +1,326 @@
+{
+  "label": "all-internalProjection",
+  "files": [
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-KEM"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-KEM-encapDecap-FIPS203/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-KEM"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-KEM-encapDecap-FIPS203-tr1/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-KEM"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-DSA-keyGen-FIPS204/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-DSA"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-DSA-sigGen-FIPS204/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-DSA"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-DSA-sigGen-FIPS204-tr1/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-DSA"
+    },
+    {
+      "path": "acvp-repo/gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json",
+      "vsId": 42,
+      "algorithm": "ML-DSA"
+    }
+  ],
+  "kem": {
+    "ML-KEM-512": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapInterop": {
+        "gradeable": {
+          "pass": 50,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decaps": {
+        "gradeable": {
+          "pass": 30,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decapsKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      }
+    },
+    "ML-KEM-768": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapInterop": {
+        "gradeable": {
+          "pass": 50,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decaps": {
+        "gradeable": {
+          "pass": 30,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decapsKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      }
+    },
+    "ML-KEM-1024": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapInterop": {
+        "gradeable": {
+          "pass": 50,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decaps": {
+        "gradeable": {
+          "pass": 30,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "decapsKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "encapKeyCheckProxy": {
+        "gradeable": {
+          "pass": 20,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      }
+    }
+  },
+  "dsa": {
+    "ML-DSA-44": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "sigGen": {
+        "gradeable": {
+          "pass": 8,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 352,
+          "reasons": {
+            "non-empty context": 82,
+            "preHash": 90,
+            "externalMu": 90,
+            "internal interface": 90
+          }
+        }
+      },
+      "sigVer": {
+        "gradeable": {
+          "pass": 1,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 59,
+          "reasons": {
+            "non-empty context": 14,
+            "preHash": 15,
+            "externalMu": 15,
+            "internal interface": 15
+          }
+        }
+      }
+    },
+    "ML-DSA-65": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "sigGen": {
+        "gradeable": {
+          "pass": 6,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 354,
+          "reasons": {
+            "non-empty context": 84,
+            "preHash": 90,
+            "externalMu": 90,
+            "internal interface": 90
+          }
+        }
+      },
+      "sigVer": {
+        "gradeable": {
+          "pass": 1,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 59,
+          "reasons": {
+            "non-empty context": 14,
+            "preHash": 15,
+            "externalMu": 15,
+            "internal interface": 15
+          }
+        }
+      }
+    },
+    "ML-DSA-87": {
+      "keyGen": {
+        "gradeable": {
+          "pass": 25,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 0,
+          "reasons": {}
+        }
+      },
+      "sigGen": {
+        "gradeable": {
+          "pass": 7,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 353,
+          "reasons": {
+            "non-empty context": 83,
+            "preHash": 90,
+            "externalMu": 90,
+            "internal interface": 90
+          }
+        }
+      },
+      "sigVer": {
+        "gradeable": {
+          "pass": 1,
+          "fail": 0
+        },
+        "notGradeable": {
+          "count": 59,
+          "reasons": {
+            "non-empty context": 14,
+            "preHash": 15,
+            "externalMu": 15,
+            "internal interface": 15
+          }
+        }
+      }
+    }
+  }
+}

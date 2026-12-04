@@ -1,0 +1,788 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of the ACVP test apparatus; no NIST server, lab, or certificate is involved.",
+ "vsId": 42,
+ "algorithm": "ML-DSA",
+ "mode": "sigVer",
+ "testGroups": [
+  {
+   "tgId": 1,
+   "tests": [
+    {
+     "tcId": 1,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 2,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 3,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 4,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 5,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 6,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 7,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 8,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 9,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 10,
+     "testPassed": false
+    },
+    {
+     "tcId": 11,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 12,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 13,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 14,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 15,
+     "deferred": "non-empty context"
+    }
+   ]
+  },
+  {
+   "tgId": 2,
+   "tests": [
+    {
+     "tcId": 16,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 17,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 18,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 19,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 20,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 21,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 22,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 23,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 24,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 25,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 26,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 27,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 28,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 29,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 30,
+     "deferred": "preHash"
+    }
+   ]
+  },
+  {
+   "tgId": 3,
+   "tests": [
+    {
+     "tcId": 31,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 32,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 33,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 34,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 35,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 36,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 37,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 38,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 39,
+     "testPassed": false
+    },
+    {
+     "tcId": 40,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 41,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 42,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 43,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 44,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 45,
+     "deferred": "non-empty context"
+    }
+   ]
+  },
+  {
+   "tgId": 4,
+   "tests": [
+    {
+     "tcId": 46,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 47,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 48,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 49,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 50,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 51,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 52,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 53,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 54,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 55,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 56,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 57,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 58,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 59,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 60,
+     "deferred": "preHash"
+    }
+   ]
+  },
+  {
+   "tgId": 5,
+   "tests": [
+    {
+     "tcId": 61,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 62,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 63,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 64,
+     "testPassed": false
+    },
+    {
+     "tcId": 65,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 66,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 67,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 68,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 69,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 70,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 71,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 72,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 73,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 74,
+     "deferred": "non-empty context"
+    },
+    {
+     "tcId": 75,
+     "deferred": "non-empty context"
+    }
+   ]
+  },
+  {
+   "tgId": 6,
+   "tests": [
+    {
+     "tcId": 76,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 77,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 78,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 79,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 80,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 81,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 82,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 83,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 84,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 85,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 86,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 87,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 88,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 89,
+     "deferred": "preHash"
+    },
+    {
+     "tcId": 90,
+     "deferred": "preHash"
+    }
+   ]
+  },
+  {
+   "tgId": 7,
+   "tests": [
+    {
+     "tcId": 91,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 92,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 93,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 94,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 95,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 96,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 97,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 98,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 99,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 100,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 101,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 102,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 103,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 104,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 105,
+     "deferred": "externalMu"
+    }
+   ]
+  },
+  {
+   "tgId": 8,
+   "tests": [
+    {
+     "tcId": 106,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 107,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 108,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 109,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 110,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 111,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 112,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 113,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 114,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 115,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 116,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 117,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 118,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 119,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 120,
+     "deferred": "internal interface"
+    }
+   ]
+  },
+  {
+   "tgId": 9,
+   "tests": [
+    {
+     "tcId": 121,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 122,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 123,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 124,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 125,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 126,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 127,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 128,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 129,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 130,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 131,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 132,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 133,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 134,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 135,
+     "deferred": "externalMu"
+    }
+   ]
+  },
+  {
+   "tgId": 10,
+   "tests": [
+    {
+     "tcId": 136,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 137,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 138,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 139,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 140,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 141,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 142,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 143,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 144,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 145,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 146,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 147,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 148,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 149,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 150,
+     "deferred": "internal interface"
+    }
+   ]
+  },
+  {
+   "tgId": 11,
+   "tests": [
+    {
+     "tcId": 151,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 152,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 153,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 154,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 155,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 156,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 157,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 158,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 159,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 160,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 161,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 162,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 163,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 164,
+     "deferred": "externalMu"
+    },
+    {
+     "tcId": 165,
+     "deferred": "externalMu"
+    }
+   ]
+  },
+  {
+   "tgId": 12,
+   "tests": [
+    {
+     "tcId": 166,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 167,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 168,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 169,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 170,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 171,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 172,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 173,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 174,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 175,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 176,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 177,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 178,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 179,
+     "deferred": "internal interface"
+    },
+    {
+     "tcId": 180,
+     "deferred": "internal interface"
+    }
+   ]
+  }
+ ]
+}

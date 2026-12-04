@@ -1,0 +1,25 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+ "boundary": [
+  {
+   "path": "/home/hatch/workspace/scripture-armor-v2/armor.mjs",
+   "sha256": "d5365c48e93488090136a2f5ba860209936eeae7f043eb9a45545c38f71f2365",
+   "bytes": 125143
+  }
+ ],
+ "algorithmInventory": [
+  "ML-KEM-768",
+  "ML-DSA-65",
+  "X25519",
+  "Ed25519",
+  "ChaCha20-Poly1305",
+  "HKDF-SHA-256",
+  "HMAC-SHA-256",
+  "SHA-256"
+ ],
+ "notInBoundary": "AES and SHA-512: absent from armor.mjs and from every top-level .mjs in scripture-armor-v2 (grep for createCipheriv('aes / createHash('sha512 across armor.mjs, vaultd.mjs, airlock.mjs, cell.mjs, scan.mjs returns no hits; daemon files use only SHA-256/HMAC-SHA-256/HKDF-SHA-256 and consume armor.mjs for the rest). No KAT is owed for algorithms the boundary does not implement.",
+ "runtime": {
+  "node": "v24.22.1",
+  "openssl": "3.5.9"
+ }
+}

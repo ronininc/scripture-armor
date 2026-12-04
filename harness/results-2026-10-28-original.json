@@ -1,0 +1,172 @@
+{
+  "meta": {
+    "node": "v24.22.1",
+    "openssl": "3.5.9"
+  },
+  "kem": {
+    "ML-KEM-512": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "decaps": {
+        "pass": 10,
+        "total": 10
+      },
+      "encapInterop": {
+        "pass": 25,
+        "total": 25
+      },
+      "encapKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      },
+      "decapsKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      }
+    },
+    "ML-KEM-768": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "decaps": {
+        "pass": 10,
+        "total": 10
+      },
+      "encapInterop": {
+        "pass": 25,
+        "total": 25
+      },
+      "encapKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      },
+      "decapsKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      }
+    },
+    "ML-KEM-1024": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "decaps": {
+        "pass": 10,
+        "total": 10
+      },
+      "encapInterop": {
+        "pass": 25,
+        "total": 25
+      },
+      "encapKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      },
+      "decapsKeyCheckProxy": {
+        "pass": 10,
+        "total": 10
+      }
+    }
+  },
+  "dsa": {
+    "ML-DSA-44": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "sigVer_gradeable": {
+        "pass": 1,
+        "total": 1
+      },
+      "sigVer_notGradeable": {
+        "count": 59,
+        "reasons": {
+          "non-empty context: Node sign/verify expose no context parameter": 14,
+          "preHash (HashML-DSA): mode not exposed by Node one-shot sign/verify (provider rejects digest-named calls)": 15,
+          "externalMu: vector supplies mu, Node API takes only a message": 15,
+          "internal interface: ACVP signs the raw message as M-prime; Node exposes only the external interface (proven by reference-impl check)": 15
+        }
+      },
+      "sigGen_gradeable": {
+        "pass": 3,
+        "total": 3
+      },
+      "sigGen_notGradeable": {
+        "count": 117,
+        "reasons": {
+          "non-empty context: Node sign exposes no context parameter": 27,
+          "preHash (HashML-DSA): not exposed by Node one-shot sign/verify": 30,
+          "externalMu: vector supplies mu, Node API takes only a message": 30,
+          "internal interface: expected signature uses raw-message M-prime formatting Node cannot produce": 30
+        }
+      }
+    },
+    "ML-DSA-65": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "sigVer_gradeable": {
+        "pass": 1,
+        "total": 1
+      },
+      "sigVer_notGradeable": {
+        "count": 59,
+        "reasons": {
+          "non-empty context: Node sign/verify expose no context parameter": 14,
+          "preHash (HashML-DSA): mode not exposed by Node one-shot sign/verify (provider rejects digest-named calls)": 15,
+          "externalMu: vector supplies mu, Node API takes only a message": 15,
+          "internal interface: ACVP signs the raw message as M-prime; Node exposes only the external interface (proven by reference-impl check)": 15
+        }
+      },
+      "sigGen_gradeable": {
+        "pass": 2,
+        "total": 2
+      },
+      "sigGen_notGradeable": {
+        "count": 118,
+        "reasons": {
+          "non-empty context: Node sign exposes no context parameter": 28,
+          "preHash (HashML-DSA): not exposed by Node one-shot sign/verify": 30,
+          "externalMu: vector supplies mu, Node API takes only a message": 30,
+          "internal interface: expected signature uses raw-message M-prime formatting Node cannot produce": 30
+        }
+      }
+    },
+    "ML-DSA-87": {
+      "keyGen": {
+        "pass": 25,
+        "total": 25
+      },
+      "sigVer_gradeable": {
+        "pass": 1,
+        "total": 1
+      },
+      "sigVer_notGradeable": {
+        "count": 59,
+        "reasons": {
+          "non-empty context: Node sign/verify expose no context parameter": 14,
+          "preHash (HashML-DSA): mode not exposed by Node one-shot sign/verify (provider rejects digest-named calls)": 15,
+          "externalMu: vector supplies mu, Node API takes only a message": 15,
+          "internal interface: ACVP signs the raw message as M-prime; Node exposes only the external interface (proven by reference-impl check)": 15
+        }
+      },
+      "sigGen_gradeable": {
+        "pass": 3,
+        "total": 3
+      },
+      "sigGen_notGradeable": {
+        "count": 117,
+        "reasons": {
+          "non-empty context: Node sign exposes no context parameter": 27,
+          "preHash (HashML-DSA): not exposed by Node one-shot sign/verify": 30,
+          "externalMu: vector supplies mu, Node API takes only a message": 30,
+          "internal interface: expected signature uses raw-message M-prime formatting Node cannot produce": 30
+        }
+      }
+    }
+  }
+}

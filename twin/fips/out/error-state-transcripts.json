@@ -1,0 +1,80 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+ "demoA": {
+  "scenario": "one byte flipped in a scratch copy of armor.mjs",
+  "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+  "boundary": "/tmp/fips-twin-qYCWMi/armor-corrupted.mjs",
+  "state": "ERROR",
+  "tests": [
+   {
+    "id": "INTEGRITY-HMAC-SHA-256",
+    "kind": "integrity",
+    "fipsRef": "FIPS 140-3 §4.10.1 (pre-operational software/firmware integrity test)",
+    "result": "failed",
+    "detail": "boundary sha256=382c49b8eb68f712… hmac match=false"
+   }
+  ],
+  "probe": {
+   "attempted": true,
+   "refused": true,
+   "reason": "module in ERROR state — data output inhibited (FIPS 140-3 §4.10)"
+  },
+  "errorStage": "integrity"
+ },
+ "demoB": {
+  "scenario": "one hex digit flipped in the HKDF KAT expected value (boundary intact)",
+  "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of FIPS 140-3 self-tests; no CMVP validation is claimed or implied.",
+  "boundary": "/home/hatch/workspace/scripture-armor-v2/armor.mjs",
+  "state": "ERROR",
+  "tests": [
+   {
+    "id": "INTEGRITY-HMAC-SHA-256",
+    "kind": "integrity",
+    "fipsRef": "FIPS 140-3 §4.10.1 (pre-operational software/firmware integrity test)",
+    "result": "passed",
+    "detail": "boundary sha256=d5365c48e9348809… hmac match=true"
+   },
+   {
+    "id": "KAT:SHA-256/1",
+    "kind": "CAST",
+    "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+    "result": "passed",
+    "detail": "FIPS 180-4 example (one-block); got BA7816BF8F01CFEA414140DE…"
+   },
+   {
+    "id": "KAT:SHA-256/2",
+    "kind": "CAST",
+    "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+    "result": "passed",
+    "detail": "FIPS 180-4 example (two-block, 448-bit message); got 248D6A61D20638B8E5C02693…"
+   },
+   {
+    "id": "KAT:HMAC-SHA-256/1",
+    "kind": "CAST",
+    "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+    "result": "passed",
+    "detail": "RFC 4231 Test Case 1; got B0344C61D8DB38535CA8AFCE…"
+   },
+   {
+    "id": "KAT:HMAC-SHA-256/2",
+    "kind": "CAST",
+    "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+    "result": "passed",
+    "detail": "RFC 4231 Test Case 2; got 5BDCC146BF60754E6A042426…"
+   },
+   {
+    "id": "KAT:HKDF-SHA-256/1",
+    "kind": "CAST",
+    "fipsRef": "FIPS 140-3 §4.10.1 / SP 800-140F CAST (KAT)",
+    "result": "failed",
+    "detail": "RFC 5869 Test Case 1; got 3CB25F25FAACD57A90434F64…"
+   }
+  ],
+  "probe": {
+   "attempted": true,
+   "refused": true,
+   "reason": "module in ERROR state — data output inhibited (FIPS 140-3 §4.10)"
+  },
+  "errorStage": "CAST HKDF-SHA-256/1"
+ }
+}

@@ -1,0 +1,821 @@
+{
+ "_provenance": "LOCAL TWIN — NOT A NIST ISSUANCE. Local reconstruction of the ACVP test apparatus; no NIST server, lab, or certificate is involved.",
+ "session": "ACVP server twin — local session",
+ "ranAt": "2026-10-28T11:10:28.069Z",
+ "runtime": {
+  "node": "v24.22.1",
+  "openssl": "3.5.9"
+ },
+ "vectorSource": {
+  "repo": "usnistgov/ACVP-Server",
+  "commit": "975de31eb83d87039ec88934fdc47d8c312b892d",
+  "tree": "acvp-repo/gen-val/json-files @ pinned checkout (HEAD verified)"
+ },
+ "censusCheck": {
+  "expected": {
+   "cases": 1770,
+   "passed": 534,
+   "failed": 0,
+   "notGradeable": 1236
+  },
+  "reproduced": true
+ },
+ "replay": {
+  "cases": 1770,
+  "gradeable": 534,
+  "passed": 534,
+  "failed": 0,
+  "notGradeable": 1236,
+  "byteExactPassed": 240
+ },
+ "fresh": {
+  "cases": 375,
+  "gradeable": 345,
+  "passed": 345,
+  "failed": 0,
+  "notGradeable": 30,
+  "byteExactPassed": 225
+ },
+ "sessions": [
+  {
+   "origin": "replay",
+   "name": "ML-KEM-keyGen-FIPS203",
+   "vsId": 42,
+   "algorithm": "ML-KEM",
+   "mode": "keyGen",
+   "sourceSha256": "d7a62a2c3476957f56dd8d24f9004ea6776ccfe995ffe71a65bb9506dc9c7b1b",
+   "cells": {
+    "ML-KEM-512|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-KEM-encapDecap-FIPS203",
+   "vsId": 42,
+   "algorithm": "ML-KEM",
+   "mode": "encapDecap",
+   "sourceSha256": "a556952ce869bb89c3a3196a701dad89647c193a34c86eafb61a9d710d5b810f",
+   "cells": {
+    "ML-KEM-512|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|decaps": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 10,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|decaps": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 10,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|decaps": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 10,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 165,
+    "gradeable": 165,
+    "passed": 165,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 30
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-KEM-encapDecap-FIPS203-tr1",
+   "vsId": 42,
+   "algorithm": "ML-KEM",
+   "mode": "encapDecap",
+   "sourceSha256": "5e88fbd351dc2915b2ab399f5dffd269e1cdbdd0186103ab0e90b374cf592187",
+   "cells": {
+    "ML-KEM-512|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|encapInterop": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|decaps": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 20,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|decaps": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 20,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|decaps": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 20,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|decapsKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|encapKeyCheckProxy": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 195,
+    "gradeable": 195,
+    "passed": 195,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 60
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-DSA-keyGen-FIPS204",
+   "vsId": 42,
+   "algorithm": "ML-DSA",
+   "mode": "keyGen",
+   "sourceSha256": "e67ee6540d40e11506c3c4e3b1f79fc1cefcd49820db99fc61f87cc8ba463baf",
+   "cells": {
+    "ML-DSA-44|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-DSA-65|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-DSA-87|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-DSA-sigGen-FIPS204",
+   "vsId": 42,
+   "algorithm": "ML-DSA",
+   "mode": "sigGen",
+   "sourceSha256": "72dcaf5f69853ca267ccd16af9cb40949786aca0fcfbf05d1ebeba132b93af22",
+   "cells": {
+    "ML-DSA-44|sigGen": {
+     "cases": 120,
+     "gradeable": 3,
+     "passed": 3,
+     "failed": 0,
+     "notGradeable": 117,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 27,
+      "preHash": 30,
+      "externalMu": 30,
+      "internal interface": 30
+     }
+    },
+    "ML-DSA-65|sigGen": {
+     "cases": 120,
+     "gradeable": 2,
+     "passed": 2,
+     "failed": 0,
+     "notGradeable": 118,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 28,
+      "preHash": 30,
+      "externalMu": 30,
+      "internal interface": 30
+     }
+    },
+    "ML-DSA-87|sigGen": {
+     "cases": 120,
+     "gradeable": 3,
+     "passed": 3,
+     "failed": 0,
+     "notGradeable": 117,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 27,
+      "preHash": 30,
+      "externalMu": 30,
+      "internal interface": 30
+     }
+    }
+   },
+   "totals": {
+    "cases": 360,
+    "gradeable": 8,
+    "passed": 8,
+    "failed": 0,
+    "notGradeable": 352,
+    "byteExactPassed": 0
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-DSA-sigGen-FIPS204-tr1",
+   "vsId": 42,
+   "algorithm": "ML-DSA",
+   "mode": "sigGen",
+   "sourceSha256": "b61576c765b1eb0e6a667a67a68380df944592be8740f9c020c9ea5a89136f18",
+   "cells": {
+    "ML-DSA-44|sigGen": {
+     "cases": 240,
+     "gradeable": 5,
+     "passed": 5,
+     "failed": 0,
+     "notGradeable": 235,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 55,
+      "preHash": 60,
+      "externalMu": 60,
+      "internal interface": 60
+     }
+    },
+    "ML-DSA-65|sigGen": {
+     "cases": 240,
+     "gradeable": 4,
+     "passed": 4,
+     "failed": 0,
+     "notGradeable": 236,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 56,
+      "preHash": 60,
+      "externalMu": 60,
+      "internal interface": 60
+     }
+    },
+    "ML-DSA-87|sigGen": {
+     "cases": 240,
+     "gradeable": 4,
+     "passed": 4,
+     "failed": 0,
+     "notGradeable": 236,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 56,
+      "preHash": 60,
+      "externalMu": 60,
+      "internal interface": 60
+     }
+    }
+   },
+   "totals": {
+    "cases": 720,
+    "gradeable": 13,
+    "passed": 13,
+    "failed": 0,
+    "notGradeable": 707,
+    "byteExactPassed": 0
+   }
+  },
+  {
+   "origin": "replay",
+   "name": "ML-DSA-sigVer-FIPS204",
+   "vsId": 42,
+   "algorithm": "ML-DSA",
+   "mode": "sigVer",
+   "sourceSha256": "47cdd6314c7f746d02421ffcba89d4dbc7bb875ac49e07a029fdfc26fba55437",
+   "cells": {
+    "ML-DSA-44|sigVer": {
+     "cases": 60,
+     "gradeable": 1,
+     "passed": 1,
+     "failed": 0,
+     "notGradeable": 59,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 14,
+      "preHash": 15,
+      "externalMu": 15,
+      "internal interface": 15
+     }
+    },
+    "ML-DSA-65|sigVer": {
+     "cases": 60,
+     "gradeable": 1,
+     "passed": 1,
+     "failed": 0,
+     "notGradeable": 59,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 14,
+      "preHash": 15,
+      "externalMu": 15,
+      "internal interface": 15
+     }
+    },
+    "ML-DSA-87|sigVer": {
+     "cases": 60,
+     "gradeable": 1,
+     "passed": 1,
+     "failed": 0,
+     "notGradeable": 59,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "non-empty context": 14,
+      "preHash": 15,
+      "externalMu": 15,
+      "internal interface": 15
+     }
+    }
+   },
+   "totals": {
+    "cases": 180,
+    "gradeable": 3,
+    "passed": 3,
+    "failed": 0,
+    "notGradeable": 177,
+    "byteExactPassed": 0
+   }
+  },
+  {
+   "origin": "fresh",
+   "name": "ML-DSA-keyGen-FIPS204",
+   "vsId": 910003,
+   "algorithm": "ML-DSA",
+   "mode": "keyGen",
+   "sourceSha256": "a3df59a67323a57aca5e3d8ff15b0ae77c1e773bfa7ab37cc976cf8d33635ced",
+   "cells": {
+    "ML-DSA-44|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-DSA-65|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-DSA-87|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  },
+  {
+   "origin": "fresh",
+   "name": "ML-DSA-sigGen-FIPS204",
+   "vsId": 910004,
+   "algorithm": "ML-DSA",
+   "mode": "sigGen",
+   "sourceSha256": "9c91338ad67d3570696c866d8aa8e1a403cf2c89037aa07c46bf32391b84ad97",
+   "cells": {
+    "ML-DSA-44|sigGen": {
+     "cases": 20,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 10,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "internal interface": 10
+     }
+    },
+    "ML-DSA-65|sigGen": {
+     "cases": 20,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 10,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "internal interface": 10
+     }
+    },
+    "ML-DSA-87|sigGen": {
+     "cases": 20,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 10,
+     "byteExactPassed": 0,
+     "ugReasons": {
+      "internal interface": 10
+     }
+    }
+   },
+   "totals": {
+    "cases": 60,
+    "gradeable": 30,
+    "passed": 30,
+    "failed": 0,
+    "notGradeable": 30,
+    "byteExactPassed": 0
+   }
+  },
+  {
+   "origin": "fresh",
+   "name": "ML-DSA-sigVer-FIPS204",
+   "vsId": 910005,
+   "algorithm": "ML-DSA",
+   "mode": "sigVer",
+   "sourceSha256": "5cea5c2822496a556416fdd98d4e0e4384647e3cfdb1afa66bdd6e18b85a2d41",
+   "cells": {
+    "ML-DSA-44|sigVer": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-DSA-65|sigVer": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-DSA-87|sigVer": {
+     "cases": 20,
+     "gradeable": 20,
+     "passed": 20,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 60,
+    "gradeable": 60,
+    "passed": 60,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 0
+   }
+  },
+  {
+   "origin": "fresh",
+   "name": "ML-KEM-encapDecap-FIPS203",
+   "vsId": 910002,
+   "algorithm": "ML-KEM",
+   "mode": "encapDecap",
+   "sourceSha256": "8029828f7bc1733b254a13cdfc76df782f6d758502656d6bb72238f42d46ea7d",
+   "cells": {
+    "ML-KEM-512|encapInterop": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-512|decaps": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|encapInterop": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|decaps": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|encapInterop": {
+     "cases": 10,
+     "gradeable": 10,
+     "passed": 10,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 0,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|decaps": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 105,
+    "gradeable": 105,
+    "passed": 105,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  },
+  {
+   "origin": "fresh",
+   "name": "ML-KEM-keyGen-FIPS203",
+   "vsId": 910001,
+   "algorithm": "ML-KEM",
+   "mode": "keyGen",
+   "sourceSha256": "c075f17bd25b692b68f8d2c79c2e77420d0c5bab92ce6563b689e415659b632e",
+   "cells": {
+    "ML-KEM-512|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-768|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    },
+    "ML-KEM-1024|keyGen": {
+     "cases": 25,
+     "gradeable": 25,
+     "passed": 25,
+     "failed": 0,
+     "notGradeable": 0,
+     "byteExactPassed": 25,
+     "ugReasons": {}
+    }
+   },
+   "totals": {
+    "cases": 75,
+    "gradeable": 75,
+    "passed": 75,
+    "failed": 0,
+    "notGradeable": 0,
+    "byteExactPassed": 75
+   }
+  }
+ ]
+}
