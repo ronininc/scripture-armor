@@ -878,7 +878,7 @@ hash to match.
 serves other devices (the iPhone) over the Headscale tailnet: loopback +
 tailnet IP only, DoH upstream (Quad9/Cloudflare), HaGeZi threat + tracker
 blocklists with an allowlist, and a hash-chained query/block log the
-beacon log can cite. Install with `sudo bash mac/install-dns-shield.sh`
+beacon log can cite. Install with `sudo bash mac/install-dns-shield.sh --install-and-start`
 (LaunchDaemon, `_scripturearmor` service account).
 `dns-profiles/dns-shield.mobileconfig` is the tunnel-off fallback.
 

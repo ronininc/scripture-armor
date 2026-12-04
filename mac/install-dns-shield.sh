@@ -8,7 +8,7 @@
 # tailnet IP. Pointing devices at it is a separate, explicit step
 # (Headscale dns.nameservers.global — see docs/dns-shield.md).
 #
-#   sudo bash mac/install-dns-shield.sh            install / upgrade
+#   sudo bash mac/install-dns-shield.sh --install-and-start  install / upgrade
 #   bash mac/install-dns-shield.sh --render-only   print the plist, change nothing
 #   sudo bash mac/install-dns-shield.sh --uninstall
 set -e
@@ -24,11 +24,13 @@ DAEMON_PLIST="/Library/LaunchDaemons/$LABEL.plist"
 NODE_BIN=""
 RENDER_ONLY=0
 UNINSTALL=0
+INSTALL_AND_START=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --node-bin) NODE_BIN="$2"; shift 2 ;;
     --render-only) RENDER_ONLY=1; shift ;;
+    --install-and-start) INSTALL_AND_START=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     --help|-h) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "error: unknown argument: $1" >&2; exit 2 ;;
@@ -53,6 +55,11 @@ render() {
       -e "s|__QUERY_LOG__|$QUERY_LOG|g" -e "s|__DAEMON_LOG__|$DAEMON_LOG|g" "$TEMPLATE"
 }
 if [ "$RENDER_ONLY" = "1" ]; then render; exit 0; fi
+if [ "$UNINSTALL" = "0" ] && [ "$INSTALL_AND_START" = "0" ]; then
+  echo "No changes made. --install-and-start creates a service account and a persistent launchd DNS service (RunAtLoad, KeepAlive)."
+  echo "Use --render-only to preview the service."
+  exit 2
+fi
 [ "$(id -u)" = "0" ] || { echo "error: must run as root (sudo)." >&2; exit 1; }
 
 if [ "$UNINSTALL" = "1" ]; then

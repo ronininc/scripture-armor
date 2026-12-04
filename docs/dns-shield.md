@@ -57,7 +57,7 @@ logged in to `https://headscale.ronininc.org`) and Node is installed.
 ```bash
 cd ~/path/to/scripture-armor && git fetch && git checkout dns-shield   # or main after merge
 bash mac/install-dns-shield.sh --render-only    # preview the LaunchDaemon, changes nothing
-sudo bash mac/install-dns-shield.sh              # service account + daemon
+sudo bash mac/install-dns-shield.sh --install-and-start  # service account + daemon
 tailscale ip -4                                  # the Mac's tailnet IP, e.g. 100.64.0.2
 ```
 

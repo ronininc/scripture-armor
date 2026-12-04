@@ -118,6 +118,13 @@ export function buildRcodeResponse(query, rcode) {
   head.writeUInt16BE(1, 4);
   return Buffer.concat([head, query.subarray(12, q.end)]);
 }
+// Use the classic UDP ceiling even with EDNS; larger answers remain available over TCP.
+export function limitUdpResponse(query, answer) {
+  if (answer.length <= 512) return answer;
+  const truncated = buildRcodeResponse(query, answer.readUInt16BE(2) & 0xf);
+  truncated.writeUInt16BE(truncated.readUInt16BE(2) | 0x0200, 2);
+  return truncated.length <= 512 ? truncated : null;
+}
 export const rcodeOf = (msg) => msg.readUInt16BE(2) & 0xf;
 const QTYPES = { 1: 'A', 2: 'NS', 5: 'CNAME', 6: 'SOA', 12: 'PTR', 15: 'MX', 16: 'TXT', 28: 'AAAA', 33: 'SRV', 64: 'SVCB', 65: 'HTTPS' };
 
@@ -305,7 +312,7 @@ export class DnsShield {
     const udp = dgram.createSocket({ type, reuseAddr: false });
     let tcp;
     try {
-      udp.on('message', async (m, r) => { const out = await this.resolve(m, r.address); if (out) udp.send(out, r.port, r.address); });
+      udp.on('message', async (m, r) => { const out = await this.resolve(m, r.address); const wire = out && limitUdpResponse(m, out); if (wire) udp.send(wire, r.port, r.address); });
       await new Promise((res, rej) => { udp.once('error', rej); udp.bind(this.port, addr, () => { udp.off('error', rej); res(); }); });
       udp.on('error', (e) => this.say(`udp ${addr}: ${e.message}`));
       const port = this.port || udp.address().port; // tests: TCP shares UDP's random port

@@ -9,7 +9,7 @@ import net from 'node:net';
 import dgram from 'node:dgram';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DnsShield, Filter, QueryLog, createResolver, buildQuery, buildRcodeResponse, verifyLog } from '../dns-shield.mjs';
+import { DnsShield, Filter, QueryLog, createResolver, buildQuery, buildRcodeResponse, limitUdpResponse, verifyLog } from '../dns-shield.mjs';
 
 const SOURCE = fileURLToPath(new URL('../dns-shield.mjs', import.meta.url));
 const temp = (t) => {
@@ -190,4 +190,14 @@ test('corrupt or incomplete final records fail closed without altering evidence'
     assert.throws(() => new QueryLog(file), /DNS log/i);
     assert.equal(fs.readFileSync(file, 'utf8'), text);
   }
+});
+
+test('oversized UDP answers carry TC and the original question', () => {
+  const query = buildQuery('large.example', 16);
+  const answer = Buffer.concat([buildRcodeResponse(query, 0), Buffer.alloc(600)]);
+  const wire = limitUdpResponse(query, answer);
+  assert.equal(wire.readUInt16BE(2) & 0x0200, 0x0200);
+  assert.deepEqual(wire.subarray(12), query.subarray(12));
+  assert.equal(wire.readUInt16BE(6), 0);
+  assert(wire.length <= 512);
 });
