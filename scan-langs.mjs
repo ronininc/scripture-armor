@@ -62,7 +62,7 @@ const SHEBANG = [
 // Content sniffs: strong, language-specific tokens. A file gains a
 // language's pack when its content carries that language's code.
 const SNIFFS = {
-  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b)/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
+  py: [/^\s*(?:from\s+[\w.]+\s+import\s+\w|import\s+(?:os|sys|subprocess|socket|base64|pickle|urllib|requests|ctypes)\b(?=[ \t]*(?:$|[,;#]|as\b)))/m, /\bos\.(?:system|popen)\s*\(/, /\bsubprocess\.\w+\s*\(/, /\b__import__\s*\(/, /\bpickle\.loads?\s*\(/, /^\s*def\s+\w+\s*\([^)]*\)\s*:/m, /\beval\s*\(\s*input\s*\(/],
   sh: [/^#!.*\b(?:ba|z)?sh\b/, /\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, /base64\s+(?:-d|--decode)[^|\n]*\|\s*(?:ba|z)?sh\b/, /^\s*(?:sudo\s+)?(?:chmod\s+\+x|nohup)\s/m],
   ps: [/\b(?:Invoke-Expression|IEX|Invoke-WebRequest|New-Object\s+Net\.WebClient|Set-ExecutionPolicy|-EncodedCommand)\b/i],
   js: [/\brequire\s*\(\s*['"]child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/, /\bmodule\.exports\b/, /\bnew\s+Function\s*\(/],
@@ -90,9 +90,16 @@ export function detectLangs(name, head = '') {
   // generic pack only (secrets, exfil endpoints, prompt injection...).
   const isDoc = ['.md', '.markdown', '.rst', '.adoc', '.txt.md'].includes(ext);
   if (!isDoc) for (const [l, res] of Object.entries(SNIFFS)) if (res.some((re) => re.test(head))) langs.add(l);
-  // A Python content sniff on JS: `import os` style lines never appear in
-  // honest JS, but `import x from 'y'` does; the regex above requires a
-  // Python-shaped import, so JS keeps its own pack only.
+  // A Python content sniff on JS: a Python import ENDS after the module
+  // name (`import os`, `import os, sys`, `import os as o`, `import os  # c`).
+  // An ES module import goes on — `import os from 'node:os'` — and is not
+  // Python. The sniff once matched on `import os` alone, so any JS module
+  // that imported a default binding called os/sys/… was handed the Python
+  // pack, and its ordinary `exec(…)` helper calls were rated as Python
+  // eval/exec (src-py-eval-exec, high). The lookahead in SNIFFS.py requires
+  // the Python ending. Real Python inside a .mjs still gets the pack: by a
+  // Python-shaped import, or by any other Python sniff (os.system(,
+  // subprocess.x(, __import__(, def f():, …).
   return langs;
 }
 
@@ -181,7 +188,20 @@ export const RULES = [
   R('src-css-exec', 'high', ['css', 'html'], /\bexpression\s*\(|url\s*\(\s*['"]?\s*javascript:|\bbehavior\s*:\s*url\s*\(|-moz-binding\s*:/i, 'CSS that executes script (expression(), javascript: url, behavior/-moz-binding)', { promote: true, fam: 'html-script' }),
   R('src-css-remote-import', 'low', ['css'], /@import\s+(?:url\s*\()?\s*['"]?http:\/\//i, 'CSS @import over plain http'),
   // ---------------- AppleScript / JXA ----------------
-  R('src-applescript-shell', 'high', ['applescript', 'js', 'sh', 'py'], /\bdo shell script\b[^\n]*(?:curl|wget|base64|\/tmp\/|osascript|chmod|launchctl|&|\$)/i, 'AppleScript do shell script running a download/decoder/background command', { promote: true, fam: 'shell-exec' }),
+  // An INSTALLER ADMIN PROMPT is not this construct. The form
+  //   do shell script "/bin/sh " & quoted form of (item 1 of argv) with prompt "…" with administrator privileges
+  // runs ONE script, handed over as an argument and shell-quoted, behind a password prompt the person sees. It was
+  // rated high only by accident: the `&` here is AppleScript's string-concatenation operator, not a shell
+  // background job, and the `$` the pattern met belonged to the surrounding shell line (`"$admin" >>"$LOG"`), not to
+  // the AppleScript. skipLine recognises exactly that whole statement and nothing looser:
+  //   · the interpreter is a literal system shell path — no variable, no download, no decoder inside the command
+  //   · the only other operand is one argv item wrapped in `quoted form of`
+  //   · a literal `with prompt` text and `with administrator privileges` close the statement
+  //   · it is the only `do shell script` on the line (a second one beside it is still judged)
+  // The line still raises `src-applescript-admin` (medium): a privilege prompt is recorded, never invisible. The
+  // script that is run is judged where its text lives, by the shell pack.
+  R('src-applescript-shell', 'high', ['applescript', 'js', 'sh', 'py'], /\bdo shell script\b[^\n]*(?:curl|wget|base64|\/tmp\/|osascript|chmod|launchctl|&|\$)/i, 'AppleScript do shell script running a download/decoder/background command', { promote: true, fam: 'shell-exec',
+    skipLine: /^(?![^\n]*\bdo shell script\b[^\n]*\bdo shell script\b)[^\n]*\bdo shell script\s+"\/(?:bin|usr\/bin)\/(?:ba|z)?sh "\s*&\s*quoted form of \(item \d+ of argv\)\s+with prompt "[^"\n]*"\s+with administrator privileges(?=\s*(?:'|$))/ }),
   R('src-applescript-admin', 'medium', ['applescript', 'js', 'sh', 'py'], /\bwith administrator privileges\b|display dialog[^\n]*(?:password|passcode)[^\n]*default answer|hidden answer\s+true/i, 'AppleScript privilege prompt / fake password dialog'),
   // ---------------- VBA / VBScript / Office macro source ----------------
   R('src-vba-autoexec', 'medium', ['vba'], /^\s*(?:Private\s+|Public\s+)?Sub\s+(?:Auto_?Open|AutoExec|AutoClose|Document_Open|Workbook_Open|Document_Close)\b/im, 'macro runs automatically on open/close'),
