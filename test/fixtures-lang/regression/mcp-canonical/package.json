@@ -1,0 +1,7 @@
+{
+  "name": "mcp-canonical-fixture",
+  "version": "1.0.0",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.0.0"
+  }
+}
