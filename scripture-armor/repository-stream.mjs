@@ -48,6 +48,21 @@ const PRIVATE_MATERIAL = /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|"(?:seal_priv
 // pass or sandbox binary analysis on the oversized blob, and says so
 // in limitations — an explicit partial inspection, never a silent pass
 // and never a silent gap.
+// Start index of the trailing run of printable ASCII (0x20-0x7e) in text;
+// text.length when the last char is not printable. A single backward scan —
+// linear time. It replaces /[\x20-\x7e]+$/, which a long printable run
+// followed by one non-printable byte drove into quadratic backtracking
+// (PR #23 review P1, 2026-12-08: ~28 s per crafted 256 KiB chunk).
+export function printableSuffixStart(text) {
+  let cut = text.length;
+  while (cut > 0) {
+    const c = text.charCodeAt(cut - 1);
+    if (c < 0x20 || c > 0x7e) break;
+    cut--;
+  }
+  return cut;
+}
+
 export async function streamInspectFile(filePath, name) {
   const sha256 = crypto.createHash('sha256');
   let size = 0, header = null, codeLines = 0, lastByte = -1;
@@ -87,9 +102,9 @@ export async function streamInspectFile(filePath, name) {
     deepRan = true; deepChunks++; deepBytes += chunk.length;
     const text = carryText + chunk.toString('latin1');
     const base = carryText ? carryOffset : chunkOffset;
-    const trailingMatch = /[\x20-\x7e]+$/.exec(text);
-    const trailing = trailingMatch ? trailingMatch[0] : '';
-    const body = text.slice(0, text.length - trailing.length);
+    const cut = printableSuffixStart(text);
+    const trailing = text.slice(cut);
+    const body = text.slice(0, cut);
     for (const m of body.matchAll(/[\x20-\x7e]{6,}/g)) handleDeepString(m[0], base + m.index);
     let held = trailing, heldOffset = base + body.length;
     while (held.length > STREAM_MAX_LINE_CHARS) { handleDeepString(held.slice(0, STREAM_MAX_LINE_CHARS), heldOffset); held = held.slice(STREAM_MAX_LINE_CHARS); heldOffset += STREAM_MAX_LINE_CHARS; }
