@@ -13,6 +13,8 @@
     "cell.mjs",
     "airlock.mjs",
     "scan.mjs",
+    "gate-scanners.mjs",
+    "arsenal-runner.mjs",
     "dashboard.mjs",
     "dashboard-view.mjs",
     "tool-catalog.json",

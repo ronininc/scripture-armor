@@ -13,7 +13,7 @@ test('release version is consistent across package, bundle, plist and visible in
   assert.match(fs.readFileSync(path.join(ROOT, 'build-standalone.mjs'), 'utf8'), new RegExp(`version: '${version.replaceAll('.', '\\.')}'`));
   const nativeBuild = fs.readFileSync(path.join(ROOT, 'mac', 'build-native-app.sh'), 'utf8');
   assert.equal((nativeBuild.match(new RegExp(`<string>${version.replaceAll('.', '\\.')}</string>`, 'g')) || []).length, 2);
-  assert.match(fs.readFileSync(path.join(ROOT, 'dashboard-view.mjs'), 'utf8'), new RegExp(`INSTALLER V${version.replaceAll('.', '\\.')}`));
+  assert.match(fs.readFileSync(path.join(ROOT, 'dashboard-view.mjs'), 'utf8'), /INSTALLER V\$\{version/);
 });
 
 test('macOS client is a real WKWebView pane with closed navigation and local service lifecycle', () => {
