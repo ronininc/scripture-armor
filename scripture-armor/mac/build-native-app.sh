@@ -1,0 +1,179 @@
+#!/bin/sh
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
+OUT=${1:-"$ARMOR/../dist/Scripture Armor.app"}
+GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
+JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
+
+test ! -e "$OUT" || { echo "release refused: output already exists: $OUT" >&2; exit 1; }
+APP_CONTENTS="$OUT/Contents"
+RESOURCES="$APP_CONTENTS/Resources"
+MACOS="$APP_CONTENTS/MacOS"
+mkdir -p "$RESOURCES" "$MACOS"
+
+ICON_SOURCE="$ARMOR/ui/scripture-armor-app-icon-dark.png"
+test -s "$ICON_SOURCE" || { echo "release refused: app icon source missing: $ICON_SOURCE" >&2; exit 1; }
+ICON_TMP=$(mktemp -d "${TMPDIR:-/tmp}/scripture-armor-icon.XXXXXX")
+trap 'rm -rf "$ICON_TMP"' EXIT HUP INT TERM
+ICONSET="$ICON_TMP/ScriptureArmor.iconset"
+mkdir -p "$ICONSET"
+for ICON_SPEC in \
+  '16 icon_16x16.png' '32 icon_16x16@2x.png' \
+  '32 icon_32x32.png' '64 icon_32x32@2x.png' \
+  '128 icon_128x128.png' '256 icon_128x128@2x.png' \
+  '256 icon_256x256.png' '512 icon_256x256@2x.png' \
+  '512 icon_512x512.png' '1024 icon_512x512@2x.png'
+do
+  ICON_SIZE=${ICON_SPEC%% *}
+  ICON_NAME=${ICON_SPEC#* }
+  sips -z "$ICON_SIZE" "$ICON_SIZE" "$ICON_SOURCE" --out "$ICONSET/$ICON_NAME" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$RESOURCES/ScriptureArmor.icns"
+
+swiftc -j 1 "$HERE/ScriptureArmorApp.swift" "$HERE/WebProbe.swift" "$HERE/LocalKeyAuthorization.swift" \
+  "$HERE/ProtectedIdentityVault.swift" "$HERE/ProtectedGenerationStore.swift" "$HERE/NativeKeyRotation.swift" \
+  -O -framework AppKit -framework WebKit -framework LocalAuthentication -framework Security \
+  -o "$MACOS/Scripture Armor"
+chmod 755 "$MACOS/Scripture Armor"
+
+# Flagship Part 2: the detached update helper is a separate
+# executable at Contents/Helpers/ArmorUpdateHelper. It is compiled
+# here, before the payload and signing steps, so the release
+# signing walk and the notary audit below cover it like every
+# other Mach-O in the bundle.
+mkdir -p "$APP_CONTENTS/Helpers"
+swiftc -j 1 "$HERE/ArmorUpdateHelper.swift" \
+  -O -o "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
+chmod 755 "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
+
+# Clone mode is opt-in and fails closed if the filesystem cannot clone.
+set --
+if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
+if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
+node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
+
+cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Scripture Armor</string>
+<key>CFBundleDisplayName</key><string>Scripture Armor</string>
+<key>CFBundleIdentifier</key><string>org.ronininc.scripture-armor</string>
+<key>CFBundleExecutable</key><string>Scripture Armor</string>
+<key>CFBundleIconFile</key><string>ScriptureArmor</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.3.0</string>
+<key>CFBundleVersion</key><string>1.3.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+
+plutil -lint "$APP_CONTENTS/Info.plist"
+if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
+  # Release signing (notarization seam, found 2026-11-23 in the log of
+  # submission af853956: the bundled JDK's libraries carried no valid
+  # Developer ID signature and no secure timestamp, because the build
+  # signed the app ad-hoc and the payload step left the JDK's upstream
+  # signatures untouched — local verify accepts any valid signature;
+  # Apple's notary demands the owner's Developer ID + a timestamp on
+  # every Mach-O). Every nested Mach-O is re-signed with the release
+  # identity and a secure timestamp, deepest first; the app itself is
+  # signed last, with the hardened runtime. Local builds without the
+  # identity set keep the fast ad-hoc sign below.
+  echo "release signing with: $SCRIPTURE_SIGN_IDENTITY"
+  # Entitlements for executables (round 2 of the notary log, submission
+  # 016c27b1: 67 x "The executable does not have the hardened runtime
+  # enabled" — the JDK launchers, jspawnhelper and the Ghidra natives).
+  # Every executable is signed with the hardened runtime; the JDK's
+  # executables also need the standard OpenJDK allowances below or the
+  # JVM cannot run under the runtime (no JIT, no unsigned code pages,
+  # no loading of the JDK's own libraries).
+  ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-entitlements.XXXXXX")
+  cat > "$ENTITLEMENTS" <<'ENTXML'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.allow-jit</key><true/>
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+<key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
+</dict></plist>
+ENTXML
+  MACHO_LIST=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-macho.XXXXXX")
+  find "$OUT" -type f > "$MACHO_LIST"
+  SIGN_FAILED=0
+  SIGN_COUNT=0
+  EXEC_COUNT=0
+  while IFS= read -r f; do
+    if file -b "$f" | grep -q 'Mach-O'; then
+      SIGN_COUNT=$((SIGN_COUNT + 1))
+      if file -b "$f" | grep -q 'Mach-O.*executable'; then
+        EXEC_COUNT=$((EXEC_COUNT + 1))
+        set -- --options runtime --entitlements "$ENTITLEMENTS"
+      else
+        set --
+      fi
+      if ! codesign --force --timestamp "$@" --sign "$SCRIPTURE_SIGN_IDENTITY" "$f"; then
+        printf 'signing failed: %s\n' "$f" >&2
+        SIGN_FAILED=1
+      fi
+    fi
+  done < "$MACHO_LIST"
+  [ "$SIGN_FAILED" = "0" ] || { echo "release refused: a nested binary failed release signing" >&2; exit 1; }
+  echo "release signed nested binaries: $SIGN_COUNT (executables with hardened runtime: $EXEC_COUNT)"
+  # codesign changes the bytes of every nested Mach-O. Refresh the payload
+  # integrity manifest after that mutation so first launch verifies the exact
+  # signed binaries that ship, not their pre-signing inputs.
+  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor"
+  codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
+  if ! codesign --verify --deep --strict --verbose=4 "$OUT"; then
+    printf 'release refused: strict signature verification failed for %s\n' "$OUT" >&2
+    exit 1
+  fi
+  # Notary audit (the anti-round-3 gate): re-walk every Mach-O in the
+  # finished bundle and check it against ALL of Apple's rules at once —
+  # Developer ID authority, a secure timestamp, and the hardened runtime
+  # on executables. Rounds 1 and 2 each fixed only the class the previous
+  # log showed and discovered the next class at Apple's door; this audit
+  # makes the build refuse to seal while any class remains, and names
+  # the offenders. (Archive-sealed binaries cannot be audited from the
+  # filesystem — the JDK's jmods are stripped in build-standalone for
+  # exactly that reason.)
+  AUDIT_FAILED=0
+  AUDIT_COUNT=0
+  while IFS= read -r f; do
+    if file -b "$f" | grep -q 'Mach-O'; then
+      AUDIT_COUNT=$((AUDIT_COUNT + 1))
+      if ! INFO=$(codesign -dv --verbose=4 "$f" 2>&1); then
+        printf 'audit: cannot read signature for %s\n%s\n' "$f" "$INFO" >&2
+        AUDIT_FAILED=$((AUDIT_FAILED + 1))
+        continue
+      fi
+      case "$INFO" in
+        *"Authority=Developer ID Application"*) ;;
+        *) echo "audit: no Developer ID authority: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+      esac
+      case "$INFO" in
+        *"Timestamp="*) ;;
+        *) echo "audit: no secure timestamp: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+      esac
+      if file -b "$f" | grep -q 'Mach-O.*executable'; then
+        case "$INFO" in
+          *"(runtime)"*) ;;
+          *) echo "audit: executable without hardened runtime: $f" >&2; AUDIT_FAILED=$((AUDIT_FAILED + 1)) ;;
+        esac
+      fi
+    fi
+  done < "$MACHO_LIST"
+  rm -f "$MACHO_LIST" "$ENTITLEMENTS"
+  [ "$AUDIT_COUNT" = "$SIGN_COUNT" ] || { echo "release refused: audit walked $AUDIT_COUNT Mach-O files, signing walked $SIGN_COUNT" >&2; exit 1; }
+  [ "$AUDIT_FAILED" = "0" ] || { echo "release refused: $AUDIT_FAILED notary-rule failures in the finished bundle (named above)" >&2; exit 1; }
+  echo "notary audit clean: $AUDIT_COUNT binaries carry Developer ID + timestamp; executables carry the hardened runtime"
+else
+  codesign --force --deep --sign - "$OUT"
+  codesign --verify --deep --strict --verbose=2 "$OUT"
+fi
+echo "built native pane: $OUT"

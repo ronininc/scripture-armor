@@ -15,3 +15,8 @@ addressbook.json
 # test scratch
 test/.tmp/
 dns-profiles/dns-shield.mobileconfig
+
+dist/
+
+# Third-party Colosseum tool trees are local-only and not published
+scripture-armor/tools/colosseum/

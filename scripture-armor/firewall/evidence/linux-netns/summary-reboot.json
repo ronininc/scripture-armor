@@ -1,0 +1,1594 @@
+{
+ "phase": "reboot",
+ "generatedBy": "firewall/netns/harness.mjs",
+ "scope": "Linux adapter in Linux network namespaces inside a disposable container. NOT a real user device.",
+ "total": 60,
+ "passed": 60,
+ "failed": [],
+ "records": [
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "offline-receipt-valid",
+   "observed": "offline-receipt-valid",
+   "evidence": {
+    "receipt": "valid",
+    "reason": "ok"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 2,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 6,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 4
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 1
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1504
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-valid-update-accepted",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "true",
+   "observed": "true",
+   "evidence": {
+    "applied": true,
+    "revision": 6,
+    "revisionTag": "p6.f1",
+    "bundleId": "TEST-pol-6"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "lapsed",
+   "observed": "lapsed",
+   "evidence": {
+    "receipt": "lapsed",
+    "reason": "receipt-expired"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 3
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1503
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-expired-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:lapsed"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "revoked",
+   "observed": "revoked",
+   "evidence": {
+    "receipt": "revoked",
+    "reason": "receipt-revoked"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 4,
+     "v6:ARMOR-OUT:armor:default-outbound": 4
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 4,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 1
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1503
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-revoked-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:revoked"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "invalid",
+   "observed": "invalid",
+   "evidence": {
+    "receipt": "invalid",
+    "reason": "tampered"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 2,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 4,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1502
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-tampered-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:invalid"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "invalid",
+   "observed": "invalid",
+   "evidence": {
+    "receipt": "invalid",
+    "reason": "wrong-device"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 3,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 1
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 8,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 3
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1503
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-wrong-device-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:invalid"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "clock-invalid",
+   "observed": "clock-invalid",
+   "evidence": {
+    "receipt": "clock-back",
+    "reason": "clock-back"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 3,
+     "v6:ARMOR-OUT:armor:default-outbound": 3
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 2,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1503
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-clock-back-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:clock-invalid"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-kernel-empty-before-restore",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "absent",
+   "observed": "absent",
+   "evidence": {
+    "INPUT": "absent",
+    "OUTPUT": "absent",
+    "FORWARD": "absent"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-lkg-restored",
+   "group": "reboot",
+   "direction": "-",
+   "expected": "true|p2.f1",
+   "observed": "true|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "vendor-signed",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "TEST-pol-2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-OUT": "armor:meta:p2.f1:23ac1bac3b3e403d",
+       "ARMOR-FWD": "armor:meta:p2.f1:23ac1bac3b3e403d"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-OUT": "armor:meta:p2.f1:f02302013adcde03",
+       "ARMOR-FWD": "armor:meta:p2.f1:f02302013adcde03"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-entitlement",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "receipt-issuer-not-provisioned",
+   "observed": "receipt-issuer-not-provisioned",
+   "evidence": {
+    "receipt": "issuer-key-not-provisioned",
+    "reason": "issuer-key-not-provisioned"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-out-tcp4-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-out-icmp6-malicious",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "icmp",
+   "target": "2001:db8::66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "sent": false,
+     "replied": false,
+     "error": "PermissionError:[Errno 1] Operation not permitted"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 1,
+     "v6:ARMOR-IN:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 4,
+     "v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v6:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-out-tcp6-normal",
+   "group": "offline-restart",
+   "direction": "outbound",
+   "family": "IPv6",
+   "protocol": "tcp",
+   "target": "fd00:beef::10",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "peerPacketsSeen": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03": 5,
+     "v6:ARMOR-IN:armor:established": 4,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-advert": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03": 7,
+     "v6:ARMOR-OUT:armor:established": 5,
+     "v6:ARMOR-OUT:armor:default-outbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-in-tcp4-unsolicited",
+   "group": "offline-restart",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "TimeoutError:timed out",
+     "ms": 1502
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d": 2,
+     "v4:ARMOR-IN:armor:default-inbound": 2
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-no-production-key-update-refused",
+   "group": "offline-restart",
+   "direction": "-",
+   "expected": "false",
+   "observed": "false",
+   "evidence": {
+    "applied": false,
+    "reason": "updates-not-permitted:receipt-issuer-not-provisioned"
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-local-only-restored-without-server",
+   "group": "local-first",
+   "direction": "-",
+   "expected": "true|owner-edit|p2.f1",
+   "observed": "true|owner-edit|p2.f1",
+   "evidence": {
+    "restored": true,
+    "slot": "current",
+    "source": "owner-edit",
+    "revision": 2,
+    "revisionTag": "p2.f1",
+    "bundleId": "local:owner-edit:2",
+    "currentProblem": null,
+    "interruptedApply": null,
+    "health": {
+     "healthy": true,
+     "revisionTag": "p2.f1",
+     "issues": [],
+     "hooks": {
+      "4": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      },
+      "6": {
+       "INPUT": "first",
+       "OUTPUT": "first",
+       "FORWARD": "first"
+      }
+     },
+     "markers": {
+      "4": {
+       "ARMOR-IN": "armor:meta:p2.f1:0edf9df6ae3a4ee4",
+       "ARMOR-OUT": "armor:meta:p2.f1:0edf9df6ae3a4ee4",
+       "ARMOR-FWD": "armor:meta:p2.f1:0edf9df6ae3a4ee4"
+      },
+      "6": {
+       "ARMOR-IN": "armor:meta:p2.f1:0878878405d63968",
+       "ARMOR-OUT": "armor:meta:p2.f1:0878878405d63968",
+       "ARMOR-FWD": "armor:meta:p2.f1:0878878405d63968"
+      }
+     }
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-local-only-out-tcp4-malicious",
+   "group": "local-first",
+   "direction": "outbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "203.0.113.66",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "peerPacketsSeen": false,
+    "app": {
+     "ok": false,
+     "connected": false,
+     "error": "OSError:[Errno 113] No route to host",
+     "ms": 0
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4": 1,
+     "v4:ARMOR-IN:armor:loopback": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4": 2,
+     "v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1": 1,
+     "v4:ARMOR-OUT:armor:loopback": 1,
+     "v6:ARMOR-IN:armor:meta:p2.f1:0878878405d63968": 1,
+     "v6:ARMOR-IN:armor:in-ndp-router-solicit": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:0878878405d63968": 1,
+     "v6:ARMOR-OUT:armor:default-outbound": 1
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-local-only-in-udp6-unsolicited",
+   "group": "local-first",
+   "direction": "inbound",
+   "family": "IPv6",
+   "protocol": "udp",
+   "target": "fd00::2",
+   "via": "inet",
+   "expected": "blocked",
+   "observed": "blocked",
+   "evidence": {
+    "deliveredToDeviceSocket": false,
+    "app": {
+     "ok": false,
+     "sent": true,
+     "replied": false,
+     "error": "TimeoutError:timed out"
+    },
+    "armorCounterDelta": {
+     "v6:ARMOR-IN:armor:meta:p2.f1:0878878405d63968": 2,
+     "v6:ARMOR-IN:armor:in-ndp-neighbor-solicit": 1,
+     "v6:ARMOR-IN:armor:default-inbound": 1,
+     "v6:ARMOR-OUT:armor:meta:p2.f1:0878878405d63968": 3,
+     "v6:ARMOR-OUT:armor:default-outbound": 3
+    }
+   },
+   "pass": true
+  },
+  {
+   "phase": "reboot",
+   "id": "reboot-local-only-in-tcp4-7070-owner-allowed",
+   "group": "local-first",
+   "direction": "inbound",
+   "family": "IPv4",
+   "protocol": "tcp",
+   "target": "10.0.0.2",
+   "via": "inet",
+   "expected": "allowed",
+   "observed": "allowed",
+   "evidence": {
+    "deliveredToDeviceSocket": true,
+    "app": {
+     "ok": true,
+     "connected": true,
+     "echo": "armor-probe",
+     "ms": 1
+    },
+    "armorCounterDelta": {
+     "v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4": 6,
+     "v4:ARMOR-IN:armor:established": 5,
+     "v4:ARMOR-IN:armor:owner-allow-7070": 1,
+     "v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4": 4,
+     "v4:ARMOR-OUT:armor:established": 4
+    }
+   },
+   "pass": true
+  }
+ ]
+}

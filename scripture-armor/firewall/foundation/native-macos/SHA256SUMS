@@ -1,0 +1,13 @@
+e4e0f0854925a49a1bb6d59471cd6c41992a6e7a725fd9a03267a8b88eaa5fa2  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FilterDataProvider.swift
+ae07b35ce31b2bee90d1749c8657b9dd81831c9a8790273cc400710e2661ff79  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FirewallPolicy.swift
+4e4a810329b6f47a92d5e61fec4ba963a64ce50df5cb1fd9a4d7b36f078eb87e  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/HostConfiguration.swift
+fd4fe1b87b8e06d79adf4559a64692ee56a89be332129161a78d5223eed8d860  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/NativeControl.swift
+57a25e43a83a8fd9ffb098a2aa48dc34620716505d7ec41d365f9ccac752e30c  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/NativeControlClangTest.swift
+9092c2f7a09881c08f85b72d5a3933f088c92d745e8ac9733833f9b1c0b2b894  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/PolicyRuntime.swift
+54cc116f3af52e2087caac7c514eaf0cbd71599e3cee82c89dd3e10f1f23859f  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/PolicyStore.swift
+aa98329a8cc38fad0f3b242697796a3509c58099e9efbc78a1e6f6d7190d329f  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/PolicyTests.swift
+1181a0b31777b7619658f8ee77c92dd2946df6d72ef0b0188ff36f9bef9d681e  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/PolicyTestsCombined.swift
+5b3244c507a4cbdf2c8e42cee38da8189655d7c3194e191e9ceaa82e7a74ea57  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/RuntimeTests.swift
+cf5be49428765e66c8a2b873516308e0768c605b212ba9e44cf6bbc10bba9601  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/StoreTests.swift
+677dc7b269fd6006bbb099a8a263b4d62302a997e204c4fccb6118363d575b91  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/XPCCombined.swift
+22e43d92da0cf2234481d74e4948f1505b0b3b269fd39983746c6f171517fbd8  /Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/XPCNegativeTest.swift
