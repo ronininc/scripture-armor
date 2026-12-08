@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SOURCE_COMPONENTS = [
+export const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'tool-catalog.json', 'tool-registry.json', 'credential-vault.mjs',
   'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
@@ -80,6 +80,13 @@ const SOURCE_COMPONENTS = [
   // registry bindings + stage runner ride the same wiring pass.
   'tools/colosseum',
 ];
+// Optional source components (PR #23 review P1, 2026-12-08): the Colosseum
+// fold-in trees are 4+ GB of third-party code kept out of the public repo
+// (.gitignore). When present in the checkout they stage exactly as before;
+// when absent the build continues WITHOUT the arsenal and says so loudly, so
+// a clean checkout builds. arsenal-runner.mjs already reports an unbound tool
+// whose executable is absent instead of failing the run.
+export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze(['tools/colosseum']);
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
 // line has always produced it. 'small' is the streaming flavor: the heavy
@@ -134,7 +141,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (fs.existsSync(out)) throw new Error(`release refused: output already exists: ${out}`);
 
 
-  stageStandaloneSources(out, { reaDir, flavor, cloneRuntimes: args.includes('--clone-runtimes') });
+  const staged = stageStandaloneSources(out, { reaDir, flavor, cloneRuntimes: args.includes('--clone-runtimes') });
   if (flavor === 'full') {
     copyRuntime(ghidraHome, path.join(out, 'tools', 'ghidra'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Route B (2026-11-05): the staged Ghidra is pruned per the manifest kept
@@ -186,6 +193,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.3.0', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`built ${out}: ${records.length} verified files`);
+  if (staged.omittedOptional.length) console.warn(`WARNING: this bundle was built WITHOUT optional component(s): ${staged.omittedOptional.join(', ')}`);
 
 }
 
@@ -202,12 +210,18 @@ export function refreshBundleManifest(out) {
   return manifest.files.length;
 }
 
-export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', cloneRuntimes = false } = {}) {
-  if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
-  if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
-  fs.mkdirSync(out, { recursive: true });
-  for (const rel of SOURCE_COMPONENTS) {
-    const source = path.join(HERE, rel);
+// Copy SOURCE_COMPONENTS from the checkout into a staged output. Exported
+// with root/components overridable so the optional-component rule is tested
+// on a tiny fixture instead of the multi-GB trees.
+export function stageSourceComponents(out, { root = HERE, components = SOURCE_COMPONENTS, optional = OPTIONAL_SOURCE_COMPONENTS, cloneRuntimes = false } = {}) {
+  const omittedOptional = [];
+  for (const rel of components) {
+    const source = path.join(root, rel);
+    if (!fs.existsSync(source) && optional.includes(rel)) {
+      omittedOptional.push(rel);
+      console.warn(`WARNING: optional component missing, building without it: ${rel} (${source} not found). The bundle will not carry the Colosseum arsenal; restore the trees into this checkout to include them.`);
+      continue;
+    }
     if (!fs.existsSync(source)) throw new Error(`release refused: mandatory component missing: ${rel}`);
     // dereference:false + verbatimSymlinks:true, the runtime copy's
     // own rule below: without them cpSync rewrites relative links
@@ -220,6 +234,14 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
       fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
     }
   }
+  return { omittedOptional };
+}
+
+export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', cloneRuntimes = false } = {}) {
+  if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
+  if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
+  fs.mkdirSync(out, { recursive: true });
+  const { omittedOptional } = stageSourceComponents(out, { cloneRuntimes });
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
   fs.writeFileSync(path.join(out, 'product.json'), JSON.stringify(flavor === 'small'
@@ -261,14 +283,17 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   fs.mkdirSync(path.join(out, 'rea'));
   for (const file of ['rea.mjs', 'rea-rules.mjs']) fs.copyFileSync(path.join(reaDir, file), path.join(out, 'rea', file), fs.constants.COPYFILE_EXCL);
 
-  const adapter = path.join(HERE, '..', 'lib', 'keychain-seal.mjs');
+  // The account-session adapter is package-local (lib/keychain-seal.mjs,
+  // byte-identical to the repo-level lib/ copy) and imported as
+  // './lib/keychain-seal.mjs', so the npm package and this bundle share one
+  // layout and nothing is rewritten at staging time.
+  const adapter = path.join(HERE, 'lib', 'keychain-seal.mjs');
+  if (!fs.existsSync(adapter)) throw new Error('release refused: mandatory component missing: lib/keychain-seal.mjs');
   fs.mkdirSync(path.join(out, 'lib'));
   fs.copyFileSync(adapter, path.join(out, 'lib', 'keychain-seal.mjs'), fs.constants.COPYFILE_EXCL);
-  const store = path.join(out, 'account-session-store.mjs');
-  const original = fs.readFileSync(store, 'utf8');
-  const needle = "from '../lib/keychain-seal.mjs'";
-  if (original.split(needle).length !== 2) throw new Error('release refused: unexpected account session adapter import');
-  fs.writeFileSync(store, original.replace(needle, "from './lib/keychain-seal.mjs'"));
+  const original = fs.readFileSync(path.join(out, 'account-session-store.mjs'), 'utf8');
+  if (original.split("from './lib/keychain-seal.mjs'").length !== 2 || original.includes("from '../lib/")) throw new Error('release refused: unexpected account session adapter import');
+  return { omittedOptional };
 }
 
 export function loadGhidraPruneManifest(manifestPath = path.join(HERE, 'ghidra-prune-manifest.json')) {

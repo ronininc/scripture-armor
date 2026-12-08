@@ -1,4 +1,7 @@
-import { runSecurity } from '../lib/keychain-seal.mjs';
+// Package-local copy of the repo-level lib/keychain-seal.mjs so the npm
+// package and the standalone bundle resolve the same path (PR #23 review P2).
+// test/package-closure.test.mjs keeps the copy byte-identical to lib/.
+import { runSecurity } from './lib/keychain-seal.mjs';
 
 export const ACCOUNT_SESSION_KEYCHAIN = Object.freeze({ service: 'com.ronininc.ronin-launcher.customer-session.v1', account: 'ronin-armor' });
 const valid = (record) => record?.schema === 'ronin.customer-session/v1'
