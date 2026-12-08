@@ -545,6 +545,7 @@ async function webTestResponse(input,res) {
       try {
         const fed = await recordBlocklistVerdicts({ identityDir, target: result.webTest.url, findings: result.webTest.findings, runId, lookup: async (host) => dnsPromises.lookup(host, { all: true, verbatim: true }) });
         if (fed.added.length) feed('firewall-blocklist', `Web test verdict condemned ${[...new Set(fed.added.map((e) => e.host))].join(', ')}: ${fed.added.length} address entr${fed.added.length === 1 ? 'y' : 'ies'} added to the firewall blocklist feed (${fed.feedPath}). The pf anchor takes the feed at the firewall layer's next anchor load.`);
+        if (fed.held && fed.held.length) feed('firewall-blocklist', 'Not blocked, held for your review: ' + fed.held.map((h) => h.host).join(', ') + ' — named only by in-page telemetry the native probe could not corroborate, so it was not added to the firewall blocklist feed. The finding stays in the report.');
         if (fed.unresolved.length) feed('firewall-blocklist', 'Condemned host(s) could not be resolved for the blocklist feed: ' + fed.unresolved.join(', ') + '. Nothing was recorded for them.');
       } catch (error) { feed('firewall-blocklist', 'The blocklist feed could not be written: ' + error.message); }
       // Arsenal wiring (2026-11-27, owner ruling: no inventory-only

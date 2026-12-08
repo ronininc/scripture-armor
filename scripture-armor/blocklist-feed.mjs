@@ -53,6 +53,11 @@ export function condemnedHosts(findings, target) {
   for (const f of Array.isArray(findings) ? findings : []) {
     if (!f || !['critical', 'high'].includes(f.severity)) continue;
     if (!['observed', 'shielded'].includes(f.basis)) continue;
+    // PR #23 review P1: page-world hook telemetry the native probe could not
+    // corroborate never drives automatic enforcement — a page could otherwise
+    // name an unrelated victim host and get its addresses blocked. Those
+    // findings stay in the report; heldHosts() lists them for owner review.
+    if (f.evidence === 'page-hook' && f.corroborated !== true) continue;
     let host = hostOf(f.location);
     if (!host && typeof f.location === 'string' && !f.location.includes('/')) host = f.location.toLowerCase();
     if (!host || host === 'localhost') continue;
@@ -62,6 +67,21 @@ export function condemnedHosts(findings, target) {
   return [...hosts.values()];
 }
 
+// Hosts named only by uncorroborated page-hook findings: reported, never
+// blocked automatically.
+export function heldHosts(findings) {
+  const held = new Map();
+  for (const f of Array.isArray(findings) ? findings : []) {
+    if (!f || !['critical', 'high'].includes(f.severity)) continue;
+    if (!['observed', 'shielded'].includes(f.basis)) continue;
+    if (!(f.evidence === 'page-hook' && f.corroborated !== true)) continue;
+    let host = hostOf(f.location);
+    if (!host && typeof f.location === 'string' && !f.location.includes('/')) host = f.location.toLowerCase();
+    if (!host || host === 'localhost' || held.has(host)) continue;
+    held.set(host, { host, rule: f.rule || 'unknown', severity: f.severity, reason: 'uncorroborated-page-telemetry' });
+  }
+  return [...held.values()];
+}
 function cidrFor(address) {
   const family = net.isIP(address);
   if (family === 4) return address + '/32';
@@ -91,7 +111,7 @@ export async function recordBlocklistVerdicts({ identityDir, target, findings, r
   const logPath = path.join(identityDir, BLOCKLIST_LOG_NAME);
   const feedPath = path.join(identityDir, BLOCKLIST_FEED_NAME);
   const condemned = condemnedHosts(findings, target);
-  const result = { added: [], unresolved: [], feedPath, logPath };
+  const result = { added: [], unresolved: [], held: heldHosts(findings), feedPath, logPath };
   if (!condemned.length || typeof lookup !== 'function') return result;
 
   const existing = readBlocklistLog(identityDir).entries;

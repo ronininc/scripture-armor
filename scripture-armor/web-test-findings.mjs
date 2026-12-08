@@ -105,17 +105,24 @@ export function compileWebTestFindings(probe, options = {}) {
   }
   const pageHost = hostOf(probe.url);
   const findings = [];
-  const push = (finding) => { if (findings.length < MAX_FINDINGS) findings.push(finding); };
+  const pushFinding = (finding) => { if (findings.length < MAX_FINDINGS) findings.push(finding); };
+  const push = pushFinding;
 
   // SHIELDED: requests the cell's guard stopped before they left.
   for (const request of probe.requests) {
     if (!request || request.blocked !== true || typeof request.url !== 'string') continue;
+    // Provenance (PR #23 review P1): a block reported by the page-world
+    // watcher is page telemetry; one read from the engine's own census is
+    // native. Only corroborated findings may drive automatic enforcement
+    // (blocklist-feed.mjs condemnedHosts).
+    const requestNative = request.source === 'native-census';
+    const provenance = { evidence: requestNative ? 'native' : 'page-hook', corroborated: requestNative };
     if (request.blockReason === 'local-network') {
-      push({ rule: 'web-local-network-attempt', severity: 'critical', title: 'Page tried to reach the local network', basis: 'shielded',
+      push({ ...provenance, rule: 'web-local-network-attempt', severity: 'critical', title: 'Page tried to reach the local network', basis: 'shielded',
         location: request.url,
         detail: 'The page tried to load a destination on the local or private network. The probe cell’s address guard blocked the request before it left the cell, so nothing on the network was reached. A public page has no ordinary reason to call into the visitor’s own network.' });
     } else {
-      push({ rule: 'web-request-blocked', severity: 'moderate', title: 'Page request blocked by the test cell', basis: 'shielded',
+      push({ ...provenance, rule: 'web-request-blocked', severity: 'moderate', title: 'Page request blocked by the test cell', basis: 'shielded',
         location: request.url,
         detail: `The probe cell blocked this request (${request.blockReason || 'policy'}). The attempt is recorded; the destination was never contacted.` });
     }
@@ -142,6 +149,13 @@ export function compileWebTestFindings(probe, options = {}) {
   // PROVEN: behavior watched while the page ran.
   for (const event of probe.events) {
     if (!event || typeof event.kind !== 'string') continue;
+    // Hook events are page-world telemetry unless the native probe
+    // corroborated the destination (resource-timing census or a native
+    // navigation attempt). Native events (redirect, download) are the
+    // engine's own observation.
+    const eventNative = event.source === 'native';
+    const evidence = { evidence: eventNative ? 'native' : 'page-hook', corroborated: eventNative || event.corroborated === true };
+    const push = (finding) => pushFinding({ ...evidence, ...finding });
     const where = typeof event.url === 'string' ? event.url : probe.url;
     const actor = typeof event.initiator === 'string' && event.initiator ? ` The call came from ${event.initiator}.` : '';
     if (event.kind === 'data-send' && isThirdParty(where, pageHost)) {
