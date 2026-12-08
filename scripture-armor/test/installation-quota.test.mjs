@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installationMetadata } from '../installation-metadata.mjs';
+import { installationMetadata, machineHash } from '../installation-metadata.mjs';
 import { createArmorAccountSession } from '../account-session.mjs';
 import { createArmorDashboard } from '../dashboard.mjs';
+// 1.3.0: the dashboard's installation provider also forwards machineHash (SHA-256 of the
+// platform hardware UUID, the trial machine anchor) on reserve/resume/check; it is omitted
+// only when the platform yields no UUID.
+const withAnchor=metadata=>{const h=machineHash();return h?{...metadata,machineHash:h}:{...metadata};};
 const EMAIL='quota@example.test',COOKIE='ronin_armor='+'d'.repeat(64),NOW=Math.floor(Date.now()/1000),dirs=[];
 const temp=()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'armor-install-quota-'));dirs.push(d);return d;};
 test.after(()=>{for(const d of dirs)fs.rmSync(d,{recursive:true,force:true});});
@@ -54,7 +58,7 @@ test('quota409 stops dashboard activation before identity, terms, migration or p
   const post=(route,body)=>fetch(origin+route,{method:'POST',headers:{origin,'content-type':'application/json','x-scripture-armor-token':token},body:JSON.stringify(body)});
   assert.equal((await post('/api/account/login',{email:EMAIL,password:'synthetic-password'})).status,200);assert.equal((await post('/api/account/verify',{code:'12345678'})).status,200);
   const response=await post('/api/activate',{acceptTerms:true,confirmMigration:true,installationId:'f'.repeat(64),installationEvidenceRef:'not trusted'});assert.equal(response.status,409);assert.equal(fs.existsSync(identityDir),false);
-  const reservation=f.seen.find(c=>c.url.endsWith('/reserve'));assert.deepEqual(reservation.body,installationMetadata(identityDir));assert.notEqual(reservation.body.installationId,'f'.repeat(64));
+  const reservation=f.seen.find(c=>c.url.endsWith('/reserve'));assert.deepEqual(reservation.body,withAnchor(installationMetadata(identityDir)));assert.notEqual(reservation.body.installationId,'f'.repeat(64));
   assert.equal(fs.existsSync(path.join(identityDir,'paid-activation.json')),false);
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
@@ -62,7 +66,7 @@ test('each protected operation rechecks the trusted installation and rejects rev
  const root=temp(),identityDir=path.join(root,'vault'),metadata=installationMetadata(identityDir);let checks=0,entitlements=0;
  const f=transport(()=>json({reserved:true,quotaReservationOnly:true,deviceAdmissionGranted:false}));
  const transportFetch=async(url,options)=>{
-  if(url.endsWith('/check')){checks++;assert.equal(options.headers.cookie,COOKIE);assert.deepEqual(JSON.parse(options.body),metadata);return json({error:'revoked'},403);}
+  if(url.endsWith('/check')){checks++;assert.equal(options.headers.cookie,COOKIE);assert.deepEqual(JSON.parse(options.body),withAnchor(metadata));return json({error:'revoked'},403);}
   if(url.endsWith('/entitlement')){entitlements++;throw new Error('Must never reach generic entitlement after revoked installation');}
   return f.fetch(url,options);
  };
