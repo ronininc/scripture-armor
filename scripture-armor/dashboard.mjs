@@ -45,6 +45,7 @@ import { externalFile, sameExternalFile } from './vault-paths.mjs';
 import { installationMetadata, machineHash } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
+import {createScanProgress} from './scan-progress.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export async function analyzeDashboardFile(target, analyze = scanFile) {
@@ -327,6 +328,9 @@ function feed(type, message, extra = {}) {
   appendProtectionFeed(feedFile,{ at: new Date().toISOString(), type, message, ...extra });
 }
 const TOOL_IDS=new Map(TOOL_REGISTRY.tools.map(tool=>[tool.id,tool]));
+// SCAN page progress bar / percent / ETA: real units only (web-test stages +
+// one unit per bound arsenal tool). See scan-progress.mjs.
+const scanProgress=createScanProgress({boundTools:TOOL_REGISTRY.tools.filter(tool=>tool.toolPath).length});
 const TOOL_STAGES=new Set(TOOL_REGISTRY.stages.map(stage=>stage.id));
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
 const toolRunOrder=new Map();
@@ -456,6 +460,7 @@ function status() {
     firewall: firewallState,
     verdict,
     repositoryReview:repositoryReview.state(),
+    scanProgress:scanProgress.state(),
     gateScanners: gateScanner.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: machineLabel(identity),
@@ -482,7 +487,9 @@ async function webTestResponse(input,res) {
     const runId=crypto.randomUUID();
     const term=line=>{try{feed('run-terminal',line,{run:runId,term:1});}catch{}};
     const ledger = createWebTestLedger({ eventsPath: completionsFile, jobId: runId, url: input.url });
+    scanProgress.start(runId, { label: input.url });
     const checkpoint = (stage) => {
+      scanProgress.stage(stage);
       try { ledger.checkpoint(stage); }
       catch (error) { feed('completion-ledger', 'Could not record ' + stage + ': ' + error.message); }
     };
@@ -555,7 +562,7 @@ async function webTestResponse(input,res) {
       try {
         checkpoint('arsenal');
         term('[arsenal] calling the full arsenal in sequence…');
-        const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => toolActivity(runId, input.url, toolId, stage, state, status) });
+        const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
         term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable, ' + arsenal.skipped + ' skipped with reason, ' + arsenal.failed + ' failed');
       } catch (error) {
         feed('arsenal', 'The arsenal pass could not run: ' + error.message);
@@ -575,8 +582,9 @@ async function webTestResponse(input,res) {
         void ensureCompletionWatcher();
         feed('web-test', verdict, { run: runId, status: 'complete', verdict });
       } catch (error) { feed('completion-ledger', 'Could not publish completion: ' + error.message); }
+      scanProgress.complete(verdict);
       return json(res,200,{ok:true,review:result,headroom,runId,source:{...intake.source,scope:'Full web test: the page and everything it loaded ran inside a sealed cell and were watched. The page source was also read without running it.'}});
-    }catch(error){term('[web-test] FAILED — '+(error&&error.message||'the run did not finish'));throw error;}
+    }catch(error){scanProgress.fail(error&&error.message||'the run did not finish');term('[web-test] FAILED — '+(error&&error.message||'the run did not finish'));throw error;}
     finally{intake?.bytes.fill(0);device?.start('resume');}
 }
 async function reviewLinkResponse(input,res) {
