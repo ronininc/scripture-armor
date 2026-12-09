@@ -15,7 +15,7 @@ export const SOURCE_COMPONENTS = [
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
   'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
   'dns-shield.mjs', 'dns-shield', 'dns-profiles', 'ghidra-scripts', 'mac', 'linux', 'windows', 'ui',
-  'ghidra-prune-manifest.json',
+  'ghidra-prune-manifest.json', 'bundle-exclude-manifest.json', 'fixtures/upx-tamper',
   // Shield-Builder layer: scan.mjs loads its detector rule pack from
   // shield-packs/ at runtime, and vaultd + the review lanes import the
   // retention + attempts modules — the bundle is incomplete without them.
@@ -234,7 +234,49 @@ export function stageSourceComponents(out, { root = HERE, components = SOURCE_CO
       fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
     }
   }
-  return { omittedOptional };
+  const excluded = components.includes('tools/colosseum') && fs.existsSync(path.join(out, 'tools', 'colosseum'))
+    ? applyBundleExclusions(out, loadBundleExcludeManifest(fs.existsSync(path.join(root, 'bundle-exclude-manifest.json')) ? path.join(root, 'bundle-exclude-manifest.json') : path.join(HERE, 'bundle-exclude-manifest.json'))) : { removed: [], absent: [] };
+  return { omittedOptional, excluded };
+}
+
+// Owner ruling 2026-12-08: implant/stager payloads ("effectively a
+// backdoor") and unsignable third-party artifacts never ship. Removed from
+// the STAGED output only (the source trees are not touched), then the whole
+// staged arsenal is re-walked so a renamed or newly vendored payload that
+// matches a denyName pattern refuses the release instead of shipping.
+export function loadBundleExcludeManifest(manifestPath = path.join(HERE, 'bundle-exclude-manifest.json')) {
+  const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  if (m.schema !== 'scripture-armor.bundle-exclude/1' || !Array.isArray(m.deny) || !Array.isArray(m.denyName)) throw new Error('release refused: invalid bundle exclude manifest: ' + manifestPath);
+  for (const e of m.deny) {
+    if (!e || typeof e.path !== 'string' || !e.path.startsWith('tools/') || e.path.split('/').includes('..') || path.isAbsolute(e.path) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude entry: ' + JSON.stringify(e));
+  }
+  return { deny: m.deny, denyName: m.denyName.map((e) => ({ ...e, re: new RegExp(e.pattern) })) };
+}
+export function applyBundleExclusions(out, manifest) {
+  const root = fs.realpathSync(out);
+  const removed = [], absent = [];
+  for (const entry of manifest.deny) {
+    const target = path.join(root, entry.path);
+    if (!fs.existsSync(target)) { absent.push(entry.path); continue; }
+    const real = fs.realpathSync(target);
+    if (!real.startsWith(root + path.sep)) throw new Error('release refused: bundle exclusion escapes the staged output: ' + entry.path);
+    fs.rmSync(target, { force: true });
+    if (fs.existsSync(target)) throw new Error('release refused: bundle exclusion failed to remove: ' + entry.path);
+    removed.push(entry.path);
+  }
+  const offenders = [];
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel + '/' + e.name;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r);
+      else if (manifest.denyName.some((d) => d.re.test(e.name))) offenders.push(r);
+    }
+  };
+  const arsenal = path.join(root, 'tools', 'colosseum');
+  if (fs.existsSync(arsenal)) walk(arsenal, 'tools/colosseum');
+  if (offenders.length) throw new Error('release refused: excluded payload class still in the staged bundle: ' + offenders.slice(0, 5).join(', '));
+  if (removed.length) console.log(`bundle exclusions: removed ${removed.length} payload/unsignable file(s) from the staged arsenal (source untouched)`);
+  return { removed, absent };
 }
 
 export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', cloneRuntimes = false } = {}) {

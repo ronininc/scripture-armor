@@ -338,6 +338,11 @@ Object.assign(TEMPLATES, {
   // Consolidation bridge (2026-11-06): this rule id is emitted by
   // Item 3's unpacking lane in scan.mjs; Item 4's template set predates
   // it. Added so the merged tree passes its own coverage gate.
+  'packed-header-tampered': {
+    what: 'This binary is UPX-packed and its pack header is intact, but the l_info record the UPX loader carries ahead of the packed data has had its magic overwritten or removed. That is a deliberate change made so standard unpacking (upx -d) refuses the file.',
+    trigger: 'Nothing triggers it at scan time; the change was made to the file before it arrived.',
+    effect: 'Header tampering is an anti-analysis technique: it hides the packed program from ordinary unpacking. It is evidence of concealment, not proof of malice, so the record raises a medium finding and keeps analysis confidence low — the packed content was not seen.',
+  },
   'packed-content-unpacked': {
     what: 'This binary arrived UPX-packed, and the packed content was unpacked inside the scan workdir and scanned through the normal binary lane. The detail names the pack evidence that was found.',
     trigger: 'Nothing triggers it; it is the scanner reporting that the packed layer was opened — the rest of the record judges what was inside.',
