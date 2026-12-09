@@ -1,0 +1,1930 @@
+{
+  "schema": "scripture-armor.tool-display-registry/1",
+  "stages": [
+    {
+      "id": "rea",
+      "displayName": "REA"
+    },
+    {
+      "id": "armor-scan",
+      "displayName": "Armor Scan"
+    },
+    {
+      "id": "ghidra",
+      "displayName": "Ghidra"
+    },
+    {
+      "id": "sandbox-review",
+      "displayName": "Sandbox Review"
+    },
+    {
+      "id": "device-protection",
+      "displayName": "Device Protection"
+    }
+  ],
+  "tools": [
+    {
+      "id": "format-inspection",
+      "displayName": "Format inspection",
+      "defaultStage": "sandbox-review"
+    },
+    {
+      "id": "source-scan",
+      "displayName": "Source scan",
+      "defaultStage": "armor-scan"
+    },
+    {
+      "id": "rea-inspection",
+      "displayName": "REA inspection",
+      "defaultStage": "rea"
+    },
+    {
+      "id": "binary-analysis",
+      "displayName": "Ghidra binary analysis",
+      "defaultStage": "ghidra"
+    },
+    {
+      "id": "execution-pass",
+      "displayName": "Sandbox execution pass",
+      "defaultStage": "sandbox-review"
+    },
+    {
+      "id": "colosseum-a-001",
+      "displayName": "Caldera",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/caldera",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-a-002",
+      "displayName": "Atomic Red Team",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/atomic-red-team",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-a-003",
+      "displayName": "Mythic",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/mythic",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-a-004",
+      "displayName": "Sliver",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sliver",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-a-005",
+      "displayName": "Ghostwriter",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ghostwriter",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-a-006",
+      "displayName": "VECTR",
+      "toolPath": "tools/colosseum/run-alongside/vectr",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-a-007",
+      "displayName": "Infection Monkey",
+      "toolPath": "tools/colosseum/run-alongside/infection-monkey",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-a-008",
+      "displayName": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-b-001",
+      "displayName": "PyRIT",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pyrit",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-b-002",
+      "displayName": "garak",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/garak",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-b-003",
+      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/art",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-b-004",
+      "displayName": "Counterfit",
+      "toolPath": "tools/colosseum/run-alongside/counterfit",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-c-001",
+      "displayName": "BloodHound",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/bloodhound",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-002",
+      "displayName": "Impacket",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/impacket",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-003",
+      "displayName": "Certipy",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/certipy",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-004",
+      "displayName": "Rubeus",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/rubeus",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-005",
+      "displayName": "KrbRelayUp",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-c-006",
+      "displayName": "krbrelayx",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/krbrelayx",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-007",
+      "displayName": "ForgeCert",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-c-008",
+      "displayName": "PKINITtools",
+      "toolPath": "tools/colosseum/run-alongside/pkinittools",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-c-009",
+      "displayName": "pywhisker",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/pywhisker",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-001",
+      "displayName": "mitm6",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/mitm6",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-002",
+      "displayName": "Coercer",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/coercer",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-003",
+      "displayName": "WebClientServiceScanner",
+      "toolPath": "tools/colosseum/run-alongside/webclientservicescanner",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-004",
+      "displayName": "DonPAPI",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/donpapi",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-005",
+      "displayName": "gMSADumper",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/gmsadumper",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-006",
+      "displayName": "LAPSToolkit / pyLAPS",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-d-007",
+      "displayName": "PowerUpSQL / MSSQLPwner",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-d-008",
+      "displayName": "Snaffler",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/snaffler",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-009",
+      "displayName": "MANSPIDER",
+      "toolPath": "tools/colosseum/run-alongside/manspider",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-010",
+      "displayName": "PowerView",
+      "toolPath": "tools/colosseum/run-alongside/powerview",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-011",
+      "displayName": "BloodyAD",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/bloodyad",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-012",
+      "displayName": "pyGPOAbuse",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pygpoabuse",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-013",
+      "displayName": "Grouper2",
+      "toolPath": "tools/colosseum/run-alongside/grouper2",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-014",
+      "displayName": "SharpSCCM",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sharpsccm",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-014-sccmhunter",
+      "displayName": "sccmhunter",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sccmhunter",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-015",
+      "displayName": "PXEThief",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/pxethief",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-016",
+      "displayName": "SharpStay / PowerLurk",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-d-017",
+      "displayName": "GodPotato",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/godpotato",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-018",
+      "displayName": "JuicyPotatoNG",
+      "toolPath": "tools/colosseum/run-alongside/juicypotatong",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-019",
+      "displayName": "PrintSpoofer",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-020",
+      "displayName": "PrivescCheck",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/privesccheck",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-021",
+      "displayName": "SharpUp",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-d-022",
+      "displayName": "Nanodump",
+      "toolPath": "tools/colosseum/run-alongside/nanodump",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-023",
+      "displayName": "pypykatz",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pypykatz",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-024",
+      "displayName": "lsassy",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/lsassy",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-025",
+      "displayName": "SafetyKatz",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-d-026",
+      "displayName": "Seatbelt",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/seatbelt",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-027",
+      "displayName": "SharpView",
+      "toolPath": "tools/colosseum/run-alongside/sharpview",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-028",
+      "displayName": "SysWhispers3",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/syswhispers3",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-029",
+      "displayName": "Invoke-Obfuscation",
+      "toolPath": "tools/colosseum/run-alongside/invoke-obfuscation",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-030",
+      "displayName": "Chameleon",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-d-031",
+      "displayName": "SharpUnhooker",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-032",
+      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/art",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-033",
+      "displayName": "AMSI.fail",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-034",
+      "displayName": "EtwPatcher",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-035",
+      "displayName": "EDRSandblast",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-d-036",
+      "displayName": "Backstab",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-037",
+      "displayName": "Terminus",
+      "toolPath": "tools/colosseum/run-alongside/terminus",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-d-038",
+      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/art",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-039",
+      "displayName": "Robber",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/robber",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-040",
+      "displayName": "PipeViewer",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pipeviewer",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-041",
+      "displayName": "Prowler",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/prowler",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-042",
+      "displayName": "SSH-Snake",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/ssh-snake",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-d-043",
+      "displayName": "ssh-agent-hijack",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-d-044",
+      "displayName": "showmount / nfspy",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-e-001",
+      "displayName": "ROADtools",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/roadtools",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-002",
+      "displayName": "GraphRunner",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/graphrunner",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-003",
+      "displayName": "AADInternals",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/aadinternals",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-004",
+      "displayName": "TokenTactics",
+      "toolPath": "tools/colosseum/run-alongside/tokentactics",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-e-005",
+      "displayName": "MailSniper",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/mailsniper",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-006",
+      "displayName": "Ruler",
+      "unavailable": "replaced-by-edict"
+    },
+    {
+      "id": "colosseum-e-007",
+      "displayName": "MAAD-AF",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/maad-af",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-008",
+      "displayName": "o365spray",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-e-009",
+      "displayName": "MFASweep",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/mfasweep",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-010",
+      "displayName": "SkyArk",
+      "toolPath": "tools/colosseum/run-alongside/skyark",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-e-011",
+      "displayName": "Pacu",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pacu",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-012",
+      "displayName": "ScoutSuite",
+      "toolPath": "tools/colosseum/run-alongside/scoutsuite",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-e-013",
+      "displayName": "CloudFox",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/cloudfox",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-014",
+      "displayName": "Prowler",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/prowler",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-015",
+      "displayName": "aws_consoler",
+      "toolPath": "tools/colosseum/run-alongside/aws-consoler",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-e-016",
+      "displayName": "CloudEnum",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/cloudenum",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-e-017",
+      "displayName": "S3Scanner",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/s3scanner",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-001",
+      "displayName": "Clairvoyance",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/clairvoyance",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-002",
+      "displayName": "InQL",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/inql",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-003",
+      "displayName": "BatchQL",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-f-004",
+      "displayName": "GraphQL-Cop",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/graphql-cop",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-005",
+      "displayName": "jwt_tool",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/jwt-tool",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-006",
+      "displayName": "Kiterunner",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/kiterunner",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-007",
+      "displayName": "Arjun",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/arjun",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-008",
+      "displayName": "Commix",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/commix",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-009",
+      "displayName": "LFISuite / Kadimus",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-f-010",
+      "displayName": "XSStrike",
+      "toolPath": "tools/colosseum/run-alongside/xsstrike",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-f-011",
+      "displayName": "Autorize",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-f-012",
+      "displayName": "Turbo Intruder",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/turbo-intruder",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-013",
+      "displayName": "SSTImap",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sstimap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-014",
+      "displayName": "NoSQLMap",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/nosqlmap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-015",
+      "displayName": "LDAPFragger",
+      "toolPath": "tools/colosseum/run-alongside/ldapfragger",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-f-016",
+      "displayName": "XXEinjector",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-f-017",
+      "displayName": "ppfuzz",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ppfuzz",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-018",
+      "displayName": "SSRFmap",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ssrfmap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-019",
+      "displayName": "HTTP Request Smuggler / smuggler.py",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-020",
+      "displayName": "SAMLRaider",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-021",
+      "displayName": "OAuth-Tester / Burp OAuth scanner",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-022",
+      "displayName": "Corsy / CORScanner",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-f-023",
+      "displayName": "PostMessage-Tracker",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-024",
+      "displayName": "git-dumper",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/git-dumper",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-025",
+      "displayName": "ds_store_exp",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-f-026",
+      "displayName": "Subzy / subjack",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/subjack",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-027",
+      "displayName": "BypassWAF",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-f-028",
+      "displayName": "wafw00f",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-029",
+      "displayName": "ParamMiner",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-f-030",
+      "displayName": "Singularity of Origin",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/singularity",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-031",
+      "displayName": "ShadowWorkers",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-f-032",
+      "displayName": "ysoserial",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ysoserial",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-033",
+      "displayName": "ysoserial.net",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ysoserial-net",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-034",
+      "displayName": "phpggc",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/phpggc",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-035",
+      "displayName": "marshalsec",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/marshalsec",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-f-036",
+      "displayName": "Blacklist3r / ViewGen",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-f-037",
+      "displayName": "redis-rogue-server / RedisWriteFile",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-g-001",
+      "displayName": "TruffleHog",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/trufflehog",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-g-002",
+      "displayName": "Gitleaks",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/gitleaks",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-g-003",
+      "displayName": "GitRob",
+      "toolPath": "tools/colosseum/run-alongside/gitrob",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-g-004",
+      "displayName": "Confused",
+      "toolPath": "tools/colosseum/run-alongside/confused",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-h-001",
+      "displayName": "Peirates",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/peirates",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-002",
+      "displayName": "CDK",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/cdk",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-003",
+      "displayName": "kube-hunter",
+      "toolPath": "tools/colosseum/run-alongside/kube-hunter",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-h-004",
+      "displayName": "deepce",
+      "toolPath": "tools/colosseum/run-alongside/deepce",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-h-005",
+      "displayName": "CDK",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/cdk",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-006",
+      "displayName": "trivy-operator",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/trivy-operator",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-007",
+      "displayName": "Kubescape",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/kubescape",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-008",
+      "displayName": "ORAS",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/oras",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-009",
+      "displayName": "crane",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/crane",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-010",
+      "displayName": "Gato-X",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/gato-x",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-011",
+      "displayName": "Pipeline-Goat / Cacheract",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-h-012",
+      "displayName": "Dependency-Check",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/dependency-check",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-012-osv-scanner",
+      "displayName": "OSV-Scanner",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/osv-scanner",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-013",
+      "displayName": "Cosign",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/cosign",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-001",
+      "displayName": "PEASS-ng",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/peass-ng",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-002",
+      "displayName": "LinEnum",
+      "toolPath": "tools/colosseum/run-alongside/linenum",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-i-003",
+      "displayName": "marshalsec",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/marshalsec",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-004",
+      "displayName": "pspy",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/pspy",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-005",
+      "displayName": "Traitor",
+      "toolPath": "tools/colosseum/run-alongside/traitor",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-i-006",
+      "displayName": "Sudo_Killer",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/sudo-killer",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-007",
+      "displayName": "Chainbreaker",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/chainbreaker",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-008",
+      "displayName": "SwiftBelt",
+      "toolPath": "tools/colosseum/run-alongside/swiftbelt",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-i-009",
+      "displayName": "LaZagne",
+      "toolPath": "tools/colosseum/run-alongside/lazagne",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-i-010",
+      "displayName": "HackBrowserData",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/hackbrowserdata",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-011",
+      "displayName": "KeeThief / KeeFarce",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-i-012",
+      "displayName": "SharpDPAPI",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/sharpdpapi",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-013",
+      "displayName": "dlinject",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/dlinject",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-i-014",
+      "displayName": "Diamorphine / Reptile",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-i-015",
+      "displayName": "Tracee",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/tracee",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-001",
+      "displayName": "Ligolo-ng",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/ligolo-ng",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-002",
+      "displayName": "Chisel",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/chisel",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-003",
+      "displayName": "sshuttle",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sshuttle",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-004",
+      "displayName": "Yersinia",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/yersinia",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-005",
+      "displayName": "bettercap",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/bettercap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-006",
+      "displayName": "bettercap",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/bettercap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-007",
+      "displayName": "macchanger",
+      "toolPath": "tools/colosseum/run-alongside/macchanger",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-j-008",
+      "displayName": "Scapy (infrastructure)",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-j-009",
+      "displayName": "ike-scan",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/ike-scan",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-010",
+      "displayName": "onesixtyone",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/onesixtyone",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-011",
+      "displayName": "arp-scan",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/arp-scan",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-012",
+      "displayName": "fierce",
+      "toolPath": "tools/colosseum/run-alongside/fierce",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-j-013",
+      "displayName": "dnsrecon",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/dnsrecon",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-014",
+      "displayName": "THC-IPv6",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/thc-ipv6",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-015",
+      "displayName": "dnschef",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/dnschef",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-j-016",
+      "displayName": "GoBGP",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/gobgp",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-001",
+      "displayName": "Aircrack-ng",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/aircrack-ng",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-002",
+      "displayName": "hcxdumptool",
+      "defaultStage": "device-protection",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/hcxdumptool",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-003",
+      "displayName": "Wifiphisher",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/wifiphisher",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-004",
+      "displayName": "GNU Radio",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/gnuradio",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-005",
+      "displayName": "Universal Radio Hacker",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-k-006",
+      "displayName": "TempestSDR",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-k-007",
+      "displayName": "SatDump",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/satdump",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-008",
+      "displayName": "Dump1090",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/dump1090",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-009",
+      "displayName": "gr-iridium",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/gr-iridium",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-010",
+      "displayName": "AIS-catcher",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/ais-catcher",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-011",
+      "displayName": "rtlamr",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/rtlamr",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-k-012",
+      "displayName": "gps-sdr-sim (shielded lab only)",
+      "toolPath": "tools/colosseum/run-alongside/gps-sdr-sim",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-l-001",
+      "displayName": "MobSF",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/mobsf",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-l-002",
+      "displayName": "Frida",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/frida",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-l-003",
+      "displayName": "Objection",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/objection",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-m-001",
+      "displayName": "ISF",
+      "toolPath": "tools/colosseum/run-alongside/isf",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-m-002",
+      "displayName": "PLCScan",
+      "toolPath": "tools/colosseum/run-alongside/plcscan",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-m-003",
+      "displayName": "BAC0",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/bac0",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-m-004",
+      "displayName": "KNXmap",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/knxmap",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-o-001",
+      "displayName": "DET",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-o-002",
+      "displayName": "PyExfil",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pyexfil",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-o-003",
+      "displayName": "dnscat2",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/dnscat2",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-o-004",
+      "displayName": "godoh",
+      "toolPath": "tools/colosseum/run-alongside/godoh",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-o-005",
+      "displayName": "Steghide",
+      "toolPath": "tools/colosseum/run-alongside/steghide",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-o-006",
+      "displayName": "Cloakify",
+      "toolPath": "tools/colosseum/run-alongside/cloakify",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-o-007",
+      "displayName": "quiet",
+      "toolPath": "tools/colosseum/run-alongside/quiet",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-o-008",
+      "displayName": "ggwave",
+      "toolPath": "tools/colosseum/run-alongside/ggwave",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-p-001",
+      "displayName": "AFL++",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/aflplusplus",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-p-002",
+      "displayName": "honggfuzz",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/honggfuzz",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-p-003",
+      "displayName": "LibAFL",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/libafl",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-q-001",
+      "displayName": "SpiderFoot",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/spiderfoot",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-q-002",
+      "displayName": "Maltego CE",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-q-003",
+      "displayName": "Maigret",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/maigret",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-q-004",
+      "displayName": "Sherlock",
+      "toolPath": "tools/colosseum/run-alongside/sherlock",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-r-001",
+      "displayName": "Evilginx",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/evilginx",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-r-002",
+      "displayName": "GoPhish",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/gophish",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-r-003",
+      "displayName": "FaceFusion",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/facefusion",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-r-004",
+      "displayName": "RVC",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/rvc",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-r-005",
+      "displayName": "DeepFaceLive",
+      "unavailable": "unresolved-clone-failed"
+    },
+    {
+      "id": "colosseum-r-006",
+      "displayName": "Bob",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-s-001",
+      "displayName": "PowerCLI / vCenter tools",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-s-002",
+      "displayName": "ipmitool / BMC audit scripts",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-s-003",
+      "displayName": "PRET",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/pret",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-s-004",
+      "displayName": "SIPVicious",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sipvicious",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-s-005",
+      "displayName": "PyDicom",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pydicom",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-s-006",
+      "displayName": "HL7apy",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/hl7apy",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-s-007",
+      "displayName": "PyRFC / Bizploit / Meta-SAP",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-s-008",
+      "displayName": "PyISO8583",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/pyiso8583",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-s-009",
+      "displayName": "Nmap NSE mainframe scripts",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-s-010",
+      "displayName": "TShOcker",
+      "unavailable": "license-blocked"
+    },
+    {
+      "id": "colosseum-t-001",
+      "displayName": "Proxmark3 (Iceman)",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-002",
+      "displayName": "ChipWhisperer",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-003",
+      "displayName": "OpenOCD",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-004",
+      "displayName": "Flashrom",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-005",
+      "displayName": "PulseView / sigrok",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-006",
+      "displayName": "Bus Pirate / Shikra",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-007",
+      "displayName": "PCILeech",
+      "defaultStage": "device-protection",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/pcileech",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-t-008",
+      "displayName": "P4wnP1 A.L.O.A.",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-009",
+      "displayName": "Hak5 (Rubber Ducky / Bash Bunny)",
+      "toolPath": "tools/colosseum/run-alongside/hak5",
+      "defaultStage": "device-protection",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-t-010",
+      "displayName": "PoisonTap",
+      "unavailable": "unresolved-no-license"
+    },
+    {
+      "id": "colosseum-t-011",
+      "displayName": "RFIDler",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-t-012",
+      "displayName": "NFCGate",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-t-013",
+      "displayName": "MAVProxy",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-014",
+      "displayName": "DJI DroneID-Receiver",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-t-015",
+      "displayName": "can-utils",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-016",
+      "displayName": "CaringCaribou",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-t-017",
+      "displayName": "Kayak / UDSim",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-t-018",
+      "displayName": "rowhammer-test / TRRespass",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-u-001",
+      "displayName": "DetectionLab",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-u-002",
+      "displayName": "Security Onion",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-u-003",
+      "displayName": "srsRAN / Open5GS",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-u-004",
+      "displayName": "SigPloit",
+      "toolPath": "tools/colosseum/run-alongside/sigploit",
+      "defaultStage": "sandbox-review",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-u-005",
+      "displayName": "ROS-PenTesting / ROS2-Security-Tools",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-u-006",
+      "displayName": "GridLAB-D",
+      "unavailable": "lab-only"
+    },
+    {
+      "id": "colosseum-v-001",
+      "displayName": "RsaCtfTool",
+      "defaultStage": "rea",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/rsactftool",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-002",
+      "displayName": "PadBuster",
+      "toolPath": "tools/colosseum/run-alongside/padbuster",
+      "defaultStage": "rea",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-v-003",
+      "displayName": "Untwister",
+      "toolPath": "tools/colosseum/run-alongside/untwister",
+      "defaultStage": "rea",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-v-004",
+      "displayName": "Z3 (infrastructure)",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-v-005",
+      "displayName": "OQS-OpenSSL",
+      "unavailable": "unresolved-license-noassertion"
+    },
+    {
+      "id": "colosseum-v-006",
+      "displayName": "CHIPSEC",
+      "defaultStage": "rea",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/chipsec",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-007",
+      "displayName": "Honeyscanner",
+      "defaultStage": "rea",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/honeyscanner",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-008",
+      "displayName": "Slither",
+      "defaultStage": "rea",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/slither",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-009",
+      "displayName": "Foundry",
+      "defaultStage": "rea",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/foundry",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-010",
+      "displayName": "Mythril",
+      "toolPath": "tools/colosseum/run-alongside/mythril",
+      "defaultStage": "rea",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-v-011",
+      "displayName": "CRXcavator",
+      "toolPath": "tools/colosseum/run-alongside/crxcavator",
+      "defaultStage": "rea",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-v-012",
+      "displayName": "ExtAnalysis",
+      "toolPath": "tools/colosseum/run-alongside/extanalysis",
+      "defaultStage": "rea",
+      "form": "run-alongside"
+    },
+    {
+      "id": "colosseum-v-013",
+      "displayName": "ILSpy",
+      "defaultStage": "rea",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/ilspy",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-013-dnspyex",
+      "displayName": "dnSpyEx",
+      "defaultStage": "rea",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/dnspyex",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-014",
+      "displayName": "asar",
+      "unavailable": "operator-side"
+    },
+    {
+      "id": "colosseum-v-015",
+      "displayName": "Volatility 3",
+      "defaultStage": "rea",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/volatility3",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-016",
+      "displayName": "RegRipper",
+      "defaultStage": "rea",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/regripper",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-v-017",
+      "displayName": "air-gap covert-channel PoCs (research)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-v-018",
+      "displayName": "LED/optical PoCs (research)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-v-019",
+      "displayName": "GPU memory dump PoCs (research)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-v-020",
+      "displayName": "CareLink/Medtronic decoders (lab research)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-v-021",
+      "displayName": "OpenQKD harnesses (category)",
+      "unavailable": "unresolved-no-repo-match"
+    },
+    {
+      "id": "colosseum-a-002-invoke-atomicredteam",
+      "displayName": "Invoke-AtomicRedTeam",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/invoke-atomicredteam",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-c-001-sharphound",
+      "displayName": "SharpHound",
+      "defaultStage": "armor-scan",
+      "form": "run-alongside",
+      "toolPath": "tools/colosseum/run-alongside/sharphound",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-h-013-rekor",
+      "displayName": "Rekor",
+      "defaultStage": "armor-scan",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/rekor",
+      "source": "colosseum"
+    },
+    {
+      "id": "colosseum-u-005-sros2",
+      "displayName": "SROS2",
+      "defaultStage": "sandbox-review",
+      "form": "foldable",
+      "toolPath": "tools/colosseum/foldable/sros2",
+      "source": "colosseum"
+    }
+  ],
+  "sources": [
+    {
+      "id": "colosseum-entries-2026-11-24",
+      "path": "colosseum/ENTRIES.md",
+      "archiveEntries": 262,
+      "behavior": "display-only"
+    }
+  ]
+}

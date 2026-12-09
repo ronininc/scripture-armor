@@ -1,0 +1,1644 @@
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-valid-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:36 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-valid-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-valid-entitlement: expected=offline-receipt-valid observed=offline-receipt-valid PASS {"receipt":"valid","reason":"ok"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-valid-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-valid-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":2,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":6,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":4}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE reboot-valid-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1504}
+PROBE reboot-valid-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1504},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [1:88] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [1:88] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [7:547] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [13:1175] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-restore --noflush <<(21 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(26 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [1:88] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [1:88] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [7:547] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [13:1175] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [1:88] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [1:88] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:39 2026 | *filter | :INPUT ACCEPT [7:547] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [13:1175] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py dns --server 198.51.100.53
+  -> exit 0
+  stdout: {"ok": true, "answer": "198.51.100.10"}
+PROBE reboot-valid-update-accepted: expected=true observed=true PASS {"applied":true,"revision":6,"revisionTag":"p6.f1","bundleId":"TEST-pol-6"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-expired-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:40 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-expired-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-expired-entitlement: expected=lapsed observed=lapsed PASS {"receipt":"lapsed","reason":"receipt-expired"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-expired-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-expired-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":3}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE reboot-expired-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1503}
+PROBE reboot-expired-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1503},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-expired-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:lapsed"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-revoked-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:43 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-revoked-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-revoked-entitlement: expected=revoked observed=revoked PASS {"receipt":"revoked","reason":"receipt-revoked"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-revoked-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":4,"v6:ARMOR-OUT:armor:default-outbound":4}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-revoked-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":4,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE reboot-revoked-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1503}
+PROBE reboot-revoked-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1503},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-revoked-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:revoked"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-tampered-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:46 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-tampered-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-tampered-entitlement: expected=invalid observed=invalid PASS {"receipt":"invalid","reason":"tampered"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-tampered-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":2,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-tampered-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":4,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE reboot-tampered-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE reboot-tampered-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-tampered-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:invalid"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-wrong-device-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:50 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-wrong-device-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-wrong-device-entitlement: expected=invalid observed=invalid PASS {"receipt":"invalid","reason":"wrong-device"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-wrong-device-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-wrong-device-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":3,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE reboot-wrong-device-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":8,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":3}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1503}
+PROBE reboot-wrong-device-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1503},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-wrong-device-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:invalid"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-clock-back-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:53 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-clock-back-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-clock-back-entitlement: expected=clock-invalid observed=clock-invalid PASS {"receipt":"clock-back","reason":"clock-back"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-clock-back-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":3,"v6:ARMOR-OUT:armor:default-outbound":3}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-clock-back-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":2,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE reboot-clock-back-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1503}
+PROBE reboot-clock-back-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1503},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-clock-back-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:clock-invalid"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+PROBE reboot-no-production-key-kernel-empty-before-restore: expected=absent observed=absent PASS {"INPUT":"absent","OUTPUT":"absent","FORWARD":"absent"}
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(24 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(29 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:14:56 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-no-production-key-lkg-restored: expected=true|p2.f1 observed=true|p2.f1 PASS {"restored":true,"slot":"current","source":"vendor-signed","revision":2,"revisionTag":"p2.f1","bundleId":"TEST-pol-2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-OUT":"armor:meta:p2.f1:23ac1bac3b3e403d","ARMOR-FWD":"armor:meta:p2.f1:23ac1bac3b3e403d"},"6":{"ARMOR-IN":"armor:meta:p2.f1:f02302013adcde03","ARMOR-OUT":"armor:meta:p2.f1:f02302013adcde03","ARMOR-FWD":"armor:meta:p2.f1:f02302013adcde03"}}}}
+PROBE reboot-no-production-key-entitlement: expected=receipt-issuer-not-provisioned observed=receipt-issuer-not-provisioned PASS {"receipt":"issuer-key-not-provisioned","reason":"issuer-key-not-provisioned"}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-no-production-key-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py icmp --addr 2001:db8::66
+  -> exit 0
+  stdout: {"ok": false, "sent": false, "replied": false, "error": "PermissionError:[Errno 1] Operation not permitted"}
+PROBE reboot-no-production-key-out-icmp6-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"sent":false,"replied":false,"error":"PermissionError:[Errno 1] Operation not permitted"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":1,"v6:ARMOR-IN:armor:loopback":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":4,"v6:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v6:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr fd00:beef::10 --port 8080
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 0}
+PROBE reboot-no-production-key-out-tcp6-normal: expected=allowed observed=allowed PASS {"peerPacketsSeen":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":0},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:f02302013adcde03":5,"v6:ARMOR-IN:armor:established":4,"v6:ARMOR-IN:armor:in-ndp-neighbor-advert":1,"v6:ARMOR-OUT:armor:meta:p2.f1:f02302013adcde03":7,"v6:ARMOR-OUT:armor:established":5,"v6:ARMOR-OUT:armor:default-outbound":2}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "TimeoutError:timed out", "ms": 1502}
+PROBE reboot-no-production-key-in-tcp4-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"connected":false,"error":"TimeoutError:timed out","ms":1502},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:23ac1bac3b3e403d":2,"v4:ARMOR-IN:armor:default-inbound":2}}
+PROBE reboot-no-production-key-update-refused: expected=false observed=false PASS {"applied":false,"reason":"updates-not-permitted:receipt-issuer-not-provisioned"}
+$ ip netns add dev
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec dev ip link set lo up
+  -> exit 0
+$ ip netns add inet
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec inet ip link set lo up
+  -> exit 0
+$ ip netns add alt
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec alt ip link set lo up
+  -> exit 0
+$ ip netns add lan
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.accept_dad=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.all.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan sysctl -qw net.ipv6.conf.default.disable_ipv6=0
+  -> exit 0
+$ ip netns exec lan ip link set lo up
+  -> exit 0
+$ ip link add dev0 netns dev type veth peer name inet0 netns inet
+  -> exit 0
+$ ip link add dev1 netns dev type veth peer name alt0 netns alt
+  -> exit 0
+$ ip link add dev2 netns dev type veth peer name lan0 netns lan
+  -> exit 0
+$ ip netns exec dev ip addr add 10.0.0.2/24 dev dev0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd00::2/64 dev dev0 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.1.0.2/24 dev dev1
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd01::2/64 dev dev1 nodad
+  -> exit 0
+$ ip netns exec dev ip addr add 10.2.0.1/24 dev dev2
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd02::1/64 dev dev2 nodad
+  -> exit 0
+$ ip netns exec inet ip addr add 10.0.0.1/24 dev inet0
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00::1/64 dev inet0 nodad
+  -> exit 0
+$ ip netns exec alt ip addr add 10.1.0.1/24 dev alt0
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd01::1/64 dev alt0 nodad
+  -> exit 0
+$ ip netns exec lan ip addr add 10.2.0.2/24 dev lan0
+  -> exit 0
+$ ip netns exec lan ip -6 addr add fd02::2/64 dev lan0 nodad
+  -> exit 0
+$ ip netns exec dev ip link set dev0 up
+  -> exit 0
+$ ip netns exec dev ip link set dev1 up
+  -> exit 0
+$ ip netns exec dev ip link set dev2 up
+  -> exit 0
+$ ip netns exec inet ip link set inet0 up
+  -> exit 0
+$ ip netns exec alt ip link set alt0 up
+  -> exit 0
+$ ip netns exec lan ip link set lan0 up
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.10/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 198.51.100.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.66/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip addr add 203.0.113.53/32 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::10/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add fd00:beef::53/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::66/128 dev lo
+  -> exit 0
+$ ip netns exec inet ip -6 addr add 2001:db8::53/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 203.0.113.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip addr add 198.51.100.77/32 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add 2001:db8:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec alt ip -6 addr add fd00:a17::77/128 dev lo
+  -> exit 0
+$ ip netns exec dev ip route add default via 10.0.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add default via fd00::1
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.77/32 via 10.1.0.1
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:a17::77/128 via fd01::1
+  -> exit 0
+$ ip netns exec inet ip route add 10.2.0.0/24 via 10.0.0.2
+  -> exit 0
+$ ip netns exec inet ip -6 route add fd02::/64 via fd00::2
+  -> exit 0
+$ ip netns exec alt ip route add default via 10.1.0.2
+  -> exit 0
+$ ip netns exec alt ip -6 route add default via fd01::2
+  -> exit 0
+$ ip netns exec lan ip route add default via 10.2.0.1
+  -> exit 0
+$ ip netns exec lan ip -6 route add default via fd02::1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv4.ip_forward=1
+  -> exit 0
+$ ip netns exec dev sysctl -qw net.ipv6.conf.all.forwarding=1
+  -> exit 0
+$ ip netns exec dev ip link set armortun0 up
+  -> exit 0
+$ ip netns exec dev ip addr add 10.8.0.2/24 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 addr add fd08::2/64 dev armortun0 nodad
+  -> exit 0
+$ ip netns exec dev ip route add 198.51.100.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip route add 203.0.113.99/32 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add fd00:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev ip -6 route add 2001:db8:99::99/128 dev armortun0
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | COMMIT
+$ ip netns exec dev iptables-restore --noflush <<(23 lines)
+  -> exit 0
+$ ip netns exec dev ip6tables-restore --noflush <<(28 lines)
+  -> exit 0
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev iptables-save -t filter
+  -> exit 0
+  stdout: # Generated by iptables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+$ ip netns exec dev ip6tables-save -t filter
+  -> exit 0
+  stdout: # Generated by ip6tables-save v1.8.13 (nf_tables) on Tue Nov 17 03:15:00 2026 | *filter | :INPUT ACCEPT [0:0] | :FORWARD ACCEPT [0:0] | :OUTPUT ACCEPT [0:0] | :ARMOR-FWD - [0:0]
+PROBE reboot-local-only-restored-without-server: expected=true|owner-edit|p2.f1 observed=true|owner-edit|p2.f1 PASS {"restored":true,"slot":"current","source":"owner-edit","revision":2,"revisionTag":"p2.f1","bundleId":"local:owner-edit:2","currentProblem":null,"interruptedApply":null,"health":{"healthy":true,"revisionTag":"p2.f1","issues":[],"hooks":{"4":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"},"6":{"INPUT":"first","OUTPUT":"first","FORWARD":"first"}},"markers":{"4":{"ARMOR-IN":"armor:meta:p2.f1:0edf9df6ae3a4ee4","ARMOR-OUT":"armor:meta:p2.f1:0edf9df6ae3a4ee4","ARMOR-FWD":"armor:meta:p2.f1:0edf9df6ae3a4ee4"},"6":{"ARMOR-IN":"armor:meta:p2.f1:0878878405d63968","ARMOR-OUT":"armor:meta:p2.f1:0878878405d63968","ARMOR-FWD":"armor:meta:p2.f1:0878878405d63968"}}}}
+$ ip netns exec dev python3 -I /armor/firewall/netns/probe.py tcp --addr 203.0.113.66 --port 8080
+  -> exit 0
+  stdout: {"ok": false, "connected": false, "error": "OSError:[Errno 113] No route to host", "ms": 0}
+PROBE reboot-local-only-out-tcp4-malicious: expected=blocked observed=blocked PASS {"peerPacketsSeen":false,"app":{"ok":false,"connected":false,"error":"OSError:[Errno 113] No route to host","ms":0},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4":1,"v4:ARMOR-IN:armor:loopback":1,"v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4":2,"v4:ARMOR-OUT:armor:blocklist:scripture-armor-blocklist:1":1,"v4:ARMOR-OUT:armor:loopback":1,"v6:ARMOR-IN:armor:meta:p2.f1:0878878405d63968":1,"v6:ARMOR-IN:armor:in-ndp-router-solicit":1,"v6:ARMOR-OUT:armor:meta:p2.f1:0878878405d63968":1,"v6:ARMOR-OUT:armor:default-outbound":1}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py udp --addr fd00::2 --port 7071
+  -> exit 0
+  stdout: {"ok": false, "sent": true, "replied": false, "error": "TimeoutError:timed out"}
+PROBE reboot-local-only-in-udp6-unsolicited: expected=blocked observed=blocked PASS {"deliveredToDeviceSocket":false,"app":{"ok":false,"sent":true,"replied":false,"error":"TimeoutError:timed out"},"armorCounterDelta":{"v6:ARMOR-IN:armor:meta:p2.f1:0878878405d63968":2,"v6:ARMOR-IN:armor:in-ndp-neighbor-solicit":1,"v6:ARMOR-IN:armor:default-inbound":1,"v6:ARMOR-OUT:armor:meta:p2.f1:0878878405d63968":3,"v6:ARMOR-OUT:armor:default-outbound":3}}
+$ ip netns exec inet python3 -I /armor/firewall/netns/probe.py tcp --addr 10.0.0.2 --port 7070
+  -> exit 0
+  stdout: {"ok": true, "connected": true, "echo": "armor-probe", "ms": 1}
+PROBE reboot-local-only-in-tcp4-7070-owner-allowed: expected=allowed observed=allowed PASS {"deliveredToDeviceSocket":true,"app":{"ok":true,"connected":true,"echo":"armor-probe","ms":1},"armorCounterDelta":{"v4:ARMOR-IN:armor:meta:p2.f1:0edf9df6ae3a4ee4":6,"v4:ARMOR-IN:armor:established":5,"v4:ARMOR-IN:armor:owner-allow-7070":1,"v4:ARMOR-OUT:armor:meta:p2.f1:0edf9df6ae3a4ee4":4,"v4:ARMOR-OUT:armor:established":4}}

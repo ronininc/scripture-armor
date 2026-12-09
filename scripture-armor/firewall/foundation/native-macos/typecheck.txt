@@ -1,0 +1,33 @@
+/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FilterDataProvider.swift:44:54: warning: 'NWHostEndpoint' was deprecated in macOS 15.0: Use `nw_endpoint_t` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+42 |         guard flow.direction == .outbound else { return .allow() }
+43 |         guard let policy = runtime.snapshot(), let socket = flow as? NEFilterSocketFlow,
+44 |               let remote = socket.remoteEndpoint as? NWHostEndpoint,
+   |                                                      `- warning: 'NWHostEndpoint' was deprecated in macOS 15.0: Use `nw_endpoint_t` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+45 |               let port = Int(remote.port) else { return .drop() }
+46 |         let transport = socket.socketProtocol == IPPROTO_TCP ? "tcp" : socket.socketProtocol == IPPROTO_UDP ? "udp" : "other"
+
+/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FilterDataProvider.swift:44:35: warning: 'remoteEndpoint' was deprecated in macOS 15.0 [#DeprecatedDeclaration]
+42 |         guard flow.direction == .outbound else { return .allow() }
+43 |         guard let policy = runtime.snapshot(), let socket = flow as? NEFilterSocketFlow,
+44 |               let remote = socket.remoteEndpoint as? NWHostEndpoint,
+   |                                   `- warning: 'remoteEndpoint' was deprecated in macOS 15.0 [#DeprecatedDeclaration]
+45 |               let port = Int(remote.port) else { return .drop() }
+46 |         let transport = socket.socketProtocol == IPPROTO_TCP ? "tcp" : socket.socketProtocol == IPPROTO_UDP ? "udp" : "other"
+
+/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FilterDataProvider.swift:45:37: warning: 'port' was deprecated in macOS 15.0: Use `nw_endpoint_get_port` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+43 |         guard let policy = runtime.snapshot(), let socket = flow as? NEFilterSocketFlow,
+44 |               let remote = socket.remoteEndpoint as? NWHostEndpoint,
+45 |               let port = Int(remote.port) else { return .drop() }
+   |                                     `- warning: 'port' was deprecated in macOS 15.0: Use `nw_endpoint_get_port` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+46 |         let transport = socket.socketProtocol == IPPROTO_TCP ? "tcp" : socket.socketProtocol == IPPROTO_UDP ? "udp" : "other"
+47 |         let identity = flow.sourceAppAuditToken.flatMap { signedFlowIdentity(auditToken: $0) }
+
+/Users/robbiebrown/Documents/Codex/2026-11-16/grok-handoff/proofs/outbound-firewall-v1/native-macos/FilterDataProvider.swift:50:46: warning: 'hostname' was deprecated in macOS 15.0: Use `nw_endpoint_get_hostname` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+48 |         // An unresolved process cannot evade an app-specific deny by becoming "unknown".
+49 |         if policy.rules.contains(where: { $0.appID != nil }) && identity == nil { return .drop() }
+50 |         return policy.allows(address: remote.hostname, port: port, transport: transport,
+   |                                              `- warning: 'hostname' was deprecated in macOS 15.0: Use `nw_endpoint_get_hostname` in Network framework instead, see deprecation notice in <NetworkExtension/NWHostEndpoint.h> [#DeprecatedDeclaration]
+51 |                              appID: identity) ? .allow() : .drop()
+52 |     }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>

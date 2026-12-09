@@ -1,0 +1,21 @@
+{
+  "schema": "scripture-armor.firewall-policy/2",
+  "policyId": "scripture-armor-baseline",
+  "revision": 1,
+  "description": "Scripture Armor baseline device policy. Inbound: default-deny unsolicited, allow replies, loopback and the essentials that keep DHCP and IPv6 working. Outbound: default-allow, deny the signed blocklist feed. All IP protocols, all interfaces, IPv4 and IPv6. No TLS interception. Human-readable version: ../BASELINE-POLICY.md",
+  "inspection": "none",
+  "scope": { "families": [4, 6], "interfaces": "all", "protocols": "all" },
+  "defaults": { "inbound": "block", "outbound": "allow", "forward": "unmanaged" },
+  "stateful": { "allowEstablishedRelated": true },
+  "loopback": "allow",
+  "blocklist": { "feedId": "scripture-armor-blocklist", "minimumFeedRevision": 1, "directions": ["outbound", "inbound", "forward"] },
+  "rules": [
+    { "id": "in-dhcpv4-client", "direction": "inbound", "action": "allow", "family": 4, "protocol": "udp", "remotePort": 67, "localPort": 68, "comment": "DHCPv4 server replies (often broadcast, so not matched as established)" },
+    { "id": "in-dhcpv6-client", "direction": "inbound", "action": "allow", "protocol": "udp", "remote": "fe80::/10", "remotePort": 547, "localPort": 546, "comment": "DHCPv6 server replies from link-local" },
+    { "id": "in-ndp-router-solicit", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 133, "hopLimit": 255, "comment": "NDP router solicitation, on-link only (hop limit 255)" },
+    { "id": "in-ndp-router-advert", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 134, "hopLimit": 255, "comment": "NDP router advertisement (IPv6 default route and SLAAC)" },
+    { "id": "in-ndp-neighbor-solicit", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 135, "hopLimit": 255, "comment": "NDP neighbour solicitation (IPv6 address resolution)" },
+    { "id": "in-ndp-neighbor-advert", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 136, "hopLimit": 255, "comment": "NDP neighbour advertisement" },
+    { "id": "in-mld-query", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "remote": "fe80::/10", "icmpType": 130, "comment": "MLD query from a link-local router so multicast snooping keeps NDP working" }
+  ]
+}
