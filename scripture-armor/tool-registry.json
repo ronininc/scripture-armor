@@ -58,11 +58,19 @@
     },
     {
       "id": "colosseum-a-002",
-      "displayName": "Atomic Red Team",
+      "displayName": "ATT&CK Surface Scanner (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/atomic-red-team",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/scanner-box",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "box-cli.mjs"
+        ]
+      },
+      "replaces": "Atomic Red Team",
+      "boxed": true
     },
     {
       "id": "colosseum-a-003",
@@ -364,10 +372,21 @@
     },
     {
       "id": "colosseum-d-022",
-      "displayName": "Nanodump",
-      "toolPath": "tools/colosseum/run-alongside/nanodump",
+      "displayName": "Minidump Detector (Ronin)",
+      "toolPath": "tools/ronin/scanner-box",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "box-cli.mjs",
+          "--module",
+          "minidump"
+        ]
+      },
+      "source": "ronin",
+      "replaces": "Nanodump",
+      "boxed": true
     },
     {
       "id": "colosseum-d-023",
@@ -858,11 +877,21 @@
     },
     {
       "id": "colosseum-f-033",
-      "displayName": "ysoserial.net",
+      "displayName": ".NET Deserialization Detector (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ysoserial-net",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/scanner-box",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "box-cli.mjs",
+          "--module",
+          "dotnet-deserialization"
+        ]
+      },
+      "replaces": "ysoserial.net",
+      "boxed": true
     },
     {
       "id": "colosseum-f-034",
@@ -1905,7 +1934,9 @@
       "defaultStage": "sandbox-review",
       "form": "foldable",
       "toolPath": "tools/colosseum/foldable/invoke-atomicredteam",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "notRunnableReason": "Invoke-AtomicRedTeam executes ATT&CK tests on the host; replaced by the boxed Ronin ATT&CK Surface Scanner (colosseum-a-002)."
     },
     {
       "id": "colosseum-c-001-sharphound",

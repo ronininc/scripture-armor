@@ -1,0 +1,39 @@
+{
+  "schema": "scripture-armor.arsenal-confinement/1",
+  "note": "Data for arsenal-runner sandboxProfile: home folders a tool may never read, and host helpers it may never execute (escalation, keychain, scheduler, privacy, Gatekeeper).",
+  "secretDirs": [
+    ".scripture-armor",
+    ".scripture-armor.installation",
+    ".ssh",
+    ".aws",
+    ".gnupg",
+    ".kube",
+    ".docker",
+    ".config",
+    "Library/Keychains",
+    "Library/Cookies",
+    "Library/Application Support",
+    "Library/Mail",
+    "Library/Messages"
+  ],
+  "neverExec": [
+    "/usr/bin/sudo",
+    "/usr/bin/su",
+    "/usr/bin/security",
+    "/usr/bin/osascript",
+    "/bin/launchctl",
+    "/usr/bin/crontab",
+    "/usr/bin/login",
+    "/usr/sbin/systemsetup",
+    "/usr/bin/dscl",
+    "/usr/bin/tccutil",
+    "/usr/bin/csrutil",
+    "/usr/sbin/spctl"
+  ],
+  "denyMachServices": [
+    "com.apple.SecurityServer",
+    "com.apple.security.agent",
+    "com.apple.coreservices.launchservicesd",
+    "com.apple.tccd"
+  ]
+}

@@ -89,7 +89,26 @@ export function isMaintenanceScript(name) {
 }
 const norm = (name) => String(name).toLowerCase().replace(/\.(?:sh|py)$/i, '').replace(/[-_\s]/g, '');
 
+// Every resolved entry is realpath-checked: a symlink (or ../) that lands
+// outside the tool's own tree is refused, so a tool cannot point the
+// runner at a host binary or another tool's files.
 export function probeEntryPoint(toolDir, tool = null) {
+  const entry = probeEntryPointRaw(toolDir, tool);
+  if (!entry || !entry.argv) return entry;
+  let realTool;
+  try { realTool = fs.realpathSync(toolDir); } catch { return null; }
+  const interpreters = new Set(['node', 'python3', 'sh']);
+  const script = entry.argv.find((a, i) => !(i === 0 && interpreters.has(a)) && a !== '-m');
+  if (entry.kind === 'python-module') return entry;
+  if (!script) return null;
+  try {
+    const real = fs.realpathSync(script);
+    if (real !== realTool && !real.startsWith(realTool + path.sep)) return null;
+  } catch { return null; }
+  return entry;
+}
+
+function probeEntryPointRaw(toolDir, tool = null) {
   try {
     const declared = tool && tool.entry && Array.isArray(tool.entry.argv) && tool.entry.argv.length ? tool.entry : null;
     if (declared) {
@@ -172,13 +191,40 @@ function scratchEnv(scratch, entry) {
     ...(entry && entry.pythonPath ? { PYTHONPATH: entry.pythonPath } : {}),
   };
 }
-export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync) {
-  if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return argv;
-  const profile = '(version 1)(allow default)(deny file-write* (subpath ' + sbQuote(fs.realpathSync(armorRoot)) + '))';
-  return ['/usr/bin/sandbox-exec', '-p', profile, ...argv];
+// OS confinement for every arsenal process. macOS: seatbelt with no
+// network (help probes and self-tests) or web ports only (a declared URL
+// target), writes confined to the per-run scratch, reads of the user's
+// home refused except the armor/tool tree and scratch, credential and
+// escalation helpers never executable. Any other platform: refused —
+// a tool never runs unconfined.
+const CONFINEMENT = JSON.parse(fs.readFileSync(path.join(ARMOR_ROOT, 'arsenal-confinement.json'), 'utf8'));
+const SECRET_DIRS = CONFINEMENT.secretDirs, NEVER_EXEC = CONFINEMENT.neverExec;
+export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir() }) {
+  const r = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const lines = ['(version 1)', '(allow default)',
+    '(deny network*)',
+    '(allow network* (local unix-socket))',
+    ...(network === 'web' ? ['(allow network-outbound (remote tcp "*:80") (remote tcp "*:443") (remote udp "*:53") (literal "/private/var/run/mDNSResponder"))'] : []),
+    ...(network === 'host' ? ['(allow network-outbound (remote tcp "*:*") (remote udp "*:53") (literal "/private/var/run/mDNSResponder"))'] : []),
+    // This Mac is never the target: loopback is refused in every mode.
+    '(deny network-outbound (remote ip "localhost:*"))',
+    '(deny file-write*)',
+    `(allow file-write* (subpath ${sbQuote(r(scratch))})${extraWrite.map((w) => ` (subpath ${sbQuote(r(w))})`).join('')} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))`,
+    `(deny file-read* (subpath ${sbQuote(r(home))}) (subpath "/Users/Shared") (subpath "/Volumes"))`,
+    `(allow file-read* (subpath ${sbQuote(r(armorRoot))}) (subpath ${sbQuote(r(scratch))})${extraWrite.map((w) => ` (subpath ${sbQuote(r(w))})`).join('')} (literal ${sbQuote(r(home))}))`,
+    `(deny file-read* ${SECRET_DIRS.map((d) => `(subpath ${sbQuote(path.join(r(home), d))})`).join(' ')})`,
+    `(deny process-exec ${NEVER_EXEC.map((b) => `(literal ${sbQuote(b)})`).join(' ')})`,
+    `(deny mach-lookup ${CONFINEMENT.denyMachServices.map((n) => `(global-name ${sbQuote(n)})`).join(' ')})`,
+  ];
+  return lines.join('\n');
+}
+export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [] } = {}) {
+  if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return null;
+  if (process.getuid?.() === 0) return null;
+  return ['/usr/bin/sandbox-exec', '-p', sandboxProfile({ armorRoot, scratch, network, extraWrite }), ...argv];
 }
 
-function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap }) {
+function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [] }) {
   return new Promise((resolve) => {
     let out = '';
     let settled = false;
@@ -189,8 +235,9 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap }) {
     let child;
     try {
       const env = scratchEnv(scratch, entry);
-      const run = sandboxedArgv(argv, armorRoot);
-      child = spawn(run[0], run.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      const run = sandboxedArgv(argv, armorRoot, process.platform, fs.existsSync, { scratch, network, extraWrite });
+      if (!run) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'no OS sandbox on this platform' }); return; }
+      child = spawn(run[0], run.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     } catch { cleanup(); resolve({ code: null, out: '', timedOut: false }); return; }
     const done = (code, timedOut) => {
       if (settled) return;
@@ -198,12 +245,26 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap }) {
       cleanup();
       resolve({ code, out, timedOut });
     };
-    const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* already gone */ } done(null, true); }, timeoutMs);
+    const killGroup = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* already gone */ } } };
+    const timer = setTimeout(() => { killGroup(); done(null, true); }, timeoutMs);
     child.stdout.on('data', (d) => { if (out.length < outputCap) out += d.toString('utf8'); });
     child.stderr.on('data', (d) => { if (out.length < outputCap) out += d.toString('utf8'); });
     child.on('error', () => { clearTimeout(timer); done(null, false); });
-    child.on('close', (code) => { clearTimeout(timer); done(code, false); });
+    child.on('close', (code) => { clearTimeout(timer); killGroup(); done(code, false); });
   });
+}
+
+// Tripwire: a host directory outside every sandbox write grant. If a
+// run changes it, the confinement failed and the run is reported as such.
+export function hostCanary() {
+  let dir = null;
+  try { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-canary-')); fs.writeFileSync(path.join(dir, 'host.txt'), 'host'); } catch { dir = null; }
+  const before = dir ? treeFingerprint(dir) : null;
+  return {
+    path: dir,
+    changed: () => !!dir && treeFingerprint(dir) !== before,
+    drop: () => { if (dir) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp litter */ } },
+  };
 }
 
 function normalizeTarget(target) {
@@ -223,14 +284,14 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     if (!tool.toolPath) continue;
     const stage = tool.defaultStage;
     const dir = path.join(armorRoot, tool.toolPath);
-    if (!fs.existsSync(dir)) {
-      record(tool.id, stage, 'failed', 'Bound tool tree is missing from the payload.');
-      failed += 1;
-      continue;
-    }
     if (tool.runnable === false) {
       record(tool.id, stage, 'skipped', tool.notRunnableReason || 'Not runnable in this bundle.');
       skipped += 1;
+      continue;
+    }
+    if (!fs.existsSync(dir)) {
+      record(tool.id, stage, 'failed', 'Bound tool tree is missing from the payload.');
+      failed += 1;
       continue;
     }
     const entry = probeEntryPoint(dir, tool);
@@ -255,8 +316,17 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     const before = treeFingerprint(dir);
     const wroteIntoTree = () => treeFingerprint(dir) !== before;
     if (!template) {
+      const canary = hostCanary();
       const probe = await runOnce([...entry.argv, '--help'], { armorRoot, entry, timeoutMs: PROBE_TIMEOUT_MS, outputCap: PROBE_OUTPUT_CAP });
-      if (wroteIntoTree()) {
+      const escaped = canary.changed();
+      canary.drop();
+      if (probe.refused) {
+        record(tool.id, stage, 'skipped', 'Not run — ' + probe.refused + '; arsenal tools never run unconfined.');
+        skipped += 1;
+      } else if (escaped) {
+        record(tool.id, stage, 'failed', 'Tripwire — the tool changed a host path outside its sandbox; its result is discarded.');
+        failed += 1;
+      } else if (wroteIntoTree()) {
         record(tool.id, stage, 'failed', 'Not runnable here — the tool changed files in its own tree; the tree must stay read-only.');
         failed += 1;
       } else if (probe.timedOut) {
@@ -288,9 +358,19 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       continue;
     }
     const argv = template.argv(entry, tgt, workdir);
-    const run = await runOnce(argv, { armorRoot, entry, timeoutMs: template.timeoutMs || RUN_TIMEOUT_MS, outputCap: RUN_OUTPUT_CAP });
+    const network = template.targetKind === 'url' ? 'web' : template.targetKind === 'host' ? 'host' : 'none';
+    const canary = hostCanary();
+    const run = await runOnce(argv, { armorRoot, entry, timeoutMs: template.timeoutMs || RUN_TIMEOUT_MS, outputCap: RUN_OUTPUT_CAP, network, extraWrite: [workdir] });
+    const escaped = canary.changed();
+    canary.drop();
     try { fs.rmSync(workdir, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ }
-    if (wroteIntoTree()) {
+    if (run.refused) {
+      record(tool.id, stage, 'skipped', 'Not run — ' + run.refused + '; arsenal tools never run unconfined.');
+      skipped += 1;
+    } else if (escaped) {
+      record(tool.id, stage, 'failed', 'Tripwire — the tool changed a host path outside its sandbox; its result is discarded.');
+      failed += 1;
+    } else if (wroteIntoTree()) {
       record(tool.id, stage, 'failed', 'Not runnable here — the tool changed files in its own tree; the tree must stay read-only.');
       failed += 1;
     } else if (run.timedOut) {
