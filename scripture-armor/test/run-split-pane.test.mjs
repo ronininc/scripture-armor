@@ -40,10 +40,27 @@ test('intake markup has no embedded middle run terminal', async () => {
   assert.equal((REVIEW_INTAKE_MARKUP.match(/id="reviewTerminal"/g) || []).length, 0);
 });
 
-test('RUN pane fits the window; only box feeds scroll vertically', () => {
+test('RUN pane fits the window; each box scrolls independently', () => {
   assert.match(src, /pane\[data-pane="run"\]\{[^}]*overflow:hidden/);
   assert.match(src, /max-height:calc\(100vh/);
+  // Left box body scrolls alone
   assert.match(src, /roster-live\{[^}]*overflow-y:auto/);
-  assert.match(src, /#reviewTerminal,\.run-box #terminal\{[^}]*overflow-y:auto/);
+  // Right box body (.run-record) is the single scroll container for that box
+  assert.match(src, /\.run-record\{[^}]*overflow-y:auto/);
+  // Nested terminal/findings must NOT create competing scroll regions
+  assert.match(src, /#reviewTerminal,\.run-box #terminal\{[^}]*overflow:visible/);
+  assert.match(src, /#findings\{[^}]*overflow:visible/);
   assert.match(src, /overflow-x:hidden/);
+
+  // Advanced/protection feed stay off the RUN page so the two boxes keep the space
+  assert.match(src, /pane\[data-pane="run"\] > details[\s\S]*?display:none !important/);
+});
+
+test('reports deliver only via DOWNLOAD REPORT to a chosen folder', () => {
+  assert.match(html, /id="runExportReport"/);
+  assert.match(html, /DOWNLOAD REPORT/);
+  assert.match(html, /Live stream only — the deliverable report is the DOWNLOAD REPORT file/);
+  // Inline finding-report panel stays demoted (hidden) in the RUN pane CSS
+  assert.match(src, /#findingReportPanel/);
+  assert.match(src, /display:none !important/);
 });

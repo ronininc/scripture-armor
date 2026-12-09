@@ -236,25 +236,38 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 .pane[data-pane="run"] .sandbox-intake > details,
 .pane[data-pane="run"] .sandbox-intake #ejectOriginal{display:none !important}
 .pane[data-pane="run"] .review-inputs{margin:0}
-.pane[data-pane="run"] .review-drop-icon{font-size:18px}
-.pane[data-pane="run"] #reviewDropzone{padding:10px 12px;min-height:0}
-.pane[data-pane="run"] .review-link-hint{margin:4px 0;font-size:12px}
+.pane[data-pane="run"] .review-drop-icon{font-size:14px}
+.pane[data-pane="run"] #reviewDropzone{padding:6px 10px;min-height:0}
+.pane[data-pane="run"] #reviewDropzone strong{font-size:13px}
+.pane[data-pane="run"] #reviewDropzone small{display:none}
+.pane[data-pane="run"] .review-link-hint{margin:2px 0;font-size:11px}
+.pane[data-pane="run"] #fullTestHint{display:none !important}
+.pane[data-pane="run"] #reviewFullTest{padding:6px 10px;font-size:12px;margin:4px 0}
+body.run-focus #app{margin-top:0}
+body.run-focus .pane[data-pane="run"]{max-height:calc(100vh - 130px);min-height:520px}
 .pane[data-pane="run"] > .run-progress{flex:0 0 auto;margin:0}
 .pane[data-pane="run"] > .run-split{flex:1 1 auto;min-height:0;margin:0;display:grid;grid-template-columns:minmax(200px,0.85fr) minmax(280px,1.55fr);gap:10px;align-items:stretch}
+/* Hoid: RUN page is intake → progress → two boxes only. Hide Advanced/feed chrome here. */
 .pane[data-pane="run"] > details,
 .pane[data-pane="run"] > h3,
-.pane[data-pane="run"] > #feed{flex:0 0 auto;max-height:18vh;overflow:auto}
+.pane[data-pane="run"] > #feed{display:none !important}
+.pane[data-pane="run"] > .run-split{min-height:220px}
 .run-box{border:1px solid var(--line);background:var(--panel-deep);padding:10px 12px;min-height:0;height:100%;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.run-box .run-box-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}
+.run-box .run-box-head h3{margin:0}
 .run-box h3{margin:0;font:700 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:var(--muted)}
+.run-box .run-export{flex:0 0 auto;font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;padding:6px 10px;border:1px solid var(--line);background:var(--panel);color:var(--gold-text);cursor:pointer}
+.run-box .run-export:disabled{opacity:.45;cursor:not-allowed}
+/* Each box body is its own scroll container — scrolling one never moves the other or the page. */
 .run-box .roster-live{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
 .run-box .roster-live .rtool{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line-soft)}
 .run-box .roster-live .rtool .tool-name{font-family:'Uncial Antiqua',serif;font-size:15px;color:var(--gold-text)}
 .run-box .roster-live .rtool.running .tool-name{color:var(--green-text)}
 .run-box .roster-live .rtool .rstate{color:var(--muted);font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
 .run-box .roster-live .rempty{color:var(--muted);padding:6px 0}
-.run-box .run-record{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
-.run-box #reviewTerminal,.run-box #terminal{flex:1 1 auto;min-height:0;height:auto;max-height:none;margin:0;overflow-x:hidden;overflow-y:auto}
-.run-box #findings{flex:0 1 auto;max-height:28%;min-height:0;overflow-x:hidden;overflow-y:auto}
+.run-box .run-record{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow-x:hidden;overflow-y:auto}
+.run-box #reviewTerminal,.run-box #terminal{flex:0 0 auto;min-height:0;height:auto;max-height:none;margin:0;overflow:visible}
+.run-box #findings{flex:0 0 auto;max-height:none;min-height:0;overflow:visible}
 .run-box .datasets-note{margin:0;font-size:11px}
 @media (max-width:900px){.pane[data-pane="run"] > .run-split{grid-template-columns:1fr}}
 
@@ -342,9 +355,9 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 <nav class="views" aria-label="Home surface views"><button type="button" class="view-btn on" data-view="home">HOME</button><button type="button" class="view-btn" data-view="account">ACCOUNT</button><button type="button" class="view-btn" data-view="palette">PALETTE</button></nav>
 <p id="feedback" role="status" aria-live="polite"></p>
 <div id="view-home">
-<section class="panel"><h2>AUTOMATIC PROTECTION</h2><p id="protectionStatus" role="status">Checking the device daemon…</p><p>Automatic analysis applies to work routed through Armor. Whole-device coverage is not yet verified.</p><p>You download Scripture Armor, it purges this device and protects it — the post-quantum protection is automatic with the install, and it stays permanently, paying or not. What you pay for is the reach: while your membership is live you can aim Armor at other products, and there the product is the report — the dangerous files named, with the proof for each one. We don't deliver the fix. The owner fixes what the report names, or takes the purge we offer.</p><p id="firewallStatus" role="status">Firewall state has not been read yet.</p><div class="checkout"><button id="firewallInstall" class="hidden">INSTALL FIREWALL</button><button id="firewallRefresh">CHECK FIREWALL</button></div></section>
+<section class="panel" id="homeProtection"><h2>AUTOMATIC PROTECTION</h2><p id="protectionStatus" role="status">Checking the device daemon…</p><p>Automatic analysis applies to work routed through Armor. Whole-device coverage is not yet verified.</p><p>You download Scripture Armor, it purges this device and protects it — the post-quantum protection is automatic with the install, and it stays permanently, paying or not. What you pay for is the reach: while your membership is live you can aim Armor at other products, and there the product is the report — the dangerous files named, with the proof for each one. We don't deliver the fix. The owner fixes what the report names, or takes the purge we offer.</p><p id="firewallStatus" role="status">Firewall state has not been read yet.</p><div class="checkout"><button id="firewallInstall" class="hidden">INSTALL FIREWALL</button><button id="firewallRefresh">CHECK FIREWALL</button></div></section>
 <section id="app" class="panel hidden"><div class="app-grid">
-<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="run">RUN</button><p class="datasets-note">OVERVIEW is the house view. RUN fits in one window: intake, progress bar, then live tools | run record (feeds scroll inside the boxes).</p></nav>
+<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="run">RUN</button><p class="datasets-note">OVERVIEW is the house view. RUN fits in one window: intake, progress, then live tools | run record. Each box scrolls on its own. Reports save only as a downloadable file to a folder you choose.</p></nav>
 <div class="panes">
 <section class="pane" data-pane="overview">
 <div class="security-grid"><div class="status-card">${emblemMasks&&emblemMasks.knot&&emblemMasks.network&&emblemMasks.crest?`<div class="emblem" role="img" aria-label="Scripture Armor vault emblem"><span class="emblem-layer emblem-knot" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.knot}');mask-image:url('data:image/png;base64,${emblemMasks.knot}')"></span><span class="emblem-layer emblem-network" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.network}');mask-image:url('data:image/png;base64,${emblemMasks.network}')"></span><span class="emblem-layer emblem-crest" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.crest}');mask-image:url('data:image/png;base64,${emblemMasks.crest}')"></span></div>`: '<div class="shield">&#10003;</div>'}<b>POST-QUANTUM VAULT ACTIVE</b><p id="state"></p></div><div class="crypto-card"><h3>HYBRID PROTECTION</h3><p>Each imported secret is sealed to this installation and verified before its source is moved.</p><details><summary>Cryptographic implementation details</summary><p>These labels name algorithms. Private key material is not displayed here.</p><div class="crypto-row"><span>ML-KEM-768</span><span>ML-DSA-65</span><span>X25519</span><span>Ed25519</span><span>ChaCha20-Poly1305</span></div></details></div></div>
@@ -363,8 +376,8 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 ${REVIEW_INTAKE_MARKUP}
 <div class="scan-progress run-progress" aria-label="Scan progress"><div id="scanProgressBar" class="progress" role="progressbar" aria-label="Scan completion" aria-valuemin="0" aria-valuemax="100"><i id="scanProgressFill"></i></div><p class="scan-progress-meta"><b id="scanProgressPercent"></b><span id="scanProgressEta"></span></p><p id="scanProgressLabel" role="status">No scan is running.</p></div>
 <div class="run-split" aria-label="Live run: tools and record">
-<div class="run-box" aria-label="Live tool roster"><h3>TOOLS</h3><div id="toolRosterLive" class="roster-live" role="list" aria-label="Tools as they run"><div class="rempty">Waiting for a run — each tool will appear here as it starts.</div></div><p class="datasets-note">Live roster: a tool lands here only when it actually runs. Catalog names alone never appear.</p></div>
-<div class="run-box" aria-label="Run record"><h3>RUN RECORD</h3><div class="run-record"><div id="reviewTerminal" class="review-terminal" role="log" aria-label="Sandbox review run terminal"><div class="rt-dim">No run yet — drop a file or paste a link above.</div></div><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><h3>COMPLETED TESTS</h3><div id="findings"></div></div></div>
+<div class="run-box" aria-label="Live tool roster"><div class="run-box-head"><h3>TOOLS</h3></div><div id="toolRosterLive" class="roster-live" role="list" aria-label="Tools as they run"><div class="rempty">Waiting for a run — each tool will appear here as it starts.</div></div><p class="datasets-note">Live roster: a tool lands here only when it actually runs. Catalog names alone never appear. Each box scrolls on its own.</p></div>
+<div class="run-box" aria-label="Run record"><div class="run-box-head"><h3>RUN RECORD</h3><button type="button" id="runExportReport" class="run-export" disabled title="Save the finished report as a file to a folder you choose (Desktop by default)">DOWNLOAD REPORT</button></div><div class="run-record"><div id="reviewTerminal" class="review-terminal" role="log" aria-label="Sandbox review run terminal"><div class="rt-dim">No run yet — drop a file or paste a link above.</div></div><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><h3>COMPLETED TESTS</h3><div id="findings"></div><p class="datasets-note">Live stream only — the deliverable report is the DOWNLOAD REPORT file you save to a chosen folder (Desktop by default).</p></div></div>
 </div>
 <details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div>
 
@@ -399,7 +412,7 @@ q('#file-picker').hidden=selection.get('native')!=='1';
 const API_PATHS=new Set(['/api/status','/api/account/register','/api/account/login','/api/account/verify','/api/account/resend','/api/account/logout','/api/account/reset-request','/api/account/reset-verify','/api/installation/revoke','/api/installation/resume','/api/activate','/api/device/scan','/api/review/upload','/api/review/link','/api/review/repository-control','/api/request/submit','/api/scan','/api/clean','/api/settings/palette','/api/settings/gate-scanners','/api/update/check','/api/update/stage']);
 async function call(url,opts={}){if(!API_PATHS.has(url))throw new Error('Unsupported local API path');const r=await fetch(url,{...opts,headers:{...headers,...opts.headers,'x-scripture-armor-token':TOKEN},mode:'same-origin',credentials:'omit',redirect:'error'});const j=await r.json();if(!r.ok)throw new Error(j.error||'request failed');return j}
 for(const b of qa('.view-btn'))b.onclick=()=>{for(const x of qa('.view-btn'))x.classList.toggle('on',x===b);for(const v of ['home','account','palette'])q('#view-'+v).classList.toggle('hidden',v!==b.dataset.view);};
-for(const b of qa('.pane-btn'))b.onclick=()=>{for(const x of qa('.pane-btn'))x.classList.toggle('on',x===b);for(const p of qa('.pane'))p.classList.toggle('hidden',p.dataset.pane!==b.dataset.pane);};
+for(const b of qa('.pane-btn'))b.onclick=()=>{for(const x of qa('.pane-btn'))x.classList.toggle('on',x===b);for(const p of qa('.pane'))p.classList.toggle('hidden',p.dataset.pane!==b.dataset.pane);const run=b.dataset.pane==='run';document.body.classList.toggle('run-focus',run);const hp=q('#homeProtection');if(hp)hp.classList.toggle('hidden',run);};
 for(const n of qa('.dnode')){const pick=()=>{for(const x of qa('.dnode'))x.classList.toggle('on',x===n);q('#diagramNote').textContent=n.dataset.note;};n.addEventListener('click',pick);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});}
 const scanProgressView=${scanProgressView.toString()};
 const paintScanProgress=${paintScanProgress.toString()};

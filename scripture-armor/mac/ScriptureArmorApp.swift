@@ -584,6 +584,8 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     let panel=NSSavePanel();
     #if ARMOR_REVIEW_UI_TESTS
     panel.directoryURL=proofDirectory
+    #else
+    panel.directoryURL=FileManager.default.urls(for:.desktopDirectory,in:.userDomainMask).first
     #endif
     panel.title="Save repository security report";panel.allowedContentTypes=[UTType(filenameExtension:"jsonl")!];panel.allowsOtherFileTypes=false
     let safe=title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression)
@@ -707,6 +709,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       if text.utf8.count>524288{let alert=NSAlert();alert.messageText="Report was not saved";alert.informativeText="The report came to \(text.utf8.count) bytes, over the 524,288-byte save limit. Nothing was written.";alert.beginSheetModal(for:self.window);return}
       guard let data=text.data(using:.utf8) else{return}
       let panel=NSSavePanel();panel.title="Save security findings report";panel.allowedContentTypes=[UTType(filenameExtension:"html")!];panel.allowsOtherFileTypes=false
+      panel.directoryURL=FileManager.default.urls(for:.desktopDirectory,in:.userDomainMask).first
       panel.nameFieldStringValue=String(title.replacingOccurrences(of:"[^A-Za-z0-9._ -]",with:"-",options:.regularExpression).prefix(120))+".html"
       panel.beginSheetModal(for:window){response in
         guard response == .OK,let destination=panel.url,destination.pathExtension=="html" else{return}

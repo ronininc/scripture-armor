@@ -342,7 +342,29 @@ function findingsReportHtml(report) {
   const fitted = h.replace('%%CRESTIMG%%', crestImg);
   return new TextEncoder().encode(fitted).length > 500000 ? h.replace('%%CRESTIMG%%', '') : fitted;
 }
-q('#downloadFindingReport').onclick=()=>{if(findingReport)window.webkit?.messageHandlers?.armorSaveFindingReport?.postMessage({title:findingReport.title,text:findingsReportHtml(findingReport)});};
+function exportFindingReport(){
+ if(!findingReport)return;
+ const title=findingReport.title,text=findingsReportHtml(findingReport);
+ if(window.webkit?.messageHandlers?.armorSaveFindingReport){
+  window.webkit.messageHandlers.armorSaveFindingReport.postMessage({title,text});
+  return;
+ }
+ // Non-native fallback (browser/dev): force a file download; never render the report as the page.
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}));
+ a.download=String(title||'security-findings').replace(/[^A-Za-z0-9._ -]/g,'-').slice(0,120)+'.html';
+ a.rel='noopener';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function syncRunExportButton(){
+ const btn=q('#runExportReport');
+ if(!btn)return;
+ btn.disabled=!findingReport;
+}
+q('#downloadFindingReport').onclick=()=>exportFindingReport();
+const runExport=q('#runExportReport');
+if(runExport)runExport.onclick=()=>exportFindingReport();
+syncRunExportButton();
 function showReview(result){
  if(batchJobResolve)batchJobResolve(result);
  stopTermWatch();
@@ -351,7 +373,7 @@ function showReview(result){
  const title=(result.source?.repository||result.source?.host||r.format||'File')+' — Security Findings Report';
  findingReport={schema:'scripture-armor.review-report/1',title,createdAt:new Date().toISOString(),basis:r.webTest?'Observed behavior in a sealed test cell, plus static evidence. Observed behavior is recorded fact; neither half is proof of a breach or infection.':'Static evidence; not proof of a breach or infection.',source:result.source||null,review:r};
  q('#findingReportPanel').hidden=false;q('#findingReportTitle').textContent=title;
- const list=q('#findingList');if(list.replaceChildren){list.replaceChildren();const addFinding=f=>{const box=document.createElement('article');box.className='finding-box sev-'+(f.severity||'info');const head=document.createElement('div');head.className='finding-head';const chip=document.createElement('span');chip.className='sev-chip';chip.textContent=(f.severity||'info').toUpperCase();const t=document.createElement('span');t.className='finding-title';t.textContent=f.title||f.rule||'Finding';head.append(chip,t);box.append(head);const loc=document.createElement('div');loc.className='finding-loc';loc.textContent=f.location||'Location unavailable';box.append(loc);const d=document.createElement('p');d.className='finding-detail';d.textContent=f.detail||'Potential risk pattern; not proof of execution.';box.append(d);if(f.excerpt){const e=document.createElement('p');e.className='finding-knows';e.textContent='Evidence: '+f.excerpt;box.append(e);}if(f.explanation?.certainty){const k=document.createElement('p');k.className='finding-knows';k.textContent=f.explanation.certainty;box.append(k);}list.append(box);};for(const f of (r.findings||[]).filter(f=>f.severity!=='info'))addFinding(f);for(const f of (r.webTest?.findings||[]))addFinding(f);const offer=document.createElement('p');offer.className='finding-knows';offer.textContent='Want these files gone instead of fixing them yourself? Scripture Armor offers an internal purge of the files named above — the report stays yours either way. Run Armor on a device and the protection is automatic and permanent; membership is what lets you aim it at the next product.';list.append(offer);}
+ syncRunExportButton(); const list=q('#findingList');if(list.replaceChildren){list.replaceChildren();const addFinding=f=>{const box=document.createElement('article');box.className='finding-box sev-'+(f.severity||'info');const head=document.createElement('div');head.className='finding-head';const chip=document.createElement('span');chip.className='sev-chip';chip.textContent=(f.severity||'info').toUpperCase();const t=document.createElement('span');t.className='finding-title';t.textContent=f.title||f.rule||'Finding';head.append(chip,t);box.append(head);const loc=document.createElement('div');loc.className='finding-loc';loc.textContent=f.location||'Location unavailable';box.append(loc);const d=document.createElement('p');d.className='finding-detail';d.textContent=f.detail||'Potential risk pattern; not proof of execution.';box.append(d);if(f.excerpt){const e=document.createElement('p');e.className='finding-knows';e.textContent='Evidence: '+f.excerpt;box.append(e);}if(f.explanation?.certainty){const k=document.createElement('p');k.className='finding-knows';k.textContent=f.explanation.certainty;box.append(k);}list.append(box);};for(const f of (r.findings||[]).filter(f=>f.severity!=='info'))addFinding(f);for(const f of (r.webTest?.findings||[]))addFinding(f);const offer=document.createElement('p');offer.className='finding-knows';offer.textContent='Want these files gone instead of fixing them yourself? Scripture Armor offers an internal purge of the files named above — the report stays yours either way. Run Armor on a device and the protection is automatic and permanent; membership is what lets you aim it at the next product.';list.append(offer);}
  const cp=r.complianceReport;const panel=q('#compliancePanel');panel.hidden=!cp;
  if(cp){q('#complianceTitle').textContent='COMPLIANCE VIEW — HIGHEST-LEVEL BASELINE '+cp.baseline.version;q('#complianceOverall').textContent=cp.overall?.plainEnglish||'';const areas=q('#complianceAreas');if(areas.replaceChildren){areas.replaceChildren();for(const s of (cp.sections||[])){const row=document.createElement('div');row.className='area-row';const head=document.createElement('div');head.className='area-head';const at=document.createElement('span');at.className='finding-title';at.textContent=s.title;const st=document.createElement('span');st.className='area-status '+(s.status==='fails-baseline'?'st-fail':s.status==='needs-attention'?'st-attn':'st-ok');st.textContent=s.status==='fails-baseline'?'FAILS THE BASELINE':s.status==='needs-attention'?'NEEDS ATTENTION':'NO ISSUE SEEN IN THIS RUN';head.append(at,st);row.append(head);const tx=document.createElement('p');tx.className='area-text';tx.textContent=s.plainEnglish||'';row.append(tx);areas.append(row);}}
  const fixes=q('#complianceFixes');if(fixes.replaceChildren){fixes.replaceChildren();for(const fix of (cp.remediation||[])){const li=document.createElement('li');li.textContent=fix.title+' — '+fix.fix;fixes.append(li);}}q('#complianceFixTitle').hidden=!(cp.remediation||[]).length;q('#complianceNote').textContent=cp.notCertification||'';}
