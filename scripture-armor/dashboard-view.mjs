@@ -107,6 +107,37 @@ export function toolActivityRows(feed=[],registry=TOOL_REGISTRY) {
  for(const row of rows)if(row.state in counts)counts[row.state]++;
  return {scan:latest,links,rows,reported:observed.size,counts,stages:registry.stages};
 }
+
+export function paintLiveRoster(document, roster, activity) {
+  roster.replaceChildren();
+  if (!activity.rows.length) {
+    const empty = document.createElement('div');
+    empty.className = 'rempty';
+    empty.textContent = 'Waiting for a run — each tool will appear here as it starts.';
+    roster.append(empty);
+    return;
+  }
+  // One row per tool in run order (first seen). State is the latest.
+  const seen = new Map();
+  for (const row of activity.rows) {
+    if (!seen.has(row.toolId)) seen.set(row.toolId, row);
+    else seen.set(row.toolId, row);
+  }
+  for (const row of seen.values()) {
+    const line = document.createElement('div');
+    line.className = 'rtool' + (row.state === 'started' ? ' running' : '');
+    line.setAttribute('role', 'listitem');
+    const name = document.createElement('span');
+    name.className = 'tool-name';
+    name.textContent = row.tool;
+    const state = document.createElement('span');
+    state.className = 'rstate';
+    state.textContent = String(row.state || '').toUpperCase();
+    line.append(name, state);
+    roster.append(line);
+  }
+}
+
 export function paintToolActivity(document,term,coverage,activity) {
  term.replaceChildren();
  if(!activity.rows.length){const empty=document.createElement('div');empty.className='tline dim';empty.textContent='No tool activity has been reported for a scan run yet.';term.append(empty);}
@@ -187,13 +218,19 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 .dnode .dtool{font-family:'Uncial Antiqua',serif;font-size:12px;fill:var(--gold-text)}
 .darrow{stroke:var(--muted);stroke-width:1.4;fill:none;marker-end:url(#arrowhead)}
 #diagramNote{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0 0}
-.run-split{display:grid;grid-template-columns:minmax(240px,1fr) minmax(320px,1.4fr);gap:14px;align-items:stretch;margin:14px 0 10px}
-.run-box{border:1px solid var(--line);background:var(--panel-deep);padding:12px;min-height:280px;display:flex;flex-direction:column;gap:8px}
+.run-progress{margin:10px 0 12px}
+.run-split{display:grid;grid-template-columns:minmax(220px,0.9fr) minmax(320px,1.5fr);gap:14px;align-items:stretch;margin:0 0 14px}
+.run-box{border:1px solid var(--line);background:var(--panel-deep);padding:12px;min-height:320px;display:flex;flex-direction:column;gap:8px}
 .run-box h3{margin:0 0 4px;font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:var(--muted)}
-.run-box .roster{margin:0;border:none;background:transparent;padding:0;flex:1;align-content:flex-start}
-.run-box .terminal{flex:1;height:auto;min-height:280px;max-height:52vh}
-.run-box #findings{max-height:28vh;overflow:auto;margin-top:8px}
-.run-progress{margin:4px 0 16px}
+.run-box .roster-live{flex:1;overflow:auto;min-height:240px;max-height:52vh;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.run-box .roster-live .rtool{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line-soft)}
+.run-box .roster-live .rtool .tool-name{font-family:'Uncial Antiqua',serif;font-size:16px;color:var(--gold-text)}
+.run-box .roster-live .rtool.running .tool-name{color:var(--green-text)}
+.run-box .roster-live .rtool .rstate{color:var(--muted);font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
+.run-box .roster-live .rempty{color:var(--muted);padding:8px 0}
+.run-box .run-record{flex:1;display:flex;flex-direction:column;gap:8px;min-height:240px}
+.run-box #reviewTerminal,.run-box #terminal{flex:1;height:auto;min-height:160px;max-height:36vh;margin:0}
+.run-box #findings{max-height:22vh;overflow:auto}
 @media (max-width:900px){.run-split{grid-template-columns:1fr}}
 .roster{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;border:1px solid var(--line);background:var(--panel-deep);padding:10px 12px;margin-bottom:10px}
 .roster-lab{font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;color:var(--muted)}
@@ -298,12 +335,13 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 </section>
 <section class="pane hidden" data-pane="run">
 ${REVIEW_INTAKE_MARKUP}
-<div class="run-split" aria-label="Live run: tools and record">
-<div class="run-box" aria-label="Tool roster feed"><h3>TOOLS</h3><div class="roster" aria-label="Tool roster"><span class="roster-lab">TOOLS AVAILABLE ON THIS SURFACE</span>${TOOL_LABELS.map(label=>`<span class="tool-name">${String(label).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</span>`).join('')}</div><p class="datasets-note">Tools light up here as each one runs. A catalog name is not evidence that its tool ran.</p></div>
-<div class="run-box" aria-label="Run record feed"><h3>RUN RECORD</h3><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><h3>COMPLETED TESTS</h3><div id="findings"></div></div>
-</div>
 <div class="scan-progress run-progress" aria-label="Scan progress"><div id="scanProgressBar" class="progress" role="progressbar" aria-label="Scan completion" aria-valuemin="0" aria-valuemax="100"><i id="scanProgressFill"></i></div><p class="scan-progress-meta"><b id="scanProgressPercent"></b><span id="scanProgressEta"></span></p><p id="scanProgressLabel" role="status">No scan is running.</p></div>
+<div class="run-split" aria-label="Live run: tools and record">
+<div class="run-box" aria-label="Live tool roster"><h3>TOOLS</h3><div id="toolRosterLive" class="roster-live" role="list" aria-label="Tools as they run"><div class="rempty">Waiting for a run — each tool will appear here as it starts.</div></div><p class="datasets-note">Live roster: a tool lands here only when it actually runs. Catalog names alone never appear.</p></div>
+<div class="run-box" aria-label="Run record"><h3>RUN RECORD</h3><div class="run-record"><div id="reviewTerminal" class="review-terminal" role="log" aria-label="Sandbox review run terminal"><div class="rt-dim">No run yet — drop a file or paste a link above.</div></div><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><h3>COMPLETED TESTS</h3><div id="findings"></div></div></div>
+</div>
 <details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div>
+
 </section>
 </div></div></section>
 </div>
@@ -343,9 +381,11 @@ function renderScanProgress(web,repo){paintScanProgress(q,scanProgressView,web,r
 let termKey='';
 function renderTerminal(feed,d){
  const activity=(${toolActivityRows.toString()})(feed,TOOL_REGISTRY);
- const key=activity.run+'|'+activity.rows.length+'|'+activity.rows.map(r=>r.tool+':'+r.state+':'+r.status).join('|');
+ const key=activity.scan+'|'+activity.rows.length+'|'+activity.rows.map(r=>r.tool+':'+r.state+':'+r.status).join('|');
  if(key===termKey)return;termKey=key;
  (${paintToolActivity.toString()})(document,q('#terminal'),q('#terminalCoverage'),activity);
+ const roster=q('#toolRosterLive');
+ if(roster)(${paintLiveRoster.toString()})(document,roster,activity);
 }
 function renderFindings(feed){
  const done=feed.filter(e=>e.type==='web-test'
