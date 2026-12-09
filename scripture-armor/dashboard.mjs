@@ -563,7 +563,7 @@ async function webTestResponse(input,res) {
         checkpoint('arsenal');
         term('[arsenal] calling the full arsenal in sequence…');
         const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
-        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable, ' + arsenal.skipped + ' skipped with reason, ' + arsenal.failed + ' failed');
+        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable/inventory, ' + arsenal.skipped + ' skipped (wrong-kind / needs-build / needs-runtime / not-runnable), ' + arsenal.failed + ' failed');
       } catch (error) {
         feed('arsenal', 'The arsenal pass could not run: ' + error.message);
         throw error;

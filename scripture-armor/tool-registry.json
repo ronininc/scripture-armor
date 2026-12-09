@@ -677,7 +677,9 @@
       "defaultStage": "armor-scan",
       "form": "foldable",
       "toolPath": "tools/colosseum/foldable/inql",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "notRunnableReason": "InQL ships as a Burp Suite / Gradle extension in this tree (no CLI entry). Not runnable from Scripture Armor."
     },
     {
       "id": "colosseum-f-003",
@@ -690,7 +692,13 @@
       "defaultStage": "armor-scan",
       "form": "foldable",
       "toolPath": "tools/colosseum/foldable/graphql-cop",
-      "source": "colosseum"
+      "source": "colosseum",
+      "entry": {
+        "argv": [
+          "python3",
+          "graphql-cop.py"
+        ]
+      }
     },
     {
       "id": "colosseum-f-005",
@@ -698,7 +706,13 @@
       "defaultStage": "armor-scan",
       "form": "run-alongside",
       "toolPath": "tools/colosseum/run-alongside/jwt-tool",
-      "source": "colosseum"
+      "source": "colosseum",
+      "entry": {
+        "argv": [
+          "python3",
+          "jwt_tool.py"
+        ]
+      }
     },
     {
       "id": "colosseum-f-006",
@@ -1239,7 +1253,9 @@
       "defaultStage": "armor-scan",
       "form": "run-alongside",
       "toolPath": "tools/colosseum/run-alongside/ike-scan",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "notRunnableReason": "ike-scan is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS)."
     },
     {
       "id": "colosseum-j-010",
@@ -1247,7 +1263,9 @@
       "defaultStage": "armor-scan",
       "form": "run-alongside",
       "toolPath": "tools/colosseum/run-alongside/onesixtyone",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "notRunnableReason": "onesixtyone is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS)."
     },
     {
       "id": "colosseum-j-011",
@@ -1270,7 +1288,13 @@
       "defaultStage": "armor-scan",
       "form": "run-alongside",
       "toolPath": "tools/colosseum/run-alongside/dnsrecon",
-      "source": "colosseum"
+      "source": "colosseum",
+      "entry": {
+        "argv": [
+          "python3",
+          "dnsrecon.py"
+        ]
+      }
     },
     {
       "id": "colosseum-j-014",
