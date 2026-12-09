@@ -1,3 +1,4 @@
+import { paintScanProgress, scanProgressView } from './scan-progress.mjs';
 import {REVIEW_INTAKE_MARKUP,REVIEW_INTAKE_SCRIPT} from './review-controls.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
@@ -175,6 +176,8 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 .progress i.indeterminate{animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{from{opacity:.45}to{opacity:1}}
 #progressLabel{color:var(--muted);font-size:12px;margin:6px 0 0}
+.scan-progress{margin:0 0 14px}.scan-progress-meta{display:flex;justify-content:space-between;gap:12px;margin:6px 0 0;font-size:13px}.scan-progress-meta b{color:var(--green-text);font-variant-numeric:tabular-nums}#scanProgressEta{color:var(--muted);font-variant-numeric:tabular-nums}#scanProgressLabel{color:var(--muted);font-size:12px;margin:4px 0 0}
+.progress i[data-state=failed]{background:var(--danger-deep)}.progress i[data-state=cancelled],.progress i[data-state=paused]{background:var(--gold-deep)}
 .diagram{margin-top:12px}
 #diagram{width:100%;height:auto;display:block}
 .dnode{cursor:pointer}
@@ -286,7 +289,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 <section aria-label="Automatic device protection"><h3>AUTOMATIC DEVICE PROTECTION</h3><p id="deviceScanStatus" role="status">Device checks start at installation and verified login. No filename is required.</p><div id="deviceFindings"></div><div class="checkout"><button id="scanDevice">SCAN DEVICE</button></div><p>REA and Armor inspect discovered code; Ghidra analyzes eligible binaries one at a time. Inaccessible and deferred items are reported. System changes and file quarantine require approval.</p></section>
 </section>
 <section class="pane hidden" data-pane="findings"><h3>COMPLETED TESTS</h3><div id="findings"></div></section>
-<section class="pane hidden" data-pane="feed"><div class="roster" aria-label="Tool roster"><span class="roster-lab">TOOLS AVAILABLE ON THIS SURFACE</span>${TOOL_LABELS.map(label=>`<span class="tool-name">${String(label).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</span>`).join('')}</div><h3>SCAN ACTIVITY</h3><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><p class="datasets-note">This is read-only activity reported by the current scan. A catalog entry is not evidence that its tool ran.</p><details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div></section>
+<section class="pane hidden" data-pane="feed"><div class="roster" aria-label="Tool roster"><span class="roster-lab">TOOLS AVAILABLE ON THIS SURFACE</span>${TOOL_LABELS.map(label=>`<span class="tool-name">${String(label).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</span>`).join('')}</div><h3>SCAN PROGRESS</h3><div class="scan-progress" aria-label="Scan progress"><div id="scanProgressBar" class="progress" role="progressbar" aria-label="Scan completion" aria-valuemin="0" aria-valuemax="100"><i id="scanProgressFill"></i></div><p class="scan-progress-meta"><b id="scanProgressPercent"></b><span id="scanProgressEta"></span></p><p id="scanProgressLabel" role="status">No scan is running.</p></div><h3>SCAN ACTIVITY</h3><div id="terminal" class="terminal" role="log" aria-label="Scan terminal"></div><p id="terminalCoverage" class="datasets-note">No tools reported activity this run.</p><p class="datasets-note">This is read-only activity reported by the current scan. A catalog entry is not evidence that its tool ran.</p><details><summary>Advanced: manual file analysis</summary><div class="feed-head"><div><h3>PROTECTION FEED</h3><p>REA + Armor policy scan + Ghidra binary analysis</p><div class="checkout"><a href="${armorCheckout.discordMembership}" target="_blank" rel="noopener noreferrer">MANAGE DISCORD MEMBERSHIP</a><a href="${armorCheckout.download}" target="_blank" rel="noopener noreferrer">PAID DOWNLOADS</a></div></div><div class="actions"><a id="file-picker" href="scripture-armor://choose-file">CHOOSE A FILE</a><label for="target">File for analysis</label><input id="target" aria-label="File for analysis" placeholder="Choose a file, or enter its full path"><button id="scan">ANALYZE FILE</button><button id="clean" class="clean">QUARANTINE FILE</button></div><p>Ghidra analyzes an individual program or binary. Device protection and health are shown separately above. Selecting a file does not start analysis or quarantine it.</p></div></details><h3>PROTECTION FEED</h3><div id="feed" class="feed"></div></section>
 <section class="pane hidden" data-pane="review">${REVIEW_INTAKE_MARKUP}</section>
 </div></div></section>
 </div>
@@ -320,6 +323,9 @@ async function call(url,opts={}){if(!API_PATHS.has(url))throw new Error('Unsuppo
 for(const b of qa('.view-btn'))b.onclick=()=>{for(const x of qa('.view-btn'))x.classList.toggle('on',x===b);for(const v of ['home','account','palette'])q('#view-'+v).classList.toggle('hidden',v!==b.dataset.view);};
 for(const b of qa('.pane-btn'))b.onclick=()=>{for(const x of qa('.pane-btn'))x.classList.toggle('on',x===b);for(const p of qa('.pane'))p.classList.toggle('hidden',p.dataset.pane!==b.dataset.pane);};
 for(const n of qa('.dnode')){const pick=()=>{for(const x of qa('.dnode'))x.classList.toggle('on',x===n);q('#diagramNote').textContent=n.dataset.note;};n.addEventListener('click',pick);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});}
+const scanProgressView=${scanProgressView.toString()};
+const paintScanProgress=${paintScanProgress.toString()};
+function renderScanProgress(web,repo){paintScanProgress(q,scanProgressView,web,repo);}
 let termKey='';
 function renderTerminal(feed,d){
  const activity=(${toolActivityRows.toString()})(feed,TOOL_REGISTRY);
@@ -366,7 +372,7 @@ function renderChart(s){
  fill.style.width=pct===null?(d.state==='scanning'?'35%':'0%'):pct+'%';
  q('#progressLabel').textContent=label;
 }
-function render(s){window.showRepositoryProgress?.(s.repositoryReview);
+function render(s){window.showRepositoryProgress?.(s.repositoryReview);renderScanProgress(s.scanProgress,s.repositoryReview);
 const d=s.deviceScan||{};
 q('#deviceScanStatus').textContent=({not_enabled:'Automatic device scanning is unavailable in this runtime.',not_started:'Device inspection is preparing…',queued:'Device inspection is queued.',waiting_for_login:'Sign in and activate to begin device analysis.',paused_for_resources:'Device inspection is waiting for resources or the active review to finish.',scanning:'Device inspection is running one file at a time.',completed_scoped_scan:'The configured device scope has been inspected.',inspection_incomplete:'Some checks could not complete; the device is not marked clean.',unsafe_audit_storage:'Audit storage needs attention before checks can run.',stopped:'Device inspection is stopped.'}[d.state]||'Device inspection status is unavailable.')+' '+(d.checked||0)+' code files checked · '+(d.findings||0)+' findings · '+(d.blocked||0)+' deferred or inaccessible. Coverage is limited to the configured accessible folders.';
 window.renderDeviceFindings?.(d.findingItems||[]);
