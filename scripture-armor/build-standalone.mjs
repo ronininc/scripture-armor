@@ -200,15 +200,39 @@ export function buildStandalone(args = process.argv.slice(2)) {
 
 }
 
+export function assertManifestStable(out, previous, next) {
+  const prev = new Map(previous.filter((r) => r.path !== 'BUNDLE.json').map((r) => [r.path, r]));
+  const nxt = new Map(next.filter((r) => r.path !== 'BUNDLE.json').map((r) => [r.path, r]));
+  const missing = [...prev.keys()].filter((p) => !nxt.has(p));
+  const added = [...nxt.keys()].filter((p) => !prev.has(p));
+  if (missing.length || added.length) {
+    throw new Error(`release refused: staged file set does not match the build-time manifest (added ${added.slice(0, 3).join(', ') || 'none'}; missing ${missing.slice(0, 3).join(', ') || 'none'})`);
+  }
+  const changed = [];
+  for (const [rel, rec] of nxt) {
+    const old = prev.get(rel);
+    if (rec.type === 'symlink' || old.type === 'symlink') {
+      if (rec.target !== old.target) changed.push(rel);
+      continue;
+    }
+    const kind = executableMagic(path.join(out, rel));
+    if (kind === 'Mach-O' || kind === 'Mach-O (fat)') continue;
+    if (old.sha256 !== rec.sha256) changed.push(rel);
+  }
+  if (changed.length) throw new Error(`release refused: non-Mach-O content changed after the build-time manifest: ${changed.slice(0, 5).join(', ')}`);
+}
+
 export function refreshBundleManifest(out) {
   const manifestPath = path.join(out, 'BUNDLE.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (manifest.schema !== 'scripture-armor.standalone-bundle/1' || !Array.isArray(manifest.files)) {
     throw new Error('release refused: invalid bundle manifest for refresh');
   }
-  manifest.files = collectBundleRecords(out)
+  const next = collectBundleRecords(out)
     .filter((record) => record.path !== 'BUNDLE.json')
     .sort((a, b) => a.path.localeCompare(b.path));
+  assertManifestStable(out, manifest.files, next);
+  manifest.files = next;
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest.files.length;
 }
@@ -227,8 +251,15 @@ export function loadBundleAllowlist(root = HERE) {
   const top = new Set(a.colosseumTopFiles.map((f) => 'tools/colosseum/' + f));
   const under = (rel, p) => rel === p || rel.startsWith(p + '/');
   const prefixes = [...bound, ...a.reference.map((r) => r.path)];
+  const pins = new Map();
+  for (const pin of a.pins || []) {
+    if (!pin || typeof pin.path !== 'string' || typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256) || pin.path.split('/').includes('..') || path.isAbsolute(pin.path)) {
+      throw new Error('release refused: invalid allowlist pin');
+    }
+    pins.set(pin.path, pin.sha256);
+  }
   return {
-    bound, reference: a.reference,
+    bound, reference: a.reference, pins,
     // Directory: keep walking only toward or inside an allowed prefix.
     allowsDir: (rel) => rel === 'tools/colosseum' || prefixes.some((p) => under(rel, p) || p.startsWith(rel + '/')),
     allowsFile: (rel) => top.has(rel) || bound.some((p) => under(rel, p))
@@ -236,23 +267,103 @@ export function loadBundleAllowlist(root = HERE) {
   };
 }
 
+// Minimum deny, even if a staged manifest omits it. Case-insensitive.
+const BINARY_EXTENSIONS = new Set(['.wasm', '.bin', '.exe', '.dll']);
+const TEXT_OR_MEDIA_EXT = new Set(['.py', '.js', '.mjs', '.cjs', '.md', '.txt', '.json', '.yml', '.yaml', '.html', '.css', '.xml', '.svg', '.sh', '.go', '.rs', '.c', '.h', '.java', '.rb', '.pl', '.php', '.toml', '.ini', '.cfg', '.conf', '.csv', '.sql', '.ts', '.tsx', '.jsx', '.lock', '.map', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.class']);
+const RUNTIME_PREFIXES = ['tools/ghidra/', 'tools/jdk/'];
+
+function readHead(file, n = 8192) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(n);
+    const got = fs.readSync(fd, buf, 0, n, 0);
+    return buf.subarray(0, got);
+  } catch { return null; }
+  finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
+function wasmMagic(file) {
+  const head = readHead(file, 4);
+  return !!head && head.length >= 4 && head[0] === 0x00 && head.toString('latin1', 1, 4) === 'asm';
+}
+
+function embeddedPayload(file) {
+  const head = readHead(file, 1024 * 1024);
+  if (!head) return true;
+  const text = head.toString('latin1');
+  const run = text.match(/[A-Za-z0-9+/]{4096,}={0,2}/);
+  if (!run) return false;
+  const decoded = Buffer.from(run[0].slice(0, 8192), 'base64');
+  if (!decoded.length) return true;
+  if (decoded.includes(0)) return true;
+  let odd = 0;
+  for (const b of decoded) if (b < 9 || (b > 13 && b < 32)) odd += 1;
+  return odd / decoded.length > 0.3;
+}
+
+function unknownBinary(file, rel) {
+  const ext = path.extname(rel).toLowerCase();
+  if (TEXT_OR_MEDIA_EXT.has(ext)) return false;
+  const head = readHead(file);
+  if (!head) return true;
+  if (wasmMagic(file) || executableMagic(file)) return true;
+  if (head.includes(0)) return true;
+  if (!head.length) return false;
+  let odd = 0;
+  for (const b of head) if (b < 9 || (b > 13 && b < 32)) odd += 1;
+  return odd / head.length > 0.3;
+}
+
+// Why this staged file must not ship, or null when it may. Fail closed:
+// unreadable content under the arsenal is a violation. A pin keeps a file
+// only when the bytes match the repo-pinned sha256.
+export function stagedFileViolation(rel, filePath, { allowlist, manifest }) {
+  const underRuntime = RUNTIME_PREFIXES.some((p) => rel.startsWith(p));
+  const underCol = rel === 'tools/colosseum' || rel.startsWith('tools/colosseum/');
+  if (!underCol) {
+    if (!underRuntime && BINARY_EXTENSIONS.has(path.extname(rel).toLowerCase())) return 'denied extension ' + path.extname(rel).toLowerCase();
+    return null;
+  }
+  const pin = allowlist.pins && allowlist.pins.get(rel);
+  if (pin) {
+    let bytes;
+    try { bytes = fs.readFileSync(filePath); } catch { return 'unreadable'; }
+    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    return hash === pin ? null : 'pin mismatch';
+  }
+  if (!allowlist.allowsFile(rel)) return 'outside the bundle allowlist';
+  if (isExcluded(rel, manifest) || manifest.denyName.some((d) => d.re.test(path.basename(rel)))) return 'excluded';
+  if (BINARY_EXTENSIONS.has(path.extname(rel).toLowerCase())) return 'denied extension ' + path.extname(rel).toLowerCase();
+  if (manifest.denyExecutableMagic && executableMagic(filePath)) return 'executable magic';
+  if (wasmMagic(filePath)) return 'wasm magic';
+  if (embeddedPayload(filePath)) return 'embedded payload';
+  if (unknownBinary(filePath, rel)) return 'unknown binary';
+  return null;
+}
+
 // Walk a staged armor dir: every arsenal file must be allowlisted and not
 // excluded. Used after staging and by the signing scripts before codesign.
-export function verifyStagedAllowlist(armorDir, { allowlist = loadBundleAllowlist(armorDir), manifest = loadBundleExcludeManifest(path.join(armorDir, 'bundle-exclude-manifest.json')) } = {}) {
-  const base = path.join(armorDir, 'tools', 'colosseum');
+export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, manifest } = {}) {
+  const allow = allowlist || loadBundleAllowlist(policyDir);
+  const man = manifest || loadBundleExcludeManifest(path.join(policyDir, 'bundle-exclude-manifest.json'));
   const bad = [];
   let files = 0;
-  const walk = (dir, rel) => {
+  const colosseum = fs.existsSync(path.join(armorDir, 'tools', 'colosseum'));
+  const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const r = rel + '/' + e.name;
-      if (e.isDirectory()) { walk(path.join(dir, e.name), r); continue; }
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(abs); continue; }
+      if (!e.isFile()) continue;
       files += 1;
-      if (!allowlist.allowsFile(r) || isExcluded(r, manifest) || manifest.denyName.some((d) => d.re.test(e.name)) || (manifest.denyExecutableMagic && executableMagic(path.join(dir, e.name)))) bad.push(r);
+      const rel = path.relative(armorDir, abs).split(path.sep).join('/');
+      const why = stagedFileViolation(rel, abs, { allowlist: allow, manifest: man });
+      if (why) bad.push(`${rel} (${why})`);
     }
   };
-  if (fs.existsSync(base)) walk(base, 'tools/colosseum');
-  if (bad.length) throw new Error(`release refused: ${bad.length} staged arsenal file(s) outside the bundle allowlist / exclude manifest, e.g. ${bad.slice(0, 5).join(', ')}`);
-  return { files };
+  if (fs.existsSync(armorDir)) walk(armorDir);
+  if (bad.length) throw new Error(`release refused: ${bad.length} staged file(s) outside the bundle allowlist / exclude manifest, e.g. ${bad.slice(0, 5).join(', ')}`);
+  return { files, colosseum };
 }
 
 export function stageSourceComponents(out, { root = HERE, components = SOURCE_COMPONENTS, optional = OPTIONAL_SOURCE_COMPONENTS, cloneRuntimes = false } = {}) {
@@ -272,14 +383,18 @@ export function stageSourceComponents(out, { root = HERE, components = SOURCE_CO
     // hit by the Colosseum trees' fixture links, 2026-11-27).
     let filter;
     if (rel === 'tools/colosseum') {
-      const allow = loadBundleAllowlist(fs.existsSync(path.join(root, 'bundle-allowlist.json')) ? root : HERE);
+      const policyRoot = fs.existsSync(path.join(root, 'bundle-allowlist.json')) ? root : HERE;
+      const allow = loadBundleAllowlist(policyRoot);
+      const manifestPath = fs.existsSync(path.join(root, 'bundle-exclude-manifest.json')) ? path.join(root, 'bundle-exclude-manifest.json') : path.join(HERE, 'bundle-exclude-manifest.json');
+      const manifest = loadBundleExcludeManifest(manifestPath);
       const srcRoot = path.resolve(source);
       filter = (src) => {
         const r = path.relative(srcRoot, path.resolve(src));
         if (r === '') return true;
         const relPath = 'tools/colosseum/' + r.split(path.sep).join('/');
         let st; try { st = fs.lstatSync(src); } catch { return false; }
-        return st.isDirectory() ? allow.allowsDir(relPath) : allow.allowsFile(relPath);
+        if (st.isDirectory()) return allow.allowsDir(relPath);
+        return allow.allowsFile(relPath) && !stagedFileViolation(relPath, src, { allowlist: allow, manifest });
       };
     }
     if (cloneRuntimes && rel === 'tools/colosseum') {
@@ -586,9 +701,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const verifyAt = process.argv.indexOf('--verify-allowlist');
   if (verifyAt >= 0) {
     const dir = process.argv[verifyAt + 1];
-    if (!dir) throw new Error('release refused: --verify-allowlist requires the staged armor dir');
-    const { files } = verifyStagedAllowlist(path.resolve(dir));
-    console.log(`bundle allowlist: ${files} staged arsenal file(s), all allowlisted and none excluded`);
+    if (!dir || dir.startsWith('--')) throw new Error('release refused: --verify-allowlist requires the staged armor dir');
+    const policyAt = process.argv.indexOf('--policy');
+    const policyDir = policyAt >= 0 ? process.argv[policyAt + 1] : HERE;
+    if (!policyDir || policyDir.startsWith('--')) throw new Error('release refused: --policy requires the repo policy directory');
+    const result = verifyStagedAllowlist(path.resolve(dir), { policyDir: path.resolve(policyDir) });
+    console.log(result.colosseum
+      ? `bundle allowlist: scanned ${result.files} staged file(s); arsenal paths allowlisted and none excluded`
+      : `bundle allowlist: colosseum absent; scanned ${result.files} staged file(s); no denied payload`);
     process.exit(0);
   }
   const refreshAt = process.argv.indexOf('--refresh-manifest');

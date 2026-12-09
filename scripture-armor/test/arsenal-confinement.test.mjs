@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary } from '../arsenal-runner.mjs';
+import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason } from '../arsenal-runner.mjs';
 
 const mac = process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec');
 const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
@@ -21,12 +21,30 @@ test('no platform runs a tool unconfined', () => {
 
 test('profile: network denied, loopback always denied, writes only to scratch', () => {
   const p = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h' });
+  assert.match(p, /\(deny default\)/);
+  assert.doesNotMatch(p, /\(allow default\)/);
   assert.match(p, /\(deny network\*\)/);
   assert.match(p, /deny network-outbound \(remote ip "localhost:\*"\)/);
   assert.match(p, /\(deny file-write\*\)/);
   assert.doesNotMatch(p, /remote tcp "\*:443"/);
-  assert.match(sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' }), /remote tcp "\*:443"/);
-  assert.match(sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' }), /localhost/);
+  const web = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' });
+  assert.match(web, /remote tcp "\*:443"/);
+  assert.match(web, /localhost/);
+  const host = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'host' });
+  assert.match(host, /remote udp "\*:500"/);
+  assert.match(host, /remote udp "\*:161"/);
+  assert.doesNotMatch(host, /remote tcp "\*:\*"/);
+  assert.doesNotMatch(host, /remote udp "\*:53"/);
+  const pinned = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web', allowAddrs: ['1.1.1.1'] });
+  assert.match(pinned, /remote tcp "1\.1\.1\.1:443"/);
+  assert.doesNotMatch(pinned, /remote tcp "\*:443"/);
+  assert.match(pinned, /169\.254\.169\.254/);
+});
+
+test('an (allow default) profile is rejected', () => {
+  assert.throws(() => assertDenyDefaultProfile('(version 1)\n(allow default)\n'), /allow default/);
+  assert.throws(() => assertDenyDefaultProfile('(version 1)\n(allow file-read*)\n'), /deny-default/);
+  assert.equal(typeof assertDenyDefaultProfile(sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h' })), 'string');
 });
 
 test('an entry that symlinks outside the tool tree is refused', () => {
@@ -59,7 +77,7 @@ const s = net.connect({ host: '127.0.0.1', port: 9 });
 s.on('error', (e) => { r.loopback = e.code; console.log(JSON.stringify(r)); });
 s.on('connect', () => { r.loopback = 'ok'; s.destroy(); console.log(JSON.stringify(r)); });
 `);
-    const profile = sandboxProfile({ armorRoot: armor, scratch, home });
+    const profile = sandboxProfile({ armorRoot: armor, scratch, home, executables: [process.execPath] });
     const res = spawnSync('/usr/bin/sandbox-exec', ['-p', profile, process.execPath, script], { encoding: 'utf8', cwd: scratch, env: { PATH: '/usr/bin:/bin', HOME: scratch, OPENSSL_CONF: '/dev/null' } });
     const r = JSON.parse(res.stdout.trim().split('\n').pop());
     assert.equal(r.scratchWrite, 'ok');
@@ -72,4 +90,55 @@ s.on('connect', () => { r.loopback = 'ok'; s.destroy(); console.log(JSON.stringi
     canary.drop();
     for (const d of [armor, scratch, home]) fs.rmSync(d, { recursive: true, force: true });
   }
+});
+
+test('a python-module entry whose __main__.py realpath leaves the tool tree is refused', () => {
+  const dir = tmp('armor-py-'), outside = tmp('armor-py-out-');
+  try {
+    const pkg = path.join(dir, 'toolpkg');
+    fs.mkdirSync(pkg);
+    fs.writeFileSync(path.join(outside, '__main__.py'), 'print(1)\n');
+    fs.symlinkSync(path.join(outside, '__main__.py'), path.join(pkg, '__main__.py'));
+    assert.equal(probeEntryPoint(dir), null);
+    fs.unlinkSync(path.join(pkg, '__main__.py'));
+    fs.writeFileSync(path.join(pkg, '__main__.py'), 'print("usage")\n');
+    const entry = probeEntryPoint(dir);
+    assert.equal(entry && entry.kind, 'python-module');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
+test('host canary fails closed and trips when the decoy is touched', () => {
+  const canary = hostCanary();
+  try {
+    assert.equal(canary.armed, true);
+    assert.equal(canary.changed(), false);
+    fs.appendFileSync(path.join(canary.path, 'armor-host-decoy'), 'touched\n');
+    assert.equal(canary.changed(), true);
+  } finally { canary.drop(); }
+  const blocker = path.join(os.tmpdir(), `armor-canary-block-${process.pid}`);
+  fs.writeFileSync(blocker, 'not a directory');
+  try {
+    const dead = hostCanary({ near: blocker });
+    assert.equal(dead.armed, false);
+    assert.equal(dead.changed(), true);
+  } finally { fs.rmSync(blocker, { force: true }); }
+});
+
+test('targets: scheme, dash host, loopback, RFC1918, ULA, link-local, metadata, DNS failure', async () => {
+  await assert.rejects(validateTarget('file:///etc/passwd'), /http and https/);
+  await assert.rejects(validateTarget('http://-flag.example/'), /must not be an option/);
+  await assert.rejects(validateTarget('http://127.0.0.1/'), /loopback/);
+  await assert.rejects(validateTarget('http://10.1.2.3/'), /rfc1918/);
+  await assert.rejects(validateTarget('http://192.168.1.9/'), /rfc1918/);
+  await assert.rejects(validateTarget('http://172.16.0.1/'), /rfc1918/);
+  await assert.rejects(validateTarget('http://[fd00::1]/'), /ula/);
+  await assert.rejects(validateTarget('http://169.254.1.1/'), /link-local/);
+  await assert.rejects(validateTarget('http://169.254.169.254/'), /cloud-metadata/);
+  await assert.rejects(validateTarget('http://[fd00:ec2::254]/'), /cloud-metadata/);
+  await assert.rejects(validateTarget('http://localhost/'), /loopback/);
+  await assert.rejects(validateTarget('http://example.invalid/'), /DNS resolution failed/);
+  await assert.rejects(validateTarget({ kind: 'host', host: '-rf' }), /must not be an option/);
+  const ok = await validateTarget('http://1.1.1.1/x');
+  assert.deepEqual(ok.addresses, ['1.1.1.1']);
+  assert.equal(addressBlockReason('8.8.8.8'), null);
 });

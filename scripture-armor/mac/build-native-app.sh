@@ -91,8 +91,13 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
   # executables also need the standard OpenJDK allowances below or the
   # JVM cannot run under the runtime (no JIT, no unsigned code pages,
   # no loading of the JDK's own libraries).
-  ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-entitlements.XXXXXX")
-  cat > "$ENTITLEMENTS" <<'ENTXML'
+  JDK_ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-jdk-entitlements.XXXXXX")
+  NODE_ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-node-entitlements.XXXXXX")
+  # JDK executables need JIT, unsigned executable memory, library-validation
+  # off (the JVM maps its own libs), and allow-dyld-environment-variables
+  # because the OpenJDK launcher re-execs with DYLD_LIBRARY_PATH. Nothing
+  # else gets the dyld entitlement. A bundled node binary gets JIT only.
+  cat > "$JDK_ENTITLEMENTS" <<'ENTXML'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -102,9 +107,16 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
 <key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
 </dict></plist>
 ENTXML
-  # Sentinel must-fix: never sign a staged arsenal file outside the bundle
-  # allowlist / exclude manifest.
-  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$RESOURCES/armor"; then
+  cat > "$NODE_ENTITLEMENTS" <<'ENTXML'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.allow-jit</key><true/>
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+</dict></plist>
+ENTXML
+  # Never skip. Policy is the repo copy, not the staged bundle.
+  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$RESOURCES/armor" --policy "$ARMOR"; then
     echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
     exit 1
   fi
@@ -118,7 +130,11 @@ ENTXML
       SIGN_COUNT=$((SIGN_COUNT + 1))
       if file -b "$f" | grep -q 'Mach-O.*executable'; then
         EXEC_COUNT=$((EXEC_COUNT + 1))
-        set -- --options runtime --entitlements "$ENTITLEMENTS"
+        case "$f" in
+          */tools/jdk/*) set -- --options runtime --entitlements "$JDK_ENTITLEMENTS" ;;
+          */node) set -- --options runtime --entitlements "$NODE_ENTITLEMENTS" ;;
+          *) set -- --options runtime ;;
+        esac
       else
         set --
       fi
@@ -174,7 +190,7 @@ ENTXML
       fi
     fi
   done < "$MACHO_LIST"
-  rm -f "$MACHO_LIST" "$ENTITLEMENTS"
+  rm -f "$MACHO_LIST" "$JDK_ENTITLEMENTS" "$NODE_ENTITLEMENTS"
   [ "$AUDIT_COUNT" = "$SIGN_COUNT" ] || { echo "release refused: audit walked $AUDIT_COUNT Mach-O files, signing walked $SIGN_COUNT" >&2; exit 1; }
   [ "$AUDIT_FAILED" = "0" ] || { echo "release refused: $AUDIT_FAILED notary-rule failures in the finished bundle (named above)" >&2; exit 1; }
   echo "notary audit clean: $AUDIT_COUNT binaries carry Developer ID + timestamp; executables carry the hardened runtime"

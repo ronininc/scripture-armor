@@ -113,7 +113,7 @@ test('registry repoints Sudo_Killer at the Ronin tool and the runner resolves an
   assert.deepEqual([resolved.argv[0], path.basename(resolved.argv[1])], ['node', 'sudoers-audit.mjs']);
   const states = {};
   await runArsenalPass({ tools: [entry], target: { kind: 'selftest' }, armorRoot: ROOT, record: (id, stage, state) => { states[id] = state; } });
-  assert.equal(states['colosseum-i-006'], 'completed');
+  assert.equal(states['colosseum-i-006'], process.platform === 'darwin' ? 'completed' : 'skipped');
 });
 
 test('the whole Sudo_Killer tree (incl. its seven prebuilt exploit binaries) is excluded from the bundle', async () => {

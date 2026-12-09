@@ -38,10 +38,29 @@ import path from 'node:path';
 import { loadIdentity, parsePublicBlock } from './armor.mjs';
 import {
   createPqcWrapCore,
+  openExchange,
+  sealExchange,
+  PQC_FRESHNESS_MS,
   PQC_WRAP_SCHEMA,
   PQC_WRAP_CONTENT_TYPE,
   PQC_WRAP_HEADER,
 } from './pqc-wrap.mjs';
+
+export const PQC_REPLAY_MAX = 4096;
+
+export function createReplayCache({ max = PQC_REPLAY_MAX, freshnessMs = PQC_FRESHNESS_MS } = {}) {
+  const seen = new Map();
+  return {
+    size: () => seen.size,
+    check(id, ts, now = Date.now()) {
+      for (const [key, exp] of seen) if (exp <= now) seen.delete(key);
+      if (Math.abs(now - ts) > freshnessMs) throw new Error('pqc-server: stale timestamp — refused');
+      if (seen.has(id)) throw new Error('pqc-server: replayed request — refused');
+      while (seen.size >= max) seen.delete(seen.keys().next().value);
+      seen.set(id, now + freshnessMs);
+    },
+  };
+}
 
 export const PQC_SERVER_CLIENTS_ENV = 'SCRIPTURE_ARMOR_PQC_SERVER_CLIENTS';
 export const PQC_SERVER_CLIENTS_FILENAME = 'pqc-wrap-clients.json';
@@ -69,28 +88,36 @@ export function createPqcServer({ me, clients } = {}) {
   // Open one request envelope from a pinned client. Returns the
   // plaintext bytes and the pinned client it came from (by
   // fingerprint — never by a name the frame asserts).
-  function unwrapRequest(envelope) {
+  const replay = createReplayCache();
+  function unwrapRequest(envelope, now = Date.now()) {
     if (!envelope || envelope.schema !== PQC_WRAP_SCHEMA || !envelope.frame) {
       throw new Error('pqc-server: not a pqc-wrap envelope — refused');
+    }
+    if (envelope.frame.v !== 4 || !envelope.frame.kem_ct || !envelope.frame.sig_pq || envelope.frame.kem_alg !== 'ML-KEM-768') {
+      throw new Error('pqc-server: refusing a frame that is not v4 ML-KEM-768 with kem_ct and sig_pq — no classical fallback');
     }
     const entry = bySender.get(envelope.frame.sender_sign_pub);
     if (!entry) {
       throw new Error('pqc-server: the sender is not a pinned client — refused');
     }
-    const plaintext = entry.core.unwrapPayload(envelope);
-    return { plaintext, clientSealFp: entry.core.peerSealFp, clientKemFp: entry.core.peerKemFp };
+    const opened = openExchange(entry.core, envelope, { now });
+    replay.check(opened.id, opened.ts, now);
+    return { plaintext: opened.body, requestId: opened.id, clientSealFp: entry.core.peerSealFp, clientKemFp: entry.core.peerKemFp };
   }
 
   // Seal one response payload to a pinned client, named by the
   // seal fingerprint unwrapRequest reported (or any pinned client's
   // fingerprint). The client opens it with its own core, which
   // holds this server to the same dual-signature standard.
-  function wrapResponse(plaintext, clientSealFp) {
+  function wrapResponse(plaintext, clientSealFp, requestId) {
     const entry = bySealFp.get(clientSealFp);
     if (!entry) {
       throw new Error('pqc-server: no pinned client with that seal fingerprint — refused');
     }
-    return entry.core.wrapPayload(plaintext);
+    if (typeof requestId !== 'string' || !requestId) {
+      throw new Error('pqc-server: a response must echo the request id — refused');
+    }
+    return sealExchange(entry.core, plaintext, { id: requestId }).envelope;
   }
 
   return {
@@ -155,8 +182,8 @@ export function unwrapRequestBody(server, bodyText) {
   return server.unwrapRequest(envelope);
 }
 
-export function wrapResponseBody(server, plaintext, clientSealFp) {
-  const envelope = server.wrapResponse(plaintext, clientSealFp);
+export function wrapResponseBody(server, plaintext, clientSealFp, requestId) {
+  const envelope = server.wrapResponse(plaintext, clientSealFp, requestId);
   return {
     body: JSON.stringify(envelope),
     headers: { 'content-type': PQC_WRAP_CONTENT_TYPE, [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA },

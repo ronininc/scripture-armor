@@ -32,18 +32,29 @@
 // unwrapped whatever the method, so a body-less request still gets a
 // protected answer once the peer wraps its responses.
 //
-// Enablement: SCRIPTURE_ARMOR_PQC_WRAP=1 plus the pinned peer block
-// at SCRIPTURE_ARMOR_PQC_WRAP_PEER (default: pqc-wrap-peer.json in
-// the identity dir, containing {"block": "<public block>"} or the
-// bare block text). Default is OFF — the shipped behavior — because
-// the live ronininc.org endpoints cannot unwrap yet, and a wrapped
-// request they cannot read would break the customer walk. With the
-// flag on, a missing identity, an unreadable or invalid peer block,
-// or a PQ-less runtime refuses at startup with the reason named:
-// wrapped egress never degrades silently into plaintext.
+// Enablement of the HTTP egress seam: SCRIPTURE_ARMOR_PQC_WRAP=1 plus
+// the pinned peer block at SCRIPTURE_ARMOR_PQC_WRAP_PEER (default:
+// pqc-wrap-peer.json in the identity dir, containing {"block": "<public
+// block>"} or the bare block text). That seam stays OFF unless the flag
+// is set, because the live ronininc.org endpoints cannot unwrap yet and
+// a wrapped request they cannot read would break the customer walk.
+// With the flag on, a missing identity, an unreadable or invalid peer
+// block, or a PQ-less runtime refuses at startup with the reason named:
+// wrapped egress never degrades silently into plaintext. Every response
+// on that seam is required to be wrapped (requireWrappedResponses
+// defaults true) and to echo the request id sealed inside the payload.
+//
+// The isolation box and the arsenal do not consult this flag. The box
+// always seals v4 envelopes and refuses anything else. Arsenal runs
+// require a PQC-capable runtime and refuse to start without one.
+// On-disk v1–v3 packages still open through armor.mjs unsealFileKey,
+// which is the explicit legacy-read path; this module never calls it
+// that way. A transport frame here must be v4, with kem_ct, sig_pq,
+// and kem_alg ML-KEM-768. There is no classical fallback.
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import {
   pqAvailable,
   loadIdentity,
@@ -114,6 +125,9 @@ export function createPqcWrapCore({ me, peer } = {}) {
       throw new Error('pqc-wrap: not a pqc-wrap envelope — refused');
     }
     const frame = envelope.frame;
+    if (frame.v !== 4 || !frame.kem_ct || !frame.sig_pq || frame.kem_alg !== 'ML-KEM-768') {
+      throw new Error('pqc-wrap: refusing a frame that is not v4 ML-KEM-768 with kem_ct and sig_pq — no classical fallback');
+    }
     if (frame.sender_sign_pub !== peer.sign_pub || frame.sender_mldsa_pub !== peer.mldsa_pub) {
       throw new Error('pqc-wrap: the sender does not match the pinned peer — refused');
     }
@@ -125,7 +139,7 @@ export function createPqcWrapCore({ me, peer } = {}) {
     if (!verifyFrameSignature(frame, body)) {
       throw new Error('pqc-wrap: envelope signature verification failed (Ed25519 + ML-DSA-65 dual signature) — refused');
     }
-    const fileKey = unsealFileKey(me, frame);
+    const fileKey = unsealFileKey(me, frame, { requireV4: true });
     return openSealedFile(fileKey, frame, payload);
   }
 
@@ -167,11 +181,40 @@ export function loadPqcWrapConfig({ identityDir, env = process.env } = {}) {
 // sealing, or a marked response that does not verify — throws: the
 // caller's own fail-closed error handling reports it, and no
 // plaintext ever leaves in its place.
+export const PQC_FRESHNESS_MS = 5 * 60 * 1000;
+
+// Seal a request or response body with a nonce and a timestamp INSIDE
+// the signed plaintext. Replaying the envelope replays the same id;
+// stripping the id breaks the signature. `id` is echoed by the response.
+export function sealExchange(core, body, { id = crypto.randomUUID(), ts = Date.now() } = {}) {
+  const inner = Buffer.from(JSON.stringify({
+    v: 1,
+    id,
+    ts,
+    body: Buffer.from(body || '').toString('base64'),
+  }));
+  return { id, ts, envelope: core.wrapPayload(inner) };
+}
+
+export function openExchange(core, envelope, { expectId, now = Date.now(), freshnessMs = PQC_FRESHNESS_MS } = {}) {
+  const raw = core.unwrapPayload(envelope);
+  let msg;
+  try { msg = JSON.parse(raw.toString('utf8')); } catch {
+    throw new Error('pqc-wrap: sealed payload is not an exchange — refused');
+  }
+  if (!msg || msg.v !== 1 || typeof msg.id !== 'string' || !msg.id || typeof msg.ts !== 'number' || !Number.isFinite(msg.ts)) {
+    throw new Error('pqc-wrap: sealed payload is missing its nonce or timestamp — refused');
+  }
+  if (Math.abs(now - msg.ts) > freshnessMs) throw new Error('pqc-wrap: stale or future timestamp — refused');
+  if (expectId !== undefined && msg.id !== expectId) throw new Error('pqc-wrap: response id does not match the request — refused');
+  return { id: msg.id, ts: msg.ts, body: Buffer.from(String(msg.body || ''), 'base64') };
+}
+
 // requireWrappedResponses: refuse ANY unmarked response from the peer.
-// Independently of it, a response to a SEALED request must itself be
-// sealed — a peer that took a wrapped body and answered in plaintext is
-// refused, never trusted (Sentinel must-fix 2026-12-09).
-export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN, requireWrappedResponses = false } = {}) {
+// Default true. Independently of it, a response to a SEALED request must
+// itself be sealed — a peer that took a wrapped body and answered in
+// plaintext is refused, never trusted (Sentinel must-fix 2026-12-09).
+export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN, requireWrappedResponses = true } = {}) {
   if (!core || typeof core.wrapPayload !== 'function' || typeof core.unwrapPayload !== 'function') {
     throw new Error('pqc-wrap: createPqcWrappedFetch requires a wrap core');
   }
@@ -181,41 +224,36 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
     let target;
     try { target = new URL(String(url)); } catch { return fetchImpl(url, init); }
     if (target.origin !== origin) return fetchImpl(url, init);
-    let requestInit = init;
-    let sealed = false;
-    if (init.body !== undefined && init.body !== null) {
-      if (typeof init.body !== 'string' && !Buffer.isBuffer(init.body)) {
-        throw new Error('pqc-wrap: refusing to send an unwrappable body type to the wrapped peer — fail closed');
-      }
-      const plaintext = Buffer.isBuffer(init.body) ? init.body : Buffer.from(init.body, 'utf8');
-      const envelope = core.wrapPayload(plaintext);
-      const headers = new Headers(init.headers || {});
-      headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
-      headers.set(PQC_WRAP_HEADER, PQC_WRAP_SCHEMA);
-      requestInit = { ...init, headers, body: JSON.stringify(envelope) };
-      sealed = true;
+    if (init.body !== undefined && init.body !== null && typeof init.body !== 'string' && !Buffer.isBuffer(init.body)) {
+      throw new Error('pqc-wrap: refusing to send an unwrappable body type to the wrapped peer — fail closed');
     }
+    const plaintext = init.body == null ? Buffer.alloc(0) : Buffer.isBuffer(init.body) ? init.body : Buffer.from(init.body, 'utf8');
+    const sealed = sealExchange(core, plaintext);
+    const headers = new Headers(init.headers || {});
+    headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
+    headers.set(PQC_WRAP_HEADER, PQC_WRAP_SCHEMA);
+    const requestInit = { ...init, method: init.method || 'POST', headers, body: JSON.stringify(sealed.envelope) };
     const response = await fetchImpl(url, requestInit);
     const marked = (response.headers.get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA)
       || (response.headers.get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE);
-    if (!marked && (sealed || requireWrappedResponses)) {
+    if (!marked) {
       throw new Error('pqc-wrap: the peer answered a wrapped exchange with an unmarked, unverified response — refused');
     }
-    if (!marked) return response;
     const text = await response.text();
     let envelope;
     try { envelope = JSON.parse(text); } catch {
       throw new Error('pqc-wrap: the peer marked its response as wrapped but the body is not a wrap envelope — refused');
     }
-    const plaintext = core.unwrapPayload(envelope);
-    const headers = new Headers(response.headers);
-    headers.delete(PQC_WRAP_HEADER);
-    headers.delete('content-length');
-    headers.set('content-type', 'application/json');
-    return new Response(plaintext.toString('utf8'), {
+    const opened = openExchange(core, envelope, { expectId: sealed.id });
+    const plaintextOut = opened.body;
+    const responseHeaders = new Headers(response.headers);
+    responseHeaders.delete(PQC_WRAP_HEADER);
+    responseHeaders.delete('content-length');
+    responseHeaders.set('content-type', 'application/json');
+    return new Response(plaintextOut.toString('utf8'), {
       status: response.status,
       statusText: response.statusText,
-      headers,
+      headers: responseHeaders,
     });
   };
 }

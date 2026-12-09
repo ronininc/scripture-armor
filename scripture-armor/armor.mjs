@@ -442,7 +442,16 @@ function sealKeyToRecipient(fileKey, peer) {
 // under. A v4 frame REQUIRES the identity (its ML-KEM half): a v4 frame
 // with the KEM block stripped or presented without the KEM key fails
 // closed — downgrade is a refusal, not a fallback.
-export function unsealFileKey(keys, frame) {
+// requireV4 is the transport/unseal path used by pqc-wrap and pqc-server.
+// On-disk v1–v3 packages still open when requireV4 is omitted: that is the
+// explicit legacy-read path, and it is not available to the wrap.
+export function unsealFileKey(keys, frame, { requireV4 = false } = {}) {
+  if (requireV4 && (frame?.v !== 4 || !frame?.kem_ct || !frame?.sig_pq || frame?.kem_alg !== 'ML-KEM-768')) {
+    throw new Error('downgrade refused: transport unseal requires a v4 ML-KEM-768 frame with kem_ct and sig_pq');
+  }
+  if (frame?.v === 4 && (!frame.kem_ct || !frame.sig_pq || frame.kem_alg !== 'ML-KEM-768')) {
+    throw new Error('downgrade refused: a v4 frame without ML-KEM-768, kem_ct, and sig_pq is not opened');
+  }
   const sealPriv = keys && keys.sealPriv ? keys.sealPriv : keys;
   const kemPriv = keys && keys.kemPriv ? keys.kemPriv : null;
   const ephPubRaw = Buffer.from(frame.eph_pub, 'base64url');

@@ -14,9 +14,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
+import dns from 'node:dns/promises';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { pqAvailable } from './armor.mjs';
 
 const ARMOR_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PROBE_TIMEOUT_MS = 4000;
@@ -99,7 +102,18 @@ export function probeEntryPoint(toolDir, tool = null) {
   try { realTool = fs.realpathSync(toolDir); } catch { return null; }
   const interpreters = new Set(['node', 'python3', 'sh']);
   const script = entry.argv.find((a, i) => !(i === 0 && interpreters.has(a)) && a !== '-m');
-  if (entry.kind === 'python-module') return entry;
+  // A python -m entry has no script path in argv. The package's __main__.py
+  // is the file that will actually run, and it has to realpath inside the
+  // tool tree the same way every other entry kind does.
+  if (entry.kind === 'python-module') {
+    const mod = entry.argv[2];
+    if (!mod || mod.includes('/') || mod.includes('\\') || mod === '..') return null;
+    try {
+      const main = fs.realpathSync(path.join(realTool, mod, '__main__.py'));
+      if (main !== realTool && !main.startsWith(realTool + path.sep)) return null;
+    } catch { return null; }
+    return entry;
+  }
   if (!script) return null;
   try {
     const real = fs.realpathSync(script);
@@ -191,59 +205,147 @@ function scratchEnv(scratch, entry) {
     ...(entry && entry.pythonPath ? { PYTHONPATH: entry.pythonPath } : {}),
   };
 }
-// OS confinement for every arsenal process. macOS: seatbelt with no
-// network (help probes and self-tests) or web ports only (a declared URL
-// target), writes confined to the per-run scratch, reads of the user's
-// home refused except the armor/tool tree and scratch, credential and
-// escalation helpers never executable. Any other platform: refused —
-// a tool never runs unconfined.
+// OS confinement for every arsenal process. macOS only: a deny-default
+// seatbelt profile (the same shape as scanner-box.mjs and sandbox-review.mjs).
+// Help probes get no network. A declared URL target may use TCP 80/443 and
+// UDP 53, and only toward addresses validateTarget has already accepted.
+// A declared host target may use UDP 500 (ike-scan) and UDP 161
+// (onesixtyone) toward those addresses — not TCP, and not any other UDP.
+// Loopback, link-local, and cloud-metadata literals are denied in the
+// profile as well. Writes are confined to the per-run scratch. The
+// interpreter and the tool entry are the only executables. Credential
+// and escalation helpers are never executable. Arsenal tools do not run
+// on Linux or any other OS: there is no seatbelt there, and a tool never
+// runs unconfined. linux-review-inner.sh is the review/cell sandbox, not
+// an arsenal runner.
 const CONFINEMENT = JSON.parse(fs.readFileSync(path.join(ARMOR_ROOT, 'arsenal-confinement.json'), 'utf8'));
 const SECRET_DIRS = CONFINEMENT.secretDirs, NEVER_EXEC = CONFINEMENT.neverExec;
-export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir() }) {
-  const r = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
-  const lines = ['(version 1)', '(allow default)',
-    '(deny network*)',
-    '(allow network* (local unix-socket))',
-    ...(network === 'web' ? ['(allow network-outbound (remote tcp "*:80") (remote tcp "*:443") (remote udp "*:53") (literal "/private/var/run/mDNSResponder"))'] : []),
-    ...(network === 'host' ? ['(allow network-outbound (remote tcp "*:*") (remote udp "*:53") (literal "/private/var/run/mDNSResponder"))'] : []),
-    // This Mac is never the target: loopback is refused in every mode.
-    '(deny network-outbound (remote ip "localhost:*"))',
-    '(deny file-write*)',
-    `(allow file-write* (subpath ${sbQuote(r(scratch))})${extraWrite.map((w) => ` (subpath ${sbQuote(r(w))})`).join('')} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))`,
-    `(deny file-read* (subpath ${sbQuote(r(home))}) (subpath "/Users/Shared") (subpath "/Volumes"))`,
-    `(allow file-read* (subpath ${sbQuote(r(armorRoot))}) (subpath ${sbQuote(r(scratch))})${extraWrite.map((w) => ` (subpath ${sbQuote(r(w))})`).join('')} (literal ${sbQuote(r(home))}))`,
-    `(deny file-read* ${SECRET_DIRS.map((d) => `(subpath ${sbQuote(path.join(r(home), d))})`).join(' ')})`,
-    `(deny process-exec ${NEVER_EXEC.map((b) => `(literal ${sbQuote(b)})`).join(' ')})`,
-    `(deny mach-lookup ${CONFINEMENT.denyMachServices.map((n) => `(global-name ${sbQuote(n)})`).join(' ')})`,
-  ];
-  return lines.join('\n');
-}
-export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [] } = {}) {
-  if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return null;
-  if (process.getuid?.() === 0) return null;
-  return ['/usr/bin/sandbox-exec', '-p', sandboxProfile({ armorRoot, scratch, network, extraWrite }), ...argv];
+const RUNTIME_LIB_ROOTS = ['/opt/homebrew/opt', '/opt/homebrew/Cellar', '/usr/local/opt', '/usr/local/Cellar', '/opt/local/lib', '/Library/Developer/CommandLineTools', '/Library/Frameworks'];
+const METADATA_LITERALS = ['localhost:*', '127.0.0.1:*', '169.254.169.254:*', '169.254.170.2:*', 'fd00:ec2::254:*'];
+
+// A profile that starts from allow-default is rejected. Callers that build
+// a profile by hand hit the same check sandboxedArgv uses.
+export function assertDenyDefaultProfile(profile) {
+  const text = String(profile || '');
+  if (/\(allow default\)/.test(text) || !/\(deny default\)/.test(text)) {
+    throw new Error('arsenal confinement refused: the seatbelt profile must be deny-default and must not contain (allow default)');
+  }
+  return text;
 }
 
-function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [] }) {
+function resolveOnPath(name) {
+  if (!name || name.includes('/') || name.includes('\\')) return name;
+  for (const dir of (process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin').split(':')) {
+    if (!dir) continue;
+    const candidate = path.join(dir, name);
+    try { fs.accessSync(candidate, fs.constants.X_OK); return candidate; } catch { /* keep looking */ }
+  }
+  return name;
+}
+
+function prefixFor(bin) {
+  try {
+    const real = fs.realpathSync(bin);
+    const parent = path.dirname(real);
+    const prefix = path.basename(parent) === 'bin' ? path.dirname(parent) : parent;
+    if (!prefix || prefix === '/' || prefix === path.parse(prefix).root) return null;
+    return prefix;
+  } catch { return null; }
+}
+
+function remoteAllow(proto, port, addrs) {
+  // No resolved address yet (a profile built for inspection): the port wildcard
+  // stays, and the literal metadata denies below still apply. Once addresses
+  // are known, only those IPv4 literals are allowed. IPv6 is not named here;
+  // an IPv6-only target gets no outbound allow.
+  if (!addrs || !addrs.length) return [`(allow network-outbound (remote ${proto} "*:${port}"))`];
+  return addrs.filter((a) => net.isIP(a) === 4).map((a) => `(allow network-outbound (remote ${proto} "${a}:${port}"))`);
+}
+
+export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir(), executables = [], allowAddrs = [] }) {
+  const r = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const reads = [armorRoot, scratch, ...extraWrite, '/System', '/usr/lib', '/usr/share', '/private/var/db/dyld', '/private/var/db/timezone', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
+  for (const root of RUNTIME_LIB_ROOTS) if (fs.existsSync(root)) reads.push(root);
+  for (const bin of executables) {
+    const prefix = prefixFor(bin);
+    if (prefix) reads.push(prefix);
+  }
+  const readFilters = [...new Set(reads.map((p) => r(p)))].map((p) => `(subpath ${sbQuote(p)})`).join(' ');
+  const execs = [...new Set(executables.map((b) => r(resolveOnPath(b))).filter((b) => b && b.startsWith('/')))];
+  const networkAllows = network === 'web'
+    ? [...remoteAllow('tcp', 80, allowAddrs), ...remoteAllow('tcp', 443, allowAddrs), ...remoteAllow('udp', 53, [])]
+    : network === 'host'
+      ? [...remoteAllow('udp', 500, allowAddrs), ...remoteAllow('udp', 161, allowAddrs)]
+      : [];
+  const lines = [
+    '(version 1)',
+    '(deny default)',
+    '(import "dyld-support.sb")',
+    '(allow syscall*)',
+    '(allow mach-bootstrap)',
+    '(allow system-fcntl)',
+    '(allow file-ioctl)',
+    '(allow sysctl-read)',
+    '(allow process-fork)',
+    '(allow process-info* (target self))',
+    '(allow ipc-posix-shm)',
+    '(allow file-read-metadata)',
+    '(allow file-map-executable)',
+    '(allow mach-lookup (global-name "com.apple.system.logger"))',
+    `(allow file-read* ${readFilters} (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (literal "/private/etc/localtime") (subpath "/private/etc/ssl"))`,
+    `(deny file-read-data ${SECRET_DIRS.map((d) => `(subpath ${sbQuote(path.join(r(home), d))})`).join(' ')})`,
+    '(deny file-write*)',
+    `(allow file-write* (subpath ${sbQuote(r(scratch))})${extraWrite.map((w) => ` (subpath ${sbQuote(r(w))})`).join('')} (literal "/dev/null"))`,
+    ...(execs.length ? [`(allow process-exec ${execs.map((b) => `(literal ${sbQuote(b)})`).join(' ')})`] : []),
+    `(deny process-exec ${NEVER_EXEC.map((b) => `(literal ${sbQuote(b)})`).join(' ')})`,
+    `(deny mach-lookup ${CONFINEMENT.denyMachServices.map((n) => `(global-name ${sbQuote(n)})`).join(' ')})`,
+    '(deny network*)',
+    ...networkAllows,
+    ...METADATA_LITERALS.map((ip) => `(deny network-outbound (remote ip "${ip}"))`),
+  ];
+  return assertDenyDefaultProfile(lines.join('\n'));
+}
+export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [], allowAddrs = [] } = {}) {
+  if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return null;
+  if (process.getuid?.() === 0) return null;
+  const executables = argv.filter((a, i) => i === 0 || (typeof a === 'string' && a.startsWith('/')));
+  const profile = sandboxProfile({ armorRoot, scratch, network, extraWrite, executables, allowAddrs });
+  return ['/usr/bin/sandbox-exec', '-p', profile, ...argv];
+}
+
+function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [], allowAddrs = [] }) {
   return new Promise((resolve) => {
     let out = '';
     let settled = false;
-    let scratch = null;
-    try { scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-tool-run-')); } catch { /* no scratch: refuse to run rather than fall back to the tool tree */ }
-    if (!scratch) { resolve({ code: null, out: '', timedOut: false, refused: 'no scratch directory' }); return; }
-    const cleanup = () => { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ } };
+    let runRoot = null;
+    let canary = null;
+    try { runRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-tool-run-')); } catch { /* no scratch: refuse */ }
+    if (!runRoot) { resolve({ code: null, out: '', timedOut: false, refused: 'no scratch directory', escaped: true }); return; }
+    const scratch = path.join(runRoot, 'scratch');
+    try { fs.mkdirSync(scratch); } catch { /* treated as no scratch below */ }
+    // The decoy sits in the parent of cwd, a path a tool reaches with `..`,
+    // not in a temp folder the tool has no name for. `scratch` is ignored
+    // so the tool's own output does not look like an escape.
+    canary = hostCanary({ near: runRoot, ignoreNames: ['scratch'] });
+    const cleanup = () => {
+      if (canary) canary.drop();
+      try { fs.rmSync(runRoot, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ }
+    };
+    if (!fs.existsSync(scratch) || !canary.armed) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'no scratch directory', escaped: true }); return; }
     let child;
     try {
       const env = scratchEnv(scratch, entry);
-      const run = sandboxedArgv(argv, armorRoot, process.platform, fs.existsSync, { scratch, network, extraWrite });
-      if (!run) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'no OS sandbox on this platform' }); return; }
+      const run = sandboxedArgv(argv, armorRoot, process.platform, fs.existsSync, { scratch, network, extraWrite, allowAddrs });
+      if (!run) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
+      if (!pqAvailable()) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'PQC runtime is required for arsenal runs and is not available', escaped: false }); return; }
       child = spawn(run[0], run.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    } catch { cleanup(); resolve({ code: null, out: '', timedOut: false }); return; }
+    } catch { cleanup(); resolve({ code: null, out: '', timedOut: false, escaped: true }); return; }
     const done = (code, timedOut) => {
       if (settled) return;
       settled = true;
+      const escaped = !canary || canary.changed();
       cleanup();
-      resolve({ code, out, timedOut });
+      resolve({ code, out, timedOut, escaped });
     };
     const killGroup = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* already gone */ } } };
     const timer = setTimeout(() => { killGroup(); done(null, true); }, timeoutMs);
@@ -254,31 +356,141 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none
   });
 }
 
-// Tripwire: a host directory outside every sandbox write grant. If a
-// run changes it, the confinement failed and the run is reported as such.
-export function hostCanary() {
+function readNoAtime(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOATIME || 0));
+  try { return fs.readFileSync(fd); } catch { return null; } finally { try { fs.closeSync(fd); } catch { /* already closed */ } }
+}
+
+// Tripwire. The decoy lives where the tool can plausibly reach it (the
+// parent of its cwd when `near` is that parent). Access (atime) and
+// modification both trip it. If the decoy cannot be armed or re-checked,
+// changed() is true — fail closed, never treat a missing tripwire as clean.
+export function hostCanary({ near = null, ignoreNames = [] } = {}) {
   let dir = null;
-  try { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-canary-')); fs.writeFileSync(path.join(dir, 'host.txt'), 'host'); } catch { dir = null; }
-  const before = dir ? treeFingerprint(dir) : null;
+  let owned = false;
+  let armed = false;
+  let before = null;
+  const ignore = new Set(ignoreNames);
+  const snapshot = () => {
+    const rows = [];
+    for (const name of fs.readdirSync(dir).sort()) {
+      if (ignore.has(name)) continue;
+      const abs = path.join(dir, name);
+      const st = fs.lstatSync(abs);
+      const atime = st.atimeMs;
+      const bytes = st.isFile() ? readNoAtime(abs) : null;
+      const hash = bytes ? crypto.createHash('sha256').update(bytes).digest('hex') : '-';
+      rows.push([name, st.isDirectory() ? 'd' : st.isSymbolicLink() ? 'l' : 'f', st.size, st.mtimeMs, atime, st.mode, hash].join('\0'));
+    }
+    return crypto.createHash('sha256').update(rows.join('\n')).digest('hex');
+  };
+  try {
+    if (near) dir = near;
+    else { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-canary-')); owned = true; }
+    fs.writeFileSync(path.join(dir, 'armor-host-decoy'), 'armor-host-canary\n', { flag: 'wx', mode: 0o600 });
+    before = snapshot();
+    armed = true;
+  } catch { armed = false; }
   return {
     path: dir,
-    changed: () => !!dir && treeFingerprint(dir) !== before,
-    drop: () => { if (dir) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp litter */ } },
+    armed,
+    changed() {
+      if (!armed || !dir) return true;
+      try { return snapshot() !== before; } catch { return true; }
+    },
+    drop() {
+      if (!dir) return;
+      try { fs.rmSync(path.join(dir, 'armor-host-decoy'), { force: true }); } catch { /* temp litter */ }
+      if (owned) try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp litter */ }
+    },
   };
 }
 
-function normalizeTarget(target) {
-  if (target && typeof target === 'object' && target.kind) return target;
-  const url = typeof target === 'string' ? target : (target && target.url) || '';
-  let host = '', origin = '';
-  try { const u = new URL(url); host = u.hostname; origin = u.origin; } catch { /* unparseable target: kinds simply will not match */ }
-  return { kind: 'url', url, host, origin, domain: host };
+const BLOCKED_NAMES = new Set(['localhost', 'localhost.localdomain', 'metadata.google.internal', 'metadata.google.internal.', 'metadata.internal']);
+
+function ipv4Parts(ip) {
+  const p = String(ip).split('.');
+  if (p.length !== 4) return null;
+  const n = p.map((x) => Number(x));
+  if (n.some((x) => !Number.isInteger(x) || String(x) !== String(Number(x)) || x < 0 || x > 255)) return null;
+  return n;
+}
+function ipv4In(ip, base, bits) {
+  const a = ipv4Parts(ip), b = ipv4Parts(base);
+  if (!a || !b) return false;
+  const ai = (((a[0] << 24) >>> 0) + (a[1] << 16) + (a[2] << 8) + a[3]) >>> 0;
+  const bi = (((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]) >>> 0;
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  return (ai & mask) === (bi & mask);
+}
+
+// null when the address is a global unicast target. A string names why it
+// is refused: loopback, RFC1918, ULA, link-local, cloud metadata.
+export function addressBlockReason(ip) {
+  if (net.isIP(ip) === 4) {
+    if (ipv4In(ip, '0.0.0.0', 8)) return 'unspecified';
+    if (ipv4In(ip, '10.0.0.0', 8) || ipv4In(ip, '172.16.0.0', 12) || ipv4In(ip, '192.168.0.0', 16)) return 'rfc1918';
+    if (ipv4In(ip, '127.0.0.0', 8)) return 'loopback';
+    if (ipv4In(ip, '169.254.0.0', 16)) return ip === '169.254.169.254' || ip === '169.254.170.2' ? 'cloud-metadata' : 'link-local';
+    if (ipv4In(ip, '100.64.0.0', 10)) return 'shared-address';
+    if (ipv4In(ip, '224.0.0.0', 4) || ip === '255.255.255.255') return 'multicast';
+    return null;
+  }
+  if (net.isIP(ip) === 6) {
+    const n = ip.toLowerCase();
+    if (n === '::1' || n === '::') return 'loopback';
+    if (n === 'fd00:ec2::254') return 'cloud-metadata';
+    if (n.startsWith('fe80:')) return 'link-local';
+    if (/^f[cd]/.test(n)) return 'ula';
+    return null;
+  }
+  return 'not-an-ip';
+}
+
+async function resolveHost(host) {
+  if (!host || host.startsWith('-') || host.includes('/') || host.includes('\\')) throw new Error('target refused: host must not be an option or a path');
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) throw new Error('target refused: numeric host encoding is not allowed');
+  if (BLOCKED_NAMES.has(host.toLowerCase())) throw new Error('target refused: loopback name');
+  let addresses = [];
+  if (net.isIP(host)) addresses = [host];
+  else {
+    try {
+      const looked = await dns.lookup(host, { all: true, verbatim: true });
+      addresses = looked.map((a) => a.address);
+    } catch { throw new Error('target refused: DNS resolution failed'); }
+    if (!addresses.length) throw new Error('target refused: DNS resolution failed');
+  }
+  for (const addr of addresses) {
+    const why = addressBlockReason(addr);
+    if (why) throw new Error(`target refused: ${why} address ${addr}`);
+  }
+  return addresses;
+}
+
+export async function validateTarget(target) {
+  if (target && typeof target === 'object' && target.kind && target.kind !== 'url' && target.kind !== 'host') return { ...target, addresses: [] };
+  if (target && typeof target === 'object' && target.kind === 'host') {
+    const host = String(target.host || '').replace(/^\[|\]$/g, '');
+    const addresses = await resolveHost(host);
+    return { kind: 'host', host, url: '', origin: '', domain: host, addresses };
+  }
+  const urlText = typeof target === 'string' ? target : (target && target.url) || '';
+  let parsed;
+  try { parsed = new URL(urlText); } catch { throw new Error('target refused: not an http(s) URL'); }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('target refused: only http and https targets are allowed');
+  if (parsed.username || parsed.password) throw new Error('target refused: credentials in the target URL are not allowed');
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  const addresses = await resolveHost(host);
+  return { kind: 'url', url: parsed.href, host, origin: parsed.origin, domain: host, addresses };
 }
 
 const DEP_ERROR = /Traceback|ModuleNotFoundError|ImportError/;
 
 export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_ROOT }) {
-  const tgt = normalizeTarget(target);
+  let tgt;
+  let targetRefusal = null;
+  try { tgt = await validateTarget(target); }
+  catch (e) { tgt = { kind: 'refused', addresses: [] }; targetRefusal = e.message || 'target refused'; }
   let called = 0, verified = 0, skipped = 0, failed = 0, ran = 0;
   for (const tool of tools) {
     if (!tool.toolPath) continue;
@@ -306,6 +518,11 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       continue;
     }
     const template = INVOKE[tool.id] || dataTemplate(GENERATED[tool.id]);
+    if (template && targetRefusal) {
+      record(tool.id, stage, 'failed', targetRefusal);
+      failed += 1;
+      continue;
+    }
     if (template && template.targetKind !== tgt.kind) {
       record(tool.id, stage, 'skipped', `Runs against a ${template.targetKind} target — this run's target is a ${tgt.kind}.`);
       skipped += 1;
@@ -316,10 +533,8 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     const before = treeFingerprint(dir);
     const wroteIntoTree = () => treeFingerprint(dir) !== before;
     if (!template) {
-      const canary = hostCanary();
       const probe = await runOnce([...entry.argv, '--help'], { armorRoot, entry, timeoutMs: PROBE_TIMEOUT_MS, outputCap: PROBE_OUTPUT_CAP });
-      const escaped = canary.changed();
-      canary.drop();
+      const escaped = probe.escaped;
       if (probe.refused) {
         record(tool.id, stage, 'skipped', 'Not run — ' + probe.refused + '; arsenal tools never run unconfined.');
         skipped += 1;
@@ -357,12 +572,13 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       failed += 1;
       continue;
     }
-    const argv = template.argv(entry, tgt, workdir);
+    const aimed = template.targetKind === 'host' && tgt.addresses?.length
+      ? { ...tgt, host: tgt.addresses.find((a) => net.isIP(a) === 4) || tgt.addresses[0] }
+      : tgt;
+    const argv = template.argv(entry, aimed, workdir);
     const network = template.targetKind === 'url' ? 'web' : template.targetKind === 'host' ? 'host' : 'none';
-    const canary = hostCanary();
-    const run = await runOnce(argv, { armorRoot, entry, timeoutMs: template.timeoutMs || RUN_TIMEOUT_MS, outputCap: RUN_OUTPUT_CAP, network, extraWrite: [workdir] });
-    const escaped = canary.changed();
-    canary.drop();
+    const run = await runOnce(argv, { armorRoot, entry, timeoutMs: template.timeoutMs || RUN_TIMEOUT_MS, outputCap: RUN_OUTPUT_CAP, network, extraWrite: [workdir], allowAddrs: tgt.addresses || [] });
+    const escaped = run.escaped;
     try { fs.rmSync(workdir, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ }
     if (run.refused) {
       record(tool.id, stage, 'skipped', 'Not run — ' + run.refused + '; arsenal tools never run unconfined.');

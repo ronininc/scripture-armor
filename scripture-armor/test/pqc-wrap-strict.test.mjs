@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock } from '../armor.mjs';
-import { createPqcWrapCore, createPqcWrappedFetch, PQC_WRAP_HEADER, PQC_WRAP_SCHEMA } from '../pqc-wrap.mjs';
+import { createPqcWrapCore, createPqcWrappedFetch, openExchange, sealExchange, PQC_WRAP_HEADER, PQC_WRAP_SCHEMA } from '../pqc-wrap.mjs';
+import { createPqcServer } from '../pqc-server.mjs';
 
 const a = generateIdentityRecord('a'), b = generateIdentityRecord('b');
 const meA = identityFromRecord(a), meB = identityFromRecord(b);
@@ -19,11 +20,34 @@ test('requireWrappedResponses refuses unmarked answers even to body-less request
   await assert.rejects(f(URL_), /unmarked, unverified/);
 });
 test('a properly sealed answer opens; a tampered one is refused', async () => {
-  const good = async () => new Response(JSON.stringify(coreB.wrapPayload(Buffer.from('{"ok":1}'))), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } });
+  const good = async (_url, init) => {
+    const req = openExchange(coreB, JSON.parse(init.body));
+    const sealed = sealExchange(coreB, Buffer.from('{"ok":1}'), { id: req.id });
+    return new Response(JSON.stringify(sealed.envelope), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } });
+  };
   const f = createPqcWrappedFetch({ core: coreA, fetchImpl: good });
   assert.equal(await (await f(URL_, { method: 'POST', body: 'x' })).text(), '{"ok":1}');
   const bad = async () => { const e = coreB.wrapPayload(Buffer.from('{"ok":1}')); const p = Buffer.from(e.payload, 'base64'); p[0] ^= 1; e.payload = p.toString('base64'); return new Response(JSON.stringify(e), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } }); };
   await assert.rejects(createPqcWrappedFetch({ core: coreA, fetchImpl: bad })(URL_, { method: 'POST', body: 'x' }));
+});
+test('a v3 frame is refused by the wrap', () => {
+  assert.throws(() => coreA.unwrapPayload({ schema: PQC_WRAP_SCHEMA, frame: { v: 3, kem_ct: 'aa', sig_pq: 'bb', kem_alg: 'ML-KEM-768' }, payload: 'aa' }), /not v4|classical/);
+  assert.throws(() => coreA.unwrapPayload({ schema: PQC_WRAP_SCHEMA, frame: { v: 4, kem_alg: 'X25519' }, payload: 'aa' }), /ML-KEM-768/);
+});
+test('replay, stale timestamp, and a mismatched response id are refused', async () => {
+  const server = createPqcServer({ me: meB, clients: [parsePublicBlock(publicBlock(a))] });
+  const fresh = sealExchange(coreA, Buffer.from('{"paid":true}'));
+  const opened = server.unwrapRequest(fresh.envelope);
+  assert.equal(opened.requestId, fresh.id);
+  assert.throws(() => server.unwrapRequest(fresh.envelope), /replayed/);
+  const stale = sealExchange(coreA, Buffer.from('x'), { ts: Date.now() - 60 * 60 * 1000 });
+  assert.throws(() => server.unwrapRequest(stale.envelope), /stale/);
+  const mismatch = async (_url, init) => {
+    const req = openExchange(coreB, JSON.parse(init.body));
+    const sealed = sealExchange(coreB, Buffer.from('{"ok":1}'), { id: req.id + '-other' });
+    return new Response(JSON.stringify(sealed.envelope), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } });
+  };
+  await assert.rejects(createPqcWrappedFetch({ core: coreA, fetchImpl: mismatch })(URL_, { method: 'POST', body: 'x' }), /response id/);
 });
 test('other origins pass through untouched', async () => {
   const f = createPqcWrappedFetch({ core: coreA, requireWrappedResponses: true, fetchImpl: async () => new Response('plain') });

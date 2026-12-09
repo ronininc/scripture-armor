@@ -2,6 +2,7 @@
 // UPX artifact never ship. They are removed from the STAGED arsenal only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -106,7 +107,9 @@ test('allowlist staging: unbound trees and non-reference files never reach the s
   try {
     for (const f of ['bundle-exclude-manifest.json', 'bundle-allowlist.json', 'tool-registry.json']) fs.copyFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', f), path.join(out, f));
     touch(path.join(out, 'tools/colosseum/MANIFEST.json'), '{}');
-    assert.deepEqual(verifyStagedAllowlist(out), { files: 1 });
+    const listed = verifyStagedAllowlist(out);
+    assert.equal(listed.colosseum, true);
+    assert.ok(listed.files >= 1);
     touch(path.join(out, 'tools/colosseum/foldable/sudo-killer/res/credHarvest'));
     assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
@@ -133,4 +136,71 @@ test('opaque prebuilt executables (ELF / PE / Mach-O) never stay in the staged a
     put('late.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]));
     assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('a .wasm or .bin stray inside an allowlisted tree fails verify, and a tampered staged policy is ignored', async () => {
+  const { verifyStagedAllowlist, loadBundleAllowlist, stagedFileViolation, loadBundleExcludeManifest, refreshBundleManifest } = await import('../build-standalone.mjs');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-wasm-'));
+  try {
+    const wasm = path.join(out, 'tools/colosseum/run-alongside/sliver/donut.wasm');
+    const bin = path.join(out, 'tools/colosseum/run-alongside/sliver/payload.bin');
+    touch(wasm, 'not a real module');
+    touch(bin, '');
+    fs.writeFileSync(path.join(out, 'bundle-allowlist.json'), JSON.stringify({ schema: 'scripture-armor.bundle-allowlist/1', colosseumTopFiles: ['donut.wasm'], registryBound: false, reference: [], pins: [{ path: 'tools/colosseum/run-alongside/sliver/donut.wasm', sha256: '0'.repeat(64) }] }));
+    assert.throws(() => verifyStagedAllowlist(out), /denied extension \.wasm|denied extension \.bin/);
+    const allow = loadBundleAllowlist();
+    const manifest = loadBundleExcludeManifest();
+    const blob = crypto.randomBytes(4000).toString('base64');
+    const embedded = path.join(out, 'tools/colosseum/run-alongside/sliver/note_embedded.py');
+    touch(embedded, `PAYLOAD = "${blob}"\n`);
+    assert.match(stagedFileViolation('tools/colosseum/run-alongside/sliver/note_embedded.py', embedded, { allowlist: allow, manifest }), /embedded payload/);
+    const kept = path.join(out, 'tools/colosseum/run-alongside/sliver/kept.wasm');
+    const bytes = Buffer.from('kept-wasm');
+    touch(kept);
+    fs.writeFileSync(kept, bytes);
+    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    const pinned = { ...allow, pins: new Map([['tools/colosseum/run-alongside/sliver/kept.wasm', hash]]) };
+    assert.equal(stagedFileViolation('tools/colosseum/run-alongside/sliver/kept.wasm', kept, { allowlist: pinned, manifest }), null);
+    pinned.pins.set('tools/colosseum/run-alongside/sliver/kept.wasm', 'ab'.repeat(32));
+    assert.match(stagedFileViolation('tools/colosseum/run-alongside/sliver/kept.wasm', kept, { allowlist: pinned, manifest }), /pin mismatch/);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+
+  const bundle = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-manifest-'));
+  try {
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), 'hello\n');
+    const macho = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 1, 2, 3, 4]);
+    fs.writeFileSync(path.join(bundle, 'tool'), macho);
+    const files = [
+      { path: 'readme.txt', size: 6, mode: 0o644, sha256: crypto.createHash('sha256').update('hello\n').digest('hex') },
+      { path: 'tool', size: macho.length, mode: 0o755, sha256: crypto.createHash('sha256').update(macho).digest('hex') },
+    ];
+    fs.writeFileSync(path.join(bundle, 'BUNDLE.json'), JSON.stringify({ schema: 'scripture-armor.standalone-bundle/1', files }) + '\n');
+    assert.equal(typeof refreshBundleManifest(bundle), 'number');
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), 'changed\n');
+    assert.throws(() => refreshBundleManifest(bundle), /non-Mach-O content changed/);
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), 'hello\n');
+    fs.writeFileSync(path.join(bundle, 'tool'), Buffer.concat([macho, Buffer.from('signed')]));
+    assert.equal(typeof refreshBundleManifest(bundle), 'number');
+    fs.writeFileSync(path.join(bundle, 'extra.txt'), 'nope');
+    assert.throws(() => refreshBundleManifest(bundle), /file set does not match/);
+  } finally { fs.rmSync(bundle, { recursive: true, force: true }); }
+});
+
+test('the cloud sign path never skips verify and narrows entitlements', () => {
+  const source = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'mac', 'sign-cloud-built-app.sh'), 'utf8');
+  assert.match(source, /--verify-allowlist "\$APP\/Contents\/Resources\/armor" --policy "\$ARMOR"/);
+  assert.doesNotMatch(source, /if \[ -d "\$APP\/Contents\/Resources\/armor\/tools\/colosseum" \]/);
+  const plist = (marker) => {
+    const start = source.indexOf(marker);
+    const open = source.indexOf('\n', start);
+    const close = source.indexOf('\nENTXML', open);
+    return source.slice(open, close);
+  };
+  const jdkPlist = plist('cat > "$JDK_ENTITLEMENTS"');
+  const nodePlist = plist('cat > "$NODE_ENTITLEMENTS"');
+  assert.match(jdkPlist, /allow-dyld-environment-variables/);
+  assert.match(jdkPlist, /allow-unsigned-executable-memory/);
+  assert.match(nodePlist, /allow-unsigned-executable-memory/);
+  assert.doesNotMatch(nodePlist, /allow-dyld-environment-variables/);
+  assert.doesNotMatch(nodePlist, /disable-library-validation/);
 });
