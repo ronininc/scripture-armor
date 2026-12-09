@@ -253,7 +253,18 @@ export function loadBundleExcludeManifest(manifestPath = path.join(HERE, 'bundle
   for (const e of m.deny) {
     if (!e || typeof e.path !== 'string' || !e.path.startsWith('tools/') || e.path.split('/').includes('..') || path.isAbsolute(e.path) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude entry: ' + JSON.stringify(e));
   }
-  return { deny: m.deny, denyName: m.denyName.map((e) => ({ ...e, re: new RegExp(e.pattern) })) };
+  const trees = m.denyTree || [], dirsNamed = m.denyDirsNamed || [];
+  const safeRel = (p) => typeof p === 'string' && p.startsWith('tools/') && !p.split('/').includes('..') && !path.isAbsolute(p);
+  for (const e of trees) if (!e || !safeRel(e.path) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude tree: ' + JSON.stringify(e));
+  for (const e of dirsNamed) if (!e || !safeRel(e.under) || typeof e.name !== 'string' || !/^[\w.-]+$/.test(e.name) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude dir rule: ' + JSON.stringify(e));
+  return { deny: m.deny, denyTree: trees, denyDirsNamed: dirsNamed, denyName: m.denyName.map((e) => ({ ...e, re: new RegExp(e.pattern) })) };
+}
+
+// True when a staged relative path falls under any exclusion rule.
+export function isExcluded(rel, manifest) {
+  if (manifest.deny.some((e) => e.path === rel)) return true;
+  if ((manifest.denyTree || []).some((e) => rel === e.path || rel.startsWith(e.path + '/'))) return true;
+  return (manifest.denyDirsNamed || []).some((e) => rel.startsWith(e.under + '/') && rel.slice(e.under.length + 1).split('/').slice(0, -1).includes(e.name));
 }
 export function applyBundleExclusions(out, manifest) {
   const root = fs.realpathSync(out);
@@ -266,6 +277,36 @@ export function applyBundleExclusions(out, manifest) {
     fs.rmSync(target, { force: true });
     if (fs.existsSync(target)) throw new Error('release refused: bundle exclusion failed to remove: ' + entry.path);
     removed.push(entry.path);
+  }
+  // Whole folders (an excluded tool's leftover tree, a prebuilt dist/).
+  for (const entry of manifest.denyTree || []) {
+    const target = path.join(root, entry.path);
+    if (!fs.existsSync(target)) { absent.push(entry.path); continue; }
+    const real = fs.realpathSync(target);
+    if (!real.startsWith(root + path.sep)) throw new Error('release refused: bundle exclusion escapes the staged output: ' + entry.path);
+    fs.rmSync(target, { recursive: true, force: true });
+    if (fs.existsSync(target)) throw new Error('release refused: bundle exclusion failed to remove: ' + entry.path);
+    removed.push(entry.path + '/');
+  }
+  // Every directory with a given name under a subtree (e.g. each atomics/*/bin).
+  for (const rule of manifest.denyDirsNamed || []) {
+    const under = path.join(root, rule.under);
+    if (!fs.existsSync(under)) { absent.push(rule.under + '/**/' + rule.name); continue; }
+    const collect = () => {
+      const hits = [];
+      const walk = (dir, rel) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (!e.isDirectory() || e.isSymbolicLink()) continue;
+          const r = rel + '/' + e.name;
+          if (e.name === rule.name) hits.push(r); else walk(path.join(dir, e.name), r);
+        }
+      };
+      walk(under, rule.under);
+      return hits;
+    };
+    for (const r of collect()) { fs.rmSync(path.join(root, r), { recursive: true, force: true }); removed.push(r + '/'); }
+    const left = collect();
+    if (left.length) throw new Error('release refused: excluded directory still present: ' + left[0]);
   }
   const offenders = [];
   const walk = (dir, rel) => {

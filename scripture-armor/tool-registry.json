@@ -86,7 +86,10 @@
       "defaultStage": "sandbox-review",
       "form": "foldable",
       "toolPath": "tools/colosseum/foldable/ghostwriter",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "kind": "reporting-server",
+      "notRunnableReason": "Ghostwriter is a red-team reporting server, not a scanner. Its prebuilt CLI binaries are excluded and never signed."
     },
     {
       "id": "colosseum-a-006",
@@ -104,7 +107,7 @@
     },
     {
       "id": "colosseum-a-008",
-      "displayName": "ATT&CK Navigator (the map — judges, does not fight)",
+      "displayName": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
       "unavailable": "unresolved-no-repo-match"
     },
     {
@@ -380,7 +383,10 @@
       "defaultStage": "armor-scan",
       "form": "foldable",
       "toolPath": "tools/colosseum/foldable/lsassy",
-      "source": "colosseum"
+      "source": "colosseum",
+      "runnable": false,
+      "platform": "windows-lab-only",
+      "notRunnableReason": "Windows/lab-only stub: lsassy dumps LSASS on remote Windows hosts. Its embedded dump binaries are excluded from the bundle; it never runs from Scripture Armor."
     },
     {
       "id": "colosseum-d-025",

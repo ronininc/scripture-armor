@@ -116,11 +116,12 @@ test('registry repoints Sudo_Killer at the Ronin tool and the runner resolves an
   assert.equal(states['colosseum-i-006'], 'completed');
 });
 
-test("Sudo_Killer's seven prebuilt exploit binaries are excluded from the bundle", () => {
-  const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'bundle-exclude-manifest.json'), 'utf8'));
-  const deny = m.deny.map((e) => e.path);
+test('the whole Sudo_Killer tree (incl. its seven prebuilt exploit binaries) is excluded from the bundle', async () => {
+  const { loadBundleExcludeManifest, isExcluded } = await import('../build-standalone.mjs');
+  const m = loadBundleExcludeManifest();
   for (const rel of ['res/credHarvest', 'res/Env_exploit.so', 'res/Env_exploit2.so', 'res/sudo_injec/activate_sudo_token',
-    'CVE/CVE-2019-18634-pwfeedback/socat', 'CVE/CVE-2021-3156/exploit4/other/exploit', 'CVE/3rdPartyApps/CVE-2023-32696/dmiwrite']) {
-    assert.ok(deny.includes('tools/colosseum/foldable/sudo-killer/' + rel), rel);
+    'CVE/CVE-2019-18634-pwfeedback/socat', 'CVE/CVE-2021-3156/exploit4/other/exploit', 'CVE/3rdPartyApps/CVE-2023-32696/dmiwrite', 'SudoKiller.sh']) {
+    assert.ok(isExcluded('tools/colosseum/foldable/sudo-killer/' + rel, m), rel);
   }
+  assert.ok(!isExcluded('tools/ronin/sudoers-audit/sudoers-audit.mjs', m));
 });
