@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 import {assertRequiredDefensiveRoster} from './defensive-roster.mjs';
+import {assertNoReleaseTests} from './release-test-content-guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_COMPONENTS = [
@@ -151,6 +152,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   }
 
   const records = collectBundleRecords(out);
+  assertNoReleaseTests(records);
   const required = [
     'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
     'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
@@ -177,6 +179,7 @@ export function refreshBundleManifest(out) {
   manifest.files = collectBundleRecords(out)
     .filter((record) => record.path !== 'BUNDLE.json')
     .sort((a, b) => a.path.localeCompare(b.path));
+  assertNoReleaseTests(manifest.files);
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest.files.length;
 }
