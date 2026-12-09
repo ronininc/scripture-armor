@@ -228,6 +228,11 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       failed += 1;
       continue;
     }
+    if (tool.runnable === false) {
+      record(tool.id, stage, 'skipped', tool.notRunnableReason || 'Not runnable in this bundle.');
+      skipped += 1;
+      continue;
+    }
     const entry = probeEntryPoint(dir, tool);
     if (!entry) {
       record(tool.id, stage, 'skipped', 'No entry point resolved in the tool tree.');

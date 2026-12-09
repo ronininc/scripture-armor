@@ -4,87 +4,95 @@
   "deny": [
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_arm64.bin",
-      "reason": "Sliver macOS implant stager (Mach-O arm64) — payload, effectively a backdoor; unsignable"
+      "reason": "Sliver macOS implant stager (Mach-O arm64) \u2014 payload, effectively a backdoor; unsignable"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_amd64.bin",
-      "reason": "Sliver macOS implant stager (Mach-O x86_64) — payload, effectively a backdoor; unsignable"
+      "reason": "Sliver macOS implant stager (Mach-O x86_64) \u2014 payload, effectively a backdoor; unsignable"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_arm64.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode — payload"
+      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_amd64.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode — payload"
+      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_386.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode — payload"
+      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-tcp.x64.bin",
-      "reason": "Meterpreter reverse-TCP shellcode (encoder test data) — payload"
+      "reason": "Meterpreter reverse-TCP shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-http.x86.bin",
-      "reason": "Meterpreter reverse-HTTP shellcode (encoder test data) — payload"
+      "reason": "Meterpreter reverse-HTTP shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-exec-calc.x64.bin",
-      "reason": "Raw shellcode (encoder test data) — payload"
+      "reason": "Raw shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-calc.bin",
-      "reason": "Raw shellcode (encoder test data) — payload"
+      "reason": "Raw shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-notepad.bin",
-      "reason": "Raw shellcode (encoder test data) — payload"
+      "reason": "Raw shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-echo.bin",
-      "reason": "Raw shellcode (encoder test data) — payload"
+      "reason": "Raw shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-binsh.bin",
-      "reason": "Raw /bin/sh shellcode (encoder test data) — payload"
+      "reason": "Raw /bin/sh shellcode (encoder test data) \u2014 payload"
     },
     {
       "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/darwin/test_upx_header_changed",
-      "reason": "Third-party UPX-packed binary with a deliberately corrupted header — unsignable; replaced by the Ronin-authored generator fixtures/upx-tamper/upx-tamper-fixture.mjs"
+      "reason": "Third-party UPX-packed binary with a deliberately corrupted header \u2014 unsignable; replaced by the Ronin-authored generator fixtures/upx-tamper/upx-tamper-fixture.mjs"
     },
     {
       "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/linux/test_upx_header_changed",
-      "reason": "Linux twin of the corrupted-header UPX artifact — replaced by the same Ronin-authored generator"
+      "reason": "Linux twin of the corrupted-header UPX artifact \u2014 replaced by the same Ronin-authored generator"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/res/credHarvest",
-      "reason": "Sudo_Killer prebuilt credential harvester (Linux ELF, no source) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/mirrordump_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/res/Env_exploit.so",
-      "reason": "Sudo_Killer prebuilt LD_PRELOAD exploit shared object (Linux ELF) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/nanodump_ssp_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/res/Env_exploit2.so",
-      "reason": "Sudo_Killer prebuilt LD_PRELOAD exploit shared object (Linux ELF) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/nativedump_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/res/sudo_injec/activate_sudo_token",
-      "reason": "Sudo_Killer prebuilt sudo-token injector (Linux ELF, no source) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/ppldump_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/CVE/CVE-2019-18634-pwfeedback/socat",
-      "reason": "Sudo_Killer prebuilt socat used by a CVE exploit (Linux ELF) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/procdump_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/CVE/CVE-2021-3156/exploit4/other/exploit",
-      "reason": "Sudo_Killer prebuilt CVE-2021-3156 exploit binary (Linux ELF) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/rawrpc_embedded.py",
+      "reason": "embeds an opaque base64 credential-dumping binary; lsassy kept only as a labelled Windows/lab-only stub"
     },
     {
-      "path": "tools/colosseum/foldable/sudo-killer/CVE/3rdPartyApps/CVE-2023-32696/dmiwrite",
-      "reason": "Sudo_Killer prebuilt CVE-2023-32696 exploit binary (Linux ELF) — replaced by Ronin Sudoers Audit"
+      "path": "tools/colosseum/foldable/ghostwriter/ghostwriter-cli-macos",
+      "reason": "opaque prebuilt Ghostwriter CLI; Ghostwriter is a reporting server, not a scanner, and is never signed"
+    },
+    {
+      "path": "tools/colosseum/foldable/ghostwriter/ghostwriter-cli-linux",
+      "reason": "opaque prebuilt Ghostwriter CLI; Ghostwriter is a reporting server, not a scanner, and is never signed"
+    },
+    {
+      "path": "tools/colosseum/foldable/ghostwriter/ghostwriter-cli.exe",
+      "reason": "opaque prebuilt Ghostwriter CLI; Ghostwriter is a reporting server, not a scanner, and is never signed"
     }
   ],
   "denyName": [
@@ -103,6 +111,27 @@
     {
       "pattern": "^test_upx_header_changed$",
       "reason": "unsignable corrupted-header artifact"
+    }
+  ],
+  "denyTree": [
+    {
+      "path": "tools/colosseum/foldable/sudo-killer",
+      "reason": "Sudo_Killer replaced by Ronin Sudoers Audit (tools/ronin/sudoers-audit); whole upstream tree (prebuilt ELF exploits, injectors) excluded from the bundle"
+    },
+    {
+      "path": "tools/colosseum/run-alongside/nanodump/dist",
+      "reason": "prebuilt LSASS-dumping binaries (exe/dll/BOF .o, bin2c); replaced by Ronin minidump detector"
+    },
+    {
+      "path": "tools/colosseum/foldable/ysoserial-net/ysoserial/dlls",
+      "reason": "bundled third-party and patched Microsoft assemblies used to build gadget chains; replaced by Ronin .NET deserialization detector"
+    }
+  ],
+  "denyDirsNamed": [
+    {
+      "under": "tools/colosseum/foldable/atomic-red-team/atomics",
+      "name": "bin",
+      "reason": "prebuilt Atomic Red Team test binaries (opaque, unsignable); capabilities reimplemented as the Ronin ATT&CK surface scanner"
     }
   ]
 }
