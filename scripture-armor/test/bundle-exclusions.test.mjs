@@ -27,7 +27,8 @@ test('staging removes excluded payloads from the copy, never the source, and kee
     const staged = path.join(out, 'b');
     fs.mkdirSync(staged);
     const r = stageSourceComponents(staged, { root, components: ['tools/colosseum'], optional: ['tools/colosseum'] });
-    assert.ok(r.excluded.removed.length >= manifest.deny.length);
+    // Allowlist staging (Sentinel 2026-12-09): most payloads are never copied; the rest are excluded.
+    assert.ok(r.excluded);
     for (const e of manifest.deny) {
       assert.ok(!fs.existsSync(path.join(staged, e.path)), 'staged: ' + e.path);
       assert.ok(fs.existsSync(path.join(root, e.path)), 'source untouched: ' + e.path);
@@ -88,4 +89,48 @@ test('exclusion rules reject paths outside tools/ or with ..', async () => {
       assert.throws(() => loadBundleExcludeManifest(f));
     }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('allowlist staging: unbound trees and non-reference files never reach the staged copy; signing verifier refuses strays', async () => {
+  const { loadBundleAllowlist, verifyStagedAllowlist } = await import('../build-standalone.mjs');
+  const allow = loadBundleAllowlist();
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/sudo-killer/SudoKiller.sh'), false);
+  assert.equal(allow.allowsFile('tools/colosseum/run-alongside/nanodump/source/nanodump.c'), false);
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/ysoserial-net/README.md'), false);
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/T1003.yaml'), true);
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/src/x.dll'), false);
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/src/x.ps1'), false);
+  assert.equal(allow.allowsFile('tools/colosseum/MANIFEST.json'), true);
+  assert.equal(allow.allowsFile('tools/colosseum/stray.bin'), false);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-allow-'));
+  try {
+    for (const f of ['bundle-exclude-manifest.json', 'bundle-allowlist.json', 'tool-registry.json']) fs.copyFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', f), path.join(out, f));
+    touch(path.join(out, 'tools/colosseum/MANIFEST.json'), '{}');
+    assert.deepEqual(verifyStagedAllowlist(out), { files: 1 });
+    touch(path.join(out, 'tools/colosseum/foldable/sudo-killer/res/credHarvest'));
+    assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('opaque prebuilt executables (ELF / PE / Mach-O) never stay in the staged arsenal; Java classes do', async () => {
+  const { applyBundleExclusions, loadBundleExcludeManifest, executableMagic, verifyStagedAllowlist } = await import('../build-standalone.mjs');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-magic-'));
+  try {
+    const T = 'tools/colosseum/run-alongside/sliver/';
+    const put = (n, bytes) => { touch(path.join(out, T + n)); fs.writeFileSync(path.join(out, T + n), bytes); };
+    put('a.elf', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]));
+    put('b.exe', Buffer.from('MZ\x90\x00rest', 'latin1'));
+    put('c.macho', Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]));
+    put('d.fat', Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 2]));
+    put('E.class', Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 52]));
+    put('readme.md', Buffer.from('# hi'));
+    assert.equal(executableMagic(path.join(out, T + 'E.class')), null);
+    applyBundleExclusions(out, loadBundleExcludeManifest());
+    for (const n of ['a.elf', 'b.exe', 'c.macho', 'd.fat']) assert.ok(!fs.existsSync(path.join(out, T + n)), n);
+    for (const n of ['E.class', 'readme.md']) assert.ok(fs.existsSync(path.join(out, T + n)), n);
+    for (const f of ['bundle-exclude-manifest.json', 'bundle-allowlist.json', 'tool-registry.json']) fs.copyFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', f), path.join(out, f));
+    verifyStagedAllowlist(out);
+    put('late.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]));
+    assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });

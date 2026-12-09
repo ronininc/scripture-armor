@@ -15,7 +15,7 @@ export const SOURCE_COMPONENTS = [
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
   'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
   'dns-shield.mjs', 'dns-shield', 'dns-profiles', 'ghidra-scripts', 'mac', 'linux', 'windows', 'ui',
-  'ghidra-prune-manifest.json', 'bundle-exclude-manifest.json', 'fixtures/upx-tamper',
+  'ghidra-prune-manifest.json', 'bundle-exclude-manifest.json', 'bundle-allowlist.json', 'fixtures/upx-tamper',
   // Shield-Builder layer: scan.mjs loads its detector rule pack from
   // shield-packs/ at runtime, and vaultd + the review lanes import the
   // retention + attempts modules — the bundle is incomplete without them.
@@ -216,6 +216,45 @@ export function refreshBundleManifest(out) {
 // Copy SOURCE_COMPONENTS from the checkout into a staged output. Exported
 // with root/components overridable so the optional-component rule is tested
 // on a tiny fixture instead of the multi-GB trees.
+// Sentinel must-fix 2026-12-09: stage the arsenal from an ALLOWLIST.
+export function loadBundleAllowlist(root = HERE) {
+  const a = JSON.parse(fs.readFileSync(path.join(root, 'bundle-allowlist.json'), 'utf8'));
+  if (a.schema !== 'scripture-armor.bundle-allowlist/1') throw new Error('release refused: unknown bundle allowlist schema');
+  const reg = JSON.parse(fs.readFileSync(path.join(root, 'tool-registry.json'), 'utf8'));
+  const list = Array.isArray(reg) ? reg : (reg.tools || Object.values(reg).find(Array.isArray) || []);
+  const bound = a.registryBound ? [...new Set(list.map((t) => t.toolPath).filter((p) => typeof p === 'string' && p.startsWith('tools/colosseum/')))] : [];
+  for (const p of [...bound, ...a.reference.map((r) => r.path)]) if (p.split('/').includes('..')) throw new Error('release refused: allowlist path escapes: ' + p);
+  const top = new Set(a.colosseumTopFiles.map((f) => 'tools/colosseum/' + f));
+  const under = (rel, p) => rel === p || rel.startsWith(p + '/');
+  const prefixes = [...bound, ...a.reference.map((r) => r.path)];
+  return {
+    bound, reference: a.reference,
+    // Directory: keep walking only toward or inside an allowed prefix.
+    allowsDir: (rel) => rel === 'tools/colosseum' || prefixes.some((p) => under(rel, p) || p.startsWith(rel + '/')),
+    allowsFile: (rel) => top.has(rel) || bound.some((p) => under(rel, p))
+      || a.reference.some((r) => under(rel, r.path) && r.extensions.includes(path.extname(rel).toLowerCase())),
+  };
+}
+
+// Walk a staged armor dir: every arsenal file must be allowlisted and not
+// excluded. Used after staging and by the signing scripts before codesign.
+export function verifyStagedAllowlist(armorDir, { allowlist = loadBundleAllowlist(armorDir), manifest = loadBundleExcludeManifest(path.join(armorDir, 'bundle-exclude-manifest.json')) } = {}) {
+  const base = path.join(armorDir, 'tools', 'colosseum');
+  const bad = [];
+  let files = 0;
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel + '/' + e.name;
+      if (e.isDirectory()) { walk(path.join(dir, e.name), r); continue; }
+      files += 1;
+      if (!allowlist.allowsFile(r) || isExcluded(r, manifest) || manifest.denyName.some((d) => d.re.test(e.name)) || (manifest.denyExecutableMagic && executableMagic(path.join(dir, e.name)))) bad.push(r);
+    }
+  };
+  if (fs.existsSync(base)) walk(base, 'tools/colosseum');
+  if (bad.length) throw new Error(`release refused: ${bad.length} staged arsenal file(s) outside the bundle allowlist / exclude manifest, e.g. ${bad.slice(0, 5).join(', ')}`);
+  return { files };
+}
+
 export function stageSourceComponents(out, { root = HERE, components = SOURCE_COMPONENTS, optional = OPTIONAL_SOURCE_COMPONENTS, cloneRuntimes = false } = {}) {
   const omittedOptional = [];
   for (const rel of components) {
@@ -231,14 +270,30 @@ export function stageSourceComponents(out, { root = HERE, components = SOURCE_CO
     // into absolute paths back into this source tree, and the
     // bundle validator rightly refuses the staged result (first
     // hit by the Colosseum trees' fixture links, 2026-11-27).
+    let filter;
+    if (rel === 'tools/colosseum') {
+      const allow = loadBundleAllowlist(fs.existsSync(path.join(root, 'bundle-allowlist.json')) ? root : HERE);
+      const srcRoot = path.resolve(source);
+      filter = (src) => {
+        const r = path.relative(srcRoot, path.resolve(src));
+        if (r === '') return true;
+        const relPath = 'tools/colosseum/' + r.split(path.sep).join('/');
+        let st; try { st = fs.lstatSync(src); } catch { return false; }
+        return st.isDirectory() ? allow.allowsDir(relPath) : allow.allowsFile(relPath);
+      };
+    }
     if (cloneRuntimes && rel === 'tools/colosseum') {
-      copyRuntime(source, path.join(out, rel), { cloneRuntimes });
+      copyRuntime(source, path.join(out, rel), { cloneRuntimes, filter });
     } else {
-      fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
+      fs.cpSync(source, path.join(out, rel), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true, ...(filter ? { filter } : {}) });
     }
   }
   const excluded = components.includes('tools/colosseum') && fs.existsSync(path.join(out, 'tools', 'colosseum'))
     ? applyBundleExclusions(out, loadBundleExcludeManifest(fs.existsSync(path.join(root, 'bundle-exclude-manifest.json')) ? path.join(root, 'bundle-exclude-manifest.json') : path.join(HERE, 'bundle-exclude-manifest.json'))) : { removed: [], absent: [] };
+  if (components.includes('tools/colosseum') && fs.existsSync(path.join(out, 'tools', 'colosseum'))) {
+    const src = (f) => (fs.existsSync(path.join(root, f)) ? root : HERE);
+    verifyStagedAllowlist(out, { allowlist: loadBundleAllowlist(src('bundle-allowlist.json')), manifest: loadBundleExcludeManifest(path.join(src('bundle-exclude-manifest.json'), 'bundle-exclude-manifest.json')) });
+  }
   return { omittedOptional, excluded };
 }
 
@@ -257,7 +312,24 @@ export function loadBundleExcludeManifest(manifestPath = path.join(HERE, 'bundle
   const safeRel = (p) => typeof p === 'string' && p.startsWith('tools/') && !p.split('/').includes('..') && !path.isAbsolute(p);
   for (const e of trees) if (!e || !safeRel(e.path) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude tree: ' + JSON.stringify(e));
   for (const e of dirsNamed) if (!e || !safeRel(e.under) || typeof e.name !== 'string' || !/^[\w.-]+$/.test(e.name) || typeof e.reason !== 'string') throw new Error('release refused: invalid bundle exclude dir rule: ' + JSON.stringify(e));
-  return { deny: m.deny, denyTree: trees, denyDirsNamed: dirsNamed, denyName: m.denyName.map((e) => ({ ...e, re: new RegExp(e.pattern) })) };
+  return { deny: m.deny, denyTree: trees, denyDirsNamed: dirsNamed, denyExecutableMagic: !!(m.denyExecutableMagic && m.denyExecutableMagic.enabled), denyName: m.denyName.map((e) => ({ ...e, re: new RegExp(e.pattern) })) };
+}
+
+// Opaque prebuilt executable? ELF, PE/MZ, thin or fat Mach-O (fat only when
+// the arch count is small — Java .class files share the 0xCAFEBABE magic).
+export function executableMagic(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(8);
+    if (fs.readSync(fd, b, 0, 8, 0) < 4) return null;
+    if (b[0] === 0x7f && b.toString('latin1', 1, 4) === 'ELF') return 'ELF';
+    if (b[0] === 0x4d && b[1] === 0x5a) return 'PE';
+    const be = b.readUInt32BE(0);
+    if ([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(be)) return 'Mach-O';
+    if (be === 0xcafebabe && b.readUInt32BE(4) > 0 && b.readUInt32BE(4) < 30) return 'Mach-O (fat)';
+    return null;
+  } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
 }
 
 // True when a staged relative path falls under any exclusion rule.
@@ -307,6 +379,18 @@ export function applyBundleExclusions(out, manifest) {
     for (const r of collect()) { fs.rmSync(path.join(root, r), { recursive: true, force: true }); removed.push(r + '/'); }
     const left = collect();
     if (left.length) throw new Error('release refused: excluded directory still present: ' + left[0]);
+  }
+  // Every opaque prebuilt executable left in the staged arsenal.
+  if (manifest.denyExecutableMagic) {
+    const arsenalRoot = path.join(root, 'tools', 'colosseum');
+    const sweep = (dir, rel) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const abs = path.join(dir, e.name), r = rel + '/' + e.name;
+        if (e.isDirectory()) sweep(abs, r);
+        else if (e.isFile() && executableMagic(abs)) { fs.rmSync(abs, { force: true }); removed.push(r); }
+      }
+    };
+    if (fs.existsSync(arsenalRoot)) sweep(arsenalRoot, 'tools/colosseum');
   }
   const offenders = [];
   const walk = (dir, rel) => {
@@ -481,7 +565,7 @@ export function verifyGhidraAlreadyPruned(stagedGhidraHome, { manifest = loadGhi
   return { entries: manifest.deny.length + (manifest.denyIfPresent || []).length };
 }
 
-export function copyRuntime(source, destination, { cloneRuntimes = false } = {}) {
+export function copyRuntime(source, destination, { cloneRuntimes = false, filter = null } = {}) {
   if (cloneRuntimes && typeof fs.constants.COPYFILE_FICLONE_FORCE !== 'number') throw new Error('release refused: forced filesystem cloning is unavailable');
   const root = fs.realpathSync(source), seen = new Set();
   function validate(dir) {
@@ -495,10 +579,18 @@ export function copyRuntime(source, destination, { cloneRuntimes = false } = {})
   // escapes the runtime root. Preserve those relative internal links verbatim:
   // Node's dereferencing copier rewrites them to absolute Homebrew Cellar
   // targets, which would make the distributable depend on this build machine.
-  fs.cpSync(root, destination, { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true, ...(cloneRuntimes ? { mode: fs.constants.COPYFILE_FICLONE_FORCE } : {}) });
+  fs.cpSync(root, destination, { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true, ...(filter ? { filter } : {}), ...(cloneRuntimes ? { mode: fs.constants.COPYFILE_FICLONE_FORCE } : {}) });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const verifyAt = process.argv.indexOf('--verify-allowlist');
+  if (verifyAt >= 0) {
+    const dir = process.argv[verifyAt + 1];
+    if (!dir) throw new Error('release refused: --verify-allowlist requires the staged armor dir');
+    const { files } = verifyStagedAllowlist(path.resolve(dir));
+    console.log(`bundle allowlist: ${files} staged arsenal file(s), all allowlisted and none excluded`);
+    process.exit(0);
+  }
   const refreshAt = process.argv.indexOf('--refresh-manifest');
   if (refreshAt >= 0) {
     const out = process.argv[refreshAt + 1];

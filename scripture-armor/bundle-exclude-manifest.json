@@ -133,5 +133,9 @@
       "name": "bin",
       "reason": "prebuilt Atomic Red Team test binaries (opaque, unsignable); capabilities reimplemented as the Ronin ATT&CK surface scanner"
     }
-  ]
+  ],
+  "denyExecutableMagic": {
+    "enabled": true,
+    "reason": "No opaque prebuilt executables in the arsenal (owner 2026-12-09: no opaque attack binaries in the bundle; Sentinel allowlist must-fix). Any staged file with an ELF, PE (MZ) or Mach-O header is removed from the staged copy; Java class files are kept."
+  }
 }
