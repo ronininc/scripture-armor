@@ -104,7 +104,7 @@
     },
     {
       "id": "colosseum-a-008",
-      "displayName": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
+      "displayName": "ATT&CK Navigator (the map — judges, does not fight)",
       "unavailable": "unresolved-no-repo-match"
     },
     {
@@ -1061,11 +1061,18 @@
     },
     {
       "id": "colosseum-i-006",
-      "displayName": "Sudo_Killer",
+      "displayName": "Sudoers Audit (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/sudo-killer",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/sudoers-audit",
+      "entry": {
+        "argv": [
+          "node",
+          "sudoers-audit.mjs"
+        ]
+      },
+      "source": "ronin",
+      "replaces": "Sudo_Killer"
     },
     {
       "id": "colosseum-i-007",

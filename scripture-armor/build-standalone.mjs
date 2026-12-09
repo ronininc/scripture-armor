@@ -79,6 +79,9 @@ export const SOURCE_COMPONENTS = [
   // without the arsenal while the registry counted it. The
   // registry bindings + stage runner ride the same wiring pass.
   'tools/colosseum',
+  // Ronin-authored replacements for foreign prebuilt tools (owner ruling
+  // 2026-12-09): readable source, tracked in git, so always present.
+  'tools/ronin',
 ];
 // Optional source components (PR #23 review P1, 2026-12-08): the Colosseum
 // fold-in trees are 4+ GB of third-party code kept out of the public repo
