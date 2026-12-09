@@ -100,6 +100,27 @@ export function paintToolActivity(document,term,coverage,activity) {
  coverage.textContent=(activity.reported?(activity.reported+' Live checks reported activity this run · '+activity.counts.completed+' completed · '+activity.counts.skipped+' skipped · '+activity.counts.failed+' failed · '+activity.counts.notObserved+' Live not observed.'):'No Live checks reported activity this run.')+(activity.inventory?' '+activity.inventory.catalogOnly+' Catalog only entries cannot run.':'');
  term.scrollTop=term.scrollHeight;
 }
+// A loaded firewall is device-level evidence, not a receipt for a particular finding.
+export function findingProtectionContext(event={},firewall={}) {
+  const guides={
+    hardware:'Review the affected hardware and the vendor’s supported remediation.',
+    firmware:'Check the affected firmware version and the vendor’s signed update guidance.',
+    software:'Review the affected software or configuration and apply the vendor’s fix.',
+    firewall:'Review the exact firewall rule and affected service, then verify the intended policy is active.',
+    credentials:'Review the affected credentials, rotate exposed secrets, and verify the original copies are protected.',
+    communication:'Verify the affected endpoint uses the required authenticated protected channel.',
+  };
+  const proposed=event?.affectedLayer??event?.layer;
+  const layer=typeof proposed==='string'&&Object.hasOwn(guides,proposed)?proposed:null;
+  const state=firewallPresentation(firewall);
+  return {
+    layer:layer??'Not identified',
+    next:layer?guides[layer]:'Identify the affected component and layer before choosing a mitigation.',
+    proof:'No mitigation has been verified for this finding.',
+    deviceFirewall:state.label,
+  };
+}
+
 export function renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText, checkout }) {
 const TERMS_TEXT = termsText, armorCheckout = checkout;
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Scripture Armor</title><style>
@@ -292,6 +313,7 @@ const isLiveCheck=${isLiveCheck.toString()};
 const count=${count.toString()};
 const knownCount=${knownCount.toString()};
 const firewallPresentation=${firewallPresentation.toString()};
+const findingProtectionContext=${findingProtectionContext.toString()};
 const buildProtectionBreakdown=${buildProtectionBreakdown.toString()};
 const q=s=>document.querySelector(s);
 const qa=s=>[...document.querySelectorAll(s)];
@@ -312,7 +334,7 @@ function renderTerminal(feed,d){
  if(key===termKey)return;termKey=key;
  (${paintToolActivity.toString()})(document,q('#terminal'),q('#terminalCoverage'),activity);
 }
-function renderFindings(feed){
+function renderFindings(feed,firewall){
  const done=feed.filter(e=>['scan','clean','file-review','link-review','native-file-review','device-finding'].includes(e.type)).slice(-50).reverse();
  q('#findings').innerHTML=done.map(e=>{
   let det='';
@@ -321,6 +343,8 @@ function renderFindings(feed){
   if(e.rea)det+='<div>REA verdict: '+esc(e.rea)+'</div>';
   if(e.class)det+='<div>Class: '+esc(e.class)+'</div>';
   if(e.quarantine)det+='<div>Quarantine: '+esc(e.quarantine)+'</div>';
+  const protection=findingProtectionContext(e,firewall);
+  det+='<div>Affected layer: '+esc(protection.layer)+'</div><div>Next step: '+esc(protection.next)+'</div><div>Mitigation proof: '+esc(protection.proof)+'</div><div>Device firewall: '+esc(protection.deviceFirewall)+'</div>';
   return '<details class="finding"><summary><span>'+esc(new Date(e.at).toLocaleString())+'</span> <b>'+esc(String(e.type).toUpperCase())+'</b> '+esc(e.message)+'</summary>'+(det||'<div>No further detail recorded.</div>')+'</details>';
  }).join('')||'<p>No completed tests yet.</p>';
 }
@@ -360,7 +384,7 @@ q('#app').classList.toggle('hidden',!s.activated);
 q('#migrationText').textContent=s.migration.error?s.migration.error:(s.migration.count?String(s.migration.count)+' credential item(s) are ready for verified import into the local Armor vault.':'No credential migration manifest was supplied. Activation will create the protected vault without moving unrelated credentials.');
 q('#state').textContent=s.activated?'ACTIVE · '+(s.label||'this device'):'INACTIVE';
 q('#feed').innerHTML=(s.feed||[]).map(e=>'<div class="event"><span>'+new Date(e.at).toLocaleString()+'</span><b>'+esc(String(e.type).toUpperCase())+'</b><div>'+esc(e.message)+'</div></div>').join('')||'<p>No events yet.</p>';
-renderChart(s);renderTerminal(s.feed||[],d);renderFindings(s.feed||[]);
+renderChart(s);renderTerminal(s.feed||[],d);renderFindings(s.feed||[],s.firewall);
 // The sandbox review run terminal renders from the same feed of
 // record (review-controls registers window.renderRunTerminal when
 // the review pane is built), so run lines stream on this refresh
