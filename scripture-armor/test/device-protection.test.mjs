@@ -53,8 +53,14 @@ test('only the app audit directory is repaired, with its previous mode recorded'
   const userFile=path.join(f.scope,'inert.mjs');fs.writeFileSync(userFile,'export const inert = true;',{mode:0o777});fs.chmodSync(userFile,0o777);
   f.audit.start('installation');await f.audit.tick();
   assert.equal(fs.statSync(auditDir).mode&0o777,0o700);assert.equal(fs.statSync(userFile).mode&0o777,0o777);
-  const receipt=JSON.parse(fs.readFileSync(path.join(auditDir,'permission-repairs.jsonl'),'utf8'));
-  assert.equal(receipt.before,0o755);assert.equal(receipt.after,0o700);assert.equal(f.audit.state().repaired,1);
+  const records=fs.readFileSync(path.join(auditDir,'permission-repairs.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(r=>r.phase),['planned','verified']);
+  assert.equal(records[0].attempt,records[1].attempt);assert.equal(records[0].after,undefined);
+  assert.equal(records[1].before,0o755);assert.equal(records[1].after,0o700);
+  assert.equal(f.audit.state().repaired,1);
+  const observed=f.audit.state().permissionMitigation;
+  assert.equal(observed.control,'armor-audit-directory-permissions');
+  assert.equal(observed.after,0o700);assert.equal(observed.observedAt,records[1].observedAt);
 });
 test('failed or oversized inspections are deferred and never quarantined automatically',async t=>{
   const f=fixture(t,{maxBytes:1024,analyze:async()=>{throw Error('fixture scanner unavailable');}});
@@ -78,4 +84,24 @@ test('actionable findings expose opaque IDs and names without granting a path or
  f.audit.start('login');await f.audit.tick();const items=f.audit.state().findingItems;
  assert.equal(items.length,1);assert.deepEqual(Object.keys(items[0]).sort(),['id','name']);assert.equal(items[0].name,'flagged.mjs');
  assert.equal(f.audit.findingPath(items[0].id),file);assert.equal(f.audit.findingPath('unregistered'),null);assert.equal(fs.existsSync(file),true);
+});
+
+test('already private local audit storage does not claim a permission mitigation', t=>{
+  const f=fixture(t);
+  fs.mkdirSync(path.join(f.identityDir,'device-audit'),{mode:0o700});
+  f.audit.start('installation');
+  assert.equal(f.audit.state().permissionMitigation,null);
+  assert.equal(f.audit.state().repaired,0);
+});
+
+test('permission repair without matching readback stays unverified', t=>{
+  const f=fixture(t), auditDir=path.join(f.identityDir,'device-audit');
+  fs.mkdirSync(auditDir,{mode:0o755});fs.chmodSync(auditDir,0o755);
+  t.mock.method(fs,'fchmodSync',()=>{});
+  f.audit.start('installation');
+  assert.equal(f.audit.state().state,'unsafe_audit_storage');
+  assert.equal(f.audit.state().permissionMitigation,null);
+  assert.equal(f.audit.state().repaired,0);
+  const records=fs.readFileSync(path.join(auditDir,'permission-repairs.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(x=>x.phase),['planned']);
 });
