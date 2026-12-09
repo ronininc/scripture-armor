@@ -346,6 +346,11 @@ function renderChart(s){
  const badges=q('#protectionBadges');badges.replaceChildren();
  for(const item of breakdown.badges){const badge=document.createElement('div');badge.className='status-badge';badge.dataset.tone=item.tone;const name=document.createElement('b');name.textContent=item.label;const status=document.createElement('span');status.textContent=item.status+(item.detail?' · '+item.detail:'');badge.append(name,status);badges.append(badge);}
  q('#deviceHealthMeta').textContent=breakdown.mode==='trend'?'Trend · '+breakdown.samples.length+' samples · '+breakdown.samples[0].at+' to '+breakdown.latestAt+(breakdown.stale?' · stale':''):'Current values'+(breakdown.latestAt?' · updated '+breakdown.latestAt:' · update time unavailable')+(breakdown.stale?' · stale or missing':'');
+ const mitigation=d.permissionMitigation;
+ if(mitigation?.schema==='scripture-armor.device-mitigation/1'&&mitigation.control==='armor-audit-directory-permissions'&&mitigation.after===0o700&&Number.isInteger(mitigation.before)&&Number.isFinite(Date.parse(mitigation.observedAt))){
+  q('#deviceHealthMeta').textContent+=' · Armor audit folder: permissions verified as private at '+new Date(mitigation.observedAt).toLocaleString();
+ }
+
  const chart=q('#chart');chart.replaceChildren();
  const healthRows=breakdown.mode==='trend'?breakdown.samples.flatMap((sample,index)=>[['Files checked · sample '+(index+1),sample.checked],['Awaiting review · sample '+(index+1),sample.review]]):[['Files checked',breakdown.current.checked],['Items awaiting review',breakdown.current.awaitingReview],['Deferred / inaccessible',breakdown.current.deferred]];
  const healthMax=Math.max(1,...healthRows.map(row=>row[1]));

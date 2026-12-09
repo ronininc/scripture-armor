@@ -41,7 +41,7 @@ export function createDeviceProtection({identityDir,roots=deviceScanRoots(),anal
     if(n<=MAX_ATTEMPTS)retryQueue.push(file);
   }
   let state={state:'not_started',trigger:null,checked:0,findings:0,skipped:0,repaired:0,blocked:0,
-    scope:[...roots],wholeDeviceCoverageVerified:false,commandAuthority:false};
+    scope:[...roots],wholeDeviceCoverageVerified:false,commandAuthority:false,permissionMitigation:null};
   const publish=(type,message)=>{try{onEvent(type,message);}catch{}};
   // Shield-Builder B1 retention: this lane's findings and counters live
   // only in this process's memory today. Flush them to the findings
@@ -73,9 +73,20 @@ export function createDeviceProtection({identityDir,roots=deviceScanRoots(),anal
         const log=path.join(reportDir,'permission-repairs.jsonl');
         const out=fs.openSync(log,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_APPEND|(fs.constants.O_NOFOLLOW||0),0o600);
         try {const s=fs.fstatSync(out);if(!s.isFile()||s.nlink!==1||(s.mode&0o077)) throw Error('unsafe repair journal');
-          fs.writeSync(out,JSON.stringify({at:new Date().toISOString(),target:'device-audit',before:stat.mode&0o777,after:0o700})+'\n');fs.fsyncSync(out);
+          const attempt=crypto.randomUUID(),before=opened.mode&0o777;
+          const append=detail=>{fs.writeSync(out,JSON.stringify({at:new Date().toISOString(),target:'device-audit',attempt,...detail})+'\n');fs.fsyncSync(out);};
+          append({phase:'planned',before,targetMode:0o700});
+          fs.fchmodSync(fd,0o700);
+          const seen=fs.fstatSync(fd),current=fs.lstatSync(reportDir);
+          if(seen.ino!==opened.ino||seen.dev!==opened.dev||current.ino!==seen.ino||
+            current.dev!==seen.dev||!current.isDirectory()||(seen.mode&0o777)!==0o700) throw Error('audit permission readback did not verify');
+          const receipt={schema:'scripture-armor.device-mitigation/1',layer:'software',
+            control:'armor-audit-directory-permissions',before,after:seen.mode&0o777,observedAt:new Date().toISOString()};
+          append({phase:'verified',before,after:receipt.after,observedAt:receipt.observedAt});
+          state.permissionMitigation=Object.freeze(receipt);
+          state.repaired++;
+          publish('device-repair','Verified private permissions on the Armor audit directory.');
         } finally {fs.closeSync(out);}
-        fs.fchmodSync(fd,0o700);state.repaired++;publish('device-repair','Restored private permissions on the Armor audit directory.');
       } finally {fs.closeSync(fd);}
     }
   }
