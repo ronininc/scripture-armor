@@ -19,6 +19,7 @@ import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
 import {runArsenalPass} from './arsenal-runner.mjs';
+import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -559,11 +560,40 @@ async function webTestResponse(input,res) {
       // tools): after the verdict, every bound Colosseum tool is
       // called in registry order and records its true state through
       // the same activity feed the native tools use.
+      let arsenal = { ran: 0, verified: 0, skipped: 0, failed: 0, needsRuntimeIds: [] };
+      let localModel = { analyzed: 0, failed: 0, skipped: 0, model: null, findings: [] };
       try {
         checkpoint('arsenal');
         term('[arsenal] calling the full arsenal in sequence…');
-        const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
-        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable/inventory, ' + arsenal.skipped + ' skipped (wrong-kind / needs-build / needs-runtime / not-runnable), ' + arsenal.failed + ' failed');
+        arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
+        // Local-model lane: cover needs-runtime skips by analyzing already-
+        // collected artifacts with an abliterated local model only. Read-only;
+        // never attacks the target. Counts as analyzed (not a silent skip).
+        const needsRuntime = Array.isArray(arsenal.needsRuntimeIds) ? arsenal.needsRuntimeIds : [];
+        if (needsRuntime.length) {
+          checkpoint('local-model');
+          term('[local-model] covering ' + needsRuntime.length + ' needs-runtime check' + (needsRuntime.length === 1 ? '' : 's') + ' with a local abliterated model…');
+          let pageSource = '';
+          try { pageSource = intake?.bytes ? intake.bytes.toString('utf8') : ''; } catch { pageSource = ''; }
+          localModel = await runLocalModelAnalysisPass({
+            toolIds: needsRuntime,
+            tools: TOOL_REGISTRY.tools,
+            target: result.webTest.url,
+            pageSource,
+            probe,
+            sourceFindings: result.findings || [],
+            behaviorFindings: result.webTest.findings || [],
+            hostResolution: { checkedHosts: result.webTest.summary?.hostsChecked, unresolvedHosts: [], findings: [] },
+            record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); },
+          });
+          if (localModel.findings?.length) {
+            result.webTest.findings = sortFindings([...(result.webTest.findings || []), ...localModel.findings.map(attachExplanation)]);
+            result.risk.level = mergeDangerLevel(result.webTest.findings, result.findings || []);
+          }
+          term('[local-model] done — ' + (localModel.analyzed || 0) + ' analyzed by ' + (localModel.model || 'local model') + ', ' + (localModel.findings?.length || 0) + ' finding' + ((localModel.findings?.length || 0) === 1 ? '' : 's'));
+        }
+        const stillSkipped = Math.max(0, (arsenal.skipped || 0) - (localModel.analyzed || 0));
+        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + (localModel.analyzed || 0) + ' analyzed by local model, ' + arsenal.verified + ' callable/inventory, ' + stillSkipped + ' skipped (wrong-kind / needs-build / not-runnable), ' + ((arsenal.failed || 0) + (localModel.failed || 0)) + ' failed');
       } catch (error) {
         feed('arsenal', 'The arsenal pass could not run: ' + error.message);
         throw error;

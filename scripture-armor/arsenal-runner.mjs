@@ -279,6 +279,7 @@ const DEP_ERROR = /Traceback|ModuleNotFoundError|ImportError|No module named|Can
 export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_ROOT }) {
   const tgt = normalizeTarget(target);
   let called = 0, verified = 0, skipped = 0, failed = 0, ran = 0;
+  const needsRuntimeIds = [];
   for (const tool of tools) {
     if (!tool.toolPath) continue;
     const stage = tool.defaultStage;
@@ -332,6 +333,7 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
         record(tool.id, stage, 'failed', 'The tool did not answer inside the probe limit.');
         failed += 1;
       } else if (DEP_ERROR.test(probe.out)) {
+        needsRuntimeIds.push(tool.id);
         record(tool.id, stage, 'skipped', 'Needs runtime dependency — entry answered with a missing-module/import error; not a run.');
         skipped += 1;
       } else if (probe.out.length > 0 || probe.code === 0) {
@@ -376,6 +378,7 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       record(tool.id, stage, 'failed', 'Ran on the target but did not finish inside its run limit.');
       failed += 1;
     } else if (DEP_ERROR.test(run.out)) {
+      needsRuntimeIds.push(tool.id);
       record(tool.id, stage, 'skipped', 'Needs runtime dependency — real run aborted on a missing-module/import error.');
       skipped += 1;
     } else if (run.out.length > 0) {
@@ -386,5 +389,5 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       failed += 1;
     }
   }
-  return { called, verified, skipped, failed, ran, note: 'verified=callable/inventory probe; ran=real target run; skipped includes wrong-target-kind, needs-build, needs-runtime-dep, runnable:false' };
+  return { called, verified, skipped, failed, ran, needsRuntimeIds, note: 'verified=callable/inventory probe; ran=real target run; skipped includes wrong-target-kind, needs-build, needs-runtime-dep, runnable:false; needsRuntimeIds are candidates for the local-model analysis lane' };
 }
