@@ -218,20 +218,46 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 .dnode .dtool{font-family:'Uncial Antiqua',serif;font-size:12px;fill:var(--gold-text)}
 .darrow{stroke:var(--muted);stroke-width:1.4;fill:none;marker-end:url(#arrowhead)}
 #diagramNote{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0 0}
-.run-progress{margin:10px 0 12px}
-.run-split{display:grid;grid-template-columns:minmax(220px,0.9fr) minmax(320px,1.5fr);gap:14px;align-items:stretch;margin:0 0 14px}
-.run-box{border:1px solid var(--line);background:var(--panel-deep);padding:12px;min-height:320px;display:flex;flex-direction:column;gap:8px}
-.run-box h3{margin:0 0 4px;font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:var(--muted)}
-.run-box .roster-live{flex:1;overflow:auto;min-height:240px;max-height:52vh;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
-.run-box .roster-live .rtool{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line-soft)}
-.run-box .roster-live .rtool .tool-name{font-family:'Uncial Antiqua',serif;font-size:16px;color:var(--gold-text)}
+/* RUN pane: fit the window — intake + progress + two boxes visible; only feeds scroll vertically inside boxes. */
+.pane[data-pane="run"]{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 210px);min-height:420px;overflow:hidden}
+.pane[data-pane="run"] > .sandbox-intake{flex:0 0 auto;margin:0}
+.pane[data-pane="run"] > .sandbox-intake > h3{margin:0 0 6px}
+.pane[data-pane="run"] .sandbox-intake .armor-box,
+.pane[data-pane="run"] .sandbox-intake #repositoryProgress,
+.pane[data-pane="run"] .sandbox-intake #reviewResult,
+.pane[data-pane="run"] .sandbox-intake #reviewError,
+.pane[data-pane="run"] .sandbox-intake #reviewScope,
+.pane[data-pane="run"] .sandbox-intake #findingReportPanel,
+.pane[data-pane="run"] .sandbox-intake #compliancePanel,
+.pane[data-pane="run"] .sandbox-intake #batchResults,
+.pane[data-pane="run"] .sandbox-intake #retainPanel,
+.pane[data-pane="run"] .sandbox-intake #purgePanel,
+.pane[data-pane="run"] .sandbox-intake #reviewPreviewPanel,
+.pane[data-pane="run"] .sandbox-intake > details,
+.pane[data-pane="run"] .sandbox-intake #ejectOriginal{display:none !important}
+.pane[data-pane="run"] .review-inputs{margin:0}
+.pane[data-pane="run"] .review-drop-icon{font-size:18px}
+.pane[data-pane="run"] #reviewDropzone{padding:10px 12px;min-height:0}
+.pane[data-pane="run"] .review-link-hint{margin:4px 0;font-size:12px}
+.pane[data-pane="run"] > .run-progress{flex:0 0 auto;margin:0}
+.pane[data-pane="run"] > .run-split{flex:1 1 auto;min-height:0;margin:0;display:grid;grid-template-columns:minmax(200px,0.85fr) minmax(280px,1.55fr);gap:10px;align-items:stretch}
+.pane[data-pane="run"] > details,
+.pane[data-pane="run"] > h3,
+.pane[data-pane="run"] > #feed{flex:0 0 auto;max-height:18vh;overflow:auto}
+.run-box{border:1px solid var(--line);background:var(--panel-deep);padding:10px 12px;min-height:0;height:100%;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.run-box h3{margin:0;font:700 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;color:var(--muted)}
+.run-box .roster-live{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.run-box .roster-live .rtool{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line-soft)}
+.run-box .roster-live .rtool .tool-name{font-family:'Uncial Antiqua',serif;font-size:15px;color:var(--gold-text)}
 .run-box .roster-live .rtool.running .tool-name{color:var(--green-text)}
 .run-box .roster-live .rtool .rstate{color:var(--muted);font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
-.run-box .roster-live .rempty{color:var(--muted);padding:8px 0}
-.run-box .run-record{flex:1;display:flex;flex-direction:column;gap:8px;min-height:240px}
-.run-box #reviewTerminal,.run-box #terminal{flex:1;height:auto;min-height:160px;max-height:36vh;margin:0}
-.run-box #findings{max-height:22vh;overflow:auto}
-@media (max-width:900px){.run-split{grid-template-columns:1fr}}
+.run-box .roster-live .rempty{color:var(--muted);padding:6px 0}
+.run-box .run-record{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.run-box #reviewTerminal,.run-box #terminal{flex:1 1 auto;min-height:0;height:auto;max-height:none;margin:0;overflow-x:hidden;overflow-y:auto}
+.run-box #findings{flex:0 1 auto;max-height:28%;min-height:0;overflow-x:hidden;overflow-y:auto}
+.run-box .datasets-note{margin:0;font-size:11px}
+@media (max-width:900px){.pane[data-pane="run"] > .run-split{grid-template-columns:1fr}}
+
 .roster{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;border:1px solid var(--line);background:var(--panel-deep);padding:10px 12px;margin-bottom:10px}
 .roster-lab{font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;color:var(--muted)}
 .tool-name{font-family:'Uncial Antiqua',serif;font-size:19px;color:var(--gold-text);letter-spacing:.04em}
@@ -318,7 +344,7 @@ body{margin:0;background:radial-gradient(circle at 50% -20%,var(--bg-glow) 0,var
 <div id="view-home">
 <section class="panel"><h2>AUTOMATIC PROTECTION</h2><p id="protectionStatus" role="status">Checking the device daemon…</p><p>Automatic analysis applies to work routed through Armor. Whole-device coverage is not yet verified.</p><p>You download Scripture Armor, it purges this device and protects it — the post-quantum protection is automatic with the install, and it stays permanently, paying or not. What you pay for is the reach: while your membership is live you can aim Armor at other products, and there the product is the report — the dangerous files named, with the proof for each one. We don't deliver the fix. The owner fixes what the report names, or takes the purge we offer.</p><p id="firewallStatus" role="status">Firewall state has not been read yet.</p><div class="checkout"><button id="firewallInstall" class="hidden">INSTALL FIREWALL</button><button id="firewallRefresh">CHECK FIREWALL</button></div></section>
 <section id="app" class="panel hidden"><div class="app-grid">
-<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="run">RUN</button><p class="datasets-note">OVERVIEW is the house view. RUN is the live sandbox surface: intake on top, tools and the run record side by side, collective progress underneath.</p></nav>
+<nav class="datasets" aria-label="Datasets"><button type="button" class="pane-btn on" data-pane="overview">OVERVIEW</button><button type="button" class="pane-btn" data-pane="run">RUN</button><p class="datasets-note">OVERVIEW is the house view. RUN fits in one window: intake, progress bar, then live tools | run record (feeds scroll inside the boxes).</p></nav>
 <div class="panes">
 <section class="pane" data-pane="overview">
 <div class="security-grid"><div class="status-card">${emblemMasks&&emblemMasks.knot&&emblemMasks.network&&emblemMasks.crest?`<div class="emblem" role="img" aria-label="Scripture Armor vault emblem"><span class="emblem-layer emblem-knot" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.knot}');mask-image:url('data:image/png;base64,${emblemMasks.knot}')"></span><span class="emblem-layer emblem-network" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.network}');mask-image:url('data:image/png;base64,${emblemMasks.network}')"></span><span class="emblem-layer emblem-crest" style="-webkit-mask-image:url('data:image/png;base64,${emblemMasks.crest}');mask-image:url('data:image/png;base64,${emblemMasks.crest}')"></span></div>`: '<div class="shield">&#10003;</div>'}<b>POST-QUANTUM VAULT ACTIVE</b><p id="state"></p></div><div class="crypto-card"><h3>HYBRID PROTECTION</h3><p>Each imported secret is sealed to this installation and verified before its source is moved.</p><details><summary>Cryptographic implementation details</summary><p>These labels name algorithms. Private key material is not displayed here.</p><div class="crypto-row"><span>ML-KEM-768</span><span>ML-DSA-65</span><span>X25519</span><span>Ed25519</span><span>ChaCha20-Poly1305</span></div></details></div></div>
