@@ -807,6 +807,35 @@ export function upxMachOHeaderEvidence(bytes, fileSize = bytes.length) {
   }
   return null;
 }
+// Tamper check over a checksum-valid UPX Mach-O (owner ruling 2026-12-08,
+// replacing the third-party test_upx_header_changed artifact with
+// fixtures/upx-tamper): a genuine packed Mach-O carries an l_info record
+// (checksum, "UPX!", loader size, version, format) ahead of the packed
+// data whose version/format agree with the trailing pack header. When the
+// pack header is intact but that l_info magic is missing or overwritten,
+// the header was deliberately changed — the anti-unpacking trick that
+// makes `upx -d` refuse the file. Evidence of tampering, not of malice.
+export function upxHeaderTamperEvidence(bytes, pack) {
+  if (!Buffer.isBuffer(bytes) || !pack || !Number.isSafeInteger(pack.offset)) return null;
+  const end = Math.min(pack.offset, bytes.length) - 12;
+  for (let i = 0; i <= end; i++) {
+    if (bytes[i + 10] !== pack.version || bytes[i + 11] !== pack.format) continue;
+    if (bytes[i + 4] === 0x55 && bytes[i + 5] === 0x50 && bytes[i + 6] === 0x58 && bytes[i + 7] === 0x21) return null; // intact l_info
+  }
+  for (let i = 0; i <= end; i++) {
+    if (bytes[i + 10] !== pack.version || bytes[i + 11] !== pack.format) continue;
+    const tag = bytes.subarray(i + 4, i + 8);
+    if (tag.every((c) => c >= 0x21 && c <= 0x7e)) return { tampered: true, lInfo: 'altered', offset: i, tag: tag.toString('latin1') };
+  }
+  return { tampered: true, lInfo: 'missing', offset: null, tag: null };
+}
+function packedMachOTamper(file, pack) {
+  const fd = fs.openSync(file, 'r');
+  try { const bytes = Buffer.alloc(Math.min(fs.fstatSync(fd).size, 4 * 1024 * 1024));
+    const count = fs.readSync(fd, bytes, 0, bytes.length, 0);
+    return upxHeaderTamperEvidence(bytes.subarray(0, count), pack);
+  } finally { fs.closeSync(fd); }
+}
 function packedMachOEvidence(file) {
   const fd = fs.openSync(file, 'r');
   try { const size = fs.fstatSync(fd).size, bytes = Buffer.alloc(Math.min(size, 4 * 1024 * 1024));
@@ -868,6 +897,7 @@ export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha })
   let confidence = normalized.confidence;
   const packedHeader = packedMachOEvidence(targetAbs);
   const upxSection = (first.obs.sections || []).find((s) => /^UPX\d/i.test(s.name || ''));
+  const tamper = packedHeader ? packedMachOTamper(targetAbs, packedHeader) : null;
   const packed = packedHeader
     ? { how: `checksum-valid UPX v${packedHeader.version} Mach-O format ${packedHeader.format} pack header @ ${packedHeader.offset} (${packedHeader.compressedBytes}/${packedHeader.unpackedBytes} compressed/unpacked bytes)` }
     : upxSection ? { how: `UPX packer section name ${upxSection.name}` } : null;
@@ -916,6 +946,12 @@ export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha })
       shortfalls.push({ kind: 'packed-content', packer: 'unknown', disposition: 'detected-not-unpacked',
         reason: `high-entropy executable region ${hotExec.name} (entropy ${hotExec.entropy.toFixed(2)}) suggests packed or encrypted content; the packer is not identified and the content was not unpacked` });
     }
+  }
+  if (tamper) {
+    confidence = 'low';
+    findings.push(attachExplanation({ rule: 'packed-header-tampered', severity: 'medium', basis: 'pattern',
+      location: tamper.offset === null ? 'UPX l_info (absent)' : `UPX l_info @ ${tamper.offset}`,
+      detail: `UPX pack header @ ${packedHeader.offset} is checksum-valid, but the loader's l_info magic is ${tamper.lInfo === 'altered' ? `overwritten with "${tamper.tag}"` : 'missing'} — the packer header was deliberately changed so standard unpacking refuses it (anti-analysis tampering)` }));
   }
   const { counts, verdict, risk } = computeVerdictRisk(findings, confidence);
   return {

@@ -1,0 +1,26 @@
+{
+  "schema": "scripture-armor.bundle-exclude/1",
+  "note": "Owner ruling 2026-12-08: payload binaries that are effectively backdoors, and third-party artifacts that cannot be signed, never ship in the release bundle. They are removed from the STAGED copy only; source trees are untouched. A later build fails if any of these paths, or any file matching a denyName pattern under tools/colosseum, is still present in the staged output.",
+  "deny": [
+    { "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_arm64.bin", "reason": "Sliver macOS implant stager (Mach-O arm64) — payload, effectively a backdoor; unsignable" },
+    { "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_amd64.bin", "reason": "Sliver macOS implant stager (Mach-O x86_64) — payload, effectively a backdoor; unsignable" },
+    { "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_arm64.bin", "reason": "Sliver Linux stage-0 loader shellcode — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_amd64.bin", "reason": "Sliver Linux stage-0 loader shellcode — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_386.bin", "reason": "Sliver Linux stage-0 loader shellcode — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-tcp.x64.bin", "reason": "Meterpreter reverse-TCP shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-http.x86.bin", "reason": "Meterpreter reverse-HTTP shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-exec-calc.x64.bin", "reason": "Raw shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-calc.bin", "reason": "Raw shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-notepad.bin", "reason": "Raw shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-echo.bin", "reason": "Raw shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-binsh.bin", "reason": "Raw /bin/sh shellcode (encoder test data) — payload" },
+    { "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/darwin/test_upx_header_changed", "reason": "Third-party UPX-packed binary with a deliberately corrupted header — unsignable; replaced by the Ronin-authored generator fixtures/upx-tamper/upx-tamper-fixture.mjs" },
+    { "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/linux/test_upx_header_changed", "reason": "Linux twin of the corrupted-header UPX artifact — replaced by the same Ronin-authored generator" }
+  ],
+  "denyName": [
+    { "pattern": "^stager_[a-z0-9_]+\\.bin$", "reason": "implant stager payload" },
+    { "pattern": "^stage0_[a-z0-9_]+\\.bin$", "reason": "stage-0 loader payload" },
+    { "pattern": "meterpreter.*\\.bin$", "reason": "Meterpreter shellcode" },
+    { "pattern": "^test_upx_header_changed$", "reason": "unsignable corrupted-header artifact" }
+  ]
+}
