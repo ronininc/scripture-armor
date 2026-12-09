@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { probeCells, createStaging, stagePayload, runSoftCell, destroyStaging } from '../cell.mjs';
+import { probeCells, createStaging, stagePayload, runSoftCell, destroyStaging, softStaticMissing } from '../cell.mjs';
 
 const PAYLOAD = `
 import fs from 'node:fs';
@@ -20,6 +20,15 @@ try { mounts = fs.readFileSync('/proc/self/mountinfo', 'utf8'); } catch {}
 const boundExec = mounts.includes('exec-daemon') ? 'BOUND' : 'ABSENT';
 console.log('host:' + host + ' chroot:' + chroot + ' execdir:' + boundExec);
 `;
+
+test('SOFT readiness fails closed without python3 and the cell caps /tmp', () => {
+  const missing = softStaticMissing({ exists: (p) => p !== '/usr/bin/python3', whichBin: () => '/bin/true', uid: 0 });
+  assert.ok(missing.includes('/usr/bin/python3'));
+  const inner = fs.readFileSync(new URL('../linux-review-inner.sh', import.meta.url), 'utf8');
+  assert.match(inner, /size=16M,mode=1777/);
+  assert.match(inner, /place_runtime lib64/);
+  assert.match(inner, /mount --bind "\$host" "\$dest"/);
+});
 
 test('SOFT substrate is pivot_root, not bwrap', () => {
   const soft = probeCells().soft;

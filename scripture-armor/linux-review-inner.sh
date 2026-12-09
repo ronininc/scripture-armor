@@ -45,9 +45,25 @@ if [ "${1:-}" = "--cell" ]; then
   chmod 755 "$NEW" "$NEW/etc" "$NEW/opt" "$NEW/opt/node" "$NEW/cell" "$NEW/proc" "$NEW/tmp"
   mount --bind /usr "$NEW/usr" || fail "cell-bind-usr"
   mount -o remount,ro,bind,nosuid,nodev "$NEW/usr" || fail "cell-ro-usr"
-  ln -s usr/bin "$NEW/bin"
-  ln -s usr/lib "$NEW/lib"
-  ln -s usr/lib64 "$NEW/lib64"
+  # usr-merged hosts have /bin, /lib, and /lib64 as symlinks into /usr.
+  # Other hosts keep those as real directories that hold the dynamic
+  # loader. Recreate a symlink when that is what the host has; otherwise
+  # bind the real directory read-only so prlimit and the copied node can start.
+  place_runtime() {
+    name=$1
+    host="/$name"
+    dest="$NEW/$name"
+    if [ -L "$host" ]; then
+      ln -s "$(readlink "$host")" "$dest" || fail "cell-link-$name"
+    elif [ -d "$host" ]; then
+      mkdir -p "$dest"
+      mount --bind "$host" "$dest" || fail "cell-bind-$name"
+      mount -o remount,ro,bind,nosuid,nodev "$dest" || fail "cell-ro-$name"
+    fi
+  }
+  place_runtime bin
+  place_runtime lib
+  place_runtime lib64
   # Interpreter: COPY onto the tmpfs. Never bind the directory it came from
   # (nvm, Homebrew, and other user-owned prefixes can be remounted writable
   # by a process that still holds CAP_SYS_ADMIN).
@@ -65,7 +81,9 @@ if [ "${1:-}" = "--cell" ]; then
   mount --bind "$IMAGE" "$NEW/image" || fail "cell-bind-image"
   mount -o remount,ro,bind,nosuid,nodev "$NEW/image" || fail "cell-ro-image"
   mount -t tmpfs -o "size=${SCRATCH_MB}M,mode=1777,nosuid,nodev" tmpfs "$NEW/scratch" || fail "cell-scratch"
-  mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs "$NEW/tmp" || fail "cell-tmp"
+  # /tmp is a separate mount from scratch. Cap it, or a payload can fill RAM
+  # here without touching the scratch quota. 16 MiB matches the previous SOFT runner.
+  mount -t tmpfs -o size=16M,mode=1777,nosuid,nodev tmpfs "$NEW/tmp" || fail "cell-tmp"
   mount -t tmpfs -o mode=755,nosuid tmpfs "$NEW/dev" || fail "cell-dev"
   for d in null zero full random urandom; do
     touch "$NEW/dev/$d"

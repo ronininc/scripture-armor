@@ -72,6 +72,9 @@ import {
 export const PQC_WRAP_SCHEMA = 'scripture-armor.pqc-wrap/1';
 export const PQC_WRAP_CONTENT_TYPE = 'application/vnd.scripture-armor.pqc-wrap+json';
 export const PQC_WRAP_HEADER = 'x-armor-pqc-wrap';
+// GET and HEAD cannot carry a body. The sealed exchange for those methods
+// travels in this header instead, so fetch is not asked to build an invalid request.
+export const PQC_WRAP_REQUEST_HEADER = 'x-armor-pqc-wrap-request';
 export const PQC_WRAP_PEER_ORIGIN = 'https://www.ronininc.org';
 export const PQC_WRAP_FLAG_ENV = 'SCRIPTURE_ARMOR_PQC_WRAP';
 export const PQC_WRAP_PEER_ENV = 'SCRIPTURE_ARMOR_PQC_WRAP_PEER';
@@ -228,11 +231,24 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
       throw new Error('pqc-wrap: refusing to send an unwrappable body type to the wrapped peer — fail closed');
     }
     const plaintext = init.body == null ? Buffer.alloc(0) : Buffer.isBuffer(init.body) ? init.body : Buffer.from(init.body, 'utf8');
+    const method = String(init.method || (plaintext.length ? 'POST' : 'GET')).toUpperCase();
+    const bodyless = method === 'GET' || method === 'HEAD';
+    if (bodyless && plaintext.length) {
+      throw new Error('pqc-wrap: refusing to attach a body to ' + method + ' — fail closed');
+    }
     const sealed = sealExchange(core, plaintext);
     const headers = new Headers(init.headers || {});
-    headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
     headers.set(PQC_WRAP_HEADER, PQC_WRAP_SCHEMA);
-    const requestInit = { ...init, method: init.method || 'POST', headers, body: JSON.stringify(sealed.envelope) };
+    const envelopeJson = JSON.stringify(sealed.envelope);
+    let requestInit;
+    if (bodyless) {
+      headers.set(PQC_WRAP_REQUEST_HEADER, envelopeJson);
+      const { body: _ignored, ...rest } = init;
+      requestInit = { ...rest, method, headers };
+    } else {
+      headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
+      requestInit = { ...init, method, headers, body: envelopeJson };
+    }
     const response = await fetchImpl(url, requestInit);
     const marked = (response.headers.get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA)
       || (response.headers.get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE);

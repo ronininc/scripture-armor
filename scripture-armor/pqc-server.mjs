@@ -44,6 +44,7 @@ import {
   PQC_WRAP_SCHEMA,
   PQC_WRAP_CONTENT_TYPE,
   PQC_WRAP_HEADER,
+  PQC_WRAP_REQUEST_HEADER,
 } from './pqc-wrap.mjs';
 
 export const PQC_REPLAY_MAX = 4096;
@@ -168,15 +169,27 @@ export function loadPqcServerConfig({ identityDir, env = process.env } = {}) {
 // a wrapped request carries the wrap content type (or the wrap
 // header); a wrapped response is marked the same way so the
 // client's seam unwraps it.
-export function isWrappedRequest(headers) {
-  const get = typeof headers?.get === 'function' ? (n) => headers.get(n) : (n) => headers?.[n];
-  return String(get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE)
-    || String(get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA);
+function headerGet(headers) {
+  return typeof headers?.get === 'function' ? (n) => headers.get(n) : (n) => headers?.[n] ?? headers?.[n.toLowerCase()];
 }
 
-export function unwrapRequestBody(server, bodyText) {
+export function isWrappedRequest(headers) {
+  const get = headerGet(headers);
+  return String(get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE)
+    || String(get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA)
+    || Boolean(get(PQC_WRAP_REQUEST_HEADER));
+}
+
+// Body-carrying methods send the envelope as the body. GET and HEAD send
+// the same envelope in PQC_WRAP_REQUEST_HEADER so the method stays body-less.
+export function wrappedEnvelopeText(headers, bodyText) {
+  const fromHeader = headerGet(headers)(PQC_WRAP_REQUEST_HEADER);
+  return fromHeader || bodyText;
+}
+
+export function unwrapRequestBody(server, bodyText, headers = null) {
   let envelope;
-  try { envelope = JSON.parse(String(bodyText)); } catch {
+  try { envelope = JSON.parse(String(wrappedEnvelopeText(headers, bodyText))); } catch {
     throw new Error('pqc-server: the request is marked wrapped but its body is not a wrap envelope — refused');
   }
   return server.unwrapRequest(envelope);

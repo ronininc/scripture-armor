@@ -57,6 +57,24 @@ function subordinateStart(file) {
   return null;
 }
 
+// Static toolchain the cell boot actually execs. The inner script applies
+// seccomp through /usr/bin/python3, so a host without that binary is not
+// a working SOFT substrate even when unshare itself runs.
+export function softStaticMissing({ exists = fs.existsSync, whichBin = which, uid = process.getuid?.() } = {}) {
+  const missing = [];
+  if (!whichBin('unshare')) missing.push('unshare');
+  if (!whichBin('setpriv')) missing.push('setpriv');
+  if (!whichBin('prlimit')) missing.push('prlimit');
+  if (!exists('/sbin/pivot_root') && !exists('/usr/sbin/pivot_root')) missing.push('pivot_root');
+  if (!exists(CELL_INNER)) missing.push('linux-review-inner.sh');
+  if (!exists('/usr/bin/python3')) missing.push('/usr/bin/python3');
+  if (uid !== 0) {
+    if (!whichBin('newuidmap') || !whichBin('newgidmap')) missing.push('newuidmap');
+    if (!subordinateStart('/etc/subuid') || !subordinateStart('/etc/subgid')) missing.push('subuid');
+  }
+  return missing;
+}
+
 // The runner is pivot_root + setpriv, never bubblewrap. Reporting bwrap
 // when the binary happens to be installed would claim a wall we do not use.
 export function probeCells() {
@@ -65,17 +83,8 @@ export function probeCells() {
   const fc = which('firecracker');
   if (!fc) missing.push('firecracker binary not on PATH');
   const hard = { available: missing.length === 0, missing, binary: fc };
-  const softMissing = [];
-  if (!which('unshare')) softMissing.push('unshare');
-  if (!which('setpriv')) softMissing.push('setpriv');
-  if (!which('prlimit')) softMissing.push('prlimit');
-  if (!fs.existsSync('/sbin/pivot_root') && !fs.existsSync('/usr/sbin/pivot_root')) softMissing.push('pivot_root');
-  if (!fs.existsSync(CELL_INNER)) softMissing.push('linux-review-inner.sh');
+  const softMissing = softStaticMissing();
   const root = process.getuid?.() === 0;
-  if (!root) {
-    if (!which('newuidmap') || !which('newgidmap')) softMissing.push('newuidmap');
-    if (!subordinateStart('/etc/subuid') || !subordinateStart('/etc/subgid')) softMissing.push('subuid');
-  }
   let unshareOk = false;
   if (!softMissing.includes('unshare')) {
     try {

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock } from '../armor.mjs';
-import { createPqcWrapCore, createPqcWrappedFetch, openExchange, sealExchange, PQC_WRAP_HEADER, PQC_WRAP_SCHEMA } from '../pqc-wrap.mjs';
+import { createPqcWrapCore, createPqcWrappedFetch, openExchange, sealExchange, PQC_WRAP_HEADER, PQC_WRAP_REQUEST_HEADER, PQC_WRAP_SCHEMA } from '../pqc-wrap.mjs';
 import { createPqcServer } from '../pqc-server.mjs';
 
 const a = generateIdentityRecord('a'), b = generateIdentityRecord('b');
@@ -48,6 +48,17 @@ test('replay, stale timestamp, and a mismatched response id are refused', async 
     return new Response(JSON.stringify(sealed.envelope), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } });
   };
   await assert.rejects(createPqcWrappedFetch({ core: coreA, fetchImpl: mismatch })(URL_, { method: 'POST', body: 'x' }), /response id/);
+});
+test('GET carries the sealed exchange in a header and has no body', async () => {
+  const f = createPqcWrappedFetch({ core: coreA, fetchImpl: async (_url, init) => {
+    assert.equal(String(init.method).toUpperCase(), 'GET');
+    assert.equal(init.body, undefined);
+    const req = openExchange(coreB, JSON.parse(init.headers.get(PQC_WRAP_REQUEST_HEADER)));
+    const sealed = sealExchange(coreB, Buffer.from('{"me":1}'), { id: req.id });
+    return new Response(JSON.stringify(sealed.envelope), { headers: { [PQC_WRAP_HEADER]: PQC_WRAP_SCHEMA } });
+  } });
+  assert.equal(await (await f(URL_, { method: 'GET' })).text(), '{"me":1}');
+  await assert.rejects(f(URL_, { method: 'GET', body: 'x' }), /GET/);
 });
 test('other origins pass through untouched', async () => {
   const f = createPqcWrappedFetch({ core: coreA, requireWrappedResponses: true, fetchImpl: async () => new Response('plain') });
