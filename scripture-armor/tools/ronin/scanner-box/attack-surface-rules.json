@@ -1,0 +1,428 @@
+{
+ "schema": "ronin.attack-surface.rules/1",
+ "note": "Detection tables for the Ronin ATT&CK surface scanner (Atomic Red Team capabilities re-implemented as read-only, boxed detectors). Data, not code. Upstream atomics YAML stays as reference only.",
+ "persistence": {
+  "launchdDirs": [
+   "Library/LaunchAgents",
+   "Library/LaunchDaemons",
+   "System/Library/LaunchAgents",
+   "System/Library/LaunchDaemons"
+  ],
+  "cronPaths": [
+   "usr/lib/cron/tabs",
+   "var/at/tabs",
+   "var/spool/cron",
+   "var/spool/cron/crontabs",
+   "etc/crontab",
+   "etc/cron.d"
+  ],
+  "loginHookFiles": [
+   "Library/Preferences/com.apple.loginwindow.plist",
+   "var/root/Library/Preferences/com.apple.loginwindow.plist"
+  ],
+  "loginHookKeys": [
+   "LoginHook",
+   "LogoutHook"
+  ],
+  "loginItemFiles": [
+   "Library/Application Support/com.apple.backgroundtaskmanagementagent/backgrounditems.btm"
+  ],
+  "shellRcFiles": [
+   ".zshrc",
+   ".zshenv",
+   ".zprofile",
+   ".zlogin",
+   ".bashrc",
+   ".bash_profile",
+   ".profile",
+   "etc/zshrc",
+   "etc/profile"
+  ],
+  "periodicDirs": [
+   "etc/periodic/daily",
+   "etc/periodic/weekly",
+   "etc/periodic/monthly"
+  ],
+  "officeStartupDirs": [
+   "Library/Group Containers/UBF8T346G9.Office/User Content/Startup",
+   "Library/Group Containers/UBF8T346G9.Office/User Content.localized/Startup.localized"
+  ],
+  "emondDirs": [
+   "etc/emond.d/rules",
+   "private/var/db/emondClients"
+  ],
+  "untrustedProgramDirs": [
+   "/tmp/",
+   "/private/tmp/",
+   "/var/tmp/",
+   "/Users/Shared/",
+   "/Library/Caches/",
+   "/Downloads/"
+  ],
+  "selfStartKeys": [
+   "RunAtLoad",
+   "KeepAlive"
+  ],
+  "programKeys": [
+   "Program",
+   "ProgramArguments"
+  ],
+  "privilegedDirSuffixes": [
+   "LaunchDaemons"
+  ]
+ },
+ "credentialStores": {
+  "files": [
+   {
+    "match": ".netrc",
+    "what": "netrc login file"
+   },
+   {
+    "match": ".aws/credentials",
+    "what": "AWS shared credentials file"
+   },
+   {
+    "match": ".git-credentials",
+    "what": "git credential store (plaintext)"
+   },
+   {
+    "match": ".pgpass",
+    "what": "PostgreSQL password file"
+   },
+   {
+    "match": ".docker/config.json",
+    "what": "Docker registry auth config"
+   },
+   {
+    "match": ".npmrc",
+    "what": "npm config (may hold an auth token)"
+   },
+   {
+    "match": ".pypirc",
+    "what": "PyPI config (may hold a password)"
+   },
+   {
+    "match": ".kube/config",
+    "what": "Kubernetes kubeconfig"
+   },
+   {
+    "match": ".ssh/id_rsa",
+    "what": "SSH private key"
+   },
+   {
+    "match": ".ssh/id_ed25519",
+    "what": "SSH private key"
+   },
+   {
+    "match": ".ssh/id_ecdsa",
+    "what": "SSH private key"
+   },
+   {
+    "match": "Library/Keychains/login.keychain-db",
+    "what": "macOS login keychain"
+   },
+   {
+    "match": "Login Data",
+    "what": "Chromium saved-password database"
+   },
+   {
+    "match": "logins.json",
+    "what": "Firefox saved-login store"
+   },
+   {
+    "match": "key4.db",
+    "what": "Firefox key database"
+   },
+   {
+    "match": ".bash_history",
+    "what": "shell history (may hold typed secrets)"
+   },
+   {
+    "match": ".zsh_history",
+    "what": "shell history (may hold typed secrets)"
+   }
+  ],
+  "secretLineKeys": [
+   "password",
+   "passwd",
+   "secret",
+   "token",
+   "aws_secret_access_key",
+   "auth",
+   "_authToken",
+   "client_secret"
+  ],
+  "encryptedKeyMarkers": [
+   "ENCRYPTED",
+   "bcrypt",
+   "aes256-ctr"
+  ]
+ },
+ "evidenceTampering": {
+  "historyFiles": [
+   ".bash_history",
+   ".zsh_history",
+   ".sh_history",
+   ".python_history"
+  ],
+  "historyDisableLines": [
+   "unset HISTFILE",
+   "HISTFILE=/dev/null",
+   "HISTSIZE=0",
+   "SAVEHIST=0",
+   "HISTFILESIZE=0",
+   "set +o history",
+   "setopt NO_HIST_SAVE"
+  ],
+  "auditConfigs": [
+   {
+    "path": "etc/security/audit_control",
+    "disableIf": [
+     "flags:\\s*$",
+     "flags:\\s*no\\b"
+    ]
+   },
+   {
+    "path": "etc/audit/auditd.conf",
+    "disableIf": [
+     "^\\s*write_logs\\s*=\\s*no"
+    ]
+   },
+   {
+    "path": "etc/systemd/journald.conf",
+    "disableIf": [
+     "^\\s*Storage\\s*=\\s*none"
+    ]
+   },
+   {
+    "path": "etc/audit/rules.d/audit.rules",
+    "disableIf": [
+     "^\\s*-e\\s+0"
+    ]
+   }
+  ],
+  "logDeletionCommands": [
+   "log erase",
+   "rm -rf /var/log",
+   "rm -rf /private/var/log",
+   "> /var/log/",
+   "truncate -s 0 /var/log",
+   "shred ",
+   "wevtutil cl",
+   "Clear-EventLog",
+   "auditctl -D",
+   "launchctl unload -w /System/Library/LaunchDaemons/com.apple.auditd.plist"
+  ]
+ },
+ "lolbinDownload": {
+  "scriptExtensions": [
+   ".sh",
+   ".zsh",
+   ".bash",
+   ".command",
+   ".py",
+   ".rb",
+   ".pl",
+   ".scpt",
+   ".applescript",
+   ".ps1",
+   ".plist",
+   ".txt",
+   ".cfg"
+  ],
+  "patterns": [
+   {
+    "id": "download-pipe-shell",
+    "technique": "T1105/T1059.004",
+    "re": "(curl|wget)[^\\n|]*\\|\\s*(sudo\\s+)?(ba|z)?sh\\b",
+    "what": "downloads a script and pipes it straight into a shell"
+   },
+   {
+    "id": "download-exec-chain",
+    "technique": "T1105",
+    "re": "(curl|wget)[^\\n]*-o\\s*\\S+[^\\n]*(&&|;)\\s*(chmod\\s+\\+x|\\./|open\\s)",
+    "what": "downloads a file then executes it"
+   },
+   {
+    "id": "osascript-shell",
+    "technique": "T1059.002",
+    "re": "osascript\\s+-e\\s+.*do shell script",
+    "what": "AppleScript used to run shell commands"
+   },
+   {
+    "id": "base64-pipe-shell",
+    "technique": "T1140",
+    "re": "base64\\s+(-d|-D|--decode)[^\\n]*\\|\\s*(ba|z)?sh\\b",
+    "what": "decodes a base64 blob straight into a shell"
+   },
+   {
+    "id": "python-inline-fetch",
+    "technique": "T1059.006",
+    "re": "python[0-9.]*\\s+-c\\s+.*(urllib|requests|socket)",
+    "what": "inline Python fetching from the network"
+   },
+   {
+    "id": "quarantine-strip",
+    "technique": "T1553.001",
+    "re": "xattr\\s+(-r\\s+)?-d\\s+com\\.apple\\.quarantine",
+    "what": "strips the Gatekeeper quarantine flag"
+   },
+   {
+    "id": "gatekeeper-off",
+    "technique": "T1562.001",
+    "re": "spctl\\s+--master-disable|spctl\\s+--global-disable",
+    "what": "turns Gatekeeper off"
+   },
+   {
+    "id": "trusted-binary-proxy",
+    "technique": "T1218",
+    "re": "\\b(mshta|regsvr32|rundll32|certutil\\s+-urlcache|bitsadmin\\s+/transfer|msiexec\\s+/q)",
+    "what": "Windows trusted-binary proxy execution / download"
+   },
+   {
+    "id": "reverse-shell",
+    "technique": "T1059",
+    "re": "(bash\\s+-i\\s*>&\\s*/dev/tcp/|nc\\s+(-e|-c)\\s|mkfifo[^\\n]*\\bnc\\b)",
+    "what": "reverse-shell one-liner"
+   },
+   {
+    "id": "tcc-reset",
+    "technique": "T1562",
+    "re": "tccutil\\s+reset",
+    "what": "resets privacy (TCC) permissions"
+   },
+   {
+    "id": "sip-off",
+    "technique": "T1562.001",
+    "re": "csrutil\\s+disable",
+    "what": "disables System Integrity Protection"
+   }
+  ]
+ },
+ "privilegeSurface": {
+  "authorizationDbFiles": [
+   "etc/authorization",
+   "var/db/auth.db.plist"
+  ],
+  "tccDbNames": [
+   "TCC.db"
+  ],
+  "sqliteMagic": "SQLite format 3",
+  "pathLikeDirs": [
+   "usr/local/bin",
+   "opt/homebrew/bin",
+   "usr/local/sbin",
+   "bin",
+   "usr/bin"
+  ]
+ },
+ "minidump": {
+  "signature": "MDMP",
+  "versionLow": 42899,
+  "streamTypes": {
+   "3": "ThreadList",
+   "4": "ModuleList",
+   "5": "MemoryList",
+   "7": "SystemInfo",
+   "9": "Memory64List",
+   "15": "MiscInfo",
+   "16": "MemoryInfoList"
+  },
+  "lsassModules": [
+   "lsasrv.dll",
+   "msv1_0.dll",
+   "wdigest.dll",
+   "kerberos.dll",
+   "tspkg.dll",
+   "livessp.dll",
+   "cloudap.dll",
+   "samsrv.dll",
+   "lsass.exe"
+  ],
+  "maxScanBytes": 67108864
+ },
+ "dotnetDeserialization": {
+  "extensions": [
+   ".cs",
+   ".vb",
+   ".config",
+   ".aspx",
+   ".ascx",
+   ".asmx",
+   ".cshtml",
+   ".json",
+   ".xml",
+   ".txt",
+   ".ps1",
+   ".resx"
+  ],
+  "patterns": [
+   {
+    "id": "binaryformatter",
+    "re": "\\bBinaryFormatter\\b",
+    "severity": "high",
+    "what": "BinaryFormatter is unsafe for untrusted data (MS: never use)"
+   },
+   {
+    "id": "soapformatter",
+    "re": "\\bSoapFormatter\\b",
+    "severity": "high",
+    "what": "SoapFormatter deserializes arbitrary types"
+   },
+   {
+    "id": "netdatacontract",
+    "re": "\\bNetDataContractSerializer\\b",
+    "severity": "high",
+    "what": "NetDataContractSerializer embeds type names"
+   },
+   {
+    "id": "losformatter",
+    "re": "\\b(LosFormatter|ObjectStateFormatter)\\b",
+    "severity": "high",
+    "what": "LosFormatter/ObjectStateFormatter (ViewState) deserialization"
+   },
+   {
+    "id": "jsonnet-typenamehandling",
+    "re": "TypeNameHandling\\s*[=:]\\s*(TypeNameHandling\\.)?(All|Auto|Objects|Arrays)",
+    "severity": "high",
+    "what": "Json.NET TypeNameHandling other than None lets input pick the type"
+   },
+   {
+    "id": "javascriptserializer-resolver",
+    "re": "new\\s+JavaScriptSerializer\\s*\\(\\s*new\\s+SimpleTypeResolver",
+    "severity": "high",
+    "what": "JavaScriptSerializer with SimpleTypeResolver"
+   },
+   {
+    "id": "xmlserializer-dynamic-type",
+    "re": "new\\s+XmlSerializer\\s*\\(\\s*Type\\.GetType\\s*\\(",
+    "severity": "medium",
+    "what": "XmlSerializer built from a runtime type name"
+   },
+   {
+    "id": "viewstate-mac-off",
+    "re": "enableViewStateMac\\s*=\\s*\"false\"",
+    "severity": "high",
+    "what": "ViewState MAC validation disabled"
+   },
+   {
+    "id": "hardcoded-machinekey",
+    "re": "<machineKey[^>]*validationKey\\s*=\\s*\"[0-9A-Fa-f]{40,}\"",
+    "severity": "high",
+    "what": "hardcoded machineKey (lets anyone forge ViewState)"
+   },
+   {
+    "id": "binaryformatter-blob",
+    "re": "AAEAAAD/////",
+    "severity": "high",
+    "what": "base64 BinaryFormatter stream header (serialized .NET object)"
+   },
+   {
+    "id": "gadget-name",
+    "re": "\\b(ObjectDataProvider|TypeConfuseDelegate|TextFormattingRunProperties|ActivitySurrogateSelector|WindowsIdentity|PSObject|ClaimsIdentity|RolePrincipal|AxHostState|DataSet)\\b",
+    "severity": "medium",
+    "what": "known .NET gadget-chain type name"
+   }
+  ]
+ }
+}

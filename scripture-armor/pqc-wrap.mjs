@@ -167,7 +167,11 @@ export function loadPqcWrapConfig({ identityDir, env = process.env } = {}) {
 // sealing, or a marked response that does not verify — throws: the
 // caller's own fail-closed error handling reports it, and no
 // plaintext ever leaves in its place.
-export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN } = {}) {
+// requireWrappedResponses: refuse ANY unmarked response from the peer.
+// Independently of it, a response to a SEALED request must itself be
+// sealed — a peer that took a wrapped body and answered in plaintext is
+// refused, never trusted (Sentinel must-fix 2026-12-09).
+export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN, requireWrappedResponses = false } = {}) {
   if (!core || typeof core.wrapPayload !== 'function' || typeof core.unwrapPayload !== 'function') {
     throw new Error('pqc-wrap: createPqcWrappedFetch requires a wrap core');
   }
@@ -178,6 +182,7 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
     try { target = new URL(String(url)); } catch { return fetchImpl(url, init); }
     if (target.origin !== origin) return fetchImpl(url, init);
     let requestInit = init;
+    let sealed = false;
     if (init.body !== undefined && init.body !== null) {
       if (typeof init.body !== 'string' && !Buffer.isBuffer(init.body)) {
         throw new Error('pqc-wrap: refusing to send an unwrappable body type to the wrapped peer — fail closed');
@@ -188,10 +193,14 @@ export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peer
       headers.set('content-type', PQC_WRAP_CONTENT_TYPE);
       headers.set(PQC_WRAP_HEADER, PQC_WRAP_SCHEMA);
       requestInit = { ...init, headers, body: JSON.stringify(envelope) };
+      sealed = true;
     }
     const response = await fetchImpl(url, requestInit);
     const marked = (response.headers.get(PQC_WRAP_HEADER) || '').includes(PQC_WRAP_SCHEMA)
       || (response.headers.get('content-type') || '').includes(PQC_WRAP_CONTENT_TYPE);
+    if (!marked && (sealed || requireWrappedResponses)) {
+      throw new Error('pqc-wrap: the peer answered a wrapped exchange with an unmarked, unverified response — refused');
+    }
     if (!marked) return response;
     const text = await response.text();
     let envelope;
