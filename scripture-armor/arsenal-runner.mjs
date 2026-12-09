@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ARMOR_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -73,8 +74,32 @@ function dataTemplate(spec) {
   };
 }
 
-export function probeEntryPoint(toolDir) {
+// Tool safety (owner ruling 2026-12-08: "this cant happen"): discovery
+// never picks a build, release, packaging or install script, and nothing
+// a check or an arsenal run starts may write into the tool trees (in the
+// installed app those trees sit inside the signed bundle). Entry points
+// are, in order: a registry-declared `entry` (argv relative to the tool
+// tree), a package.json bin/main, a Python package's __main__.py, an
+// executable in bin/, or a top-level script named after the tool (or
+// main/cli). The old "first .sh in the folder" rule is gone.
+const MAINTENANCE_SCRIPT = /^(?:build|make|makefile|install|uninstall|setup|release|publish|deploy|package|pack|bump|version|update|upgrade|bootstrap|configure|compile|gen|generate|codegen|clean|dist|ci|test|tests|conftest|docker|vendor|sync|prepare|prepublish|postinstall|preinstall|fetch|download|format|lint)(?:$|[-_.\d])|(?:^|[-_.])(?:build|release|install|setup|deploy|publish|bump|package|packaging|zipfile|dist|uninstall)(?:$|[-_.])/i;
+export function isMaintenanceScript(name) {
+  const base = String(name).replace(/\.(?:sh|bash|zsh|py|js|mjs|cjs|rb|pl|ps1|bat|cmd)$/i, '');
+  return MAINTENANCE_SCRIPT.test(base);
+}
+const norm = (name) => String(name).toLowerCase().replace(/\.(?:sh|py)$/i, '').replace(/[-_\s]/g, '');
+
+export function probeEntryPoint(toolDir, tool = null) {
   try {
+    const declared = tool && tool.entry && Array.isArray(tool.entry.argv) && tool.entry.argv.length ? tool.entry : null;
+    if (declared) {
+      const [first, ...rest] = declared.argv.map(String);
+      const interp = { node: 'node', python3: 'python3', sh: 'sh' }[first];
+      const script = interp ? rest.shift() : first;
+      const abs = path.resolve(toolDir, script);
+      if (!abs.startsWith(path.resolve(toolDir) + path.sep) || !fs.existsSync(abs) || isMaintenanceScript(path.basename(abs))) return null;
+      return { kind: 'declared', argv: interp ? [interp, abs, ...rest] : [abs, ...rest] };
+    }
     const pkgPath = path.join(toolDir, 'package.json');
     if (fs.existsSync(pkgPath)) {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
@@ -82,29 +107,29 @@ export function probeEntryPoint(toolDir) {
       if (bin) return { kind: 'node', argv: ['node', path.join(toolDir, bin)] };
       if (pkg.main) return { kind: 'node', argv: ['node', path.join(toolDir, pkg.main)] };
     }
-    for (const entry of fs.readdirSync(toolDir, { withFileTypes: true })) {
-      if (entry.isDirectory() && fs.existsSync(path.join(toolDir, entry.name, '__main__.py'))) {
-        return { kind: 'python-module', argv: ['python3', '-m', entry.name], cwd: toolDir };
-      }
-    }
-    for (const entry of fs.readdirSync(toolDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.py')) {
-        const src = fs.readFileSync(path.join(toolDir, entry.name), 'utf8');
-        if (src.includes('__main__') || src.includes('def main')) {
-          return { kind: 'python-file', argv: ['python3', path.join(toolDir, entry.name)] };
-        }
+    const entries = fs.readdirSync(toolDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isDirectory() && !isMaintenanceScript(entry.name) && fs.existsSync(path.join(toolDir, entry.name, '__main__.py'))) {
+        return { kind: 'python-module', argv: ['python3', '-m', entry.name], pythonPath: toolDir };
       }
     }
     const binDir = path.join(toolDir, 'bin');
     if (fs.existsSync(binDir)) {
-      const files = fs.readdirSync(binDir).filter((f) => !f.startsWith('.'));
-      if (files.length) return { kind: 'binary', argv: [path.join(binDir, files[0])] };
+      const files = fs.readdirSync(binDir, { withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith('.') && !isMaintenanceScript(f.name))
+        .filter((f) => { try { return (fs.statSync(path.join(binDir, f.name)).mode & 0o111) !== 0; } catch { return false; } });
+      const named = files.find((f) => norm(f.name) === norm(path.basename(toolDir))) || files[0];
+      if (named) return { kind: 'binary', argv: [path.join(binDir, named.name)] };
     }
-    for (const entry of fs.readdirSync(toolDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.sh')) {
-        return { kind: 'shell', argv: ['sh', path.join(toolDir, entry.name)] };
-      }
+    const own = norm(path.basename(toolDir));
+    const scripts = entries.filter((e) => e.isFile() && /\.(?:py|sh)$/i.test(e.name) && !isMaintenanceScript(e.name)
+      && (norm(e.name) === own || ['main', 'cli', '__main__'].includes(norm(e.name))));
+    const py = scripts.find((e) => /\.py$/i.test(e.name));
+    if (py) {
+      const src = fs.readFileSync(path.join(toolDir, py.name), 'utf8');
+      if (src.includes('__main__') || src.includes('def main')) return { kind: 'python-file', argv: ['python3', path.join(toolDir, py.name)] };
     }
+    const sh = scripts.find((e) => /\.sh$/i.test(e.name));
+    if (sh) return { kind: 'shell', argv: ['sh', path.join(toolDir, sh.name)] };
     if (fs.existsSync(path.join(toolDir, 'go.mod')) || fs.existsSync(path.join(toolDir, 'Cargo.toml'))) {
       return { kind: 'build-required', argv: null };
     }
@@ -112,14 +137,65 @@ export function probeEntryPoint(toolDir) {
   return null;
 }
 
-function runOnce(argv, cwd, timeoutMs, outputCap) {
+// A cheap fingerprint of a tree (path, type, size, mtime, inode): taken
+// before and after every invocation so a tool that writes into its own
+// tree anyway is caught and reported, never silently trusted.
+export function treeFingerprint(dir) {
+  const rows = [];
+  const walk = (d, rel) => {
+    let list;
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { rows.push(rel + '\0unreadable'); return; }
+    list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of list) {
+      const abs = path.join(d, e.name), r = rel ? rel + '/' + e.name : e.name;
+      let st; try { st = fs.lstatSync(abs); } catch { rows.push(r + '\0gone'); continue; }
+      rows.push(r + '\0' + (st.isDirectory() ? 'd' : st.isSymbolicLink() ? 'l' : 'f') + '\0' + st.size + '\0' + st.mtimeMs + '\0' + st.ino);
+      if (st.isDirectory()) walk(abs, r);
+    }
+  };
+  walk(dir, '');
+  return crypto.createHash('sha256').update(rows.join('\n')).digest('hex');
+}
+
+const sbQuote = (p) => '"' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+// Per-run scratch: cwd, HOME, TMPDIR, caches and bytecode all point here,
+// outside the armor root. On macOS the process also runs under a sandbox
+// profile that denies every write inside the armor root (the bundle).
+function scratchEnv(scratch, entry) {
+  const sub = (n) => { const d = path.join(scratch, n); fs.mkdirSync(d, { recursive: true }); return d; };
+  const home = sub('home'), tmp = sub('tmp'), cache = sub('cache');
+  return {
+    PATH: process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin', LANG: process.env.LANG || 'en_US.UTF-8',
+    HOME: home, TMPDIR: tmp, TMP: tmp, TEMP: tmp, XDG_CACHE_HOME: cache, XDG_CONFIG_HOME: sub('config'), XDG_DATA_HOME: sub('data'), XDG_STATE_HOME: sub('state'),
+    PYTHONDONTWRITEBYTECODE: '1', PYTHONPYCACHEPREFIX: sub('pycache'), PIP_NO_CACHE_DIR: '1', npm_config_cache: sub('npm'),
+    GOCACHE: sub('gocache'), GOPATH: sub('gopath'), CARGO_HOME: sub('cargo'),
+    ...(entry && entry.pythonPath ? { PYTHONPATH: entry.pythonPath } : {}),
+  };
+}
+export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync) {
+  if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return argv;
+  const profile = '(version 1)(allow default)(deny file-write* (subpath ' + sbQuote(fs.realpathSync(armorRoot)) + '))';
+  return ['/usr/bin/sandbox-exec', '-p', profile, ...argv];
+}
+
+function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap }) {
   return new Promise((resolve) => {
     let out = '';
     let settled = false;
-    const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    let scratch = null;
+    try { scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-tool-run-')); } catch { /* no scratch: refuse to run rather than fall back to the tool tree */ }
+    if (!scratch) { resolve({ code: null, out: '', timedOut: false, refused: 'no scratch directory' }); return; }
+    const cleanup = () => { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ } };
+    let child;
+    try {
+      const env = scratchEnv(scratch, entry);
+      const run = sandboxedArgv(argv, armorRoot);
+      child = spawn(run[0], run.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch { cleanup(); resolve({ code: null, out: '', timedOut: false }); return; }
     const done = (code, timedOut) => {
       if (settled) return;
       settled = true;
+      cleanup();
       resolve({ code, out, timedOut });
     };
     const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* already gone */ } done(null, true); }, timeoutMs);
@@ -152,7 +228,7 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       failed += 1;
       continue;
     }
-    const entry = probeEntryPoint(dir);
+    const entry = probeEntryPoint(dir, tool);
     if (!entry) {
       record(tool.id, stage, 'skipped', 'No entry point resolved in the tool tree.');
       skipped += 1;
@@ -171,9 +247,14 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     }
     record(tool.id, stage, 'started', template ? 'Arsenal pass: running the tool on the target.' : 'Arsenal pass: calling the tool in sequence.');
     called += 1;
+    const before = treeFingerprint(dir);
+    const wroteIntoTree = () => treeFingerprint(dir) !== before;
     if (!template) {
-      const probe = await runOnce([...entry.argv, '--help'], entry.cwd || dir, PROBE_TIMEOUT_MS, PROBE_OUTPUT_CAP);
-      if (probe.timedOut) {
+      const probe = await runOnce([...entry.argv, '--help'], { armorRoot, entry, timeoutMs: PROBE_TIMEOUT_MS, outputCap: PROBE_OUTPUT_CAP });
+      if (wroteIntoTree()) {
+        record(tool.id, stage, 'failed', 'Not runnable here — the tool changed files in its own tree; the tree must stay read-only.');
+        failed += 1;
+      } else if (probe.timedOut) {
         record(tool.id, stage, 'failed', 'The tool did not answer inside the probe limit.');
         failed += 1;
       } else if (DEP_ERROR.test(probe.out)) {
@@ -194,12 +275,20 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     // the tool reported it — a scanner that finishes with output
     // ran, whatever its exit code; a timeout, a spawn failure or
     // a missing runtime dependency is a failure, named as such.
-    let workdir = dir;
-    try { workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-tool-')); } catch { /* fall back to the tool dir */ }
+    let workdir = null;
+    try { workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-tool-')); } catch { /* no work directory: the run is refused below */ }
+    if (!workdir) {
+      record(tool.id, stage, 'failed', 'Not run — no scratch work directory could be made outside the tool tree.');
+      failed += 1;
+      continue;
+    }
     const argv = template.argv(entry, tgt, workdir);
-    const run = await runOnce(argv, entry.cwd || dir, template.timeoutMs || RUN_TIMEOUT_MS, RUN_OUTPUT_CAP);
-    if (workdir !== dir) { try { fs.rmSync(workdir, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ } }
-    if (run.timedOut) {
+    const run = await runOnce(argv, { armorRoot, entry, timeoutMs: template.timeoutMs || RUN_TIMEOUT_MS, outputCap: RUN_OUTPUT_CAP });
+    try { fs.rmSync(workdir, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ }
+    if (wroteIntoTree()) {
+      record(tool.id, stage, 'failed', 'Not runnable here — the tool changed files in its own tree; the tree must stay read-only.');
+      failed += 1;
+    } else if (run.timedOut) {
       record(tool.id, stage, 'failed', 'Ran on the target but did not finish inside its run limit.');
       failed += 1;
     } else if (DEP_ERROR.test(run.out)) {
