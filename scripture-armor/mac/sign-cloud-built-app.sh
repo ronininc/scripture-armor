@@ -31,6 +31,11 @@ ENTXML
 find "$APP" -type f > "$MACHO_LIST"
 SIGNED=0
 EXECUTABLES=0
+# Sentinel must-fix: never sign a staged arsenal file outside the bundle allowlist / exclude manifest.
+if [ -d "$APP/Contents/Resources/armor/tools/colosseum" ] && ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$APP/Contents/Resources/armor"; then
+  echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
+  exit 1
+fi
 while IFS= read -r file_path; do
   if file -b "$file_path" | grep -q 'Mach-O'; then
     SIGNED=$((SIGNED + 1))

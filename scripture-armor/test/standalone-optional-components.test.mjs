@@ -17,6 +17,11 @@ function fixtureRoot({ colosseum }) {
     fs.mkdirSync(tool, { recursive: true });
     fs.writeFileSync(path.join(tool, 'main.py'), 'print("fixture")\n', { mode: 0o755 });
     fs.symlinkSync('main.py', path.join(tool, 'alias.py'));
+    // Allowlist staging: a tree ships only when the registry binds it.
+    fs.writeFileSync(path.join(root, 'tool-registry.json'), JSON.stringify([{ id: 'f-001', toolPath: 'tools/colosseum/f-001' }]));
+    fs.writeFileSync(path.join(root, 'bundle-allowlist.json'), JSON.stringify({ schema: 'scripture-armor.bundle-allowlist/1', colosseumTopFiles: [], registryBound: true, reference: [] }));
+    fs.mkdirSync(path.join(root, 'tools', 'colosseum', 'unbound'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'tools', 'colosseum', 'unbound', 'x.py'), 'print(1)\n');
   }
   return root;
 }
@@ -37,6 +42,7 @@ test('present Colosseum trees are staged exactly as before (bytes, modes, intern
   assert.equal(fs.readFileSync(path.join(staged, 'main.py'), 'utf8'), 'print("fixture")\n');
   assert.equal(fs.statSync(path.join(staged, 'main.py')).mode & 0o777, 0o755);
   assert.equal(fs.readlinkSync(path.join(staged, 'alias.py')), 'main.py');
+  assert.equal(fs.existsSync(path.join(out, 'tools', 'colosseum', 'unbound')), false, 'unbound tree not staged');
 });
 
 test('missing Colosseum trees are skipped with a clear warning; the rest still stages', () => {

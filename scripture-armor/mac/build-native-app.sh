@@ -102,6 +102,12 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
 <key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
 </dict></plist>
 ENTXML
+  # Sentinel must-fix: never sign a staged arsenal file outside the bundle
+  # allowlist / exclude manifest.
+  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$RESOURCES/armor"; then
+    echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
+    exit 1
+  fi
   MACHO_LIST=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-macho.XXXXXX")
   find "$OUT" -type f > "$MACHO_LIST"
   SIGN_FAILED=0
