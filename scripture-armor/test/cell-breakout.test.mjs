@@ -22,7 +22,7 @@ const boundExec = mounts.includes('exec-daemon') ? 'BOUND' : 'ABSENT';
 console.log('host:' + host + ' chroot:' + chroot + ' execdir:' + boundExec);
 `;
 
-test('seccomp filter rejects a new user namespace, x32, and still allows getpid', () => {
+test('seccomp filter rejects a new user namespace, x32, and still allows getpid', { skip: process.platform !== 'linux' }, () => {
   const filter = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'cell-seccomp.py');
   const inner = fs.readFileSync(new URL('../linux-review-inner.sh', import.meta.url), 'utf8');
   assert.match(inner, /cell-seccomp\.py/);
