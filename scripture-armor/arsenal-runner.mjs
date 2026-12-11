@@ -222,7 +222,9 @@ function scratchEnv(scratch, entry) {
 const CONFINEMENT = JSON.parse(fs.readFileSync(path.join(ARMOR_ROOT, 'arsenal-confinement.json'), 'utf8'));
 const SECRET_DIRS = CONFINEMENT.secretDirs, NEVER_EXEC = CONFINEMENT.neverExec;
 const RUNTIME_LIB_ROOTS = ['/opt/homebrew/opt', '/opt/homebrew/Cellar', '/usr/local/opt', '/usr/local/Cellar', '/opt/local/lib', '/Library/Developer/CommandLineTools', '/Library/Frameworks'];
-const METADATA_LITERALS = ['localhost:*', '127.0.0.1:*', '169.254.169.254:*', '169.254.170.2:*', 'fd00:ec2::254:*'];
+// macOS 15 rejects `(remote ip "127.0.0.1:*")`: that filter's host must be
+// `*` or `localhost`. Name the same hosts on tcp and udp instead.
+const METADATA_HOSTS = ['localhost', '127.0.0.1', '169.254.169.254', '169.254.170.2'];
 
 // A profile that starts from allow-default is rejected. Callers that build
 // a profile by hand hit the same check sandboxedArgv uses.
@@ -302,7 +304,7 @@ export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrit
     `(deny mach-lookup ${CONFINEMENT.denyMachServices.map((n) => `(global-name ${sbQuote(n)})`).join(' ')})`,
     '(deny network*)',
     ...networkAllows,
-    ...METADATA_LITERALS.map((ip) => `(deny network-outbound (remote ip "${ip}"))`),
+    ...METADATA_HOSTS.flatMap((host) => [`(deny network-outbound (remote tcp "${host}:*"))`, `(deny network-outbound (remote udp "${host}:*"))`]),
   ];
   return assertDenyDefaultProfile(lines.join('\n'));
 }

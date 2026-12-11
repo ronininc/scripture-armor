@@ -24,7 +24,8 @@ test('profile: network denied, loopback always denied, writes only to scratch', 
   assert.match(p, /\(deny default\)/);
   assert.doesNotMatch(p, /\(allow default\)/);
   assert.match(p, /\(deny network\*\)/);
-  assert.match(p, /deny network-outbound \(remote ip "localhost:\*"\)/);
+  assert.match(p, /deny network-outbound \(remote tcp "127\.0\.0\.1:\*"\)/);
+  assert.match(p, /deny network-outbound \(remote udp "localhost:\*"\)/);
   assert.match(p, /\(deny file-write\*\)/);
   assert.doesNotMatch(p, /remote tcp "\*:443"/);
   const web = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' });
