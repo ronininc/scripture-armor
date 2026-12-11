@@ -222,9 +222,12 @@ function scratchEnv(scratch, entry) {
 const CONFINEMENT = JSON.parse(fs.readFileSync(path.join(ARMOR_ROOT, 'arsenal-confinement.json'), 'utf8'));
 const SECRET_DIRS = CONFINEMENT.secretDirs, NEVER_EXEC = CONFINEMENT.neverExec;
 const RUNTIME_LIB_ROOTS = ['/opt/homebrew/opt', '/opt/homebrew/Cellar', '/usr/local/opt', '/usr/local/Cellar', '/opt/local/lib', '/Library/Developer/CommandLineTools', '/Library/Frameworks'];
-// macOS 15 rejects `(remote ip "127.0.0.1:*")`: that filter's host must be
-// `*` or `localhost`. Name the same hosts on tcp and udp instead.
-const METADATA_HOSTS = ['localhost', '127.0.0.1', '169.254.169.254', '169.254.170.2'];
+// macOS 15 compiles a network host only when it is `*` or `localhost`.
+// A dotted address, including 127.0.0.1, is a profile error. Loopback,
+// RFC1918, and metadata are refused by validateTarget before the process
+// starts. The profile denies the network, then allows only the ports the
+// tool kind needs, then denies localhost again so that allow does not
+// reopen it.
 
 // A profile that starts from allow-default is rejected. Callers that build
 // a profile by hand hit the same check sandboxedArgv uses.
@@ -257,12 +260,13 @@ function prefixFor(bin) {
 }
 
 function remoteAllow(proto, port, addrs) {
-  // No resolved address yet (a profile built for inspection): the port wildcard
-  // stays, and the literal metadata denies below still apply. Once addresses
-  // are known, only those IPv4 literals are allowed. IPv6 is not named here;
-  // an IPv6-only target gets no outbound allow.
-  if (!addrs || !addrs.length) return [`(allow network-outbound (remote ${proto} "*:${port}"))`];
-  return addrs.filter((a) => net.isIP(a) === 4).map((a) => `(allow network-outbound (remote ${proto} "${a}:${port}"))`);
+  // `addrs` is the vetted list validateTarget already accepted. The seatbelt
+  // profile cannot name those addresses on macOS 15, so the allow is the
+  // port only. An empty list still allows the port: a profile built before
+  // DNS has nowhere narrower to point. IPv6-only targets never reach here
+  // with an address the profile could name.
+  void addrs;
+  return [`(allow network-outbound (remote ${proto} "*:${port}"))`];
 }
 
 export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir(), executables = [], allowAddrs = [], readRoots = [] }) {
@@ -304,7 +308,8 @@ export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrit
     `(deny mach-lookup ${CONFINEMENT.denyMachServices.map((n) => `(global-name ${sbQuote(n)})`).join(' ')})`,
     '(deny network*)',
     ...networkAllows,
-    ...METADATA_HOSTS.flatMap((host) => [`(deny network-outbound (remote tcp "${host}:*"))`, `(deny network-outbound (remote udp "${host}:*"))`]),
+    '(deny network-outbound (remote tcp "localhost:*"))',
+    '(deny network-outbound (remote udp "localhost:*"))',
   ];
   return assertDenyDefaultProfile(lines.join('\n'));
 }

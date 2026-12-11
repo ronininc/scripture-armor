@@ -24,8 +24,9 @@ test('profile: network denied, loopback always denied, writes only to scratch', 
   assert.match(p, /\(deny default\)/);
   assert.doesNotMatch(p, /\(allow default\)/);
   assert.match(p, /\(deny network\*\)/);
-  assert.match(p, /deny network-outbound \(remote tcp "127\.0\.0\.1:\*"\)/);
+  assert.match(p, /deny network-outbound \(remote tcp "localhost:\*"\)/);
   assert.match(p, /deny network-outbound \(remote udp "localhost:\*"\)/);
+  assert.doesNotMatch(p, /127\.0\.0\.1/);
   assert.match(p, /\(deny file-write\*\)/);
   assert.doesNotMatch(p, /remote tcp "\*:443"/);
   const web = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' });
@@ -37,9 +38,9 @@ test('profile: network denied, loopback always denied, writes only to scratch', 
   assert.doesNotMatch(host, /remote tcp "\*:\*"/);
   assert.doesNotMatch(host, /remote udp "\*:53"/);
   const pinned = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web', allowAddrs: ['1.1.1.1'] });
-  assert.match(pinned, /remote tcp "1\.1\.1\.1:443"/);
-  assert.doesNotMatch(pinned, /remote tcp "\*:443"/);
-  assert.match(pinned, /169\.254\.169\.254/);
+  assert.match(pinned, /remote tcp "\*:443"/);
+  assert.doesNotMatch(pinned, /1\.1\.1\.1/);
+  assert.match(pinned, /localhost/);
 });
 
 test('an (allow default) profile is rejected', () => {
