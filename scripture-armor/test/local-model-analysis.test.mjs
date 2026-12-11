@@ -1,6 +1,7 @@
 // Local-model analysis lane — abliterated-only + honest coverage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import {
   ABLITERATED_MODELS,
   PRIMARY_MODEL,
@@ -9,7 +10,9 @@ import {
   buildAnalysisPayload,
   runLocalModelAnalysisPass,
   callAbliteratedModel,
+  ollamaHttpJson,
 } from '../local-model-analysis.mjs';
+import { refreshWebTestPresentation } from '../dashboard.mjs';
 
 test('only abliterated models are allowed', async () => {
   assert.deepEqual(ABLITERATED_MODELS, [PRIMARY_MODEL, FALLBACK_MODEL]);
@@ -24,7 +27,7 @@ test('only abliterated models are allowed', async () => {
   );
 });
 
-test('payload carries collected artifacts and cover ids', () => {
+test('payload carries collected artifacts, event kind, and check name plus purpose', () => {
   const payload = buildAnalysisPayload({
     target: 'https://hub.techbrosaz.com',
     pageSource: '<html><script src="/app.js"></script></html>',
@@ -32,17 +35,35 @@ test('payload carries collected artifacts and cover ids', () => {
       url: 'https://hub.techbrosaz.com',
       finalUrl: 'https://hub.techbrosaz.com/',
       requests: [{ url: 'https://hub.techbrosaz.com/app.js', type: 'script', status: 200 }],
-      events: [{ type: 'eval', url: 'https://hub.techbrosaz.com/', detail: 'Function' }],
+      events: [
+        { kind: 'eval', url: 'https://hub.techbrosaz.com/', detail: 'Function' },
+        { type: 'data-send', url: 'https://collect.example/beacon' },
+      ],
     },
     sourceFindings: [{ rule: 'x', severity: 'low', title: 't', detail: 'd' }],
     behaviorFindings: [],
     hostResolution: { checkedHosts: 2, unresolvedHosts: [], findings: [] },
     toolIds: ['colosseum-f-007', 'colosseum-f-005'],
+    tools: [
+      { id: 'colosseum-f-007', displayName: 'Arjun' },
+      { id: 'colosseum-f-005', displayName: 'jwt_tool', purpose: 'Look for JWT material already present in the collected artifacts.' },
+    ],
   });
   assert.equal(payload.target, 'https://hub.techbrosaz.com');
   assert.match(payload.pageSource, /app\.js/);
   assert.equal(payload.requests.length, 1);
+  assert.equal(payload.requests[0].type, 'script');
   assert.deepEqual(payload.coverToolIds, ['colosseum-f-007', 'colosseum-f-005']);
+  assert.equal(payload.coverChecks[0].id, 'colosseum-f-007');
+  assert.equal(payload.coverChecks[0].name, 'Arjun');
+  assert.match(payload.coverChecks[0].purpose, /HTTP parameter/);
+  assert.equal(payload.coverChecks[1].name, 'jwt_tool');
+  assert.match(payload.coverChecks[1].purpose, /JWT material/);
+  const wire = JSON.parse(JSON.stringify(payload));
+  assert.equal(wire.events[0].kind, 'eval');
+  assert.equal(wire.events[0].type, undefined);
+  assert.equal('kind' in wire.events[1], false);
+  assert.equal('type' in wire.events[1], false);
 });
 
 test('runLocalModelAnalysisPass records analyzed-by-local-model for needs-runtime ids', async () => {
@@ -50,8 +71,8 @@ test('runLocalModelAnalysisPass records analyzed-by-local-model for needs-runtim
   const result = await runLocalModelAnalysisPass({
     toolIds: ['colosseum-f-007', 'colosseum-f-001'],
     tools: [
-      { id: 'colosseum-f-007', defaultStage: 'armor-scan' },
-      { id: 'colosseum-f-001', defaultStage: 'armor-scan' },
+      { id: 'colosseum-f-007', displayName: 'Arjun', defaultStage: 'armor-scan' },
+      { id: 'colosseum-f-001', displayName: 'Clairvoyance', defaultStage: 'armor-scan' },
     ],
     target: 'https://example.com',
     pageSource: '<form action="/search"><input name="q"></form>',
@@ -60,8 +81,11 @@ test('runLocalModelAnalysisPass records analyzed-by-local-model for needs-runtim
     behaviorFindings: [],
     listModels: async () => new Set([PRIMARY_MODEL]),
     pickModel: async () => PRIMARY_MODEL,
-    callModel: async ({ model }) => {
+    callModel: async ({ model, payload }) => {
       assert.equal(model, PRIMARY_MODEL);
+      assert.equal(payload.coverChecks[0].name, 'Arjun');
+      assert.match(payload.coverChecks[0].purpose, /parameter/);
+      assert.equal(payload.coverChecks[1].name, 'Clairvoyance');
       return {
         findings: [{
           rule: 'local-hidden-param',
@@ -107,4 +131,146 @@ test('runLocalModelAnalysisPass never falls back to a non-abliterated model', as
   assert.equal(result.analyzed, 1);
   assert.equal(result.model, FALLBACK_MODEL);
   assert.ok(events.some((e) => e.state === 'completed' && e.status.includes(FALLBACK_MODEL)));
+});
+
+test('a non-array findings field fails the lane instead of aborting the pass', async () => {
+  const events = [];
+  const calls = [];
+  const result = await runLocalModelAnalysisPass({
+    toolIds: ['colosseum-f-007'],
+    tools: [{ id: 'colosseum-f-007', displayName: 'Arjun', defaultStage: 'armor-scan' }],
+    target: 'https://example.com',
+    pageSource: '',
+    probe: { url: 'https://example.com', requests: [], events: [] },
+    listModels: async () => new Set([PRIMARY_MODEL]),
+    pickModel: async (avail) => pickAbliteratedModel(avail),
+    callModel: async ({ model }) => {
+      calls.push(model);
+      return { findings: {}, covered: [] };
+    },
+    record: (id, stage, state, status) => events.push({ id, stage, state, status }),
+  });
+  assert.deepEqual(calls, [PRIMARY_MODEL, FALLBACK_MODEL]);
+  assert.equal(result.analyzed, 0);
+  assert.equal(result.failed, 1);
+  assert.equal(result.findings.length, 0);
+  assert.match(result.error, /findings must be an array/);
+  assert.ok(events.some((e) => e.state === 'failed'));
+  assert.equal(events.some((e) => e.state === 'completed'), false);
+});
+
+test('malformed primary falls back to the other abliterated model only', async () => {
+  const calls = [];
+  const result = await runLocalModelAnalysisPass({
+    toolIds: ['colosseum-f-005'],
+    tools: [{ id: 'colosseum-f-005', displayName: 'jwt_tool', defaultStage: 'armor-scan' }],
+    target: 'https://example.com',
+    pageSource: '',
+    probe: { url: 'https://example.com', requests: [], events: [] },
+    listModels: async () => new Set([PRIMARY_MODEL]),
+    pickModel: async (avail) => pickAbliteratedModel(avail),
+    callModel: async ({ model }) => {
+      calls.push(model);
+      if (model === PRIMARY_MODEL) return { findings: { rule: 'not-an-array' }, covered: 'colosseum-f-005' };
+      return { findings: [], covered: ['colosseum-f-005'], notes: '' };
+    },
+    record: () => {},
+  });
+  assert.deepEqual(calls, [PRIMARY_MODEL, FALLBACK_MODEL]);
+  assert.equal(result.analyzed, 1);
+  assert.equal(result.model, FALLBACK_MODEL);
+  assert.equal(result.failed, 0);
+});
+
+test('refreshWebTestPresentation rebuilds the displayed verdict after model findings', () => {
+  const review = {
+    disposition: 'reviewed',
+    findings: [],
+    risk: { level: 'low', reasons: ['Static review completed with no high-severity pattern.'] },
+    announcement: 'Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: LOW. Inspection has limits; this is not a clean-device verdict.',
+    webTest: {
+      url: 'https://example.com/',
+      durationMs: 1200,
+      findings: [{ rule: 'web-third-party-scripts', severity: 'info', title: 'Page loads scripts from other hosts', detail: 'cdn', basis: 'observed' }],
+      summary: { coverage: { timedOut: false, requestCapHit: false } },
+    },
+    complianceReport: { overall: { status: 'no-observed-issue', plainEnglish: 'stale low-risk report' } },
+  };
+  refreshWebTestPresentation(review, [{
+    rule: 'web-data-sent-offsite',
+    severity: 'high',
+    title: 'Page sent data to another host',
+    detail: 'Collected artifacts show a send to collect.example.',
+    basis: 'local-model',
+  }]);
+  assert.equal(review.risk.level, 'high');
+  assert.match(review.announcement, /Danger rating: HIGH/);
+  assert.doesNotMatch(review.announcement, /Danger rating: LOW/);
+  assert.equal(review.disposition, 'review-needed');
+  assert.match(review.risk.reasons[0], /Page sent data to another host/);
+  assert.match(review.risk.reasons[1], /Static review completed/);
+  assert.equal(review.complianceReport.overall.status, 'fails-baseline');
+  assert.equal(review.webTest.findings.some((f) => f.rule === 'web-data-sent-offsite' && f.explanation), true);
+});
+
+function listenLoopback(handler) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(handler);
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+
+test('a finished local Ollama response still parses', async () => {
+  const server = await listenLoopback((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ models: [{ name: PRIMARY_MODEL }] }));
+  });
+  try {
+    const data = await ollamaHttpJson('GET', '/api/tags', null, 2000, { host: '127.0.0.1', port: server.address().port });
+    assert.equal(data.models[0].name, PRIMARY_MODEL);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('an aborted Ollama body rejects instead of hanging', async () => {
+  const server = await listenLoopback((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.write('{"models":');
+    res.destroy();
+  });
+  try {
+    const pending = ollamaHttpJson('GET', '/api/tags', null, 5000, { host: '127.0.0.1', port: server.address().port });
+    const outcome = await Promise.race([
+      pending.then(() => 'resolved', (error) => error),
+      new Promise((resolve) => setTimeout(() => resolve('hung'), 2000)),
+    ]);
+    assert.ok(outcome instanceof Error, 'aborted stream left the request pending');
+    assert.match(outcome.message, /aborted before completion|timed out|ECONNRESET|socket hang up/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('a stalled Ollama body hits the deadline instead of hanging', async () => {
+  const server = await listenLoopback((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.write('{"models":[');
+  });
+  try {
+    await assert.rejects(
+      () => ollamaHttpJson('GET', '/api/tags', null, 400, { host: '127.0.0.1', port: server.address().port }),
+      /timed out|aborted before completion/,
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('ollama requests cannot leave loopback', async () => {
+  await assert.rejects(
+    async () => ollamaHttpJson('GET', '/api/tags', null, 1000, { host: 'example.com', port: 11434 }),
+    /refused non-loopback/,
+  );
 });

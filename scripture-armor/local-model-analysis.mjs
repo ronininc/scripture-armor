@@ -20,9 +20,26 @@ const SYSTEM = `You are Scripture Armor's local defensive analysis lane.
 You ONLY analyze already-collected scan artifacts. You do not attack, probe, or request new network access.
 Return STRICT JSON only (no markdown) with this shape:
 {"findings":[{"rule":"string","severity":"info|low|moderate|high|critical","title":"string","detail":"string","covers":["tool-id"]}],"covered":["tool-id"],"notes":"string"}
+"findings" and "covered" must be JSON arrays (use [] when empty).
+coverChecks lists each requested check as id, name, and purpose. Judge that check against the artifacts, not an unscoped review.
 Focus on: misconfig, exposed secrets/paths, risky headers, injectable params, outdated/vulnerable components, GraphQL/JWT/SSRF/SSTI indicators, .git/VCS exposure, identity leakage visible in the artifacts.
 If a listed tool-id has no applicable surface in the artifacts, still include it in "covered" and omit a finding (honest no-surface).
 Severity must be defensive and evidence-based from the artifacts only.`;
+
+// Defensive purpose of each check, phrased as what to look for in
+// artifacts that were already collected. A registry `purpose` /
+// `analysisPurpose` overrides this. Unknown ids still get a name and
+// a purpose so the model is never handed a bare registry id.
+const CHECK_PURPOSES = Object.freeze({
+  'colosseum-f-001': 'Look in the collected page and requests for GraphQL endpoint or introspection indicators.',
+  'colosseum-f-004': 'Look in the collected artifacts for GraphQL misconfiguration indicators.',
+  'colosseum-f-005': 'Look in the collected artifacts for JSON Web Token material and weak-token indicators.',
+  'colosseum-f-007': 'Look in the collected page and requests for hidden or injectable HTTP parameters.',
+  'colosseum-f-008': 'Look in parameters already present in the collected artifacts for command-injection indicators.',
+  'colosseum-f-013': 'Look in the collected artifacts for server-side template injection indicators.',
+  'colosseum-f-024': 'Look in the collected artifacts for exposed version-control metadata such as .git.',
+  'colosseum-f-033': 'Look in the collected artifacts for .NET deserialization indicators. Stay inside the sealed analysis; do not contact the target.',
+});
 
 function assertAbliterated(model) {
   if (!ABLITERATED_MODELS.includes(model)) {
@@ -30,12 +47,54 @@ function assertAbliterated(model) {
   }
 }
 
-function httpJson(method, reqPath, body, timeoutMs = 120000) {
+function assertLoopbackEndpoint(endpoint) {
+  const host = endpoint?.host || OLLAMA_HOST;
+  const port = endpoint?.port ?? OLLAMA_PORT;
+  // The lane is local Ollama only. A caller-supplied endpoint cannot
+  // leave the loopback interface, so this helper cannot be aimed at a
+  // network model.
+  if (host !== '127.0.0.1' && host !== '::1') {
+    throw new Error('local-model-analysis: refused non-loopback Ollama host "' + host + '"');
+  }
+  const portNum = Number(port);
+  if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+    throw new Error('local-model-analysis: refused Ollama port "' + port + '"');
+  }
+  return { host, port: portNum };
+}
+
+/**
+ * Talk to local Ollama. `endpoint` is optional and loopback-only; production
+ * callers omit it and hit 127.0.0.1:11434.
+ *
+ * A response that closes after headers, or a body that never finishes, must
+ * reject. Listening only for `end` leaves the promise pending when the
+ * socket aborts, and the dashboard then never reaches the finally block
+ * that restarts device protection. The wall-clock timer is the deadline
+ * even if bytes keep arriving; abort / premature close reject immediately.
+ */
+export function ollamaHttpJson(method, reqPath, body, timeoutMs = 120000, endpoint = null) {
+  const { host, port } = assertLoopbackEndpoint(endpoint);
   const payload = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8');
   return new Promise((resolve, reject) => {
-    const req = http.request({
-      host: OLLAMA_HOST,
-      port: OLLAMA_PORT,
+    let settled = false;
+    let req;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(wall);
+      if (err) {
+        try { req?.destroy(); } catch { /* socket already gone */ }
+        reject(err instanceof Error ? err : new Error(String(err)));
+        return;
+      }
+      resolve(value);
+    };
+    const wall = setTimeout(() => finish(new Error('ollama request timed out')), timeoutMs);
+    const failStream = () => finish(new Error('ollama response aborted before completion'));
+    req = http.request({
+      host,
+      port,
       path: reqPath,
       method,
       headers: {
@@ -46,25 +105,30 @@ function httpJson(method, reqPath, body, timeoutMs = 120000) {
     }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
+      res.on('error', (error) => finish(error));
+      res.on('aborted', failStream);
+      res.on('close', () => {
+        if (!res.complete) failStream();
+      });
       res.on('end', () => {
         const raw = Buffer.concat(chunks).toString('utf8');
         if (res.statusCode && res.statusCode >= 400) {
-          reject(new Error('ollama HTTP ' + res.statusCode + ': ' + raw.slice(0, 240)));
+          finish(new Error('ollama HTTP ' + res.statusCode + ': ' + raw.slice(0, 240)));
           return;
         }
-        try { resolve(JSON.parse(raw || '{}')); }
-        catch (error) { reject(new Error('ollama JSON parse failed: ' + error.message)); }
+        try { finish(null, JSON.parse(raw || '{}')); }
+        catch (error) { finish(new Error('ollama JSON parse failed: ' + error.message)); }
       });
     });
-    req.on('timeout', () => { req.destroy(); reject(new Error('ollama request timed out')); });
-    req.on('error', reject);
+    req.on('timeout', () => finish(new Error('ollama request timed out')));
+    req.on('error', (error) => finish(error));
     if (payload) req.write(payload);
     req.end();
   });
 }
 
 export async function listLocalModels() {
-  const data = await httpJson('GET', '/api/tags', null, 8000);
+  const data = await ollamaHttpJson('GET', '/api/tags', null, 8000);
   const names = new Set((data.models || []).map((m) => m && m.name).filter(Boolean));
   return names;
 }
@@ -86,12 +150,37 @@ function truncate(text, cap) {
   return s.slice(0, cap) + '\n…[truncated ' + (s.length - cap) + ' chars]';
 }
 
-export function buildAnalysisPayload({ target, pageSource, probe, sourceFindings, behaviorFindings, hostResolution, toolIds }) {
+function checkName(tool, id) {
+  if (tool && typeof tool.displayName === 'string' && tool.displayName.trim()) return tool.displayName.trim();
+  if (tool && typeof tool.name === 'string' && tool.name.trim()) return tool.name.trim();
+  return id;
+}
+
+function checkPurpose(tool, id) {
+  const explicit = tool && (typeof tool.purpose === 'string' ? tool.purpose : typeof tool.analysisPurpose === 'string' ? tool.analysisPurpose : '');
+  if (explicit && explicit.trim()) return truncate(explicit.trim(), 400);
+  if (CHECK_PURPOSES[id]) return CHECK_PURPOSES[id];
+  const name = checkName(tool, id);
+  return 'Read already-collected artifacts for issues the "' + name + '" check covers. Do not probe or request new network access.';
+}
+
+export function buildAnalysisPayload({ target, pageSource, probe, sourceFindings, behaviorFindings, hostResolution, toolIds, tools }) {
   const requests = (probe?.requests || []).slice(0, REQUESTS_CAP).map((r) => ({
     url: r.url, type: r.type, status: r.status, blocked: r.blocked || false,
   }));
+  // Probe events store the category in `kind` (data-send, eval, form-submit, …).
+  // `type` is the request-resource field and is undefined on events.
   const events = (probe?.events || []).slice(0, 40).map((e) => ({
-    type: e.type, url: e.url, detail: typeof e.detail === 'string' ? e.detail.slice(0, 200) : undefined,
+    kind: typeof e.kind === 'string' ? e.kind : undefined,
+    url: e.url,
+    detail: typeof e.detail === 'string' ? e.detail.slice(0, 200) : undefined,
+  }));
+  const ids = [...new Set(toolIds || [])];
+  const byId = new Map((Array.isArray(tools) ? tools : []).map((t) => [t && t.id, t]));
+  const coverChecks = ids.map((id) => ({
+    id,
+    name: checkName(byId.get(id), id),
+    purpose: checkPurpose(byId.get(id), id),
   }));
   return {
     target: target || probe?.url || '',
@@ -110,7 +199,8 @@ export function buildAnalysisPayload({ target, pageSource, probe, sourceFindings
       unresolved: hostResolution?.unresolvedHosts || [],
       privateFindings: (hostResolution?.findings || []).length,
     },
-    coverToolIds: [...new Set(toolIds || [])],
+    coverToolIds: ids,
+    coverChecks,
   };
 }
 
@@ -126,6 +216,19 @@ function extractJson(text) {
   return null;
 }
 
+function assertParsedModel(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('local-model-analysis: model returned non-JSON content');
+  }
+  if (parsed.findings != null && !Array.isArray(parsed.findings)) {
+    throw new Error('local-model-analysis: model findings must be an array');
+  }
+  if (parsed.covered != null && !Array.isArray(parsed.covered)) {
+    throw new Error('local-model-analysis: model covered must be an array');
+  }
+  return parsed;
+}
+
 export async function callAbliteratedModel({ model, payload, timeoutMs = 180000 }) {
   assertAbliterated(model);
   const body = {
@@ -135,19 +238,16 @@ export async function callAbliteratedModel({ model, payload, timeoutMs = 180000 
     options: { temperature: 0.1 },
     messages: [
       { role: 'system', content: SYSTEM },
-      { role: 'user', content: 'Analyze these collected scan artifacts and cover these tool-ids.\n' + JSON.stringify(payload) },
+      { role: 'user', content: 'Analyze these collected scan artifacts. Cover every check in coverChecks (id, name, and purpose) using only these artifacts.\n' + JSON.stringify(payload) },
     ],
   };
-  const data = await httpJson('POST', '/api/chat', body, timeoutMs);
+  const data = await ollamaHttpJson('POST', '/api/chat', body, timeoutMs);
   const content = data?.message?.content || data?.response || '';
-  const parsed = extractJson(content);
-  if (!parsed || typeof parsed !== 'object') {
-    throw new Error('local-model-analysis: model returned non-JSON content');
-  }
-  return parsed;
+  return assertParsedModel(extractJson(content));
 }
 
 function normalizeFindings(parsed, toolIds, model) {
+  assertParsedModel(parsed);
   const allowed = new Set(toolIds);
   const findings = [];
   for (const f of parsed.findings || []) {
@@ -215,12 +315,17 @@ export async function runLocalModelAnalysisPass({
   }
 
   const payload = buildAnalysisPayload({
-    target, pageSource, probe, sourceFindings, behaviorFindings, hostResolution, toolIds: ids,
+    target, pageSource, probe, sourceFindings, behaviorFindings, hostResolution, toolIds: ids, tools,
   });
 
-  let parsed;
+  // Schema failures (findings is not an array, covered is not an array)
+  // throw inside this handler, so they take the same fallback / failed
+  // path as a transport error. They must not escape and abort the web test.
+  const attempt = async (modelName) => normalizeFindings(await callModel({ model: modelName, payload }), ids, modelName);
+
+  let normalized;
   try {
-    parsed = await callModel({ model, payload });
+    normalized = await attempt(model);
   } catch (primaryErr) {
     // One fallback attempt on the other abliterated model only.
     const alt = ABLITERATED_MODELS.find((m) => m !== model);
@@ -234,7 +339,7 @@ export async function runLocalModelAnalysisPass({
     try {
       assertAbliterated(alt);
       model = alt;
-      parsed = await callModel({ model, payload });
+      normalized = await attempt(model);
     } catch (fallbackErr) {
       for (const id of ids) {
         const stage = byId.get(id)?.defaultStage || 'armor-scan';
@@ -244,7 +349,7 @@ export async function runLocalModelAnalysisPass({
     }
   }
 
-  const { findings, covered, notes } = normalizeFindings(parsed, ids, model);
+  const { findings, covered, notes } = normalized;
   for (const id of covered) {
     const stage = byId.get(id)?.defaultStage || 'armor-scan';
     const n = findings.filter((f) => f.covers.includes(id)).length;

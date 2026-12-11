@@ -101,6 +101,35 @@ async function ensureVaultDaemon(identityDir) {
   } catch (e) { console.log('armor dashboard: daemon ensure failed: ' + (e && e.message)); return false; }
 }
 
+export function webTestAnnouncement(level) {
+  return 'Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: ' + String(level || 'unknown').toUpperCase() + '. Inspection has limits; this is not a clean-device verdict.';
+}
+
+// Local-model findings arrive after announcement, reasons, disposition,
+// and the compliance report were built from the earlier lanes. Merge the
+// findings, then rebuild those derived fields so the review the page
+// shows matches the final danger level.
+export function refreshWebTestPresentation(review, modelFindings) {
+  const added = (Array.isArray(modelFindings) ? modelFindings : []).map(attachExplanation);
+  if (!added.length || !review) return review;
+  review.webTest = review.webTest || {};
+  review.webTest.findings = sortFindings([...(review.webTest.findings || []), ...added]);
+  review.risk = review.risk || { level: 'unknown', reasons: [] };
+  if (!Array.isArray(review.risk.reasons)) review.risk.reasons = [];
+  review.risk.level = mergeDangerLevel(review.webTest.findings, review.findings || []);
+  const addedReasons = added.filter((f) => f.severity !== 'info').slice(0, 4).map((f) => (f.title || f.rule || 'Local model finding') + ': ' + (f.detail || ''));
+  if (addedReasons.length) review.risk.reasons = [...addedReasons, ...review.risk.reasons].slice(0, 8);
+  if (added.some((f) => f.severity === 'critical' || f.severity === 'high') && review.disposition === 'reviewed') review.disposition = 'review-needed';
+  review.complianceReport = buildComplianceReport({
+    target: review.webTest.url,
+    findings: review.webTest.findings,
+    coverage: review.webTest.summary?.coverage || {},
+    durationMs: review.webTest.durationMs ?? null,
+  });
+  review.announcement = webTestAnnouncement(review.risk.level);
+  return review;
+}
+
 export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
@@ -535,7 +564,7 @@ async function webTestResponse(input,res) {
         if(compiled.summary.coverage.requestCapHit)limitations.push('The page loaded more resources than the test records; the census is partial.');
         review.webTest={targetExecuted:true,url:probe.url,finalUrl:probe.finalUrl||probe.url,durationMs:compiled.summary.durationMs,findings,summary:compiled.summary,limitations};
         review.complianceReport=buildComplianceReport({target:probe.url,findings:compiled.findings,coverage:compiled.summary.coverage,durationMs:compiled.summary.durationMs});
-        review.announcement='Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: '+String(review.risk.level||'unknown').toUpperCase()+'. Inspection has limits; this is not a clean-device verdict.';
+        review.announcement=webTestAnnouncement(review.risk.level);
         return review;
       });
       checkpoint('enrichment');
@@ -586,10 +615,7 @@ async function webTestResponse(input,res) {
             hostResolution: { checkedHosts: result.webTest.summary?.hostsChecked, unresolvedHosts: [], findings: [] },
             record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); },
           });
-          if (localModel.findings?.length) {
-            result.webTest.findings = sortFindings([...(result.webTest.findings || []), ...localModel.findings.map(attachExplanation)]);
-            result.risk.level = mergeDangerLevel(result.webTest.findings, result.findings || []);
-          }
+          if (localModel.findings?.length) refreshWebTestPresentation(result, localModel.findings);
           term('[local-model] done — ' + (localModel.analyzed || 0) + ' analyzed by ' + (localModel.model || 'local model') + ', ' + (localModel.findings?.length || 0) + ' finding' + ((localModel.findings?.length || 0) === 1 ? '' : 's'));
         }
         const stillSkipped = Math.max(0, (arsenal.skipped || 0) - (localModel.analyzed || 0));
