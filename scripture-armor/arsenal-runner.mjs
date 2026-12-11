@@ -382,7 +382,7 @@ export function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network 
       const sealed = prepareArsenalBox(boxRoot, { argv, env, cwd: scratch, outputCap });
       const boundary = path.join(ARMOR_ROOT, 'arsenal-boundary.mjs');
       const wrapped = sandboxedArgv([process.execPath, boundary, boxRoot], armorRoot, process.platform, fs.existsSync, {
-        scratch, network, extraWrite: [...extraWrite, path.join(boxRoot, 'out')], allowAddrs,
+        scratch, network, extraWrite: [...extraWrite, path.join(boxRoot, 'out'), path.join(boxRoot, 'keys')], allowAddrs,
         extraExecutables: argv.filter((a) => typeof a === 'string'),
         readRoots: [path.join(boxRoot, 'in'), path.join(boxRoot, 'keys')],
       });

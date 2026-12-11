@@ -189,7 +189,7 @@ test('runOnce seals tool I/O under seatbelt', { skip: process.platform !== 'darw
     outputCap: 10000,
   });
   assert.equal(res.refused, undefined);
-  assert.equal(res.sealed, true);
+  assert.equal(res.sealed, true, JSON.stringify({ code: res.code, escaped: res.escaped, out: res.out }));
   assert.equal(res.escaped, false);
   assert.match(res.out, /seatbelt-ok/);
 });
