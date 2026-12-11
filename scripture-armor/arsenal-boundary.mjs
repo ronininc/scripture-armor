@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { identityFromRecord, parsePublicBlock } from './armor.mjs';
 import { createPqcWrapCore } from './pqc-wrap.mjs';
-import { sandboxedArgv } from './arsenal-runner.mjs';
+import { commandUnderSeatbelt, startEgressProxy, startUdpRelay } from './arsenal-runner.mjs';
 
 const root = process.argv[2];
 if (!root) process.exit(2);
@@ -32,23 +32,50 @@ if (!argv.length || typeof argv[0] !== 'string') {
 }
 
 // The tool's seatbelt is scratch and the declared work dirs only.
-// in/, keys/, and out/ stay outside that profile.
-let cmd = argv;
-if (request.armorRoot) {
-  const boxed = sandboxedArgv(argv, request.armorRoot, process.platform, fs.existsSync, {
-    scratch: request.cwd || root,
-    network: request.network || 'none',
-    extraWrite: Array.isArray(request.extraWrite) ? request.extraWrite : [],
-    allowAddrs: Array.isArray(request.allowAddrs) ? request.allowAddrs : [],
-  });
-  if (boxed) cmd = boxed;
+// in/, keys/, and out/ stay outside that profile. Web egress is a loopback
+// proxy; host UDP is a loopback relay. Neither opens a wildcard port.
+const closers = [];
+async function toolCommand() {
+  if (!request.armorRoot) throw new Error('arsenal boundary: no seatbelt root — refused');
+  const env = request.env && typeof request.env === 'object' ? { ...request.env } : {};
+  let proxyPort = 0;
+  const relayPorts = [];
+  if (request.network === 'web') {
+    const proxy = await startEgressProxy({ allowHost: request.allowHost || '', allowAddrs: request.allowAddrs || [] });
+    closers.push(proxy.close);
+    proxyPort = proxy.port;
+    env.HTTP_PROXY = env.HTTPS_PROXY = env.http_proxy = env.https_proxy = proxy.url;
+    env.NO_PROXY = '';
+  }
+  if (request.network === 'host') {
+    for (const dest of [500, 161]) {
+      const relay = await startUdpRelay(request.allowAddrs || [], dest);
+      closers.push(relay.close);
+      relayPorts.push(relay.port);
+    }
+  }
+  return {
+    env,
+    cmd: commandUnderSeatbelt(argv, request.armorRoot, {
+      scratch: request.cwd || root,
+      network: request.network || 'none',
+      extraWrite: Array.isArray(request.extraWrite) ? request.extraWrite : [],
+      allowAddrs: Array.isArray(request.allowAddrs) ? request.allowAddrs : [],
+      proxyPort,
+      relayPorts,
+    }),
+  };
 }
 
 let out = '';
 let err = '';
-const child = spawn(cmd[0], cmd.slice(1), {
+const started = await toolCommand().catch((e) => {
+  writeResult(null, e.message || 'refused');
+  process.exit(2);
+});
+const child = spawn(started.cmd[0], started.cmd.slice(1), {
   cwd: request.cwd || root,
-  env: request.env && typeof request.env === 'object' ? request.env : {},
+  env: started.env,
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
 });
@@ -62,6 +89,7 @@ child.on('error', () => {
 });
 child.on('close', (code) => {
   try { process.kill(-child.pid, 'SIGKILL'); } catch { /* the group is already gone */ }
+  for (const close of closers) { try { close(); } catch { /* already closed */ } }
   writeResult(code, out + err);
   process.exit(0);
 });

@@ -72,10 +72,21 @@ export function createMemoryReplayStore() {
 
 export function createFileReplayStore(file) {
   const load = () => {
+    let raw;
     try {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch { return {}; }
+      raw = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return {};
+      throw new Error('pqc-server: replay store cannot be read — refused');
+    }
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch {
+      throw new Error('pqc-server: replay store cannot be parsed — refused');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('pqc-server: replay store cannot be parsed — refused');
+    }
+    return parsed;
   };
   const save = (obj) => {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });

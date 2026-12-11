@@ -65,6 +65,13 @@ test('replay, stale timestamp, and a mismatched response id are refused', async 
   const again = createReplayCache({ max: 2, store: createFileReplayStore(file) });
   assert.throws(() => again.check('client-a', 'kept', now, now), /replayed/);
   fs.rmSync(file, { force: true });
+  const bad = path.join(os.tmpdir(), `armor-replay-bad-${process.pid}.json`);
+  fs.writeFileSync(bad, '{not json');
+  assert.throws(() => createFileReplayStore(bad).has('x'), /cannot be parsed/);
+  fs.rmSync(bad, { force: true });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-replay-dir-'));
+  assert.throws(() => createFileReplayStore(dir).has('x'), /cannot be read/);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 test('GET carries the sealed exchange in a header and has no body', async () => {
   const f = createPqcWrappedFetch({ core: coreA, fetchImpl: async (_url, init) => {

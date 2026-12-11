@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { spawnSync } from 'node:child_process';
-import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason, prepareArsenalBox, acceptArsenalResult, runOnce } from '../arsenal-runner.mjs';
+import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason, egressConnectPlan, startEgressProxy, commandUnderSeatbelt, prepareArsenalBox, acceptArsenalResult, runOnce } from '../arsenal-runner.mjs';
 
 const mac = process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec');
 const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
@@ -29,18 +30,21 @@ test('profile: network denied, loopback always denied, writes only to scratch', 
   assert.doesNotMatch(p, /127\.0\.0\.1/);
   assert.match(p, /\(deny file-write\*\)/);
   assert.doesNotMatch(p, /remote tcp "\*:443"/);
-  const web = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web' });
-  assert.match(web, /remote tcp "\*:443"/);
-  assert.match(web, /localhost/);
-  const host = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'host' });
-  assert.match(host, /remote udp "\*:500"/);
-  assert.match(host, /remote udp "\*:161"/);
-  assert.doesNotMatch(host, /remote tcp "\*:\*"/);
+  const web = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web', proxyPort: 9 });
+  assert.match(web, /remote tcp "localhost:9"/);
+  assert.doesNotMatch(web, /remote tcp "\*:80"/);
+  assert.doesNotMatch(web, /remote tcp "\*:443"/);
+  assert.doesNotMatch(web, /remote udp "\*:53"/);
+  const host = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'host', relayPorts: [40000, 40001] });
+  assert.match(host, /remote udp "localhost:40000"/);
+  assert.match(host, /remote udp "localhost:40001"/);
+  assert.doesNotMatch(host, /remote udp "\*:500"/);
+  assert.doesNotMatch(host, /remote udp "\*:161"/);
   assert.doesNotMatch(host, /remote udp "\*:53"/);
-  const pinned = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web', allowAddrs: ['1.1.1.1'] });
-  assert.match(pinned, /remote tcp "\*:443"/);
+  const pinned = sandboxProfile({ armorRoot: '/a', scratch: '/s', home: '/h', network: 'web', allowAddrs: ['1.1.1.1'], proxyPort: 9 });
+  assert.match(pinned, /remote tcp "localhost:9"/);
+  assert.doesNotMatch(pinned, /remote tcp "\*:443"/);
   assert.doesNotMatch(pinned, /1\.1\.1\.1/);
-  assert.match(pinned, /localhost/);
 });
 
 test('an (allow default) profile is rejected', () => {
@@ -150,35 +154,67 @@ test('targets: scheme, dash host, loopback, RFC1918, ULA, link-local, metadata, 
   const ok = await validateTarget('http://1.1.1.1/x');
   assert.deepEqual(ok.addresses, ['1.1.1.1']);
   assert.equal(addressBlockReason('8.8.8.8'), null);
+  assert.equal(addressBlockReason('::ffff:7f00:1'), 'loopback');
+  assert.equal(addressBlockReason('::ffff:a9fe:a9fe'), 'cloud-metadata');
+  assert.equal(addressBlockReason('::ffff:a00:1'), 'rfc1918');
+  assert.equal(addressBlockReason('64:ff9b::7f00:1'), 'loopback');
+  assert.equal(addressBlockReason('::ffff:127.0.0.1'), 'loopback');
+  assert.equal(addressBlockReason('2001:db8::1'), 'documentation');
+  assert.equal(addressBlockReason('2001:4860:4860::8888'), null);
 });
 
-test('a tool cannot read the box identity or leave a forged result', () => {
+test('egress proxy connects only to the validated address and blocks rebinds', async () => {
+  assert.throws(() => egressConnectPlan({ requestHost: '10.0.0.1', requestPort: 443, allowHost: '10.0.0.1', allowAddrs: ['10.0.0.1'] }), /no validated public address/);
+  assert.throws(() => egressConnectPlan({ requestHost: '127.0.0.1', requestPort: 80, allowHost: '127.0.0.1', allowAddrs: ['127.0.0.1'] }), /no validated public address/);
+  assert.throws(() => egressConnectPlan({ requestHost: '169.254.169.254', requestPort: 80, allowHost: '169.254.169.254', allowAddrs: ['169.254.169.254'] }), /no validated public address/);
+  assert.throws(() => egressConnectPlan({ requestHost: 'evil.rebind', requestPort: 443, allowHost: 'example.com', allowAddrs: ['1.1.1.1'] }), /not the validated target/);
+  const plan = egressConnectPlan({ requestHost: 'example.com', requestPort: 443, allowHost: 'example.com', allowAddrs: ['1.1.1.1'] });
+  assert.deepEqual(plan, { ip: '1.1.1.1', port: 443, servername: 'example.com' });
+  const seen = [];
+  const { PassThrough } = await import('node:stream');
+  const proxy = await startEgressProxy({
+    allowHost: 'example.com',
+    allowAddrs: ['1.1.1.1'],
+    connect(opts) { seen.push(opts); return new PassThrough(); },
+  });
+  const ask = (payload) => new Promise((resolve) => {
+    const socket = net.connect(proxy.port, '127.0.0.1', () => socket.write(payload));
+    let buf = '';
+    socket.on('data', (chunk) => { buf += chunk; socket.destroy(); resolve(buf); });
+    socket.on('error', () => resolve(buf));
+  });
+  try {
+    assert.match(await ask('CONNECT 10.0.0.1:443 HTTP/1.1\r\nHost: 10.0.0.1:443\r\n\r\n'), /^HTTP\/1\.1 403/);
+    assert.match(await ask('CONNECT 127.0.0.1:443 HTTP/1.1\r\nHost: 127.0.0.1:443\r\n\r\n'), /^HTTP\/1\.1 403/);
+    assert.match(await ask('CONNECT 169.254.169.254:80 HTTP/1.1\r\nHost: 169.254.169.254:80\r\n\r\n'), /^HTTP\/1\.1 403/);
+    assert.match(await ask('CONNECT evil.rebind:443 HTTP/1.1\r\nHost: evil.rebind:443\r\n\r\n'), /^HTTP\/1\.1 403/);
+    assert.match(await ask('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n'), /^HTTP\/1\.1 200/);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].host, '1.1.1.1');
+    assert.equal(seen[0].servername, 'example.com');
+    assert.equal(seen[0].port, 443);
+  } finally { await proxy.close(); }
+});
+
+test('the boundary refuses to run when the seatbelt is unavailable', () => {
+  assert.throws(() => commandUnderSeatbelt([process.execPath, '-e', ''], ''), /no seatbelt root/);
+  assert.throws(() => commandUnderSeatbelt([process.execPath, '-e', ''], '/armor', { platform: 'linux', exists: () => false }), /seatbelt unavailable/);
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-box-key-'));
   const scratch = path.join(box, 'scratch');
   fs.mkdirSync(scratch);
   const keyPath = path.join(box, 'keys', 'box-identity.json');
-  const resultPath = path.join(box, 'out', 'result.wrap');
-  const tool = `import fs from 'node:fs';
-let key = 'UNREADABLE';
-try { fs.readFileSync(${JSON.stringify(keyPath)}, 'utf8'); key = 'READ'; } catch {}
-try { fs.writeFileSync(${JSON.stringify(resultPath)}, '{"forged":true}'); } catch {}
-console.log('key:' + key);
-`;
   try {
-    const prepared = prepareArsenalBox(box, {
-      argv: [process.execPath, '-e', tool],
-      env: { PATH: process.env.PATH || '/usr/bin:/bin' },
+    prepareArsenalBox(box, {
+      argv: [process.execPath, '-e', 'console.log("ran")'],
+      env: { PATH: '/usr/bin:/bin' },
       cwd: scratch,
       outputCap: 1000,
     });
     assert.equal(fs.existsSync(keyPath), true);
     const boundary = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'arsenal-boundary.mjs');
     const ran = spawnSync(process.execPath, [boundary, box], { encoding: 'utf8' });
-    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(ran.status, 2);
     assert.equal(fs.existsSync(keyPath), false);
-    const opened = acceptArsenalResult(box, prepared.host, prepared.boxPub);
-    assert.match(opened.out, /key:UNREADABLE/);
-    assert.doesNotMatch(fs.readFileSync(resultPath, 'utf8'), /"forged":true/);
   } finally { fs.rmSync(box, { recursive: true, force: true }); }
 });
 
@@ -233,23 +269,17 @@ test('runOnce seals tool I/O under seatbelt', { skip: process.platform !== 'darw
   assert.match(res.out, /seatbelt-ok/);
 });
 
-test('arsenal I/O is a sealed exchange and plaintext stdout is refused', () => {
+test('plaintext stdout is not a sealed arsenal result', () => {
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-box-'));
   const scratch = path.join(box, 'scratch');
   fs.mkdirSync(scratch);
   try {
     const prepared = prepareArsenalBox(box, {
       argv: [process.execPath, '-e', 'console.log("sealed-out")'],
-      env: { PATH: process.env.PATH || '/usr/bin:/bin' },
+      env: { PATH: '/usr/bin:/bin' },
       cwd: scratch,
       outputCap: 1000,
     });
-    const boundary = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'arsenal-boundary.mjs');
-    const ran = spawnSync(process.execPath, [boundary, box], { encoding: 'utf8' });
-    assert.equal(ran.status, 0, ran.stderr);
-    const opened = acceptArsenalResult(box, prepared.host, prepared.boxPub);
-    assert.match(opened.out, /sealed-out/);
-    fs.rmSync(path.join(box, 'out', 'result.wrap'));
     fs.writeFileSync(path.join(box, 'out', 'plain.txt'), 'escaped');
     assert.throws(() => acceptArsenalResult(box, prepared.host, prepared.boxPub), /sealed exchange/);
   } finally { fs.rmSync(box, { recursive: true, force: true }); }
