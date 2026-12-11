@@ -374,12 +374,35 @@ function unknownBinary(file, rel) {
   return odd / head.length > 0.3;
 }
 
+const ARMOR_IN_APP = 'Contents/Resources/armor/';
+
+// A path from `find "$APP"` is Contents/Resources/armor/<armor-relative>.
+// Rules and pins are armor-relative. A bare armor dir is already that form.
+export function armorRelative(rel) {
+  if (rel === 'Contents/Resources/armor') return '';
+  if (rel.startsWith(ARMOR_IN_APP)) return rel.slice(ARMOR_IN_APP.length);
+  return rel;
+}
+
+// Mach-O the product itself ships: the app binary, the JDK, Ghidra's native
+// libs, and the bundled node. ELF, PE, and WASM are never in this set.
+export function isProductMachO(rel) {
+  if (/^Contents\/MacOS\/[^/]+$/.test(rel)) return true;
+  const inner = armorRelative(rel);
+  if (inner.startsWith('Contents/')) return false;
+  if (inner.startsWith('tools/jdk/') || inner.startsWith('tools/ghidra/')) return true;
+  if (inner === 'node' || inner === 'runtime/node/bin/node') return true;
+  return false;
+}
+
 // Why this staged file must not ship, or null when it may. Fail closed:
 // unreadable content under the arsenal is a violation. A pin keeps a file
-// only when the bytes match the repo-pinned sha256.
+// only when the bytes match the repo-pinned sha256. pins is empty in the
+// repo, so no colosseum file ships until one is pinned.
 export function stagedFileViolation(rel, filePath, { allowlist, manifest }) {
-  const underCol = rel === 'tools/colosseum' || rel.startsWith('tools/colosseum/');
-  const pin = allowlist.pins && allowlist.pins.get(rel);
+  const inner = armorRelative(rel);
+  const underCol = inner === 'tools/colosseum' || inner.startsWith('tools/colosseum/');
+  const pin = allowlist.pins && (allowlist.pins.get(inner) || allowlist.pins.get(rel));
   if (pin) {
     let bytes;
     try { bytes = fs.readFileSync(filePath); } catch { return 'unreadable'; }
@@ -387,11 +410,15 @@ export function stagedFileViolation(rel, filePath, { allowlist, manifest }) {
     return hash === pin ? null : 'pin mismatch';
   }
   if (underCol) return 'unpinned';
-  if (isExcluded(rel, manifest) || manifest.denyName.some((d) => d.re.test(path.basename(rel)))) return 'excluded';
-  const ext = path.extname(rel).toLowerCase();
+  if (inner && (isExcluded(inner, manifest) || manifest.denyName.some((d) => d.re.test(path.basename(inner))))) return 'excluded';
+  const ext = path.extname(inner || rel).toLowerCase();
   if (BINARY_EXTENSIONS.has(ext)) return 'denied extension ' + ext;
   if (wasmMagic(filePath)) return 'wasm magic';
-  if (executableMagic(filePath)) return 'executable magic';
+  const magic = executableMagic(filePath);
+  if (magic) {
+    if ((magic === 'Mach-O' || magic === 'Mach-O (fat)') && isProductMachO(rel)) return null;
+    return 'executable magic';
+  }
   if (embeddedPayload(filePath)) return 'embedded payload';
   return null;
 }
@@ -403,7 +430,8 @@ export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, m
   const man = manifest || loadBundleExcludeManifest(path.join(policyDir, 'bundle-exclude-manifest.json'));
   const bad = [];
   let files = 0;
-  const colosseum = fs.existsSync(path.join(armorDir, 'tools', 'colosseum'));
+  const colosseum = fs.existsSync(path.join(armorDir, 'tools', 'colosseum'))
+    || fs.existsSync(path.join(armorDir, 'Contents', 'Resources', 'armor', 'tools', 'colosseum'));
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);

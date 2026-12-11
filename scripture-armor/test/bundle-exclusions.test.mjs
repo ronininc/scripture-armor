@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { applyBundleExclusions, loadBundleExcludeManifest, stageSourceComponents, SOURCE_COMPONENTS } from '../build-standalone.mjs';
+import { applyBundleExclusions, loadBundleExcludeManifest, stageSourceComponents, SOURCE_COMPONENTS, assertManifestStable, refreshBundleManifest, verifyStagedAllowlist } from '../build-standalone.mjs';
 
 const manifest = loadBundleExcludeManifest();
 const touch = (f, body = 'x') => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
@@ -201,6 +201,47 @@ test('a .wasm or .bin stray inside an allowlisted tree fails verify, and a tampe
     assert.throws(() => refreshBundleManifest(bundle, { baseline }), /file set does not match/);
     fs.rmSync(baseline, { force: true });
   } finally { fs.rmSync(bundle, { recursive: true, force: true }); }
+});
+
+test('a non-Mach-O swapped for a Mach-O fails, and an in-bundle baseline is refused', () => {
+  const bundle = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-swap-'));
+  try {
+    const readme = 'hello\n';
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), readme);
+    const hash = crypto.createHash('sha256').update(readme).digest('hex');
+    const previous = [{ path: 'readme.txt', kind: 'file', size: readme.length, sha256: hash }];
+    const macho = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 9, 9, 9, 9]);
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), macho);
+    const next = [{ path: 'readme.txt', size: macho.length, sha256: crypto.createHash('sha256').update(macho).digest('hex') }];
+    assert.throws(() => assertManifestStable(bundle, previous, next), /non-Mach-O content changed/);
+    fs.writeFileSync(path.join(bundle, 'BUNDLE.json'), JSON.stringify({ schema: 'scripture-armor.standalone-bundle/1', files: previous }) + '\n');
+    fs.writeFileSync(path.join(bundle, 'readme.txt'), readme);
+    const inside = path.join(bundle, 'attestation.json');
+    fs.writeFileSync(inside, JSON.stringify({ schema: 'scripture-armor.build-attestation/1', files: previous }));
+    assert.throws(() => refreshBundleManifest(bundle, { baseline: inside }), /inside the bundle/);
+  } finally { fs.rmSync(bundle, { recursive: true, force: true }); }
+});
+
+test('a realistic app allows product Mach-O and refuses a stray Mach-O, wasm, or unpinned colosseum file', () => {
+  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-app-'));
+  const macho = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 1, 0, 0, 0]);
+  const put = (rel, body) => touch(path.join(app, rel), body);
+  try {
+    put('Contents/MacOS/ScriptureArmor', macho);
+    put('Contents/Resources/armor/tools/jdk/bin/java', macho);
+    put('Contents/Resources/armor/tools/ghidra/Ghidra/Features/native.dylib', macho);
+    put('Contents/Resources/armor/runtime/node/bin/node', macho);
+    put('Contents/Resources/armor/readme.txt', 'ok\n');
+    assert.equal(typeof verifyStagedAllowlist(app).files, 'number');
+    put('Contents/Resources/stray', macho);
+    assert.throws(() => verifyStagedAllowlist(app), /executable magic/);
+    fs.rmSync(path.join(app, 'Contents/Resources/stray'));
+    put('Contents/Resources/armor/tools/notes/payload.wasm', Buffer.from([0x00, 0x61, 0x73, 0x6d]));
+    assert.throws(() => verifyStagedAllowlist(app), /wasm magic|denied extension/);
+    fs.rmSync(path.join(app, 'Contents/Resources/armor/tools/notes/payload.wasm'));
+    put('Contents/Resources/armor/tools/colosseum/run-alongside/x.py', 'print(1)\n');
+    assert.throws(() => verifyStagedAllowlist(app), /unpinned/);
+  } finally { fs.rmSync(app, { recursive: true, force: true }); }
 });
 
 test('the cloud sign path never skips verify and narrows entitlements', () => {

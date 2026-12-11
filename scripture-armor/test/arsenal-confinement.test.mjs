@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason, prepareArsenalBox, acceptArsenalResult } from '../arsenal-runner.mjs';
+import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason, prepareArsenalBox, acceptArsenalResult, runOnce } from '../arsenal-runner.mjs';
 
 const mac = process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec');
 const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
@@ -150,6 +150,48 @@ test('targets: scheme, dash host, loopback, RFC1918, ULA, link-local, metadata, 
   const ok = await validateTarget('http://1.1.1.1/x');
   assert.deepEqual(ok.addresses, ['1.1.1.1']);
   assert.equal(addressBlockReason('8.8.8.8'), null);
+});
+
+test('a tool cannot read the box identity or leave a forged result', () => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-box-key-'));
+  const scratch = path.join(box, 'scratch');
+  fs.mkdirSync(scratch);
+  const keyPath = path.join(box, 'keys', 'box-identity.json');
+  const resultPath = path.join(box, 'out', 'result.wrap');
+  const tool = `import fs from 'node:fs';
+let key = 'UNREADABLE';
+try { fs.readFileSync(${JSON.stringify(keyPath)}, 'utf8'); key = 'READ'; } catch {}
+try { fs.writeFileSync(${JSON.stringify(resultPath)}, '{"forged":true}'); } catch {}
+console.log('key:' + key);
+`;
+  try {
+    const prepared = prepareArsenalBox(box, {
+      argv: [process.execPath, '-e', tool],
+      env: { PATH: process.env.PATH || '/usr/bin:/bin' },
+      cwd: scratch,
+      outputCap: 1000,
+    });
+    assert.equal(fs.existsSync(keyPath), true);
+    const boundary = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'arsenal-boundary.mjs');
+    const ran = spawnSync(process.execPath, [boundary, box], { encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.equal(fs.existsSync(keyPath), false);
+    const opened = acceptArsenalResult(box, prepared.host, prepared.boxPub);
+    assert.match(opened.out, /key:UNREADABLE/);
+    assert.doesNotMatch(fs.readFileSync(resultPath, 'utf8'), /"forged":true/);
+  } finally { fs.rmSync(box, { recursive: true, force: true }); }
+});
+
+test('runOnce seals tool I/O under seatbelt', { skip: process.platform !== 'darwin' }, async () => {
+  const res = await runOnce([process.execPath, '-e', 'console.log("seatbelt-ok")'], {
+    armorRoot: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'),
+    timeoutMs: 20000,
+    outputCap: 10000,
+  });
+  assert.equal(res.refused, undefined);
+  assert.equal(res.sealed, true);
+  assert.equal(res.escaped, false);
+  assert.match(res.out, /seatbelt-ok/);
 });
 
 test('arsenal I/O is a sealed exchange and plaintext stdout is refused', () => {

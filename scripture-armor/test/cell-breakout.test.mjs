@@ -84,7 +84,12 @@ test('SOFT substrate is pivot_root, not bwrap', () => {
 
 test('chroot breakout cannot read a host sentinel', async (t) => {
   const soft = probeCells().soft;
-  if (!soft.available) { t.skip('SOFT cell substrate unavailable: ' + soft.missing.join(', ')); return; }
+  if (!soft.available) {
+    const why = 'SOFT cell substrate unavailable: ' + soft.missing.join(', ');
+    if (process.env.CI) throw new Error(why);
+    t.skip(why);
+    return;
+  }
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-cell-break-'));
   const staging = createStaging(root, 'break');
   const sentinel = path.join(root, 'HOST-SENTINEL');

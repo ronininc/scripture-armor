@@ -353,7 +353,7 @@ export function acceptArsenalResult(boxRoot, host, boxPub) {
   return { code: opened.code ?? null, out: opened.out };
 }
 
-function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [], allowAddrs = [] }) {
+export function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [], allowAddrs = [] }) {
   return new Promise((resolve) => {
     let out = '';
     let settled = false;
@@ -383,7 +383,8 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none
       const boundary = path.join(ARMOR_ROOT, 'arsenal-boundary.mjs');
       const wrapped = sandboxedArgv([process.execPath, boundary, boxRoot], armorRoot, process.platform, fs.existsSync, {
         scratch, network, extraWrite: [...extraWrite, path.join(boxRoot, 'out')], allowAddrs,
-        extraExecutables: argv.filter((a) => typeof a === 'string'), readRoots: [boxRoot],
+        extraExecutables: argv.filter((a) => typeof a === 'string'),
+        readRoots: [path.join(boxRoot, 'in'), path.join(boxRoot, 'keys')],
       });
       if (!wrapped) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
       child = spawn(wrapped[0], wrapped.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });

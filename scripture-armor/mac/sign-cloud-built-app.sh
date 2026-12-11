@@ -55,6 +55,9 @@ test -n "$BASELINE" || { echo "release refused: SCRIPTURE_BUILD_ATTESTATION must
 case "$BASELINE" in
   "$APP"|"$APP"/*) echo "release refused: build attestation is inside the app" >&2; exit 1 ;;
 esac
+# Whole .app. Armor rules match under Contents/Resources/armor/.
+# Product Mach-O (MacOS/, tools/jdk, tools/ghidra, bundled node) may ship.
+# A stray Mach-O, ELF, PE, WASM, or unpinned colosseum file is refused.
 if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$APP" --policy "$ARMOR"; then
   echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
   exit 1
