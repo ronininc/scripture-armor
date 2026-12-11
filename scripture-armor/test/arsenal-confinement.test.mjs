@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason } from '../arsenal-runner.mjs';
+import { sandboxProfile, sandboxedArgv, probeEntryPoint, hostCanary, assertDenyDefaultProfile, validateTarget, addressBlockReason, prepareArsenalBox, acceptArsenalResult } from '../arsenal-runner.mjs';
 
 const mac = process.platform === 'darwin' && fs.existsSync('/usr/bin/sandbox-exec');
 const tmp = (p) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
@@ -141,4 +141,26 @@ test('targets: scheme, dash host, loopback, RFC1918, ULA, link-local, metadata, 
   const ok = await validateTarget('http://1.1.1.1/x');
   assert.deepEqual(ok.addresses, ['1.1.1.1']);
   assert.equal(addressBlockReason('8.8.8.8'), null);
+});
+
+test('arsenal I/O is a sealed exchange and plaintext stdout is refused', () => {
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-box-'));
+  const scratch = path.join(box, 'scratch');
+  fs.mkdirSync(scratch);
+  try {
+    const prepared = prepareArsenalBox(box, {
+      argv: [process.execPath, '-e', 'console.log("sealed-out")'],
+      env: { PATH: process.env.PATH || '/usr/bin:/bin' },
+      cwd: scratch,
+      outputCap: 1000,
+    });
+    const boundary = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'arsenal-boundary.mjs');
+    const ran = spawnSync(process.execPath, [boundary, box], { encoding: 'utf8' });
+    assert.equal(ran.status, 0, ran.stderr);
+    const opened = acceptArsenalResult(box, prepared.host, prepared.boxPub);
+    assert.match(opened.out, /sealed-out/);
+    fs.rmSync(path.join(box, 'out', 'result.wrap'));
+    fs.writeFileSync(path.join(box, 'out', 'plain.txt'), 'escaped');
+    assert.throws(() => acceptArsenalResult(box, prepared.host, prepared.boxPub), /sealed exchange/);
+  } finally { fs.rmSync(box, { recursive: true, force: true }); }
 });

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { probeCells, createStaging, stagePayload, runSoftCell, destroyStaging, softStaticMissing } from '../cell.mjs';
 
 const PAYLOAD = `
@@ -20,6 +21,50 @@ try { mounts = fs.readFileSync('/proc/self/mountinfo', 'utf8'); } catch {}
 const boundExec = mounts.includes('exec-daemon') ? 'BOUND' : 'ABSENT';
 console.log('host:' + host + ' chroot:' + chroot + ' execdir:' + boundExec);
 `;
+
+test('seccomp filter rejects a new user namespace, x32, and still allows getpid', () => {
+  const filter = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'cell-seccomp.py');
+  const inner = fs.readFileSync(new URL('../linux-review-inner.sh', import.meta.url), 'utf8');
+  assert.match(inner, /cell-seccomp\.py/);
+  const probe = `
+import ctypes, os
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+CLONE_NEWUSER = 0x10000000
+machine = os.uname().machine
+unshare_nr = 272 if machine == 'x86_64' else 97
+clone_nr = 56 if machine == 'x86_64' else 220
+def call(nr, *args):
+    r = libc.syscall(nr, *args)
+    err = ctypes.get_errno()
+    ctypes.set_errno(0)
+    return r, err
+print('unshare', *call(unshare_nr, CLONE_NEWUSER))
+print('x32', *call(0x40000000 + 39))
+print('clone', *call(clone_nr, CLONE_NEWUSER, 0, 0, 0, 0))
+print('clone3', *call(435, 0))
+print('getpid', os.getpid())
+`;
+  const openProbe = `
+import ctypes, os
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.restype = ctypes.c_long
+CLONE_NEWUSER = 0x10000000
+unshare_nr = 272 if os.uname().machine == 'x86_64' else 97
+r = libc.syscall(unshare_nr, CLONE_NEWUSER)
+print('unshare', r, ctypes.get_errno())
+`;
+  const open = spawnSync('/usr/bin/python3', ['-c', openProbe], { encoding: 'utf8' });
+  assert.equal(open.status, 0, open.stderr);
+  assert.match(open.stdout, /unshare -?0 /);
+  const held = spawnSync('/usr/bin/python3', [filter, '--', '/usr/bin/python3', '-c', probe], { encoding: 'utf8' });
+  assert.equal(held.status, 0, held.stderr);
+  assert.match(held.stdout, /unshare -1 1/);
+  assert.match(held.stdout, /x32 -1 1/);
+  assert.match(held.stdout, /clone -1 1/);
+  assert.match(held.stdout, /clone3 -1 38/);
+  assert.match(held.stdout, /getpid [1-9]/);
+});
 
 test('SOFT readiness fails closed without python3 and the cell caps /tmp', () => {
   const missing = softStaticMissing({ exists: (p) => p !== '/usr/bin/python3', whichBin: () => '/bin/true', uid: 0 });

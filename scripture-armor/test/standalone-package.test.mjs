@@ -26,18 +26,40 @@ test('release signing refreshes Mach-O hashes only, and refuses a changed file s
         { path: 'tools/ghidra/native-bin', size: before.length, sha256: hash(before) },
       ],
     }));
+    const baseline = path.join(os.tmpdir(), `armor-att-${process.pid}.json`);
+    fs.writeFileSync(baseline, JSON.stringify({
+      schema: 'scripture-armor.build-attestation/1',
+      files: [
+        { path: 'readme.txt', kind: 'file', size: 6, sha256: hash('hello\n') },
+        { path: 'tools/ghidra/native-bin', kind: 'macho', size: before.length, sha256: hash(before) },
+      ],
+    }));
     const signed = Buffer.concat([before, Buffer.from('signed')]);
     fs.writeFileSync(payload, signed);
-    assert.equal(refreshBundleManifest(temp), 2);
+    assert.equal(refreshBundleManifest(temp, { baseline }), 2);
     const manifest = JSON.parse(fs.readFileSync(path.join(temp, 'BUNDLE.json'), 'utf8'));
     assert.deepEqual(manifest.files.map((record) => record.path), ['readme.txt', 'tools/ghidra/native-bin']);
     assert.equal(manifest.files.find((r) => r.path.endsWith('native-bin')).sha256, hash(signed));
     assert.equal(manifest.files.some((r) => r.path === 'BUNDLE.json'), false);
     fs.writeFileSync(path.join(temp, 'readme.txt'), 'changed\n');
-    assert.throws(() => refreshBundleManifest(temp), /non-Mach-O content changed/);
+    assert.throws(() => refreshBundleManifest(temp, { baseline }), /non-Mach-O content changed/);
     fs.writeFileSync(path.join(temp, 'readme.txt'), 'hello\n');
+    fs.writeFileSync(path.join(temp, 'readme.txt'), Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 9, 9, 9, 9]));
+    assert.throws(() => refreshBundleManifest(temp, { baseline }), /non-Mach-O content changed/);
+    fs.writeFileSync(path.join(temp, 'readme.txt'), 'hello\n');
+    const inside = path.join(temp, 'swapped-attestation.json');
+    fs.copyFileSync(baseline, inside);
+    assert.throws(() => refreshBundleManifest(temp, { baseline: inside }), /inside the bundle/);
+    fs.rmSync(inside, { force: true });
+    fs.writeFileSync(path.join(temp, 'BUNDLE.json'), JSON.stringify({
+      schema: 'scripture-armor.standalone-bundle/1', version: 'test', files: [
+        { path: 'readme.txt', kind: 'macho', size: 1, sha256: 'ab'.repeat(32) },
+      ],
+    }));
+    assert.equal(refreshBundleManifest(temp, { baseline }), 2);
     fs.writeFileSync(path.join(temp, 'extra.txt'), 'nope');
-    assert.throws(() => refreshBundleManifest(temp), /file set does not match/);
+    assert.throws(() => refreshBundleManifest(temp, { baseline }), /file set does not match/);
+    fs.rmSync(baseline, { force: true });
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 

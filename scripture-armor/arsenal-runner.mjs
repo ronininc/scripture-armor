@@ -19,7 +19,8 @@ import dns from 'node:dns/promises';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { pqAvailable } from './armor.mjs';
+import { pqAvailable, generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock } from './armor.mjs';
+import { createPqcWrapCore } from './pqc-wrap.mjs';
 
 const ARMOR_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PROBE_TIMEOUT_MS = 4000;
@@ -262,9 +263,9 @@ function remoteAllow(proto, port, addrs) {
   return addrs.filter((a) => net.isIP(a) === 4).map((a) => `(allow network-outbound (remote ${proto} "${a}:${port}"))`);
 }
 
-export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir(), executables = [], allowAddrs = [] }) {
+export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrite = [], home = os.homedir(), executables = [], allowAddrs = [], readRoots = [] }) {
   const r = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
-  const reads = [armorRoot, scratch, ...extraWrite, '/System', '/usr/lib', '/usr/share', '/private/var/db/dyld', '/private/var/db/timezone', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
+  const reads = [armorRoot, scratch, ...readRoots, ...extraWrite, '/System', '/usr/lib', '/usr/share', '/private/var/db/dyld', '/private/var/db/timezone', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
   for (const root of RUNTIME_LIB_ROOTS) if (fs.existsSync(root)) reads.push(root);
   for (const bin of executables) {
     const prefix = prefixFor(bin);
@@ -305,12 +306,44 @@ export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrit
   ];
   return assertDenyDefaultProfile(lines.join('\n'));
 }
-export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [], allowAddrs = [] } = {}) {
+export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [], allowAddrs = [], extraExecutables = [], readRoots = [] } = {}) {
   if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return null;
   if (process.getuid?.() === 0) return null;
-  const executables = argv.filter((a, i) => i === 0 || (typeof a === 'string' && a.startsWith('/')));
-  const profile = sandboxProfile({ armorRoot, scratch, network, extraWrite, executables, allowAddrs });
+  const executables = [...argv.filter((a, i) => i === 0 || (typeof a === 'string' && a.startsWith('/'))), ...extraExecutables];
+  const profile = sandboxProfile({ armorRoot, scratch, network, extraWrite, executables, allowAddrs, readRoots });
   return ['/usr/bin/sandbox-exec', '-p', profile, ...argv];
+}
+
+// Seal the tool's argv and env to an ephemeral box identity, and accept
+// only a result that box identity seals back. Plain stdout is not a result.
+export function prepareArsenalBox(boxRoot, { argv, env, cwd, outputCap }) {
+  fs.mkdirSync(path.join(boxRoot, 'in'), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.join(boxRoot, 'out'), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.join(boxRoot, 'keys'), { recursive: true, mode: 0o700 });
+  const hostRec = generateIdentityRecord('arsenal-host');
+  const boxRec = generateIdentityRecord('arsenal-box');
+  const host = identityFromRecord(hostRec);
+  const boxPub = parsePublicBlock(publicBlock(boxRec));
+  const toBox = createPqcWrapCore({ me: host, peer: boxPub });
+  const envelope = toBox.wrapPayload(Buffer.from(JSON.stringify({ argv, env, cwd, outputCap })));
+  fs.writeFileSync(path.join(boxRoot, 'in', 'request.wrap'), JSON.stringify(envelope), { mode: 0o600 });
+  fs.writeFileSync(path.join(boxRoot, 'keys', 'box-identity.json'), JSON.stringify(boxRec), { mode: 0o600 });
+  fs.writeFileSync(path.join(boxRoot, 'keys', 'host.block'), publicBlock(hostRec), { mode: 0o600 });
+  return { host, boxPub };
+}
+
+export function acceptArsenalResult(boxRoot, host, boxPub) {
+  const resultPath = path.join(boxRoot, 'out', 'result.wrap');
+  if (!fs.existsSync(resultPath)) throw new Error('arsenal result was not a sealed exchange');
+  const fromBox = createPqcWrapCore({ me: host, peer: boxPub });
+  let opened;
+  try {
+    opened = JSON.parse(fromBox.unwrapPayload(JSON.parse(fs.readFileSync(resultPath, 'utf8'))).toString('utf8'));
+  } catch (e) {
+    throw new Error('arsenal result failed PQC verification: ' + e.message);
+  }
+  if (!opened || typeof opened.out !== 'string') throw new Error('arsenal result was not a sealed exchange');
+  return { code: opened.code ?? null, out: opened.out };
 }
 
 function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [], allowAddrs = [] }) {
@@ -326,7 +359,7 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none
     // The decoy sits in the parent of cwd, a path a tool reaches with `..`,
     // not in a temp folder the tool has no name for. `scratch` is ignored
     // so the tool's own output does not look like an escape.
-    canary = hostCanary({ near: runRoot, ignoreNames: ['scratch'] });
+    canary = hostCanary({ near: runRoot, ignoreNames: ['scratch', 'box'] });
     const cleanup = () => {
       if (canary) canary.drop();
       try { fs.rmSync(runRoot, { recursive: true, force: true }); } catch { /* temp litter is not a run failure */ }
@@ -338,14 +371,33 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none
       const run = sandboxedArgv(argv, armorRoot, process.platform, fs.existsSync, { scratch, network, extraWrite, allowAddrs });
       if (!run) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
       if (!pqAvailable()) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'PQC runtime is required for arsenal runs and is not available', escaped: false }); return; }
-      child = spawn(run[0], run.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+      const boxRoot = path.join(runRoot, 'box');
+      const sealed = prepareArsenalBox(boxRoot, { argv, env, cwd: scratch, outputCap });
+      const boundary = path.join(ARMOR_ROOT, 'arsenal-boundary.mjs');
+      const wrapped = sandboxedArgv([process.execPath, boundary, boxRoot], armorRoot, process.platform, fs.existsSync, {
+        scratch, network, extraWrite: [...extraWrite, path.join(boxRoot, 'out')], allowAddrs,
+        extraExecutables: argv.filter((a) => typeof a === 'string'), readRoots: [boxRoot],
+      });
+      if (!wrapped) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
+      child = spawn(wrapped[0], wrapped.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+      child.box = sealed;
     } catch { cleanup(); resolve({ code: null, out: '', timedOut: false, escaped: true }); return; }
     const done = (code, timedOut) => {
       if (settled) return;
       settled = true;
       const escaped = !canary || canary.changed();
+      let toolCode = code;
+      let toolOut = '';
+      let sealed = true;
+      if (!escaped && child && child.box) {
+        try {
+          const opened = acceptArsenalResult(path.join(runRoot, 'box'), child.box.host, child.box.boxPub);
+          toolCode = opened.code;
+          toolOut = opened.out;
+        } catch { sealed = false; }
+      }
       cleanup();
-      resolve({ code, out, timedOut, escaped });
+      resolve({ code: toolCode, out: toolOut, timedOut, escaped, sealed });
     };
     const killGroup = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* already gone */ } } };
     const timer = setTimeout(() => { killGroup(); done(null, true); }, timeoutMs);
@@ -356,15 +408,12 @@ function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none
   });
 }
 
-function readNoAtime(file) {
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOATIME || 0));
-  try { return fs.readFileSync(fd); } catch { return null; } finally { try { fs.closeSync(fd); } catch { /* already closed */ } }
-}
-
 // Tripwire. The decoy lives where the tool can plausibly reach it (the
-// parent of its cwd when `near` is that parent). Access (atime) and
-// modification both trip it. If the decoy cannot be armed or re-checked,
-// changed() is true — fail closed, never treat a missing tripwire as clean.
+// parent of its cwd when `near` is that parent). The fingerprint is the
+// name, type, size, mtime, mode, and content hash. atime is not included:
+// macOS has no O_NOATIME, so reading the decoy on APFS would change atime
+// and false-trip. If the decoy cannot be armed or re-checked, changed()
+// is true — fail closed, never treat a missing tripwire as clean.
 export function hostCanary({ near = null, ignoreNames = [] } = {}) {
   let dir = null;
   let owned = false;
@@ -377,10 +426,10 @@ export function hostCanary({ near = null, ignoreNames = [] } = {}) {
       if (ignore.has(name)) continue;
       const abs = path.join(dir, name);
       const st = fs.lstatSync(abs);
-      const atime = st.atimeMs;
-      const bytes = st.isFile() ? readNoAtime(abs) : null;
+      let bytes = null;
+      if (st.isFile()) { try { bytes = fs.readFileSync(abs); } catch { bytes = null; } }
       const hash = bytes ? crypto.createHash('sha256').update(bytes).digest('hex') : '-';
-      rows.push([name, st.isDirectory() ? 'd' : st.isSymbolicLink() ? 'l' : 'f', st.size, st.mtimeMs, atime, st.mode, hash].join('\0'));
+      rows.push([name, st.isDirectory() ? 'd' : st.isSymbolicLink() ? 'l' : 'f', st.size, st.mtimeMs, st.mode, hash].join('\0'));
     }
     return crypto.createHash('sha256').update(rows.join('\n')).digest('hex');
   };
@@ -538,6 +587,9 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       if (probe.refused) {
         record(tool.id, stage, 'skipped', 'Not run — ' + probe.refused + '; arsenal tools never run unconfined.');
         skipped += 1;
+      } else if (probe.sealed === false) {
+        record(tool.id, stage, 'failed', 'The tool result was not a sealed exchange across the sandbox boundary and was refused.');
+        failed += 1;
       } else if (escaped) {
         record(tool.id, stage, 'failed', 'Tripwire — the tool changed a host path outside its sandbox; its result is discarded.');
         failed += 1;
@@ -583,6 +635,9 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
     if (run.refused) {
       record(tool.id, stage, 'skipped', 'Not run — ' + run.refused + '; arsenal tools never run unconfined.');
       skipped += 1;
+    } else if (run.sealed === false) {
+      record(tool.id, stage, 'failed', 'The tool result was not a sealed exchange across the sandbox boundary and was refused.');
+      failed += 1;
     } else if (escaped) {
       record(tool.id, stage, 'failed', 'Tripwire — the tool changed a host path outside its sandbox; its result is discarded.');
       failed += 1;

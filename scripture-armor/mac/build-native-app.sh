@@ -53,6 +53,8 @@ set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
 if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
+ATTESTATION="$ICON_TMP/build-attestation.json"
+mv "$RESOURCES/armor.attestation.json" "$ATTESTATION"
 
 cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -116,7 +118,10 @@ ENTXML
 </dict></plist>
 ENTXML
   # Never skip. Policy is the repo copy, not the staged bundle.
-  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$RESOURCES/armor" --policy "$ARMOR"; then
+  case "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}" in
+    "$OUT"|"$OUT"/*) echo "release refused: build attestation is inside the app" >&2; exit 1 ;;
+  esac
+  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR"; then
     echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
     exit 1
   fi
@@ -149,7 +154,7 @@ ENTXML
   # codesign changes the bytes of every nested Mach-O. Refresh the payload
   # integrity manifest after that mutation so first launch verifies the exact
   # signed binaries that ship, not their pre-signing inputs.
-  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor"
+  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor" --baseline "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}"
   codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
   if ! codesign --verify --deep --strict --verbose=4 "$OUT"; then
     printf 'release refused: strict signature verification failed for %s\n' "$OUT" >&2

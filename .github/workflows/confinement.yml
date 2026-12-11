@@ -1,0 +1,35 @@
+name: Confinement
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-cell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: User-namespace helper
+        run: sudo apt-get update && sudo apt-get install -y uidmap
+      - name: Cell, wrap, and allowlist tests
+        working-directory: scripture-armor
+        run: node --test test/cell-breakout.test.mjs test/pqc-wrap-strict.test.mjs test/bundle-exclusions.test.mjs test/arsenal-confinement.test.mjs test/standalone-package.test.mjs
+
+  macos-seatbelt:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Seatbelt and arsenal confinement
+        working-directory: scripture-armor
+        run: node --test test/arsenal-confinement.test.mjs test/cell-breakout.test.mjs

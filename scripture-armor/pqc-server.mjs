@@ -34,6 +34,7 @@
 // otherwise.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { loadIdentity, parsePublicBlock } from './armor.mjs';
 import {
@@ -49,16 +50,67 @@ import {
 
 export const PQC_REPLAY_MAX = 4096;
 
-export function createReplayCache({ max = PQC_REPLAY_MAX, freshnessMs = PQC_FRESHNESS_MS } = {}) {
+// Replay store. Methods are synchronous: finish the I/O before returning.
+//   prune(now) -> void
+//   has(key) -> boolean
+//   size() -> number of unexpired entries
+//   put(key, expiresAt) -> void
+// The key is clientSealFp + "\\0" + request id. A full cache refuses the
+// new id. It does not evict an unexpired one.
+// One process-local file does not coordinate multiple server processes.
+// More than one instance must share a store (Redis, KV, or anything with
+// this shape). Without that, a second instance can accept a replay.
+export function createMemoryReplayStore() {
   const seen = new Map();
   return {
-    size: () => seen.size,
-    check(id, ts, now = Date.now()) {
-      for (const [key, exp] of seen) if (exp <= now) seen.delete(key);
+    prune(now) { for (const [key, exp] of seen) if (exp <= now) seen.delete(key); },
+    has(key) { return seen.has(key); },
+    size() { return seen.size; },
+    put(key, expiresAt) { seen.set(key, expiresAt); },
+  };
+}
+
+export function createFileReplayStore(file) {
+  const load = () => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  };
+  const save = (obj) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(obj), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    try { fs.chmodSync(file, 0o600); } catch { /* best effort */ }
+  };
+  return {
+    prune(now) {
+      const obj = load();
+      let changed = false;
+      for (const key of Object.keys(obj)) if (!(obj[key] > now)) { delete obj[key]; changed = true; }
+      if (changed) save(obj);
+    },
+    has(key) { return Object.prototype.hasOwnProperty.call(load(), key); },
+    size() { return Object.keys(load()).length; },
+    put(key, expiresAt) { const obj = load(); obj[key] = expiresAt; save(obj); },
+  };
+}
+
+export function defaultReplayStorePath() {
+  return path.join(os.tmpdir(), 'scripture-armor-pqc-replay.json');
+}
+
+export function createReplayCache({ max = PQC_REPLAY_MAX, freshnessMs = PQC_FRESHNESS_MS, store = createMemoryReplayStore() } = {}) {
+  return {
+    check(clientFp, id, ts, now = Date.now()) {
+      if (!clientFp) throw new Error('pqc-server: replay cache requires the client key fingerprint — refused');
+      store.prune(now);
       if (Math.abs(now - ts) > freshnessMs) throw new Error('pqc-server: stale timestamp — refused');
-      if (seen.has(id)) throw new Error('pqc-server: replayed request — refused');
-      while (seen.size >= max) seen.delete(seen.keys().next().value);
-      seen.set(id, now + freshnessMs);
+      const key = `${clientFp}\0${id}`;
+      if (store.has(key)) throw new Error('pqc-server: replayed request — refused');
+      if (store.size() >= max) throw new Error('pqc-server: replay cache is full — refused');
+      store.put(key, now + freshnessMs);
     },
   };
 }
@@ -71,7 +123,7 @@ export const PQC_SERVER_CLIENTS_FILENAME = 'pqc-wrap-clients.json';
 // (parsePublicBlock results) it accepts envelopes from. One wrap
 // core is built per pinned client, so every cryptographic check is
 // the client's own shipped core check, with the roles swapped.
-export function createPqcServer({ me, clients } = {}) {
+export function createPqcServer({ me, clients, store, storePath } = {}) {
   if (!Array.isArray(clients) || clients.length === 0) {
     throw new Error('pqc-server: at least one pinned client block is required — a server that can open nothing must not run inert');
   }
@@ -89,7 +141,7 @@ export function createPqcServer({ me, clients } = {}) {
   // Open one request envelope from a pinned client. Returns the
   // plaintext bytes and the pinned client it came from (by
   // fingerprint — never by a name the frame asserts).
-  const replay = createReplayCache();
+  const replay = createReplayCache({ store: store || createFileReplayStore(storePath || defaultReplayStorePath()) });
   function unwrapRequest(envelope, now = Date.now()) {
     if (!envelope || envelope.schema !== PQC_WRAP_SCHEMA || !envelope.frame) {
       throw new Error('pqc-server: not a pqc-wrap envelope — refused');
@@ -102,7 +154,7 @@ export function createPqcServer({ me, clients } = {}) {
       throw new Error('pqc-server: the sender is not a pinned client — refused');
     }
     const opened = openExchange(entry.core, envelope, { now });
-    replay.check(opened.id, opened.ts, now);
+    replay.check(entry.core.peerSealFp, opened.id, opened.ts, now);
     return { plaintext: opened.body, requestId: opened.id, clientSealFp: entry.core.peerSealFp, clientKemFp: entry.core.peerKemFp };
   }
 
@@ -161,7 +213,8 @@ export function loadPqcServerConfig({ identityDir, env = process.env } = {}) {
   }
   const clients = list.map((entry) => parsePublicBlock(typeof entry === 'string' ? entry : entry?.block));
   const me = loadIdentity(identityDir);
-  const server = createPqcServer({ me, clients });
+  const storePath = env.SCRIPTURE_ARMOR_PQC_REPLAY_STORE || path.join(identityDir, 'pqc-replay.json');
+  const server = createPqcServer({ me, clients, storePath });
   return { server, clientsPath, clientCount: clients.length };
 }
 

@@ -41,16 +41,15 @@
 // With the flag on, a missing identity, an unreadable or invalid peer
 // block, or a PQ-less runtime refuses at startup with the reason named:
 // wrapped egress never degrades silently into plaintext. Every response
-// on that seam is required to be wrapped (requireWrappedResponses
-// defaults true) and to echo the request id sealed inside the payload.
+// on that seam is required to be wrapped, and to echo the request id
+// sealed inside the payload.
 //
 // The isolation box and the arsenal do not consult this flag. The box
-// always seals v4 envelopes and refuses anything else. Arsenal runs
-// require a PQC-capable runtime and refuse to start without one.
-// On-disk v1–v3 packages still open through armor.mjs unsealFileKey,
-// which is the explicit legacy-read path; this module never calls it
-// that way. A transport frame here must be v4, with kem_ct, sig_pq,
-// and kem_alg ML-KEM-768. There is no classical fallback.
+// always seals v4 envelopes and refuses anything else. Arsenal tool
+// I/O is sealed across the seatbelt by arsenal-runner. On-disk v1–v3
+// packages still open through armor.mjs unsealLegacyFileKey. This
+// module calls unsealFileKey, which is strict v4. There is no
+// classical fallback.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -142,7 +141,7 @@ export function createPqcWrapCore({ me, peer } = {}) {
     if (!verifyFrameSignature(frame, body)) {
       throw new Error('pqc-wrap: envelope signature verification failed (Ed25519 + ML-DSA-65 dual signature) — refused');
     }
-    const fileKey = unsealFileKey(me, frame, { requireV4: true });
+    const fileKey = unsealFileKey(me, frame);
     return openSealedFile(fileKey, frame, payload);
   }
 
@@ -213,11 +212,9 @@ export function openExchange(core, envelope, { expectId, now = Date.now(), fresh
   return { id: msg.id, ts: msg.ts, body: Buffer.from(String(msg.body || ''), 'base64') };
 }
 
-// requireWrappedResponses: refuse ANY unmarked response from the peer.
-// Default true. Independently of it, a response to a SEALED request must
-// itself be sealed — a peer that took a wrapped body and answered in
-// plaintext is refused, never trusted (Sentinel must-fix 2026-12-09).
-export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN, requireWrappedResponses = true } = {}) {
+// A response to a sealed request must itself be sealed. An unmarked
+// answer is refused. There is no switch that accepts plaintext.
+export function createPqcWrappedFetch({ core, fetchImpl = globalThis.fetch, peerOrigin = PQC_WRAP_PEER_ORIGIN } = {}) {
   if (!core || typeof core.wrapPayload !== 'function' || typeof core.unwrapPayload !== 'function') {
     throw new Error('pqc-wrap: createPqcWrappedFetch requires a wrap core');
   }

@@ -34,7 +34,8 @@ test('staging removes excluded payloads from the copy, never the source, and kee
       assert.ok(!fs.existsSync(path.join(staged, e.path)), 'staged: ' + e.path);
       assert.ok(fs.existsSync(path.join(root, e.path)), 'source untouched: ' + e.path);
     }
-    assert.ok(fs.existsSync(path.join(staged, 'tools/colosseum/run-alongside/sliver/server/main.go')));
+    assert.ok(!fs.existsSync(path.join(staged, 'tools/colosseum/run-alongside/sliver/server/main.go')), 'unpinned source is not staged');
+    assert.ok(fs.existsSync(path.join(root, 'tools/colosseum/run-alongside/sliver/server/main.go')), 'source untouched');
     // Owner ruling 2026-12-09: every prebuilt atomics/*/bin is excluded; the source copy stays.
     assert.ok(!fs.existsSync(path.join(staged, 'tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin')));
     assert.ok(fs.existsSync(path.join(root, 'tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/darwin/test_upx')));
@@ -98,25 +99,23 @@ test('allowlist staging: unbound trees and non-reference files never reach the s
   assert.equal(allow.allowsFile('tools/colosseum/foldable/sudo-killer/SudoKiller.sh'), false);
   assert.equal(allow.allowsFile('tools/colosseum/run-alongside/nanodump/source/nanodump.c'), false);
   assert.equal(allow.allowsFile('tools/colosseum/foldable/ysoserial-net/README.md'), false);
-  assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/T1003.yaml'), true);
+  assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/T1003.yaml'), false);
   assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/src/x.dll'), false);
   assert.equal(allow.allowsFile('tools/colosseum/foldable/atomic-red-team/atomics/T1003/src/x.ps1'), false);
-  assert.equal(allow.allowsFile('tools/colosseum/MANIFEST.json'), true);
+  assert.equal(allow.allowsFile('tools/colosseum/MANIFEST.json'), false);
   assert.equal(allow.allowsFile('tools/colosseum/stray.bin'), false);
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-allow-'));
   try {
     for (const f of ['bundle-exclude-manifest.json', 'bundle-allowlist.json', 'tool-registry.json']) fs.copyFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', f), path.join(out, f));
     touch(path.join(out, 'tools/colosseum/MANIFEST.json'), '{}');
-    const listed = verifyStagedAllowlist(out);
-    assert.equal(listed.colosseum, true);
-    assert.ok(listed.files >= 1);
+    assert.throws(() => verifyStagedAllowlist(out), /unpinned/);
     touch(path.join(out, 'tools/colosseum/foldable/sudo-killer/res/credHarvest'));
-    assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
+    assert.throws(() => verifyStagedAllowlist(out), /unpinned/);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
 test('opaque prebuilt executables (ELF / PE / Mach-O) never stay in the staged arsenal; Java classes do', async () => {
-  const { applyBundleExclusions, loadBundleExcludeManifest, executableMagic, verifyStagedAllowlist } = await import('../build-standalone.mjs');
+  const { applyBundleExclusions, loadBundleExcludeManifest, loadBundleAllowlist, executableMagic, verifyStagedAllowlist } = await import('../build-standalone.mjs');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-magic-'));
   try {
     const T = 'tools/colosseum/run-alongside/sliver/';
@@ -132,9 +131,15 @@ test('opaque prebuilt executables (ELF / PE / Mach-O) never stay in the staged a
     for (const n of ['a.elf', 'b.exe', 'c.macho', 'd.fat']) assert.ok(!fs.existsSync(path.join(out, T + n)), n);
     for (const n of ['E.class', 'readme.md']) assert.ok(fs.existsSync(path.join(out, T + n)), n);
     for (const f of ['bundle-exclude-manifest.json', 'bundle-allowlist.json', 'tool-registry.json']) fs.copyFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', f), path.join(out, f));
-    verifyStagedAllowlist(out);
+    const allow = loadBundleAllowlist();
+    const pins = new Map();
+    for (const name of ['E.class', 'readme.md']) {
+      const rel = T + name;
+      pins.set(rel, crypto.createHash('sha256').update(fs.readFileSync(path.join(out, rel))).digest('hex'));
+    }
+    verifyStagedAllowlist(out, { allowlist: { ...allow, pins } });
     put('late.bin', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]));
-    assert.throws(() => verifyStagedAllowlist(out), /outside the bundle allowlist/);
+    assert.throws(() => verifyStagedAllowlist(out, { allowlist: { ...allow, pins } }), /unpinned/);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -147,13 +152,16 @@ test('a .wasm or .bin stray inside an allowlisted tree fails verify, and a tampe
     touch(wasm, 'not a real module');
     touch(bin, '');
     fs.writeFileSync(path.join(out, 'bundle-allowlist.json'), JSON.stringify({ schema: 'scripture-armor.bundle-allowlist/1', colosseumTopFiles: ['donut.wasm'], registryBound: false, reference: [], pins: [{ path: 'tools/colosseum/run-alongside/sliver/donut.wasm', sha256: '0'.repeat(64) }] }));
-    assert.throws(() => verifyStagedAllowlist(out), /denied extension \.wasm|denied extension \.bin/);
+    assert.throws(() => verifyStagedAllowlist(out), /unpinned|denied extension/);
+    const dll = path.join(out, 'tools/jdk/update.dll');
+    touch(dll, 'x');
+    assert.match(stagedFileViolation('tools/jdk/update.dll', dll, { allowlist: loadBundleAllowlist(), manifest: loadBundleExcludeManifest() }), /denied extension \.dll/);
     const allow = loadBundleAllowlist();
     const manifest = loadBundleExcludeManifest();
     const blob = crypto.randomBytes(4000).toString('base64');
-    const embedded = path.join(out, 'tools/colosseum/run-alongside/sliver/note_embedded.py');
-    touch(embedded, `PAYLOAD = "${blob}"\n`);
-    assert.match(stagedFileViolation('tools/colosseum/run-alongside/sliver/note_embedded.py', embedded, { allowlist: allow, manifest }), /embedded payload/);
+    const embedded = path.join(out, 'tools/notes/note_embedded.py');
+    touch(embedded, 'x'.repeat(1100 * 1024) + `\nPAYLOAD = "${blob}"\n`);
+    assert.match(stagedFileViolation('tools/notes/note_embedded.py', embedded, { allowlist: allow, manifest }), /embedded payload/);
     const kept = path.join(out, 'tools/colosseum/run-alongside/sliver/kept.wasm');
     const bytes = Buffer.from('kept-wasm');
     touch(kept);
@@ -175,20 +183,31 @@ test('a .wasm or .bin stray inside an allowlisted tree fails verify, and a tampe
       { path: 'tool', size: macho.length, mode: 0o755, sha256: crypto.createHash('sha256').update(macho).digest('hex') },
     ];
     fs.writeFileSync(path.join(bundle, 'BUNDLE.json'), JSON.stringify({ schema: 'scripture-armor.standalone-bundle/1', files }) + '\n');
-    assert.equal(typeof refreshBundleManifest(bundle), 'number');
+    const baseline = path.join(os.tmpdir(), `armor-base-${process.pid}-${Date.now()}.json`);
+    fs.writeFileSync(baseline, JSON.stringify({
+      schema: 'scripture-armor.build-attestation/1',
+      files: [
+        { path: 'readme.txt', kind: 'file', size: 6, mode: 0o644, sha256: files[0].sha256 },
+        { path: 'tool', kind: 'macho', size: macho.length, mode: 0o755, sha256: files[1].sha256 },
+      ],
+    }));
+    assert.equal(typeof refreshBundleManifest(bundle, { baseline }), 'number');
     fs.writeFileSync(path.join(bundle, 'readme.txt'), 'changed\n');
-    assert.throws(() => refreshBundleManifest(bundle), /non-Mach-O content changed/);
+    assert.throws(() => refreshBundleManifest(bundle, { baseline }), /non-Mach-O content changed/);
     fs.writeFileSync(path.join(bundle, 'readme.txt'), 'hello\n');
     fs.writeFileSync(path.join(bundle, 'tool'), Buffer.concat([macho, Buffer.from('signed')]));
-    assert.equal(typeof refreshBundleManifest(bundle), 'number');
+    assert.equal(typeof refreshBundleManifest(bundle, { baseline }), 'number');
     fs.writeFileSync(path.join(bundle, 'extra.txt'), 'nope');
-    assert.throws(() => refreshBundleManifest(bundle), /file set does not match/);
+    assert.throws(() => refreshBundleManifest(bundle, { baseline }), /file set does not match/);
+    fs.rmSync(baseline, { force: true });
   } finally { fs.rmSync(bundle, { recursive: true, force: true }); }
 });
 
 test('the cloud sign path never skips verify and narrows entitlements', () => {
   const source = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'mac', 'sign-cloud-built-app.sh'), 'utf8');
-  assert.match(source, /--verify-allowlist "\$APP\/Contents\/Resources\/armor" --policy "\$ARMOR"/);
+  assert.match(source, /--verify-allowlist "\$APP" --policy "\$ARMOR"/);
+  assert.match(source, /SCRIPTURE_BUILD_ATTESTATION/);
+  assert.match(source, /build attestation is inside the app/);
   assert.doesNotMatch(source, /if \[ -d "\$APP\/Contents\/Resources\/armor\/tools\/colosseum" \]/);
   const plist = (marker) => {
     const start = source.indexOf(marker);

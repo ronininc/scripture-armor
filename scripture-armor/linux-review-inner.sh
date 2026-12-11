@@ -101,47 +101,8 @@ if [ "${1:-}" = "--cell" ]; then
   chmod a+rw "$EGRESS" 2>/dev/null || true
   touch "$NEW/cell/egress.sock"
   mount --bind "$EGRESS" "$NEW/cell/egress.sock" || fail "cell-egress"
-  cat > "$NEW/cell/seccomp-exec.py" <<'PY'
-import ctypes, os, platform, struct, sys
-libc = ctypes.CDLL(None, use_errno=True)
-PR_SET_NO_NEW_PRIVS, PR_SET_SECCOMP, SECCOMP_MODE_FILTER = 38, 22, 2
-AUDIT = {"x86_64": 0xC000003E, "aarch64": 0xC00000B7}
-# Block mount/namespace/ptrace/module syscalls. Numbers differ by arch.
-BLOCK = {
-    "x86_64": [165, 166, 155, 161, 272, 308, 101, 246, 320, 175, 313, 176, 321, 323, 304, 310, 311, 298, 163, 428, 429, 442],
-    "aarch64": [40, 39, 41, 51, 97, 268, 117, 104, 294, 105, 273, 106, 280, 282, 265, 270, 271, 241, 428, 429, 442],
-}
-arch = platform.machine()
-if arch not in AUDIT:
-    sys.stderr.write("seccomp: unsupported arch %s\n" % arch)
-    sys.exit(92)
-BPF_LD, BPF_W, BPF_ABS, BPF_JMP, BPF_JEQ, BPF_K, BPF_RET = 0x00, 0x00, 0x20, 0x05, 0x10, 0x00, 0x06
-ALLOW, ERRNO = 0x7FFF0000, 0x00050001  # EPERM
-def insn(code, jt, jf, k):
-    return struct.pack("=HBBI", code, jt, jf, k)
-filt = [insn(BPF_LD | BPF_W | BPF_ABS, 0, 0, 4),
-        insn(BPF_JMP | BPF_JEQ | BPF_K, 1, 0, AUDIT[arch]),
-        insn(BPF_RET | BPF_K, 0, 0, 0),
-        insn(BPF_LD | BPF_W | BPF_ABS, 0, 0, 0)]
-for nr in BLOCK[arch]:
-    filt.append(insn(BPF_JMP | BPF_JEQ | BPF_K, 0, 1, nr))
-    filt.append(insn(BPF_RET | BPF_K, 0, 0, ERRNO))
-filt.append(insn(BPF_RET | BPF_K, 0, 0, ALLOW))
-blob = b"".join(filt)
-class Prog(ctypes.Structure):
-    _fields_ = [("len", ctypes.c_ushort), ("filter", ctypes.POINTER(ctypes.c_char))]
-buf = ctypes.create_string_buffer(blob)
-prog = Prog(len(filt), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
-if libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 or libc.prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, ctypes.byref(prog), 0, 0) != 0:
-    sys.stderr.write("seccomp: filter refused errno %s\n" % ctypes.get_errno())
-    sys.exit(92)
-args = sys.argv[1:]
-if args and args[0] == "--":
-    args = args[1:]
-if not args:
-    sys.exit(92)
-os.execv(args[0], args)
-PY
+  INNER_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+  cp "$INNER_DIR/cell-seccomp.py" "$NEW/cell/seccomp-exec.py" || fail "cell-seccomp-copy"
   chmod 755 "$NEW/cell/seccomp-exec.py" || fail "cell-seccomp-mode"
   cd "$NEW" || fail "cell-cd"
   mkdir -p .old

@@ -107,12 +107,12 @@ const identityDir = assertProductIdentityDir(options.identityDir || defaultIdent
 // Flagship Part 3: PQC wrap on the Ronin-controlled HTTP egress seam.
 // That seam stays off unless SCRIPTURE_ARMOR_PQC_WRAP=1, because the
 // live ronininc.org endpoints cannot unwrap yet. When the flag is on,
-// unmarked responses are refused (requireWrappedResponses defaults
-// true). The isolation box and the arsenal do not consult this flag:
-// the box always seals v4, and arsenal runs require a PQC runtime.
+// unmarked responses are refused. The isolation box always seals v4.
+// Arsenal tool I/O is sealed across the seatbelt by arsenal-runner.
+// This HTTP flag stays off unless SCRIPTURE_ARMOR_PQC_WRAP=1.
 const pqcWrapConfig = loadPqcWrapConfig({ identityDir });
 const egressFetch = pqcWrapConfig.enabled
-  ? createPqcWrappedFetch({ core: pqcWrapConfig.core, fetchImpl: options.fetchImpl || globalThis.fetch, requireWrappedResponses: true })
+  ? createPqcWrappedFetch({ core: pqcWrapConfig.core, fetchImpl: options.fetchImpl || globalThis.fetch })
   : (options.fetchImpl || globalThis.fetch);
 const account = createArmorAccountSession({ sessionStore: options.sessionStore ?? null, fetchImpl: egressFetch, installationProvider: () => ({ ...installationMetadata(identityDir), machineHash: machineHash() }) });
 const nativeReviewToken=options.nativeReviewToken||null;

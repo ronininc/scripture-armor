@@ -8,7 +8,7 @@ import {
   openSealedFile,
   parseScriptureFile,
   sealPlaintext,
-  unsealFileKey,
+  unsealLegacyFileKey,
   verifyFrameSignature,
 } from './armor.mjs';
 
@@ -70,7 +70,7 @@ function verifyOwnPackage(text, identity, expected) {
   if (frame.recipient_seal_fp !== identity.sealFp || frame.recipient_kem_fp !== identity.kemFp) {
     throw new Error('vault import recipient mismatch');
   }
-  const fileKey = unsealFileKey(identity, frame);
+  const fileKey = unsealLegacyFileKey(identity, frame);
   const payload = armorDecode(body, Buffer.from(frame.armor_seed, 'base64'));
   const opened = openSealedFile(fileKey, frame, payload);
   if (!crypto.timingSafeEqual(opened, expected)) throw new Error('vault import round-trip mismatch');

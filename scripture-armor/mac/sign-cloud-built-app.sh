@@ -50,7 +50,12 @@ SIGNED=0
 EXECUTABLES=0
 # Never skip. Policy is the repo copy ($ARMOR), not the staged bundle.
 # Absent colosseum still scans the whole staged tree and passes or fails out loud.
-if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$APP/Contents/Resources/armor" --policy "$ARMOR"; then
+BASELINE=${SCRIPTURE_BUILD_ATTESTATION:-}
+test -n "$BASELINE" || { echo "release refused: SCRIPTURE_BUILD_ATTESTATION must name the build attestation outside the app" >&2; exit 1; }
+case "$BASELINE" in
+  "$APP"|"$APP"/*) echo "release refused: build attestation is inside the app" >&2; exit 1 ;;
+esac
+if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$APP" --policy "$ARMOR"; then
   echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
   exit 1
 fi
@@ -70,7 +75,7 @@ while IFS= read -r file_path; do
   fi
 done < "$MACHO_LIST"
 
-node "$ARMOR/build-standalone.mjs" --refresh-manifest "$APP/Contents/Resources/armor"
+node "$ARMOR/build-standalone.mjs" --refresh-manifest "$APP/Contents/Resources/armor" --baseline "$BASELINE"
 codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
