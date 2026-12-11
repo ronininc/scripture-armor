@@ -323,7 +323,7 @@ export function sandboxedArgv(argv, armorRoot, platform = process.platform, exis
 
 // Seal the tool's argv and env to an ephemeral box identity, and accept
 // only a result that box identity seals back. Plain stdout is not a result.
-export function prepareArsenalBox(boxRoot, { argv, env, cwd, outputCap }) {
+export function prepareArsenalBox(boxRoot, { argv, env, cwd, outputCap, armorRoot, network, extraWrite, allowAddrs }) {
   fs.mkdirSync(path.join(boxRoot, 'in'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(boxRoot, 'out'), { recursive: true, mode: 0o700 });
   fs.mkdirSync(path.join(boxRoot, 'keys'), { recursive: true, mode: 0o700 });
@@ -332,7 +332,9 @@ export function prepareArsenalBox(boxRoot, { argv, env, cwd, outputCap }) {
   const host = identityFromRecord(hostRec);
   const boxPub = parsePublicBlock(publicBlock(boxRec));
   const toBox = createPqcWrapCore({ me: host, peer: boxPub });
-  const envelope = toBox.wrapPayload(Buffer.from(JSON.stringify({ argv, env, cwd, outputCap })));
+  const envelope = toBox.wrapPayload(Buffer.from(JSON.stringify({
+    argv, env, cwd, outputCap, armorRoot, network, extraWrite, allowAddrs,
+  })));
   fs.writeFileSync(path.join(boxRoot, 'in', 'request.wrap'), JSON.stringify(envelope), { mode: 0o600 });
   fs.writeFileSync(path.join(boxRoot, 'keys', 'box-identity.json'), JSON.stringify(boxRec), { mode: 0o600 });
   fs.writeFileSync(path.join(boxRoot, 'keys', 'host.block'), publicBlock(hostRec), { mode: 0o600 });
@@ -379,15 +381,11 @@ export function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network 
       if (!run) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
       if (!pqAvailable()) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'PQC runtime is required for arsenal runs and is not available', escaped: false }); return; }
       const boxRoot = path.join(runRoot, 'box');
-      const sealed = prepareArsenalBox(boxRoot, { argv, env, cwd: scratch, outputCap });
+      const sealed = prepareArsenalBox(boxRoot, { argv, env, cwd: scratch, outputCap, armorRoot, network, extraWrite, allowAddrs });
       const boundary = path.join(ARMOR_ROOT, 'arsenal-boundary.mjs');
-      const wrapped = sandboxedArgv([process.execPath, boundary, boxRoot], armorRoot, process.platform, fs.existsSync, {
-        scratch, network, extraWrite: [...extraWrite, path.join(boxRoot, 'out'), path.join(boxRoot, 'keys')], allowAddrs,
-        extraExecutables: argv.filter((a) => typeof a === 'string'),
-        readRoots: [path.join(boxRoot, 'in'), path.join(boxRoot, 'keys')],
-      });
-      if (!wrapped) { cleanup(); resolve({ code: null, out: '', timedOut: false, refused: 'arsenal tools are macOS-only (seatbelt); this platform has no confinement for them', escaped: false }); return; }
-      child = spawn(wrapped[0], wrapped.slice(1), { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+      // The boundary stays outside the seatbelt. It is the only process that
+      // reads in/ and keys/ and the only process that writes out/.
+      child = spawn(process.execPath, [boundary, boxRoot], { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
       child.box = sealed;
     } catch { cleanup(); resolve({ code: null, out: '', timedOut: false, escaped: true }); return; }
     const done = (code, timedOut) => {

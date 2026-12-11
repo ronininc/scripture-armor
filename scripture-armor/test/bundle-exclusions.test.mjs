@@ -222,25 +222,40 @@ test('a non-Mach-O swapped for a Mach-O fails, and an in-bundle baseline is refu
   } finally { fs.rmSync(bundle, { recursive: true, force: true }); }
 });
 
-test('a realistic app allows product Mach-O and refuses a stray Mach-O, wasm, or unpinned colosseum file', () => {
+test('a realistic app refuses an unattested Mach-O, a symlink, wasm, and an unpinned colosseum file', () => {
   const app = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-app-'));
   const macho = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 1, 0, 0, 0]);
+  const other = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 2, 0, 0, 0]);
+  const hash = crypto.createHash('sha256').update(macho).digest('hex');
   const put = (rel, body) => touch(path.join(app, rel), body);
+  const pins = new Map([
+    ['Contents/MacOS/ScriptureArmor', hash],
+    ['tools/jdk/bin/java', hash],
+    ['tools/ghidra/Ghidra/Features/native.dylib', hash],
+    ['runtime/node/bin/node', hash],
+  ]);
   try {
     put('Contents/MacOS/ScriptureArmor', macho);
     put('Contents/Resources/armor/tools/jdk/bin/java', macho);
     put('Contents/Resources/armor/tools/ghidra/Ghidra/Features/native.dylib', macho);
     put('Contents/Resources/armor/runtime/node/bin/node', macho);
     put('Contents/Resources/armor/readme.txt', 'ok\n');
-    assert.equal(typeof verifyStagedAllowlist(app).files, 'number');
-    put('Contents/Resources/stray', macho);
-    assert.throws(() => verifyStagedAllowlist(app), /executable magic/);
-    fs.rmSync(path.join(app, 'Contents/Resources/stray'));
+    assert.throws(() => verifyStagedAllowlist(app), /unattested executable/);
+    assert.equal(typeof verifyStagedAllowlist(app, { machoPins: pins }).files, 'number');
+    put('Contents/MacOS/stray', other);
+    assert.throws(() => verifyStagedAllowlist(app, { machoPins: pins }), /unattested executable/);
+    fs.rmSync(path.join(app, 'Contents/MacOS/stray'));
+    put('Contents/Resources/armor/tools/jdk/bin/evil', other);
+    assert.throws(() => verifyStagedAllowlist(app, { machoPins: pins }), /unattested executable/);
+    fs.rmSync(path.join(app, 'Contents/Resources/armor/tools/jdk/bin/evil'));
+    fs.symlinkSync(path.join(app, 'Contents/Resources/armor/readme.txt'), path.join(app, 'Contents/Resources/link'));
+    assert.throws(() => verifyStagedAllowlist(app, { machoPins: pins }), /symlink/);
+    fs.rmSync(path.join(app, 'Contents/Resources/link'));
     put('Contents/Resources/armor/tools/notes/payload.wasm', Buffer.from([0x00, 0x61, 0x73, 0x6d]));
-    assert.throws(() => verifyStagedAllowlist(app), /wasm magic|denied extension/);
+    assert.throws(() => verifyStagedAllowlist(app, { machoPins: pins }), /wasm magic|denied extension/);
     fs.rmSync(path.join(app, 'Contents/Resources/armor/tools/notes/payload.wasm'));
     put('Contents/Resources/armor/tools/colosseum/run-alongside/x.py', 'print(1)\n');
-    assert.throws(() => verifyStagedAllowlist(app), /unpinned/);
+    assert.throws(() => verifyStagedAllowlist(app, { machoPins: pins }), /unpinned/);
   } finally { fs.rmSync(app, { recursive: true, force: true }); }
 });
 

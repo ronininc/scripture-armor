@@ -384,29 +384,48 @@ export function armorRelative(rel) {
   return rel;
 }
 
-// Mach-O the product itself ships: the app binary, the JDK, Ghidra's native
-// libs, and the bundled node. ELF, PE, and WASM are never in this set.
-export function isProductMachO(rel) {
-  if (/^Contents\/MacOS\/[^/]+$/.test(rel)) return true;
+function fileSha256(filePath) {
+  let bytes;
+  try { bytes = fs.readFileSync(filePath); } catch { return null; }
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+// Hashes from the external build attestation. A Mach-O ships only when one
+// of these, or an allowlist pin, matches. A path is not enough.
+export function pinsFromAttestation(files) {
+  const pins = new Map();
+  for (const rec of files || []) {
+    if (!rec || typeof rec.path !== 'string' || typeof rec.sha256 !== 'string') continue;
+    if (rec.type === 'symlink' || rec.kind === 'symlink') continue;
+    pins.set(rec.path, rec.sha256);
+  }
+  return pins;
+}
+
+function attestedMachO(rel, filePath, machoPins) {
+  if (!machoPins || !machoPins.size) return false;
   const inner = armorRelative(rel);
-  if (inner.startsWith('Contents/')) return false;
-  if (inner.startsWith('tools/jdk/') || inner.startsWith('tools/ghidra/')) return true;
-  if (inner === 'node' || inner === 'runtime/node/bin/node') return true;
-  return false;
+  const expected = machoPins.get(rel) || machoPins.get(inner);
+  if (!expected) return false;
+  return fileSha256(filePath) === expected;
 }
 
 // Why this staged file must not ship, or null when it may. Fail closed:
 // unreadable content under the arsenal is a violation. A pin keeps a file
 // only when the bytes match the repo-pinned sha256. pins is empty in the
-// repo, so no colosseum file ships until one is pinned.
-export function stagedFileViolation(rel, filePath, { allowlist, manifest }) {
+// repo, so no colosseum file ships until one is pinned. A Mach-O anywhere,
+// including Contents/MacOS, tools/jdk, and tools/ghidra, needs the same
+// kind of hash from machoPins (the build attestation).
+export function stagedFileViolation(rel, filePath, { allowlist, manifest, machoPins } = {}) {
+  let lst;
+  try { lst = fs.lstatSync(filePath); } catch { return 'unreadable'; }
+  if (lst.isSymbolicLink()) return 'symlink';
   const inner = armorRelative(rel);
   const underCol = inner === 'tools/colosseum' || inner.startsWith('tools/colosseum/');
   const pin = allowlist.pins && (allowlist.pins.get(inner) || allowlist.pins.get(rel));
   if (pin) {
-    let bytes;
-    try { bytes = fs.readFileSync(filePath); } catch { return 'unreadable'; }
-    const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+    const hash = fileSha256(filePath);
+    if (!hash) return 'unreadable';
     return hash === pin ? null : 'pin mismatch';
   }
   if (underCol) return 'unpinned';
@@ -415,19 +434,23 @@ export function stagedFileViolation(rel, filePath, { allowlist, manifest }) {
   if (BINARY_EXTENSIONS.has(ext)) return 'denied extension ' + ext;
   if (wasmMagic(filePath)) return 'wasm magic';
   const magic = executableMagic(filePath);
-  if (magic) {
-    if ((magic === 'Mach-O' || magic === 'Mach-O (fat)') && isProductMachO(rel)) return null;
-    return 'executable magic';
+  if (magic === 'Mach-O' || magic === 'Mach-O (fat)') {
+    return attestedMachO(rel, filePath, machoPins) ? null : 'unattested executable';
   }
+  if (magic) return 'executable magic';
   if (embeddedPayload(filePath)) return 'embedded payload';
   return null;
 }
 
 // Walk a staged armor dir: every arsenal file must be allowlisted and not
 // excluded. Used after staging and by the signing scripts before codesign.
-export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, manifest } = {}) {
+export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, manifest, attestation, machoPins } = {}) {
   const allow = allowlist || loadBundleAllowlist(policyDir);
   const man = manifest || loadBundleExcludeManifest(path.join(policyDir, 'bundle-exclude-manifest.json'));
+  const pins = new Map(machoPins || []);
+  if (attestation) {
+    for (const [pathKey, hash] of pinsFromAttestation(loadBuildAttestation(attestation, armorDir))) pins.set(pathKey, hash);
+  }
   const bad = [];
   let files = 0;
   const colosseum = fs.existsSync(path.join(armorDir, 'tools', 'colosseum'))
@@ -435,11 +458,18 @@ export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, m
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);
+      // lstat via the dirent. A symlink is never followed and never accepted.
+      if (e.isSymbolicLink()) {
+        files += 1;
+        const rel = path.relative(armorDir, abs).split(path.sep).join('/');
+        bad.push(`${rel} (symlink)`);
+        continue;
+      }
       if (e.isDirectory()) { walk(abs); continue; }
-      if (!e.isFile() && !e.isSymbolicLink()) continue;
+      if (!e.isFile()) continue;
       files += 1;
       const rel = path.relative(armorDir, abs).split(path.sep).join('/');
-      const why = stagedFileViolation(rel, abs, { allowlist: allow, manifest: man });
+      const why = stagedFileViolation(rel, abs, { allowlist: allow, manifest: man, machoPins: pins });
       if (why) bad.push(`${rel} (${why})`);
     }
   };
@@ -787,7 +817,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const policyAt = process.argv.indexOf('--policy');
     const policyDir = policyAt >= 0 ? process.argv[policyAt + 1] : HERE;
     if (!policyDir || policyDir.startsWith('--')) throw new Error('release refused: --policy requires the repo policy directory');
-    const result = verifyStagedAllowlist(path.resolve(dir), { policyDir: path.resolve(policyDir) });
+    const attAt = process.argv.indexOf('--attestation');
+    const attestation = attAt >= 0 ? process.argv[attAt + 1] : '';
+    const result = verifyStagedAllowlist(path.resolve(dir), {
+      policyDir: path.resolve(policyDir),
+      ...(attestation && !attestation.startsWith('--') ? { attestation: path.resolve(attestation) } : {}),
+    });
     console.log(result.colosseum
       ? `bundle allowlist: scanned ${result.files} staged file(s); arsenal paths allowlisted and none excluded`
       : `bundle allowlist: colosseum absent; scanned ${result.files} staged file(s); no denied payload`);

@@ -1,12 +1,13 @@
-// Inside the arsenal seatbelt. Unwraps the sealed request, runs the tool,
-// and writes only a sealed result. The box private key is read into memory
-// and the file is removed before the tool starts. result.wrap is written
-// only after the tool and its process group have exited.
+// Outside the tool seatbelt. Reads the box key into memory, deletes it,
+// unwraps the request, and runs the tool under a profile that cannot see
+// in/, keys/, or out/. result.wrap is written here only after the tool's
+// process group has exited.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { identityFromRecord, parsePublicBlock } from './armor.mjs';
 import { createPqcWrapCore } from './pqc-wrap.mjs';
+import { sandboxedArgv } from './arsenal-runner.mjs';
 
 const root = process.argv[2];
 if (!root) process.exit(2);
@@ -30,9 +31,22 @@ if (!argv.length || typeof argv[0] !== 'string') {
   process.exit(1);
 }
 
+// The tool's seatbelt is scratch and the declared work dirs only.
+// in/, keys/, and out/ stay outside that profile.
+let cmd = argv;
+if (request.armorRoot) {
+  const boxed = sandboxedArgv(argv, request.armorRoot, process.platform, fs.existsSync, {
+    scratch: request.cwd || root,
+    network: request.network || 'none',
+    extraWrite: Array.isArray(request.extraWrite) ? request.extraWrite : [],
+    allowAddrs: Array.isArray(request.allowAddrs) ? request.allowAddrs : [],
+  });
+  if (boxed) cmd = boxed;
+}
+
 let out = '';
 let err = '';
-const child = spawn(argv[0], argv.slice(1), {
+const child = spawn(cmd[0], cmd.slice(1), {
   cwd: request.cwd || root,
   env: request.env && typeof request.env === 'object' ? request.env : {},
   stdio: ['ignore', 'pipe', 'pipe'],

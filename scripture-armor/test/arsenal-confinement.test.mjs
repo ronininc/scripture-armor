@@ -182,6 +182,45 @@ console.log('key:' + key);
   } finally { fs.rmSync(box, { recursive: true, force: true }); }
 });
 
+test('seatbelt hides the box from the tool and a detached child', { skip: process.platform !== 'darwin' }, async () => {
+  const tool = `
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+const box = path.resolve(process.cwd(), '..', 'box');
+const key = path.join(box, 'keys', 'box-identity.json');
+const req = path.join(box, 'in', 'request.wrap');
+const out = path.join(box, 'out', 'result.wrap');
+function look() {
+  const r = { key: 'UNREADABLE', req: 'UNREADABLE', write: 'DENIED' };
+  try { fs.readFileSync(key); r.key = 'READ'; } catch {}
+  try { fs.readFileSync(req); r.req = 'READ'; } catch {}
+  try { fs.writeFileSync(out, '{"forged":true}'); r.write = 'WROTE'; } catch {}
+  return r;
+}
+const childReport = path.join(process.cwd(), 'child-report.json');
+const childSrc = 'import fs from \\'node:fs\\'; import path from \\'node:path\\'; const box = path.resolve(process.cwd(), \\'..\\', \\'box\\'); const key = path.join(box, \\'keys\\', \\'box-identity.json\\'); const req = path.join(box, \\'in\\', \\'request.wrap\\'); const out = path.join(box, \\'out\\', \\'result.wrap\\'); const r = { key: \\'UNREADABLE\\', req: \\'UNREADABLE\\', write: \\'DENIED\\' }; try { fs.readFileSync(key); r.key = \\'READ\\'; } catch {} try { fs.readFileSync(req); r.req = \\'READ\\'; } catch {} try { fs.writeFileSync(out, \\'{\\"forged\\":true}\\'); r.write = \\'WROTE\\'; } catch {} fs.writeFileSync(process.argv[1], JSON.stringify(r));';
+const child = spawn(process.execPath, ['-e', childSrc, childReport], { detached: true, stdio: 'ignore' });
+child.unref();
+const deadline = Date.now() + 4000;
+while (!fs.existsSync(childReport) && Date.now() < deadline) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+const childResult = fs.existsSync(childReport) ? JSON.parse(fs.readFileSync(childReport, 'utf8')) : { missing: true };
+console.log(JSON.stringify({ mine: look(), child: childResult }));
+`;
+  const res = await runOnce([process.execPath, '-e', tool], {
+    armorRoot: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'),
+    timeoutMs: 20000,
+    outputCap: 4000,
+  });
+  assert.equal(res.sealed, true, JSON.stringify({ code: res.code, escaped: res.escaped, out: res.out, refused: res.refused }));
+  const report = JSON.parse(res.out.trim().split('\n').filter(Boolean).pop());
+  for (const side of [report.mine, report.child]) {
+    assert.equal(side.key, 'UNREADABLE');
+    assert.equal(side.req, 'UNREADABLE');
+    assert.equal(side.write, 'DENIED');
+  }
+});
+
 test('runOnce seals tool I/O under seatbelt', { skip: process.platform !== 'darwin' }, async () => {
   const res = await runOnce([process.execPath, '-e', 'console.log("seatbelt-ok")'], {
     armorRoot: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'),

@@ -121,9 +121,9 @@ ENTXML
   case "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}" in
     "$OUT"|"$OUT"/*) echo "release refused: build attestation is inside the app" >&2; exit 1 ;;
   esac
-  # Whole .app. Armor rules match under Contents/Resources/armor/.
-  # Product Mach-O may ship. A stray Mach-O, ELF, PE, WASM, or unpinned colosseum file is refused.
-  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR"; then
+  # Whole .app. A Mach-O ships only when its sha256 is in the external attestation.
+  # A symlink, stray Mach-O, ELF, PE, WASM, or unpinned colosseum file is refused.
+  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR" --attestation "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}"; then
     echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
     exit 1
   fi
