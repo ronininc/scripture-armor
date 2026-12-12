@@ -1,8 +1,9 @@
 {
   "schema": "scripture-armor.bundle-allowlist/1",
-  "note": "A colosseum file ships only when its path and sha256 are in pins. The trees are not in this checkout, so pins is empty and every colosseum file is refused. Magic, wasm, embedded-payload, and .wasm/.bin/.exe/.dll checks also apply outside tools/colosseum unless that exact file is pinned. tools/ghidra and tools/jdk are not exempt.",
+  "note": "A colosseum file ships only when its path and sha256 are in pins. The trees are not in this checkout, so pins is empty and every colosseum file is refused. Magic, wasm, embedded-payload, and .wasm/.bin/.exe/.dll checks also apply outside tools/colosseum unless that exact file is pinned. tools/ghidra and tools/jdk are not exempt. staticWoff2 names ui/*.woff2 fonts that ship only when the file starts with the wOF2 header. It is not a pin and cannot name a script.",
   "colosseumTopFiles": ["FOLD-IN.md", "MANIFEST.json"],
   "registryBound": true,
+  "staticWoff2": ["ui/uncial-antiqua.woff2"],
   "pins": [],
   "reference": [
     { "path": "tools/colosseum/foldable/atomic-red-team/atomics", "extensions": [".yaml", ".md"], "reason": "ATT&CK test definitions kept as reference for the Ronin ATT&CK Surface Scanner; no executables, sources or binaries" }
