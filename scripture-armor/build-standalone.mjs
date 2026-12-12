@@ -163,6 +163,14 @@ export function buildStandalone(args = process.argv.slice(2)) {
     console.log(args.includes('--prepruned-ghidra')
       ? `ghidra prune: verified ${prune.entries} deny paths already absent`
       : `ghidra prune: removed ${prune.removedFiles} files, ${prune.removedBytes} bytes (${prune.entries} manifest entries, ${prune.skippedIfPresent} build-product entries absent)`);
+    // macOS app builds only. The manifest prune keeps every os/ tree because
+    // REA loads the macOS natives in some of them. This pass deletes the
+    // other platforms and any leftover Windows binaries. It does not run for
+    // a non-macOS standalone bundle, which still needs its own natives.
+    if (args.includes('--strip-non-mac-ghidra')) {
+      const stripped = stripNonMacGhidraPlatforms(stagedGhidra);
+      console.log(`ghidra platform prune: removed ${stripped.removedDirs} non-macOS OS directories and ${stripped.removedBinaries} Windows binaries; macOS natives kept: ${stripped.kept.length}`);
+    }
     copyRuntime(jdkHome, path.join(out, 'tools', 'jdk'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Notarization seam (2026-11-23, submissions af853956 + 016c27b1): a
     // .jmod file is a zip archive, and Apple's notary unpacks it and checks
@@ -179,6 +187,14 @@ export function buildStandalone(args = process.argv.slice(2)) {
     if (fs.existsSync(jmodsDir)) {
       fs.rmSync(jmodsDir, { recursive: true, force: true });
       console.log('jdk jmods stripped from the staged payload (archive-sealed binaries cannot be notarized)');
+    }
+    // Homebrew OpenJDK ships in-tree symlinks (legal/*/LICENSE and others).
+    // The pre-sign walk rejects every symlink, so a macOS app build replaces
+    // an in-tree link with a regular copy and aborts if one points outside
+    // the staged JDK. The symlink check itself is unchanged.
+    if (args.includes('--dereference-jdk-symlinks')) {
+      const links = dereferenceInTreeSymlinks(path.join(out, 'tools', 'jdk'));
+      console.log(`jdk staging: replaced ${links.replaced} in-tree symlinks with regular copies`);
     }
   }
 
@@ -218,6 +234,75 @@ export function writeBuildAttestation(out) {
   const dest = path.resolve(`${out}.attestation.json`);
   fs.writeFileSync(dest, `${JSON.stringify({ schema: 'scripture-armor.build-attestation/1', files }, null, 2)}\n`);
   return dest;
+}
+
+// First-party Mach-O executables compiled into the .app, outside the armor
+// payload. Their sha256 is appended to the external attestation so the
+// pre-sign gate can require those exact bytes. pins[] is not involved.
+export function recordCompiledMachOs(attestationFile, bundleRoot, relativePaths) {
+  if (!Array.isArray(relativePaths) || !relativePaths.length) {
+    throw new Error('release refused: no compiled Mach-O paths to record');
+  }
+  const bundle = fs.realpathSync(bundleRoot);
+  let attReal;
+  try { attReal = fs.realpathSync(attestationFile); } catch {
+    throw new Error('release refused: build attestation is missing');
+  }
+  const attRel = path.relative(bundle, attReal);
+  if (attRel === '' || (!attRel.startsWith('..') && !path.isAbsolute(attRel))) {
+    throw new Error('release refused: build attestation is inside the bundle');
+  }
+  const doc = JSON.parse(fs.readFileSync(attReal, 'utf8'));
+  if (doc.schema !== 'scripture-armor.build-attestation/1' || !Array.isArray(doc.files)) {
+    throw new Error('release refused: invalid build attestation');
+  }
+  if (doc.compiled !== undefined && !Array.isArray(doc.compiled)) {
+    throw new Error('release refused: invalid build attestation');
+  }
+  // `files` stays the armor payload. Refresh compares that list exactly.
+  // The swiftc executables live outside it, so they are a separate list the
+  // pre-sign gate also requires. They are not allowlist pins.
+  const compiled = (doc.compiled || []).filter((record) => record && typeof record.path === 'string');
+  for (const rel of relativePaths) {
+    if (typeof rel !== 'string' || !rel || path.isAbsolute(rel)
+      || rel.split('/').some((part) => !part || part === '.' || part === '..')
+      || !rel.startsWith('Contents/') || rel.startsWith('Contents/Resources/')) {
+      throw new Error('release refused: compiled Mach-O path escapes the app executable tree: ' + rel);
+    }
+    const abs = path.join(bundle, ...rel.split('/'));
+    let lst;
+    try { lst = fs.lstatSync(abs); } catch {
+      throw new Error('release refused: compiled Mach-O missing: ' + rel);
+    }
+    if (lst.isSymbolicLink() || !lst.isFile()) throw new Error('release refused: compiled Mach-O is not a regular file: ' + rel);
+    const real = fs.realpathSync(abs);
+    if (real !== bundle && !real.startsWith(bundle + path.sep)) {
+      throw new Error('release refused: compiled Mach-O escapes the bundle: ' + rel);
+    }
+    const magic = executableMagic(abs);
+    if (magic !== 'Mach-O' && magic !== 'Mach-O (fat)') {
+      throw new Error('release refused: compiled output is not a Mach-O executable: ' + rel);
+    }
+    const bytes = fs.readFileSync(abs);
+    const record = {
+      path: rel, size: bytes.length, mode: lst.mode & 0o777,
+      sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+      kind: 'macho', scope: 'app-bundle',
+    };
+    const existing = compiled.findIndex((entry) => entry.path === rel);
+    if (existing >= 0) compiled[existing] = record;
+    else compiled.push(record);
+  }
+  doc.compiled = compiled.sort((a, b) => a.path.localeCompare(b.path));
+  fs.writeFileSync(attReal, `${JSON.stringify(doc, null, 2)}\n`);
+  return relativePaths.map((rel) => doc.compiled.find((entry) => entry.path === rel));
+}
+
+function loadCompiledMachOs(file) {
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (doc.compiled === undefined) return [];
+  if (!Array.isArray(doc.compiled)) throw new Error('release refused: invalid build attestation');
+  return doc.compiled;
 }
 
 export function loadBuildAttestation(file, bundleDir) {
@@ -485,7 +570,9 @@ export function verifyStagedAllowlist(armorDir, { policyDir = HERE, allowlist, m
   const man = manifest || loadBundleExcludeManifest(path.join(policyDir, 'bundle-exclude-manifest.json'));
   const pins = new Map(machoPins || []);
   if (attestation) {
-    for (const [pathKey, hash] of pinsFromAttestation(loadBuildAttestation(attestation, armorDir))) pins.set(pathKey, hash);
+    const attested = loadBuildAttestation(attestation, armorDir);
+    for (const [pathKey, hash] of pinsFromAttestation(attested)) pins.set(pathKey, hash);
+    for (const [pathKey, hash] of pinsFromAttestation(loadCompiledMachOs(attestation))) pins.set(pathKey, hash);
   }
   const bad = [];
   let files = 0;
@@ -828,6 +915,191 @@ export function verifyGhidraAlreadyPruned(stagedGhidraHome, { manifest = loadGhi
   return { entries: manifest.deny.length + (manifest.denyIfPresent || []).length };
 }
 
+// Platform directories Ghidra actually ships for macOS. Every other child of
+// an os/ directory is a foreign native tree (win_*, linux_*, freebsd_*, …).
+const MAC_GHIDRA_OS = new Set(['mac_arm_64', 'mac_x86_64']);
+
+function stagedRel(root, abs) {
+  return path.relative(root, abs).split(path.sep).join('/');
+}
+
+function removeStagedPath(root, abs) {
+  const lst = fs.lstatSync(abs);
+  if (lst.isSymbolicLink()) {
+    fs.unlinkSync(abs);
+    return;
+  }
+  const real = fs.realpathSync(abs);
+  if (real !== root && !real.startsWith(root + path.sep)) {
+    throw new Error('release refused: Ghidra prune target escapes the staged home: ' + stagedRel(root, abs));
+  }
+  fs.rmSync(abs, { recursive: true, force: true });
+  if (fs.existsSync(abs)) throw new Error('release refused: Ghidra prune failed to remove: ' + stagedRel(root, abs));
+}
+
+// Drops non-macOS os/* trees and any leftover .dll/.exe from a staged Ghidra
+// home. mac_arm_64 and mac_x86_64 are kept. The manifest is not allowed to
+// name os/ paths; this is a separate, deterministic pass.
+export function stripNonMacGhidraPlatforms(stagedGhidraHome) {
+  const root = fs.realpathSync(stagedGhidraHome);
+  const props = path.join(root, 'Ghidra', 'application.properties');
+  let propsStat;
+  try { propsStat = fs.lstatSync(props); } catch {
+    throw new Error('release refused: staged Ghidra home is missing application.properties');
+  }
+  if (!propsStat.isFile()) throw new Error('release refused: staged Ghidra home is missing application.properties');
+  const kept = [];
+  let removedDirs = 0;
+  let removedBinaries = 0;
+  const walkOs = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (!entry.isDirectory()) continue;
+      if (entry.name === 'os') {
+        for (const child of fs.readdirSync(abs, { withFileTypes: true })) {
+          const childAbs = path.join(abs, child.name);
+          if (!child.isDirectory() && !child.isSymbolicLink()) continue;
+          if (MAC_GHIDRA_OS.has(child.name) && child.isDirectory() && !child.isSymbolicLink()) {
+            kept.push(stagedRel(root, childAbs));
+            walkOs(childAbs);
+            continue;
+          }
+          if (MAC_GHIDRA_OS.has(child.name)) continue;
+          removeStagedPath(root, childAbs);
+          removedDirs += 1;
+        }
+        continue;
+      }
+      walkOs(abs);
+    }
+  };
+  walkOs(root);
+  const sweepBinaries = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory() && !entry.isSymbolicLink()) {
+        sweepBinaries(abs);
+        continue;
+      }
+      if (!/\.(dll|exe)$/i.test(entry.name)) continue;
+      removeStagedPath(root, abs);
+      removedBinaries += 1;
+    }
+  };
+  sweepBinaries(root);
+  const leftovers = [];
+  const verify = (dir) => {
+    const parent = path.basename(dir);
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (parent === 'os' && (entry.isDirectory() || entry.isSymbolicLink()) && !MAC_GHIDRA_OS.has(entry.name)) {
+        leftovers.push(stagedRel(root, abs));
+      }
+      if (/\.(dll|exe)$/i.test(entry.name)) leftovers.push(stagedRel(root, abs));
+      if (entry.isDirectory() && !entry.isSymbolicLink()) verify(abs);
+    }
+  };
+  verify(root);
+  if (leftovers.length) throw new Error('release refused: non-macOS Ghidra binary still staged: ' + leftovers[0]);
+  for (const rel of kept) {
+    if (!fs.statSync(path.join(root, rel)).isDirectory()) {
+      throw new Error('release refused: macOS Ghidra natives were removed: ' + rel);
+    }
+  }
+  return { removedDirs, removedBinaries, kept };
+}
+
+function assertNoSymlinks(root) {
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        throw new Error('release refused: staged JDK still contains a symlink: ' + stagedRel(root, abs));
+      }
+      if (entry.isDirectory()) walk(abs);
+    }
+  };
+  walk(root);
+}
+
+function resolveJdkLink(root, linkPath) {
+  const rel = stagedRel(root, linkPath);
+  let real;
+  try { real = fs.realpathSync(linkPath); } catch {
+    throw new Error('release refused: JDK symlink is broken or loops: ' + rel);
+  }
+  if (!real.startsWith(root + path.sep)) throw new Error('release refused: JDK symlink escapes the staged JDK: ' + rel);
+  return { rel, real };
+}
+
+function copyResolvedInside(root, real, dest, stack, rel) {
+  if (dest === real || dest.startsWith(real + path.sep)) {
+    throw new Error('release refused: JDK symlink loops inside the staged JDK: ' + rel);
+  }
+  const target = fs.lstatSync(real);
+  if (target.isFile()) {
+    fs.copyFileSync(real, dest, fs.constants.COPYFILE_EXCL);
+    fs.chmodSync(dest, target.mode & 0o777);
+    return;
+  }
+  if (!target.isDirectory()) throw new Error('release refused: JDK symlink target is not a regular file: ' + rel);
+  if (stack.has(real)) throw new Error('release refused: JDK symlink loops inside the staged JDK: ' + rel);
+  stack.add(real);
+  fs.mkdirSync(dest, { mode: 0o755 });
+  for (const name of fs.readdirSync(real)) copyJdkEntry(root, path.join(real, name), path.join(dest, name), stack);
+  fs.chmodSync(dest, target.mode & 0o777);
+  stack.delete(real);
+}
+
+function copyJdkEntry(root, source, dest, stack) {
+  const lst = fs.lstatSync(source);
+  if (lst.isSymbolicLink()) {
+    const { rel, real } = resolveJdkLink(root, source);
+    copyResolvedInside(root, real, dest, stack, rel);
+    return;
+  }
+  if (lst.isDirectory()) {
+    if (stack.has(source)) throw new Error('release refused: JDK symlink loops inside the staged JDK: ' + stagedRel(root, source));
+    stack.add(source);
+    fs.mkdirSync(dest, { mode: 0o755 });
+    for (const name of fs.readdirSync(source)) copyJdkEntry(root, path.join(source, name), path.join(dest, name), stack);
+    fs.chmodSync(dest, lst.mode & 0o777);
+    stack.delete(source);
+    return;
+  }
+  if (lst.isFile()) {
+    fs.copyFileSync(source, dest, fs.constants.COPYFILE_EXCL);
+    fs.chmodSync(dest, lst.mode & 0o777);
+    return;
+  }
+  throw new Error('release refused: JDK symlink target is not a regular file: ' + stagedRel(root, source));
+}
+
+// Replaces a symlink with a regular copy when its realpath stays strictly
+// inside the staged JDK. A dangling link, a loop, or a target outside the
+// JDK aborts the release before the outside bytes are copied.
+export function dereferenceInTreeSymlinks(rootDir) {
+  const root = fs.realpathSync(rootDir);
+  let replaced = 0;
+  const visit = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        const { rel, real } = resolveJdkLink(root, abs);
+        fs.unlinkSync(abs);
+        copyResolvedInside(root, real, abs, new Set(), rel);
+        replaced += 1;
+        continue;
+      }
+      if (entry.isDirectory()) visit(abs);
+    }
+  };
+  visit(root);
+  assertNoSymlinks(root);
+  return { replaced };
+}
+
 export function copyRuntime(source, destination, { cloneRuntimes = false, filter = null } = {}) {
   if (cloneRuntimes && typeof fs.constants.COPYFILE_FICLONE_FORCE !== 'number') throw new Error('release refused: forced filesystem cloning is unavailable');
   const root = fs.realpathSync(source), seen = new Set();
@@ -846,6 +1118,25 @@ export function copyRuntime(source, destination, { cloneRuntimes = false, filter
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const recordAt = process.argv.indexOf('--record-compiled-macho');
+  if (recordAt >= 0) {
+    const attestation = process.argv[recordAt + 1];
+    const appAt = process.argv.indexOf('--app');
+    const app = appAt >= 0 ? process.argv[appAt + 1] : '';
+    if (!attestation || attestation.startsWith('--') || !app || app.startsWith('--')) {
+      throw new Error('release refused: --record-compiled-macho requires an attestation file and --app');
+    }
+    const machos = [];
+    for (let i = 0; i < process.argv.length; i += 1) {
+      if (process.argv[i] !== '--macho') continue;
+      const rel = process.argv[i + 1];
+      if (!rel || rel.startsWith('--')) throw new Error('release refused: --macho requires a bundle-relative path');
+      machos.push(rel);
+    }
+    const recorded = recordCompiledMachOs(path.resolve(attestation), path.resolve(app), machos);
+    for (const record of recorded) console.log(`attested ${record.path} ${record.sha256}`);
+    process.exit(0);
+  }
   const verifyAt = process.argv.indexOf('--verify-allowlist');
   if (verifyAt >= 0) {
     const dir = process.argv[verifyAt + 1];

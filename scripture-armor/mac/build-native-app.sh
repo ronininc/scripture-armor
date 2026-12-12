@@ -49,12 +49,52 @@ swiftc -j 1 "$HERE/ArmorUpdateHelper.swift" \
 chmod 755 "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
 
 # Clone mode is opt-in and fails closed if the filesystem cannot clone.
+# macOS staging also flattens in-tree JDK symlinks and drops non-macOS
+# Ghidra natives. Both happen inside the staged copy, before the
+# attestation is written, and neither relaxes the pre-sign gate.
 set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
 if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
+set -- "$@" --dereference-jdk-symlinks --strip-non-mac-ghidra
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 ATTESTATION="$ICON_TMP/build-attestation.json"
 mv "$RESOURCES/armor.attestation.json" "$ATTESTATION"
+# The two swiftc executables sit outside Resources/armor, so the payload
+# attestation does not include them. Record their sha256 now, before any
+# codesign and before the pre-sign gate. pins[] stays empty.
+USED_ATTESTATION=${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}
+node "$ARMOR/build-standalone.mjs" --record-compiled-macho "$USED_ATTESTATION" --app "$OUT" \
+  --macho "Contents/MacOS/Scripture Armor" \
+  --macho "Contents/Helpers/ArmorUpdateHelper"
+find "$RESOURCES/armor/tools/jdk" -type l -print > "$ICON_TMP/jdk-symlinks"
+if [ -s "$ICON_TMP/jdk-symlinks" ]; then
+  echo "release refused: staged JDK still contains a symlink" >&2
+  cat "$ICON_TMP/jdk-symlinks" >&2
+  exit 1
+fi
+find "$RESOURCES/armor/tools/ghidra" \( -type f -o -type l \) \( -iname '*.dll' -o -iname '*.exe' \) -print > "$ICON_TMP/ghidra-foreign"
+if [ -s "$ICON_TMP/ghidra-foreign" ]; then
+  echo "release refused: staged Ghidra still contains a Windows binary" >&2
+  cat "$ICON_TMP/ghidra-foreign" >&2
+  exit 1
+fi
+find "$RESOURCES/armor/tools/ghidra" -type d -name os -print > "$ICON_TMP/ghidra-os-dirs"
+while IFS= read -r osdir; do
+  [ -n "$osdir" ] || continue
+  for child in "$osdir"/*; do
+    [ -e "$child" ] || [ -L "$child" ] || continue
+    name=${child##*/}
+    case "$name" in
+      mac_arm_64|mac_x86_64) ;;
+      *)
+        if [ -d "$child" ] || [ -L "$child" ]; then
+          echo "release refused: staged Ghidra still contains a non-macOS OS directory: $name" >&2
+          exit 1
+        fi
+        ;;
+    esac
+  done
+done < "$ICON_TMP/ghidra-os-dirs"
 
 cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
