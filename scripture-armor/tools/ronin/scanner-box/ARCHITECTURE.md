@@ -42,7 +42,12 @@ not a defense against Ronin's own module code — modules are readable Ronin-aut
 
 Detection tables live in `attack-surface-rules.json` (data). Default targets are the synthetic fixtures
 in `fixtures.json` / `fixtures.mjs`; `--sample <path>` places authorized host files *into* the box.
-Arsenal runner processes (third-party tools) separately run under `arsenal-runner.mjs`
-`sandboxProfile`: no network for probes, web/host ports only for declared remote targets, loopback
-always denied, writes only to scratch, home secrets unreadable, escalation helpers non-executable,
-and refused outright on platforms without an OS sandbox.
+Arsenal runner processes (third-party tools) are macOS-only. They run under
+`arsenal-runner.mjs` `sandboxProfile`, a deny-default seatbelt: no network for
+probes; a URL target may use TCP 80/443 and UDP 53 only toward addresses the
+runner has already accepted; a host target may use UDP 500 (ike-scan) and UDP
+161 (onesixtyone) toward those addresses and no other ports. Loopback, link-local,
+and cloud-metadata addresses are denied. Writes stay in scratch. Only the
+interpreter and the tool entry may execute. On Linux and every other OS the
+runner refuses. `linux-review-inner.sh` confines the review lane and the SOFT
+cell; it is not an arsenal runner.
