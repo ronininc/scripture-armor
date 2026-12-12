@@ -49,6 +49,24 @@ import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
 import {createScanProgress} from './scan-progress.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const UNCIAL_FONT_ROUTE = '/ui/uncial-antiqua.woff2';
+const UNCIAL_FONT_FILE = 'uncial-antiqua.woff2';
+
+// Exact allowlisted UI asset. The request path is never joined: the route
+// matches one pathname, then this reads one filename inside ui/. A symlink
+// that resolves anywhere else is refused, and the bytes must be a wOFF2.
+function readUncialFont() {
+  let dir;
+  try { dir = fs.realpathSync(path.join(HERE, 'ui')); } catch { return null; }
+  const expected = path.join(dir, UNCIAL_FONT_FILE);
+  let real;
+  try { real = fs.realpathSync(expected); } catch { return null; }
+  if (real !== expected || path.basename(real) !== UNCIAL_FONT_FILE) return null;
+  let bytes;
+  try { bytes = fs.readFileSync(real); } catch { return null; }
+  if (bytes.length < 48 || bytes.subarray(0, 4).toString('latin1') !== 'wOF2') return null;
+  return bytes;
+}
 export async function analyzeDashboardFile(target, analyze = scanFile) {
   // Ghidra refuses project locations with dot-prefixed path components.
   // Keep transient projects separate from the hidden identity/vault directory.
@@ -1024,8 +1042,14 @@ const server = http.createServer(async (req, res) => {
       try { return await api(req, res, url); } finally { mutationBusy = false; }
     }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (req.method === 'GET' && url.pathname === UNCIAL_FONT_ROUTE) {
+      const font = readUncialFont();
+      if (!font) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': font.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      return res.end(font);
+    }
     if (req.method !== 'GET' || url.pathname !== '/') { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; img-src data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });

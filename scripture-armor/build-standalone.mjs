@@ -187,7 +187,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
     'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
     'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
-    'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png',
+    'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
@@ -297,11 +297,41 @@ export function loadBundleAllowlist(root = HERE) {
     }
     pins.set(pin.path, pin.sha256);
   }
+  const staticWoff2 = staticWoff2Set(a.staticWoff2);
   return {
-    bound, reference: a.reference, pins,
+    bound, reference: a.reference, pins, staticWoff2,
     allowsDir: (rel) => rel === 'tools/colosseum' || [...pins.keys()].some((p) => p.startsWith(rel + '/')),
     allowsFile: (rel) => pins.has(rel),
   };
+}
+
+// A static font under ui/. One path segment, lowercase, .woff2 only.
+// Never a script: .js/.mjs cannot match, and pins is not how this ships.
+const STATIC_WOFF2_PATH = /^ui\/[a-z0-9][a-z0-9._-]*\.woff2$/;
+
+function staticWoff2Set(entries) {
+  if (entries === undefined) return new Set();
+  if (!Array.isArray(entries)) throw new Error('release refused: staticWoff2 must be an array');
+  const set = new Set();
+  for (const entry of entries) {
+    if (typeof entry !== 'string' || !STATIC_WOFF2_PATH.test(entry) || entry.split('/').includes('..') || path.isAbsolute(entry)) {
+      throw new Error('release refused: static font must be a ui/*.woff2 path: ' + entry);
+    }
+    set.add(entry);
+  }
+  return set;
+}
+
+function woff2Magic(file) {
+  const head = readHead(file, 4);
+  return !!head && head.length >= 4 && head.toString('latin1', 0, 4) === 'wOF2';
+}
+
+// True only for an allowlisted ui/*.woff2 path. A hand-built set that names
+// a script still fails this check, so base64Blob keeps covering .js/.mjs.
+function namedStaticWoff2(inner, allowlist) {
+  if (!allowlist || !allowlist.staticWoff2 || typeof allowlist.staticWoff2.has !== 'function' || !allowlist.staticWoff2.has(inner)) return false;
+  return typeof inner === 'string' && STATIC_WOFF2_PATH.test(inner) && !inner.split('/').includes('..');
 }
 
 // Minimum deny, even if a staged manifest omits it. Case-insensitive.
@@ -439,6 +469,11 @@ export function stagedFileViolation(rel, filePath, { allowlist, manifest, machoP
     return attestedMachO(rel, filePath, machoPins) ? null : 'unattested executable';
   }
   if (magic) return 'executable magic';
+  // A named ui/*.woff2 must actually be a wOFF2. The path cannot match a
+  // .js/.mjs file, and the embedded-payload scan below still runs, so this
+  // is not a pin and not a way to hide a base64 blob. pins stays the hash
+  // list for prebuilt binaries and remains empty in this repo.
+  if (namedStaticWoff2(inner, allowlist) && !woff2Magic(filePath)) return 'font magic';
   if (embeddedPayload(filePath)) return 'embedded payload';
   return null;
 }
