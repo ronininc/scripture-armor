@@ -53,6 +53,8 @@ set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
 if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
+ATTESTATION="$ICON_TMP/build-attestation.json"
+mv "$RESOURCES/armor.attestation.json" "$ATTESTATION"
 
 cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -91,8 +93,13 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
   # executables also need the standard OpenJDK allowances below or the
   # JVM cannot run under the runtime (no JIT, no unsigned code pages,
   # no loading of the JDK's own libraries).
-  ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-entitlements.XXXXXX")
-  cat > "$ENTITLEMENTS" <<'ENTXML'
+  JDK_ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-jdk-entitlements.XXXXXX")
+  NODE_ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-node-entitlements.XXXXXX")
+  # JDK executables need JIT, unsigned executable memory, library-validation
+  # off (the JVM maps its own libs), and allow-dyld-environment-variables
+  # because the OpenJDK launcher re-execs with DYLD_LIBRARY_PATH. Nothing
+  # else gets the dyld entitlement. A bundled node binary gets JIT only.
+  cat > "$JDK_ENTITLEMENTS" <<'ENTXML'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -102,9 +109,21 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
 <key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
 </dict></plist>
 ENTXML
-  # Sentinel must-fix: never sign a staged arsenal file outside the bundle
-  # allowlist / exclude manifest.
-  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$RESOURCES/armor"; then
+  cat > "$NODE_ENTITLEMENTS" <<'ENTXML'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.allow-jit</key><true/>
+<key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+</dict></plist>
+ENTXML
+  # Never skip. Policy is the repo copy, not the staged bundle.
+  case "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}" in
+    "$OUT"|"$OUT"/*) echo "release refused: build attestation is inside the app" >&2; exit 1 ;;
+  esac
+  # Whole .app. A Mach-O ships only when its sha256 is in the external attestation.
+  # A symlink, stray Mach-O, ELF, PE, WASM, or unpinned colosseum file is refused.
+  if ! node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR" --attestation "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}"; then
     echo "release refused: staged bundle carries files outside the allowlist; nothing was signed" >&2
     exit 1
   fi
@@ -118,7 +137,11 @@ ENTXML
       SIGN_COUNT=$((SIGN_COUNT + 1))
       if file -b "$f" | grep -q 'Mach-O.*executable'; then
         EXEC_COUNT=$((EXEC_COUNT + 1))
-        set -- --options runtime --entitlements "$ENTITLEMENTS"
+        case "$f" in
+          */tools/jdk/*) set -- --options runtime --entitlements "$JDK_ENTITLEMENTS" ;;
+          */node) set -- --options runtime --entitlements "$NODE_ENTITLEMENTS" ;;
+          *) set -- --options runtime ;;
+        esac
       else
         set --
       fi
@@ -133,7 +156,7 @@ ENTXML
   # codesign changes the bytes of every nested Mach-O. Refresh the payload
   # integrity manifest after that mutation so first launch verifies the exact
   # signed binaries that ship, not their pre-signing inputs.
-  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor"
+  node "$ARMOR/build-standalone.mjs" --refresh-manifest "$RESOURCES/armor" --baseline "${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}"
   codesign --force --timestamp --options runtime --sign "$SCRIPTURE_SIGN_IDENTITY" "$OUT"
   if ! codesign --verify --deep --strict --verbose=4 "$OUT"; then
     printf 'release refused: strict signature verification failed for %s\n' "$OUT" >&2
@@ -174,7 +197,7 @@ ENTXML
       fi
     fi
   done < "$MACHO_LIST"
-  rm -f "$MACHO_LIST" "$ENTITLEMENTS"
+  rm -f "$MACHO_LIST" "$JDK_ENTITLEMENTS" "$NODE_ENTITLEMENTS"
   [ "$AUDIT_COUNT" = "$SIGN_COUNT" ] || { echo "release refused: audit walked $AUDIT_COUNT Mach-O files, signing walked $SIGN_COUNT" >&2; exit 1; }
   [ "$AUDIT_FAILED" = "0" ] || { echo "release refused: $AUDIT_FAILED notary-rule failures in the finished bundle (named above)" >&2; exit 1; }
   echo "notary audit clean: $AUDIT_COUNT binaries carry Developer ID + timestamp; executables carry the hardened runtime"

@@ -83,24 +83,19 @@ test('callable check and arsenal pass leave every tool tree byte-for-byte unchan
     const record = (id, stage, state, note) => { records[id] = [state, note]; };
     // Probe path (no template for this target kind) and real-run path (url target).
     await runArsenalPass({ tools: TOOLS, target: { kind: 'selftest' }, armorRoot: root, record });
+    const mac = process.platform === 'darwin';
     assert.equal(records.buildonly[0], 'skipped');
     assert.equal(records.declared[0], 'skipped');
-    assert.equal(records.mixed[0], 'completed');
-    assert.equal(records.pyt[0], 'completed', records.pyt[1]);
-    if (process.platform === 'darwin') assert.equal(records.writer[0], 'completed', records.writer[1]);
-    else assert.equal(records.writer[0], 'failed');
-    const run = await runArsenalPass({ tools: TOOLS, target: 'https://example.invalid/', armorRoot: root, record });
-    assert.equal(records['colosseum-f-001'][0], 'completed', records['colosseum-f-001'][1]);
-    assert.ok(run.ran >= 1);
-    if (process.platform !== 'darwin') {
-      // Without the macOS write sandbox the writer fixture can touch its own tree;
-      // the pass must catch it (asserted above) — drop that one file and compare the rest.
-      fs.rmSync(path.join(root, 'tools', 'writer', 'self-file'), { force: true });
-      const strip = (rows) => rows.filter((r) => !r.startsWith('tools/writer|'));
-      assert.deepEqual(strip(snapshot(root)), strip(before));
-    } else {
-      assert.deepEqual(snapshot(root), before);
-    }
+    assert.equal(records.mixed[0], mac ? 'completed' : 'skipped', records.mixed[1]);
+    assert.equal(records.pyt[0], mac ? 'completed' : 'skipped', records.pyt[1]);
+    assert.equal(records.writer[0], mac ? 'completed' : 'skipped', records.writer[1]);
+    if (!mac) assert.match(records.writer[1], /macOS-only/);
+    const run = await runArsenalPass({ tools: TOOLS, target: 'http://1.1.1.1/', armorRoot: root, record });
+    assert.equal(records['colosseum-f-001'][0], mac ? 'completed' : 'skipped', records['colosseum-f-001'][1]);
+    if (mac) assert.ok(run.ran >= 1);
+    else assert.equal(run.ran, 0);
+    // Off macOS the tools are not started, so the tree cannot change.
+    assert.deepEqual(snapshot(root), before);
     for (const leaked of ['cwd-file', 'home-file', 'tmp-file', 'out.txt', 'dist', '__pycache__']) {
       assert.ok(!snapshot(root).some((r) => r.split('|')[0].split('/').includes(leaked)), leaked);
     }

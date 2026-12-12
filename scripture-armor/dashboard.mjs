@@ -134,12 +134,12 @@ export function createArmorDashboard(options = {}) {
 // Library/fixture instances are inert by default. Only the native entry point
 // explicitly opts into the real OS store; tests must never clear a live login.
 const identityDir = assertProductIdentityDir(options.identityDir || defaultIdentityDir());
-// Flagship Part 3: PQC wrap on the Ronin-controlled egress seam.
-// loadPqcWrapConfig is inert unless SCRIPTURE_ARMOR_PQC_WRAP=1; when
-// enabled it loads this identity plus the pinned server peer block
-// and refuses loudly if either is unusable, so wrapped egress can
-// never degrade silently into plaintext. Default off: the live
-// ronininc.org endpoints cannot unwrap yet (see pqc-wrap.mjs).
+// Flagship Part 3: PQC wrap on the Ronin-controlled HTTP egress seam.
+// That seam stays off unless SCRIPTURE_ARMOR_PQC_WRAP=1, because the
+// live ronininc.org endpoints cannot unwrap yet. When the flag is on,
+// unmarked responses are refused. The isolation box always seals v4.
+// Arsenal tool I/O is sealed across the seatbelt by arsenal-runner.
+// This HTTP flag stays off unless SCRIPTURE_ARMOR_PQC_WRAP=1.
 const pqcWrapConfig = loadPqcWrapConfig({ identityDir });
 const egressFetch = pqcWrapConfig.enabled
   ? createPqcWrappedFetch({ core: pqcWrapConfig.core, fetchImpl: options.fetchImpl || globalThis.fetch })

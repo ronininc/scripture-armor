@@ -351,6 +351,18 @@ async function main() {
     check('sibling write FAILED inside the cell', /sibling-write: FAILED/.test(tail), tail.slice(0, 200));
   }
 
+  // ================= Case 4b: chroot breakout cannot see the host =====
+  console.log('\n[4b] chroot/chdir breakout cannot read the host root');
+  {
+    const br = path.join(FIX, 'breakout.mjs');
+    const w = wrapAct(A, dA.socket, br);
+    check('breakout fixture wraps', w.code === 0, w.err.slice(0, 150));
+    const r = await activateAndApprove(dA.socket, `${br}.scripture`);
+    const tail = r.last?.stdout_tail || '';
+    check('chroot breakout failed inside the cell', /chroot:FAILED/.test(tail), tail.slice(0, 300));
+    check('host root stayed unreachable', /host:UNREACHABLE/.test(tail), tail.slice(0, 300));
+  }
+
   // ================= Case 5+10: scratch lifecycle + wall-clock kill ===
   console.log('\n[5+10] scratch exists during the run and is gone after; sleeper overruns max_seconds ⇒ killed + destroyed');
   {

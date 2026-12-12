@@ -1,7 +1,7 @@
 // Encrypted, decryption-only recovery material for a retired identity.
 // No filesystem, command line, network, enrollment, or rotation trigger.
 import crypto from 'node:crypto';
-import {sealPlaintext,parseScriptureFile,verifyFrameSignature,unsealFileKey,armorDecode,openSealedFile,fingerprintOfRaw} from './armor.mjs';
+import {sealPlaintext,parseScriptureFile,verifyFrameSignature,unsealLegacyFileKey,armorDecode,openSealedFile,fingerprintOfRaw} from './armor.mjs';
 
 const fields=['schema','seal_pub','seal_priv','kem_pub','kem_priv'];
 function assertRecord(record) {
@@ -44,7 +44,7 @@ function readRetiredRecord(text,currentIdentity) {
   if (frame.v!==4 || frame.sender_sign_fp!==currentIdentity.signFp ||
       frame.sender_mldsa_fp!==currentIdentity.mldsaFp || frame.recipient_seal_fp!==currentIdentity.sealFp ||
       frame.recipient_kem_fp!==currentIdentity.kemFp || !verifyFrameSignature(frame,body)) throw Error('retired-key-recovery: authenticated current-generation package required');
-  const key=unsealFileKey(currentIdentity,frame);
+  const key=unsealLegacyFileKey(currentIdentity,frame);
   let clear;
   try {
     clear=openSealedFile(key,frame,armorDecode(body,Buffer.from(frame.armor_seed,'base64')));

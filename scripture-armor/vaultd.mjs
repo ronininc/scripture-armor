@@ -53,7 +53,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   loadIdentity, defaultIdentityDir, parseScriptureFile, verifyFrameSignature,
-  armorDecode, unsealFileKey, openSealedFile, loadAddressBook, sealPlaintext,
+  armorDecode, unsealLegacyFileKey, openSealedFile, loadAddressBook, sealPlaintext,
   sha256Hex, signPayload, verifyPayload, meshRpc, fingerprintOfRaw,
   frameDigestKind, storeIntegrityKey, outboxSummary, macEqualHex,
   loadRevocations, saveRevocations, signRevocation, revocationFor,
@@ -682,7 +682,7 @@ function serve(flags) {
   // equality IS the "verified image" — the bytes about to run are
   // provably the bytes that were issued, scanned, and granted.
   function openPackage(frame, payload) {
-    const fileKey = unsealFileKey(id, frame);
+    const fileKey = unsealLegacyFileKey(id, frame);
     const plaintext = openSealedFile(fileKey, frame, payload);
     // Content integrity (Phase 4, FIX 3): a v3 frame verifies its
     // keyed commitment — recomputable only here, where the file key
