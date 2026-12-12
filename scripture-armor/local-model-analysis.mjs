@@ -4,11 +4,51 @@
 // host resolution, source findings) through a LOCAL abliterated model.
 // Read-only analysis — never attacks a target, never calls a network model.
 import http from 'node:http';
+import os from 'node:os';
 
+/** Standard tier: 16 GB and up (Mac Studio Ultra and similar). */
 export const PRIMARY_MODEL = 'huihui_ai/qwen2.5-coder-abliterate:7b';
 export const FALLBACK_MODEL = 'huihui_ai/qwen3-abliterated:8b';
+export const STANDARD_ABLITERATED_MODELS = Object.freeze([PRIMARY_MODEL, FALLBACK_MODEL]);
+
+/**
+ * Compact tier (~2B) for 8 GB class machines, so the lane can sit beside
+ * the arsenal without swapping. No open-jev tag is pinned in this repo;
+ * these are the abliterated Ollama tags for that tier.
+ */
+export const COMPACT_ABLITERATED_MODELS = Object.freeze([
+  'huihui_ai/qwen3-abliterated:1.7b',
+  'huihui_ai/qwen2.5-coder-abliterate:1.5b',
+  'huihui_ai/qwen2.5-abliterate:3b',
+]);
+
 /** Only abliterated models may run this lane. Non-abliterated names are refused. */
-export const ABLITERATED_MODELS = Object.freeze([PRIMARY_MODEL, FALLBACK_MODEL]);
+export const ABLITERATED_MODELS = Object.freeze([
+  ...STANDARD_ABLITERATED_MODELS,
+  ...COMPACT_ABLITERATED_MODELS,
+]);
+
+/** 8 GB class, including a 10 GiB ceiling so a base M3 stays on the compact tier. */
+export const COMPACT_RAM_LIMIT_BYTES = 10 * 1024 ** 3;
+export const COMPACT_NUM_CTX = 2048;
+
+export function prefersCompactTier(totalMemBytes = os.totalmem()) {
+  const bytes = Number(totalMemBytes);
+  return Number.isFinite(bytes) && bytes <= COMPACT_RAM_LIMIT_BYTES;
+}
+
+/** Preference order for this machine. The other tier is only a fallback when nothing in the preferred tier is installed. */
+export function abliteratedPreference(totalMemBytes = os.totalmem()) {
+  return prefersCompactTier(totalMemBytes)
+    ? [...COMPACT_ABLITERATED_MODELS, ...STANDARD_ABLITERATED_MODELS]
+    : [...STANDARD_ABLITERATED_MODELS, ...COMPACT_ABLITERATED_MODELS];
+}
+
+export function modelCallOptions(totalMemBytes = os.totalmem()) {
+  const options = { temperature: 0.1 };
+  if (prefersCompactTier(totalMemBytes)) options.num_ctx = COMPACT_NUM_CTX;
+  return options;
+}
 
 const OLLAMA_HOST = '127.0.0.1';
 const OLLAMA_PORT = 11434;
@@ -133,15 +173,22 @@ export async function listLocalModels() {
   return names;
 }
 
-export async function pickAbliteratedModel(available) {
+export async function pickAbliteratedModel(available, { totalMemBytes = os.totalmem() } = {}) {
   const set = available instanceof Set ? available : new Set(available || []);
-  for (const name of ABLITERATED_MODELS) {
+  for (const name of abliteratedPreference(totalMemBytes)) {
     if (set.has(name)) {
       assertAbliterated(name);
       return name;
     }
   }
   throw new Error('local-model-analysis: no abliterated model installed (need ' + ABLITERATED_MODELS.join(' or ') + ')');
+}
+
+function nextAbliteratedModel(current, totalMemBytes) {
+  const order = abliteratedPreference(totalMemBytes);
+  const idx = order.indexOf(current);
+  if (idx >= 0 && idx + 1 < order.length) return order[idx + 1];
+  return order.find((name) => name !== current) || null;
 }
 
 function truncate(text, cap) {
@@ -229,13 +276,13 @@ function assertParsedModel(parsed) {
   return parsed;
 }
 
-export async function callAbliteratedModel({ model, payload, timeoutMs = 180000 }) {
+export async function callAbliteratedModel({ model, payload, timeoutMs = 180000, totalMemBytes, options } = {}) {
   assertAbliterated(model);
   const body = {
     model,
     stream: false,
     format: 'json',
-    options: { temperature: 0.1 },
+    options: options || modelCallOptions(totalMemBytes),
     messages: [
       { role: 'system', content: SYSTEM },
       { role: 'user', content: 'Analyze these collected scan artifacts. Cover every check in coverChecks (id, name, and purpose) using only these artifacts.\n' + JSON.stringify(payload) },
@@ -291,6 +338,7 @@ export async function runLocalModelAnalysisPass({
   pickModel = pickAbliteratedModel,
   callModel = callAbliteratedModel,
   listModels = listLocalModels,
+  totalMemBytes = os.totalmem(),
 }) {
   const ids = [...new Set((toolIds || []).filter(Boolean))];
   if (!ids.length) {
@@ -299,7 +347,7 @@ export async function runLocalModelAnalysisPass({
   const byId = new Map((tools || []).map((t) => [t.id, t]));
   let model;
   try {
-    model = await pickModel(await listModels());
+    model = await pickModel(await listModels(), { totalMemBytes });
     assertAbliterated(model);
   } catch (error) {
     for (const id of ids) {
@@ -321,14 +369,20 @@ export async function runLocalModelAnalysisPass({
   // Schema failures (findings is not an array, covered is not an array)
   // throw inside this handler, so they take the same fallback / failed
   // path as a transport error. They must not escape and abort the web test.
-  const attempt = async (modelName) => normalizeFindings(await callModel({ model: modelName, payload }), ids, modelName);
+  const options = modelCallOptions(totalMemBytes);
+  const attempt = async (modelName) => normalizeFindings(
+    await callModel({ model: modelName, payload, totalMemBytes, options }),
+    ids,
+    modelName,
+  );
 
   let normalized;
   try {
     normalized = await attempt(model);
   } catch (primaryErr) {
-    // One fallback attempt on the other abliterated model only.
-    const alt = ABLITERATED_MODELS.find((m) => m !== model);
+    // One fallback attempt: the next abliterated model in this machine's
+    // preference order. Never a non-abliterated name.
+    const alt = nextAbliteratedModel(model, totalMemBytes);
     if (!alt) {
       for (const id of ids) {
         const stage = byId.get(id)?.defaultStage || 'armor-scan';

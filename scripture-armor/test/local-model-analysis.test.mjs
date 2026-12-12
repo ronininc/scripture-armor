@@ -4,9 +4,14 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
   ABLITERATED_MODELS,
+  COMPACT_ABLITERATED_MODELS,
+  COMPACT_NUM_CTX,
+  COMPACT_RAM_LIMIT_BYTES,
   PRIMARY_MODEL,
   FALLBACK_MODEL,
+  STANDARD_ABLITERATED_MODELS,
   pickAbliteratedModel,
+  modelCallOptions,
   buildAnalysisPayload,
   runLocalModelAnalysisPass,
   callAbliteratedModel,
@@ -14,12 +19,21 @@ import {
 } from '../local-model-analysis.mjs';
 import { refreshWebTestPresentation } from '../dashboard.mjs';
 
+const GiB = 1024 ** 3;
+
 test('only abliterated models are allowed', async () => {
-  assert.deepEqual(ABLITERATED_MODELS, [PRIMARY_MODEL, FALLBACK_MODEL]);
+  assert.deepEqual(STANDARD_ABLITERATED_MODELS, [PRIMARY_MODEL, FALLBACK_MODEL]);
   assert.equal(PRIMARY_MODEL, 'huihui_ai/qwen2.5-coder-abliterate:7b');
   assert.equal(FALLBACK_MODEL, 'huihui_ai/qwen3-abliterated:8b');
-  assert.equal(await pickAbliteratedModel(new Set([PRIMARY_MODEL, 'qwen2.5-coder:7b'])), PRIMARY_MODEL);
-  assert.equal(await pickAbliteratedModel(new Set([FALLBACK_MODEL])), FALLBACK_MODEL);
+  assert.deepEqual(COMPACT_ABLITERATED_MODELS, [
+    'huihui_ai/qwen3-abliterated:1.7b',
+    'huihui_ai/qwen2.5-coder-abliterate:1.5b',
+    'huihui_ai/qwen2.5-abliterate:3b',
+  ]);
+  assert.deepEqual(ABLITERATED_MODELS, [...STANDARD_ABLITERATED_MODELS, ...COMPACT_ABLITERATED_MODELS]);
+  for (const name of ABLITERATED_MODELS) assert.match(name, /abliterat/i);
+  assert.equal(await pickAbliteratedModel(new Set([PRIMARY_MODEL, 'qwen2.5-coder:7b']), { totalMemBytes: 64 * GiB }), PRIMARY_MODEL);
+  assert.equal(await pickAbliteratedModel(new Set([FALLBACK_MODEL]), { totalMemBytes: 64 * GiB }), FALLBACK_MODEL);
   await assert.rejects(() => pickAbliteratedModel(new Set(['qwen2.5-coder:7b', 'qwen3:8b'])), /no abliterated model/);
   await assert.rejects(
     () => callAbliteratedModel({ model: 'qwen2.5-coder:7b', payload: {} }),
@@ -266,6 +280,84 @@ test('a stalled Ollama body hits the deadline instead of hanging', async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('8 GB prefers the compact abliterated tier and caps num_ctx at 2048', async () => {
+  const eight = 8 * GiB;
+  assert.ok(eight <= COMPACT_RAM_LIMIT_BYTES);
+  const installed = new Set([
+    ...COMPACT_ABLITERATED_MODELS,
+    PRIMARY_MODEL,
+    FALLBACK_MODEL,
+    'qwen2.5:1.5b',
+    'llama3.2:3b',
+  ]);
+  assert.equal(await pickAbliteratedModel(installed, { totalMemBytes: eight }), COMPACT_ABLITERATED_MODELS[0]);
+  assert.equal(await pickAbliteratedModel(new Set([PRIMARY_MODEL, FALLBACK_MODEL]), { totalMemBytes: eight }), PRIMARY_MODEL);
+  assert.equal(modelCallOptions(eight).num_ctx, COMPACT_NUM_CTX);
+  assert.equal(COMPACT_NUM_CTX, 2048);
+  let seen;
+  const result = await runLocalModelAnalysisPass({
+    toolIds: ['colosseum-f-007'],
+    tools: [{ id: 'colosseum-f-007', displayName: 'Arjun', defaultStage: 'armor-scan' }],
+    target: 'https://example.com',
+    pageSource: '',
+    probe: { url: 'https://example.com', requests: [], events: [] },
+    totalMemBytes: eight,
+    listModels: async () => installed,
+    callModel: async (req) => {
+      seen = req;
+      return { findings: [], covered: ['colosseum-f-007'], notes: '' };
+    },
+    record: () => {},
+  });
+  assert.equal(result.model, 'huihui_ai/qwen3-abliterated:1.7b');
+  assert.equal(seen.model, 'huihui_ai/qwen3-abliterated:1.7b');
+  assert.equal(seen.options.num_ctx, 2048);
+  assert.equal(seen.options.temperature, 0.1);
+});
+
+test('64 GB prefers the 7B/8B abliterated tier', async () => {
+  const studio = 64 * GiB;
+  assert.ok(studio > COMPACT_RAM_LIMIT_BYTES);
+  const installed = new Set([...COMPACT_ABLITERATED_MODELS, PRIMARY_MODEL, FALLBACK_MODEL]);
+  assert.equal(await pickAbliteratedModel(installed, { totalMemBytes: studio }), PRIMARY_MODEL);
+  assert.equal(await pickAbliteratedModel(new Set([FALLBACK_MODEL, COMPACT_ABLITERATED_MODELS[0]]), { totalMemBytes: studio }), FALLBACK_MODEL);
+  assert.equal(await pickAbliteratedModel(new Set(COMPACT_ABLITERATED_MODELS), { totalMemBytes: studio }), COMPACT_ABLITERATED_MODELS[0]);
+  assert.equal(modelCallOptions(studio).num_ctx, undefined);
+  let seen;
+  const result = await runLocalModelAnalysisPass({
+    toolIds: ['colosseum-f-007'],
+    tools: [{ id: 'colosseum-f-007', defaultStage: 'armor-scan' }],
+    target: 'https://example.com',
+    pageSource: '',
+    probe: { url: 'https://example.com', requests: [], events: [] },
+    totalMemBytes: studio,
+    listModels: async () => installed,
+    callModel: async (req) => {
+      seen = req;
+      return { findings: [], covered: ['colosseum-f-007'], notes: '' };
+    },
+    record: () => {},
+  });
+  assert.equal(result.model, PRIMARY_MODEL);
+  assert.equal(seen.options.num_ctx, undefined);
+});
+
+test('non-abliterated compact models are refused', async () => {
+  const eight = 8 * GiB;
+  await assert.rejects(
+    () => pickAbliteratedModel(new Set(['qwen2.5:1.5b', 'llama3.2:3b', 'qwen2.5-coder:1.5b']), { totalMemBytes: eight }),
+    /no abliterated model/,
+  );
+  await assert.rejects(
+    () => callAbliteratedModel({ model: 'qwen2.5:1.5b', payload: {}, totalMemBytes: eight }),
+    /refused non-abliterated/,
+  );
+  await assert.rejects(
+    () => callAbliteratedModel({ model: 'llama3.2:3b', payload: {}, totalMemBytes: eight }),
+    /refused non-abliterated/,
+  );
 });
 
 test('ollama requests cannot leave loopback', async () => {
