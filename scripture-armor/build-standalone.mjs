@@ -68,6 +68,7 @@ export const SOURCE_COMPONENTS = [
   // sequence — unlisted, the bundle dies at import, same rule
   // as every module above.
   'arsenal-runner.mjs', 'arsenal-boundary.mjs',
+  'local-model-analysis.mjs',
   // Green-up belt output (2026-11-27): data-form invocation
   // templates the runner loads at startup, one per belt-verified
   // tool. Ships empty until the belt's first verified greens land.

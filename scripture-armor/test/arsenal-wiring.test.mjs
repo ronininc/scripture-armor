@@ -1,0 +1,56 @@
+// Owner ruling 2026-12-09 (t813/t814): arsenal must really run; honest states;
+// mis-resolved entries fixed; offensive detectors stay boxed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { probeEntryPoint } from '../arsenal-runner.mjs';
+
+const reg = JSON.parse(fs.readFileSync(new URL('../tool-registry.json', import.meta.url), 'utf8'));
+const tools = reg.tools || reg;
+const by = Object.fromEntries(tools.map((t) => [t.id, t]));
+const templates = JSON.parse(fs.readFileSync(new URL('../arsenal-templates.json', import.meta.url), 'utf8'));
+const runner = fs.readFileSync(new URL('../arsenal-runner.mjs', import.meta.url), 'utf8');
+
+test('InQL / ike-scan / onesixtyone are honestly not runnable', () => {
+  assert.equal(by['colosseum-f-002'].runnable, false);
+  assert.match(by['colosseum-f-002'].notRunnableReason, /Burp/);
+  assert.equal(by['colosseum-j-009'].runnable, false);
+  assert.equal(by['colosseum-j-010'].runnable, false);
+  assert.doesNotMatch(runner, /'colosseum-j-009'/);
+  assert.doesNotMatch(runner, /'colosseum-f-002': \{ targetKind/);
+});
+
+test('GraphQL-Cop, dnsrecon, jwt_tool have declared entries', () => {
+  assert.deepEqual(by['colosseum-f-004'].entry.argv.slice(0, 2), ['python3', 'graphql-cop.py']);
+  assert.deepEqual(by['colosseum-j-013'].entry.argv.slice(0, 2), ['python3', 'dnsrecon.py']);
+  assert.deepEqual(by['colosseum-f-005'].entry.argv.slice(0, 2), ['python3', 'jwt_tool.py']);
+});
+
+test('Ronin boxed detectors are templated for URL runs but stay boxed (no live host attack)', () => {
+  for (const id of ['colosseum-a-002', 'colosseum-d-022', 'colosseum-f-033']) {
+    assert.match(runner, new RegExp("'" + id + "': \\{ targetKind: 'url'[\\s\\S]*?boxed: true"));
+    assert.equal(by[id].boxed, true);
+    assert.ok(by[id].entry?.argv?.[1]?.includes('box-cli'));
+  }
+});
+
+test('dnsrecon template is verified CLI shape (-d domain)', () => {
+  assert.equal(templates['colosseum-j-013'].targetKind, 'url');
+  assert.deepEqual(templates['colosseum-j-013'].append, ['-d', '{target.domain}', '-t', 'std']);
+});
+
+test('runner messages distinguish callable / needs-runtime / needs-build / ran on target', () => {
+  assert.match(runner, /Needs runtime dependency/);
+  assert.match(runner, /Needs build — source-only tree/);
+  assert.match(runner, /Ran on target/);
+  assert.match(runner, /Callable — the entry point answered/);
+  assert.match(runner, /Makefile/);
+});
+
+test('probeEntryPoint resolves GraphQL-Cop when the tree is present', { skip: !fs.existsSync(path.join(process.env.HOME, 'armor-130-main/scripture-armor/tools/colosseum/foldable/graphql-cop/graphql-cop.py')) }, () => {
+  const root = path.join(process.env.HOME, 'armor-130-main/scripture-armor');
+  const e = probeEntryPoint(path.join(root, 'tools/colosseum/foldable/graphql-cop'), by['colosseum-f-004']);
+  assert.equal(e.kind, 'declared');
+  assert.match(e.argv[1], /graphql-cop\.py$/);
+});

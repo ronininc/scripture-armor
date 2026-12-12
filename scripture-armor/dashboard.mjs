@@ -19,6 +19,7 @@ import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
 import {runArsenalPass} from './arsenal-runner.mjs';
+import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -98,6 +99,35 @@ async function ensureVaultDaemon(identityDir) {
     console.log('armor dashboard: vault daemon started but did not connect within 5s; see ' + logPath);
     return false;
   } catch (e) { console.log('armor dashboard: daemon ensure failed: ' + (e && e.message)); return false; }
+}
+
+export function webTestAnnouncement(level) {
+  return 'Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: ' + String(level || 'unknown').toUpperCase() + '. Inspection has limits; this is not a clean-device verdict.';
+}
+
+// Local-model findings arrive after announcement, reasons, disposition,
+// and the compliance report were built from the earlier lanes. Merge the
+// findings, then rebuild those derived fields so the review the page
+// shows matches the final danger level.
+export function refreshWebTestPresentation(review, modelFindings) {
+  const added = (Array.isArray(modelFindings) ? modelFindings : []).map(attachExplanation);
+  if (!added.length || !review) return review;
+  review.webTest = review.webTest || {};
+  review.webTest.findings = sortFindings([...(review.webTest.findings || []), ...added]);
+  review.risk = review.risk || { level: 'unknown', reasons: [] };
+  if (!Array.isArray(review.risk.reasons)) review.risk.reasons = [];
+  review.risk.level = mergeDangerLevel(review.webTest.findings, review.findings || []);
+  const addedReasons = added.filter((f) => f.severity !== 'info').slice(0, 4).map((f) => (f.title || f.rule || 'Local model finding') + ': ' + (f.detail || ''));
+  if (addedReasons.length) review.risk.reasons = [...addedReasons, ...review.risk.reasons].slice(0, 8);
+  if (added.some((f) => f.severity === 'critical' || f.severity === 'high') && review.disposition === 'reviewed') review.disposition = 'review-needed';
+  review.complianceReport = buildComplianceReport({
+    target: review.webTest.url,
+    findings: review.webTest.findings,
+    coverage: review.webTest.summary?.coverage || {},
+    durationMs: review.webTest.durationMs ?? null,
+  });
+  review.announcement = webTestAnnouncement(review.risk.level);
+  return review;
 }
 
 export function createArmorDashboard(options = {}) {
@@ -534,7 +564,7 @@ async function webTestResponse(input,res) {
         if(compiled.summary.coverage.requestCapHit)limitations.push('The page loaded more resources than the test records; the census is partial.');
         review.webTest={targetExecuted:true,url:probe.url,finalUrl:probe.finalUrl||probe.url,durationMs:compiled.summary.durationMs,findings,summary:compiled.summary,limitations};
         review.complianceReport=buildComplianceReport({target:probe.url,findings:compiled.findings,coverage:compiled.summary.coverage,durationMs:compiled.summary.durationMs});
-        review.announcement='Full web test completed in a sealed cell: the page and everything it loaded were run and watched. The page source was also read on its own, without running it. Danger rating: '+String(review.risk.level||'unknown').toUpperCase()+'. Inspection has limits; this is not a clean-device verdict.';
+        review.announcement=webTestAnnouncement(review.risk.level);
         return review;
       });
       checkpoint('enrichment');
@@ -559,11 +589,37 @@ async function webTestResponse(input,res) {
       // tools): after the verdict, every bound Colosseum tool is
       // called in registry order and records its true state through
       // the same activity feed the native tools use.
+      let arsenal = { ran: 0, verified: 0, skipped: 0, failed: 0, needsRuntimeIds: [] };
+      let localModel = { analyzed: 0, failed: 0, skipped: 0, model: null, findings: [] };
       try {
         checkpoint('arsenal');
         term('[arsenal] calling the full arsenal in sequence…');
-        const arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
-        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + arsenal.verified + ' callable, ' + arsenal.skipped + ' skipped with reason, ' + arsenal.failed + ' failed');
+        arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
+        // Local-model lane: cover needs-runtime skips by analyzing already-
+        // collected artifacts with an abliterated local model only. Read-only;
+        // never attacks the target. Counts as analyzed (not a silent skip).
+        const needsRuntime = Array.isArray(arsenal.needsRuntimeIds) ? arsenal.needsRuntimeIds : [];
+        if (needsRuntime.length) {
+          checkpoint('local-model');
+          term('[local-model] covering ' + needsRuntime.length + ' needs-runtime check' + (needsRuntime.length === 1 ? '' : 's') + ' with a local abliterated model…');
+          let pageSource = '';
+          try { pageSource = intake?.bytes ? intake.bytes.toString('utf8') : ''; } catch { pageSource = ''; }
+          localModel = await runLocalModelAnalysisPass({
+            toolIds: needsRuntime,
+            tools: TOOL_REGISTRY.tools,
+            target: result.webTest.url,
+            pageSource,
+            probe,
+            sourceFindings: result.findings || [],
+            behaviorFindings: result.webTest.findings || [],
+            hostResolution: { checkedHosts: result.webTest.summary?.hostsChecked, unresolvedHosts: [], findings: [] },
+            record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); },
+          });
+          if (localModel.findings?.length) refreshWebTestPresentation(result, localModel.findings);
+          term('[local-model] done — ' + (localModel.analyzed || 0) + ' analyzed by ' + (localModel.model || 'local model') + ', ' + (localModel.findings?.length || 0) + ' finding' + ((localModel.findings?.length || 0) === 1 ? '' : 's'));
+        }
+        const stillSkipped = Math.max(0, (arsenal.skipped || 0) - (localModel.analyzed || 0));
+        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + (localModel.analyzed || 0) + ' analyzed by local model, ' + arsenal.verified + ' callable/inventory, ' + stillSkipped + ' skipped (wrong-kind / needs-build / not-runnable), ' + ((arsenal.failed || 0) + (localModel.failed || 0)) + ' failed');
       } catch (error) {
         feed('arsenal', 'The arsenal pass could not run: ' + error.message);
         throw error;

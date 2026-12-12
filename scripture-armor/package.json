@@ -16,6 +16,7 @@
     "gate-scanners.mjs",
     "arsenal-runner.mjs",
     "arsenal-boundary.mjs",
+    "local-model-analysis.mjs",
     "dashboard.mjs",
     "dashboard-view.mjs",
     "scan-progress.mjs",
@@ -109,7 +110,7 @@
   ],
   "name": "scripture-armor",
   "scripts": {
-    "test": "node test/run-tests.mjs && node --test test/credential-vault.test.mjs test/dashboard-checkout.test.mjs test/entitlement-client.test.mjs test/activation-flow.test.mjs test/paid-activation.test.mjs test/standalone-package.test.mjs test/account-session.test.mjs test/dashboard-account.test.mjs test/product-boundaries.test.mjs test/binary-analysis-confidence.test.mjs test/installation-quota.test.mjs test/native-pane.test.mjs test/web-probe-forgery.test.mjs test/repository-stream-redos.test.mjs test/standalone-optional-components.test.mjs test/package-closure.test.mjs test/standalone-source-closure.test.mjs test/scan-progress.test.mjs test/arsenal-tree-readonly.test.mjs test/upx-tamper-fixture.test.mjs test/bundle-exclusions.test.mjs test/sudoers-audit.test.mjs test/arsenal-confinement.test.mjs test/scanner-box.test.mjs test/pqc-wrap-strict.test.mjs test/cell-breakout.test.mjs test/run-split-pane.test.mjs",
+    "test": "node test/run-tests.mjs && node --test test/credential-vault.test.mjs test/dashboard-checkout.test.mjs test/entitlement-client.test.mjs test/activation-flow.test.mjs test/paid-activation.test.mjs test/standalone-package.test.mjs test/account-session.test.mjs test/dashboard-account.test.mjs test/product-boundaries.test.mjs test/binary-analysis-confidence.test.mjs test/installation-quota.test.mjs test/native-pane.test.mjs test/web-probe-forgery.test.mjs test/repository-stream-redos.test.mjs test/standalone-optional-components.test.mjs test/package-closure.test.mjs test/standalone-source-closure.test.mjs test/scan-progress.test.mjs test/arsenal-tree-readonly.test.mjs test/upx-tamper-fixture.test.mjs test/bundle-exclusions.test.mjs test/sudoers-audit.test.mjs test/arsenal-confinement.test.mjs test/scanner-box.test.mjs test/pqc-wrap-strict.test.mjs test/cell-breakout.test.mjs test/run-split-pane.test.mjs test/arsenal-wiring.test.mjs test/local-model-analysis.test.mjs",
     "test:runtime": "node --test test/ghidra-symbol-normalization.test.mjs test/standalone-package.test.mjs"
   },
   "type": "module",

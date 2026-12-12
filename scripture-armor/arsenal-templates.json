@@ -1,1 +1,12 @@
-{}
+{
+  "colosseum-j-013": {
+    "targetKind": "url",
+    "append": [
+      "-d",
+      "{target.domain}",
+      "-t",
+      "std"
+    ],
+    "note": "dnsrecon CLI verified in dnsrecon/cli.py ( -d/--domain ). std enum only; no AXFR/brute forced here."
+  }
+}
