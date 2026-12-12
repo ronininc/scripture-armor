@@ -3,6 +3,7 @@
 // stage them exactly as before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,11 +16,18 @@ function fixtureRoot({ colosseum }) {
   if (colosseum) {
     const tool = path.join(root, 'tools', 'colosseum', 'f-001');
     fs.mkdirSync(tool, { recursive: true });
-    fs.writeFileSync(path.join(tool, 'main.py'), 'print("fixture")\n', { mode: 0o755 });
+    const body = 'print("fixture")\n';
+    fs.writeFileSync(path.join(tool, 'main.py'), body, { mode: 0o755 });
     fs.symlinkSync('main.py', path.join(tool, 'alias.py'));
-    // Allowlist staging: a tree ships only when the registry binds it.
+    const sha = crypto.createHash('sha256').update(body).digest('hex');
     fs.writeFileSync(path.join(root, 'tool-registry.json'), JSON.stringify([{ id: 'f-001', toolPath: 'tools/colosseum/f-001' }]));
-    fs.writeFileSync(path.join(root, 'bundle-allowlist.json'), JSON.stringify({ schema: 'scripture-armor.bundle-allowlist/1', colosseumTopFiles: [], registryBound: true, reference: [] }));
+    fs.writeFileSync(path.join(root, 'bundle-allowlist.json'), JSON.stringify({
+      schema: 'scripture-armor.bundle-allowlist/1', colosseumTopFiles: [], registryBound: true, reference: [],
+      pins: [
+        { path: 'tools/colosseum/f-001/main.py', sha256: sha },
+        { path: 'tools/colosseum/f-001/alias.py', sha256: sha },
+      ],
+    }));
     fs.mkdirSync(path.join(root, 'tools', 'colosseum', 'unbound'), { recursive: true });
     fs.writeFileSync(path.join(root, 'tools', 'colosseum', 'unbound', 'x.py'), 'print(1)\n');
   }
@@ -41,7 +49,7 @@ test('present Colosseum trees are staged exactly as before (bytes, modes, intern
   const staged = path.join(out, 'tools', 'colosseum', 'f-001');
   assert.equal(fs.readFileSync(path.join(staged, 'main.py'), 'utf8'), 'print("fixture")\n');
   assert.equal(fs.statSync(path.join(staged, 'main.py')).mode & 0o777, 0o755);
-  assert.equal(fs.readlinkSync(path.join(staged, 'alias.py')), 'main.py');
+  assert.equal(fs.existsSync(path.join(staged, 'alias.py')), false);
   assert.equal(fs.existsSync(path.join(out, 'tools', 'colosseum', 'unbound')), false, 'unbound tree not staged');
 });
 

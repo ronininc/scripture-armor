@@ -436,13 +436,13 @@ function sealKeyToRecipient(fileKey, peer) {
   }
 }
 
-// Unseal a file key. `keys` is the recipient identity object (loadIdentity
-// result); a bare X25519 private KeyObject is still accepted for LEGACY
-// (v1–v3) frames only — the format those packages were honestly sealed
-// under. A v4 frame REQUIRES the identity (its ML-KEM half): a v4 frame
-// with the KEM block stripped or presented without the KEM key fails
-// closed — downgrade is a refusal, not a fallback.
-export function unsealFileKey(keys, frame) {
+// Open a file key. `keys` is the recipient identity object (loadIdentity
+// result). A bare X25519 private KeyObject is accepted only for v1–v3
+// frames. A v4 frame requires the identity's ML-KEM half.
+function openFileKey(keys, frame) {
+  if (frame?.v === 4 && (!frame.kem_ct || !frame.sig_pq || frame.kem_alg !== 'ML-KEM-768')) {
+    throw new Error('downgrade refused: a v4 frame without ML-KEM-768, kem_ct, and sig_pq is not opened');
+  }
   const sealPriv = keys && keys.sealPriv ? keys.sealPriv : keys;
   const kemPriv = keys && keys.kemPriv ? keys.kemPriv : null;
   const ephPubRaw = Buffer.from(frame.eph_pub, 'base64url');
@@ -470,6 +470,20 @@ export function unsealFileKey(keys, frame) {
   } finally {
     wrapKey.fill(0);
   }
+}
+
+// Strict transport and new-code path. v1–v3 frames are refused here.
+export function unsealFileKey(keys, frame) {
+  if (frame?.v !== 4 || !frame?.kem_ct || !frame?.sig_pq || frame?.kem_alg !== 'ML-KEM-768') {
+    throw new Error('downgrade refused: unsealFileKey requires a v4 ML-KEM-768 frame with kem_ct and sig_pq. On-disk v1–v3 packages open only through unsealLegacyFileKey.');
+  }
+  return openFileKey(keys, frame);
+}
+
+// Explicit legacy read for packages already on disk under v1–v3.
+// New seals and the PQC transport do not call this.
+export function unsealLegacyFileKey(keys, frame) {
+  return openFileKey(keys, frame);
 }
 
 // Open the armored payload (ct||tag) with the recovered file key.
@@ -2526,7 +2540,7 @@ function cmdVerify(flags, pos) {
       if (!me) throw new Error('no identity in --identity-dir');
       const mpkg = parseScriptureFile(fs.readFileSync(manifestPkg, 'utf8'));
       if (mpkg.frame.recipient_seal_fp !== me.sealFp) throw new Error('manifest is sealed to a different copy');
-      const key = unsealFileKey(me, mpkg.frame);
+      const key = unsealLegacyFileKey(me, mpkg.frame);
       const manifest = JSON.parse(openSealedFile(key, mpkg.frame, armorDecode(mpkg.body, Buffer.from(mpkg.frame.armor_seed, 'base64'))).toString('utf8'));
       const referenced = new Set();
       for (const f of manifest.files || []) for (const p of f.parts || []) referenced.add(p.package);

@@ -1,8 +1,9 @@
 {
   "schema": "scripture-armor.bundle-allowlist/1",
-  "note": "Sentinel must-fix 2026-12-09: the Colosseum arsenal is staged from an allowlist, not copied whole. Only registry-bound tool trees, the listed top-level files and the listed reference-only paths (by extension) are staged; bundle-exclude-manifest.json then removes payloads inside them. Signing refuses any staged arsenal file outside this allowlist.",
+  "note": "A colosseum file ships only when its path and sha256 are in pins. The trees are not in this checkout, so pins is empty and every colosseum file is refused. Magic, wasm, embedded-payload, and .wasm/.bin/.exe/.dll checks also apply outside tools/colosseum unless that exact file is pinned. tools/ghidra and tools/jdk are not exempt.",
   "colosseumTopFiles": ["FOLD-IN.md", "MANIFEST.json"],
   "registryBound": true,
+  "pins": [],
   "reference": [
     { "path": "tools/colosseum/foldable/atomic-red-team/atomics", "extensions": [".yaml", ".md"], "reason": "ATT&CK test definitions kept as reference for the Ronin ATT&CK Surface Scanner; no executables, sources or binaries" }
   ]

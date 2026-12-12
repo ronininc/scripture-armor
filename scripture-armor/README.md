@@ -65,6 +65,13 @@ The malware-purge stack is a release requirement, not an optional download:
 - `build-standalone.mjs` fails closed if REA, Ghidra, its JDK, the CLI, the
   dashboard or the vault components are missing.
 
+Arsenal tools (the Colosseum runner) are macOS-only. Each one runs under a
+deny-default seatbelt profile, or it does not run. The tool's argv, env, and
+captured output cross that boundary as a sealed v4 exchange; plaintext stdout
+is not accepted. There is no Linux arsenal path: the Linux pivot-root sandbox
+(`linux-review-inner.sh`) is for file review and the SOFT cell, not for
+third-party arsenal tools.
+
 ---
 
 ## The doctrine

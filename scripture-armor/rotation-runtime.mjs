@@ -52,7 +52,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock,
-  sealPlaintext, parseScriptureFile, verifyFrameSignature, unsealFileKey,
+  sealPlaintext, parseScriptureFile, verifyFrameSignature, unsealLegacyFileKey,
   armorDecode, openSealedFile, signPayload, verifyPayload, fingerprintOfRaw,
 } from './armor.mjs';
 import { initialKeySnapshot, prepareKeyRotation, validateKeySnapshot } from './rotation-candidate.mjs';
@@ -228,7 +228,7 @@ export class SyntheticIdentityStore {
     if (!verifyFrameSignature(frame, body)) fail('frame signature invalid');
     const payload = armorDecode(body, Buffer.from(frame.armor_seed, 'base64'));
     if (frame.recipient_seal_fp === this.identity.sealFp && frame.recipient_kem_fp === this.identity.kemFp) {
-      const key = unsealFileKey(this.identity, frame);
+      const key = unsealLegacyFileKey(this.identity, frame);
       try { return openSealedFile(key, frame, payload); } finally { key.fill(0); }
     }
     for (const entry of this.snapshot.retired) {
@@ -237,7 +237,7 @@ export class SyntheticIdentityStore {
       const kemFp = fingerprintOfRaw(Buffer.from(pub.kem_pub, 'base64'));
       if (frame.recipient_seal_fp !== sealFp || frame.recipient_kem_fp !== kemFp) continue;
       const recovered = openRetiredDecryption(entry.package, this.identity);
-      const key = unsealFileKey(recovered, frame);
+      const key = unsealLegacyFileKey(recovered, frame);
       try { return openSealedFile(key, frame, payload); } finally { key.fill(0); }
     }
     fail('no generation in this store can open the package');

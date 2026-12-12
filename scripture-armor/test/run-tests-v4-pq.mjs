@@ -10,7 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {
   createIdentity, loadIdentity, publicBlock, parsePublicBlock,
-  sealPlaintext, parseScriptureFile, verifyFrameSignature, unsealFileKey,
+  sealPlaintext, parseScriptureFile, verifyFrameSignature, unsealFileKey, unsealLegacyFileKey,
   openSealedFile, commitFor, armorEncode, armorDecode, frameSignData,
 } from '../armor.mjs';
 
@@ -105,7 +105,7 @@ check('sealing to a pre-v4 (classical-only) peer is refused, never silently down
   const text3 = `SCRIPTURE-ARMOR v3\n${JSON.stringify(f3)}\n${body3}\n`;
   const p3 = parseScriptureFile(text3);
   check('legacy v3 frame signature verifies', verifyFrameSignature(p3.frame, p3.body));
-  const fk3 = unsealFileKey(B.sealPriv, p3.frame); // bare-key legacy path
+  const fk3 = unsealLegacyFileKey(B.sealPriv, p3.frame); // bare-key legacy path
   const opened = openSealedFile(fk3, p3.frame, armorDecode(p3.body, seed));
   check('legacy v3 package still opens byte-for-byte', opened.equals(plain));
 }

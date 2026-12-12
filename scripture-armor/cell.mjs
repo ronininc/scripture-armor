@@ -1,36 +1,37 @@
 // cell.mjs — Closure 2 cell substrate (SPEC §2.2/§2.4). Zero-dependency
-// Node >= 22; the only externals are OS facilities (unshare / bwrap) and,
-// for HARD cells, the Firecracker/KVM host substrate (the SPACE cage
-// layer) — invoked, never linked.
+// Node >= 22; the only external is the Linux namespace toolchain
+// (unshare, pivot_root, setpriv, prlimit, and newuidmap when not real
+// root). bwrap is not used. HARD cells use the Firecracker/KVM host
+// substrate (the SPACE cage layer) — invoked, never linked.
 //
 // A cell is born clean from a read-only verified image, lives in RAM,
 // and dies completely. This module owns: substrate probing, staging
 // lifecycle (image / scratch / egress socket paths / lease marker), the
 // SOFT runner, and the HARD dispatcher.
 //
-// SOFT on this implementation = Linux user+mount+pid+net namespaces via
-// unshare(1), with the payload CHROOTED into a minimal root assembled
-// in the namespace: the runtime directories (/usr, /lib, /lib64, /bin,
-// /sbin) bind-mounted read-only, the verified image bind-mounted
-// read-only at /image, a size-capped tmpfs scratch at /scratch, the
-// egress socket bind-mounted at /cell/egress.sock, and the rootfs
-// itself remounted read-only — so the identity store is not merely
-// unwritable from a cell, it is UNREACHABLE (no path to it exists),
-// and every write outside scratch fails. (Phase 4, FIX 2: the pre-fix
-// form ran without a chroot and a pass/Tier-0 program read the
-// daemon's identity.json and wrote into the vault store; the red
-// team's escape payload is a permanent battery case.) Named limits
-// of the SOFT form (stated, not hidden): the cell shares the host
-// kernel (syscall surface is shared — SOFT is confinement, not a
-// machine boundary); /proc inside is an empty tmpfs, because a fresh
-// proc mount is refused by some host kernels in a user namespace and
-// binding the host /proc would hand the cell /proc/<pid>/root — a
-// door straight back to the host filesystem. HARD is a machine
-// boundary and the activation record always names which class ran.
+// SOFT = Linux user+mount+pid+net namespaces. linux-review-inner.sh
+// --cell builds a fresh tmpfs, bind-mounts only /usr read-only, COPIES
+// the node binary onto that tmpfs (never a bind of a user-owned
+// interpreter directory), bind-mounts the verified image read-only at
+// /image, and a size-capped tmpfs scratch. It then pivot_root's into
+// that tree, detaches the old root, applies prlimit (cpu, as, nproc),
+// a seccomp filter that rejects mount/namespace/ptrace, and setpriv to
+// uid 65534 with no capabilities and no_new_privs. A chroot+chdir('..')
+// breakout does not reach the host: the host root is gone before the
+// payload runs, and the payload cannot mount or chroot. Named limits
+// (stated, not hidden): the cell shares the host kernel — SOFT is
+// confinement, not a machine boundary. HARD is a machine boundary and
+// the activation record always names which class ran.
 
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CELL_INNER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'linux-review-inner.sh');
+const DROP_UID = '65534';
+const DROP_GID = '65534';
 
 function which(bin) {
   for (const d of (process.env.PATH || '').split(':')) {
@@ -45,22 +46,59 @@ function which(bin) {
 // binary; anything missing is named in `missing` — a host that cannot
 // serve the required class refuses activations, it never silently
 // downgrades (SPEC §2.2).
+function subordinateStart(file) {
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  const user = os.userInfo().username;
+  for (const line of text.split('\n')) {
+    const [name, start, count] = line.split(':');
+    if (name === user && /^\d+$/.test(start || '') && Number(count) >= 1) return start;
+  }
+  return null;
+}
+
+// Static toolchain the cell boot actually execs. The inner script applies
+// seccomp through /usr/bin/python3, so a host without that binary is not
+// a working SOFT substrate even when unshare itself runs.
+export function softStaticMissing({ exists = fs.existsSync, whichBin = which, uid = process.getuid?.() } = {}) {
+  const missing = [];
+  if (!whichBin('unshare')) missing.push('unshare');
+  if (!whichBin('setpriv')) missing.push('setpriv');
+  if (!whichBin('prlimit')) missing.push('prlimit');
+  if (!exists('/sbin/pivot_root') && !exists('/usr/sbin/pivot_root')) missing.push('pivot_root');
+  if (!exists(CELL_INNER)) missing.push('linux-review-inner.sh');
+  if (!exists('/usr/bin/python3')) missing.push('/usr/bin/python3');
+  if (uid !== 0) {
+    if (!whichBin('newuidmap') || !whichBin('newgidmap')) missing.push('newuidmap');
+    if (!subordinateStart('/etc/subuid') || !subordinateStart('/etc/subgid')) missing.push('subuid');
+  }
+  return missing;
+}
+
+// The runner is pivot_root + setpriv, never bubblewrap. Reporting bwrap
+// when the binary happens to be installed would claim a wall we do not use.
 export function probeCells() {
   const missing = [];
   if (!fs.existsSync('/dev/kvm')) missing.push('/dev/kvm absent (no KVM on this host)');
   const fc = which('firecracker');
   if (!fc) missing.push('firecracker binary not on PATH');
   const hard = { available: missing.length === 0, missing, binary: fc };
-  let soft = { available: false, kind: null, binary: null };
-  const bw = which('bwrap');
-  if (bw) {
-    soft = { available: true, kind: 'bwrap', binary: bw };
-  } else {
+  const softMissing = softStaticMissing();
+  const root = process.getuid?.() === 0;
+  let unshareOk = false;
+  if (!softMissing.includes('unshare')) {
     try {
-      const t = spawnSync('unshare', ['-Urmpfn', 'true'], { timeout: 5000 });
-      if (t.status === 0) soft = { available: true, kind: 'unshare', binary: which('unshare') };
-    } catch {}
+      const args = root ? ['--mount', '--propagation', 'private', 'true'] : ['-Urmpfn', 'true'];
+      unshareOk = spawnSync('unshare', args, { timeout: 5000 }).status === 0;
+    } catch { unshareOk = false; }
   }
+  if (!unshareOk) softMissing.push('namespace probe failed');
+  const soft = {
+    available: softMissing.length === 0,
+    kind: 'unshare+pivot_root',
+    binary: which('unshare'),
+    missing: softMissing,
+  };
   return { hard, soft };
 }
 
@@ -127,32 +165,39 @@ export function destroyStaging(root) {
 }
 
 // ---------------------------------------------------------------------------
-// SOFT runner (unshare form). The payload runs as argv[0] inside the
-// namespaces; its environment is minimal and names the cell's three
-// places: SA_IMAGE (read-only), SA_SCRATCH (RAM, cwd), SA_EGRESS (the
-// socket that is its only way out).
+// SOFT runner. The payload runs inside the pivot root; its environment
+// is minimal and names the cell's three places: SA_IMAGE (read-only),
+// SA_SCRATCH (RAM, cwd), SA_EGRESS (the socket that is its only way out).
+// The node binary is always /opt/node/bin/node inside the cell — a copy,
+// not the host path — so a user-owned execDir is never mounted.
 // ---------------------------------------------------------------------------
 
-function shQuote(s) { return `'${String(s).replace(/'/g, `'\\''`)}'`; }
+function namespacedChild(supervisorPid) {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    try {
+      const txt = fs.readFileSync(`/proc/${supervisorPid}/task/${supervisorPid}/children`, 'utf8').trim();
+      const pid = txt.split(/\s+/).filter(Boolean)[0];
+      if (pid) return pid;
+    } catch { /* supervisor already gone */ }
+    spawnSync('sleep', ['0.05']);
+  }
+  return null;
+}
 
 export function runSoftCell({ staging, argv, env = {}, scratchMb = 256, cpuSeconds = 60, wallMs = 300000, onStdout = null, onStderr = null }) {
+  const soft = probeCells().soft;
+  if (!soft.available) throw new Error('soft-cell-unavailable: ' + (soft.missing || []).join(', '));
   const rootfs = staging.rootfs;
-  const q = shQuote;
-  // Host paths under the image become cell paths under /image; the
-  // runtime's own path stays valid because its directory is bound at
-  // the same absolute location inside the rootfs.
   const toCell = (p) => {
+    if (p === process.execPath) return '/opt/node/bin/node';
     if (p === staging.image) return '/image';
     if (typeof p === 'string' && p.startsWith(staging.image + '/')) return `/image/${p.slice(staging.image.length + 1)}`;
     return p;
   };
   const cellArgv = argv.map(toCell);
-  const stdBinds = ['usr', 'lib', 'lib64', 'bin', 'sbin'];
-  const execDir = path.dirname(process.execPath);
-  const extraBinds = stdBinds.some((d) => execDir === `/${d}` || execDir.startsWith(`/${d}/`)) ? [] : [execDir];
-  const chrootBin = ['/usr/sbin/chroot', '/sbin/chroot', '/usr/bin/chroot'].find((p) => fs.existsSync(p)) || 'chroot';
   const cellEnv = {
-    PATH: '/usr/local/bin:/usr/bin:/bin',
+    PATH: '/opt/node/bin:/usr/bin:/bin',
     HOME: '/scratch',
     TMPDIR: '/tmp',
     SA_IMAGE: '/image',
@@ -161,39 +206,37 @@ export function runSoftCell({ staging, argv, env = {}, scratchMb = 256, cpuSecon
     ...env,
   };
   const envArgs = Object.entries(cellEnv).map(([k, v]) => `${k}=${v}`);
-  // The mount sequence either completes in full or the cell does not
-  // boot: confinement that fails partway is a boot failure, never a
-  // quieter cell. Every step is chained with &&.
-  const inner = [
-    'mount --make-rprivate / 2>/dev/null',
-    `mount -t tmpfs tmpfs ${q(rootfs)}`,
-    `mkdir -p ${['usr', 'lib', 'lib64', 'bin', 'sbin', 'etc', 'dev', 'proc', 'image', 'scratch', 'cell', 'tmp'].map((d) => q(`${rootfs}/${d}`)).join(' ')}`,
-    ...stdBinds.map((d) => `if [ -d /${d} ]; then mount --bind /${d} ${q(`${rootfs}/${d}`)} && mount -o remount,ro,bind ${q(`${rootfs}/${d}`)}; else true; fi`),
-    ...extraBinds.map((d) => `mkdir -p ${q(rootfs + d)} && mount --bind ${q(d)} ${q(rootfs + d)} && mount -o remount,ro,bind ${q(rootfs + d)}`),
-    // The dynamic loader reads its cache from /etc — the ONLY host
-    // /etc file the cell ever sees (copied, not bound).
-    `(cp /etc/ld.so.cache ${q(`${rootfs}/etc/ld.so.cache`)} 2>/dev/null || true)`,
-    `mount -t tmpfs tmpfs ${q(`${rootfs}/dev`)}`,
-    ...['null', 'zero', 'full', 'random', 'urandom', 'tty'].map((dv) => `touch ${q(`${rootfs}/dev/${dv}`)} && mount --bind /dev/${dv} ${q(`${rootfs}/dev/${dv}`)}`),
-    `mount -t tmpfs tmpfs ${q(`${rootfs}/proc`)}`,
-    `mount --bind ${q(staging.image)} ${q(`${rootfs}/image`)}`,
-    `mount -o remount,ro,bind ${q(`${rootfs}/image`)}`,
-    `mount -t tmpfs -o size=${Math.max(8, scratchMb)}M,mode=0700 tmpfs ${q(`${rootfs}/scratch`)}`,
-    `mount -t tmpfs -o size=16M tmpfs ${q(`${rootfs}/tmp`)}`,
-    `touch ${q(`${rootfs}/cell/egress.sock`)}`,
-    `mount --bind ${q(staging.egressSock)} ${q(`${rootfs}/cell/egress.sock`)}`,
-    // Last: the rootfs itself goes read-only. Scratch/tmp/dev/proc are
-    // separate mounts underneath and stay as they were made; every
-    // other path in the cell now refuses writes with EROFS.
-    `mount -o remount,ro,bind ${q(rootfs)}`,
-    `cd ${q(`${rootfs}/scratch`)}`,
-    `ulimit -t ${Math.max(1, Math.ceil(cpuSeconds))}`,
-    `ulimit -f ${Math.max(1024, scratchMb * 1024)}`,
-    'exec "$@"',
-  ].join(' && ');
-  const fullArgv = [chrootBin, rootfs, '/usr/bin/env', '-i', ...envArgs, ...cellArgv];
-  const child = spawn('unshare', ['-Urmpfn', 'bash', '-c', inner, 'sa-cell', ...fullArgv],
-    { env: { PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const scratch = String(Math.max(8, scratchMb));
+  const cpu = String(Math.max(1, Math.ceil(cpuSeconds)));
+  // V8 reserves a multi-gigabyte code range. 8 GiB is enough for the Node
+  // runtime and still a hard cap (prlimit --as), not an unlimited address space.
+  const asBytes = String(8 * 1024 * 1024 * 1024);
+  const root = process.getuid?.() === 0;
+  const unshareArgs = root
+    ? ['--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private']
+    : ['--user', '--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private'];
+  unshareArgs.push('/bin/sh', CELL_INNER, '--cell', rootfs, staging.image, scratch, cpu, asBytes, '256', staging.egressSock, fs.realpathSync(process.execPath), DROP_UID, DROP_GID, '--', '/usr/bin/env', '-i', ...envArgs, ...cellArgv);
+  const child = spawn('unshare', unshareArgs, {
+    env: { PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' },
+    detached: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  if (!root) {
+    const nsPid = namespacedChild(child.pid);
+    const uidStart = subordinateStart('/etc/subuid');
+    const gidStart = subordinateStart('/etc/subgid');
+    if (!nsPid || !uidStart || !gidStart) {
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
+      throw new Error('soft-cell-unavailable: could not install the uid map');
+    }
+    const mapUid = spawnSync('newuidmap', [nsPid, '0', String(process.getuid()), '1', DROP_UID, uidStart, '1'], { encoding: 'utf8' });
+    const mapGid = spawnSync('newgidmap', [nsPid, '0', String(process.getgid()), '1', DROP_GID, gidStart, '1'], { encoding: 'utf8' });
+    if (mapUid.status !== 0 || mapGid.status !== 0) {
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
+      throw new Error('soft-cell-unavailable: newuidmap refused the cell map');
+    }
+  }
+  try { child.stdin.end('go\n'); } catch { /* the child may already be gone */ }
   let killedBy = null;
   let stdoutTail = Buffer.alloc(0);
   let stderrTail = Buffer.alloc(0);
