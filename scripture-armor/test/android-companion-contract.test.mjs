@@ -1,4 +1,4 @@
-// Android companion contract: two independent Mac nodes, LAN pairing, CA download,
+// Android companion contract: two independent Mac nodes, LAN or private mesh pairing, CA download,
 // field upload, and the boxed-analyzer human gate.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,20 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
-import { createCompanion } from '../../lib/phone-companion.mjs';
+import { createCompanion, isCompanionAllowedHost, isCompanionAllowedPeer, validateNowContext } from '../../lib/phone-companion.mjs';
+
+const NOW = {
+  source: 'ronin-os-android-companion',
+  transport: 'lan',
+  studioStack: 'scripture-armor',
+  deferred: false,
+};
+const NOW_HEADERS = {
+  'x-ronin-source': NOW.source,
+  'x-ronin-transport': NOW.transport,
+  'x-ronin-studio-stack': NOW.studioStack,
+  'x-ronin-deferred': 'false',
+};
 
 const UA = 'ScriptureArmorCompanion/1.0 (Linux; Android 15; Pixel)';
 
@@ -54,6 +67,30 @@ async function startNode(name) {
   };
 }
 
+test('companion host policy allows LAN and private Headscale/Tailscale mesh and refuses public hosts', () => {
+  for (const host of ['10.0.0.8', '172.16.4.2', '192.168.0.12', '100.64.1.9', '100.73.217.184', '169.254.10.20', 'macbook-pro.local', 'mac.tailnet.ts.net', 'fd7a:115c:a1e0::7']) {
+    assert.equal(isCompanionAllowedHost(host), true, host);
+  }
+  for (const host of ['8.8.8.8', '1.1.1.1', '100.128.0.1', '100.63.255.255', 'example.com', 'mac.example.com', '2001:4860:4860::8888']) {
+    assert.equal(isCompanionAllowedHost(host), false, host);
+  }
+  assert.equal(isCompanionAllowedPeer('127.0.0.1'), true);
+  assert.equal(isCompanionAllowedPeer('::ffff:100.73.217.184'), true);
+  assert.equal(isCompanionAllowedPeer('192.168.1.20'), true);
+  assert.equal(isCompanionAllowedPeer('8.8.8.8'), false);
+  assert.equal(isCompanionAllowedPeer('1.1.1.1'), false);
+});
+
+test('Now intake context validates structured routing fields and keeps ronin-crm deferred', () => {
+  const ok = validateNowContext({ ...NOW, transport: 'headscale-mesh', orosoluCrmRef: 'orosolu:pixel-11', homeNode: 'studio-mac', localStack: { hermes: 'local-brain', skills: 'private-skills' } }, { required: true });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.now.deferred, false);
+  assert.equal(ok.now.transport, 'headscale-mesh');
+  assert.equal(validateNowContext({ ...NOW, transport: 'public-internet' }, { required: true }).ok, false);
+  assert.equal(validateNowContext({ ...NOW, deferred: true }, { required: true }).ok, false);
+  assert.equal(validateNowContext({ source: 'ronin-os-android-companion' }, { required: true }).ok, false);
+});
+
 test('Android companion can hold two independent Mac sessions and honor the human gate', async () => {
   const studio = await startNode('studio');
   const laptop = await startNode('laptop');
@@ -88,7 +125,7 @@ test('Android companion can hold two independent Mac sessions and honor the huma
       const up = await request(https, node.appPort, {
         method: 'POST',
         path: '/field/upload?name=pixel-field.jpg',
-        headers: { cookie: cookies[node.name], 'content-type': 'image/jpeg', 'user-agent': UA },
+        headers: { cookie: cookies[node.name], 'content-type': 'image/jpeg', 'user-agent': UA, ...NOW_HEADERS },
         body: jpeg,
       });
       assert.equal(up.status, 200);
@@ -102,6 +139,38 @@ test('Android companion can hold two independent Mac sessions and honor the huma
       body: JSON.stringify({ macIds: ['mac-local'], toolIds: ['colosseum-a-004'] }),
     });
     assert.equal(refused.status, 403);
+    assert.equal(studio.runs.length, 0);
+
+    const nowOnly = await request(https, studio.appPort, {
+      method: 'POST',
+      path: '/arsenal/run',
+      headers: { cookie: cookies.studio, 'content-type': 'application/json', 'user-agent': UA },
+      body: JSON.stringify({
+        macIds: ['mac-local'],
+        toolIds: ['colosseum-a-004'],
+        confirmed: true,
+        arsenalConfirm: 'RUN_ARSENAL_PASS',
+        humanIntake: 'manual',
+        ...NOW,
+      }),
+    });
+    assert.equal(nowOnly.status, 403);
+    assert.equal(studio.runs.length, 0);
+
+    const missingNow = await request(https, studio.appPort, {
+      method: 'POST',
+      path: '/arsenal/run',
+      headers: { cookie: cookies.studio, 'content-type': 'application/json', 'user-agent': UA },
+      body: JSON.stringify({
+        macIds: ['mac-local'],
+        toolIds: ['colosseum-a-004'],
+        confirmed: true,
+        arsenalConfirm: 'RUN_ARSENAL_PASS',
+        humanIntake: 'manual',
+        intakeSource: 'mobile-manual',
+      }),
+    });
+    assert.equal(missingNow.status, 400);
     assert.equal(studio.runs.length, 0);
 
     for (const node of [studio, laptop]) {
@@ -118,10 +187,14 @@ test('Android companion can hold two independent Mac sessions and honor the huma
           arsenalConfirm: 'RUN_ARSENAL_PASS',
           humanIntake: 'manual',
           intakeSource: 'mobile-manual',
+          ...NOW,
         }),
       });
       assert.equal(ran.status, 200);
-      assert.equal(JSON.parse(ran.text).ok, true);
+      const ranBody = JSON.parse(ran.text);
+      assert.equal(ranBody.ok, true);
+      assert.equal(ranBody.now.source, 'ronin-os-android-companion');
+      assert.equal(ranBody.now.deferred, false);
       assert.equal(node.runs.length, 1);
       assert.equal(node.runs[0].humanGate.token, 'RUN_ARSENAL_PASS');
       assert.equal(node.runs[0].humanGate.intake, 'manual');

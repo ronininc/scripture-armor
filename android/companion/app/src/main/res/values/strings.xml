@@ -5,7 +5,7 @@
     <string name="subtitle">ANDROID COMPANION</string>
     <string name="pair_mac">Pair a Mac</string>
     <string name="scan_qr">Scan pairing QR</string>
-    <string name="host_hint">Mac LAN host or IP</string>
+    <string name="host_hint">Mac LAN IP, .local name, or mesh IP (100.64.0.0/10)</string>
     <string name="code_hint">Six-digit code</string>
     <string name="pair_with_code">Pair with code</string>
     <string name="capture_photo">Capture field photo</string>
@@ -13,6 +13,11 @@
     <string name="load_analyzers">Load boxed analyzers</string>
     <string name="run_analyzers">Confirm manual intake and run</string>
     <string name="human_gate">I confirm this is a manual intake run. Boxed analyzers stay gated until I confirm.</string>
-    <string name="lan_only">Local Wi-Fi / LAN only. Public hosts, Tailscale, and cellular relays are refused.</string>
+    <string name="lan_only">Local LAN and private Headscale/Tailscale mesh (100.64.0.0/10) are allowed over Wi-Fi or cellular. Arbitrary public internet hosts are blocked.</string>
+    <string name="section_nodes">Paired Mac nodes</string>
+    <string name="section_pair">Pair a Mac</string>
+    <string name="section_field">Field capture</string>
+    <string name="section_analyzers">Boxed analyzers</string>
+    <string name="qr_hint">Scan the pairing QR shown on the Mac. LAN or private mesh.</string>
     <string name="no_nodes">No Mac nodes paired yet. Pair the Mac Studio and the MacBook Pro independently; both stay live at once.</string>
 </resources>

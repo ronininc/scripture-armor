@@ -10,11 +10,16 @@
         android:layout_height="match_parent" />
 
     <TextView
+        android:id="@+id/qrHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="#AA000000"
-        android:padding="16dp"
-        android:text="Scan the pairing QR shown on the Mac. LAN only."
-        android:textColor="@color/white" />
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="20dp"
+        android:text="@string/qr_hint"
+        android:textColor="@color/white"
+        android:textSize="15sp" />
 </FrameLayout>

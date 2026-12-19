@@ -1,87 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/black"
-    android:fillViewport="true">
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:scrollbars="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="@dimen/companion_screen_gutter"
+        android:paddingTop="@dimen/companion_content_top"
+        android:paddingEnd="@dimen/companion_screen_gutter"
+        android:paddingBottom="@dimen/companion_content_bottom">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center"
-            android:letterSpacing="0.28"
+            android:letterSpacing="0.22"
             android:text="@string/brand"
             android:textColor="@color/white"
-            android:textSize="18sp"
+            android:textSize="@dimen/companion_title_size"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:gravity="center"
-            android:letterSpacing="0.32"
-            android:paddingBottom="8dp"
+            android:letterSpacing="0.24"
             android:text="@string/subtitle"
             android:textColor="@color/gold"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="12dp"
+            android:layout_marginTop="16dp"
+            android:lineSpacingExtra="3dp"
             android:text="@string/lan_only"
             android:textColor="@color/dim"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/statusLine"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="12dp"
+            android:layout_marginTop="12dp"
             android:text="Ready"
             android:textColor="@color/gold"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="8dp"
-            android:text="Paired Mac nodes"
+            android:layout_marginTop="@dimen/companion_section_gap"
+            android:layout_marginBottom="10dp"
+            android:text="@string/section_nodes"
             android:textColor="@color/white"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:id="@+id/nodeRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
+            android:orientation="vertical" />
 
         <TextView
             android:id="@+id/emptyNodes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="12dp"
+            android:layout_marginBottom="8dp"
+            android:lineSpacingExtra="2dp"
             android:text="@string/no_nodes"
-            android:textColor="@color/dim" />
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/companion_section_gap"
+            android:layout_marginBottom="10dp"
+            android:text="@string/section_pair"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/scanQr"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/scan_qr" />
 
         <EditText
             android:id="@+id/hostField"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
             android:hint="@string/host_hint"
+            android:importantForAutofill="no"
             android:inputType="textUri"
+            android:minHeight="@dimen/companion_button_min"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
             android:textColor="@color/white"
             android:textColorHint="@color/dim" />
 
@@ -89,9 +118,14 @@
             android:id="@+id/codeField"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
             android:hint="@string/code_hint"
+            android:importantForAutofill="no"
             android:inputType="number"
             android:maxLength="6"
+            android:minHeight="@dimen/companion_button_min"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
             android:textColor="@color/white"
             android:textColorHint="@color/dim" />
 
@@ -99,18 +133,32 @@
             android:id="@+id/pairCode"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/pair_with_code" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/companion_section_gap"
+            android:layout_marginBottom="10dp"
+            android:text="@string/section_field"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/capturePhoto"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/capture_photo" />
 
         <ImageView
             android:id="@+id/preview"
             android:layout_width="match_parent"
-            android:layout_height="180dp"
+            android:layout_height="@dimen/companion_preview_height"
+            android:layout_marginBottom="12dp"
             android:adjustViewBounds="true"
             android:background="@color/card"
             android:contentDescription="Field photo preview"
@@ -120,24 +168,42 @@
             android:id="@+id/uploadPhoto"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/upload_selected" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/companion_section_gap"
+            android:layout_marginBottom="10dp"
+            android:text="@string/section_analyzers"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/loadAnalyzers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/load_analyzers" />
 
         <LinearLayout
             android:id="@+id/toolList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
             android:orientation="vertical" />
 
         <CheckBox
             android:id="@+id/humanGate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="12dp"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/human_gate"
             android:textColor="@color/white" />
 
@@ -146,15 +212,17 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:enabled="false"
+            android:minHeight="@dimen/companion_button_min"
             android:text="@string/run_analyzers" />
 
         <TextView
             android:id="@+id/logView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="12dp"
+            android:layout_marginTop="18dp"
+            android:lineSpacingExtra="2dp"
             android:textColor="@color/dim"
             android:textIsSelectable="true"
             android:textSize="13sp" />
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

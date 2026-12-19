@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pixel 11 Pro: 6.3" 20:9, ~410–427 dp wide and ~914–952 dp tall. -->
+    <dimen name="companion_screen_gutter">20dp</dimen>
+    <dimen name="companion_content_top">12dp</dimen>
+    <dimen name="companion_content_bottom">32dp</dimen>
+    <dimen name="companion_section_gap">22dp</dimen>
+    <dimen name="companion_control_gap">12dp</dimen>
+    <dimen name="companion_touch_min">48dp</dimen>
+    <dimen name="companion_button_min">52dp</dimen>
+    <dimen name="companion_preview_height">268dp</dimen>
+    <dimen name="companion_title_size">20sp</dimen>
+</resources>

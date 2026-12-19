@@ -52,8 +52,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CompanionInsets.enableEdgeToEdge(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        CompanionInsets.applySystemBars(binding.mainScroll, includeIme = true)
         store = NodeStore(this)
         nodes += store.load()
         renderNodes()
@@ -110,7 +112,7 @@ class MainActivity : AppCompatActivity() {
                 val fingerprint = CompanionProtocol.fingerprintSha256(pem.toByteArray())
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Trust Ronin Local CA?")
-                    .setMessage("Mac ${target.host}\nSHA-256\n$fingerprint\n\nTrust this CA only for this LAN Mac node.")
+                    .setMessage("Mac ${target.host}\nSHA-256\n$fingerprint\n\nTrust this CA only for this Mac node on the local LAN or private Headscale/Tailscale mesh.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Trust and pair") { _, _ -> finishPair(target, pem) }
                     .show()

@@ -5,6 +5,8 @@ on:
     paths:
       - "android/companion/**"
       - "lib/phone-companion.mjs"
+      - "lib/companion-host-policy.mjs"
+      - "lib/companion-now-context.mjs"
       - "scripture-armor/test/companion-family-arsenal.test.mjs"
       - "scripture-armor/test/android-companion-contract.test.mjs"
       - ".github/workflows/android-companion.yml"
