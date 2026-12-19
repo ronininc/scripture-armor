@@ -1,0 +1,13 @@
+{
+  "soc": "CleanSoC-1",
+  "cpu": "armv8-a",
+  "board": "clean-eval",
+  "peripherals": ["i2c0", "spi0", "eth0"],
+  "secureBoot": true,
+  "sip": true,
+  "tpm": { "present": true, "enabled": true },
+  "iommu": true,
+  "dmaProtection": true,
+  "debug": { "jtag": "disabled", "uart": "disabled", "swd": "disabled" },
+  "isolation": { "privilegeSeparation": true, "memoryProtection": true }
+}

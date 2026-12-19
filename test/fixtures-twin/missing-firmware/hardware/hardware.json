@@ -1,0 +1,13 @@
+{
+  "soc": "X",
+  "cpu": "x",
+  "board": "x",
+  "peripherals": ["uart0"],
+  "secureBoot": true,
+  "sip": true,
+  "tpm": { "present": true, "enabled": true },
+  "iommu": true,
+  "dmaProtection": true,
+  "debug": { "jtag": "disabled", "uart": "disabled", "swd": "disabled" },
+  "isolation": { "privilegeSeparation": true, "memoryProtection": true }
+}

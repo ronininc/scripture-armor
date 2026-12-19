@@ -1,0 +1,17 @@
+{
+  "images": [
+    {
+      "name": "bootloader",
+      "kind": "uefi",
+      "path": "firmware/bootloader.bin",
+      "signed": true,
+      "signatureVerified": true,
+      "hash": { "alg": "sha256", "verified": true },
+      "rollbackProtection": true,
+      "allowUnsignedUpdates": false
+    }
+  ],
+  "bootloader": { "locked": true, "unsignedBoot": false },
+  "uefi": { "secureBoot": true, "setupMode": false },
+  "bmc": { "defaultCredentials": false, "tls": true }
+}
