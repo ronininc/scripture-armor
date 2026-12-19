@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scripture Armor Companion</string>
+    <string name="brand">SCRIPTURE ARMOR</string>
+    <string name="subtitle">ANDROID COMPANION</string>
+    <string name="pair_mac">Pair a Mac</string>
+    <string name="scan_qr">Scan pairing QR</string>
+    <string name="host_hint">Mac LAN host or IP</string>
+    <string name="code_hint">Six-digit code</string>
+    <string name="pair_with_code">Pair with code</string>
+    <string name="capture_photo">Capture field photo</string>
+    <string name="upload_selected">Upload to targeted Macs</string>
+    <string name="load_analyzers">Load boxed analyzers</string>
+    <string name="run_analyzers">Confirm manual intake and run</string>
+    <string name="human_gate">I confirm this is a manual intake run. Boxed analyzers stay gated until I confirm.</string>
+    <string name="lan_only">Local Wi-Fi / LAN only. Public hosts, Tailscale, and cellular relays are refused.</string>
+    <string name="no_nodes">No Mac nodes paired yet. Pair the Mac Studio and the MacBook Pro independently; both stay live at once.</string>
+</resources>

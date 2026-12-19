@@ -20,3 +20,11 @@ dist/
 
 # Third-party Colosseum tool trees are local-only and not published
 scripture-armor/tools/colosseum/
+
+# Android companion build outputs
+android/companion/.gradle/
+android/companion/build/
+android/companion/app/build/
+android/companion/local.properties
+android/companion/*.apk
+*.apk
