@@ -9,11 +9,10 @@ on:
       - "scripture-armor/test/android-companion-contract.test.mjs"
       - ".github/workflows/android-companion.yml"
   push:
+    branches:
+      - main
     paths:
       - "android/companion/**"
-      - "lib/phone-companion.mjs"
-      - "scripture-armor/test/companion-family-arsenal.test.mjs"
-      - "scripture-armor/test/android-companion-contract.test.mjs"
       - ".github/workflows/android-companion.yml"
   workflow_dispatch:
 
@@ -60,3 +59,42 @@ jobs:
           name: scripture-armor-companion-apk
           path: android/companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs:
+      - companion-contract
+      - apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scripture-armor-companion-apk
+      - name: Publish scripture-armor-companion.apk to android-companion-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SRC="$(find . -name 'app-debug.apk' -o -name 'scripture-armor-companion.apk' | head -n 1)"
+          if [[ -z "$SRC" || ! -f "$SRC" ]]; then
+            echo "APK artifact was not downloaded" >&2
+            exit 1
+          fi
+          cp "$SRC" scripture-armor-companion.apk
+          ls -l scripture-armor-companion.apk
+          sha256sum scripture-armor-companion.apk
+          TAG=android-companion-latest
+          NOTES="Installable Scripture Armor Android companion APK from ${GITHUB_SHA}."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" scripture-armor-companion.apk --clobber
+            gh release edit "$TAG" --prerelease --title "Scripture Armor Android companion" --notes "$NOTES"
+          else
+            gh release create "$TAG" scripture-armor-companion.apk \
+              --prerelease \
+              --title "Scripture Armor Android companion" \
+              --notes "$NOTES" \
+              --target "$GITHUB_SHA"
+          fi
