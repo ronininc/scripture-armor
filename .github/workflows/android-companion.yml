@@ -76,6 +76,7 @@ jobs:
       - name: Publish scripture-armor-companion.apk to android-companion-latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           SRC="$(find . -name 'app-debug.apk' -o -name 'scripture-armor-companion.apk' | head -n 1)"
@@ -88,13 +89,14 @@ jobs:
           sha256sum scripture-armor-companion.apk
           TAG=android-companion-latest
           NOTES="Installable Scripture Armor Android companion APK from ${GITHUB_SHA}."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" scripture-armor-companion.apk --clobber
-            gh release edit "$TAG" --prerelease --title "Scripture Armor Android companion" --notes "$NOTES"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" scripture-armor-companion.apk --clobber --repo "$GH_REPO"
+            gh release edit "$TAG" --prerelease --title "Scripture Armor Android companion" --notes "$NOTES" --repo "$GH_REPO"
           else
             gh release create "$TAG" scripture-armor-companion.apk \
               --prerelease \
               --title "Scripture Armor Android companion" \
               --notes "$NOTES" \
-              --target "$GITHUB_SHA"
+              --target "${{ github.sha }}" \
+              --repo "$GH_REPO"
           fi
