@@ -2,18 +2,18 @@
 Total: 274
 
 ## Before / after
-Prior incomplete wiring (unstripped upstream entries) is treated as unfinished work, not a permanent exclusion. Those entries are now replaced by non-offensive sealed in-box analysis. The six former `g-not-runnable` entries were converted the same way.
+Prior incomplete wiring (unstripped upstream entries) is treated as unfinished work, not a permanent exclusion. Those entries are now replaced by non-offensive sealed in-box analysis. The six former `g-not-runnable` entries and the 79 former `g-no-path` Colosseum entries were converted the same way. No third-party source or binary was cloned or bundled.
 
 | Category | Before | After | Meaning |
 |---|---:|---:|---|
-| a-templated | 10 | 190 | Runnable + templated (boxed defensive analysis or remaining verified templates) |
+| a-templated | 10 | 269 | Runnable + templated (262 Ronin boxed analyzers + 7 pre-existing web/DNS templates) |
 | b-entry-no-template | 44 | 0 | Entry resolves but NO run template (inventory/--help only) |
 | c-entry-unresolved | 70 | 0 | Entry unresolved / misnamed |
 | f-needs-build | 60 | 0 | Source-only; needs build (Makefile/CMake/Go/Cargo) |
-| g-no-path | 84 | 84 | No toolPath (native/internal stage tools) |
+| g-no-path | 84 | 5 | No toolPath (native/internal stage tools only) |
 | g-not-runnable | 6 | 0 | Explicitly not runnable (reason recorded) |
 
-The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable entries now resolve to Ronin boxed analyzers. They inspect only files staged inside the PQC-sealed `ronin-box-*` directory. No offensive binary, C2 server, credential dumper, phishing kit, or exploitation tool is wired, built, or bundled. Prebuilt Ghostwriter CLIs, lsassy dump binaries, and other excluded payloads remain excluded from bundles.
+All 269 Colosseum tools are wired. 262 run only as Ronin boxed analyzers over files staged inside the PQC-sealed `ronin-box-*` directory. The remaining 7 keep their pre-existing verified web/DNS templates. No offensive binary, C2 server, credential dumper, phishing kit, exploitation tool, or license-blocked third-party source is wired, built, or bundled.
 
 ## a-templated (will real-run)
 - colosseum-a-001 — Caldera Artifact Analysis (Ronin)
@@ -23,6 +23,7 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-a-005 — Report Template Analyzer (Ronin)
 - colosseum-a-006 — VECTR Artifact Analysis (Ronin)
 - colosseum-a-007 — Infection Monkey Artifact Analysis (Ronin)
+- colosseum-a-008 — ATT&CK Navigator (the map — judges, does not fight) Artifact Analysis (Ronin)
 - colosseum-b-001 — PyRIT Artifact Analysis (Ronin)
 - colosseum-b-002 — garak Artifact Analysis (Ronin)
 - colosseum-b-003 — ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)
@@ -31,7 +32,9 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-c-002 — Impacket Artifact Analysis (Ronin)
 - colosseum-c-003 — Certipy Artifact Analysis (Ronin)
 - colosseum-c-004 — Rubeus Artifact Analysis (Ronin)
+- colosseum-c-005 — KrbRelayUp Artifact Analysis (Ronin)
 - colosseum-c-006 — krbrelayx Artifact Analysis (Ronin)
+- colosseum-c-007 — ForgeCert Artifact Analysis (Ronin)
 - colosseum-c-008 — PKINITtools Artifact Analysis (Ronin)
 - colosseum-c-009 — pywhisker Artifact Analysis (Ronin)
 - colosseum-d-001 — mitm6 Artifact Analysis (Ronin)
@@ -39,6 +42,8 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-d-003 — WebClientServiceScanner Artifact Analysis (Ronin)
 - colosseum-d-004 — DonPAPI Artifact Analysis (Ronin)
 - colosseum-d-005 — gMSADumper Artifact Analysis (Ronin)
+- colosseum-d-006 — LAPSToolkit / pyLAPS Artifact Analysis (Ronin)
+- colosseum-d-007 — PowerUpSQL / MSSQLPwner Artifact Analysis (Ronin)
 - colosseum-d-008 — Snaffler Artifact Analysis (Ronin)
 - colosseum-d-009 — MANSPIDER Artifact Analysis (Ronin)
 - colosseum-d-010 — PowerView Artifact Analysis (Ronin)
@@ -48,29 +53,43 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-d-014 — SharpSCCM Artifact Analysis (Ronin)
 - colosseum-d-014-sccmhunter — sccmhunter Artifact Analysis (Ronin)
 - colosseum-d-015 — PXEThief Artifact Analysis (Ronin)
+- colosseum-d-016 — SharpStay / PowerLurk Artifact Analysis (Ronin)
 - colosseum-d-017 — GodPotato Artifact Analysis (Ronin)
 - colosseum-d-018 — JuicyPotatoNG Artifact Analysis (Ronin)
+- colosseum-d-019 — PrintSpoofer Artifact Analysis (Ronin)
 - colosseum-d-020 — PrivescCheck Artifact Analysis (Ronin)
+- colosseum-d-021 — SharpUp Artifact Analysis (Ronin)
 - colosseum-d-022 — Minidump Detector (Ronin)
 - colosseum-d-023 — pypykatz Artifact Analysis (Ronin)
 - colosseum-d-024 — LSASS Indicator Analyzer (Ronin)
+- colosseum-d-025 — SafetyKatz Artifact Analysis (Ronin)
 - colosseum-d-026 — Seatbelt Artifact Analysis (Ronin)
 - colosseum-d-027 — SharpView Artifact Analysis (Ronin)
 - colosseum-d-028 — SysWhispers3 Artifact Analysis (Ronin)
 - colosseum-d-029 — Invoke-Obfuscation Artifact Analysis (Ronin)
+- colosseum-d-030 — Chameleon Artifact Analysis (Ronin)
+- colosseum-d-031 — SharpUnhooker Artifact Analysis (Ronin)
 - colosseum-d-032 — ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)
+- colosseum-d-033 — AMSI.fail Artifact Analysis (Ronin)
+- colosseum-d-034 — EtwPatcher Artifact Analysis (Ronin)
+- colosseum-d-035 — EDRSandblast Artifact Analysis (Ronin)
+- colosseum-d-036 — Backstab Artifact Analysis (Ronin)
 - colosseum-d-037 — Terminus Artifact Analysis (Ronin)
 - colosseum-d-038 — ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)
 - colosseum-d-039 — Robber Artifact Analysis (Ronin)
 - colosseum-d-040 — PipeViewer Artifact Analysis (Ronin)
 - colosseum-d-041 — Prowler Artifact Analysis (Ronin)
 - colosseum-d-042 — SSH-Snake Artifact Analysis (Ronin)
+- colosseum-d-043 — ssh-agent-hijack Artifact Analysis (Ronin)
+- colosseum-d-044 — showmount / nfspy Artifact Analysis (Ronin)
 - colosseum-e-001 — ROADtools Artifact Analysis (Ronin)
 - colosseum-e-002 — GraphRunner Artifact Analysis (Ronin)
 - colosseum-e-003 — AADInternals Artifact Analysis (Ronin)
 - colosseum-e-004 — TokenTactics Artifact Analysis (Ronin)
 - colosseum-e-005 — MailSniper Artifact Analysis (Ronin)
+- colosseum-e-006 — Ruler Artifact Analysis (Ronin)
 - colosseum-e-007 — MAAD-AF Artifact Analysis (Ronin)
+- colosseum-e-008 — o365spray Artifact Analysis (Ronin)
 - colosseum-e-009 — MFASweep Artifact Analysis (Ronin)
 - colosseum-e-010 — SkyArk Artifact Analysis (Ronin)
 - colosseum-e-011 — Pacu Artifact Analysis (Ronin)
@@ -82,25 +101,41 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-e-017 — S3Scanner Artifact Analysis (Ronin)
 - colosseum-f-001 — Clairvoyance
 - colosseum-f-002 — GraphQL Schema Artifact Analyzer (Ronin)
+- colosseum-f-003 — BatchQL Artifact Analysis (Ronin)
 - colosseum-f-004 — GraphQL-Cop
 - colosseum-f-005 — jwt_tool Artifact Analysis (Ronin)
 - colosseum-f-006 — Kiterunner Artifact Analysis (Ronin)
 - colosseum-f-007 — Arjun
 - colosseum-f-008 — Commix
+- colosseum-f-009 — LFISuite / Kadimus Artifact Analysis (Ronin)
 - colosseum-f-010 — XSStrike Artifact Analysis (Ronin)
+- colosseum-f-011 — Autorize Artifact Analysis (Ronin)
 - colosseum-f-012 — Turbo Intruder Artifact Analysis (Ronin)
 - colosseum-f-013 — SSTImap
 - colosseum-f-014 — NoSQLMap Artifact Analysis (Ronin)
 - colosseum-f-015 — LDAPFragger Artifact Analysis (Ronin)
+- colosseum-f-016 — XXEinjector Artifact Analysis (Ronin)
 - colosseum-f-017 — ppfuzz Artifact Analysis (Ronin)
 - colosseum-f-018 — SSRFmap Artifact Analysis (Ronin)
+- colosseum-f-019 — HTTP Request Smuggler / smuggler.py Artifact Analysis (Ronin)
+- colosseum-f-020 — SAMLRaider Artifact Analysis (Ronin)
+- colosseum-f-021 — OAuth-Tester / Burp OAuth scanner Artifact Analysis (Ronin)
+- colosseum-f-022 — Corsy / CORScanner Artifact Analysis (Ronin)
+- colosseum-f-023 — PostMessage-Tracker Artifact Analysis (Ronin)
 - colosseum-f-024 — git-dumper
+- colosseum-f-025 — ds_store_exp Artifact Analysis (Ronin)
 - colosseum-f-026 — Subzy / subjack Artifact Analysis (Ronin)
+- colosseum-f-027 — BypassWAF Artifact Analysis (Ronin)
+- colosseum-f-028 — wafw00f Artifact Analysis (Ronin)
+- colosseum-f-029 — ParamMiner Artifact Analysis (Ronin)
 - colosseum-f-030 — Singularity of Origin Artifact Analysis (Ronin)
+- colosseum-f-031 — ShadowWorkers Artifact Analysis (Ronin)
 - colosseum-f-032 — ysoserial Artifact Analysis (Ronin)
 - colosseum-f-033 — .NET Deserialization Detector (Ronin)
 - colosseum-f-034 — phpggc Artifact Analysis (Ronin)
 - colosseum-f-035 — marshalsec Artifact Analysis (Ronin)
+- colosseum-f-036 — Blacklist3r / ViewGen Artifact Analysis (Ronin)
+- colosseum-f-037 — redis-rogue-server / RedisWriteFile Artifact Analysis (Ronin)
 - colosseum-g-001 — TruffleHog Artifact Analysis (Ronin)
 - colosseum-g-002 — Gitleaks Artifact Analysis (Ronin)
 - colosseum-g-003 — GitRob Artifact Analysis (Ronin)
@@ -115,6 +150,7 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-h-008 — ORAS Artifact Analysis (Ronin)
 - colosseum-h-009 — crane Artifact Analysis (Ronin)
 - colosseum-h-010 — Gato-X Artifact Analysis (Ronin)
+- colosseum-h-011 — Pipeline-Goat / Cacheract Artifact Analysis (Ronin)
 - colosseum-h-012 — Dependency-Check Artifact Analysis (Ronin)
 - colosseum-h-012-osv-scanner — OSV-Scanner Artifact Analysis (Ronin)
 - colosseum-h-013 — Cosign Artifact Analysis (Ronin)
@@ -128,8 +164,10 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-i-008 — SwiftBelt Artifact Analysis (Ronin)
 - colosseum-i-009 — LaZagne Artifact Analysis (Ronin)
 - colosseum-i-010 — HackBrowserData Artifact Analysis (Ronin)
+- colosseum-i-011 — KeeThief / KeeFarce Artifact Analysis (Ronin)
 - colosseum-i-012 — SharpDPAPI Artifact Analysis (Ronin)
 - colosseum-i-013 — dlinject Artifact Analysis (Ronin)
+- colosseum-i-014 — Diamorphine / Reptile Artifact Analysis (Ronin)
 - colosseum-i-015 — Tracee Artifact Analysis (Ronin)
 - colosseum-j-001 — Ligolo-ng Artifact Analysis (Ronin)
 - colosseum-j-002 — Chisel Artifact Analysis (Ronin)
@@ -138,6 +176,7 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-j-005 — bettercap Artifact Analysis (Ronin)
 - colosseum-j-006 — bettercap Artifact Analysis (Ronin)
 - colosseum-j-007 — macchanger Artifact Analysis (Ronin)
+- colosseum-j-008 — Scapy (infrastructure) Artifact Analysis (Ronin)
 - colosseum-j-009 — IKE/IPsec Artifact Analyzer (Ronin)
 - colosseum-j-010 — SNMP Artifact Analyzer (Ronin)
 - colosseum-j-011 — arp-scan Artifact Analysis (Ronin)
@@ -150,6 +189,8 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-k-002 — hcxdumptool Artifact Analysis (Ronin)
 - colosseum-k-003 — Wifiphisher Artifact Analysis (Ronin)
 - colosseum-k-004 — GNU Radio Artifact Analysis (Ronin)
+- colosseum-k-005 — Universal Radio Hacker Artifact Analysis (Ronin)
+- colosseum-k-006 — TempestSDR Artifact Analysis (Ronin)
 - colosseum-k-007 — SatDump Artifact Analysis (Ronin)
 - colosseum-k-008 — Dump1090 Artifact Analysis (Ronin)
 - colosseum-k-009 — gr-iridium Artifact Analysis (Ronin)
@@ -163,6 +204,7 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-m-002 — PLCScan Artifact Analysis (Ronin)
 - colosseum-m-003 — BAC0 Artifact Analysis (Ronin)
 - colosseum-m-004 — KNXmap Artifact Analysis (Ronin)
+- colosseum-o-001 — DET Artifact Analysis (Ronin)
 - colosseum-o-002 — PyExfil Artifact Analysis (Ronin)
 - colosseum-o-003 — dnscat2 Artifact Analysis (Ronin)
 - colosseum-o-004 — godoh Artifact Analysis (Ronin)
@@ -174,23 +216,54 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-p-002 — honggfuzz Artifact Analysis (Ronin)
 - colosseum-p-003 — LibAFL Artifact Analysis (Ronin)
 - colosseum-q-001 — SpiderFoot Artifact Analysis (Ronin)
+- colosseum-q-002 — Maltego CE Artifact Analysis (Ronin)
 - colosseum-q-003 — Maigret Artifact Analysis (Ronin)
 - colosseum-q-004 — Sherlock Artifact Analysis (Ronin)
 - colosseum-r-001 — Evilginx Artifact Analysis (Ronin)
 - colosseum-r-002 — GoPhish Artifact Analysis (Ronin)
 - colosseum-r-003 — FaceFusion Artifact Analysis (Ronin)
 - colosseum-r-004 — RVC Artifact Analysis (Ronin)
+- colosseum-r-005 — DeepFaceLive Artifact Analysis (Ronin)
+- colosseum-r-006 — Bob Artifact Analysis (Ronin)
+- colosseum-s-001 — PowerCLI / vCenter tools Artifact Analysis (Ronin)
+- colosseum-s-002 — ipmitool / BMC audit scripts Artifact Analysis (Ronin)
 - colosseum-s-003 — PRET Artifact Analysis (Ronin)
 - colosseum-s-004 — SIPVicious Artifact Analysis (Ronin)
 - colosseum-s-005 — PyDicom Artifact Analysis (Ronin)
 - colosseum-s-006 — HL7apy Artifact Analysis (Ronin)
+- colosseum-s-007 — PyRFC / Bizploit / Meta-SAP Artifact Analysis (Ronin)
 - colosseum-s-008 — PyISO8583 Artifact Analysis (Ronin)
+- colosseum-s-009 — Nmap NSE mainframe scripts Artifact Analysis (Ronin)
+- colosseum-s-010 — TShOcker Artifact Analysis (Ronin)
+- colosseum-t-001 — Proxmark3 (Iceman) Artifact Analysis (Ronin)
+- colosseum-t-002 — ChipWhisperer Artifact Analysis (Ronin)
+- colosseum-t-003 — OpenOCD Artifact Analysis (Ronin)
+- colosseum-t-004 — Flashrom Artifact Analysis (Ronin)
+- colosseum-t-005 — PulseView / sigrok Artifact Analysis (Ronin)
+- colosseum-t-006 — Bus Pirate / Shikra Artifact Analysis (Ronin)
 - colosseum-t-007 — PCILeech Artifact Analysis (Ronin)
+- colosseum-t-008 — P4wnP1 A.L.O.A. Artifact Analysis (Ronin)
 - colosseum-t-009 — Hak5 (Rubber Ducky / Bash Bunny) Artifact Analysis (Ronin)
+- colosseum-t-010 — PoisonTap Artifact Analysis (Ronin)
+- colosseum-t-011 — RFIDler Artifact Analysis (Ronin)
+- colosseum-t-012 — NFCGate Artifact Analysis (Ronin)
+- colosseum-t-013 — MAVProxy Artifact Analysis (Ronin)
+- colosseum-t-014 — DJI DroneID-Receiver Artifact Analysis (Ronin)
+- colosseum-t-015 — can-utils Artifact Analysis (Ronin)
+- colosseum-t-016 — CaringCaribou Artifact Analysis (Ronin)
+- colosseum-t-017 — Kayak / UDSim Artifact Analysis (Ronin)
+- colosseum-t-018 — rowhammer-test / TRRespass Artifact Analysis (Ronin)
+- colosseum-u-001 — DetectionLab Artifact Analysis (Ronin)
+- colosseum-u-002 — Security Onion Artifact Analysis (Ronin)
+- colosseum-u-003 — srsRAN / Open5GS Artifact Analysis (Ronin)
 - colosseum-u-004 — SigPloit Artifact Analysis (Ronin)
+- colosseum-u-005 — ROS-PenTesting / ROS2-Security-Tools Artifact Analysis (Ronin)
+- colosseum-u-006 — GridLAB-D Artifact Analysis (Ronin)
 - colosseum-v-001 — RsaCtfTool Artifact Analysis (Ronin)
 - colosseum-v-002 — PadBuster Artifact Analysis (Ronin)
 - colosseum-v-003 — Untwister Artifact Analysis (Ronin)
+- colosseum-v-004 — Z3 (infrastructure) Artifact Analysis (Ronin)
+- colosseum-v-005 — OQS-OpenSSL Artifact Analysis (Ronin)
 - colosseum-v-006 — CHIPSEC Artifact Analysis (Ronin)
 - colosseum-v-007 — Honeyscanner Artifact Analysis (Ronin)
 - colosseum-v-008 — Slither Artifact Analysis (Ronin)
@@ -200,14 +273,27 @@ The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable 
 - colosseum-v-012 — ExtAnalysis Artifact Analysis (Ronin)
 - colosseum-v-013 — ILSpy Artifact Analysis (Ronin)
 - colosseum-v-013-dnspyex — dnSpyEx Artifact Analysis (Ronin)
+- colosseum-v-014 — asar Artifact Analysis (Ronin)
 - colosseum-v-015 — Volatility 3 Artifact Analysis (Ronin)
 - colosseum-v-016 — RegRipper Artifact Analysis (Ronin)
+- colosseum-v-017 — air-gap covert-channel PoCs (research) Artifact Analysis (Ronin)
+- colosseum-v-018 — LED/optical PoCs (research) Artifact Analysis (Ronin)
+- colosseum-v-019 — GPU memory dump PoCs (research) Artifact Analysis (Ronin)
+- colosseum-v-020 — CareLink/Medtronic decoders (lab research) Artifact Analysis (Ronin)
+- colosseum-v-021 — OpenQKD harnesses (category) Artifact Analysis (Ronin)
 - colosseum-a-002-invoke-atomicredteam — ATT&CK Technique Definition Analyzer (Ronin)
 - colosseum-c-001-sharphound — SharpHound Artifact Analysis (Ronin)
 - colosseum-h-013-rekor — Rekor Artifact Analysis (Ronin)
 - colosseum-u-005-sros2 — SROS2 Artifact Analysis (Ronin)
 
+## g-no-path
+- format-inspection — Format inspection
+- source-scan — Source scan
+- rea-inspection — REA inspection
+- binary-analysis — Ghidra binary analysis
+- execution-pass — Sandbox execution pass
+
 ## g-not-runnable
-None. The six former exclusions now run only as boxed Ronin analyzers.
+None.
 
 ## Deps: none bundled this PR (disk <1 GiB). Boxed analyzers are Ronin-authored Node source and need no third-party runtime.

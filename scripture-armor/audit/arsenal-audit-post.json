@@ -1,8 +1,8 @@
 {
   "total": 274,
   "counts": {
-    "g-no-path": 84,
-    "a-templated": 190
+    "g-no-path": 5,
+    "a-templated": 269
   },
   "rows": [
     {
@@ -103,11 +103,11 @@
     },
     {
       "id": "colosseum-a-008",
-      "name": "ATT&CK Navigator (the map — judges, does not fight)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ATT&CK Navigator (the map — judges, does not fight) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-b-001",
@@ -175,11 +175,11 @@
     },
     {
       "id": "colosseum-c-005",
-      "name": "KrbRelayUp",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "KrbRelayUp Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-c-006",
@@ -191,11 +191,11 @@
     },
     {
       "id": "colosseum-c-007",
-      "name": "ForgeCert",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ForgeCert Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-c-008",
@@ -255,19 +255,19 @@
     },
     {
       "id": "colosseum-d-006",
-      "name": "LAPSToolkit / pyLAPS",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "LAPSToolkit / pyLAPS Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-007",
-      "name": "PowerUpSQL / MSSQLPwner",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PowerUpSQL / MSSQLPwner Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-008",
@@ -343,11 +343,11 @@
     },
     {
       "id": "colosseum-d-016",
-      "name": "SharpStay / PowerLurk",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "SharpStay / PowerLurk Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-017",
@@ -367,11 +367,11 @@
     },
     {
       "id": "colosseum-d-019",
-      "name": "PrintSpoofer",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PrintSpoofer Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-020",
@@ -383,11 +383,11 @@
     },
     {
       "id": "colosseum-d-021",
-      "name": "SharpUp",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "SharpUp Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-022",
@@ -415,11 +415,11 @@
     },
     {
       "id": "colosseum-d-025",
-      "name": "SafetyKatz",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "SafetyKatz Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-026",
@@ -455,19 +455,19 @@
     },
     {
       "id": "colosseum-d-030",
-      "name": "Chameleon",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Chameleon Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-031",
-      "name": "SharpUnhooker",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "SharpUnhooker Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-032",
@@ -479,35 +479,35 @@
     },
     {
       "id": "colosseum-d-033",
-      "name": "AMSI.fail",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "AMSI.fail Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-034",
-      "name": "EtwPatcher",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "EtwPatcher Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-035",
-      "name": "EDRSandblast",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "EDRSandblast Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-036",
-      "name": "Backstab",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Backstab Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-037",
@@ -559,19 +559,19 @@
     },
     {
       "id": "colosseum-d-043",
-      "name": "ssh-agent-hijack",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ssh-agent-hijack Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-044",
-      "name": "showmount / nfspy",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "showmount / nfspy Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-e-001",
@@ -615,11 +615,11 @@
     },
     {
       "id": "colosseum-e-006",
-      "name": "Ruler",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Ruler Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-e-007",
@@ -631,11 +631,11 @@
     },
     {
       "id": "colosseum-e-008",
-      "name": "o365spray",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "o365spray Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-e-009",
@@ -727,11 +727,11 @@
     },
     {
       "id": "colosseum-f-003",
-      "name": "BatchQL",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "BatchQL Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-004",
@@ -775,11 +775,11 @@
     },
     {
       "id": "colosseum-f-009",
-      "name": "LFISuite / Kadimus",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "LFISuite / Kadimus Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-010",
@@ -791,11 +791,11 @@
     },
     {
       "id": "colosseum-f-011",
-      "name": "Autorize",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Autorize Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-012",
@@ -831,11 +831,11 @@
     },
     {
       "id": "colosseum-f-016",
-      "name": "XXEinjector",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "XXEinjector Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-017",
@@ -855,43 +855,43 @@
     },
     {
       "id": "colosseum-f-019",
-      "name": "HTTP Request Smuggler / smuggler.py",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "HTTP Request Smuggler / smuggler.py Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-020",
-      "name": "SAMLRaider",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "SAMLRaider Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-021",
-      "name": "OAuth-Tester / Burp OAuth scanner",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "OAuth-Tester / Burp OAuth scanner Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-022",
-      "name": "Corsy / CORScanner",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Corsy / CORScanner Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-023",
-      "name": "PostMessage-Tracker",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PostMessage-Tracker Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-024",
@@ -903,11 +903,11 @@
     },
     {
       "id": "colosseum-f-025",
-      "name": "ds_store_exp",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ds_store_exp Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-026",
@@ -919,27 +919,27 @@
     },
     {
       "id": "colosseum-f-027",
-      "name": "BypassWAF",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "BypassWAF Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-028",
-      "name": "wafw00f",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "wafw00f Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-029",
-      "name": "ParamMiner",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ParamMiner Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-030",
@@ -951,11 +951,11 @@
     },
     {
       "id": "colosseum-f-031",
-      "name": "ShadowWorkers",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ShadowWorkers Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-032",
@@ -991,19 +991,19 @@
     },
     {
       "id": "colosseum-f-036",
-      "name": "Blacklist3r / ViewGen",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Blacklist3r / ViewGen Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-037",
-      "name": "redis-rogue-server / RedisWriteFile",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "redis-rogue-server / RedisWriteFile Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-g-001",
@@ -1119,11 +1119,11 @@
     },
     {
       "id": "colosseum-h-011",
-      "name": "Pipeline-Goat / Cacheract",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Pipeline-Goat / Cacheract Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-h-012",
@@ -1231,11 +1231,11 @@
     },
     {
       "id": "colosseum-i-011",
-      "name": "KeeThief / KeeFarce",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "KeeThief / KeeFarce Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-i-012",
@@ -1255,11 +1255,11 @@
     },
     {
       "id": "colosseum-i-014",
-      "name": "Diamorphine / Reptile",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Diamorphine / Reptile Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-i-015",
@@ -1327,11 +1327,11 @@
     },
     {
       "id": "colosseum-j-008",
-      "name": "Scapy (infrastructure)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Scapy (infrastructure) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-j-009",
@@ -1431,19 +1431,19 @@
     },
     {
       "id": "colosseum-k-005",
-      "name": "Universal Radio Hacker",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Universal Radio Hacker Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-k-006",
-      "name": "TempestSDR",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "TempestSDR Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-k-007",
@@ -1551,11 +1551,11 @@
     },
     {
       "id": "colosseum-o-001",
-      "name": "DET",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "DET Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-o-002",
@@ -1647,11 +1647,11 @@
     },
     {
       "id": "colosseum-q-002",
-      "name": "Maltego CE",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Maltego CE Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-q-003",
@@ -1703,35 +1703,35 @@
     },
     {
       "id": "colosseum-r-005",
-      "name": "DeepFaceLive",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "DeepFaceLive Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-r-006",
-      "name": "Bob",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Bob Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-s-001",
-      "name": "PowerCLI / vCenter tools",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PowerCLI / vCenter tools Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-s-002",
-      "name": "ipmitool / BMC audit scripts",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ipmitool / BMC audit scripts Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-s-003",
@@ -1767,11 +1767,11 @@
     },
     {
       "id": "colosseum-s-007",
-      "name": "PyRFC / Bizploit / Meta-SAP",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PyRFC / Bizploit / Meta-SAP Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-s-008",
@@ -1783,67 +1783,67 @@
     },
     {
       "id": "colosseum-s-009",
-      "name": "Nmap NSE mainframe scripts",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Nmap NSE mainframe scripts Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-s-010",
-      "name": "TShOcker",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "TShOcker Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-001",
-      "name": "Proxmark3 (Iceman)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Proxmark3 (Iceman) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-002",
-      "name": "ChipWhisperer",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ChipWhisperer Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-003",
-      "name": "OpenOCD",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "OpenOCD Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-004",
-      "name": "Flashrom",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Flashrom Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-005",
-      "name": "PulseView / sigrok",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PulseView / sigrok Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-006",
-      "name": "Bus Pirate / Shikra",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Bus Pirate / Shikra Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-007",
@@ -1855,11 +1855,11 @@
     },
     {
       "id": "colosseum-t-008",
-      "name": "P4wnP1 A.L.O.A.",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "P4wnP1 A.L.O.A. Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-009",
@@ -1871,99 +1871,99 @@
     },
     {
       "id": "colosseum-t-010",
-      "name": "PoisonTap",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "PoisonTap Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-011",
-      "name": "RFIDler",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "RFIDler Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-012",
-      "name": "NFCGate",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "NFCGate Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-013",
-      "name": "MAVProxy",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "MAVProxy Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-014",
-      "name": "DJI DroneID-Receiver",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "DJI DroneID-Receiver Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-015",
-      "name": "can-utils",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "can-utils Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-016",
-      "name": "CaringCaribou",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "CaringCaribou Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-017",
-      "name": "Kayak / UDSim",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Kayak / UDSim Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-t-018",
-      "name": "rowhammer-test / TRRespass",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "rowhammer-test / TRRespass Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-u-001",
-      "name": "DetectionLab",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "DetectionLab Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-u-002",
-      "name": "Security Onion",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Security Onion Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-u-003",
-      "name": "srsRAN / Open5GS",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "srsRAN / Open5GS Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-u-004",
@@ -1975,19 +1975,19 @@
     },
     {
       "id": "colosseum-u-005",
-      "name": "ROS-PenTesting / ROS2-Security-Tools",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "ROS-PenTesting / ROS2-Security-Tools Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-u-006",
-      "name": "GridLAB-D",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "GridLAB-D Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-001",
@@ -2015,19 +2015,19 @@
     },
     {
       "id": "colosseum-v-004",
-      "name": "Z3 (infrastructure)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "Z3 (infrastructure) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-005",
-      "name": "OQS-OpenSSL",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "OQS-OpenSSL Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-006",
@@ -2103,11 +2103,11 @@
     },
     {
       "id": "colosseum-v-014",
-      "name": "asar",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "asar Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-015",
@@ -2127,43 +2127,43 @@
     },
     {
       "id": "colosseum-v-017",
-      "name": "air-gap covert-channel PoCs (research)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "air-gap covert-channel PoCs (research) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-018",
-      "name": "LED/optical PoCs (research)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "LED/optical PoCs (research) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-019",
-      "name": "GPU memory dump PoCs (research)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "GPU memory dump PoCs (research) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-020",
-      "name": "CareLink/Medtronic decoders (lab research)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "CareLink/Medtronic decoders (lab research) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-v-021",
-      "name": "OpenQKD harnesses (category)",
-      "path": "",
-      "category": "g-no-path",
-      "detail": "",
-      "entryKind": ""
+      "name": "OpenQKD harnesses (category) Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced unavailable/no-path Colosseum entry with Ronin boxed defensive analysis. Prior category: g-no-path",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-a-002-invoke-atomicredteam",

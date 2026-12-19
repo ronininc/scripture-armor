@@ -2699,6 +2699,1440 @@
         "rwcommunity",
         "snmp"
       ]
+    },
+    {
+      "id": "colosseum-a-008",
+      "displayName": "ATT&CK Navigator (the map — judges, does not fight) Artifact Analysis (Ronin)",
+      "replaces": "ATT&CK Navigator (the map — judges, does not fight)",
+      "kind": "attack-definition",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "att-ck-navigator-the-map-judges-does-not-fight",
+        "navigator",
+        "judges",
+        "does",
+        "fight"
+      ],
+      "stringIndicators": [
+        "att&ck navigator (the map — judges, does not fight)",
+        "att-ck-navigator-the-map-judges-does-not-fight",
+        "navigator",
+        "judges",
+        "does",
+        "fight"
+      ]
+    },
+    {
+      "id": "colosseum-c-005",
+      "displayName": "KrbRelayUp Artifact Analysis (Ronin)",
+      "replaces": "KrbRelayUp",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "krbrelayup"
+      ],
+      "stringIndicators": [
+        "krbrelayup"
+      ]
+    },
+    {
+      "id": "colosseum-c-007",
+      "displayName": "ForgeCert Artifact Analysis (Ronin)",
+      "replaces": "ForgeCert",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "forgecert"
+      ],
+      "stringIndicators": [
+        "forgecert"
+      ]
+    },
+    {
+      "id": "colosseum-d-006",
+      "displayName": "LAPSToolkit / pyLAPS Artifact Analysis (Ronin)",
+      "replaces": "LAPSToolkit / pyLAPS",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "lapstoolkit-pylaps",
+        "lapstoolkit",
+        "pylaps"
+      ],
+      "stringIndicators": [
+        "lapstoolkit / pylaps",
+        "lapstoolkit-pylaps",
+        "lapstoolkit",
+        "pylaps"
+      ]
+    },
+    {
+      "id": "colosseum-d-007",
+      "displayName": "PowerUpSQL / MSSQLPwner Artifact Analysis (Ronin)",
+      "replaces": "PowerUpSQL / MSSQLPwner",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "powerupsql-mssqlpwner",
+        "powerupsql",
+        "mssqlpwner"
+      ],
+      "stringIndicators": [
+        "powerupsql / mssqlpwner",
+        "powerupsql-mssqlpwner",
+        "powerupsql",
+        "mssqlpwner"
+      ]
+    },
+    {
+      "id": "colosseum-d-016",
+      "displayName": "SharpStay / PowerLurk Artifact Analysis (Ronin)",
+      "replaces": "SharpStay / PowerLurk",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "sharpstay-powerlurk",
+        "sharpstay",
+        "powerlurk"
+      ],
+      "stringIndicators": [
+        "sharpstay / powerlurk",
+        "sharpstay-powerlurk",
+        "sharpstay",
+        "powerlurk"
+      ]
+    },
+    {
+      "id": "colosseum-d-019",
+      "displayName": "PrintSpoofer Artifact Analysis (Ronin)",
+      "replaces": "PrintSpoofer",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "printspoofer"
+      ],
+      "stringIndicators": [
+        "printspoofer"
+      ]
+    },
+    {
+      "id": "colosseum-d-021",
+      "displayName": "SharpUp Artifact Analysis (Ronin)",
+      "replaces": "SharpUp",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "sharpup"
+      ],
+      "stringIndicators": [
+        "sharpup"
+      ]
+    },
+    {
+      "id": "colosseum-d-025",
+      "displayName": "SafetyKatz Artifact Analysis (Ronin)",
+      "replaces": "SafetyKatz",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "safetykatz"
+      ],
+      "stringIndicators": [
+        "safetykatz"
+      ]
+    },
+    {
+      "id": "colosseum-d-030",
+      "displayName": "Chameleon Artifact Analysis (Ronin)",
+      "replaces": "Chameleon",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "chameleon"
+      ],
+      "stringIndicators": [
+        "chameleon"
+      ]
+    },
+    {
+      "id": "colosseum-d-031",
+      "displayName": "SharpUnhooker Artifact Analysis (Ronin)",
+      "replaces": "SharpUnhooker",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "sharpunhooker"
+      ],
+      "stringIndicators": [
+        "sharpunhooker"
+      ]
+    },
+    {
+      "id": "colosseum-d-033",
+      "displayName": "AMSI.fail Artifact Analysis (Ronin)",
+      "replaces": "AMSI.fail",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "amsi-fail",
+        "amsi",
+        "fail"
+      ],
+      "stringIndicators": [
+        "amsi.fail",
+        "amsi-fail",
+        "amsi",
+        "fail"
+      ]
+    },
+    {
+      "id": "colosseum-d-034",
+      "displayName": "EtwPatcher Artifact Analysis (Ronin)",
+      "replaces": "EtwPatcher",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "etwpatcher"
+      ],
+      "stringIndicators": [
+        "etwpatcher"
+      ]
+    },
+    {
+      "id": "colosseum-d-035",
+      "displayName": "EDRSandblast Artifact Analysis (Ronin)",
+      "replaces": "EDRSandblast",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "edrsandblast"
+      ],
+      "stringIndicators": [
+        "edrsandblast"
+      ]
+    },
+    {
+      "id": "colosseum-d-036",
+      "displayName": "Backstab Artifact Analysis (Ronin)",
+      "replaces": "Backstab",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "backstab"
+      ],
+      "stringIndicators": [
+        "backstab"
+      ]
+    },
+    {
+      "id": "colosseum-d-043",
+      "displayName": "ssh-agent-hijack Artifact Analysis (Ronin)",
+      "replaces": "ssh-agent-hijack",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "ssh-agent-hijack",
+        "agent",
+        "hijack"
+      ],
+      "stringIndicators": [
+        "ssh-agent-hijack",
+        "agent",
+        "hijack"
+      ]
+    },
+    {
+      "id": "colosseum-d-044",
+      "displayName": "showmount / nfspy Artifact Analysis (Ronin)",
+      "replaces": "showmount / nfspy",
+      "kind": "identity-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "showmount-nfspy",
+        "showmount",
+        "nfspy"
+      ],
+      "stringIndicators": [
+        "showmount / nfspy",
+        "showmount-nfspy",
+        "showmount",
+        "nfspy"
+      ]
+    },
+    {
+      "id": "colosseum-e-006",
+      "displayName": "Ruler Artifact Analysis (Ronin)",
+      "replaces": "Ruler",
+      "kind": "cloud-config",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "replaced-by-edict",
+      "priorPath": "",
+      "filenameIndicators": [
+        "ruler"
+      ],
+      "stringIndicators": [
+        "ruler"
+      ]
+    },
+    {
+      "id": "colosseum-e-008",
+      "displayName": "o365spray Artifact Analysis (Ronin)",
+      "replaces": "o365spray",
+      "kind": "cloud-config",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "o365spray"
+      ],
+      "stringIndicators": [
+        "o365spray"
+      ]
+    },
+    {
+      "id": "colosseum-f-003",
+      "displayName": "BatchQL Artifact Analysis (Ronin)",
+      "replaces": "BatchQL",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "batchql"
+      ],
+      "stringIndicators": [
+        "batchql"
+      ]
+    },
+    {
+      "id": "colosseum-f-009",
+      "displayName": "LFISuite / Kadimus Artifact Analysis (Ronin)",
+      "replaces": "LFISuite / Kadimus",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "lfisuite-kadimus",
+        "lfisuite",
+        "kadimus"
+      ],
+      "stringIndicators": [
+        "lfisuite / kadimus",
+        "lfisuite-kadimus",
+        "lfisuite",
+        "kadimus"
+      ]
+    },
+    {
+      "id": "colosseum-f-011",
+      "displayName": "Autorize Artifact Analysis (Ronin)",
+      "replaces": "Autorize",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "autorize"
+      ],
+      "stringIndicators": [
+        "autorize"
+      ]
+    },
+    {
+      "id": "colosseum-f-016",
+      "displayName": "XXEinjector Artifact Analysis (Ronin)",
+      "replaces": "XXEinjector",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "xxeinjector"
+      ],
+      "stringIndicators": [
+        "xxeinjector"
+      ]
+    },
+    {
+      "id": "colosseum-f-019",
+      "displayName": "HTTP Request Smuggler / smuggler.py Artifact Analysis (Ronin)",
+      "replaces": "HTTP Request Smuggler / smuggler.py",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "http-request-smuggler-smuggler-py",
+        "http",
+        "request",
+        "smuggler"
+      ],
+      "stringIndicators": [
+        "http request smuggler / smuggler.py",
+        "http-request-smuggler-smuggler-py",
+        "http",
+        "request",
+        "smuggler"
+      ]
+    },
+    {
+      "id": "colosseum-f-020",
+      "displayName": "SAMLRaider Artifact Analysis (Ronin)",
+      "replaces": "SAMLRaider",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "samlraider"
+      ],
+      "stringIndicators": [
+        "samlraider"
+      ]
+    },
+    {
+      "id": "colosseum-f-021",
+      "displayName": "OAuth-Tester / Burp OAuth scanner Artifact Analysis (Ronin)",
+      "replaces": "OAuth-Tester / Burp OAuth scanner",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "oauth-tester-burp-oauth-scanner",
+        "oauth",
+        "tester",
+        "burp",
+        "scanner"
+      ],
+      "stringIndicators": [
+        "oauth-tester / burp oauth scanner",
+        "oauth-tester-burp-oauth-scanner",
+        "oauth",
+        "tester",
+        "burp",
+        "scanner"
+      ]
+    },
+    {
+      "id": "colosseum-f-022",
+      "displayName": "Corsy / CORScanner Artifact Analysis (Ronin)",
+      "replaces": "Corsy / CORScanner",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "corsy-corscanner",
+        "corsy",
+        "corscanner"
+      ],
+      "stringIndicators": [
+        "corsy / corscanner",
+        "corsy-corscanner",
+        "corsy",
+        "corscanner"
+      ]
+    },
+    {
+      "id": "colosseum-f-023",
+      "displayName": "PostMessage-Tracker Artifact Analysis (Ronin)",
+      "replaces": "PostMessage-Tracker",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "postmessage-tracker",
+        "postmessage",
+        "tracker"
+      ],
+      "stringIndicators": [
+        "postmessage-tracker",
+        "postmessage",
+        "tracker"
+      ]
+    },
+    {
+      "id": "colosseum-f-025",
+      "displayName": "ds_store_exp Artifact Analysis (Ronin)",
+      "replaces": "ds_store_exp",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "ds-store-exp",
+        "store"
+      ],
+      "stringIndicators": [
+        "ds_store_exp",
+        "ds-store-exp",
+        "store"
+      ]
+    },
+    {
+      "id": "colosseum-f-027",
+      "displayName": "BypassWAF Artifact Analysis (Ronin)",
+      "replaces": "BypassWAF",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "bypasswaf"
+      ],
+      "stringIndicators": [
+        "bypasswaf"
+      ]
+    },
+    {
+      "id": "colosseum-f-028",
+      "displayName": "wafw00f Artifact Analysis (Ronin)",
+      "replaces": "wafw00f",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "wafw00f"
+      ],
+      "stringIndicators": [
+        "wafw00f"
+      ]
+    },
+    {
+      "id": "colosseum-f-029",
+      "displayName": "ParamMiner Artifact Analysis (Ronin)",
+      "replaces": "ParamMiner",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "paramminer"
+      ],
+      "stringIndicators": [
+        "paramminer"
+      ]
+    },
+    {
+      "id": "colosseum-f-031",
+      "displayName": "ShadowWorkers Artifact Analysis (Ronin)",
+      "replaces": "ShadowWorkers",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "shadowworkers"
+      ],
+      "stringIndicators": [
+        "shadowworkers"
+      ]
+    },
+    {
+      "id": "colosseum-f-036",
+      "displayName": "Blacklist3r / ViewGen Artifact Analysis (Ronin)",
+      "replaces": "Blacklist3r / ViewGen",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "blacklist3r-viewgen",
+        "blacklist3r",
+        "viewgen"
+      ],
+      "stringIndicators": [
+        "blacklist3r / viewgen",
+        "blacklist3r-viewgen",
+        "blacklist3r",
+        "viewgen"
+      ]
+    },
+    {
+      "id": "colosseum-f-037",
+      "displayName": "redis-rogue-server / RedisWriteFile Artifact Analysis (Ronin)",
+      "replaces": "redis-rogue-server / RedisWriteFile",
+      "kind": "web-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "redis-rogue-server-rediswritefile",
+        "redis",
+        "rogue",
+        "server",
+        "rediswritefile"
+      ],
+      "stringIndicators": [
+        "redis-rogue-server / rediswritefile",
+        "redis-rogue-server-rediswritefile",
+        "redis",
+        "rogue",
+        "server",
+        "rediswritefile"
+      ]
+    },
+    {
+      "id": "colosseum-h-011",
+      "displayName": "Pipeline-Goat / Cacheract Artifact Analysis (Ronin)",
+      "replaces": "Pipeline-Goat / Cacheract",
+      "kind": "k8s-config",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "pipeline-goat-cacheract",
+        "pipeline",
+        "goat",
+        "cacheract"
+      ],
+      "stringIndicators": [
+        "pipeline-goat / cacheract",
+        "pipeline-goat-cacheract",
+        "pipeline",
+        "goat",
+        "cacheract"
+      ]
+    },
+    {
+      "id": "colosseum-i-011",
+      "displayName": "KeeThief / KeeFarce Artifact Analysis (Ronin)",
+      "replaces": "KeeThief / KeeFarce",
+      "kind": "privilege-config",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "keethief-keefarce",
+        "keethief",
+        "keefarce"
+      ],
+      "stringIndicators": [
+        "keethief / keefarce",
+        "keethief-keefarce",
+        "keethief",
+        "keefarce"
+      ]
+    },
+    {
+      "id": "colosseum-i-014",
+      "displayName": "Diamorphine / Reptile Artifact Analysis (Ronin)",
+      "replaces": "Diamorphine / Reptile",
+      "kind": "privilege-config",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "diamorphine-reptile",
+        "diamorphine",
+        "reptile"
+      ],
+      "stringIndicators": [
+        "diamorphine / reptile",
+        "diamorphine-reptile",
+        "diamorphine",
+        "reptile"
+      ]
+    },
+    {
+      "id": "colosseum-j-008",
+      "displayName": "Scapy (infrastructure) Artifact Analysis (Ronin)",
+      "replaces": "Scapy (infrastructure)",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "scapy-infrastructure",
+        "scapy",
+        "infrastructure"
+      ],
+      "stringIndicators": [
+        "scapy (infrastructure)",
+        "scapy-infrastructure",
+        "scapy",
+        "infrastructure"
+      ]
+    },
+    {
+      "id": "colosseum-k-005",
+      "displayName": "Universal Radio Hacker Artifact Analysis (Ronin)",
+      "replaces": "Universal Radio Hacker",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "universal-radio-hacker",
+        "universal",
+        "radio",
+        "hacker"
+      ],
+      "stringIndicators": [
+        "universal radio hacker",
+        "universal-radio-hacker",
+        "universal",
+        "radio",
+        "hacker"
+      ]
+    },
+    {
+      "id": "colosseum-k-006",
+      "displayName": "TempestSDR Artifact Analysis (Ronin)",
+      "replaces": "TempestSDR",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "tempestsdr"
+      ],
+      "stringIndicators": [
+        "tempestsdr"
+      ]
+    },
+    {
+      "id": "colosseum-o-001",
+      "displayName": "DET Artifact Analysis (Ronin)",
+      "replaces": "DET",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "det"
+      ],
+      "stringIndicators": [
+        "det"
+      ]
+    },
+    {
+      "id": "colosseum-q-002",
+      "displayName": "Maltego CE Artifact Analysis (Ronin)",
+      "replaces": "Maltego CE",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "maltego-ce",
+        "maltego"
+      ],
+      "stringIndicators": [
+        "maltego ce",
+        "maltego-ce",
+        "maltego"
+      ]
+    },
+    {
+      "id": "colosseum-r-005",
+      "displayName": "DeepFaceLive Artifact Analysis (Ronin)",
+      "replaces": "DeepFaceLive",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-clone-failed",
+      "priorPath": "",
+      "filenameIndicators": [
+        "deepfacelive"
+      ],
+      "stringIndicators": [
+        "deepfacelive"
+      ]
+    },
+    {
+      "id": "colosseum-r-006",
+      "displayName": "Bob Artifact Analysis (Ronin)",
+      "replaces": "Bob",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "bob"
+      ],
+      "stringIndicators": [
+        "bob"
+      ]
+    },
+    {
+      "id": "colosseum-s-001",
+      "displayName": "PowerCLI / vCenter tools Artifact Analysis (Ronin)",
+      "replaces": "PowerCLI / vCenter tools",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "powercli-vcenter-tools",
+        "powercli",
+        "vcenter",
+        "tools"
+      ],
+      "stringIndicators": [
+        "powercli / vcenter tools",
+        "powercli-vcenter-tools",
+        "powercli",
+        "vcenter",
+        "tools"
+      ]
+    },
+    {
+      "id": "colosseum-s-002",
+      "displayName": "ipmitool / BMC audit scripts Artifact Analysis (Ronin)",
+      "replaces": "ipmitool / BMC audit scripts",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "ipmitool-bmc-audit-scripts",
+        "ipmitool",
+        "audit",
+        "scripts"
+      ],
+      "stringIndicators": [
+        "ipmitool / bmc audit scripts",
+        "ipmitool-bmc-audit-scripts",
+        "ipmitool",
+        "audit",
+        "scripts"
+      ]
+    },
+    {
+      "id": "colosseum-s-007",
+      "displayName": "PyRFC / Bizploit / Meta-SAP Artifact Analysis (Ronin)",
+      "replaces": "PyRFC / Bizploit / Meta-SAP",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "pyrfc-bizploit-meta-sap",
+        "pyrfc",
+        "bizploit",
+        "meta"
+      ],
+      "stringIndicators": [
+        "pyrfc / bizploit / meta-sap",
+        "pyrfc-bizploit-meta-sap",
+        "pyrfc",
+        "bizploit",
+        "meta"
+      ]
+    },
+    {
+      "id": "colosseum-s-009",
+      "displayName": "Nmap NSE mainframe scripts Artifact Analysis (Ronin)",
+      "replaces": "Nmap NSE mainframe scripts",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "nmap-nse-mainframe-scripts",
+        "nmap",
+        "mainframe",
+        "scripts"
+      ],
+      "stringIndicators": [
+        "nmap nse mainframe scripts",
+        "nmap-nse-mainframe-scripts",
+        "nmap",
+        "mainframe",
+        "scripts"
+      ]
+    },
+    {
+      "id": "colosseum-s-010",
+      "displayName": "TShOcker Artifact Analysis (Ronin)",
+      "replaces": "TShOcker",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "license-blocked",
+      "priorPath": "",
+      "filenameIndicators": [
+        "tshocker"
+      ],
+      "stringIndicators": [
+        "tshocker"
+      ]
+    },
+    {
+      "id": "colosseum-t-001",
+      "displayName": "Proxmark3 (Iceman) Artifact Analysis (Ronin)",
+      "replaces": "Proxmark3 (Iceman)",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "proxmark3-iceman",
+        "proxmark3",
+        "iceman"
+      ],
+      "stringIndicators": [
+        "proxmark3 (iceman)",
+        "proxmark3-iceman",
+        "proxmark3",
+        "iceman"
+      ]
+    },
+    {
+      "id": "colosseum-t-002",
+      "displayName": "ChipWhisperer Artifact Analysis (Ronin)",
+      "replaces": "ChipWhisperer",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "chipwhisperer"
+      ],
+      "stringIndicators": [
+        "chipwhisperer"
+      ]
+    },
+    {
+      "id": "colosseum-t-003",
+      "displayName": "OpenOCD Artifact Analysis (Ronin)",
+      "replaces": "OpenOCD",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "openocd"
+      ],
+      "stringIndicators": [
+        "openocd"
+      ]
+    },
+    {
+      "id": "colosseum-t-004",
+      "displayName": "Flashrom Artifact Analysis (Ronin)",
+      "replaces": "Flashrom",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "flashrom"
+      ],
+      "stringIndicators": [
+        "flashrom"
+      ]
+    },
+    {
+      "id": "colosseum-t-005",
+      "displayName": "PulseView / sigrok Artifact Analysis (Ronin)",
+      "replaces": "PulseView / sigrok",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "pulseview-sigrok",
+        "pulseview",
+        "sigrok"
+      ],
+      "stringIndicators": [
+        "pulseview / sigrok",
+        "pulseview-sigrok",
+        "pulseview",
+        "sigrok"
+      ]
+    },
+    {
+      "id": "colosseum-t-006",
+      "displayName": "Bus Pirate / Shikra Artifact Analysis (Ronin)",
+      "replaces": "Bus Pirate / Shikra",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "bus-pirate-shikra",
+        "pirate",
+        "shikra"
+      ],
+      "stringIndicators": [
+        "bus pirate / shikra",
+        "bus-pirate-shikra",
+        "pirate",
+        "shikra"
+      ]
+    },
+    {
+      "id": "colosseum-t-008",
+      "displayName": "P4wnP1 A.L.O.A. Artifact Analysis (Ronin)",
+      "replaces": "P4wnP1 A.L.O.A.",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "p4wnp1-a-l-o-a",
+        "p4wnp1"
+      ],
+      "stringIndicators": [
+        "p4wnp1 a.l.o.a.",
+        "p4wnp1-a-l-o-a",
+        "p4wnp1"
+      ]
+    },
+    {
+      "id": "colosseum-t-010",
+      "displayName": "PoisonTap Artifact Analysis (Ronin)",
+      "replaces": "PoisonTap",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-license",
+      "priorPath": "",
+      "filenameIndicators": [
+        "poisontap"
+      ],
+      "stringIndicators": [
+        "poisontap"
+      ]
+    },
+    {
+      "id": "colosseum-t-011",
+      "displayName": "RFIDler Artifact Analysis (Ronin)",
+      "replaces": "RFIDler",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "rfidler"
+      ],
+      "stringIndicators": [
+        "rfidler"
+      ]
+    },
+    {
+      "id": "colosseum-t-012",
+      "displayName": "NFCGate Artifact Analysis (Ronin)",
+      "replaces": "NFCGate",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "nfcgate"
+      ],
+      "stringIndicators": [
+        "nfcgate"
+      ]
+    },
+    {
+      "id": "colosseum-t-013",
+      "displayName": "MAVProxy Artifact Analysis (Ronin)",
+      "replaces": "MAVProxy",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "mavproxy"
+      ],
+      "stringIndicators": [
+        "mavproxy"
+      ]
+    },
+    {
+      "id": "colosseum-t-014",
+      "displayName": "DJI DroneID-Receiver Artifact Analysis (Ronin)",
+      "replaces": "DJI DroneID-Receiver",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "dji-droneid-receiver",
+        "droneid",
+        "receiver"
+      ],
+      "stringIndicators": [
+        "dji droneid-receiver",
+        "dji-droneid-receiver",
+        "droneid",
+        "receiver"
+      ]
+    },
+    {
+      "id": "colosseum-t-015",
+      "displayName": "can-utils Artifact Analysis (Ronin)",
+      "replaces": "can-utils",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "can-utils",
+        "utils"
+      ],
+      "stringIndicators": [
+        "can-utils",
+        "utils"
+      ]
+    },
+    {
+      "id": "colosseum-t-016",
+      "displayName": "CaringCaribou Artifact Analysis (Ronin)",
+      "replaces": "CaringCaribou",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "caringcaribou"
+      ],
+      "stringIndicators": [
+        "caringcaribou"
+      ]
+    },
+    {
+      "id": "colosseum-t-017",
+      "displayName": "Kayak / UDSim Artifact Analysis (Ronin)",
+      "replaces": "Kayak / UDSim",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "kayak-udsim",
+        "kayak",
+        "udsim"
+      ],
+      "stringIndicators": [
+        "kayak / udsim",
+        "kayak-udsim",
+        "kayak",
+        "udsim"
+      ]
+    },
+    {
+      "id": "colosseum-t-018",
+      "displayName": "rowhammer-test / TRRespass Artifact Analysis (Ronin)",
+      "replaces": "rowhammer-test / TRRespass",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "rowhammer-test-trrespass",
+        "rowhammer",
+        "test",
+        "trrespass"
+      ],
+      "stringIndicators": [
+        "rowhammer-test / trrespass",
+        "rowhammer-test-trrespass",
+        "rowhammer",
+        "test",
+        "trrespass"
+      ]
+    },
+    {
+      "id": "colosseum-u-001",
+      "displayName": "DetectionLab Artifact Analysis (Ronin)",
+      "replaces": "DetectionLab",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "detectionlab"
+      ],
+      "stringIndicators": [
+        "detectionlab"
+      ]
+    },
+    {
+      "id": "colosseum-u-002",
+      "displayName": "Security Onion Artifact Analysis (Ronin)",
+      "replaces": "Security Onion",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "security-onion",
+        "security",
+        "onion"
+      ],
+      "stringIndicators": [
+        "security onion",
+        "security-onion",
+        "security",
+        "onion"
+      ]
+    },
+    {
+      "id": "colosseum-u-003",
+      "displayName": "srsRAN / Open5GS Artifact Analysis (Ronin)",
+      "replaces": "srsRAN / Open5GS",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "srsran-open5gs",
+        "srsran",
+        "open5gs"
+      ],
+      "stringIndicators": [
+        "srsran / open5gs",
+        "srsran-open5gs",
+        "srsran",
+        "open5gs"
+      ]
+    },
+    {
+      "id": "colosseum-u-005",
+      "displayName": "ROS-PenTesting / ROS2-Security-Tools Artifact Analysis (Ronin)",
+      "replaces": "ROS-PenTesting / ROS2-Security-Tools",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "ros-pentesting-ros2-security-tools",
+        "pentesting",
+        "ros2",
+        "security",
+        "tools"
+      ],
+      "stringIndicators": [
+        "ros-pentesting / ros2-security-tools",
+        "ros-pentesting-ros2-security-tools",
+        "pentesting",
+        "ros2",
+        "security",
+        "tools"
+      ]
+    },
+    {
+      "id": "colosseum-u-006",
+      "displayName": "GridLAB-D Artifact Analysis (Ronin)",
+      "replaces": "GridLAB-D",
+      "kind": "generic-artifact",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "lab-only",
+      "priorPath": "",
+      "filenameIndicators": [
+        "gridlab-d",
+        "gridlab"
+      ],
+      "stringIndicators": [
+        "gridlab-d",
+        "gridlab"
+      ]
+    },
+    {
+      "id": "colosseum-v-004",
+      "displayName": "Z3 (infrastructure) Artifact Analysis (Ronin)",
+      "replaces": "Z3 (infrastructure)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "z3-infrastructure",
+        "infrastructure"
+      ],
+      "stringIndicators": [
+        "z3 (infrastructure)",
+        "z3-infrastructure",
+        "infrastructure"
+      ]
+    },
+    {
+      "id": "colosseum-v-005",
+      "displayName": "OQS-OpenSSL Artifact Analysis (Ronin)",
+      "replaces": "OQS-OpenSSL",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-license-noassertion",
+      "priorPath": "",
+      "filenameIndicators": [
+        "oqs-openssl",
+        "openssl"
+      ],
+      "stringIndicators": [
+        "oqs-openssl",
+        "openssl"
+      ]
+    },
+    {
+      "id": "colosseum-v-014",
+      "displayName": "asar Artifact Analysis (Ronin)",
+      "replaces": "asar",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "operator-side",
+      "priorPath": "",
+      "filenameIndicators": [
+        "asar"
+      ],
+      "stringIndicators": [
+        "asar"
+      ]
+    },
+    {
+      "id": "colosseum-v-017",
+      "displayName": "air-gap covert-channel PoCs (research) Artifact Analysis (Ronin)",
+      "replaces": "air-gap covert-channel PoCs (research)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "air-gap-covert-channel-pocs-research",
+        "covert",
+        "channel",
+        "pocs",
+        "research"
+      ],
+      "stringIndicators": [
+        "air-gap covert-channel pocs (research)",
+        "air-gap-covert-channel-pocs-research",
+        "covert",
+        "channel",
+        "pocs",
+        "research"
+      ]
+    },
+    {
+      "id": "colosseum-v-018",
+      "displayName": "LED/optical PoCs (research) Artifact Analysis (Ronin)",
+      "replaces": "LED/optical PoCs (research)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "led-optical-pocs-research",
+        "optical",
+        "pocs",
+        "research"
+      ],
+      "stringIndicators": [
+        "led/optical pocs (research)",
+        "led-optical-pocs-research",
+        "optical",
+        "pocs",
+        "research"
+      ]
+    },
+    {
+      "id": "colosseum-v-019",
+      "displayName": "GPU memory dump PoCs (research) Artifact Analysis (Ronin)",
+      "replaces": "GPU memory dump PoCs (research)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "gpu-memory-dump-pocs-research",
+        "memory",
+        "dump",
+        "pocs",
+        "research"
+      ],
+      "stringIndicators": [
+        "gpu memory dump pocs (research)",
+        "gpu-memory-dump-pocs-research",
+        "memory",
+        "dump",
+        "pocs",
+        "research"
+      ]
+    },
+    {
+      "id": "colosseum-v-020",
+      "displayName": "CareLink/Medtronic decoders (lab research) Artifact Analysis (Ronin)",
+      "replaces": "CareLink/Medtronic decoders (lab research)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "carelink-medtronic-decoders-lab-research",
+        "carelink",
+        "medtronic",
+        "decoders",
+        "research"
+      ],
+      "stringIndicators": [
+        "carelink/medtronic decoders (lab research)",
+        "carelink-medtronic-decoders-lab-research",
+        "carelink",
+        "medtronic",
+        "decoders",
+        "research"
+      ]
+    },
+    {
+      "id": "colosseum-v-021",
+      "displayName": "OpenQKD harnesses (category) Artifact Analysis (Ronin)",
+      "replaces": "OpenQKD harnesses (category)",
+      "kind": "forensic",
+      "priorCategory": "g-no-path",
+      "priorUnavailable": "unresolved-no-repo-match",
+      "priorPath": "",
+      "filenameIndicators": [
+        "openqkd-harnesses-category",
+        "openqkd",
+        "harnesses",
+        "category"
+      ],
+      "stringIndicators": [
+        "openqkd harnesses (category)",
+        "openqkd-harnesses-category",
+        "openqkd",
+        "harnesses",
+        "category"
+      ]
     }
   ]
 }

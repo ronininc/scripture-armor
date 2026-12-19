@@ -99,29 +99,34 @@ test('boxed tools cannot reach the network or escape the box', { skip: !boxOk },
   }
 });
 
-test('all 174 previously unwired entries and the 6 former not-runnable entries resolve to boxed Ronin analyzers', () => {
+test('all converted Colosseum entries resolve to boxed Ronin analyzers', () => {
   const converted = audit.rows.filter((r) => r.detail && String(r.detail).includes('Prior category:'));
-  assert.equal(converted.length, 180);
-  assert.equal(PROFILES.profiles.length, 180);
+  assert.equal(converted.length, 259);
+  assert.equal(PROFILES.profiles.length, 259);
   for (const row of converted) {
     const tool = by[row.id];
     assert.equal(tool.boxed, true, row.id);
     assert.equal(tool.toolPath, 'tools/ronin/boxed-defense', row.id);
+    assert.equal(tool.unavailable, undefined, row.id);
     assert.equal(templates[row.id].boxed, true, row.id);
     const resolved = probeEntryPoint(path.join(ROOT, tool.toolPath), tool);
     assert.equal(resolved?.kind, 'declared', row.id);
     assert.equal(path.basename(resolved.argv[1]), 'boxed-defense.mjs', row.id);
   }
-  for (const id of ['colosseum-a-005', 'colosseum-d-024', 'colosseum-f-002', 'colosseum-j-009', 'colosseum-j-010', 'colosseum-a-002-invoke-atomicredteam']) {
+  for (const id of ['colosseum-a-008', 'colosseum-c-005', 'colosseum-d-006', 'colosseum-v-021']) {
     assert.equal(by[id].boxed, true, id);
-    assert.notEqual(by[id].runnable, false, id);
+    assert.equal(by[id].toolPath, 'tools/ronin/boxed-defense', id);
   }
-  assert.equal(audit.counts['a-templated'], 190);
+  const boxed = registry.tools.filter((t) => t.boxed);
+  assert.equal(boxed.length, 262);
+  assert.equal(audit.counts['a-templated'], 269);
   assert.equal(audit.counts['b-entry-no-template'] || 0, 0);
   assert.equal(audit.counts['c-entry-unresolved'] || 0, 0);
   assert.equal(audit.counts['f-needs-build'] || 0, 0);
   assert.equal(audit.counts['g-not-runnable'] || 0, 0);
-  assert.equal(audit.counts['g-no-path'], 84);
+  assert.equal(audit.counts['g-no-path'], 5);
+  assert.deepEqual(audit.rows.filter((r) => r.category === 'g-no-path').map((r) => r.id), ['format-inspection', 'source-scan', 'rea-inspection', 'binary-analysis', 'execution-pass']);
+  assert.equal(audit.total, 274);
 });
 
 test('boxed defensive analyzers inspect staged artifacts and never import network or child_process', () => {

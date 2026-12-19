@@ -1268,5 +1268,558 @@
     "boxProfile": "colosseum-j-010",
     "append": [],
     "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-c-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-c-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-019": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-019",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-021": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-021",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-025": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-025",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-030": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-030",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-031": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-031",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-033": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-033",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-034": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-034",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-035": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-035",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-036": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-036",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-043": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-043",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-d-044": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-044",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-e-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-e-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-019": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-019",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-020": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-020",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-021": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-021",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-022": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-022",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-023": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-023",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-025": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-025",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-027": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-027",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-028": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-028",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-029": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-029",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-031": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-031",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-036": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-036",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-f-037": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-037",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-h-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-i-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-i-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-j-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-k-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-k-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-o-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-q-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-q-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-r-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-r-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-s-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-s-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-s-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-s-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-s-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-017": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-017",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-t-018": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-018",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-u-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-u-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-u-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-u-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-u-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-017": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-017",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-018": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-018",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-019": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-019",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-020": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-020",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
+  },
+  "colosseum-v-021": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-021",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. No third-party source or binary is bundled."
   }
 }

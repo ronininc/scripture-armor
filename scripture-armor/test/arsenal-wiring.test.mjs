@@ -12,6 +12,15 @@ const by = Object.fromEntries(tools.map((t) => [t.id, t]));
 const templates = JSON.parse(fs.readFileSync(new URL('../arsenal-templates.json', import.meta.url), 'utf8'));
 const runner = fs.readFileSync(new URL('../arsenal-runner.mjs', import.meta.url), 'utf8');
 
+test('remaining g-no-path Colosseum entries are boxed Ronin analyzers and native stage tools stay unbound', () => {
+  const audit = JSON.parse(fs.readFileSync(new URL('../audit/arsenal-audit-post.json', import.meta.url), 'utf8'));
+  assert.equal(audit.counts['a-templated'], 269);
+  assert.equal(audit.counts['g-no-path'], 5);
+  assert.equal(by['colosseum-a-008'].boxed, true);
+  assert.equal(by['colosseum-a-008'].unavailable, undefined);
+  assert.equal(by['format-inspection'].toolPath, undefined);
+});
+
 test('former not-runnable InQL / ike-scan / onesixtyone are boxed Ronin analyzers', () => {
   for (const id of ['colosseum-f-002', 'colosseum-j-009', 'colosseum-j-010', 'colosseum-a-005', 'colosseum-d-024', 'colosseum-a-002-invoke-atomicredteam']) {
     assert.equal(by[id].boxed, true, id);

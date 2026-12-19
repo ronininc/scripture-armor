@@ -180,8 +180,22 @@
     },
     {
       "id": "colosseum-a-008",
-      "displayName": "ATT&CK Navigator (the map — judges, does not fight)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "ATT&CK Navigator (the map — judges, does not fight) Artifact Analysis (Ronin)",
+      "defaultStage": "sandbox-review",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-008"
+        ]
+      },
+      "replaces": "ATT&CK Navigator (the map — judges, does not fight)",
+      "boxed": true,
+      "boxProfile": "colosseum-a-008"
     },
     {
       "id": "colosseum-b-001",
@@ -337,8 +351,22 @@
     },
     {
       "id": "colosseum-c-005",
-      "displayName": "KrbRelayUp",
-      "unavailable": "unresolved-no-license"
+      "displayName": "KrbRelayUp Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-005"
+        ]
+      },
+      "replaces": "KrbRelayUp",
+      "boxed": true,
+      "boxProfile": "colosseum-c-005"
     },
     {
       "id": "colosseum-c-006",
@@ -361,8 +389,22 @@
     },
     {
       "id": "colosseum-c-007",
-      "displayName": "ForgeCert",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "ForgeCert Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-007"
+        ]
+      },
+      "replaces": "ForgeCert",
+      "boxed": true,
+      "boxProfile": "colosseum-c-007"
     },
     {
       "id": "colosseum-c-008",
@@ -499,13 +541,41 @@
     },
     {
       "id": "colosseum-d-006",
-      "displayName": "LAPSToolkit / pyLAPS",
-      "unavailable": "license-blocked"
+      "displayName": "LAPSToolkit / pyLAPS Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-006"
+        ]
+      },
+      "replaces": "LAPSToolkit / pyLAPS",
+      "boxed": true,
+      "boxProfile": "colosseum-d-006"
     },
     {
       "id": "colosseum-d-007",
-      "displayName": "PowerUpSQL / MSSQLPwner",
-      "unavailable": "license-blocked"
+      "displayName": "PowerUpSQL / MSSQLPwner Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-007"
+        ]
+      },
+      "replaces": "PowerUpSQL / MSSQLPwner",
+      "boxed": true,
+      "boxProfile": "colosseum-d-007"
     },
     {
       "id": "colosseum-d-008",
@@ -680,8 +750,22 @@
     },
     {
       "id": "colosseum-d-016",
-      "displayName": "SharpStay / PowerLurk",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "SharpStay / PowerLurk Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-016"
+        ]
+      },
+      "replaces": "SharpStay / PowerLurk",
+      "boxed": true,
+      "boxProfile": "colosseum-d-016"
     },
     {
       "id": "colosseum-d-017",
@@ -723,8 +807,22 @@
     },
     {
       "id": "colosseum-d-019",
-      "displayName": "PrintSpoofer",
-      "unavailable": "unresolved-no-license"
+      "displayName": "PrintSpoofer Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-019"
+        ]
+      },
+      "replaces": "PrintSpoofer",
+      "boxed": true,
+      "boxProfile": "colosseum-d-019"
     },
     {
       "id": "colosseum-d-020",
@@ -747,8 +845,22 @@
     },
     {
       "id": "colosseum-d-021",
-      "displayName": "SharpUp",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "SharpUp Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-021"
+        ]
+      },
+      "replaces": "SharpUp",
+      "boxed": true,
+      "boxProfile": "colosseum-d-021"
     },
     {
       "id": "colosseum-d-022",
@@ -808,8 +920,22 @@
     },
     {
       "id": "colosseum-d-025",
-      "displayName": "SafetyKatz",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "SafetyKatz Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-025"
+        ]
+      },
+      "replaces": "SafetyKatz",
+      "boxed": true,
+      "boxProfile": "colosseum-d-025"
     },
     {
       "id": "colosseum-d-026",
@@ -889,13 +1015,41 @@
     },
     {
       "id": "colosseum-d-030",
-      "displayName": "Chameleon",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "Chameleon Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-030"
+        ]
+      },
+      "replaces": "Chameleon",
+      "boxed": true,
+      "boxProfile": "colosseum-d-030"
     },
     {
       "id": "colosseum-d-031",
-      "displayName": "SharpUnhooker",
-      "unavailable": "unresolved-no-license"
+      "displayName": "SharpUnhooker Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-031"
+        ]
+      },
+      "replaces": "SharpUnhooker",
+      "boxed": true,
+      "boxProfile": "colosseum-d-031"
     },
     {
       "id": "colosseum-d-032",
@@ -918,23 +1072,79 @@
     },
     {
       "id": "colosseum-d-033",
-      "displayName": "AMSI.fail",
-      "unavailable": "unresolved-no-license"
+      "displayName": "AMSI.fail Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-033"
+        ]
+      },
+      "replaces": "AMSI.fail",
+      "boxed": true,
+      "boxProfile": "colosseum-d-033"
     },
     {
       "id": "colosseum-d-034",
-      "displayName": "EtwPatcher",
-      "unavailable": "unresolved-no-license"
+      "displayName": "EtwPatcher Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-034"
+        ]
+      },
+      "replaces": "EtwPatcher",
+      "boxed": true,
+      "boxProfile": "colosseum-d-034"
     },
     {
       "id": "colosseum-d-035",
-      "displayName": "EDRSandblast",
-      "unavailable": "license-blocked"
+      "displayName": "EDRSandblast Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-035"
+        ]
+      },
+      "replaces": "EDRSandblast",
+      "boxed": true,
+      "boxProfile": "colosseum-d-035"
     },
     {
       "id": "colosseum-d-036",
-      "displayName": "Backstab",
-      "unavailable": "unresolved-no-license"
+      "displayName": "Backstab Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-036"
+        ]
+      },
+      "replaces": "Backstab",
+      "boxed": true,
+      "boxProfile": "colosseum-d-036"
     },
     {
       "id": "colosseum-d-037",
@@ -1052,13 +1262,41 @@
     },
     {
       "id": "colosseum-d-043",
-      "displayName": "ssh-agent-hijack",
-      "unavailable": "unresolved-no-license"
+      "displayName": "ssh-agent-hijack Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-043"
+        ]
+      },
+      "replaces": "ssh-agent-hijack",
+      "boxed": true,
+      "boxProfile": "colosseum-d-043"
     },
     {
       "id": "colosseum-d-044",
-      "displayName": "showmount / nfspy",
-      "unavailable": "operator-side"
+      "displayName": "showmount / nfspy Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-044"
+        ]
+      },
+      "replaces": "showmount / nfspy",
+      "boxed": true,
+      "boxProfile": "colosseum-d-044"
     },
     {
       "id": "colosseum-e-001",
@@ -1157,8 +1395,22 @@
     },
     {
       "id": "colosseum-e-006",
-      "displayName": "Ruler",
-      "unavailable": "replaced-by-edict"
+      "displayName": "Ruler Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-006"
+        ]
+      },
+      "replaces": "Ruler",
+      "boxed": true,
+      "boxProfile": "colosseum-e-006"
     },
     {
       "id": "colosseum-e-007",
@@ -1181,8 +1433,22 @@
     },
     {
       "id": "colosseum-e-008",
-      "displayName": "o365spray",
-      "unavailable": "operator-side"
+      "displayName": "o365spray Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-008"
+        ]
+      },
+      "replaces": "o365spray",
+      "boxed": true,
+      "boxProfile": "colosseum-e-008"
     },
     {
       "id": "colosseum-e-009",
@@ -1384,8 +1650,22 @@
     },
     {
       "id": "colosseum-f-003",
-      "displayName": "BatchQL",
-      "unavailable": "unresolved-no-license"
+      "displayName": "BatchQL Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-003"
+        ]
+      },
+      "replaces": "BatchQL",
+      "boxed": true,
+      "boxProfile": "colosseum-f-003"
     },
     {
       "id": "colosseum-f-004",
@@ -1457,8 +1737,22 @@
     },
     {
       "id": "colosseum-f-009",
-      "displayName": "LFISuite / Kadimus",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "LFISuite / Kadimus Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-009"
+        ]
+      },
+      "replaces": "LFISuite / Kadimus",
+      "boxed": true,
+      "boxProfile": "colosseum-f-009"
     },
     {
       "id": "colosseum-f-010",
@@ -1481,8 +1775,22 @@
     },
     {
       "id": "colosseum-f-011",
-      "displayName": "Autorize",
-      "unavailable": "license-blocked"
+      "displayName": "Autorize Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-011"
+        ]
+      },
+      "replaces": "Autorize",
+      "boxed": true,
+      "boxProfile": "colosseum-f-011"
     },
     {
       "id": "colosseum-f-012",
@@ -1551,8 +1859,22 @@
     },
     {
       "id": "colosseum-f-016",
-      "displayName": "XXEinjector",
-      "unavailable": "license-blocked"
+      "displayName": "XXEinjector Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-016"
+        ]
+      },
+      "replaces": "XXEinjector",
+      "boxed": true,
+      "boxProfile": "colosseum-f-016"
     },
     {
       "id": "colosseum-f-017",
@@ -1594,28 +1916,98 @@
     },
     {
       "id": "colosseum-f-019",
-      "displayName": "HTTP Request Smuggler / smuggler.py",
-      "unavailable": "operator-side"
+      "displayName": "HTTP Request Smuggler / smuggler.py Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-019"
+        ]
+      },
+      "replaces": "HTTP Request Smuggler / smuggler.py",
+      "boxed": true,
+      "boxProfile": "colosseum-f-019"
     },
     {
       "id": "colosseum-f-020",
-      "displayName": "SAMLRaider",
-      "unavailable": "operator-side"
+      "displayName": "SAMLRaider Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-020"
+        ]
+      },
+      "replaces": "SAMLRaider",
+      "boxed": true,
+      "boxProfile": "colosseum-f-020"
     },
     {
       "id": "colosseum-f-021",
-      "displayName": "OAuth-Tester / Burp OAuth scanner",
-      "unavailable": "operator-side"
+      "displayName": "OAuth-Tester / Burp OAuth scanner Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-021"
+        ]
+      },
+      "replaces": "OAuth-Tester / Burp OAuth scanner",
+      "boxed": true,
+      "boxProfile": "colosseum-f-021"
     },
     {
       "id": "colosseum-f-022",
-      "displayName": "Corsy / CORScanner",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "Corsy / CORScanner Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-022"
+        ]
+      },
+      "replaces": "Corsy / CORScanner",
+      "boxed": true,
+      "boxProfile": "colosseum-f-022"
     },
     {
       "id": "colosseum-f-023",
-      "displayName": "PostMessage-Tracker",
-      "unavailable": "operator-side"
+      "displayName": "PostMessage-Tracker Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-023"
+        ]
+      },
+      "replaces": "PostMessage-Tracker",
+      "boxed": true,
+      "boxProfile": "colosseum-f-023"
     },
     {
       "id": "colosseum-f-024",
@@ -1627,8 +2019,22 @@
     },
     {
       "id": "colosseum-f-025",
-      "displayName": "ds_store_exp",
-      "unavailable": "unresolved-no-license"
+      "displayName": "ds_store_exp Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-025"
+        ]
+      },
+      "replaces": "ds_store_exp",
+      "boxed": true,
+      "boxProfile": "colosseum-f-025"
     },
     {
       "id": "colosseum-f-026",
@@ -1651,18 +2057,60 @@
     },
     {
       "id": "colosseum-f-027",
-      "displayName": "BypassWAF",
-      "unavailable": "unresolved-no-license"
+      "displayName": "BypassWAF Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-027"
+        ]
+      },
+      "replaces": "BypassWAF",
+      "boxed": true,
+      "boxProfile": "colosseum-f-027"
     },
     {
       "id": "colosseum-f-028",
-      "displayName": "wafw00f",
-      "unavailable": "operator-side"
+      "displayName": "wafw00f Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-028"
+        ]
+      },
+      "replaces": "wafw00f",
+      "boxed": true,
+      "boxProfile": "colosseum-f-028"
     },
     {
       "id": "colosseum-f-029",
-      "displayName": "ParamMiner",
-      "unavailable": "operator-side"
+      "displayName": "ParamMiner Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-029"
+        ]
+      },
+      "replaces": "ParamMiner",
+      "boxed": true,
+      "boxProfile": "colosseum-f-029"
     },
     {
       "id": "colosseum-f-030",
@@ -1685,8 +2133,22 @@
     },
     {
       "id": "colosseum-f-031",
-      "displayName": "ShadowWorkers",
-      "unavailable": "unresolved-no-license"
+      "displayName": "ShadowWorkers Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-031"
+        ]
+      },
+      "replaces": "ShadowWorkers",
+      "boxed": true,
+      "boxProfile": "colosseum-f-031"
     },
     {
       "id": "colosseum-f-032",
@@ -1765,13 +2227,41 @@
     },
     {
       "id": "colosseum-f-036",
-      "displayName": "Blacklist3r / ViewGen",
-      "unavailable": "license-blocked"
+      "displayName": "Blacklist3r / ViewGen Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-036"
+        ]
+      },
+      "replaces": "Blacklist3r / ViewGen",
+      "boxed": true,
+      "boxProfile": "colosseum-f-036"
     },
     {
       "id": "colosseum-f-037",
-      "displayName": "redis-rogue-server / RedisWriteFile",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "redis-rogue-server / RedisWriteFile Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-037"
+        ]
+      },
+      "replaces": "redis-rogue-server / RedisWriteFile",
+      "boxed": true,
+      "boxProfile": "colosseum-f-037"
     },
     {
       "id": "colosseum-g-001",
@@ -2041,8 +2531,22 @@
     },
     {
       "id": "colosseum-h-011",
-      "displayName": "Pipeline-Goat / Cacheract",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "Pipeline-Goat / Cacheract Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-011"
+        ]
+      },
+      "replaces": "Pipeline-Goat / Cacheract",
+      "boxed": true,
+      "boxProfile": "colosseum-h-011"
     },
     {
       "id": "colosseum-h-012",
@@ -2293,8 +2797,22 @@
     },
     {
       "id": "colosseum-i-011",
-      "displayName": "KeeThief / KeeFarce",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "KeeThief / KeeFarce Artifact Analysis (Ronin)",
+      "defaultStage": "device-protection",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-011"
+        ]
+      },
+      "replaces": "KeeThief / KeeFarce",
+      "boxed": true,
+      "boxProfile": "colosseum-i-011"
     },
     {
       "id": "colosseum-i-012",
@@ -2336,8 +2854,22 @@
     },
     {
       "id": "colosseum-i-014",
-      "displayName": "Diamorphine / Reptile",
-      "unavailable": "lab-only"
+      "displayName": "Diamorphine / Reptile Artifact Analysis (Ronin)",
+      "defaultStage": "device-protection",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-014"
+        ]
+      },
+      "replaces": "Diamorphine / Reptile",
+      "boxed": true,
+      "boxProfile": "colosseum-i-014"
     },
     {
       "id": "colosseum-i-015",
@@ -2493,8 +3025,22 @@
     },
     {
       "id": "colosseum-j-008",
-      "displayName": "Scapy (infrastructure)",
-      "unavailable": "operator-side"
+      "displayName": "Scapy (infrastructure) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-008"
+        ]
+      },
+      "replaces": "Scapy (infrastructure)",
+      "boxed": true,
+      "boxProfile": "colosseum-j-008"
     },
     {
       "id": "colosseum-j-009",
@@ -2721,13 +3267,41 @@
     },
     {
       "id": "colosseum-k-005",
-      "displayName": "Universal Radio Hacker",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "Universal Radio Hacker Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-005"
+        ]
+      },
+      "replaces": "Universal Radio Hacker",
+      "boxed": true,
+      "boxProfile": "colosseum-k-005"
     },
     {
       "id": "colosseum-k-006",
-      "displayName": "TempestSDR",
-      "unavailable": "lab-only"
+      "displayName": "TempestSDR Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-006"
+        ]
+      },
+      "replaces": "TempestSDR",
+      "boxed": true,
+      "boxProfile": "colosseum-k-006"
     },
     {
       "id": "colosseum-k-007",
@@ -2978,8 +3552,22 @@
     },
     {
       "id": "colosseum-o-001",
-      "displayName": "DET",
-      "unavailable": "lab-only"
+      "displayName": "DET Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-001"
+        ]
+      },
+      "replaces": "DET",
+      "boxed": true,
+      "boxProfile": "colosseum-o-001"
     },
     {
       "id": "colosseum-o-002",
@@ -3192,8 +3780,22 @@
     },
     {
       "id": "colosseum-q-002",
-      "displayName": "Maltego CE",
-      "unavailable": "operator-side"
+      "displayName": "Maltego CE Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-q-002"
+        ]
+      },
+      "replaces": "Maltego CE",
+      "boxed": true,
+      "boxProfile": "colosseum-q-002"
     },
     {
       "id": "colosseum-q-003",
@@ -3311,23 +3913,79 @@
     },
     {
       "id": "colosseum-r-005",
-      "displayName": "DeepFaceLive",
-      "unavailable": "unresolved-clone-failed"
+      "displayName": "DeepFaceLive Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-005"
+        ]
+      },
+      "replaces": "DeepFaceLive",
+      "boxed": true,
+      "boxProfile": "colosseum-r-005"
     },
     {
       "id": "colosseum-r-006",
-      "displayName": "Bob",
-      "unavailable": "unresolved-no-license"
+      "displayName": "Bob Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-006"
+        ]
+      },
+      "replaces": "Bob",
+      "boxed": true,
+      "boxProfile": "colosseum-r-006"
     },
     {
       "id": "colosseum-s-001",
-      "displayName": "PowerCLI / vCenter tools",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "PowerCLI / vCenter tools Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-001"
+        ]
+      },
+      "replaces": "PowerCLI / vCenter tools",
+      "boxed": true,
+      "boxProfile": "colosseum-s-001"
     },
     {
       "id": "colosseum-s-002",
-      "displayName": "ipmitool / BMC audit scripts",
-      "unavailable": "operator-side"
+      "displayName": "ipmitool / BMC audit scripts Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-002"
+        ]
+      },
+      "replaces": "ipmitool / BMC audit scripts",
+      "boxed": true,
+      "boxProfile": "colosseum-s-002"
     },
     {
       "id": "colosseum-s-003",
@@ -3407,8 +4065,22 @@
     },
     {
       "id": "colosseum-s-007",
-      "displayName": "PyRFC / Bizploit / Meta-SAP",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "PyRFC / Bizploit / Meta-SAP Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-007"
+        ]
+      },
+      "replaces": "PyRFC / Bizploit / Meta-SAP",
+      "boxed": true,
+      "boxProfile": "colosseum-s-007"
     },
     {
       "id": "colosseum-s-008",
@@ -3431,43 +4103,155 @@
     },
     {
       "id": "colosseum-s-009",
-      "displayName": "Nmap NSE mainframe scripts",
-      "unavailable": "operator-side"
+      "displayName": "Nmap NSE mainframe scripts Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-009"
+        ]
+      },
+      "replaces": "Nmap NSE mainframe scripts",
+      "boxed": true,
+      "boxProfile": "colosseum-s-009"
     },
     {
       "id": "colosseum-s-010",
-      "displayName": "TShOcker",
-      "unavailable": "license-blocked"
+      "displayName": "TShOcker Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-010"
+        ]
+      },
+      "replaces": "TShOcker",
+      "boxed": true,
+      "boxProfile": "colosseum-s-010"
     },
     {
       "id": "colosseum-t-001",
-      "displayName": "Proxmark3 (Iceman)",
-      "unavailable": "operator-side"
+      "displayName": "Proxmark3 (Iceman) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-001"
+        ]
+      },
+      "replaces": "Proxmark3 (Iceman)",
+      "boxed": true,
+      "boxProfile": "colosseum-t-001"
     },
     {
       "id": "colosseum-t-002",
-      "displayName": "ChipWhisperer",
-      "unavailable": "operator-side"
+      "displayName": "ChipWhisperer Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-002"
+        ]
+      },
+      "replaces": "ChipWhisperer",
+      "boxed": true,
+      "boxProfile": "colosseum-t-002"
     },
     {
       "id": "colosseum-t-003",
-      "displayName": "OpenOCD",
-      "unavailable": "operator-side"
+      "displayName": "OpenOCD Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-003"
+        ]
+      },
+      "replaces": "OpenOCD",
+      "boxed": true,
+      "boxProfile": "colosseum-t-003"
     },
     {
       "id": "colosseum-t-004",
-      "displayName": "Flashrom",
-      "unavailable": "operator-side"
+      "displayName": "Flashrom Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-004"
+        ]
+      },
+      "replaces": "Flashrom",
+      "boxed": true,
+      "boxProfile": "colosseum-t-004"
     },
     {
       "id": "colosseum-t-005",
-      "displayName": "PulseView / sigrok",
-      "unavailable": "operator-side"
+      "displayName": "PulseView / sigrok Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-005"
+        ]
+      },
+      "replaces": "PulseView / sigrok",
+      "boxed": true,
+      "boxProfile": "colosseum-t-005"
     },
     {
       "id": "colosseum-t-006",
-      "displayName": "Bus Pirate / Shikra",
-      "unavailable": "operator-side"
+      "displayName": "Bus Pirate / Shikra Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-006"
+        ]
+      },
+      "replaces": "Bus Pirate / Shikra",
+      "boxed": true,
+      "boxProfile": "colosseum-t-006"
     },
     {
       "id": "colosseum-t-007",
@@ -3490,8 +4274,22 @@
     },
     {
       "id": "colosseum-t-008",
-      "displayName": "P4wnP1 A.L.O.A.",
-      "unavailable": "operator-side"
+      "displayName": "P4wnP1 A.L.O.A. Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-008"
+        ]
+      },
+      "replaces": "P4wnP1 A.L.O.A.",
+      "boxed": true,
+      "boxProfile": "colosseum-t-008"
     },
     {
       "id": "colosseum-t-009",
@@ -3514,63 +4312,231 @@
     },
     {
       "id": "colosseum-t-010",
-      "displayName": "PoisonTap",
-      "unavailable": "unresolved-no-license"
+      "displayName": "PoisonTap Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-010"
+        ]
+      },
+      "replaces": "PoisonTap",
+      "boxed": true,
+      "boxProfile": "colosseum-t-010"
     },
     {
       "id": "colosseum-t-011",
-      "displayName": "RFIDler",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "RFIDler Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-011"
+        ]
+      },
+      "replaces": "RFIDler",
+      "boxed": true,
+      "boxProfile": "colosseum-t-011"
     },
     {
       "id": "colosseum-t-012",
-      "displayName": "NFCGate",
-      "unavailable": "lab-only"
+      "displayName": "NFCGate Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-012"
+        ]
+      },
+      "replaces": "NFCGate",
+      "boxed": true,
+      "boxProfile": "colosseum-t-012"
     },
     {
       "id": "colosseum-t-013",
-      "displayName": "MAVProxy",
-      "unavailable": "operator-side"
+      "displayName": "MAVProxy Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-013"
+        ]
+      },
+      "replaces": "MAVProxy",
+      "boxed": true,
+      "boxProfile": "colosseum-t-013"
     },
     {
       "id": "colosseum-t-014",
-      "displayName": "DJI DroneID-Receiver",
-      "unavailable": "lab-only"
+      "displayName": "DJI DroneID-Receiver Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-014"
+        ]
+      },
+      "replaces": "DJI DroneID-Receiver",
+      "boxed": true,
+      "boxProfile": "colosseum-t-014"
     },
     {
       "id": "colosseum-t-015",
-      "displayName": "can-utils",
-      "unavailable": "operator-side"
+      "displayName": "can-utils Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-015"
+        ]
+      },
+      "replaces": "can-utils",
+      "boxed": true,
+      "boxProfile": "colosseum-t-015"
     },
     {
       "id": "colosseum-t-016",
-      "displayName": "CaringCaribou",
-      "unavailable": "operator-side"
+      "displayName": "CaringCaribou Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-016"
+        ]
+      },
+      "replaces": "CaringCaribou",
+      "boxed": true,
+      "boxProfile": "colosseum-t-016"
     },
     {
       "id": "colosseum-t-017",
-      "displayName": "Kayak / UDSim",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "Kayak / UDSim Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-017"
+        ]
+      },
+      "replaces": "Kayak / UDSim",
+      "boxed": true,
+      "boxProfile": "colosseum-t-017"
     },
     {
       "id": "colosseum-t-018",
-      "displayName": "rowhammer-test / TRRespass",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "rowhammer-test / TRRespass Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-018"
+        ]
+      },
+      "replaces": "rowhammer-test / TRRespass",
+      "boxed": true,
+      "boxProfile": "colosseum-t-018"
     },
     {
       "id": "colosseum-u-001",
-      "displayName": "DetectionLab",
-      "unavailable": "lab-only"
+      "displayName": "DetectionLab Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-001"
+        ]
+      },
+      "replaces": "DetectionLab",
+      "boxed": true,
+      "boxProfile": "colosseum-u-001"
     },
     {
       "id": "colosseum-u-002",
-      "displayName": "Security Onion",
-      "unavailable": "lab-only"
+      "displayName": "Security Onion Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-002"
+        ]
+      },
+      "replaces": "Security Onion",
+      "boxed": true,
+      "boxProfile": "colosseum-u-002"
     },
     {
       "id": "colosseum-u-003",
-      "displayName": "srsRAN / Open5GS",
-      "unavailable": "lab-only"
+      "displayName": "srsRAN / Open5GS Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-003"
+        ]
+      },
+      "replaces": "srsRAN / Open5GS",
+      "boxed": true,
+      "boxProfile": "colosseum-u-003"
     },
     {
       "id": "colosseum-u-004",
@@ -3593,13 +4559,41 @@
     },
     {
       "id": "colosseum-u-005",
-      "displayName": "ROS-PenTesting / ROS2-Security-Tools",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "ROS-PenTesting / ROS2-Security-Tools Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-005"
+        ]
+      },
+      "replaces": "ROS-PenTesting / ROS2-Security-Tools",
+      "boxed": true,
+      "boxProfile": "colosseum-u-005"
     },
     {
       "id": "colosseum-u-006",
-      "displayName": "GridLAB-D",
-      "unavailable": "lab-only"
+      "displayName": "GridLAB-D Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-006"
+        ]
+      },
+      "replaces": "GridLAB-D",
+      "boxed": true,
+      "boxProfile": "colosseum-u-006"
     },
     {
       "id": "colosseum-v-001",
@@ -3660,13 +4654,41 @@
     },
     {
       "id": "colosseum-v-004",
-      "displayName": "Z3 (infrastructure)",
-      "unavailable": "operator-side"
+      "displayName": "Z3 (infrastructure) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-004"
+        ]
+      },
+      "replaces": "Z3 (infrastructure)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-004"
     },
     {
       "id": "colosseum-v-005",
-      "displayName": "OQS-OpenSSL",
-      "unavailable": "unresolved-license-noassertion"
+      "displayName": "OQS-OpenSSL Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-005"
+        ]
+      },
+      "replaces": "OQS-OpenSSL",
+      "boxed": true,
+      "boxProfile": "colosseum-v-005"
     },
     {
       "id": "colosseum-v-006",
@@ -3841,8 +4863,22 @@
     },
     {
       "id": "colosseum-v-014",
-      "displayName": "asar",
-      "unavailable": "operator-side"
+      "displayName": "asar Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-014"
+        ]
+      },
+      "replaces": "asar",
+      "boxed": true,
+      "boxProfile": "colosseum-v-014"
     },
     {
       "id": "colosseum-v-015",
@@ -3884,28 +4920,98 @@
     },
     {
       "id": "colosseum-v-017",
-      "displayName": "air-gap covert-channel PoCs (research)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "air-gap covert-channel PoCs (research) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-017"
+        ]
+      },
+      "replaces": "air-gap covert-channel PoCs (research)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-017"
     },
     {
       "id": "colosseum-v-018",
-      "displayName": "LED/optical PoCs (research)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "LED/optical PoCs (research) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-018"
+        ]
+      },
+      "replaces": "LED/optical PoCs (research)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-018"
     },
     {
       "id": "colosseum-v-019",
-      "displayName": "GPU memory dump PoCs (research)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "GPU memory dump PoCs (research) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-019"
+        ]
+      },
+      "replaces": "GPU memory dump PoCs (research)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-019"
     },
     {
       "id": "colosseum-v-020",
-      "displayName": "CareLink/Medtronic decoders (lab research)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "CareLink/Medtronic decoders (lab research) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-020"
+        ]
+      },
+      "replaces": "CareLink/Medtronic decoders (lab research)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-020"
     },
     {
       "id": "colosseum-v-021",
-      "displayName": "OpenQKD harnesses (category)",
-      "unavailable": "unresolved-no-repo-match"
+      "displayName": "OpenQKD harnesses (category) Artifact Analysis (Ronin)",
+      "defaultStage": "armor-scan",
+      "form": "ronin",
+      "source": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-021"
+        ]
+      },
+      "replaces": "OpenQKD harnesses (category)",
+      "boxed": true,
+      "boxProfile": "colosseum-v-021"
     },
     {
       "id": "colosseum-a-002-invoke-atomicredteam",
