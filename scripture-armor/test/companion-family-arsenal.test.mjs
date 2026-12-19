@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import https from 'node:https';
 import { createCompanion, familyStore, deviceKindFromUa } from '../../lib/phone-companion.mjs';
 import { makeArsenalHumanGate } from '../arsenal-runner.mjs';
@@ -60,8 +61,19 @@ test('paired Android can sequence boxed analyzers only after auth and human conf
   try {
     const started = await companion.start();
     const port = Number(new URL(started.app).port);
+    const setupPort = Number(new URL(started.setup).port);
     const family = familyStore(state);
     family.registerMac({ id: 'mac-b', name: 'Second Mac', local: false });
+
+    const ca = await new Promise((resolve, reject) => {
+      http.get({ hostname: '127.0.0.1', port: setupPort, path: '/ronin-ca.pem' }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+      }).on('error', reject);
+    });
+    assert.equal(ca.status, 200);
+    assert.match(ca.text, /BEGIN CERTIFICATE/);
 
     const unpaired = await request(port, { path: '/arsenal/boxed' });
     assert.equal(unpaired.status, 401);

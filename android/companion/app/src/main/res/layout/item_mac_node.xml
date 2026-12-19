@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="8dp"
+    android:layout_weight="1"
+    android:background="@color/card"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/nodeLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/gold"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/nodeHost"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/dim"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/nodeHealth"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="6dp"
+        android:textColor="@color/white"
+        android:textSize="13sp" />
+
+    <CheckBox
+        android:id="@+id/nodeTarget"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Target this Mac"
+        android:textColor="@color/white" />
+
+    <Button
+        android:id="@+id/nodeUnpair"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Unpair" />
+</LinearLayout>
