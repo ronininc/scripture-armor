@@ -21,10 +21,11 @@ test('InQL / ike-scan / onesixtyone are honestly not runnable', () => {
   assert.doesNotMatch(runner, /'colosseum-f-002': \{ targetKind/);
 });
 
-test('GraphQL-Cop, dnsrecon, jwt_tool have declared entries', () => {
+test('GraphQL-Cop and dnsrecon keep their declared entries; jwt_tool is a boxed Ronin analyzer', () => {
   assert.deepEqual(by['colosseum-f-004'].entry.argv.slice(0, 2), ['python3', 'graphql-cop.py']);
   assert.deepEqual(by['colosseum-j-013'].entry.argv.slice(0, 2), ['python3', 'dnsrecon.py']);
-  assert.deepEqual(by['colosseum-f-005'].entry.argv.slice(0, 2), ['python3', 'jwt_tool.py']);
+  assert.equal(by['colosseum-f-005'].boxed, true);
+  assert.deepEqual(by['colosseum-f-005'].entry.argv.slice(0, 2), ['node', 'boxed-defense.mjs']);
 });
 
 test('Ronin boxed detectors are templated for URL runs but stay boxed (no live host attack)', () => {
@@ -33,6 +34,9 @@ test('Ronin boxed detectors are templated for URL runs but stay boxed (no live h
     assert.equal(by[id].boxed, true);
     assert.ok(by[id].entry?.argv?.[1]?.includes('box-cli'));
   }
+  assert.match(runner, /isBoxedArsenalEntry/);
+  assert.match(runner, /runBoxedArsenalTool/);
+  assert.match(runner, /boxed arsenal entries never run on the host/);
 });
 
 test('dnsrecon template is verified CLI shape (-d domain)', () => {

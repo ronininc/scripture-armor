@@ -689,7 +689,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
   }
 
-  private func runWebTest(_ urlString: String) {
+  private func runWebTest(_ urlString: String, arsenalConfirm: String? = nil, humanIntake: String? = nil, intakeSource: String? = nil) {
     guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
           let root = window.contentView, claimProbe() else { return }
     let probe = WebProbe()
@@ -698,7 +698,15 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       guard let self else { return }
       self.releaseProbe()
       self.webProbe = nil
-      self.nativeReviewRequest("/api/review/native-webtest", body: ["url": urlString, "probe": record])
+      var body: [String: Any] = ["url": urlString, "probe": record]
+      // Pasteboard scan-on-copy never supplies these fields. Only an
+      // explicit manual confirmation may authorize the arsenal pass.
+      if arsenalConfirm == "RUN_ARSENAL_PASS", humanIntake == "manual", let intakeSource, intakeSource != "pasteboard", intakeSource != "scan-on-copy", intakeSource != "unconfirmed-bar" {
+        body["arsenalConfirm"] = arsenalConfirm
+        body["humanIntake"] = humanIntake
+        body["intakeSource"] = intakeSource
+      }
+      self.nativeReviewRequest("/api/review/native-webtest", body: body)
     }
   }
 
@@ -732,9 +740,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       nativeReviewRequest("/api/review/native-finding",body:["id":id]);return
     }
     if message.name == "armorWebTest" {
-      guard localFrame(message.frameInfo), let body = message.body as? [String:String], body.count == 1,
+      guard localFrame(message.frameInfo), let body = message.body as? [String:String],
         let target = body["url"], target.count <= 4096 else { return }
-      runWebTest(target); return
+      runWebTest(target, arsenalConfirm: body["arsenalConfirm"], humanIntake: body["humanIntake"], intakeSource: body["intakeSource"]); return
     }
     if message.name == "armorBatchIntake" {
       guard localFrame(message.frameInfo), let body = message.body as? [String: String] else { return }

@@ -51,3 +51,10 @@ and cloud-metadata addresses are denied. Writes stay in scratch. Only the
 interpreter and the tool entry may execute. On Linux and every other OS the
 runner refuses. `linux-review-inner.sh` confines the review lane and the SOFT
 cell; it is not an arsenal runner.
+
+Boxed arsenal entries (`boxed: true`) never use that host runner path. They
+launch only through `runInBox` against files staged inside the PQC-sealed
+`ronin-box-*` directory. The 174 previously unwired third-party entries are
+replaced by Ronin `boxed-defense` analyzers: static IOC, secret, SBOM,
+misconfiguration, and forensic inspection only. `runArsenalPass` refuses to
+start without an explicit human confirmation of manual intake.

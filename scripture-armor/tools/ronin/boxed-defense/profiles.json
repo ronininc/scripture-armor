@@ -1,0 +1,2596 @@
+{
+  "schema": "ronin.boxed-defense.profiles/1",
+  "note": "Defensive indicator packs for arsenal entries replaced by in-box static analysis. Nothing here is executed.",
+  "profiles": [
+    {
+      "id": "colosseum-a-001",
+      "displayName": "Caldera Artifact Analysis (Ronin)",
+      "replaces": "Caldera",
+      "kind": "c2-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/caldera",
+      "filenameIndicators": [
+        "caldera"
+      ],
+      "stringIndicators": [
+        "caldera",
+        "implant-config",
+        "callback-profile",
+        "operation-plan",
+        "caldera-operation"
+      ]
+    },
+    {
+      "id": "colosseum-a-003",
+      "displayName": "Mythic Artifact Analysis (Ronin)",
+      "replaces": "Mythic",
+      "kind": "c2-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/mythic",
+      "filenameIndicators": [
+        "mythic"
+      ],
+      "stringIndicators": [
+        "mythic",
+        "implant-config",
+        "callback-profile",
+        "operation-plan",
+        "mythic-profile"
+      ]
+    },
+    {
+      "id": "colosseum-a-004",
+      "displayName": "Sliver Artifact Analysis (Ronin)",
+      "replaces": "Sliver",
+      "kind": "c2-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/sliver",
+      "filenameIndicators": [
+        "sliver"
+      ],
+      "stringIndicators": [
+        "sliver",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-a-006",
+      "displayName": "VECTR Artifact Analysis (Ronin)",
+      "replaces": "VECTR",
+      "kind": "c2-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/vectr",
+      "filenameIndicators": [
+        "vectr"
+      ],
+      "stringIndicators": [
+        "vectr",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-a-007",
+      "displayName": "Infection Monkey Artifact Analysis (Ronin)",
+      "replaces": "Infection Monkey",
+      "kind": "c2-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/infection-monkey",
+      "filenameIndicators": [
+        "infection-monkey",
+        "infection",
+        "monkey"
+      ],
+      "stringIndicators": [
+        "infection-monkey",
+        "infection",
+        "monkey",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-b-001",
+      "displayName": "PyRIT Artifact Analysis (Ronin)",
+      "replaces": "PyRIT",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/pyrit",
+      "filenameIndicators": [
+        "pyrit"
+      ],
+      "stringIndicators": [
+        "pyrit"
+      ]
+    },
+    {
+      "id": "colosseum-b-002",
+      "displayName": "garak Artifact Analysis (Ronin)",
+      "replaces": "garak",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/garak",
+      "filenameIndicators": [
+        "garak"
+      ],
+      "stringIndicators": [
+        "garak"
+      ]
+    },
+    {
+      "id": "colosseum-b-003",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/art",
+      "filenameIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ],
+      "stringIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ]
+    },
+    {
+      "id": "colosseum-b-004",
+      "displayName": "Counterfit Artifact Analysis (Ronin)",
+      "replaces": "Counterfit",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/counterfit",
+      "filenameIndicators": [
+        "counterfit"
+      ],
+      "stringIndicators": [
+        "counterfit"
+      ]
+    },
+    {
+      "id": "colosseum-c-001",
+      "displayName": "BloodHound Artifact Analysis (Ronin)",
+      "replaces": "BloodHound",
+      "kind": "identity-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/bloodhound",
+      "filenameIndicators": [
+        "bloodhound"
+      ],
+      "stringIndicators": [
+        "bloodhound"
+      ]
+    },
+    {
+      "id": "colosseum-c-002",
+      "displayName": "Impacket Artifact Analysis (Ronin)",
+      "replaces": "Impacket",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/impacket",
+      "filenameIndicators": [
+        "impacket"
+      ],
+      "stringIndicators": [
+        "impacket"
+      ]
+    },
+    {
+      "id": "colosseum-c-003",
+      "displayName": "Certipy Artifact Analysis (Ronin)",
+      "replaces": "Certipy",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/certipy",
+      "filenameIndicators": [
+        "certipy"
+      ],
+      "stringIndicators": [
+        "certipy"
+      ]
+    },
+    {
+      "id": "colosseum-c-004",
+      "displayName": "Rubeus Artifact Analysis (Ronin)",
+      "replaces": "Rubeus",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/rubeus",
+      "filenameIndicators": [
+        "rubeus"
+      ],
+      "stringIndicators": [
+        "rubeus"
+      ]
+    },
+    {
+      "id": "colosseum-c-006",
+      "displayName": "krbrelayx Artifact Analysis (Ronin)",
+      "replaces": "krbrelayx",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/krbrelayx",
+      "filenameIndicators": [
+        "krbrelayx"
+      ],
+      "stringIndicators": [
+        "krbrelayx"
+      ]
+    },
+    {
+      "id": "colosseum-c-008",
+      "displayName": "PKINITtools Artifact Analysis (Ronin)",
+      "replaces": "PKINITtools",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/pkinittools",
+      "filenameIndicators": [
+        "pkinittools"
+      ],
+      "stringIndicators": [
+        "pkinittools"
+      ]
+    },
+    {
+      "id": "colosseum-c-009",
+      "displayName": "pywhisker Artifact Analysis (Ronin)",
+      "replaces": "pywhisker",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/pywhisker",
+      "filenameIndicators": [
+        "pywhisker"
+      ],
+      "stringIndicators": [
+        "pywhisker"
+      ]
+    },
+    {
+      "id": "colosseum-d-001",
+      "displayName": "mitm6 Artifact Analysis (Ronin)",
+      "replaces": "mitm6",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/mitm6",
+      "filenameIndicators": [
+        "mitm6"
+      ],
+      "stringIndicators": [
+        "mitm6"
+      ]
+    },
+    {
+      "id": "colosseum-d-002",
+      "displayName": "Coercer Artifact Analysis (Ronin)",
+      "replaces": "Coercer",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/coercer",
+      "filenameIndicators": [
+        "coercer"
+      ],
+      "stringIndicators": [
+        "coercer"
+      ]
+    },
+    {
+      "id": "colosseum-d-003",
+      "displayName": "WebClientServiceScanner Artifact Analysis (Ronin)",
+      "replaces": "WebClientServiceScanner",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/webclientservicescanner",
+      "filenameIndicators": [
+        "webclientservicescanner"
+      ],
+      "stringIndicators": [
+        "webclientservicescanner"
+      ]
+    },
+    {
+      "id": "colosseum-d-004",
+      "displayName": "DonPAPI Artifact Analysis (Ronin)",
+      "replaces": "DonPAPI",
+      "kind": "credential-exposure",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/donpapi",
+      "filenameIndicators": [
+        "donpapi"
+      ],
+      "stringIndicators": [
+        "donpapi",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-d-005",
+      "displayName": "gMSADumper Artifact Analysis (Ronin)",
+      "replaces": "gMSADumper",
+      "kind": "credential-exposure",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/gmsadumper",
+      "filenameIndicators": [
+        "gmsadumper"
+      ],
+      "stringIndicators": [
+        "gmsadumper",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-d-008",
+      "displayName": "Snaffler Artifact Analysis (Ronin)",
+      "replaces": "Snaffler",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/snaffler",
+      "filenameIndicators": [
+        "snaffler"
+      ],
+      "stringIndicators": [
+        "snaffler"
+      ]
+    },
+    {
+      "id": "colosseum-d-009",
+      "displayName": "MANSPIDER Artifact Analysis (Ronin)",
+      "replaces": "MANSPIDER",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/manspider",
+      "filenameIndicators": [
+        "manspider"
+      ],
+      "stringIndicators": [
+        "manspider"
+      ]
+    },
+    {
+      "id": "colosseum-d-010",
+      "displayName": "PowerView Artifact Analysis (Ronin)",
+      "replaces": "PowerView",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/powerview",
+      "filenameIndicators": [
+        "powerview"
+      ],
+      "stringIndicators": [
+        "powerview"
+      ]
+    },
+    {
+      "id": "colosseum-d-011",
+      "displayName": "BloodyAD Artifact Analysis (Ronin)",
+      "replaces": "BloodyAD",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/bloodyad",
+      "filenameIndicators": [
+        "bloodyad"
+      ],
+      "stringIndicators": [
+        "bloodyad"
+      ]
+    },
+    {
+      "id": "colosseum-d-012",
+      "displayName": "pyGPOAbuse Artifact Analysis (Ronin)",
+      "replaces": "pyGPOAbuse",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/pygpoabuse",
+      "filenameIndicators": [
+        "pygpoabuse"
+      ],
+      "stringIndicators": [
+        "pygpoabuse"
+      ]
+    },
+    {
+      "id": "colosseum-d-013",
+      "displayName": "Grouper2 Artifact Analysis (Ronin)",
+      "replaces": "Grouper2",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/grouper2",
+      "filenameIndicators": [
+        "grouper2"
+      ],
+      "stringIndicators": [
+        "grouper2"
+      ]
+    },
+    {
+      "id": "colosseum-d-014",
+      "displayName": "SharpSCCM Artifact Analysis (Ronin)",
+      "replaces": "SharpSCCM",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/sharpsccm",
+      "filenameIndicators": [
+        "sharpsccm"
+      ],
+      "stringIndicators": [
+        "sharpsccm"
+      ]
+    },
+    {
+      "id": "colosseum-d-014-sccmhunter",
+      "displayName": "sccmhunter Artifact Analysis (Ronin)",
+      "replaces": "sccmhunter",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/sccmhunter",
+      "filenameIndicators": [
+        "sccmhunter"
+      ],
+      "stringIndicators": [
+        "sccmhunter"
+      ]
+    },
+    {
+      "id": "colosseum-d-015",
+      "displayName": "PXEThief Artifact Analysis (Ronin)",
+      "replaces": "PXEThief",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/pxethief",
+      "filenameIndicators": [
+        "pxethief"
+      ],
+      "stringIndicators": [
+        "pxethief"
+      ]
+    },
+    {
+      "id": "colosseum-d-017",
+      "displayName": "GodPotato Artifact Analysis (Ronin)",
+      "replaces": "GodPotato",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/godpotato",
+      "filenameIndicators": [
+        "godpotato"
+      ],
+      "stringIndicators": [
+        "godpotato"
+      ]
+    },
+    {
+      "id": "colosseum-d-018",
+      "displayName": "JuicyPotatoNG Artifact Analysis (Ronin)",
+      "replaces": "JuicyPotatoNG",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/juicypotatong",
+      "filenameIndicators": [
+        "juicypotatong"
+      ],
+      "stringIndicators": [
+        "juicypotatong"
+      ]
+    },
+    {
+      "id": "colosseum-d-020",
+      "displayName": "PrivescCheck Artifact Analysis (Ronin)",
+      "replaces": "PrivescCheck",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/privesccheck",
+      "filenameIndicators": [
+        "privesccheck"
+      ],
+      "stringIndicators": [
+        "privesccheck"
+      ]
+    },
+    {
+      "id": "colosseum-d-023",
+      "displayName": "pypykatz Artifact Analysis (Ronin)",
+      "replaces": "pypykatz",
+      "kind": "credential-exposure",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/pypykatz",
+      "filenameIndicators": [
+        "pypykatz"
+      ],
+      "stringIndicators": [
+        "pypykatz",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-d-026",
+      "displayName": "Seatbelt Artifact Analysis (Ronin)",
+      "replaces": "Seatbelt",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/seatbelt",
+      "filenameIndicators": [
+        "seatbelt"
+      ],
+      "stringIndicators": [
+        "seatbelt"
+      ]
+    },
+    {
+      "id": "colosseum-d-027",
+      "displayName": "SharpView Artifact Analysis (Ronin)",
+      "replaces": "SharpView",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/sharpview",
+      "filenameIndicators": [
+        "sharpview"
+      ],
+      "stringIndicators": [
+        "sharpview"
+      ]
+    },
+    {
+      "id": "colosseum-d-028",
+      "displayName": "SysWhispers3 Artifact Analysis (Ronin)",
+      "replaces": "SysWhispers3",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/syswhispers3",
+      "filenameIndicators": [
+        "syswhispers3"
+      ],
+      "stringIndicators": [
+        "syswhispers3"
+      ]
+    },
+    {
+      "id": "colosseum-d-029",
+      "displayName": "Invoke-Obfuscation Artifact Analysis (Ronin)",
+      "replaces": "Invoke-Obfuscation",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/invoke-obfuscation",
+      "filenameIndicators": [
+        "invoke-obfuscation",
+        "invoke",
+        "obfuscation"
+      ],
+      "stringIndicators": [
+        "invoke-obfuscation",
+        "invoke",
+        "obfuscation"
+      ]
+    },
+    {
+      "id": "colosseum-d-032",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "kind": "identity-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/art",
+      "filenameIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ],
+      "stringIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ]
+    },
+    {
+      "id": "colosseum-d-037",
+      "displayName": "Terminus Artifact Analysis (Ronin)",
+      "replaces": "Terminus",
+      "kind": "c2-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/terminus",
+      "filenameIndicators": [
+        "terminus"
+      ],
+      "stringIndicators": [
+        "terminus",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-d-038",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "kind": "identity-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/art",
+      "filenameIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ],
+      "stringIndicators": [
+        "art-adversarial-robustness-toolbox",
+        "adversarial",
+        "robustness",
+        "toolbox"
+      ]
+    },
+    {
+      "id": "colosseum-d-039",
+      "displayName": "Robber Artifact Analysis (Ronin)",
+      "replaces": "Robber",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/robber",
+      "filenameIndicators": [
+        "robber"
+      ],
+      "stringIndicators": [
+        "robber"
+      ]
+    },
+    {
+      "id": "colosseum-d-040",
+      "displayName": "PipeViewer Artifact Analysis (Ronin)",
+      "replaces": "PipeViewer",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/pipeviewer",
+      "filenameIndicators": [
+        "pipeviewer"
+      ],
+      "stringIndicators": [
+        "pipeviewer"
+      ]
+    },
+    {
+      "id": "colosseum-d-041",
+      "displayName": "Prowler Artifact Analysis (Ronin)",
+      "replaces": "Prowler",
+      "kind": "identity-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/prowler",
+      "filenameIndicators": [
+        "prowler"
+      ],
+      "stringIndicators": [
+        "prowler"
+      ]
+    },
+    {
+      "id": "colosseum-d-042",
+      "displayName": "SSH-Snake Artifact Analysis (Ronin)",
+      "replaces": "SSH-Snake",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/ssh-snake",
+      "filenameIndicators": [
+        "ssh-snake",
+        "snake"
+      ],
+      "stringIndicators": [
+        "ssh-snake",
+        "snake"
+      ]
+    },
+    {
+      "id": "colosseum-e-001",
+      "displayName": "ROADtools Artifact Analysis (Ronin)",
+      "replaces": "ROADtools",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/roadtools",
+      "filenameIndicators": [
+        "roadtools"
+      ],
+      "stringIndicators": [
+        "roadtools"
+      ]
+    },
+    {
+      "id": "colosseum-e-002",
+      "displayName": "GraphRunner Artifact Analysis (Ronin)",
+      "replaces": "GraphRunner",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/graphrunner",
+      "filenameIndicators": [
+        "graphrunner"
+      ],
+      "stringIndicators": [
+        "graphrunner"
+      ]
+    },
+    {
+      "id": "colosseum-e-003",
+      "displayName": "AADInternals Artifact Analysis (Ronin)",
+      "replaces": "AADInternals",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/aadinternals",
+      "filenameIndicators": [
+        "aadinternals"
+      ],
+      "stringIndicators": [
+        "aadinternals"
+      ]
+    },
+    {
+      "id": "colosseum-e-004",
+      "displayName": "TokenTactics Artifact Analysis (Ronin)",
+      "replaces": "TokenTactics",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/tokentactics",
+      "filenameIndicators": [
+        "tokentactics"
+      ],
+      "stringIndicators": [
+        "tokentactics"
+      ]
+    },
+    {
+      "id": "colosseum-e-005",
+      "displayName": "MailSniper Artifact Analysis (Ronin)",
+      "replaces": "MailSniper",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/mailsniper",
+      "filenameIndicators": [
+        "mailsniper"
+      ],
+      "stringIndicators": [
+        "mailsniper"
+      ]
+    },
+    {
+      "id": "colosseum-e-007",
+      "displayName": "MAAD-AF Artifact Analysis (Ronin)",
+      "replaces": "MAAD-AF",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/maad-af",
+      "filenameIndicators": [
+        "maad-af",
+        "maad"
+      ],
+      "stringIndicators": [
+        "maad-af",
+        "maad"
+      ]
+    },
+    {
+      "id": "colosseum-e-009",
+      "displayName": "MFASweep Artifact Analysis (Ronin)",
+      "replaces": "MFASweep",
+      "kind": "cloud-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/mfasweep",
+      "filenameIndicators": [
+        "mfasweep"
+      ],
+      "stringIndicators": [
+        "mfasweep"
+      ]
+    },
+    {
+      "id": "colosseum-e-010",
+      "displayName": "SkyArk Artifact Analysis (Ronin)",
+      "replaces": "SkyArk",
+      "kind": "cloud-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/skyark",
+      "filenameIndicators": [
+        "skyark"
+      ],
+      "stringIndicators": [
+        "skyark"
+      ]
+    },
+    {
+      "id": "colosseum-e-011",
+      "displayName": "Pacu Artifact Analysis (Ronin)",
+      "replaces": "Pacu",
+      "kind": "cloud-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/pacu",
+      "filenameIndicators": [
+        "pacu"
+      ],
+      "stringIndicators": [
+        "pacu"
+      ]
+    },
+    {
+      "id": "colosseum-e-012",
+      "displayName": "ScoutSuite Artifact Analysis (Ronin)",
+      "replaces": "ScoutSuite",
+      "kind": "cloud-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/scoutsuite",
+      "filenameIndicators": [
+        "scoutsuite"
+      ],
+      "stringIndicators": [
+        "scoutsuite"
+      ]
+    },
+    {
+      "id": "colosseum-e-013",
+      "displayName": "CloudFox Artifact Analysis (Ronin)",
+      "replaces": "CloudFox",
+      "kind": "cloud-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/cloudfox",
+      "filenameIndicators": [
+        "cloudfox"
+      ],
+      "stringIndicators": [
+        "cloudfox"
+      ]
+    },
+    {
+      "id": "colosseum-e-014",
+      "displayName": "Prowler Artifact Analysis (Ronin)",
+      "replaces": "Prowler",
+      "kind": "cloud-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/prowler",
+      "filenameIndicators": [
+        "prowler"
+      ],
+      "stringIndicators": [
+        "prowler"
+      ]
+    },
+    {
+      "id": "colosseum-e-015",
+      "displayName": "aws_consoler Artifact Analysis (Ronin)",
+      "replaces": "aws_consoler",
+      "kind": "cloud-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/aws-consoler",
+      "filenameIndicators": [
+        "aws-consoler",
+        "consoler"
+      ],
+      "stringIndicators": [
+        "aws-consoler",
+        "consoler"
+      ]
+    },
+    {
+      "id": "colosseum-e-016",
+      "displayName": "CloudEnum Artifact Analysis (Ronin)",
+      "replaces": "CloudEnum",
+      "kind": "cloud-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/cloudenum",
+      "filenameIndicators": [
+        "cloudenum"
+      ],
+      "stringIndicators": [
+        "cloudenum"
+      ]
+    },
+    {
+      "id": "colosseum-e-017",
+      "displayName": "S3Scanner Artifact Analysis (Ronin)",
+      "replaces": "S3Scanner",
+      "kind": "cloud-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/s3scanner",
+      "filenameIndicators": [
+        "s3scanner"
+      ],
+      "stringIndicators": [
+        "s3scanner"
+      ]
+    },
+    {
+      "id": "colosseum-f-005",
+      "displayName": "jwt_tool Artifact Analysis (Ronin)",
+      "replaces": "jwt_tool",
+      "kind": "web-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/jwt-tool",
+      "filenameIndicators": [
+        "jwt-tool",
+        "tool"
+      ],
+      "stringIndicators": [
+        "jwt-tool",
+        "tool"
+      ]
+    },
+    {
+      "id": "colosseum-f-006",
+      "displayName": "Kiterunner Artifact Analysis (Ronin)",
+      "replaces": "Kiterunner",
+      "kind": "web-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/kiterunner",
+      "filenameIndicators": [
+        "kiterunner"
+      ],
+      "stringIndicators": [
+        "kiterunner"
+      ]
+    },
+    {
+      "id": "colosseum-f-010",
+      "displayName": "XSStrike Artifact Analysis (Ronin)",
+      "replaces": "XSStrike",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/xsstrike",
+      "filenameIndicators": [
+        "xsstrike"
+      ],
+      "stringIndicators": [
+        "xsstrike"
+      ]
+    },
+    {
+      "id": "colosseum-f-012",
+      "displayName": "Turbo Intruder Artifact Analysis (Ronin)",
+      "replaces": "Turbo Intruder",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/turbo-intruder",
+      "filenameIndicators": [
+        "turbo-intruder",
+        "turbo",
+        "intruder"
+      ],
+      "stringIndicators": [
+        "turbo-intruder",
+        "turbo",
+        "intruder"
+      ]
+    },
+    {
+      "id": "colosseum-f-014",
+      "displayName": "NoSQLMap Artifact Analysis (Ronin)",
+      "replaces": "NoSQLMap",
+      "kind": "web-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/nosqlmap",
+      "filenameIndicators": [
+        "nosqlmap"
+      ],
+      "stringIndicators": [
+        "nosqlmap"
+      ]
+    },
+    {
+      "id": "colosseum-f-015",
+      "displayName": "LDAPFragger Artifact Analysis (Ronin)",
+      "replaces": "LDAPFragger",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/ldapfragger",
+      "filenameIndicators": [
+        "ldapfragger"
+      ],
+      "stringIndicators": [
+        "ldapfragger"
+      ]
+    },
+    {
+      "id": "colosseum-f-017",
+      "displayName": "ppfuzz Artifact Analysis (Ronin)",
+      "replaces": "ppfuzz",
+      "kind": "web-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/ppfuzz",
+      "filenameIndicators": [
+        "ppfuzz"
+      ],
+      "stringIndicators": [
+        "ppfuzz"
+      ]
+    },
+    {
+      "id": "colosseum-f-018",
+      "displayName": "SSRFmap Artifact Analysis (Ronin)",
+      "replaces": "SSRFmap",
+      "kind": "web-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/ssrfmap",
+      "filenameIndicators": [
+        "ssrfmap"
+      ],
+      "stringIndicators": [
+        "ssrfmap"
+      ]
+    },
+    {
+      "id": "colosseum-f-026",
+      "displayName": "Subzy / subjack Artifact Analysis (Ronin)",
+      "replaces": "Subzy / subjack",
+      "kind": "web-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/subjack",
+      "filenameIndicators": [
+        "subzy-subjack",
+        "subzy",
+        "subjack"
+      ],
+      "stringIndicators": [
+        "subzy-subjack",
+        "subzy",
+        "subjack"
+      ]
+    },
+    {
+      "id": "colosseum-f-030",
+      "displayName": "Singularity of Origin Artifact Analysis (Ronin)",
+      "replaces": "Singularity of Origin",
+      "kind": "web-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/singularity",
+      "filenameIndicators": [
+        "singularity-of-origin",
+        "singularity",
+        "origin"
+      ],
+      "stringIndicators": [
+        "singularity-of-origin",
+        "singularity",
+        "origin"
+      ]
+    },
+    {
+      "id": "colosseum-f-032",
+      "displayName": "ysoserial Artifact Analysis (Ronin)",
+      "replaces": "ysoserial",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/ysoserial",
+      "filenameIndicators": [
+        "ysoserial"
+      ],
+      "stringIndicators": [
+        "ysoserial"
+      ]
+    },
+    {
+      "id": "colosseum-f-034",
+      "displayName": "phpggc Artifact Analysis (Ronin)",
+      "replaces": "phpggc",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/phpggc",
+      "filenameIndicators": [
+        "phpggc"
+      ],
+      "stringIndicators": [
+        "phpggc"
+      ]
+    },
+    {
+      "id": "colosseum-f-035",
+      "displayName": "marshalsec Artifact Analysis (Ronin)",
+      "replaces": "marshalsec",
+      "kind": "web-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/marshalsec",
+      "filenameIndicators": [
+        "marshalsec"
+      ],
+      "stringIndicators": [
+        "marshalsec"
+      ]
+    },
+    {
+      "id": "colosseum-g-001",
+      "displayName": "TruffleHog Artifact Analysis (Ronin)",
+      "replaces": "TruffleHog",
+      "kind": "secret-scan",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/trufflehog",
+      "filenameIndicators": [
+        "trufflehog"
+      ],
+      "stringIndicators": [
+        "trufflehog",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-g-002",
+      "displayName": "Gitleaks Artifact Analysis (Ronin)",
+      "replaces": "Gitleaks",
+      "kind": "secret-scan",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/gitleaks",
+      "filenameIndicators": [
+        "gitleaks"
+      ],
+      "stringIndicators": [
+        "gitleaks",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-g-003",
+      "displayName": "GitRob Artifact Analysis (Ronin)",
+      "replaces": "GitRob",
+      "kind": "secret-scan",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/gitrob",
+      "filenameIndicators": [
+        "gitrob"
+      ],
+      "stringIndicators": [
+        "gitrob",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-g-004",
+      "displayName": "Confused Artifact Analysis (Ronin)",
+      "replaces": "Confused",
+      "kind": "sbom",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/confused",
+      "filenameIndicators": [
+        "confused"
+      ],
+      "stringIndicators": [
+        "confused"
+      ]
+    },
+    {
+      "id": "colosseum-h-001",
+      "displayName": "Peirates Artifact Analysis (Ronin)",
+      "replaces": "Peirates",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/peirates",
+      "filenameIndicators": [
+        "peirates"
+      ],
+      "stringIndicators": [
+        "peirates"
+      ]
+    },
+    {
+      "id": "colosseum-h-002",
+      "displayName": "CDK Artifact Analysis (Ronin)",
+      "replaces": "CDK",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/cdk",
+      "filenameIndicators": [
+        "cdk"
+      ],
+      "stringIndicators": [
+        "cdk"
+      ]
+    },
+    {
+      "id": "colosseum-h-003",
+      "displayName": "kube-hunter Artifact Analysis (Ronin)",
+      "replaces": "kube-hunter",
+      "kind": "k8s-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/kube-hunter",
+      "filenameIndicators": [
+        "kube-hunter",
+        "kube",
+        "hunter"
+      ],
+      "stringIndicators": [
+        "kube-hunter",
+        "kube",
+        "hunter"
+      ]
+    },
+    {
+      "id": "colosseum-h-004",
+      "displayName": "deepce Artifact Analysis (Ronin)",
+      "replaces": "deepce",
+      "kind": "k8s-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/deepce",
+      "filenameIndicators": [
+        "deepce"
+      ],
+      "stringIndicators": [
+        "deepce"
+      ]
+    },
+    {
+      "id": "colosseum-h-005",
+      "displayName": "CDK Artifact Analysis (Ronin)",
+      "replaces": "CDK",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/cdk",
+      "filenameIndicators": [
+        "cdk"
+      ],
+      "stringIndicators": [
+        "cdk"
+      ]
+    },
+    {
+      "id": "colosseum-h-006",
+      "displayName": "trivy-operator Artifact Analysis (Ronin)",
+      "replaces": "trivy-operator",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/trivy-operator",
+      "filenameIndicators": [
+        "trivy-operator",
+        "trivy",
+        "operator"
+      ],
+      "stringIndicators": [
+        "trivy-operator",
+        "trivy",
+        "operator"
+      ]
+    },
+    {
+      "id": "colosseum-h-007",
+      "displayName": "Kubescape Artifact Analysis (Ronin)",
+      "replaces": "Kubescape",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/kubescape",
+      "filenameIndicators": [
+        "kubescape"
+      ],
+      "stringIndicators": [
+        "kubescape"
+      ]
+    },
+    {
+      "id": "colosseum-h-008",
+      "displayName": "ORAS Artifact Analysis (Ronin)",
+      "replaces": "ORAS",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/oras",
+      "filenameIndicators": [
+        "oras"
+      ],
+      "stringIndicators": [
+        "oras"
+      ]
+    },
+    {
+      "id": "colosseum-h-009",
+      "displayName": "crane Artifact Analysis (Ronin)",
+      "replaces": "crane",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/crane",
+      "filenameIndicators": [
+        "crane"
+      ],
+      "stringIndicators": [
+        "crane"
+      ]
+    },
+    {
+      "id": "colosseum-h-010",
+      "displayName": "Gato-X Artifact Analysis (Ronin)",
+      "replaces": "Gato-X",
+      "kind": "k8s-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/gato-x",
+      "filenameIndicators": [
+        "gato-x",
+        "gato"
+      ],
+      "stringIndicators": [
+        "gato-x",
+        "gato"
+      ]
+    },
+    {
+      "id": "colosseum-h-012",
+      "displayName": "Dependency-Check Artifact Analysis (Ronin)",
+      "replaces": "Dependency-Check",
+      "kind": "sbom",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/dependency-check",
+      "filenameIndicators": [
+        "dependency-check",
+        "dependency",
+        "check"
+      ],
+      "stringIndicators": [
+        "dependency-check",
+        "dependency",
+        "check"
+      ]
+    },
+    {
+      "id": "colosseum-h-012-osv-scanner",
+      "displayName": "OSV-Scanner Artifact Analysis (Ronin)",
+      "replaces": "OSV-Scanner",
+      "kind": "sbom",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/osv-scanner",
+      "filenameIndicators": [
+        "osv-scanner",
+        "scanner"
+      ],
+      "stringIndicators": [
+        "osv-scanner",
+        "scanner"
+      ]
+    },
+    {
+      "id": "colosseum-h-013",
+      "displayName": "Cosign Artifact Analysis (Ronin)",
+      "replaces": "Cosign",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/cosign",
+      "filenameIndicators": [
+        "cosign"
+      ],
+      "stringIndicators": [
+        "cosign"
+      ]
+    },
+    {
+      "id": "colosseum-i-001",
+      "displayName": "PEASS-ng Artifact Analysis (Ronin)",
+      "replaces": "PEASS-ng",
+      "kind": "privilege-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/peass-ng",
+      "filenameIndicators": [
+        "peass-ng",
+        "peass"
+      ],
+      "stringIndicators": [
+        "peass-ng",
+        "peass"
+      ]
+    },
+    {
+      "id": "colosseum-i-002",
+      "displayName": "LinEnum Artifact Analysis (Ronin)",
+      "replaces": "LinEnum",
+      "kind": "privilege-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/linenum",
+      "filenameIndicators": [
+        "linenum"
+      ],
+      "stringIndicators": [
+        "linenum"
+      ]
+    },
+    {
+      "id": "colosseum-i-003",
+      "displayName": "marshalsec Artifact Analysis (Ronin)",
+      "replaces": "marshalsec",
+      "kind": "privilege-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/marshalsec",
+      "filenameIndicators": [
+        "marshalsec"
+      ],
+      "stringIndicators": [
+        "marshalsec"
+      ]
+    },
+    {
+      "id": "colosseum-i-004",
+      "displayName": "pspy Artifact Analysis (Ronin)",
+      "replaces": "pspy",
+      "kind": "privilege-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/pspy",
+      "filenameIndicators": [
+        "pspy"
+      ],
+      "stringIndicators": [
+        "pspy"
+      ]
+    },
+    {
+      "id": "colosseum-i-005",
+      "displayName": "Traitor Artifact Analysis (Ronin)",
+      "replaces": "Traitor",
+      "kind": "privilege-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/traitor",
+      "filenameIndicators": [
+        "traitor"
+      ],
+      "stringIndicators": [
+        "traitor"
+      ]
+    },
+    {
+      "id": "colosseum-i-006",
+      "displayName": "Sudoers Audit (Ronin)",
+      "replaces": "Sudo_Killer",
+      "kind": "sudoers",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/ronin/sudoers-audit",
+      "filenameIndicators": [
+        "sudoers-audit-ronin",
+        "sudoers",
+        "audit",
+        "ronin"
+      ],
+      "stringIndicators": [
+        "sudoers-audit-ronin",
+        "sudoers",
+        "audit",
+        "ronin",
+        "nopasswd"
+      ]
+    },
+    {
+      "id": "colosseum-i-007",
+      "displayName": "Chainbreaker Artifact Analysis (Ronin)",
+      "replaces": "Chainbreaker",
+      "kind": "credential-exposure",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/chainbreaker",
+      "filenameIndicators": [
+        "chainbreaker"
+      ],
+      "stringIndicators": [
+        "chainbreaker",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-i-008",
+      "displayName": "SwiftBelt Artifact Analysis (Ronin)",
+      "replaces": "SwiftBelt",
+      "kind": "privilege-config",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/swiftbelt",
+      "filenameIndicators": [
+        "swiftbelt"
+      ],
+      "stringIndicators": [
+        "swiftbelt"
+      ]
+    },
+    {
+      "id": "colosseum-i-009",
+      "displayName": "LaZagne Artifact Analysis (Ronin)",
+      "replaces": "LaZagne",
+      "kind": "credential-exposure",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/lazagne",
+      "filenameIndicators": [
+        "lazagne"
+      ],
+      "stringIndicators": [
+        "lazagne",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-i-010",
+      "displayName": "HackBrowserData Artifact Analysis (Ronin)",
+      "replaces": "HackBrowserData",
+      "kind": "credential-exposure",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/hackbrowserdata",
+      "filenameIndicators": [
+        "hackbrowserdata"
+      ],
+      "stringIndicators": [
+        "hackbrowserdata",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-i-012",
+      "displayName": "SharpDPAPI Artifact Analysis (Ronin)",
+      "replaces": "SharpDPAPI",
+      "kind": "credential-exposure",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/sharpdpapi",
+      "filenameIndicators": [
+        "sharpdpapi"
+      ],
+      "stringIndicators": [
+        "sharpdpapi",
+        "begin private key",
+        "akia"
+      ]
+    },
+    {
+      "id": "colosseum-i-013",
+      "displayName": "dlinject Artifact Analysis (Ronin)",
+      "replaces": "dlinject",
+      "kind": "privilege-config",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/dlinject",
+      "filenameIndicators": [
+        "dlinject"
+      ],
+      "stringIndicators": [
+        "dlinject"
+      ]
+    },
+    {
+      "id": "colosseum-i-015",
+      "displayName": "Tracee Artifact Analysis (Ronin)",
+      "replaces": "Tracee",
+      "kind": "privilege-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/tracee",
+      "filenameIndicators": [
+        "tracee"
+      ],
+      "stringIndicators": [
+        "tracee"
+      ]
+    },
+    {
+      "id": "colosseum-j-001",
+      "displayName": "Ligolo-ng Artifact Analysis (Ronin)",
+      "replaces": "Ligolo-ng",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/ligolo-ng",
+      "filenameIndicators": [
+        "ligolo-ng",
+        "ligolo"
+      ],
+      "stringIndicators": [
+        "ligolo-ng",
+        "ligolo"
+      ]
+    },
+    {
+      "id": "colosseum-j-002",
+      "displayName": "Chisel Artifact Analysis (Ronin)",
+      "replaces": "Chisel",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/chisel",
+      "filenameIndicators": [
+        "chisel"
+      ],
+      "stringIndicators": [
+        "chisel"
+      ]
+    },
+    {
+      "id": "colosseum-j-003",
+      "displayName": "sshuttle Artifact Analysis (Ronin)",
+      "replaces": "sshuttle",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/sshuttle",
+      "filenameIndicators": [
+        "sshuttle"
+      ],
+      "stringIndicators": [
+        "sshuttle"
+      ]
+    },
+    {
+      "id": "colosseum-j-004",
+      "displayName": "Yersinia Artifact Analysis (Ronin)",
+      "replaces": "Yersinia",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/yersinia",
+      "filenameIndicators": [
+        "yersinia"
+      ],
+      "stringIndicators": [
+        "yersinia"
+      ]
+    },
+    {
+      "id": "colosseum-j-005",
+      "displayName": "bettercap Artifact Analysis (Ronin)",
+      "replaces": "bettercap",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/bettercap",
+      "filenameIndicators": [
+        "bettercap"
+      ],
+      "stringIndicators": [
+        "bettercap"
+      ]
+    },
+    {
+      "id": "colosseum-j-006",
+      "displayName": "bettercap Artifact Analysis (Ronin)",
+      "replaces": "bettercap",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/bettercap",
+      "filenameIndicators": [
+        "bettercap"
+      ],
+      "stringIndicators": [
+        "bettercap"
+      ]
+    },
+    {
+      "id": "colosseum-j-007",
+      "displayName": "macchanger Artifact Analysis (Ronin)",
+      "replaces": "macchanger",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/macchanger",
+      "filenameIndicators": [
+        "macchanger"
+      ],
+      "stringIndicators": [
+        "macchanger"
+      ]
+    },
+    {
+      "id": "colosseum-j-011",
+      "displayName": "arp-scan Artifact Analysis (Ronin)",
+      "replaces": "arp-scan",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/arp-scan",
+      "filenameIndicators": [
+        "arp-scan",
+        "scan"
+      ],
+      "stringIndicators": [
+        "arp-scan",
+        "scan"
+      ]
+    },
+    {
+      "id": "colosseum-j-012",
+      "displayName": "fierce Artifact Analysis (Ronin)",
+      "replaces": "fierce",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/fierce",
+      "filenameIndicators": [
+        "fierce"
+      ],
+      "stringIndicators": [
+        "fierce"
+      ]
+    },
+    {
+      "id": "colosseum-j-014",
+      "displayName": "THC-IPv6 Artifact Analysis (Ronin)",
+      "replaces": "THC-IPv6",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/thc-ipv6",
+      "filenameIndicators": [
+        "thc-ipv6",
+        "ipv6"
+      ],
+      "stringIndicators": [
+        "thc-ipv6",
+        "ipv6"
+      ]
+    },
+    {
+      "id": "colosseum-j-015",
+      "displayName": "dnschef Artifact Analysis (Ronin)",
+      "replaces": "dnschef",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/dnschef",
+      "filenameIndicators": [
+        "dnschef"
+      ],
+      "stringIndicators": [
+        "dnschef"
+      ]
+    },
+    {
+      "id": "colosseum-j-016",
+      "displayName": "GoBGP Artifact Analysis (Ronin)",
+      "replaces": "GoBGP",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/gobgp",
+      "filenameIndicators": [
+        "gobgp"
+      ],
+      "stringIndicators": [
+        "gobgp"
+      ]
+    },
+    {
+      "id": "colosseum-k-001",
+      "displayName": "Aircrack-ng Artifact Analysis (Ronin)",
+      "replaces": "Aircrack-ng",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/aircrack-ng",
+      "filenameIndicators": [
+        "aircrack-ng",
+        "aircrack"
+      ],
+      "stringIndicators": [
+        "aircrack-ng",
+        "aircrack"
+      ]
+    },
+    {
+      "id": "colosseum-k-002",
+      "displayName": "hcxdumptool Artifact Analysis (Ronin)",
+      "replaces": "hcxdumptool",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/hcxdumptool",
+      "filenameIndicators": [
+        "hcxdumptool"
+      ],
+      "stringIndicators": [
+        "hcxdumptool"
+      ]
+    },
+    {
+      "id": "colosseum-k-003",
+      "displayName": "Wifiphisher Artifact Analysis (Ronin)",
+      "replaces": "Wifiphisher",
+      "kind": "phishing-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/wifiphisher",
+      "filenameIndicators": [
+        "wifiphisher"
+      ],
+      "stringIndicators": [
+        "wifiphisher",
+        "campaign-config",
+        "landing-page"
+      ]
+    },
+    {
+      "id": "colosseum-k-004",
+      "displayName": "GNU Radio Artifact Analysis (Ronin)",
+      "replaces": "GNU Radio",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/gnuradio",
+      "filenameIndicators": [
+        "gnu-radio",
+        "radio"
+      ],
+      "stringIndicators": [
+        "gnu-radio",
+        "radio"
+      ]
+    },
+    {
+      "id": "colosseum-k-007",
+      "displayName": "SatDump Artifact Analysis (Ronin)",
+      "replaces": "SatDump",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/satdump",
+      "filenameIndicators": [
+        "satdump"
+      ],
+      "stringIndicators": [
+        "satdump"
+      ]
+    },
+    {
+      "id": "colosseum-k-008",
+      "displayName": "Dump1090 Artifact Analysis (Ronin)",
+      "replaces": "Dump1090",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/dump1090",
+      "filenameIndicators": [
+        "dump1090"
+      ],
+      "stringIndicators": [
+        "dump1090"
+      ]
+    },
+    {
+      "id": "colosseum-k-009",
+      "displayName": "gr-iridium Artifact Analysis (Ronin)",
+      "replaces": "gr-iridium",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/gr-iridium",
+      "filenameIndicators": [
+        "gr-iridium",
+        "iridium"
+      ],
+      "stringIndicators": [
+        "gr-iridium",
+        "iridium"
+      ]
+    },
+    {
+      "id": "colosseum-k-010",
+      "displayName": "AIS-catcher Artifact Analysis (Ronin)",
+      "replaces": "AIS-catcher",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/ais-catcher",
+      "filenameIndicators": [
+        "ais-catcher",
+        "catcher"
+      ],
+      "stringIndicators": [
+        "ais-catcher",
+        "catcher"
+      ]
+    },
+    {
+      "id": "colosseum-k-011",
+      "displayName": "rtlamr Artifact Analysis (Ronin)",
+      "replaces": "rtlamr",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/rtlamr",
+      "filenameIndicators": [
+        "rtlamr"
+      ],
+      "stringIndicators": [
+        "rtlamr"
+      ]
+    },
+    {
+      "id": "colosseum-k-012",
+      "displayName": "gps-sdr-sim (shielded lab only) Artifact Analysis (Ronin)",
+      "replaces": "gps-sdr-sim (shielded lab only)",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/gps-sdr-sim",
+      "filenameIndicators": [
+        "gps-sdr-sim-shielded-lab-only",
+        "shielded",
+        "only"
+      ],
+      "stringIndicators": [
+        "gps-sdr-sim-shielded-lab-only",
+        "shielded",
+        "only"
+      ]
+    },
+    {
+      "id": "colosseum-l-001",
+      "displayName": "MobSF Artifact Analysis (Ronin)",
+      "replaces": "MobSF",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/mobsf",
+      "filenameIndicators": [
+        "mobsf"
+      ],
+      "stringIndicators": [
+        "mobsf"
+      ]
+    },
+    {
+      "id": "colosseum-l-002",
+      "displayName": "Frida Artifact Analysis (Ronin)",
+      "replaces": "Frida",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/frida",
+      "filenameIndicators": [
+        "frida"
+      ],
+      "stringIndicators": [
+        "frida"
+      ]
+    },
+    {
+      "id": "colosseum-l-003",
+      "displayName": "Objection Artifact Analysis (Ronin)",
+      "replaces": "Objection",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/objection",
+      "filenameIndicators": [
+        "objection"
+      ],
+      "stringIndicators": [
+        "objection"
+      ]
+    },
+    {
+      "id": "colosseum-m-001",
+      "displayName": "ISF Artifact Analysis (Ronin)",
+      "replaces": "ISF",
+      "kind": "forensic",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/isf",
+      "filenameIndicators": [
+        "isf"
+      ],
+      "stringIndicators": [
+        "isf"
+      ]
+    },
+    {
+      "id": "colosseum-m-002",
+      "displayName": "PLCScan Artifact Analysis (Ronin)",
+      "replaces": "PLCScan",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/plcscan",
+      "filenameIndicators": [
+        "plcscan"
+      ],
+      "stringIndicators": [
+        "plcscan"
+      ]
+    },
+    {
+      "id": "colosseum-m-003",
+      "displayName": "BAC0 Artifact Analysis (Ronin)",
+      "replaces": "BAC0",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/bac0",
+      "filenameIndicators": [
+        "bac0"
+      ],
+      "stringIndicators": [
+        "bac0"
+      ]
+    },
+    {
+      "id": "colosseum-m-004",
+      "displayName": "KNXmap Artifact Analysis (Ronin)",
+      "replaces": "KNXmap",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/knxmap",
+      "filenameIndicators": [
+        "knxmap"
+      ],
+      "stringIndicators": [
+        "knxmap"
+      ]
+    },
+    {
+      "id": "colosseum-o-002",
+      "displayName": "PyExfil Artifact Analysis (Ronin)",
+      "replaces": "PyExfil",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/pyexfil",
+      "filenameIndicators": [
+        "pyexfil"
+      ],
+      "stringIndicators": [
+        "pyexfil"
+      ]
+    },
+    {
+      "id": "colosseum-o-003",
+      "displayName": "dnscat2 Artifact Analysis (Ronin)",
+      "replaces": "dnscat2",
+      "kind": "c2-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/dnscat2",
+      "filenameIndicators": [
+        "dnscat2"
+      ],
+      "stringIndicators": [
+        "dnscat2",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-o-004",
+      "displayName": "godoh Artifact Analysis (Ronin)",
+      "replaces": "godoh",
+      "kind": "c2-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/godoh",
+      "filenameIndicators": [
+        "godoh"
+      ],
+      "stringIndicators": [
+        "godoh",
+        "implant-config",
+        "callback-profile",
+        "operation-plan"
+      ]
+    },
+    {
+      "id": "colosseum-o-005",
+      "displayName": "Steghide Artifact Analysis (Ronin)",
+      "replaces": "Steghide",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/steghide",
+      "filenameIndicators": [
+        "steghide"
+      ],
+      "stringIndicators": [
+        "steghide"
+      ]
+    },
+    {
+      "id": "colosseum-o-006",
+      "displayName": "Cloakify Artifact Analysis (Ronin)",
+      "replaces": "Cloakify",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/cloakify",
+      "filenameIndicators": [
+        "cloakify"
+      ],
+      "stringIndicators": [
+        "cloakify"
+      ]
+    },
+    {
+      "id": "colosseum-o-007",
+      "displayName": "quiet Artifact Analysis (Ronin)",
+      "replaces": "quiet",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/quiet",
+      "filenameIndicators": [
+        "quiet"
+      ],
+      "stringIndicators": [
+        "quiet"
+      ]
+    },
+    {
+      "id": "colosseum-o-008",
+      "displayName": "ggwave Artifact Analysis (Ronin)",
+      "replaces": "ggwave",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/ggwave",
+      "filenameIndicators": [
+        "ggwave"
+      ],
+      "stringIndicators": [
+        "ggwave"
+      ]
+    },
+    {
+      "id": "colosseum-p-001",
+      "displayName": "AFL++ Artifact Analysis (Ronin)",
+      "replaces": "AFL++",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/aflplusplus",
+      "filenameIndicators": [
+        "afl"
+      ],
+      "stringIndicators": [
+        "afl"
+      ]
+    },
+    {
+      "id": "colosseum-p-002",
+      "displayName": "honggfuzz Artifact Analysis (Ronin)",
+      "replaces": "honggfuzz",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/honggfuzz",
+      "filenameIndicators": [
+        "honggfuzz"
+      ],
+      "stringIndicators": [
+        "honggfuzz"
+      ]
+    },
+    {
+      "id": "colosseum-p-003",
+      "displayName": "LibAFL Artifact Analysis (Ronin)",
+      "replaces": "LibAFL",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/libafl",
+      "filenameIndicators": [
+        "libafl"
+      ],
+      "stringIndicators": [
+        "libafl"
+      ]
+    },
+    {
+      "id": "colosseum-q-001",
+      "displayName": "SpiderFoot Artifact Analysis (Ronin)",
+      "replaces": "SpiderFoot",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/spiderfoot",
+      "filenameIndicators": [
+        "spiderfoot"
+      ],
+      "stringIndicators": [
+        "spiderfoot"
+      ]
+    },
+    {
+      "id": "colosseum-q-003",
+      "displayName": "Maigret Artifact Analysis (Ronin)",
+      "replaces": "Maigret",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/foldable/maigret",
+      "filenameIndicators": [
+        "maigret"
+      ],
+      "stringIndicators": [
+        "maigret"
+      ]
+    },
+    {
+      "id": "colosseum-q-004",
+      "displayName": "Sherlock Artifact Analysis (Ronin)",
+      "replaces": "Sherlock",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/sherlock",
+      "filenameIndicators": [
+        "sherlock"
+      ],
+      "stringIndicators": [
+        "sherlock"
+      ]
+    },
+    {
+      "id": "colosseum-r-001",
+      "displayName": "Evilginx Artifact Analysis (Ronin)",
+      "replaces": "Evilginx",
+      "kind": "phishing-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/evilginx",
+      "filenameIndicators": [
+        "evilginx"
+      ],
+      "stringIndicators": [
+        "evilginx",
+        "campaign-config",
+        "landing-page"
+      ]
+    },
+    {
+      "id": "colosseum-r-002",
+      "displayName": "GoPhish Artifact Analysis (Ronin)",
+      "replaces": "GoPhish",
+      "kind": "phishing-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/gophish",
+      "filenameIndicators": [
+        "gophish"
+      ],
+      "stringIndicators": [
+        "gophish",
+        "campaign-config",
+        "landing-page",
+        "gophish-campaign"
+      ]
+    },
+    {
+      "id": "colosseum-r-003",
+      "displayName": "FaceFusion Artifact Analysis (Ronin)",
+      "replaces": "FaceFusion",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/facefusion",
+      "filenameIndicators": [
+        "facefusion"
+      ],
+      "stringIndicators": [
+        "facefusion"
+      ]
+    },
+    {
+      "id": "colosseum-r-004",
+      "displayName": "RVC Artifact Analysis (Ronin)",
+      "replaces": "RVC",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/rvc",
+      "filenameIndicators": [
+        "rvc"
+      ],
+      "stringIndicators": [
+        "rvc"
+      ]
+    },
+    {
+      "id": "colosseum-s-003",
+      "displayName": "PRET Artifact Analysis (Ronin)",
+      "replaces": "PRET",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/pret",
+      "filenameIndicators": [
+        "pret"
+      ],
+      "stringIndicators": [
+        "pret"
+      ]
+    },
+    {
+      "id": "colosseum-s-004",
+      "displayName": "SIPVicious Artifact Analysis (Ronin)",
+      "replaces": "SIPVicious",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/sipvicious",
+      "filenameIndicators": [
+        "sipvicious"
+      ],
+      "stringIndicators": [
+        "sipvicious"
+      ]
+    },
+    {
+      "id": "colosseum-s-005",
+      "displayName": "PyDicom Artifact Analysis (Ronin)",
+      "replaces": "PyDicom",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/pydicom",
+      "filenameIndicators": [
+        "pydicom"
+      ],
+      "stringIndicators": [
+        "pydicom"
+      ]
+    },
+    {
+      "id": "colosseum-s-006",
+      "displayName": "HL7apy Artifact Analysis (Ronin)",
+      "replaces": "HL7apy",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/hl7apy",
+      "filenameIndicators": [
+        "hl7apy"
+      ],
+      "stringIndicators": [
+        "hl7apy"
+      ]
+    },
+    {
+      "id": "colosseum-s-008",
+      "displayName": "PyISO8583 Artifact Analysis (Ronin)",
+      "replaces": "PyISO8583",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/pyiso8583",
+      "filenameIndicators": [
+        "pyiso8583"
+      ],
+      "stringIndicators": [
+        "pyiso8583"
+      ]
+    },
+    {
+      "id": "colosseum-t-007",
+      "displayName": "PCILeech Artifact Analysis (Ronin)",
+      "replaces": "PCILeech",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/pcileech",
+      "filenameIndicators": [
+        "pcileech"
+      ],
+      "stringIndicators": [
+        "pcileech"
+      ]
+    },
+    {
+      "id": "colosseum-t-009",
+      "displayName": "Hak5 (Rubber Ducky / Bash Bunny) Artifact Analysis (Ronin)",
+      "replaces": "Hak5 (Rubber Ducky / Bash Bunny)",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/hak5",
+      "filenameIndicators": [
+        "hak5-rubber-ducky-bash-bunny",
+        "hak5",
+        "rubber",
+        "ducky",
+        "bash",
+        "bunny"
+      ],
+      "stringIndicators": [
+        "hak5-rubber-ducky-bash-bunny",
+        "hak5",
+        "rubber",
+        "ducky",
+        "bash",
+        "bunny"
+      ]
+    },
+    {
+      "id": "colosseum-u-004",
+      "displayName": "SigPloit Artifact Analysis (Ronin)",
+      "replaces": "SigPloit",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/sigploit",
+      "filenameIndicators": [
+        "sigploit"
+      ],
+      "stringIndicators": [
+        "sigploit"
+      ]
+    },
+    {
+      "id": "colosseum-v-001",
+      "displayName": "RsaCtfTool Artifact Analysis (Ronin)",
+      "replaces": "RsaCtfTool",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/rsactftool",
+      "filenameIndicators": [
+        "rsactftool"
+      ],
+      "stringIndicators": [
+        "rsactftool"
+      ]
+    },
+    {
+      "id": "colosseum-v-002",
+      "displayName": "PadBuster Artifact Analysis (Ronin)",
+      "replaces": "PadBuster",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/padbuster",
+      "filenameIndicators": [
+        "padbuster"
+      ],
+      "stringIndicators": [
+        "padbuster"
+      ]
+    },
+    {
+      "id": "colosseum-v-003",
+      "displayName": "Untwister Artifact Analysis (Ronin)",
+      "replaces": "Untwister",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/run-alongside/untwister",
+      "filenameIndicators": [
+        "untwister"
+      ],
+      "stringIndicators": [
+        "untwister"
+      ]
+    },
+    {
+      "id": "colosseum-v-006",
+      "displayName": "CHIPSEC Artifact Analysis (Ronin)",
+      "replaces": "CHIPSEC",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/chipsec",
+      "filenameIndicators": [
+        "chipsec"
+      ],
+      "stringIndicators": [
+        "chipsec"
+      ]
+    },
+    {
+      "id": "colosseum-v-007",
+      "displayName": "Honeyscanner Artifact Analysis (Ronin)",
+      "replaces": "Honeyscanner",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/honeyscanner",
+      "filenameIndicators": [
+        "honeyscanner"
+      ],
+      "stringIndicators": [
+        "honeyscanner"
+      ]
+    },
+    {
+      "id": "colosseum-v-008",
+      "displayName": "Slither Artifact Analysis (Ronin)",
+      "replaces": "Slither",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/slither",
+      "filenameIndicators": [
+        "slither"
+      ],
+      "stringIndicators": [
+        "slither"
+      ]
+    },
+    {
+      "id": "colosseum-v-009",
+      "displayName": "Foundry Artifact Analysis (Ronin)",
+      "replaces": "Foundry",
+      "kind": "generic-artifact",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/foundry",
+      "filenameIndicators": [
+        "foundry"
+      ],
+      "stringIndicators": [
+        "foundry"
+      ]
+    },
+    {
+      "id": "colosseum-v-010",
+      "displayName": "Mythril Artifact Analysis (Ronin)",
+      "replaces": "Mythril",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/mythril",
+      "filenameIndicators": [
+        "mythril"
+      ],
+      "stringIndicators": [
+        "mythril"
+      ]
+    },
+    {
+      "id": "colosseum-v-011",
+      "displayName": "CRXcavator Artifact Analysis (Ronin)",
+      "replaces": "CRXcavator",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/crxcavator",
+      "filenameIndicators": [
+        "crxcavator"
+      ],
+      "stringIndicators": [
+        "crxcavator"
+      ]
+    },
+    {
+      "id": "colosseum-v-012",
+      "displayName": "ExtAnalysis Artifact Analysis (Ronin)",
+      "replaces": "ExtAnalysis",
+      "kind": "generic-artifact",
+      "priorCategory": "b-entry-no-template",
+      "priorPath": "tools/colosseum/run-alongside/extanalysis",
+      "filenameIndicators": [
+        "extanalysis"
+      ],
+      "stringIndicators": [
+        "extanalysis"
+      ]
+    },
+    {
+      "id": "colosseum-v-013",
+      "displayName": "ILSpy Artifact Analysis (Ronin)",
+      "replaces": "ILSpy",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/ilspy",
+      "filenameIndicators": [
+        "ilspy"
+      ],
+      "stringIndicators": [
+        "ilspy"
+      ]
+    },
+    {
+      "id": "colosseum-v-013-dnspyex",
+      "displayName": "dnSpyEx Artifact Analysis (Ronin)",
+      "replaces": "dnSpyEx",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/dnspyex",
+      "filenameIndicators": [
+        "dnspyex"
+      ],
+      "stringIndicators": [
+        "dnspyex"
+      ]
+    },
+    {
+      "id": "colosseum-v-015",
+      "displayName": "Volatility 3 Artifact Analysis (Ronin)",
+      "replaces": "Volatility 3",
+      "kind": "forensic",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/volatility3",
+      "filenameIndicators": [
+        "volatility-3",
+        "volatility"
+      ],
+      "stringIndicators": [
+        "volatility-3",
+        "volatility"
+      ]
+    },
+    {
+      "id": "colosseum-v-016",
+      "displayName": "RegRipper Artifact Analysis (Ronin)",
+      "replaces": "RegRipper",
+      "kind": "forensic",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/regripper",
+      "filenameIndicators": [
+        "regripper"
+      ],
+      "stringIndicators": [
+        "regripper"
+      ]
+    },
+    {
+      "id": "colosseum-c-001-sharphound",
+      "displayName": "SharpHound Artifact Analysis (Ronin)",
+      "replaces": "SharpHound",
+      "kind": "identity-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/run-alongside/sharphound",
+      "filenameIndicators": [
+        "sharphound"
+      ],
+      "stringIndicators": [
+        "sharphound"
+      ]
+    },
+    {
+      "id": "colosseum-h-013-rekor",
+      "displayName": "Rekor Artifact Analysis (Ronin)",
+      "replaces": "Rekor",
+      "kind": "k8s-config",
+      "priorCategory": "f-needs-build",
+      "priorPath": "tools/colosseum/foldable/rekor",
+      "filenameIndicators": [
+        "rekor"
+      ],
+      "stringIndicators": [
+        "rekor"
+      ]
+    },
+    {
+      "id": "colosseum-u-005-sros2",
+      "displayName": "SROS2 Artifact Analysis (Ronin)",
+      "replaces": "SROS2",
+      "kind": "generic-artifact",
+      "priorCategory": "c-entry-unresolved",
+      "priorPath": "tools/colosseum/foldable/sros2",
+      "filenameIndicators": [
+        "sros2"
+      ],
+      "stringIndicators": [
+        "sros2"
+      ]
+    }
+  ]
+}

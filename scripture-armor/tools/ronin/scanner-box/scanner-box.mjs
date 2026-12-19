@@ -90,7 +90,7 @@ const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 400 
 // samples: [{ name, data: Buffer, mode? }] — authorized material only.
 export async function runInBox({ module, samples, timeoutMs = 20000, hostCanary = null, workerArgs = [] }) {
   const base = { schema: BOX_SCHEMA, module, sandbox: 'macos-seatbelt', seal: 'v4: X25519+ML-KEM-768 / ChaCha20-Poly1305 / Ed25519+ML-DSA-65' };
-  if (!MODULE_IDS.includes(module) && module !== '__selftest-hostile') return { ...base, attempted: false, reason: 'Unknown box module: ' + module };
+  if (!MODULE_IDS.includes(module) && module !== '__selftest-hostile' && module !== 'boxed-defense') return { ...base, attempted: false, reason: 'Unknown box module: ' + module };
   const avail = boxAvailability();
   if (!avail.ok) return { ...base, attempted: false, reason: avail.reason };
   for (const s of samples) if (!safeName(s.name) || !Buffer.isBuffer(s.data)) return { ...base, attempted: false, reason: 'Refused sample name: ' + String(s.name) };

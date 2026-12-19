@@ -50,11 +50,22 @@
     },
     {
       "id": "colosseum-a-001",
-      "displayName": "Caldera",
+      "displayName": "Caldera Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/caldera",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-001"
+        ]
+      },
+      "replaces": "Caldera",
+      "boxed": true,
+      "boxProfile": "colosseum-a-001"
     },
     {
       "id": "colosseum-a-002",
@@ -74,19 +85,41 @@
     },
     {
       "id": "colosseum-a-003",
-      "displayName": "Mythic",
+      "displayName": "Mythic Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/mythic",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-003"
+        ]
+      },
+      "replaces": "Mythic",
+      "boxed": true,
+      "boxProfile": "colosseum-a-003"
     },
     {
       "id": "colosseum-a-004",
-      "displayName": "Sliver",
+      "displayName": "Sliver Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sliver",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-004"
+        ]
+      },
+      "replaces": "Sliver",
+      "boxed": true,
+      "boxProfile": "colosseum-a-004"
     },
     {
       "id": "colosseum-a-005",
@@ -101,85 +134,198 @@
     },
     {
       "id": "colosseum-a-006",
-      "displayName": "VECTR",
-      "toolPath": "tools/colosseum/run-alongside/vectr",
+      "displayName": "VECTR Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-006"
+        ]
+      },
+      "replaces": "VECTR",
+      "boxed": true,
+      "boxProfile": "colosseum-a-006"
     },
     {
       "id": "colosseum-a-007",
-      "displayName": "Infection Monkey",
-      "toolPath": "tools/colosseum/run-alongside/infection-monkey",
+      "displayName": "Infection Monkey Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-007"
+        ]
+      },
+      "replaces": "Infection Monkey",
+      "boxed": true,
+      "boxProfile": "colosseum-a-007"
     },
     {
       "id": "colosseum-a-008",
-      "displayName": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
+      "displayName": "ATT&CK Navigator (the map — judges, does not fight)",
       "unavailable": "unresolved-no-repo-match"
     },
     {
       "id": "colosseum-b-001",
-      "displayName": "PyRIT",
+      "displayName": "PyRIT Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pyrit",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-b-001"
+        ]
+      },
+      "replaces": "PyRIT",
+      "boxed": true,
+      "boxProfile": "colosseum-b-001"
     },
     {
       "id": "colosseum-b-002",
-      "displayName": "garak",
+      "displayName": "garak Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/garak",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-b-002"
+        ]
+      },
+      "replaces": "garak",
+      "boxed": true,
+      "boxProfile": "colosseum-b-002"
     },
     {
       "id": "colosseum-b-003",
-      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/art",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-b-003"
+        ]
+      },
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "boxed": true,
+      "boxProfile": "colosseum-b-003"
     },
     {
       "id": "colosseum-b-004",
-      "displayName": "Counterfit",
-      "toolPath": "tools/colosseum/run-alongside/counterfit",
+      "displayName": "Counterfit Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-b-004"
+        ]
+      },
+      "replaces": "Counterfit",
+      "boxed": true,
+      "boxProfile": "colosseum-b-004"
     },
     {
       "id": "colosseum-c-001",
-      "displayName": "BloodHound",
+      "displayName": "BloodHound Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/bloodhound",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-001"
+        ]
+      },
+      "replaces": "BloodHound",
+      "boxed": true,
+      "boxProfile": "colosseum-c-001"
     },
     {
       "id": "colosseum-c-002",
-      "displayName": "Impacket",
+      "displayName": "Impacket Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/impacket",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-002"
+        ]
+      },
+      "replaces": "Impacket",
+      "boxed": true,
+      "boxProfile": "colosseum-c-002"
     },
     {
       "id": "colosseum-c-003",
-      "displayName": "Certipy",
+      "displayName": "Certipy Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/certipy",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-003"
+        ]
+      },
+      "replaces": "Certipy",
+      "boxed": true,
+      "boxProfile": "colosseum-c-003"
     },
     {
       "id": "colosseum-c-004",
-      "displayName": "Rubeus",
+      "displayName": "Rubeus Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/rubeus",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-004"
+        ]
+      },
+      "replaces": "Rubeus",
+      "boxed": true,
+      "boxProfile": "colosseum-c-004"
     },
     {
       "id": "colosseum-c-005",
@@ -188,11 +334,22 @@
     },
     {
       "id": "colosseum-c-006",
-      "displayName": "krbrelayx",
+      "displayName": "krbrelayx Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/krbrelayx",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-006"
+        ]
+      },
+      "replaces": "krbrelayx",
+      "boxed": true,
+      "boxProfile": "colosseum-c-006"
     },
     {
       "id": "colosseum-c-007",
@@ -201,57 +358,136 @@
     },
     {
       "id": "colosseum-c-008",
-      "displayName": "PKINITtools",
-      "toolPath": "tools/colosseum/run-alongside/pkinittools",
+      "displayName": "PKINITtools Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-008"
+        ]
+      },
+      "replaces": "PKINITtools",
+      "boxed": true,
+      "boxProfile": "colosseum-c-008"
     },
     {
       "id": "colosseum-c-009",
-      "displayName": "pywhisker",
+      "displayName": "pywhisker Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/pywhisker",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-009"
+        ]
+      },
+      "replaces": "pywhisker",
+      "boxed": true,
+      "boxProfile": "colosseum-c-009"
     },
     {
       "id": "colosseum-d-001",
-      "displayName": "mitm6",
+      "displayName": "mitm6 Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/mitm6",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-001"
+        ]
+      },
+      "replaces": "mitm6",
+      "boxed": true,
+      "boxProfile": "colosseum-d-001"
     },
     {
       "id": "colosseum-d-002",
-      "displayName": "Coercer",
+      "displayName": "Coercer Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/coercer",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-002"
+        ]
+      },
+      "replaces": "Coercer",
+      "boxed": true,
+      "boxProfile": "colosseum-d-002"
     },
     {
       "id": "colosseum-d-003",
-      "displayName": "WebClientServiceScanner",
-      "toolPath": "tools/colosseum/run-alongside/webclientservicescanner",
+      "displayName": "WebClientServiceScanner Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-003"
+        ]
+      },
+      "replaces": "WebClientServiceScanner",
+      "boxed": true,
+      "boxProfile": "colosseum-d-003"
     },
     {
       "id": "colosseum-d-004",
-      "displayName": "DonPAPI",
+      "displayName": "DonPAPI Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/donpapi",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-004"
+        ]
+      },
+      "replaces": "DonPAPI",
+      "boxed": true,
+      "boxProfile": "colosseum-d-004"
     },
     {
       "id": "colosseum-d-005",
-      "displayName": "gMSADumper",
+      "displayName": "gMSADumper Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/gmsadumper",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-005"
+        ]
+      },
+      "replaces": "gMSADumper",
+      "boxed": true,
+      "boxProfile": "colosseum-d-005"
     },
     {
       "id": "colosseum-d-006",
@@ -265,72 +501,174 @@
     },
     {
       "id": "colosseum-d-008",
-      "displayName": "Snaffler",
+      "displayName": "Snaffler Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/snaffler",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-008"
+        ]
+      },
+      "replaces": "Snaffler",
+      "boxed": true,
+      "boxProfile": "colosseum-d-008"
     },
     {
       "id": "colosseum-d-009",
-      "displayName": "MANSPIDER",
-      "toolPath": "tools/colosseum/run-alongside/manspider",
+      "displayName": "MANSPIDER Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-009"
+        ]
+      },
+      "replaces": "MANSPIDER",
+      "boxed": true,
+      "boxProfile": "colosseum-d-009"
     },
     {
       "id": "colosseum-d-010",
-      "displayName": "PowerView",
-      "toolPath": "tools/colosseum/run-alongside/powerview",
+      "displayName": "PowerView Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-010"
+        ]
+      },
+      "replaces": "PowerView",
+      "boxed": true,
+      "boxProfile": "colosseum-d-010"
     },
     {
       "id": "colosseum-d-011",
-      "displayName": "BloodyAD",
+      "displayName": "BloodyAD Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/bloodyad",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-011"
+        ]
+      },
+      "replaces": "BloodyAD",
+      "boxed": true,
+      "boxProfile": "colosseum-d-011"
     },
     {
       "id": "colosseum-d-012",
-      "displayName": "pyGPOAbuse",
+      "displayName": "pyGPOAbuse Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pygpoabuse",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-012"
+        ]
+      },
+      "replaces": "pyGPOAbuse",
+      "boxed": true,
+      "boxProfile": "colosseum-d-012"
     },
     {
       "id": "colosseum-d-013",
-      "displayName": "Grouper2",
-      "toolPath": "tools/colosseum/run-alongside/grouper2",
+      "displayName": "Grouper2 Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-013"
+        ]
+      },
+      "replaces": "Grouper2",
+      "boxed": true,
+      "boxProfile": "colosseum-d-013"
     },
     {
       "id": "colosseum-d-014",
-      "displayName": "SharpSCCM",
+      "displayName": "SharpSCCM Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sharpsccm",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-014"
+        ]
+      },
+      "replaces": "SharpSCCM",
+      "boxed": true,
+      "boxProfile": "colosseum-d-014"
     },
     {
       "id": "colosseum-d-014-sccmhunter",
-      "displayName": "sccmhunter",
+      "displayName": "sccmhunter Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sccmhunter",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-014-sccmhunter"
+        ]
+      },
+      "replaces": "sccmhunter",
+      "boxed": true,
+      "boxProfile": "colosseum-d-014-sccmhunter"
     },
     {
       "id": "colosseum-d-015",
-      "displayName": "PXEThief",
+      "displayName": "PXEThief Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/pxethief",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-015"
+        ]
+      },
+      "replaces": "PXEThief",
+      "boxed": true,
+      "boxProfile": "colosseum-d-015"
     },
     {
       "id": "colosseum-d-016",
@@ -339,18 +677,41 @@
     },
     {
       "id": "colosseum-d-017",
-      "displayName": "GodPotato",
+      "displayName": "GodPotato Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/godpotato",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-017"
+        ]
+      },
+      "replaces": "GodPotato",
+      "boxed": true,
+      "boxProfile": "colosseum-d-017"
     },
     {
       "id": "colosseum-d-018",
-      "displayName": "JuicyPotatoNG",
-      "toolPath": "tools/colosseum/run-alongside/juicypotatong",
+      "displayName": "JuicyPotatoNG Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-018"
+        ]
+      },
+      "replaces": "JuicyPotatoNG",
+      "boxed": true,
+      "boxProfile": "colosseum-d-018"
     },
     {
       "id": "colosseum-d-019",
@@ -359,11 +720,22 @@
     },
     {
       "id": "colosseum-d-020",
-      "displayName": "PrivescCheck",
+      "displayName": "PrivescCheck Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/privesccheck",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-020"
+        ]
+      },
+      "replaces": "PrivescCheck",
+      "boxed": true,
+      "boxProfile": "colosseum-d-020"
     },
     {
       "id": "colosseum-d-021",
@@ -390,11 +762,22 @@
     },
     {
       "id": "colosseum-d-023",
-      "displayName": "pypykatz",
+      "displayName": "pypykatz Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pypykatz",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-023"
+        ]
+      },
+      "replaces": "pypykatz",
+      "boxed": true,
+      "boxProfile": "colosseum-d-023"
     },
     {
       "id": "colosseum-d-024",
@@ -414,33 +797,79 @@
     },
     {
       "id": "colosseum-d-026",
-      "displayName": "Seatbelt",
+      "displayName": "Seatbelt Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/seatbelt",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-026"
+        ]
+      },
+      "replaces": "Seatbelt",
+      "boxed": true,
+      "boxProfile": "colosseum-d-026"
     },
     {
       "id": "colosseum-d-027",
-      "displayName": "SharpView",
-      "toolPath": "tools/colosseum/run-alongside/sharpview",
+      "displayName": "SharpView Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-027"
+        ]
+      },
+      "replaces": "SharpView",
+      "boxed": true,
+      "boxProfile": "colosseum-d-027"
     },
     {
       "id": "colosseum-d-028",
-      "displayName": "SysWhispers3",
+      "displayName": "SysWhispers3 Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/syswhispers3",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-028"
+        ]
+      },
+      "replaces": "SysWhispers3",
+      "boxed": true,
+      "boxProfile": "colosseum-d-028"
     },
     {
       "id": "colosseum-d-029",
-      "displayName": "Invoke-Obfuscation",
-      "toolPath": "tools/colosseum/run-alongside/invoke-obfuscation",
+      "displayName": "Invoke-Obfuscation Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-029"
+        ]
+      },
+      "replaces": "Invoke-Obfuscation",
+      "boxed": true,
+      "boxProfile": "colosseum-d-029"
     },
     {
       "id": "colosseum-d-030",
@@ -454,11 +883,22 @@
     },
     {
       "id": "colosseum-d-032",
-      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/art",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-032"
+        ]
+      },
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "boxed": true,
+      "boxProfile": "colosseum-d-032"
     },
     {
       "id": "colosseum-d-033",
@@ -482,50 +922,117 @@
     },
     {
       "id": "colosseum-d-037",
-      "displayName": "Terminus",
-      "toolPath": "tools/colosseum/run-alongside/terminus",
+      "displayName": "Terminus Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-037"
+        ]
+      },
+      "replaces": "Terminus",
+      "boxed": true,
+      "boxProfile": "colosseum-d-037"
     },
     {
       "id": "colosseum-d-038",
-      "displayName": "ART (Adversarial Robustness Toolbox)",
+      "displayName": "ART (Adversarial Robustness Toolbox) Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/art",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-038"
+        ]
+      },
+      "replaces": "ART (Adversarial Robustness Toolbox)",
+      "boxed": true,
+      "boxProfile": "colosseum-d-038"
     },
     {
       "id": "colosseum-d-039",
-      "displayName": "Robber",
+      "displayName": "Robber Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/robber",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-039"
+        ]
+      },
+      "replaces": "Robber",
+      "boxed": true,
+      "boxProfile": "colosseum-d-039"
     },
     {
       "id": "colosseum-d-040",
-      "displayName": "PipeViewer",
+      "displayName": "PipeViewer Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pipeviewer",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-040"
+        ]
+      },
+      "replaces": "PipeViewer",
+      "boxed": true,
+      "boxProfile": "colosseum-d-040"
     },
     {
       "id": "colosseum-d-041",
-      "displayName": "Prowler",
+      "displayName": "Prowler Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/prowler",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-041"
+        ]
+      },
+      "replaces": "Prowler",
+      "boxed": true,
+      "boxProfile": "colosseum-d-041"
     },
     {
       "id": "colosseum-d-042",
-      "displayName": "SSH-Snake",
+      "displayName": "SSH-Snake Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/ssh-snake",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-042"
+        ]
+      },
+      "replaces": "SSH-Snake",
+      "boxed": true,
+      "boxProfile": "colosseum-d-042"
     },
     {
       "id": "colosseum-d-043",
@@ -539,42 +1046,98 @@
     },
     {
       "id": "colosseum-e-001",
-      "displayName": "ROADtools",
+      "displayName": "ROADtools Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/roadtools",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-001"
+        ]
+      },
+      "replaces": "ROADtools",
+      "boxed": true,
+      "boxProfile": "colosseum-e-001"
     },
     {
       "id": "colosseum-e-002",
-      "displayName": "GraphRunner",
+      "displayName": "GraphRunner Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/graphrunner",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-002"
+        ]
+      },
+      "replaces": "GraphRunner",
+      "boxed": true,
+      "boxProfile": "colosseum-e-002"
     },
     {
       "id": "colosseum-e-003",
-      "displayName": "AADInternals",
+      "displayName": "AADInternals Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/aadinternals",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-003"
+        ]
+      },
+      "replaces": "AADInternals",
+      "boxed": true,
+      "boxProfile": "colosseum-e-003"
     },
     {
       "id": "colosseum-e-004",
-      "displayName": "TokenTactics",
-      "toolPath": "tools/colosseum/run-alongside/tokentactics",
+      "displayName": "TokenTactics Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-004"
+        ]
+      },
+      "replaces": "TokenTactics",
+      "boxed": true,
+      "boxProfile": "colosseum-e-004"
     },
     {
       "id": "colosseum-e-005",
-      "displayName": "MailSniper",
+      "displayName": "MailSniper Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/mailsniper",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-005"
+        ]
+      },
+      "replaces": "MailSniper",
+      "boxed": true,
+      "boxProfile": "colosseum-e-005"
     },
     {
       "id": "colosseum-e-006",
@@ -583,11 +1146,22 @@
     },
     {
       "id": "colosseum-e-007",
-      "displayName": "MAAD-AF",
+      "displayName": "MAAD-AF Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/maad-af",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-007"
+        ]
+      },
+      "replaces": "MAAD-AF",
+      "boxed": true,
+      "boxProfile": "colosseum-e-007"
     },
     {
       "id": "colosseum-e-008",
@@ -596,72 +1170,174 @@
     },
     {
       "id": "colosseum-e-009",
-      "displayName": "MFASweep",
+      "displayName": "MFASweep Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/mfasweep",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-009"
+        ]
+      },
+      "replaces": "MFASweep",
+      "boxed": true,
+      "boxProfile": "colosseum-e-009"
     },
     {
       "id": "colosseum-e-010",
-      "displayName": "SkyArk",
-      "toolPath": "tools/colosseum/run-alongside/skyark",
+      "displayName": "SkyArk Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-010"
+        ]
+      },
+      "replaces": "SkyArk",
+      "boxed": true,
+      "boxProfile": "colosseum-e-010"
     },
     {
       "id": "colosseum-e-011",
-      "displayName": "Pacu",
+      "displayName": "Pacu Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pacu",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-011"
+        ]
+      },
+      "replaces": "Pacu",
+      "boxed": true,
+      "boxProfile": "colosseum-e-011"
     },
     {
       "id": "colosseum-e-012",
-      "displayName": "ScoutSuite",
-      "toolPath": "tools/colosseum/run-alongside/scoutsuite",
+      "displayName": "ScoutSuite Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-012"
+        ]
+      },
+      "replaces": "ScoutSuite",
+      "boxed": true,
+      "boxProfile": "colosseum-e-012"
     },
     {
       "id": "colosseum-e-013",
-      "displayName": "CloudFox",
+      "displayName": "CloudFox Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/cloudfox",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-013"
+        ]
+      },
+      "replaces": "CloudFox",
+      "boxed": true,
+      "boxProfile": "colosseum-e-013"
     },
     {
       "id": "colosseum-e-014",
-      "displayName": "Prowler",
+      "displayName": "Prowler Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/prowler",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-014"
+        ]
+      },
+      "replaces": "Prowler",
+      "boxed": true,
+      "boxProfile": "colosseum-e-014"
     },
     {
       "id": "colosseum-e-015",
-      "displayName": "aws_consoler",
-      "toolPath": "tools/colosseum/run-alongside/aws-consoler",
+      "displayName": "aws_consoler Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-015"
+        ]
+      },
+      "replaces": "aws_consoler",
+      "boxed": true,
+      "boxProfile": "colosseum-e-015"
     },
     {
       "id": "colosseum-e-016",
-      "displayName": "CloudEnum",
+      "displayName": "CloudEnum Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/cloudenum",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-016"
+        ]
+      },
+      "replaces": "CloudEnum",
+      "boxed": true,
+      "boxProfile": "colosseum-e-016"
     },
     {
       "id": "colosseum-e-017",
-      "displayName": "S3Scanner",
+      "displayName": "S3Scanner Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/s3scanner",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-e-017"
+        ]
+      },
+      "replaces": "S3Scanner",
+      "boxed": true,
+      "boxProfile": "colosseum-e-017"
     },
     {
       "id": "colosseum-f-001",
@@ -702,25 +1378,41 @@
     },
     {
       "id": "colosseum-f-005",
-      "displayName": "jwt_tool",
+      "displayName": "jwt_tool Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/jwt-tool",
-      "source": "colosseum",
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
       "entry": {
         "argv": [
-          "python3",
-          "jwt_tool.py"
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-005"
         ]
-      }
+      },
+      "replaces": "jwt_tool",
+      "boxed": true,
+      "boxProfile": "colosseum-f-005"
     },
     {
       "id": "colosseum-f-006",
-      "displayName": "Kiterunner",
+      "displayName": "Kiterunner Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/kiterunner",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-006"
+        ]
+      },
+      "replaces": "Kiterunner",
+      "boxed": true,
+      "boxProfile": "colosseum-f-006"
     },
     {
       "id": "colosseum-f-007",
@@ -745,10 +1437,22 @@
     },
     {
       "id": "colosseum-f-010",
-      "displayName": "XSStrike",
-      "toolPath": "tools/colosseum/run-alongside/xsstrike",
+      "displayName": "XSStrike Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-010"
+        ]
+      },
+      "replaces": "XSStrike",
+      "boxed": true,
+      "boxProfile": "colosseum-f-010"
     },
     {
       "id": "colosseum-f-011",
@@ -757,11 +1461,22 @@
     },
     {
       "id": "colosseum-f-012",
-      "displayName": "Turbo Intruder",
+      "displayName": "Turbo Intruder Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/turbo-intruder",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-012"
+        ]
+      },
+      "replaces": "Turbo Intruder",
+      "boxed": true,
+      "boxProfile": "colosseum-f-012"
     },
     {
       "id": "colosseum-f-013",
@@ -773,18 +1488,41 @@
     },
     {
       "id": "colosseum-f-014",
-      "displayName": "NoSQLMap",
+      "displayName": "NoSQLMap Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/nosqlmap",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-014"
+        ]
+      },
+      "replaces": "NoSQLMap",
+      "boxed": true,
+      "boxProfile": "colosseum-f-014"
     },
     {
       "id": "colosseum-f-015",
-      "displayName": "LDAPFragger",
-      "toolPath": "tools/colosseum/run-alongside/ldapfragger",
+      "displayName": "LDAPFragger Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-015"
+        ]
+      },
+      "replaces": "LDAPFragger",
+      "boxed": true,
+      "boxProfile": "colosseum-f-015"
     },
     {
       "id": "colosseum-f-016",
@@ -793,19 +1531,41 @@
     },
     {
       "id": "colosseum-f-017",
-      "displayName": "ppfuzz",
+      "displayName": "ppfuzz Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ppfuzz",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-017"
+        ]
+      },
+      "replaces": "ppfuzz",
+      "boxed": true,
+      "boxProfile": "colosseum-f-017"
     },
     {
       "id": "colosseum-f-018",
-      "displayName": "SSRFmap",
+      "displayName": "SSRFmap Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ssrfmap",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-018"
+        ]
+      },
+      "replaces": "SSRFmap",
+      "boxed": true,
+      "boxProfile": "colosseum-f-018"
     },
     {
       "id": "colosseum-f-019",
@@ -847,11 +1607,22 @@
     },
     {
       "id": "colosseum-f-026",
-      "displayName": "Subzy / subjack",
+      "displayName": "Subzy / subjack Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/subjack",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-026"
+        ]
+      },
+      "replaces": "Subzy / subjack",
+      "boxed": true,
+      "boxProfile": "colosseum-f-026"
     },
     {
       "id": "colosseum-f-027",
@@ -870,11 +1641,22 @@
     },
     {
       "id": "colosseum-f-030",
-      "displayName": "Singularity of Origin",
+      "displayName": "Singularity of Origin Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/singularity",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-030"
+        ]
+      },
+      "replaces": "Singularity of Origin",
+      "boxed": true,
+      "boxProfile": "colosseum-f-030"
     },
     {
       "id": "colosseum-f-031",
@@ -883,11 +1665,22 @@
     },
     {
       "id": "colosseum-f-032",
-      "displayName": "ysoserial",
+      "displayName": "ysoserial Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ysoserial",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-032"
+        ]
+      },
+      "replaces": "ysoserial",
+      "boxed": true,
+      "boxProfile": "colosseum-f-032"
     },
     {
       "id": "colosseum-f-033",
@@ -909,19 +1702,41 @@
     },
     {
       "id": "colosseum-f-034",
-      "displayName": "phpggc",
+      "displayName": "phpggc Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/phpggc",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-034"
+        ]
+      },
+      "replaces": "phpggc",
+      "boxed": true,
+      "boxProfile": "colosseum-f-034"
     },
     {
       "id": "colosseum-f-035",
-      "displayName": "marshalsec",
+      "displayName": "marshalsec Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/marshalsec",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-035"
+        ]
+      },
+      "replaces": "marshalsec",
+      "boxed": true,
+      "boxProfile": "colosseum-f-035"
     },
     {
       "id": "colosseum-f-036",
@@ -935,111 +1750,269 @@
     },
     {
       "id": "colosseum-g-001",
-      "displayName": "TruffleHog",
+      "displayName": "TruffleHog Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/trufflehog",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-g-001"
+        ]
+      },
+      "replaces": "TruffleHog",
+      "boxed": true,
+      "boxProfile": "colosseum-g-001"
     },
     {
       "id": "colosseum-g-002",
-      "displayName": "Gitleaks",
+      "displayName": "Gitleaks Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/gitleaks",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-g-002"
+        ]
+      },
+      "replaces": "Gitleaks",
+      "boxed": true,
+      "boxProfile": "colosseum-g-002"
     },
     {
       "id": "colosseum-g-003",
-      "displayName": "GitRob",
-      "toolPath": "tools/colosseum/run-alongside/gitrob",
+      "displayName": "GitRob Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-g-003"
+        ]
+      },
+      "replaces": "GitRob",
+      "boxed": true,
+      "boxProfile": "colosseum-g-003"
     },
     {
       "id": "colosseum-g-004",
-      "displayName": "Confused",
-      "toolPath": "tools/colosseum/run-alongside/confused",
+      "displayName": "Confused Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-g-004"
+        ]
+      },
+      "replaces": "Confused",
+      "boxed": true,
+      "boxProfile": "colosseum-g-004"
     },
     {
       "id": "colosseum-h-001",
-      "displayName": "Peirates",
+      "displayName": "Peirates Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/peirates",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-001"
+        ]
+      },
+      "replaces": "Peirates",
+      "boxed": true,
+      "boxProfile": "colosseum-h-001"
     },
     {
       "id": "colosseum-h-002",
-      "displayName": "CDK",
+      "displayName": "CDK Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/cdk",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-002"
+        ]
+      },
+      "replaces": "CDK",
+      "boxed": true,
+      "boxProfile": "colosseum-h-002"
     },
     {
       "id": "colosseum-h-003",
-      "displayName": "kube-hunter",
-      "toolPath": "tools/colosseum/run-alongside/kube-hunter",
+      "displayName": "kube-hunter Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-003"
+        ]
+      },
+      "replaces": "kube-hunter",
+      "boxed": true,
+      "boxProfile": "colosseum-h-003"
     },
     {
       "id": "colosseum-h-004",
-      "displayName": "deepce",
-      "toolPath": "tools/colosseum/run-alongside/deepce",
+      "displayName": "deepce Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-004"
+        ]
+      },
+      "replaces": "deepce",
+      "boxed": true,
+      "boxProfile": "colosseum-h-004"
     },
     {
       "id": "colosseum-h-005",
-      "displayName": "CDK",
+      "displayName": "CDK Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/cdk",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-005"
+        ]
+      },
+      "replaces": "CDK",
+      "boxed": true,
+      "boxProfile": "colosseum-h-005"
     },
     {
       "id": "colosseum-h-006",
-      "displayName": "trivy-operator",
+      "displayName": "trivy-operator Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/trivy-operator",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-006"
+        ]
+      },
+      "replaces": "trivy-operator",
+      "boxed": true,
+      "boxProfile": "colosseum-h-006"
     },
     {
       "id": "colosseum-h-007",
-      "displayName": "Kubescape",
+      "displayName": "Kubescape Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/kubescape",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-007"
+        ]
+      },
+      "replaces": "Kubescape",
+      "boxed": true,
+      "boxProfile": "colosseum-h-007"
     },
     {
       "id": "colosseum-h-008",
-      "displayName": "ORAS",
+      "displayName": "ORAS Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/oras",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-008"
+        ]
+      },
+      "replaces": "ORAS",
+      "boxed": true,
+      "boxProfile": "colosseum-h-008"
     },
     {
       "id": "colosseum-h-009",
-      "displayName": "crane",
+      "displayName": "crane Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/crane",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-009"
+        ]
+      },
+      "replaces": "crane",
+      "boxed": true,
+      "boxProfile": "colosseum-h-009"
     },
     {
       "id": "colosseum-h-010",
-      "displayName": "Gato-X",
+      "displayName": "Gato-X Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/gato-x",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-010"
+        ]
+      },
+      "replaces": "Gato-X",
+      "boxed": true,
+      "boxProfile": "colosseum-h-010"
     },
     {
       "id": "colosseum-h-011",
@@ -1048,110 +2021,250 @@
     },
     {
       "id": "colosseum-h-012",
-      "displayName": "Dependency-Check",
+      "displayName": "Dependency-Check Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/dependency-check",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-012"
+        ]
+      },
+      "replaces": "Dependency-Check",
+      "boxed": true,
+      "boxProfile": "colosseum-h-012"
     },
     {
       "id": "colosseum-h-012-osv-scanner",
-      "displayName": "OSV-Scanner",
+      "displayName": "OSV-Scanner Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/osv-scanner",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-012-osv-scanner"
+        ]
+      },
+      "replaces": "OSV-Scanner",
+      "boxed": true,
+      "boxProfile": "colosseum-h-012-osv-scanner"
     },
     {
       "id": "colosseum-h-013",
-      "displayName": "Cosign",
+      "displayName": "Cosign Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/cosign",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-013"
+        ]
+      },
+      "replaces": "Cosign",
+      "boxed": true,
+      "boxProfile": "colosseum-h-013"
     },
     {
       "id": "colosseum-i-001",
-      "displayName": "PEASS-ng",
+      "displayName": "PEASS-ng Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/peass-ng",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-001"
+        ]
+      },
+      "replaces": "PEASS-ng",
+      "boxed": true,
+      "boxProfile": "colosseum-i-001"
     },
     {
       "id": "colosseum-i-002",
-      "displayName": "LinEnum",
-      "toolPath": "tools/colosseum/run-alongside/linenum",
+      "displayName": "LinEnum Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-002"
+        ]
+      },
+      "replaces": "LinEnum",
+      "boxed": true,
+      "boxProfile": "colosseum-i-002"
     },
     {
       "id": "colosseum-i-003",
-      "displayName": "marshalsec",
+      "displayName": "marshalsec Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/marshalsec",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-003"
+        ]
+      },
+      "replaces": "marshalsec",
+      "boxed": true,
+      "boxProfile": "colosseum-i-003"
     },
     {
       "id": "colosseum-i-004",
-      "displayName": "pspy",
+      "displayName": "pspy Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/pspy",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-004"
+        ]
+      },
+      "replaces": "pspy",
+      "boxed": true,
+      "boxProfile": "colosseum-i-004"
     },
     {
       "id": "colosseum-i-005",
-      "displayName": "Traitor",
-      "toolPath": "tools/colosseum/run-alongside/traitor",
+      "displayName": "Traitor Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-005"
+        ]
+      },
+      "replaces": "Traitor",
+      "boxed": true,
+      "boxProfile": "colosseum-i-005"
     },
     {
       "id": "colosseum-i-006",
       "displayName": "Sudoers Audit (Ronin)",
       "defaultStage": "device-protection",
       "form": "ronin",
-      "toolPath": "tools/ronin/sudoers-audit",
+      "toolPath": "tools/ronin/boxed-defense",
       "entry": {
         "argv": [
           "node",
-          "sudoers-audit.mjs"
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-006"
         ]
       },
       "source": "ronin",
-      "replaces": "Sudo_Killer"
+      "replaces": "Sudo_Killer",
+      "boxed": true,
+      "boxProfile": "colosseum-i-006"
     },
     {
       "id": "colosseum-i-007",
-      "displayName": "Chainbreaker",
+      "displayName": "Chainbreaker Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/chainbreaker",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-007"
+        ]
+      },
+      "replaces": "Chainbreaker",
+      "boxed": true,
+      "boxProfile": "colosseum-i-007"
     },
     {
       "id": "colosseum-i-008",
-      "displayName": "SwiftBelt",
-      "toolPath": "tools/colosseum/run-alongside/swiftbelt",
+      "displayName": "SwiftBelt Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-008"
+        ]
+      },
+      "replaces": "SwiftBelt",
+      "boxed": true,
+      "boxProfile": "colosseum-i-008"
     },
     {
       "id": "colosseum-i-009",
-      "displayName": "LaZagne",
-      "toolPath": "tools/colosseum/run-alongside/lazagne",
+      "displayName": "LaZagne Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-009"
+        ]
+      },
+      "replaces": "LaZagne",
+      "boxed": true,
+      "boxProfile": "colosseum-i-009"
     },
     {
       "id": "colosseum-i-010",
-      "displayName": "HackBrowserData",
+      "displayName": "HackBrowserData Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/hackbrowserdata",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-010"
+        ]
+      },
+      "replaces": "HackBrowserData",
+      "boxed": true,
+      "boxProfile": "colosseum-i-010"
     },
     {
       "id": "colosseum-i-011",
@@ -1160,19 +2273,41 @@
     },
     {
       "id": "colosseum-i-012",
-      "displayName": "SharpDPAPI",
+      "displayName": "SharpDPAPI Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/sharpdpapi",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-012"
+        ]
+      },
+      "replaces": "SharpDPAPI",
+      "boxed": true,
+      "boxProfile": "colosseum-i-012"
     },
     {
       "id": "colosseum-i-013",
-      "displayName": "dlinject",
+      "displayName": "dlinject Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/dlinject",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-013"
+        ]
+      },
+      "replaces": "dlinject",
+      "boxed": true,
+      "boxProfile": "colosseum-i-013"
     },
     {
       "id": "colosseum-i-014",
@@ -1181,66 +2316,155 @@
     },
     {
       "id": "colosseum-i-015",
-      "displayName": "Tracee",
+      "displayName": "Tracee Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/tracee",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-i-015"
+        ]
+      },
+      "replaces": "Tracee",
+      "boxed": true,
+      "boxProfile": "colosseum-i-015"
     },
     {
       "id": "colosseum-j-001",
-      "displayName": "Ligolo-ng",
+      "displayName": "Ligolo-ng Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/ligolo-ng",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-001"
+        ]
+      },
+      "replaces": "Ligolo-ng",
+      "boxed": true,
+      "boxProfile": "colosseum-j-001"
     },
     {
       "id": "colosseum-j-002",
-      "displayName": "Chisel",
+      "displayName": "Chisel Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/chisel",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-002"
+        ]
+      },
+      "replaces": "Chisel",
+      "boxed": true,
+      "boxProfile": "colosseum-j-002"
     },
     {
       "id": "colosseum-j-003",
-      "displayName": "sshuttle",
+      "displayName": "sshuttle Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sshuttle",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-003"
+        ]
+      },
+      "replaces": "sshuttle",
+      "boxed": true,
+      "boxProfile": "colosseum-j-003"
     },
     {
       "id": "colosseum-j-004",
-      "displayName": "Yersinia",
+      "displayName": "Yersinia Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/yersinia",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-004"
+        ]
+      },
+      "replaces": "Yersinia",
+      "boxed": true,
+      "boxProfile": "colosseum-j-004"
     },
     {
       "id": "colosseum-j-005",
-      "displayName": "bettercap",
+      "displayName": "bettercap Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/bettercap",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-005"
+        ]
+      },
+      "replaces": "bettercap",
+      "boxed": true,
+      "boxProfile": "colosseum-j-005"
     },
     {
       "id": "colosseum-j-006",
-      "displayName": "bettercap",
+      "displayName": "bettercap Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/bettercap",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-006"
+        ]
+      },
+      "replaces": "bettercap",
+      "boxed": true,
+      "boxProfile": "colosseum-j-006"
     },
     {
       "id": "colosseum-j-007",
-      "displayName": "macchanger",
-      "toolPath": "tools/colosseum/run-alongside/macchanger",
+      "displayName": "macchanger Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-007"
+        ]
+      },
+      "replaces": "macchanger",
+      "boxed": true,
+      "boxProfile": "colosseum-j-007"
     },
     {
       "id": "colosseum-j-008",
@@ -1269,18 +2493,41 @@
     },
     {
       "id": "colosseum-j-011",
-      "displayName": "arp-scan",
+      "displayName": "arp-scan Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/arp-scan",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-011"
+        ]
+      },
+      "replaces": "arp-scan",
+      "boxed": true,
+      "boxProfile": "colosseum-j-011"
     },
     {
       "id": "colosseum-j-012",
-      "displayName": "fierce",
-      "toolPath": "tools/colosseum/run-alongside/fierce",
+      "displayName": "fierce Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-012"
+        ]
+      },
+      "replaces": "fierce",
+      "boxed": true,
+      "boxProfile": "colosseum-j-012"
     },
     {
       "id": "colosseum-j-013",
@@ -1298,59 +2545,136 @@
     },
     {
       "id": "colosseum-j-014",
-      "displayName": "THC-IPv6",
+      "displayName": "THC-IPv6 Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/thc-ipv6",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-014"
+        ]
+      },
+      "replaces": "THC-IPv6",
+      "boxed": true,
+      "boxProfile": "colosseum-j-014"
     },
     {
       "id": "colosseum-j-015",
-      "displayName": "dnschef",
+      "displayName": "dnschef Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/dnschef",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-015"
+        ]
+      },
+      "replaces": "dnschef",
+      "boxed": true,
+      "boxProfile": "colosseum-j-015"
     },
     {
       "id": "colosseum-j-016",
-      "displayName": "GoBGP",
+      "displayName": "GoBGP Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/gobgp",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-016"
+        ]
+      },
+      "replaces": "GoBGP",
+      "boxed": true,
+      "boxProfile": "colosseum-j-016"
     },
     {
       "id": "colosseum-k-001",
-      "displayName": "Aircrack-ng",
+      "displayName": "Aircrack-ng Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/aircrack-ng",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-001"
+        ]
+      },
+      "replaces": "Aircrack-ng",
+      "boxed": true,
+      "boxProfile": "colosseum-k-001"
     },
     {
       "id": "colosseum-k-002",
-      "displayName": "hcxdumptool",
+      "displayName": "hcxdumptool Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/hcxdumptool",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-002"
+        ]
+      },
+      "replaces": "hcxdumptool",
+      "boxed": true,
+      "boxProfile": "colosseum-k-002"
     },
     {
       "id": "colosseum-k-003",
-      "displayName": "Wifiphisher",
+      "displayName": "Wifiphisher Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/wifiphisher",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-003"
+        ]
+      },
+      "replaces": "Wifiphisher",
+      "boxed": true,
+      "boxProfile": "colosseum-k-003"
     },
     {
       "id": "colosseum-k-004",
-      "displayName": "GNU Radio",
+      "displayName": "GNU Radio Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/gnuradio",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-004"
+        ]
+      },
+      "replaces": "GNU Radio",
+      "boxed": true,
+      "boxProfile": "colosseum-k-004"
     },
     {
       "id": "colosseum-k-005",
@@ -1364,104 +2688,250 @@
     },
     {
       "id": "colosseum-k-007",
-      "displayName": "SatDump",
+      "displayName": "SatDump Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/satdump",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-007"
+        ]
+      },
+      "replaces": "SatDump",
+      "boxed": true,
+      "boxProfile": "colosseum-k-007"
     },
     {
       "id": "colosseum-k-008",
-      "displayName": "Dump1090",
+      "displayName": "Dump1090 Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/dump1090",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-008"
+        ]
+      },
+      "replaces": "Dump1090",
+      "boxed": true,
+      "boxProfile": "colosseum-k-008"
     },
     {
       "id": "colosseum-k-009",
-      "displayName": "gr-iridium",
+      "displayName": "gr-iridium Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/gr-iridium",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-009"
+        ]
+      },
+      "replaces": "gr-iridium",
+      "boxed": true,
+      "boxProfile": "colosseum-k-009"
     },
     {
       "id": "colosseum-k-010",
-      "displayName": "AIS-catcher",
+      "displayName": "AIS-catcher Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/ais-catcher",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-010"
+        ]
+      },
+      "replaces": "AIS-catcher",
+      "boxed": true,
+      "boxProfile": "colosseum-k-010"
     },
     {
       "id": "colosseum-k-011",
-      "displayName": "rtlamr",
+      "displayName": "rtlamr Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/rtlamr",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-011"
+        ]
+      },
+      "replaces": "rtlamr",
+      "boxed": true,
+      "boxProfile": "colosseum-k-011"
     },
     {
       "id": "colosseum-k-012",
-      "displayName": "gps-sdr-sim (shielded lab only)",
-      "toolPath": "tools/colosseum/run-alongside/gps-sdr-sim",
+      "displayName": "gps-sdr-sim (shielded lab only) Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-k-012"
+        ]
+      },
+      "replaces": "gps-sdr-sim (shielded lab only)",
+      "boxed": true,
+      "boxProfile": "colosseum-k-012"
     },
     {
       "id": "colosseum-l-001",
-      "displayName": "MobSF",
+      "displayName": "MobSF Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/mobsf",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-l-001"
+        ]
+      },
+      "replaces": "MobSF",
+      "boxed": true,
+      "boxProfile": "colosseum-l-001"
     },
     {
       "id": "colosseum-l-002",
-      "displayName": "Frida",
+      "displayName": "Frida Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/frida",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-l-002"
+        ]
+      },
+      "replaces": "Frida",
+      "boxed": true,
+      "boxProfile": "colosseum-l-002"
     },
     {
       "id": "colosseum-l-003",
-      "displayName": "Objection",
+      "displayName": "Objection Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/objection",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-l-003"
+        ]
+      },
+      "replaces": "Objection",
+      "boxed": true,
+      "boxProfile": "colosseum-l-003"
     },
     {
       "id": "colosseum-m-001",
-      "displayName": "ISF",
-      "toolPath": "tools/colosseum/run-alongside/isf",
+      "displayName": "ISF Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-m-001"
+        ]
+      },
+      "replaces": "ISF",
+      "boxed": true,
+      "boxProfile": "colosseum-m-001"
     },
     {
       "id": "colosseum-m-002",
-      "displayName": "PLCScan",
-      "toolPath": "tools/colosseum/run-alongside/plcscan",
+      "displayName": "PLCScan Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-m-002"
+        ]
+      },
+      "replaces": "PLCScan",
+      "boxed": true,
+      "boxProfile": "colosseum-m-002"
     },
     {
       "id": "colosseum-m-003",
-      "displayName": "BAC0",
+      "displayName": "BAC0 Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/bac0",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-m-003"
+        ]
+      },
+      "replaces": "BAC0",
+      "boxed": true,
+      "boxProfile": "colosseum-m-003"
     },
     {
       "id": "colosseum-m-004",
-      "displayName": "KNXmap",
+      "displayName": "KNXmap Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/knxmap",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-m-004"
+        ]
+      },
+      "replaces": "KNXmap",
+      "boxed": true,
+      "boxProfile": "colosseum-m-004"
     },
     {
       "id": "colosseum-o-001",
@@ -1470,86 +2940,212 @@
     },
     {
       "id": "colosseum-o-002",
-      "displayName": "PyExfil",
+      "displayName": "PyExfil Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pyexfil",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-002"
+        ]
+      },
+      "replaces": "PyExfil",
+      "boxed": true,
+      "boxProfile": "colosseum-o-002"
     },
     {
       "id": "colosseum-o-003",
-      "displayName": "dnscat2",
+      "displayName": "dnscat2 Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/dnscat2",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-003"
+        ]
+      },
+      "replaces": "dnscat2",
+      "boxed": true,
+      "boxProfile": "colosseum-o-003"
     },
     {
       "id": "colosseum-o-004",
-      "displayName": "godoh",
-      "toolPath": "tools/colosseum/run-alongside/godoh",
+      "displayName": "godoh Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-004"
+        ]
+      },
+      "replaces": "godoh",
+      "boxed": true,
+      "boxProfile": "colosseum-o-004"
     },
     {
       "id": "colosseum-o-005",
-      "displayName": "Steghide",
-      "toolPath": "tools/colosseum/run-alongside/steghide",
+      "displayName": "Steghide Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-005"
+        ]
+      },
+      "replaces": "Steghide",
+      "boxed": true,
+      "boxProfile": "colosseum-o-005"
     },
     {
       "id": "colosseum-o-006",
-      "displayName": "Cloakify",
-      "toolPath": "tools/colosseum/run-alongside/cloakify",
+      "displayName": "Cloakify Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-006"
+        ]
+      },
+      "replaces": "Cloakify",
+      "boxed": true,
+      "boxProfile": "colosseum-o-006"
     },
     {
       "id": "colosseum-o-007",
-      "displayName": "quiet",
-      "toolPath": "tools/colosseum/run-alongside/quiet",
+      "displayName": "quiet Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-007"
+        ]
+      },
+      "replaces": "quiet",
+      "boxed": true,
+      "boxProfile": "colosseum-o-007"
     },
     {
       "id": "colosseum-o-008",
-      "displayName": "ggwave",
-      "toolPath": "tools/colosseum/run-alongside/ggwave",
+      "displayName": "ggwave Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-o-008"
+        ]
+      },
+      "replaces": "ggwave",
+      "boxed": true,
+      "boxProfile": "colosseum-o-008"
     },
     {
       "id": "colosseum-p-001",
-      "displayName": "AFL++",
+      "displayName": "AFL++ Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/aflplusplus",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-p-001"
+        ]
+      },
+      "replaces": "AFL++",
+      "boxed": true,
+      "boxProfile": "colosseum-p-001"
     },
     {
       "id": "colosseum-p-002",
-      "displayName": "honggfuzz",
+      "displayName": "honggfuzz Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/honggfuzz",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-p-002"
+        ]
+      },
+      "replaces": "honggfuzz",
+      "boxed": true,
+      "boxProfile": "colosseum-p-002"
     },
     {
       "id": "colosseum-p-003",
-      "displayName": "LibAFL",
+      "displayName": "LibAFL Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/libafl",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-p-003"
+        ]
+      },
+      "replaces": "LibAFL",
+      "boxed": true,
+      "boxProfile": "colosseum-p-003"
     },
     {
       "id": "colosseum-q-001",
-      "displayName": "SpiderFoot",
+      "displayName": "SpiderFoot Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/spiderfoot",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-q-001"
+        ]
+      },
+      "replaces": "SpiderFoot",
+      "boxed": true,
+      "boxProfile": "colosseum-q-001"
     },
     {
       "id": "colosseum-q-002",
@@ -1558,50 +3154,117 @@
     },
     {
       "id": "colosseum-q-003",
-      "displayName": "Maigret",
+      "displayName": "Maigret Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/maigret",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-q-003"
+        ]
+      },
+      "replaces": "Maigret",
+      "boxed": true,
+      "boxProfile": "colosseum-q-003"
     },
     {
       "id": "colosseum-q-004",
-      "displayName": "Sherlock",
-      "toolPath": "tools/colosseum/run-alongside/sherlock",
+      "displayName": "Sherlock Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "armor-scan",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-q-004"
+        ]
+      },
+      "replaces": "Sherlock",
+      "boxed": true,
+      "boxProfile": "colosseum-q-004"
     },
     {
       "id": "colosseum-r-001",
-      "displayName": "Evilginx",
+      "displayName": "Evilginx Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/evilginx",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-001"
+        ]
+      },
+      "replaces": "Evilginx",
+      "boxed": true,
+      "boxProfile": "colosseum-r-001"
     },
     {
       "id": "colosseum-r-002",
-      "displayName": "GoPhish",
+      "displayName": "GoPhish Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/gophish",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-002"
+        ]
+      },
+      "replaces": "GoPhish",
+      "boxed": true,
+      "boxProfile": "colosseum-r-002"
     },
     {
       "id": "colosseum-r-003",
-      "displayName": "FaceFusion",
+      "displayName": "FaceFusion Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/facefusion",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-003"
+        ]
+      },
+      "replaces": "FaceFusion",
+      "boxed": true,
+      "boxProfile": "colosseum-r-003"
     },
     {
       "id": "colosseum-r-004",
-      "displayName": "RVC",
+      "displayName": "RVC Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/rvc",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-r-004"
+        ]
+      },
+      "replaces": "RVC",
+      "boxed": true,
+      "boxProfile": "colosseum-r-004"
     },
     {
       "id": "colosseum-r-005",
@@ -1625,35 +3288,79 @@
     },
     {
       "id": "colosseum-s-003",
-      "displayName": "PRET",
+      "displayName": "PRET Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/pret",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-003"
+        ]
+      },
+      "replaces": "PRET",
+      "boxed": true,
+      "boxProfile": "colosseum-s-003"
     },
     {
       "id": "colosseum-s-004",
-      "displayName": "SIPVicious",
+      "displayName": "SIPVicious Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sipvicious",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-004"
+        ]
+      },
+      "replaces": "SIPVicious",
+      "boxed": true,
+      "boxProfile": "colosseum-s-004"
     },
     {
       "id": "colosseum-s-005",
-      "displayName": "PyDicom",
+      "displayName": "PyDicom Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pydicom",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-005"
+        ]
+      },
+      "replaces": "PyDicom",
+      "boxed": true,
+      "boxProfile": "colosseum-s-005"
     },
     {
       "id": "colosseum-s-006",
-      "displayName": "HL7apy",
+      "displayName": "HL7apy Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/hl7apy",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-006"
+        ]
+      },
+      "replaces": "HL7apy",
+      "boxed": true,
+      "boxProfile": "colosseum-s-006"
     },
     {
       "id": "colosseum-s-007",
@@ -1662,11 +3369,22 @@
     },
     {
       "id": "colosseum-s-008",
-      "displayName": "PyISO8583",
+      "displayName": "PyISO8583 Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/pyiso8583",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-s-008"
+        ]
+      },
+      "replaces": "PyISO8583",
+      "boxed": true,
+      "boxProfile": "colosseum-s-008"
     },
     {
       "id": "colosseum-s-009",
@@ -1710,11 +3428,22 @@
     },
     {
       "id": "colosseum-t-007",
-      "displayName": "PCILeech",
+      "displayName": "PCILeech Artifact Analysis (Ronin)",
       "defaultStage": "device-protection",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/pcileech",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-007"
+        ]
+      },
+      "replaces": "PCILeech",
+      "boxed": true,
+      "boxProfile": "colosseum-t-007"
     },
     {
       "id": "colosseum-t-008",
@@ -1723,10 +3452,22 @@
     },
     {
       "id": "colosseum-t-009",
-      "displayName": "Hak5 (Rubber Ducky / Bash Bunny)",
-      "toolPath": "tools/colosseum/run-alongside/hak5",
+      "displayName": "Hak5 (Rubber Ducky / Bash Bunny) Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "device-protection",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-t-009"
+        ]
+      },
+      "replaces": "Hak5 (Rubber Ducky / Bash Bunny)",
+      "boxed": true,
+      "boxProfile": "colosseum-t-009"
     },
     {
       "id": "colosseum-t-010",
@@ -1790,10 +3531,22 @@
     },
     {
       "id": "colosseum-u-004",
-      "displayName": "SigPloit",
-      "toolPath": "tools/colosseum/run-alongside/sigploit",
+      "displayName": "SigPloit Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "sandbox-review",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-004"
+        ]
+      },
+      "replaces": "SigPloit",
+      "boxed": true,
+      "boxProfile": "colosseum-u-004"
     },
     {
       "id": "colosseum-u-005",
@@ -1807,25 +3560,60 @@
     },
     {
       "id": "colosseum-v-001",
-      "displayName": "RsaCtfTool",
+      "displayName": "RsaCtfTool Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/rsactftool",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-001"
+        ]
+      },
+      "replaces": "RsaCtfTool",
+      "boxed": true,
+      "boxProfile": "colosseum-v-001"
     },
     {
       "id": "colosseum-v-002",
-      "displayName": "PadBuster",
-      "toolPath": "tools/colosseum/run-alongside/padbuster",
+      "displayName": "PadBuster Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "rea",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-002"
+        ]
+      },
+      "replaces": "PadBuster",
+      "boxed": true,
+      "boxProfile": "colosseum-v-002"
     },
     {
       "id": "colosseum-v-003",
-      "displayName": "Untwister",
-      "toolPath": "tools/colosseum/run-alongside/untwister",
+      "displayName": "Untwister Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "rea",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-003"
+        ]
+      },
+      "replaces": "Untwister",
+      "boxed": true,
+      "boxProfile": "colosseum-v-003"
     },
     {
       "id": "colosseum-v-004",
@@ -1839,72 +3627,174 @@
     },
     {
       "id": "colosseum-v-006",
-      "displayName": "CHIPSEC",
+      "displayName": "CHIPSEC Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/chipsec",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-006"
+        ]
+      },
+      "replaces": "CHIPSEC",
+      "boxed": true,
+      "boxProfile": "colosseum-v-006"
     },
     {
       "id": "colosseum-v-007",
-      "displayName": "Honeyscanner",
+      "displayName": "Honeyscanner Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/honeyscanner",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-007"
+        ]
+      },
+      "replaces": "Honeyscanner",
+      "boxed": true,
+      "boxProfile": "colosseum-v-007"
     },
     {
       "id": "colosseum-v-008",
-      "displayName": "Slither",
+      "displayName": "Slither Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/slither",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-008"
+        ]
+      },
+      "replaces": "Slither",
+      "boxed": true,
+      "boxProfile": "colosseum-v-008"
     },
     {
       "id": "colosseum-v-009",
-      "displayName": "Foundry",
+      "displayName": "Foundry Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/foundry",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-009"
+        ]
+      },
+      "replaces": "Foundry",
+      "boxed": true,
+      "boxProfile": "colosseum-v-009"
     },
     {
       "id": "colosseum-v-010",
-      "displayName": "Mythril",
-      "toolPath": "tools/colosseum/run-alongside/mythril",
+      "displayName": "Mythril Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "rea",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-010"
+        ]
+      },
+      "replaces": "Mythril",
+      "boxed": true,
+      "boxProfile": "colosseum-v-010"
     },
     {
       "id": "colosseum-v-011",
-      "displayName": "CRXcavator",
-      "toolPath": "tools/colosseum/run-alongside/crxcavator",
+      "displayName": "CRXcavator Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "rea",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-011"
+        ]
+      },
+      "replaces": "CRXcavator",
+      "boxed": true,
+      "boxProfile": "colosseum-v-011"
     },
     {
       "id": "colosseum-v-012",
-      "displayName": "ExtAnalysis",
-      "toolPath": "tools/colosseum/run-alongside/extanalysis",
+      "displayName": "ExtAnalysis Artifact Analysis (Ronin)",
+      "toolPath": "tools/ronin/boxed-defense",
       "defaultStage": "rea",
-      "form": "run-alongside"
+      "form": "ronin",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-012"
+        ]
+      },
+      "replaces": "ExtAnalysis",
+      "boxed": true,
+      "boxProfile": "colosseum-v-012"
     },
     {
       "id": "colosseum-v-013",
-      "displayName": "ILSpy",
+      "displayName": "ILSpy Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ilspy",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-013"
+        ]
+      },
+      "replaces": "ILSpy",
+      "boxed": true,
+      "boxProfile": "colosseum-v-013"
     },
     {
       "id": "colosseum-v-013-dnspyex",
-      "displayName": "dnSpyEx",
+      "displayName": "dnSpyEx Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/dnspyex",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-013-dnspyex"
+        ]
+      },
+      "replaces": "dnSpyEx",
+      "boxed": true,
+      "boxProfile": "colosseum-v-013-dnspyex"
     },
     {
       "id": "colosseum-v-014",
@@ -1913,19 +3803,41 @@
     },
     {
       "id": "colosseum-v-015",
-      "displayName": "Volatility 3",
+      "displayName": "Volatility 3 Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/volatility3",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-015"
+        ]
+      },
+      "replaces": "Volatility 3",
+      "boxed": true,
+      "boxProfile": "colosseum-v-015"
     },
     {
       "id": "colosseum-v-016",
-      "displayName": "RegRipper",
+      "displayName": "RegRipper Artifact Analysis (Ronin)",
       "defaultStage": "rea",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/regripper",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-v-016"
+        ]
+      },
+      "replaces": "RegRipper",
+      "boxed": true,
+      "boxProfile": "colosseum-v-016"
     },
     {
       "id": "colosseum-v-017",
@@ -1964,27 +3876,60 @@
     },
     {
       "id": "colosseum-c-001-sharphound",
-      "displayName": "SharpHound",
+      "displayName": "SharpHound Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/sharphound",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-c-001-sharphound"
+        ]
+      },
+      "replaces": "SharpHound",
+      "boxed": true,
+      "boxProfile": "colosseum-c-001-sharphound"
     },
     {
       "id": "colosseum-h-013-rekor",
-      "displayName": "Rekor",
+      "displayName": "Rekor Artifact Analysis (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/rekor",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-h-013-rekor"
+        ]
+      },
+      "replaces": "Rekor",
+      "boxed": true,
+      "boxProfile": "colosseum-h-013-rekor"
     },
     {
       "id": "colosseum-u-005-sros2",
-      "displayName": "SROS2",
+      "displayName": "SROS2 Artifact Analysis (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/sros2",
-      "source": "colosseum"
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-u-005-sros2"
+        ]
+      },
+      "replaces": "SROS2",
+      "boxed": true,
+      "boxProfile": "colosseum-u-005-sros2"
     }
   ],
   "sources": [

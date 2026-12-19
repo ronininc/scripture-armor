@@ -4,59 +4,59 @@
   "deny": [
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_arm64.bin",
-      "reason": "Sliver macOS implant stager (Mach-O arm64) \u2014 payload, effectively a backdoor; unsignable"
+      "reason": "Sliver macOS implant stager (Mach-O arm64) — payload, effectively a backdoor; unsignable"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/beignet/internal/stager/stager_darwin_amd64.bin",
-      "reason": "Sliver macOS implant stager (Mach-O x86_64) \u2014 payload, effectively a backdoor; unsignable"
+      "reason": "Sliver macOS implant stager (Mach-O x86_64) — payload, effectively a backdoor; unsignable"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_arm64.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
+      "reason": "Sliver Linux stage-0 loader shellcode — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_amd64.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
+      "reason": "Sliver Linux stage-0 loader shellcode — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/vendor/github.com/sliverarmory/malasada/internal/stage0/stage0_linux_386.bin",
-      "reason": "Sliver Linux stage-0 loader shellcode \u2014 payload"
+      "reason": "Sliver Linux stage-0 loader shellcode — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-tcp.x64.bin",
-      "reason": "Meterpreter reverse-TCP shellcode (encoder test data) \u2014 payload"
+      "reason": "Meterpreter reverse-TCP shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-meterpreter-reverse-http.x86.bin",
-      "reason": "Meterpreter reverse-HTTP shellcode (encoder test data) \u2014 payload"
+      "reason": "Meterpreter reverse-HTTP shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/sgn/testdata/windows-exec-calc.x64.bin",
-      "reason": "Raw shellcode (encoder test data) \u2014 payload"
+      "reason": "Raw shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-calc.bin",
-      "reason": "Raw shellcode (encoder test data) \u2014 payload"
+      "reason": "Raw shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/windows-x64-exec-notepad.bin",
-      "reason": "Raw shellcode (encoder test data) \u2014 payload"
+      "reason": "Raw shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-echo.bin",
-      "reason": "Raw shellcode (encoder test data) \u2014 payload"
+      "reason": "Raw shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/run-alongside/sliver/server/encoders/shellcode/amd64/testdata/linux-x64-exec-binsh.bin",
-      "reason": "Raw /bin/sh shellcode (encoder test data) \u2014 payload"
+      "reason": "Raw /bin/sh shellcode (encoder test data) — payload"
     },
     {
       "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/darwin/test_upx_header_changed",
-      "reason": "Third-party UPX-packed binary with a deliberately corrupted header \u2014 unsignable; replaced by the Ronin-authored generator fixtures/upx-tamper/upx-tamper-fixture.mjs"
+      "reason": "Third-party UPX-packed binary with a deliberately corrupted header — unsignable; replaced by the Ronin-authored generator fixtures/upx-tamper/upx-tamper-fixture.mjs"
     },
     {
       "path": "tools/colosseum/foldable/atomic-red-team/atomics/T1027.002/bin/linux/test_upx_header_changed",
-      "reason": "Linux twin of the corrupted-header UPX artifact \u2014 replaced by the same Ronin-authored generator"
+      "reason": "Linux twin of the corrupted-header UPX artifact — replaced by the same Ronin-authored generator"
     },
     {
       "path": "tools/colosseum/foldable/lsassy/lsassy/dumpmethod/mirrordump_embedded.py",
@@ -125,6 +125,674 @@
     {
       "path": "tools/colosseum/foldable/ysoserial-net/ysoserial/dlls",
       "reason": "bundled third-party and patched Microsoft assemblies used to build gadget chains; replaced by Ronin .NET deserialization detector"
+    },
+    {
+      "path": "tools/colosseum/foldable/aadinternals",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/art",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/bloodhound",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/bloodyad",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/caldera",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/cdk",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/certipy",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/chisel",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/cloudenum",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/cloudfox",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/cosign",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/crane",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/dependency-check",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/dlinject",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/dnscat2",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/dnschef",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/evilginx",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/foundry",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/garak",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/gato-x",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/gitleaks",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/gobgp",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/godpotato",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/gophish",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/graphrunner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/hackbrowserdata",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/hcxdumptool",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/hl7apy",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/honeyscanner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/honggfuzz",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/ilspy",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/impacket",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/krbrelayx",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/kubescape",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/libafl",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/maigret",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/mailsniper",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/marshalsec",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/mfasweep",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/mythic",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/oras",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/osv-scanner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pacu",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/phpggc",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pipeviewer",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/ppfuzz",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/privesccheck",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/prowler",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pydicom",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pyexfil",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pygpoabuse",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pyiso8583",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pypykatz",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/pyrit",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/regripper",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/rekor",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/roadtools",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/rsactftool",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/rubeus",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/rvc",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/s3scanner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/seatbelt",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/sharpdpapi",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/spiderfoot",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/sros2",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/ssrfmap",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/subjack",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/syswhispers3",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/tracee",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/trivy-operator",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/ysoserial",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/aflplusplus",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/aircrack-ng",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ais-catcher",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/arp-scan",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/aws-consoler",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/bac0",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/bettercap",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/chainbreaker",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/chipsec",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/cloakify",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/coercer",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/confused",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/counterfit",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/crxcavator",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/deepce",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/dnspyex",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/donpapi",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/dump1090",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/extanalysis",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/facefusion",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/fierce",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/frida",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ggwave",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/gitrob",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/gmsadumper",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/gnuradio",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/godoh",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/gps-sdr-sim",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/gr-iridium",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/grouper2",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/hak5",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/infection-monkey",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/invoke-obfuscation",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/isf",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/juicypotatong",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/jwt-tool",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/kiterunner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/knxmap",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/kube-hunter",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/lazagne",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ldapfragger",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ligolo-ng",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/linenum",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/maad-af",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/macchanger",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/manspider",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/mitm6",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/mobsf",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/mythril",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/nosqlmap",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/objection",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/padbuster",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pcileech",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/peass-ng",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/peirates",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pkinittools",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/plcscan",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/powerview",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pret",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pspy",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pxethief",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/pywhisker",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/quiet",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/robber",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/rtlamr",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/satdump",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sccmhunter",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/scoutsuite",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sharphound",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sharpsccm",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sharpview",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sherlock",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sigploit",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/singularity",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sipvicious",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/skyark",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/slither",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sliver",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/snaffler",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ssh-snake",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/sshuttle",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/steghide",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/swiftbelt",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/terminus",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/thc-ipv6",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/tokentactics",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/traitor",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/trufflehog",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/turbo-intruder",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/untwister",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/vectr",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/volatility3",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/webclientservicescanner",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/wifiphisher",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/xsstrike",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/yersinia",
+      "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
     }
   ],
   "denyDirsNamed": [

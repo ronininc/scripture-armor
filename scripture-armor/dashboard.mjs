@@ -18,7 +18,7 @@ import {recordBlocklistVerdicts, readBlocklistLog} from './blocklist-feed.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
-import {runArsenalPass} from './arsenal-runner.mjs';
+import {runArsenalPass, arsenalHumanGateAccepted} from './arsenal-runner.mjs';
 import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -611,8 +611,20 @@ async function webTestResponse(input,res) {
       let localModel = { analyzed: 0, failed: 0, skipped: 0, model: null, findings: [] };
       try {
         checkpoint('arsenal');
+        const humanGate = input.arsenalHumanGate && typeof input.arsenalHumanGate === 'object' ? input.arsenalHumanGate : {
+          confirmed: input.arsenalConfirm === 'RUN_ARSENAL_PASS',
+          token: typeof input.arsenalConfirm === 'string' ? input.arsenalConfirm : '',
+          intake: typeof input.humanIntake === 'string' ? input.humanIntake : '',
+          source: typeof input.intakeSource === 'string' ? input.intakeSource : '',
+        };
+        if (!arsenalHumanGateAccepted(humanGate)) {
+          term('[arsenal] withheld — explicit human confirmation of manual intake is required.');
+          feed('arsenal', 'The arsenal pass was withheld: pasteboard scan-on-copy and unconfirmed bar submit cannot start it. Confirm manual intake to run the boxed arsenal.');
+          arsenal = { ran: 0, verified: 0, skipped: TOOL_REGISTRY.tools.filter((tool) => tool.toolPath).length, failed: 0, needsRuntimeIds: [], gated: true };
+        } else {
         term('[arsenal] calling the full arsenal in sequence…');
-        arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
+        arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, humanGate, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
+        }
         // Local-model lane: cover needs-runtime skips by analyzing already-
         // collected artifacts with an abliterated local model only. Read-only;
         // never attacks the target. Counts as analyzed (not a silent skip).

@@ -8,5 +8,1223 @@
       "std"
     ],
     "note": "dnsrecon CLI verified in dnsrecon/cli.py ( -d/--domain ). std enum only; no AXFR/brute forced here."
+  },
+  "colosseum-a-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-b-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-b-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-b-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-b-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-b-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-b-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-b-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-b-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-014-sccmhunter": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-014-sccmhunter",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-017": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-017",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-018": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-018",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-020": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-020",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-023": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-023",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-026": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-026",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-027": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-027",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-028": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-028",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-029": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-029",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-032": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-032",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-037": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-037",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-038": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-038",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-039": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-039",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-040": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-040",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-041": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-041",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-042": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-042",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-e-017": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-e-017",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-017": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-017",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-018": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-018",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-026": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-026",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-030": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-030",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-032": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-032",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-034": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-034",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-035": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-035",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-g-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-g-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-g-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-g-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-g-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-g-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-g-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-g-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-012-osv-scanner": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-012-osv-scanner",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-i-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-i-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-014": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-014",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-k-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-k-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-l-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-l-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-l-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-l-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-l-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-l-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-m-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-m-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-m-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-m-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-m-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-m-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-m-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-m-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-o-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-o-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-p-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-p-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-p-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-p-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-p-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-p-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-q-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-q-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-q-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-q-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-q-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-q-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-r-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-r-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-r-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-r-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-r-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-s-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-s-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-s-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-s-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-s-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-s-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-t-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-t-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-t-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-u-004": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-004",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-001": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-001",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-003": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-003",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-006": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-006",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-007": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-007",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-008": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-008",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-011": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-011",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-012": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-012",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-013": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-013",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-013-dnspyex": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-013-dnspyex",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-015": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-015",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-v-016": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-v-016",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-c-001-sharphound": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-c-001-sharphound",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-h-013-rekor": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-h-013-rekor",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-u-005-sros2": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-u-005-sros2",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
   }
 }

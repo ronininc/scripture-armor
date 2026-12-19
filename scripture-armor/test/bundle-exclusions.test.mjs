@@ -45,8 +45,14 @@ test('staging removes excluded payloads from the copy, never the source, and kee
 test('a renamed or newly vendored payload of an excluded class refuses the release', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-excl-guard-'));
   try {
-    touch(path.join(out, 'tools/colosseum/run-alongside/sliver/vendor/x/stager_windows_amd64.bin'));
+    touch(path.join(out, 'tools/colosseum/run-alongside/dnsrecon/vendor/x/stager_windows_amd64.bin'));
     assert.throws(() => applyBundleExclusions(out, manifest), /excluded payload class still in the staged bundle/);
+    const sliver = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-excl-sliver-'));
+    try {
+      touch(path.join(sliver, 'tools/colosseum/run-alongside/sliver/vendor/x/stager_windows_amd64.bin'));
+      applyBundleExclusions(sliver, manifest);
+      assert.equal(fs.existsSync(path.join(sliver, 'tools/colosseum/run-alongside/sliver')), false);
+    } finally { fs.rmSync(sliver, { recursive: true, force: true }); }
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -118,7 +124,7 @@ test('opaque prebuilt executables (ELF / PE / Mach-O) never stay in the staged a
   const { applyBundleExclusions, loadBundleExcludeManifest, loadBundleAllowlist, executableMagic, verifyStagedAllowlist } = await import('../build-standalone.mjs');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-magic-'));
   try {
-    const T = 'tools/colosseum/run-alongside/sliver/';
+    const T = 'tools/colosseum/run-alongside/dnsrecon/';
     const put = (n, bytes) => { touch(path.join(out, T + n)); fs.writeFileSync(path.join(out, T + n), bytes); };
     put('a.elf', Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]));
     put('b.exe', Buffer.from('MZ\x90\x00rest', 'latin1'));

@@ -14,10 +14,11 @@ if (argv.includes('--help') || argv.includes('-h')) {
   process.stdout.write(`Ronin isolation scanner box (PQC-sealed, read-only)\n  --module <${MODULE_IDS.join('|')}>  (default: all)\n  --sample <path>   authorized file/folder to place in the box (repeatable)\n  --json            machine output\nBox: ${boxAvailability().ok ? 'available' : boxAvailability().reason}\n`);
   process.exit(0);
 }
-const mods = []; const sampleArgs = [];
+const mods = []; const sampleArgs = []; const workerArgs = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--module') mods.push(argv[++i]);
   else if (argv[i] === '--sample') sampleArgs.push(argv[++i]);
+  else if (argv[i] === '--profile') { workerArgs.push('--profile', argv[++i]); }
 }
 function readSamples(p) {
   const st = fs.lstatSync(p);
@@ -30,7 +31,7 @@ function readSamples(p) {
 }
 const samples = sampleArgs.length ? sampleArgs.flatMap(readSamples) : builtinSamples();
 const results = [];
-for (const m of mods.length ? mods : MODULE_IDS) results.push(await runInBox({ module: m, samples }));
+for (const m of mods.length ? mods : MODULE_IDS) results.push(await runInBox({ module: m, samples, workerArgs: m === 'boxed-defense' ? workerArgs : [] }));
 if (argv.includes('--json')) process.stdout.write(JSON.stringify(results, null, 2) + '\n');
 else for (const r of results) {
   process.stdout.write(`\n[${r.module}] ${r.attempted ? (r.contained ? 'contained' : 'BOX ESCAPE — result refused') : 'not run: ' + r.reason}\n`);

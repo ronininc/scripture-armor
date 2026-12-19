@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSudoers, auditParsed, permissionFindings, auditPaths, logicalLines, LOADER_ENV_VARS } from '../tools/ronin/sudoers-audit/sudoers-audit.mjs';
-import { probeEntryPoint, runArsenalPass } from '../arsenal-runner.mjs';
+import { probeEntryPoint, runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -105,14 +105,16 @@ test('every binary in the data pack is detected when granted through sudo (the p
 test('registry repoints Sudo_Killer at the Ronin tool and the runner resolves and calls it', async () => {
   const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'tool-registry.json'), 'utf8'));
   const entry = reg.tools.find((t) => t.id === 'colosseum-i-006');
-  assert.equal(entry.toolPath, 'tools/ronin/sudoers-audit');
+  assert.equal(entry.toolPath, 'tools/ronin/boxed-defense');
   assert.equal(entry.replaces, 'Sudo_Killer');
+  assert.equal(entry.boxed, true);
   assert.equal(entry.defaultStage, 'device-protection');
-  const resolved = probeEntryPoint(TOOL, entry);
+  const boxedTool = path.join(ROOT, 'tools', 'ronin', 'boxed-defense');
+  const resolved = probeEntryPoint(boxedTool, entry);
   assert.equal(resolved.kind, 'declared');
-  assert.deepEqual([resolved.argv[0], path.basename(resolved.argv[1])], ['node', 'sudoers-audit.mjs']);
+  assert.deepEqual([resolved.argv[0], path.basename(resolved.argv[1])], ['node', 'boxed-defense.mjs']);
   const states = {};
-  await runArsenalPass({ tools: [entry], target: { kind: 'selftest' }, armorRoot: ROOT, record: (id, stage, state) => { states[id] = state; } });
+  await runArsenalPass({ tools: [entry], target: { kind: 'selftest' }, armorRoot: ROOT, humanGate: makeArsenalHumanGate(), record: (id, stage, state) => { states[id] = state; } });
   assert.equal(states['colosseum-i-006'], process.platform === 'darwin' ? 'completed' : 'skipped');
 });
 
