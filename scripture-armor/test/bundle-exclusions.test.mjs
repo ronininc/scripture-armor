@@ -80,10 +80,10 @@ test('denyTree and denyDirsNamed remove whole folders and every named dir under 
     const gone = (rel) => !fs.existsSync(path.join(tmp, rel));
     for (const rel of [C + 'sudo-killer', C + 'atomic-red-team/atomics/T1003/bin', C + 'atomic-red-team/atomics/T1574.008/bin',
       'tools/colosseum/run-alongside/nanodump/dist', C + 'ysoserial-net/ysoserial/dlls', C + 'lsassy/lsassy/dumpmethod/ppldump_embedded.py',
-      C + 'ghostwriter/ghostwriter-cli-macos']) assert.ok(gone(rel), rel);
+      C + 'ghostwriter/ghostwriter-cli-macos', C + 'ghostwriter', C + 'lsassy']) assert.ok(gone(rel), rel);
     // ATT&CK YAML stays as reference; ART's own ruby helpers and docs stay.
     for (const rel of [C + 'atomic-red-team/atomics/T1003/T1003.yaml', C + 'atomic-red-team/bin/new-atomic.rb',
-      'tools/colosseum/run-alongside/nanodump/README.md', C + 'ghostwriter/gw-cli.yml']) assert.ok(!gone(rel), rel);
+      'tools/colosseum/run-alongside/nanodump/README.md']) assert.ok(!gone(rel), rel);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 

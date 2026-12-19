@@ -793,6 +793,30 @@
     {
       "path": "tools/colosseum/run-alongside/yersinia",
       "reason": "Unstripped third-party tree replaced by Ronin boxed defensive analysis; the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/invoke-atomicredteam",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/ghostwriter",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/lsassy",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/foldable/inql",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/ike-scan",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
+    },
+    {
+      "path": "tools/colosseum/run-alongside/onesixtyone",
+      "reason": "Former not-runnable third-party tree replaced by Ronin boxed defensive analysis; prebuilt or offensive binaries stay excluded and the upstream tool is never executed, built, or bundled."
     }
   ],
   "denyDirsNamed": [

@@ -2591,6 +2591,114 @@
       "stringIndicators": [
         "sros2"
       ]
+    },
+    {
+      "id": "colosseum-a-002-invoke-atomicredteam",
+      "displayName": "ATT&CK Technique Definition Analyzer (Ronin)",
+      "replaces": "Invoke-AtomicRedTeam",
+      "kind": "attack-definition",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/foldable/invoke-atomicredteam",
+      "filenameIndicators": [
+        "attack",
+        "atomic",
+        "technique",
+        "t1059"
+      ],
+      "stringIndicators": [
+        "attack_technique",
+        "attack-technique",
+        "t1059",
+        "technique definition"
+      ]
+    },
+    {
+      "id": "colosseum-a-005",
+      "displayName": "Report Template Analyzer (Ronin)",
+      "replaces": "Ghostwriter",
+      "kind": "report-template",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/foldable/ghostwriter",
+      "filenameIndicators": [
+        "ghostwriter",
+        "report-template",
+        "finding"
+      ],
+      "stringIndicators": [
+        "report-template",
+        "ghostwriter",
+        "finding template"
+      ]
+    },
+    {
+      "id": "colosseum-d-024",
+      "displayName": "LSASS Indicator Analyzer (Ronin)",
+      "replaces": "lsassy",
+      "kind": "lsass-indicator",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/foldable/lsassy",
+      "filenameIndicators": [
+        "lsass",
+        "lsassy"
+      ],
+      "stringIndicators": [
+        "lsass.exe",
+        "lsass indicator"
+      ]
+    },
+    {
+      "id": "colosseum-f-002",
+      "displayName": "GraphQL Schema Artifact Analyzer (Ronin)",
+      "replaces": "InQL",
+      "kind": "graphql-schema",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/foldable/inql",
+      "filenameIndicators": [
+        "inql",
+        "graphql",
+        "schema"
+      ],
+      "stringIndicators": [
+        "__schema",
+        "introspection",
+        "type query"
+      ]
+    },
+    {
+      "id": "colosseum-j-009",
+      "displayName": "IKE/IPsec Artifact Analyzer (Ronin)",
+      "replaces": "ike-scan",
+      "kind": "ike-config",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/run-alongside/ike-scan",
+      "filenameIndicators": [
+        "ike-scan",
+        "ipsec",
+        "ikev2"
+      ],
+      "stringIndicators": [
+        "ikev2",
+        "ipsec",
+        "conn "
+      ]
+    },
+    {
+      "id": "colosseum-j-010",
+      "displayName": "SNMP Artifact Analyzer (Ronin)",
+      "replaces": "onesixtyone",
+      "kind": "snmp-config",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/run-alongside/onesixtyone",
+      "filenameIndicators": [
+        "onesixtyone",
+        "snmp",
+        "snmpd"
+      ],
+      "stringIndicators": [
+        "rocommunity",
+        "rwcommunity",
+        "snmp"
+      ]
     }
   ]
 }

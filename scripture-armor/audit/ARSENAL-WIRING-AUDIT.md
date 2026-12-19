@@ -2,24 +2,25 @@
 Total: 274
 
 ## Before / after
-Prior incomplete wiring (unstripped upstream entries) is treated as unfinished work, not a permanent exclusion. Those entries are now replaced by non-offensive sealed in-box analysis.
+Prior incomplete wiring (unstripped upstream entries) is treated as unfinished work, not a permanent exclusion. Those entries are now replaced by non-offensive sealed in-box analysis. The six former `g-not-runnable` entries were converted the same way.
 
 | Category | Before | After | Meaning |
 |---|---:|---:|---|
-| a-templated | 10 | 184 | Runnable + templated (boxed defensive analysis or remaining verified templates) |
+| a-templated | 10 | 190 | Runnable + templated (boxed defensive analysis or remaining verified templates) |
 | b-entry-no-template | 44 | 0 | Entry resolves but NO run template (inventory/--help only) |
 | c-entry-unresolved | 70 | 0 | Entry unresolved / misnamed |
 | f-needs-build | 60 | 0 | Source-only; needs build (Makefile/CMake/Go/Cargo) |
 | g-no-path | 84 | 84 | No toolPath (native/internal stage tools) |
-| g-not-runnable | 6 | 6 | Explicitly not runnable (reason recorded) |
+| g-not-runnable | 6 | 0 | Explicitly not runnable (reason recorded) |
 
-The 174 previously unwired entries (44 + 70 + 60) now resolve to Ronin boxed analyzers. They inspect only files staged inside the PQC-sealed `ronin-box-*` directory. No offensive binary, C2 server, credential dumper, phishing kit, or exploitation tool is wired, built, or bundled.
+The 174 previously unwired entries (44 + 70 + 60) and the 6 former not-runnable entries now resolve to Ronin boxed analyzers. They inspect only files staged inside the PQC-sealed `ronin-box-*` directory. No offensive binary, C2 server, credential dumper, phishing kit, or exploitation tool is wired, built, or bundled. Prebuilt Ghostwriter CLIs, lsassy dump binaries, and other excluded payloads remain excluded from bundles.
 
 ## a-templated (will real-run)
 - colosseum-a-001 — Caldera Artifact Analysis (Ronin)
 - colosseum-a-002 — ATT&CK Surface Scanner (Ronin)
 - colosseum-a-003 — Mythic Artifact Analysis (Ronin)
 - colosseum-a-004 — Sliver Artifact Analysis (Ronin)
+- colosseum-a-005 — Report Template Analyzer (Ronin)
 - colosseum-a-006 — VECTR Artifact Analysis (Ronin)
 - colosseum-a-007 — Infection Monkey Artifact Analysis (Ronin)
 - colosseum-b-001 — PyRIT Artifact Analysis (Ronin)
@@ -52,6 +53,7 @@ The 174 previously unwired entries (44 + 70 + 60) now resolve to Ronin boxed ana
 - colosseum-d-020 — PrivescCheck Artifact Analysis (Ronin)
 - colosseum-d-022 — Minidump Detector (Ronin)
 - colosseum-d-023 — pypykatz Artifact Analysis (Ronin)
+- colosseum-d-024 — LSASS Indicator Analyzer (Ronin)
 - colosseum-d-026 — Seatbelt Artifact Analysis (Ronin)
 - colosseum-d-027 — SharpView Artifact Analysis (Ronin)
 - colosseum-d-028 — SysWhispers3 Artifact Analysis (Ronin)
@@ -79,6 +81,7 @@ The 174 previously unwired entries (44 + 70 + 60) now resolve to Ronin boxed ana
 - colosseum-e-016 — CloudEnum Artifact Analysis (Ronin)
 - colosseum-e-017 — S3Scanner Artifact Analysis (Ronin)
 - colosseum-f-001 — Clairvoyance
+- colosseum-f-002 — GraphQL Schema Artifact Analyzer (Ronin)
 - colosseum-f-004 — GraphQL-Cop
 - colosseum-f-005 — jwt_tool Artifact Analysis (Ronin)
 - colosseum-f-006 — Kiterunner Artifact Analysis (Ronin)
@@ -135,6 +138,8 @@ The 174 previously unwired entries (44 + 70 + 60) now resolve to Ronin boxed ana
 - colosseum-j-005 — bettercap Artifact Analysis (Ronin)
 - colosseum-j-006 — bettercap Artifact Analysis (Ronin)
 - colosseum-j-007 — macchanger Artifact Analysis (Ronin)
+- colosseum-j-009 — IKE/IPsec Artifact Analyzer (Ronin)
+- colosseum-j-010 — SNMP Artifact Analyzer (Ronin)
 - colosseum-j-011 — arp-scan Artifact Analysis (Ronin)
 - colosseum-j-012 — fierce Artifact Analysis (Ronin)
 - colosseum-j-013 — dnsrecon
@@ -197,16 +202,12 @@ The 174 previously unwired entries (44 + 70 + 60) now resolve to Ronin boxed ana
 - colosseum-v-013-dnspyex — dnSpyEx Artifact Analysis (Ronin)
 - colosseum-v-015 — Volatility 3 Artifact Analysis (Ronin)
 - colosseum-v-016 — RegRipper Artifact Analysis (Ronin)
+- colosseum-a-002-invoke-atomicredteam — ATT&CK Technique Definition Analyzer (Ronin)
 - colosseum-c-001-sharphound — SharpHound Artifact Analysis (Ronin)
 - colosseum-h-013-rekor — Rekor Artifact Analysis (Ronin)
 - colosseum-u-005-sros2 — SROS2 Artifact Analysis (Ronin)
 
 ## g-not-runnable
-- colosseum-a-005 — Ghostwriter: Ghostwriter is a red-team reporting server, not a scanner. Its prebuilt CLI binaries are excluded and never signed.
-- colosseum-d-024 — lsassy: Windows/lab-only stub: lsassy dumps LSASS on remote Windows hosts. Its embedded dump binaries are excluded from the bundle; it never runs from Scripture Armor.
-- colosseum-f-002 — InQL: InQL ships as a Burp Suite / Gradle extension in this tree (no CLI entry). Not runnable from Scripture Armor.
-- colosseum-j-009 — ike-scan: ike-scan is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS).
-- colosseum-j-010 — onesixtyone: onesixtyone is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS).
-- colosseum-a-002-invoke-atomicredteam — Invoke-AtomicRedTeam: Invoke-AtomicRedTeam executes ATT&CK tests on the host; replaced by the boxed Ronin ATT&CK Surface Scanner (colosseum-a-002).
+None. The six former exclusions now run only as boxed Ronin analyzers.
 
 ## Deps: none bundled this PR (disk <1 GiB). Boxed analyzers are Ronin-authored Node source and need no third-party runtime.

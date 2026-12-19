@@ -12,13 +12,13 @@ const by = Object.fromEntries(tools.map((t) => [t.id, t]));
 const templates = JSON.parse(fs.readFileSync(new URL('../arsenal-templates.json', import.meta.url), 'utf8'));
 const runner = fs.readFileSync(new URL('../arsenal-runner.mjs', import.meta.url), 'utf8');
 
-test('InQL / ike-scan / onesixtyone are honestly not runnable', () => {
-  assert.equal(by['colosseum-f-002'].runnable, false);
-  assert.match(by['colosseum-f-002'].notRunnableReason, /Burp/);
-  assert.equal(by['colosseum-j-009'].runnable, false);
-  assert.equal(by['colosseum-j-010'].runnable, false);
-  assert.doesNotMatch(runner, /'colosseum-j-009'/);
-  assert.doesNotMatch(runner, /'colosseum-f-002': \{ targetKind/);
+test('former not-runnable InQL / ike-scan / onesixtyone are boxed Ronin analyzers', () => {
+  for (const id of ['colosseum-f-002', 'colosseum-j-009', 'colosseum-j-010', 'colosseum-a-005', 'colosseum-d-024', 'colosseum-a-002-invoke-atomicredteam']) {
+    assert.equal(by[id].boxed, true, id);
+    assert.equal(by[id].toolPath, 'tools/ronin/boxed-defense', id);
+    assert.equal(by[id].runnable, undefined, id);
+    assert.equal(templates[id].boxed, true, id);
+  }
 });
 
 test('GraphQL-Cop and dnsrecon keep their declared entries; jwt_tool is a boxed Ronin analyzer', () => {

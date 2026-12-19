@@ -85,6 +85,26 @@ export function analyzeBoxedTree(root, profileId) {
     if (profile.kind === 'sbom' && /(package\.json|go\.mod|cargo\.toml|requirements\.txt|pom\.xml|sbom)/i.test(f.rel)) {
       out.push(finding('boxed-sbom-manifest', 'info', f.rel, 'Dependency or SBOM manifest present in the box for static inspection.'));
     }
+    if (profile.kind === 'attack-definition' && (/\.(ya?ml|json|md)$/i.test(f.rel) || /attack[_-]?technique/i.test(text))) {
+      if (/attack[_-]?technique|\bT\d{4}(?:\.\d{3})?\b/i.test(text)) {
+        out.push(finding('boxed-attack-definition', 'info', f.rel, 'ATT&CK technique definition or YAML artifact found in the box. Read locally; nothing was executed.'));
+      }
+    }
+    if (profile.kind === 'report-template' && /(report|template|finding)/i.test(f.rel + text)) {
+      out.push(finding('boxed-report-template', 'info', f.rel, 'Report or finding template artifact found in the box. No reporting server was started.'));
+    }
+    if (profile.kind === 'lsass-indicator' && (/lsass/i.test(f.rel + text) || text.startsWith('MDMP'))) {
+      out.push(finding('boxed-lsass-indicator', 'moderate', f.rel, 'LSASS-related indicator found in a boxed artifact. No dump binary was run and no credential value was read out.'));
+    }
+    if (profile.kind === 'graphql-schema' && (/__schema|introspection|type\s+Query/i.test(text) || /\.(graphql|gql)$/i.test(f.rel))) {
+      out.push(finding('boxed-graphql-schema', 'info', f.rel, 'GraphQL schema or introspection artifact found in the box. No Burp or Gradle runtime was used.'));
+    }
+    if (profile.kind === 'ike-config' && (/ikev?2|ipsec|conn\s+\S+/i.test(text) || /ipsec|ike/i.test(f.rel))) {
+      out.push(finding('boxed-ike-config', 'info', f.rel, 'IKE/IPsec configuration or capture artifact found in the box. No scanner binary was run and no network was used.'));
+    }
+    if (profile.kind === 'snmp-config' && (/(ro|rw)?community\b/i.test(text) || /snmp/i.test(f.rel))) {
+      out.push(finding('boxed-snmp-config', 'moderate', f.rel, 'SNMP configuration or community-string directive found in a boxed artifact. The community value is not copied out.'));
+    }
   }
 
   if (!out.length) {

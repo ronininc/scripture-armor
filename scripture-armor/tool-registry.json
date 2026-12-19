@@ -123,14 +123,22 @@
     },
     {
       "id": "colosseum-a-005",
-      "displayName": "Ghostwriter",
+      "displayName": "Report Template Analyzer (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/ghostwriter",
-      "source": "colosseum",
-      "runnable": false,
-      "kind": "reporting-server",
-      "notRunnableReason": "Ghostwriter is a red-team reporting server, not a scanner. Its prebuilt CLI binaries are excluded and never signed."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-005"
+        ]
+      },
+      "replaces": "Ghostwriter",
+      "boxed": true,
+      "boxProfile": "colosseum-a-005"
     },
     {
       "id": "colosseum-a-006",
@@ -781,14 +789,22 @@
     },
     {
       "id": "colosseum-d-024",
-      "displayName": "lsassy",
+      "displayName": "LSASS Indicator Analyzer (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/lsassy",
-      "source": "colosseum",
-      "runnable": false,
-      "platform": "windows-lab-only",
-      "notRunnableReason": "Windows/lab-only stub: lsassy dumps LSASS on remote Windows hosts. Its embedded dump binaries are excluded from the bundle; it never runs from Scripture Armor."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-d-024"
+        ]
+      },
+      "replaces": "lsassy",
+      "boxed": true,
+      "boxProfile": "colosseum-d-024"
     },
     {
       "id": "colosseum-d-025",
@@ -1349,13 +1365,22 @@
     },
     {
       "id": "colosseum-f-002",
-      "displayName": "InQL",
+      "displayName": "GraphQL Schema Artifact Analyzer (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/inql",
-      "source": "colosseum",
-      "runnable": false,
-      "notRunnableReason": "InQL ships as a Burp Suite / Gradle extension in this tree (no CLI entry). Not runnable from Scripture Armor."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-f-002"
+        ]
+      },
+      "replaces": "InQL",
+      "boxed": true,
+      "boxProfile": "colosseum-f-002"
     },
     {
       "id": "colosseum-f-003",
@@ -2473,23 +2498,41 @@
     },
     {
       "id": "colosseum-j-009",
-      "displayName": "ike-scan",
+      "displayName": "IKE/IPsec Artifact Analyzer (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/ike-scan",
-      "source": "colosseum",
-      "runnable": false,
-      "notRunnableReason": "ike-scan is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS)."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-009"
+        ]
+      },
+      "replaces": "ike-scan",
+      "boxed": true,
+      "boxProfile": "colosseum-j-009"
     },
     {
       "id": "colosseum-j-010",
-      "displayName": "onesixtyone",
+      "displayName": "SNMP Artifact Analyzer (Ronin)",
       "defaultStage": "armor-scan",
-      "form": "run-alongside",
-      "toolPath": "tools/colosseum/run-alongside/onesixtyone",
-      "source": "colosseum",
-      "runnable": false,
-      "notRunnableReason": "onesixtyone is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS)."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-j-010"
+        ]
+      },
+      "replaces": "onesixtyone",
+      "boxed": true,
+      "boxProfile": "colosseum-j-010"
     },
     {
       "id": "colosseum-j-011",
@@ -3866,13 +3909,22 @@
     },
     {
       "id": "colosseum-a-002-invoke-atomicredteam",
-      "displayName": "Invoke-AtomicRedTeam",
+      "displayName": "ATT&CK Technique Definition Analyzer (Ronin)",
       "defaultStage": "sandbox-review",
-      "form": "foldable",
-      "toolPath": "tools/colosseum/foldable/invoke-atomicredteam",
-      "source": "colosseum",
-      "runnable": false,
-      "notRunnableReason": "Invoke-AtomicRedTeam executes ATT&CK tests on the host; replaced by the boxed Ronin ATT&CK Surface Scanner (colosseum-a-002)."
+      "form": "ronin",
+      "toolPath": "tools/ronin/boxed-defense",
+      "source": "ronin",
+      "entry": {
+        "argv": [
+          "node",
+          "boxed-defense.mjs",
+          "--profile",
+          "colosseum-a-002-invoke-atomicredteam"
+        ]
+      },
+      "replaces": "Invoke-AtomicRedTeam",
+      "boxed": true,
+      "boxProfile": "colosseum-a-002-invoke-atomicredteam"
     },
     {
       "id": "colosseum-c-001-sharphound",

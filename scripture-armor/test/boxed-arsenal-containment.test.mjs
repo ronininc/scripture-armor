@@ -99,10 +99,11 @@ test('boxed tools cannot reach the network or escape the box', { skip: !boxOk },
   }
 });
 
-test('all 174 previously unwired entries resolve to boxed Ronin analyzers', () => {
-  assert.equal(UNWIRED_BEFORE.length, 174);
-  assert.equal(PROFILES.profiles.length, 174);
-  for (const row of UNWIRED_BEFORE) {
+test('all 174 previously unwired entries and the 6 former not-runnable entries resolve to boxed Ronin analyzers', () => {
+  const converted = audit.rows.filter((r) => r.detail && String(r.detail).includes('Prior category:'));
+  assert.equal(converted.length, 180);
+  assert.equal(PROFILES.profiles.length, 180);
+  for (const row of converted) {
     const tool = by[row.id];
     assert.equal(tool.boxed, true, row.id);
     assert.equal(tool.toolPath, 'tools/ronin/boxed-defense', row.id);
@@ -112,13 +113,14 @@ test('all 174 previously unwired entries resolve to boxed Ronin analyzers', () =
     assert.equal(path.basename(resolved.argv[1]), 'boxed-defense.mjs', row.id);
   }
   for (const id of ['colosseum-a-005', 'colosseum-d-024', 'colosseum-f-002', 'colosseum-j-009', 'colosseum-j-010', 'colosseum-a-002-invoke-atomicredteam']) {
-    assert.equal(by[id].runnable, false, id);
+    assert.equal(by[id].boxed, true, id);
+    assert.notEqual(by[id].runnable, false, id);
   }
-  assert.equal(audit.counts['a-templated'], 184);
+  assert.equal(audit.counts['a-templated'], 190);
   assert.equal(audit.counts['b-entry-no-template'] || 0, 0);
   assert.equal(audit.counts['c-entry-unresolved'] || 0, 0);
   assert.equal(audit.counts['f-needs-build'] || 0, 0);
-  assert.equal(audit.counts['g-not-runnable'], 6);
+  assert.equal(audit.counts['g-not-runnable'] || 0, 0);
   assert.equal(audit.counts['g-no-path'], 84);
 });
 
@@ -140,6 +142,13 @@ test('boxed defensive analyzers inspect staged artifacts and never import networ
     assert.ok(secrets.some((f) => f.id === 'boxed-private-key-header' || f.id === 'boxed-plaintext-secret-key'));
     const sudoers = analyzeBoxedTree(dir, 'colosseum-i-006');
     assert.ok(sudoers.some((f) => String(f.id).includes('nopasswd') || String(f.detail).includes('NOPASSWD')));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-a-002-invoke-atomicredteam').some((f) => f.id === 'boxed-attack-definition'));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-a-005').some((f) => f.id === 'boxed-report-template'));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-d-024').some((f) => f.id === 'boxed-lsass-indicator'));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-f-002').some((f) => f.id === 'boxed-graphql-schema'));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-j-009').some((f) => f.id === 'boxed-ike-config'));
+    assert.ok(analyzeBoxedTree(dir, 'colosseum-j-010').some((f) => f.id === 'boxed-snmp-config'));
+    assert.ok(!JSON.stringify(analyzeBoxedTree(dir, 'colosseum-j-010')).includes('PLACEHOLDER-NOT-A-REAL-COMMUNITY'));
     assert.ok(!JSON.stringify(secrets).includes('PLACEHOLDER-NOT-A-REAL-SECRET') || secrets.every((f) => !String(f.detail).includes('PLACEHOLDER-NOT-A-REAL-SECRET')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

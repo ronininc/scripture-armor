@@ -2,8 +2,7 @@
   "total": 274,
   "counts": {
     "g-no-path": 84,
-    "a-templated": 184,
-    "g-not-runnable": 6
+    "a-templated": 190
   },
   "rows": [
     {
@@ -80,11 +79,11 @@
     },
     {
       "id": "colosseum-a-005",
-      "name": "Ghostwriter",
-      "path": "tools/colosseum/foldable/ghostwriter",
-      "category": "g-not-runnable",
-      "detail": "Ghostwriter is a red-team reporting server, not a scanner. Its prebuilt CLI binaries are excluded and never signed.",
-      "entryKind": ""
+      "name": "Report Template Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-a-006",
@@ -408,11 +407,11 @@
     },
     {
       "id": "colosseum-d-024",
-      "name": "lsassy",
-      "path": "tools/colosseum/foldable/lsassy",
-      "category": "g-not-runnable",
-      "detail": "Windows/lab-only stub: lsassy dumps LSASS on remote Windows hosts. Its embedded dump binaries are excluded from the bundle; it never runs from Scripture Armor.",
-      "entryKind": ""
+      "name": "LSASS Indicator Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-d-025",
@@ -720,11 +719,11 @@
     },
     {
       "id": "colosseum-f-002",
-      "name": "InQL",
-      "path": "tools/colosseum/foldable/inql",
-      "category": "g-not-runnable",
-      "detail": "InQL ships as a Burp Suite / Gradle extension in this tree (no CLI entry). Not runnable from Scripture Armor.",
-      "entryKind": ""
+      "name": "GraphQL Schema Artifact Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-003",
@@ -1336,19 +1335,19 @@
     },
     {
       "id": "colosseum-j-009",
-      "name": "ike-scan",
-      "path": "tools/colosseum/run-alongside/ike-scan",
-      "category": "g-not-runnable",
-      "detail": "ike-scan is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS).",
-      "entryKind": ""
+      "name": "IKE/IPsec Artifact Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-j-010",
-      "name": "onesixtyone",
-      "path": "tools/colosseum/run-alongside/onesixtyone",
-      "category": "g-not-runnable",
-      "detail": "onesixtyone is C source that must be compiled before it can run; no prebuilt binary ships in the arsenal (macOS).",
-      "entryKind": ""
+      "name": "SNMP Artifact Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-j-011",
@@ -2168,11 +2167,11 @@
     },
     {
       "id": "colosseum-a-002-invoke-atomicredteam",
-      "name": "Invoke-AtomicRedTeam",
-      "path": "tools/colosseum/foldable/invoke-atomicredteam",
-      "category": "g-not-runnable",
-      "detail": "Invoke-AtomicRedTeam executes ATT&CK tests on the host; replaced by the boxed Ronin ATT&CK Surface Scanner (colosseum-a-002).",
-      "entryKind": ""
+      "name": "ATT&CK Technique Definition Analyzer (Ronin)",
+      "path": "tools/ronin/boxed-defense",
+      "category": "a-templated",
+      "detail": "Replaced former g-not-runnable exclusion with Ronin boxed defensive analysis. Prior category: g-not-runnable",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-c-001-sharphound",

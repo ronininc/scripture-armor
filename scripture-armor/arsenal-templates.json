@@ -1226,5 +1226,47 @@
     "boxProfile": "colosseum-u-005-sros2",
     "append": [],
     "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-002-invoke-atomicredteam": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-002-invoke-atomicredteam",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-a-005": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-a-005",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-d-024": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-d-024",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-f-002": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-f-002",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-009": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-009",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
+  },
+  "colosseum-j-010": {
+    "targetKind": "url",
+    "boxed": true,
+    "boxProfile": "colosseum-j-010",
+    "append": [],
+    "note": "Ronin boxed defensive analyzer. Static inspection of files staged inside the PQC-sealed box only. The replaced third-party tool is never executed."
   }
 }
