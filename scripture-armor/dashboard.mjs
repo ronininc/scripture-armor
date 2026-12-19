@@ -6,7 +6,8 @@ import { reviewUploadedFile } from './sandbox-review.mjs';
 import { appendProtectionFeed,readProtectionFeed } from './protection-feed.mjs';
 import { preparePackagedAnalysisRuntime } from './analysis-runtime.mjs';
 import {createRepositoryReview,repositoryReference} from './repository-review.mjs';
-import {retrieveReviewLink,publicReviewURL} from './review-intake.mjs';
+import {retrieveReviewLink,publicReviewURL,SANDBOX_REVIEW_BYTES} from './review-intake.mjs';
+import {normalizeRunControls} from './run-program-controls.mjs';
 import {compileWebTestFindings,mergeDangerLevel,hostResolutionFindings,sortFindings} from './web-test-findings.mjs';
 import {buildComplianceReport} from './compliance-report.mjs';
 import {extractLinks,parseLinkListFile,parseLeadList,createDraftQueue,createBatchJobs} from './batch-intake.mjs';
@@ -521,10 +522,52 @@ function safeTarget(input) {
   return externalFile(String(input || ''), { identityDir });
 }
 
+function intakeOptionsFromInput(input = {}) {
+  const controls = normalizeRunControls(input);
+  const options = {
+    headers: controls.headers,
+    userAgent: input.userAgent ?? input.user_agent,
+    rps: controls.rps,
+  };
+  if (input.scope !== undefined) options.scope = input.scope;
+  if (input.maxDepth !== undefined) options.maxDepth = input.maxDepth;
+  if (input.pageBudget !== undefined) options.pageBudget = input.pageBudget;
+  return options;
+}
+
+function reviewSliceBytes(bytes) {
+  if (!Buffer.isBuffer(bytes) || !bytes.length) return bytes;
+  return bytes.length > SANDBOX_REVIEW_BYTES ? Buffer.from(bytes.subarray(0, SANDBOX_REVIEW_BYTES)) : bytes;
+}
+
+async function reviewCrawledIntake(intake, reviewOpts) {
+  const pages = Array.isArray(intake.pages) && intake.pages.length
+    ? intake.pages
+    : [{ bytes: intake.bytes, contentType: intake.contentType, url: intake.url }];
+  let merged = null;
+  const rank = { low: 0, unknown: 1, moderate: 2, high: 3, critical: 4 };
+  for (const page of pages) {
+    const slice = reviewSliceBytes(page.bytes);
+    if (!slice?.length) continue;
+    const name = /html/i.test(page.contentType || '') ? 'webpage.html' : (intake.name || 'linked-content.data');
+    const review = await reviewUploadedFile(slice, name, { ...reviewOpts, readRoots: reviewToolRoots(slice, name) });
+    if (!merged) { merged = review; continue; }
+    merged.findings = [...(merged.findings || []), ...(review.findings || [])].slice(0, 100);
+    if ((rank[review.risk?.level] ?? 0) > (rank[merged.risk?.level] ?? 0)) merged.risk = review.risk;
+    if (review.disposition === 'ejected' || (review.disposition === 'review-needed' && merged.disposition === 'reviewed')) merged.disposition = review.disposition;
+    if (review.status === 'limited') merged.status = 'limited';
+    if (Array.isArray(review.limitations)) merged.limitations = [...(merged.limitations || []), ...review.limitations];
+  }
+  if (!merged) throw Error('No in-scope page bytes were available for review.');
+  return merged;
+}
+
 async function webTestResponse(input,res) {
     let probe;
     try{probe=JSON.parse(input.probe);}catch{return json(res,400,{ok:false,error:'The web test record could not be read.'});}
     try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
+    let intakeOptions;
+    try{intakeOptions=intakeOptionsFromInput(input);}catch(error){return json(res,400,{ok:false,error:error.message});}
     if(!probe||probe.schema!=='scripture-armor.web-probe/1'||probe.url!==input.url)return json(res,400,{ok:false,error:'The web test record does not match the requested link.'});
     const headroom=await userRunHeadroom();
     // Sandbox review terminal (owner requirement, 2026-11-23): every
@@ -554,11 +597,11 @@ async function webTestResponse(input,res) {
       const result=await exclusiveAnalysis(async()=>{
         checkpoint('intake');
         term('[intake] retrieving the page source…');
-        intake=await retrieveReviewLink(input.url);
-        term('[intake] done — '+intake.bytes.length+' bytes');
+        intake=await retrieveReviewLink(input.url, intakeOptions);
+        term('[intake] done — '+intake.bytes.length+' bytes'+(intake.pages?.length>1?' across '+intake.pages.length+' in-scope pages':''));
         checkpoint('source-review');
         term('[source-review] running the page source through the review lane…');
-        const review=await reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir,onProgress:progressLine});
+        const review=await reviewCrawledIntake(intake,{protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir,onProgress:progressLine});
         term('[source-review] done — '+(review.findings||[]).length+' source finding'+((review.findings||[]).length===1?'':'s'));
         const sourceScripts=[];
         try{const html=intake.bytes.toString('utf8');for(const m of html.matchAll(/<script[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)){try{sourceScripts.push(new URL(m[1],input.url).href);}catch{}}}catch{}
@@ -663,18 +706,20 @@ async function webTestResponse(input,res) {
 }
 async function reviewLinkResponse(input,res) {
     try{publicReviewURL(input.url);}catch(error){return json(res,400,{ok:false,error:error.message});}
+    let intakeOptions;
+    try{intakeOptions=intakeOptionsFromInput(input);}catch(error){return json(res,400,{ok:false,error:error.message});}
     if(repositoryReference(input.url)){await device?.stop();const repositoryJob=repositoryReview.start(input.url);return json(res,202,{ok:true,repositoryJob});}
     const headroom=await userRunHeadroom();
     await device?.stop();let intake;
     try {
       const result=await exclusiveAnalysis(async()=>{
-        intake=await retrieveReviewLink(input.url);
-        return reviewUploadedFile(intake.bytes,intake.name,{readRoots:reviewToolRoots(intake.bytes,intake.name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
+        intake=await retrieveReviewLink(input.url, intakeOptions);
+        return reviewCrawledIntake(intake,{protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
       });
       if(intake.source.partial){
         result.status='limited';result.limitations.push(intake.source.scope);
         if(result.risk.level==='low')result.risk.level='unknown';
-        result.announcement='Partial webpage review only. The first 16 MiB was inspected; the remainder was not retrieved. No complete-page safety verdict is issued. '+result.announcement;
+        result.announcement='Partial webpage review only. The adaptive intake prefix was inspected; the remainder was not retrieved. No complete-page safety verdict is issued. '+result.announcement;
       }
       await enrichReviewResult(result);
       feed('link-review',`Public ${intake.source.kind} review: ${result.disposition}, danger ${result.risk.level}. No linked content was executed.`);

@@ -505,7 +505,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
           ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
     guard claimNative() else { return }
-    var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval:45)
+    var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: route == "/api/review/native-webtest" ? 180 : 45)
     request.httpMethod = "POST"
     request.setValue(base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/")), forHTTPHeaderField:"Origin")
     request.setValue("application/json", forHTTPHeaderField:"Content-Type")
@@ -689,16 +689,20 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     }
   }
 
-  private func runWebTest(_ urlString: String) {
+  private func runWebTest(_ urlString: String, options: [String: Any] = [:]) {
     guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
           let root = window.contentView, claimProbe() else { return }
     let probe = WebProbe()
     webProbe = probe
-    probe.run(url: url, hostView: root) { [weak self] record in
+    probe.run(url: url, options: options, hostView: root) { [weak self] record in
       guard let self else { return }
       self.releaseProbe()
       self.webProbe = nil
-      self.nativeReviewRequest("/api/review/native-webtest", body: ["url": urlString, "probe": record])
+      var body: [String: Any] = ["url": urlString, "probe": record]
+      for key in ["headers", "userAgent", "rps", "scope", "maxDepth", "pageBudget"] {
+        if let value = options[key] { body[key] = value }
+      }
+      self.nativeReviewRequest("/api/review/native-webtest", body: body)
     }
   }
 
@@ -732,9 +736,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       nativeReviewRequest("/api/review/native-finding",body:["id":id]);return
     }
     if message.name == "armorWebTest" {
-      guard localFrame(message.frameInfo), let body = message.body as? [String:String], body.count == 1,
-        let target = body["url"], target.count <= 4096 else { return }
-      runWebTest(target); return
+      guard localFrame(message.frameInfo), let body = message.body as? [String: Any],
+        let target = body["url"] as? String, target.count <= 4096 else { return }
+      runWebTest(target, options: body); return
     }
     if message.name == "armorBatchIntake" {
       guard localFrame(message.frameInfo), let body = message.body as? [String: String] else { return }

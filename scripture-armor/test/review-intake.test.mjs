@@ -33,6 +33,7 @@ test('DNS is validated and pinned; outgoing headers carry no browser or account 
 test('redirects cannot reach private networks and oversized/compressed responses fail closed',async()=>{
   await assert.rejects(fetchPublicBytes('https://public.invalid',{resolve,request:transport([{status:302,headers:{location:'https://169.254.169.254/'}}])}),/public HTTPS/);
   await assert.rejects(fetchPublicBytes('https://public.invalid',{resolve,request:transport([{body:'0123456789'}]),maxBytes:4}),/larger than/);
+  await assert.rejects(fetchPublicBytes('https://public.invalid',{resolve,request:()=>{throw Error('must not connect');},maxBytes:256*1024*1024+1}),/256 MiB/);
   await assert.rejects(fetchPublicBytes('https://public.invalid',{resolve,request:transport([{headers:{'content-encoding':'gzip'}}])}),/Compressed/);
   await assert.rejects(fetchPublicBytes('https://public.invalid',{resolve,request:transport(Array.from({length:4},()=>({status:302,headers:{location:'https://public.invalid/again'}})))}),/Too many/);
 });
