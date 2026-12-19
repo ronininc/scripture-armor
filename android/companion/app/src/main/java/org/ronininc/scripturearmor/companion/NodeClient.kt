@@ -27,14 +27,15 @@ class NodeClient {
     fun fetchCa(host: String, setupPort: Int): String {
         CompanionProtocol.resolveLanOrRefuse(host)
         val http = plainHttp()
-        val pem = get(http, "http://$host:$setupPort/ronin-ca.pem")
+        val hostUrl = CompanionProtocol.hostForUrl(host)
+        val pem = get(http, "http://$hostUrl:$setupPort/ronin-ca.pem")
         if (pem.status == 200 && pem.body.contains("BEGIN CERTIFICATE")) return pem.body
-        val der = getBytes(http, "http://$host:$setupPort/ronin-ca.cer")
+        val der = getBytes(http, "http://$hostUrl:$setupPort/ronin-ca.cer")
         if (der.status == 200 && der.bytes.isNotEmpty()) {
             val body = java.util.Base64.getEncoder().encodeToString(der.bytes).chunked(64).joinToString("\n")
             return "-----BEGIN CERTIFICATE-----\n$body\n-----END CERTIFICATE-----\n"
         }
-        val profile = get(http, "http://$host:$setupPort/ronin-ca.mobileconfig")
+        val profile = get(http, "http://$hostUrl:$setupPort/ronin-ca.mobileconfig")
         if (profile.status == 200) {
             CompanionProtocol.caPemFromMobileconfig(profile.body)?.let { return it }
         }
@@ -42,16 +43,18 @@ class NodeClient {
     }
 
     fun pairWithToken(node: MacNode, token: String): String {
+        CompanionProtocol.resolveLanOrRefuse(node.host)
         val client = tlsClient(node.caPem)
-        val result = get(client, "https://${node.host}:${node.appPort}/?pair=$token", followRedirects = false)
+        val result = get(client, "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/?pair=$token", followRedirects = false)
         val cookie = CompanionProtocol.cookieFromSetCookie(result.setCookie)
             ?: throw IllegalStateException("pairing link was refused (${result.status})")
         return cookie
     }
 
     fun pairWithCode(node: MacNode, code: String): String {
+        CompanionProtocol.resolveLanOrRefuse(node.host)
         val client = tlsClient(node.caPem)
-        val result = postJson(client, "https://${node.host}:${node.appPort}/pair-code", CompanionProtocol.pairCodeJson(code), cookie = null)
+        val result = postJson(client, "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/pair-code", CompanionProtocol.pairCodeJson(code), cookie = null)
         if (result.status != 200) throw IllegalStateException("pairing code was refused (${result.status})")
         return CompanionProtocol.cookieFromSetCookie(result.setCookie)
             ?: throw IllegalStateException("Mac did not issue a session cookie")
@@ -59,30 +62,31 @@ class NodeClient {
 
     fun ping(node: MacNode): HttpResult {
         val started = System.nanoTime()
-        val result = get(tlsClient(node.caPem), "https://${node.host}:${node.appPort}/ping")
+        CompanionProtocol.resolveLanOrRefuse(node.host)
+        val result = get(tlsClient(node.caPem), "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/ping")
         return result.copy(latencyMs = (System.nanoTime() - started) / 1_000_000)
     }
 
     fun family(node: MacNode): HttpResult =
-        get(tlsClient(node.caPem), "https://${node.host}:${node.appPort}/family", cookie = node.cookie)
+        get(tlsClient(node.caPem), "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/family", cookie = node.cookie)
 
     fun pairMacs(node: MacNode, macIds: List<String>): HttpResult =
         postJson(
             tlsClient(node.caPem),
-            "https://${node.host}:${node.appPort}/family/pair-macs",
+            "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/family/pair-macs",
             CompanionProtocol.pairMacsJson(macIds),
             node.cookie,
         )
 
     fun boxed(node: MacNode): HttpResult =
-        get(tlsClient(node.caPem), "https://${node.host}:${node.appPort}/arsenal/boxed", cookie = node.cookie)
+        get(tlsClient(node.caPem), "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/arsenal/boxed", cookie = node.cookie)
 
     fun runBoxed(node: MacNode, toolIds: List<String>, confirmed: Boolean): HttpResult {
         val macId = node.localMacId ?: "mac-local"
-        val body = CompanionProtocol.arsenalRunJson(listOf(macId), toolIds, confirmed)
+        val body = CompanionProtocol.arsenalRunJson(listOf(macId), toolIds, confirmed, node.host)
         return postJson(
             tlsClient(node.caPem),
-            "https://${node.host}:${node.appPort}/arsenal/run",
+            "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/arsenal/run",
             body,
             node.cookie,
         )
@@ -91,17 +95,29 @@ class NodeClient {
     fun upload(node: MacNode, filename: String, mime: String, bytes: ByteArray): HttpResult {
         CompanionProtocol.resolveLanOrRefuse(node.host)
         val client = tlsClient(node.caPem)
+        val now = CompanionProtocol.nowContext(node.host)
+        val query = buildString {
+            append("name=").append(java.net.URLEncoder.encode(filename, "UTF-8"))
+            for ((key, value) in now) {
+                append('&').append(java.net.URLEncoder.encode(key, "UTF-8"))
+                    .append('=').append(java.net.URLEncoder.encode(value, "UTF-8"))
+            }
+        }
         val req = Request.Builder()
-            .url("https://${node.host}:${node.appPort}/field/upload?name=${java.net.URLEncoder.encode(filename, "UTF-8")}")
+            .url("https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/field/upload?$query")
             .header("User-Agent", CompanionProtocol.USER_AGENT)
             .header("Cookie", cookieHeader(node.cookie))
+            .header("X-Ronin-Source", now.getValue("source"))
+            .header("X-Ronin-Transport", now.getValue("transport"))
+            .header("X-Ronin-Studio-Stack", now.getValue("studioStack"))
+            .header("X-Ronin-Deferred", "false")
             .post(bytes.toRequestBody(mime.toMediaType()))
             .build()
         return execute(client, req)
     }
 
     fun unpair(node: MacNode): HttpResult =
-        postJson(tlsClient(node.caPem), "https://${node.host}:${node.appPort}/unpair", "{}", node.cookie)
+        postJson(tlsClient(node.caPem), "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/unpair", "{}", node.cookie)
 
     private fun plainHttp(): OkHttpClient =
         OkHttpClient.Builder()

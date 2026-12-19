@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
-import { createCompanion, familyStore, deviceKindFromUa } from '../../lib/phone-companion.mjs';
+import { createCompanion, familyStore, deviceKindFromUa, isCompanionAllowedHost } from '../../lib/phone-companion.mjs';
 import { makeArsenalHumanGate } from '../arsenal-runner.mjs';
 
 function request(port, { method = 'GET', path: pathname = '/', headers = {}, body = null } = {}) {
@@ -21,6 +21,13 @@ function request(port, { method = 'GET', path: pathname = '/', headers = {}, bod
     req.end();
   });
 }
+
+test('companion pairing hosts include RFC1918 LAN and 100.64.0.0/10 mesh, never public internet', () => {
+  assert.equal(isCompanionAllowedHost('192.168.1.20'), true);
+  assert.equal(isCompanionAllowedHost('100.73.217.184'), true);
+  assert.equal(isCompanionAllowedHost('8.8.8.8'), false);
+  assert.equal(isCompanionAllowedHost('example.com'), false);
+});
 
 test('device family registers multiple Macs and Android phones', () => {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-family-'));
@@ -123,11 +130,17 @@ test('paired Android can sequence boxed analyzers only after auth and human conf
         arsenalConfirm: 'RUN_ARSENAL_PASS',
         humanIntake: 'manual',
         intakeSource: 'mobile-manual',
+        source: 'ronin-os-android-companion',
+        transport: 'headscale-mesh',
+        studioStack: 'scripture-armor',
+        deferred: false,
       }),
     });
     assert.equal(confirmed.status, 200);
     const body = JSON.parse(confirmed.text);
     assert.equal(body.ok, true);
+    assert.equal(body.now.transport, 'headscale-mesh');
+    assert.equal(body.now.source, 'ronin-os-android-companion');
     assert.equal(runs.length, 1);
     assert.equal(runs[0].humanGate.token, makeArsenalHumanGate({ source: 'mobile-manual' }).token);
     assert.equal(runs[0].humanGate.intake, 'manual');

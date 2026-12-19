@@ -26,15 +26,33 @@ class CompanionProtocolTest {
     }
 
     @Test
-    fun refusesPublicAndTailscaleHosts() {
+    fun allowsLanAndPrivateMeshAndRefusesPublicHosts() {
         assertFalse(CompanionProtocol.isLanHost("8.8.8.8"))
+        assertFalse(CompanionProtocol.isLanHost("1.1.1.1"))
+        assertFalse(CompanionProtocol.isLanHost("100.128.0.1"))
+        assertFalse(CompanionProtocol.isLanHost("100.63.255.255"))
         assertFalse(CompanionProtocol.isLanHost("example.com"))
-        assertFalse(CompanionProtocol.isLanHost("100.64.1.9"))
-        assertFalse(CompanionProtocol.isLanHost("mac.tailnet.ts.net"))
+        assertFalse(CompanionProtocol.isLanHost("mac.example.com"))
         assertTrue(CompanionProtocol.isLanHost("10.0.0.8"))
         assertTrue(CompanionProtocol.isLanHost("172.16.4.2"))
         assertTrue(CompanionProtocol.isLanHost("192.168.0.12"))
+        assertTrue(CompanionProtocol.isLanHost("100.64.1.9"))
+        assertTrue(CompanionProtocol.isLanHost("100.73.217.184"))
+        assertTrue(CompanionProtocol.isLanHost("100.127.255.254"))
         assertTrue(CompanionProtocol.isLanHost("macbook-pro.local"))
+        assertTrue(CompanionProtocol.isLanHost("mac.tailnet.ts.net"))
+        assertTrue(CompanionProtocol.isLanHost("fd7a:115c:a1e0::7"))
+        assertFalse(CompanionProtocol.isLanHost("2001:4860:4860::8888"))
+    }
+
+    @Test
+    fun pairsMeshIpFromQrAndTypedHost() {
+        val qr = CompanionProtocol.parseQrOrLink("http://100.73.217.184:3090/setup#pair=0123456789abcdef0123456789abcdef")
+        assertEquals("100.73.217.184", qr.host)
+        assertEquals(3091, qr.appPort)
+        val typed = CompanionProtocol.targetFromHost("100.73.217.184", "123456")
+        assertEquals("100.73.217.184", typed.host)
+        assertEquals("123456", typed.pairCode)
     }
 
     @Test
@@ -45,11 +63,17 @@ class CompanionProtocolTest {
         } catch (e: IllegalArgumentException) {
             assertTrue(e.message!!.contains("human confirmation"))
         }
-        val json = CompanionProtocol.arsenalRunJson(listOf("mac-local"), listOf("colosseum-a-004"), confirmed = true)
+        val json = CompanionProtocol.arsenalRunJson(listOf("mac-local"), listOf("colosseum-a-004"), confirmed = true, host = "100.73.217.184")
         assertTrue(json.contains("\"arsenalConfirm\":\"RUN_ARSENAL_PASS\""))
         assertTrue(json.contains("\"humanIntake\":\"manual\""))
         assertTrue(json.contains("\"intakeSource\":\"mobile-manual\""))
         assertTrue(json.contains("\"confirmed\":true"))
+        assertTrue(json.contains("\"source\":\"ronin-os-android-companion\""))
+        assertTrue(json.contains("\"transport\":\"headscale-mesh\""))
+        assertTrue(json.contains("\"studioStack\":\"scripture-armor\""))
+        assertTrue(json.contains("\"deferred\":false"))
+        assertEquals("lan", CompanionProtocol.transportForHost("192.168.1.20"))
+        assertEquals("headscale-mesh", CompanionProtocol.transportForHost("100.73.217.184"))
     }
 
     @Test

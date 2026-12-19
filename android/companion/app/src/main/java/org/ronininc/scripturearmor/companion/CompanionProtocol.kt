@@ -16,6 +16,8 @@ object CompanionProtocol {
     const val HUMAN_GATE_TOKEN = "RUN_ARSENAL_PASS"
     const val HUMAN_INTAKE = "manual"
     const val INTAKE_SOURCE = "mobile-manual"
+    const val NOW_SOURCE = "ronin-os-android-companion"
+    const val NOW_STUDIO_STACK = "scripture-armor"
     const val USER_AGENT = "ScriptureArmorCompanion/1.0 (Linux; Android 15; Pixel)"
     const val COOKIE_NAME = "km"
 
@@ -40,7 +42,7 @@ object CompanionProtocol {
         require(text.isNotEmpty()) { "empty pairing payload" }
         val withScheme = if (text.contains("://")) text else "http://$text"
         val uri = URI(withScheme)
-        val host = uri.host ?: throw IllegalArgumentException("pairing payload has no host")
+        val host = uri.host?.let { normalizeHost(it) } ?: throw IllegalArgumentException("pairing payload has no host")
         requireLanHost(host)
         val https = uri.scheme.equals("https", ignoreCase = true)
         val port = if (uri.port > 0) uri.port else if (https) DEFAULT_APP_PORT else DEFAULT_SETUP_PORT
@@ -53,7 +55,14 @@ object CompanionProtocol {
     }
 
     fun targetFromHost(hostRaw: String, code: String? = null): PairTarget {
-        val host = hostRaw.trim().removePrefix("https://").removePrefix("http://").substringBefore("/").substringBefore(":")
+        val trimmed = hostRaw.trim().removePrefix("https://").removePrefix("http://").substringBefore("/")
+        val host = if (trimmed.startsWith("[")) {
+            trimmed.substringAfter("[").substringBefore("]")
+        } else if (trimmed.count { it == ':' } == 1) {
+            trimmed.substringBefore(":")
+        } else {
+            trimmed
+        }
         requireLanHost(host)
         val digits = code?.filter { it.isDigit() }.orEmpty()
         if (digits.isNotEmpty()) require(digits.length == 6) { "pairing code must be six digits" }
@@ -66,19 +75,26 @@ object CompanionProtocol {
     }
 
     fun requireLanHost(host: String) {
-        val h = host.trim().lowercase(Locale.US).removePrefix("[").removeSuffix("]")
+        val h = normalizeHost(host)
         require(h.isNotEmpty()) { "host required" }
-        require(!h.endsWith(".ts.net")) { "Tailscale hosts are refused; pair on local Wi-Fi / LAN only" }
         require(h != "localhost" && h != "127.0.0.1" && h != "::1" || isLoopbackAllowed()) {
             "loopback is only for local tests"
         }
-        if (h.endsWith(".local") || h == "localhost") return
-        val ip = parseIpv4(h)
-        if (ip != null) {
-            require(isLanIpv4(ip)) { "only RFC1918, link-local, or .local Mac addresses may be paired" }
+        if ((h.endsWith(".local") && h.length > ".local".length) || (h.endsWith(".ts.net") && h.length > ".ts.net".length) || h == "localhost") return
+        val ipv4 = parseIpv4(h)
+        if (ipv4 != null) {
+            require(isAllowedIpv4(ipv4)) {
+                "only RFC1918 LAN, link-local, or private Headscale/Tailscale mesh (100.64.0.0/10) addresses may be paired"
+            }
             return
         }
-        throw IllegalArgumentException("pair by LAN IP or .local name only")
+        if (h.contains(':')) {
+            require(isAllowedIpv6(h)) {
+                "only Tailscale IPv6 ULA fd7a:115c:a1e0::/48, link-local, or loopback IPv6 addresses may be paired"
+            }
+            return
+        }
+        throw IllegalArgumentException("pair by LAN IP, private mesh IP, .local name, or Tailscale MagicDNS name only")
     }
 
     fun isLanHost(host: String): Boolean = try {
@@ -86,6 +102,11 @@ object CompanionProtocol {
         true
     } catch (_: Exception) {
         false
+    }
+
+    fun hostForUrl(host: String): String {
+        val h = normalizeHost(host)
+        return if (h.contains(':')) "[$h]" else h
     }
 
     fun cookieFromSetCookie(headers: List<String>): String? {
@@ -123,11 +144,45 @@ object CompanionProtocol {
         )
     }
 
-    fun arsenalRunJson(macIds: List<String>, toolIds: List<String>, confirmed: Boolean): String {
+    fun transportForHost(host: String): String {
+        val h = normalizeHost(host)
+        val ipv4 = parseIpv4(h)
+        if (ipv4 != null && ipv4[0] == 100 && ipv4[1] in 64..127) return "headscale-mesh"
+        if (h.endsWith(".ts.net") || isTailscaleUla(h)) return "headscale-mesh"
+        return "lan"
+    }
+
+    fun nowContext(
+        host: String,
+        studioStack: String = NOW_STUDIO_STACK,
+        orosoluCrmRef: String? = null,
+        homeNode: String? = null,
+        localStack: String? = null,
+    ): Map<String, String> {
+        val now = linkedMapOf(
+            "source" to NOW_SOURCE,
+            "transport" to transportForHost(host),
+            "studioStack" to studioStack,
+            "deferred" to "false",
+        )
+        if (!orosoluCrmRef.isNullOrBlank()) now["orosoluCrmRef"] = orosoluCrmRef
+        if (!homeNode.isNullOrBlank()) now["homeNode"] = homeNode
+        if (!localStack.isNullOrBlank()) now["localStack"] = localStack
+        return now
+    }
+
+    fun nowContextJson(host: String): String {
+        val now = nowContext(host)
+        return now.entries.joinToString(",") { (key, value) ->
+            if (key == "deferred") "\"$key\":false" else "\"$key\":\"${escape(value)}\""
+        }
+    }
+
+    fun arsenalRunJson(macIds: List<String>, toolIds: List<String>, confirmed: Boolean, host: String = "127.0.0.1"): String {
         val gate = humanGate(confirmed)
         val macs = macIds.joinToString(",") { "\"${escape(it)}\"" }
         val tools = toolIds.joinToString(",") { "\"${escape(it)}\"" }
-        return """{"macIds":[$macs],"toolIds":[$tools],"confirmed":true,"arsenalConfirm":"${gate.token}","humanIntake":"${gate.intake}","intakeSource":"${gate.source}"}"""
+        return """{"macIds":[$macs],"toolIds":[$tools],"confirmed":true,"arsenalConfirm":"${gate.token}","humanIntake":"${gate.intake}","intakeSource":"${gate.source}",${nowContextJson(host)}}"""
     }
 
     fun pairMacsJson(macIds: List<String>): String {
@@ -167,7 +222,7 @@ object CompanionProtocol {
         return nums.toIntArray()
     }
 
-    private fun isLanIpv4(ip: IntArray): Boolean {
+    private fun isAllowedIpv4(ip: IntArray): Boolean {
         val a = ip[0]
         val b = ip[1]
         if (a == 10) return true
@@ -175,9 +230,38 @@ object CompanionProtocol {
         if (a == 172 && b in 16..31) return true
         if (a == 169 && b == 254) return true
         if (a == 127 && isLoopbackAllowed()) return true
-        // 100.64.0.0/10 is Tailscale CGNAT: refused for LAN-only pairing.
+        // 100.64.0.0/10 is the private Headscale / Tailscale CGNAT mesh.
+        if (a == 100 && b in 64..127) return true
         return false
     }
+
+    private fun isAllowedIpv6(host: String): Boolean {
+        val bytes = try {
+            val addr = java.net.InetAddress.getByName(host)
+            if (addr.hostAddress?.contains(':') != true && addr.address.size != 16) return false
+            addr.address
+        } catch (_: Exception) {
+            return false
+        }
+        if (bytes.size == 4) {
+            val mapped = bytes.map { it.toInt() and 0xff }.toIntArray()
+            return isAllowedIpv4(mapped)
+        }
+        if (bytes.size != 16) return false
+        val loopback = bytes.dropLast(1).all { it.toInt() == 0 } && bytes.last().toInt() == 1
+        if (loopback) return isLoopbackAllowed()
+        val b0 = bytes[0].toInt() and 0xff
+        val b1 = bytes[1].toInt() and 0xff
+        if (b0 == 0xfe && (b1 and 0xc0) == 0x80) return true
+        val b2 = bytes[2].toInt() and 0xff
+        val b3 = bytes[3].toInt() and 0xff
+        val b4 = bytes[4].toInt() and 0xff
+        val b5 = bytes[5].toInt() and 0xff
+        return b0 == 0xfd && b1 == 0x7a && b2 == 0x11 && b3 == 0x5c && b4 == 0xa1 && b5 == 0xe0
+    }
+
+    private fun isTailscaleUla(host: String): Boolean = host.contains(':') && isAllowedIpv6(host) &&
+        host.lowercase(Locale.US).startsWith("fd7a:115c:a1e0:")
 
     private fun isLoopbackAllowed(): Boolean =
         System.getProperty("scripture.companion.allowLoopback") == "1"
@@ -189,13 +273,17 @@ object CompanionProtocol {
         requireLanHost(host)
         val addr = InetAddress.getByName(host)
         val ip = addr.hostAddress ?: throw IllegalArgumentException("unresolved host")
-        if (ip.contains(':')) {
-            require(addr.isLinkLocalAddress || addr.isSiteLocalAddress || (addr.isLoopbackAddress && isLoopbackAllowed())) {
-                "resolved address is not on the local LAN"
+        val resolved = ip.substringBefore('%')
+        if (resolved.contains(':')) {
+            require(isAllowedIpv6(resolved) || (addr.isLoopbackAddress && isLoopbackAllowed())) {
+                "resolved address is not on the local LAN or private Headscale/Tailscale mesh"
             }
         } else {
-            requireLanHost(ip)
+            requireLanHost(resolved)
         }
         return addr
     }
+
+    private fun normalizeHost(host: String): String =
+        host.trim().lowercase(Locale.US).removePrefix("[").removeSuffix("]").substringBefore('%')
 }

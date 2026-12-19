@@ -25,8 +25,10 @@ class QrScanActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CompanionInsets.enableEdgeToEdge(this)
         binding = ActivityQrBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        CompanionInsets.applyOverlayInsets(binding.qrHint, extraBottom = dp(8))
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             val provider = future.get()
@@ -73,6 +75,8 @@ class QrScanActivity : AppCompatActivity() {
         executor.shutdown()
         super.onDestroy()
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         const val EXTRA_PAYLOAD = "qrPayload"

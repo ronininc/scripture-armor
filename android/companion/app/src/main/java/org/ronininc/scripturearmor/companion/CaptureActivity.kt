@@ -19,8 +19,10 @@ class CaptureActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CompanionInsets.enableEdgeToEdge(this)
         binding = ActivityCaptureBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        CompanionInsets.applyOverlayInsets(binding.shutter, extraBottom = dp(8))
         startCamera()
         binding.shutter.setOnClickListener { takePhoto() }
     }
@@ -51,6 +53,8 @@ class CaptureActivity : AppCompatActivity() {
             }
         })
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         const val EXTRA_PATH = "photoPath"
