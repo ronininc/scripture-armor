@@ -62,7 +62,7 @@ function runWebTestJob(job){
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{if(batchJobResolve){batchJobResolve=null;reject(new Error('The web test did not finish in time.'));}},150000);
   batchJobResolve=result=>{clearTimeout(timer);batchJobResolve=null;resolve(result);};
-  window.webkit.messageHandlers.armorWebTest.postMessage(runPayload(job.url));
+  window.webkit.messageHandlers.armorWebTest.postMessage({...runPayload(job.url),arsenalConfirm:'RUN_ARSENAL_PASS',humanIntake:'manual',intakeSource:'manual-confirm'});
  });
 }
 async function runBatchJobs(jobs){
@@ -416,23 +416,15 @@ async function reviewIntake(file,url){
 }
 q('#reviewUpload').onclick=()=>q('#reviewFile').click();
 q('#reviewFile').onchange=()=>{const file=q('#reviewFile').files?.[0];if(file)return reviewIntake(file);};
-q('#reviewFullTest').onclick=()=>{const value=q('#reviewLink').value.trim();if(reviewBusy||batchBusy){feedback('One review is already running. Please wait.',true);return;}const links=value.match(/https?:\/\/[^\s]+/gi)||[];if(links.length>1)return startBatch({text:value});if(!value||value.length>4096||!/^https:\/\//i.test(value)){feedback('Paste one public HTTPS link to run the full web test.',true);return;}clearReviewError();startTermWatch();q('#reviewResult').textContent='Running the full web test — the page is being loaded and watched inside the sealed cell…';window.webkit?.messageHandlers?.armorWebTest?.postMessage(runPayload(value));};
+q('#reviewFullTest').onclick=()=>{const value=q('#reviewLink').value.trim();if(reviewBusy||batchBusy){feedback('One review is already running. Please wait.',true);return;}const links=value.match(/https?:\/\/[^\s]+/gi)||[];if(links.length>1)return startBatch({text:value});if(!value||value.length>4096||!/^https:\/\//i.test(value)){feedback('Paste one public HTTPS link to run the full web test.',true);return;}if(!window.confirm('Confirm manual intake and run the sealed web test plus the boxed arsenal pass?')){feedback('Full web test cancelled. The arsenal pass did not start.',true);return;}clearReviewError();startTermWatch();q('#reviewResult').textContent='Running the full web test — the page is being loaded and watched inside the sealed cell…';window.webkit?.messageHandlers?.armorWebTest?.postMessage({...runPayload(value),arsenalConfirm:'RUN_ARSENAL_PASS',humanIntake:'manual',intakeSource:'manual-confirm'});};
 async function scanLinkFromBar(){
  const value=q('#reviewLink').value.trim();
  const links=value.match(/https?:\/\/[^\s]+/gi)||[];
  if(links.length>1)return startBatch({text:value});
  await reviewIntake(null,value);
- // Part 8 (i): a link submitted through the bar automatically
- // runs the FULL WEB TEST as well — the static review above is
- // preserved, and the watched-run verdict is added. Native only:
- // the sealed probe lives in the shell. The probe starts only
- // after the static review released its busy flag, so probes
- // never run in parallel.
- if(native&&window.webkit?.messageHandlers?.armorWebTest&&/^https:\/\//i.test(value)&&value.length<=4096){
-  q('#reviewResult').textContent='Running the full web test automatically — the page is being loaded and watched inside the sealed cell…';
-  startTermWatch();
-  window.webkit.messageHandlers.armorWebTest.postMessage(runPayload(value));
- }
+ // Bar submit is unconfirmed intake: it may run the static link
+ // review, but it never auto-starts the full web test or the
+ // arsenal pass. Those require the explicit FULL WEB TEST confirm.
 }
 q('#reviewOpenLink').onclick=()=>scanLinkFromBar();
 q('#reviewLink').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();scanLinkFromBar();}};

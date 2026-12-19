@@ -23,6 +23,9 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { pqAvailable, generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock } from './armor.mjs';
 import { createPqcWrapCore } from './pqc-wrap.mjs';
+import { runInBox, MODULE_IDS, boxAvailability } from './tools/ronin/scanner-box/scanner-box.mjs';
+import { builtinSamples } from './tools/ronin/scanner-box/fixtures.mjs';
+import { boxedDefenseSamples } from './tools/ronin/boxed-defense/fixtures.mjs';
 
 const ARMOR_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PROBE_TIMEOUT_MS = 4000;
@@ -65,7 +68,17 @@ let GENERATED = {};
 try { GENERATED = JSON.parse(fs.readFileSync(path.join(ARMOR_ROOT, 'arsenal-templates.json'), 'utf8')); } catch { /* no generated templates shipped: hand templates only */ }
 
 function dataTemplate(spec) {
-  if (!spec || typeof spec.targetKind !== 'string' || !Array.isArray(spec.append)) return null;
+  if (!spec || typeof spec.targetKind !== 'string') return null;
+  if (spec.boxed === true) {
+    return {
+      targetKind: spec.targetKind,
+      boxed: true,
+      ...(spec.boxProfile ? { boxProfile: spec.boxProfile } : {}),
+      ...(spec.timeoutMs ? { timeoutMs: spec.timeoutMs } : {}),
+      argv: (entry) => [...entry.argv],
+    };
+  }
+  if (!Array.isArray(spec.append)) return null;
   return {
     targetKind: spec.targetKind,
     ...(spec.timeoutMs ? { timeoutMs: spec.timeoutMs } : {}),
@@ -75,6 +88,80 @@ function dataTemplate(spec) {
       .replaceAll('{target.domain}', target.domain || target.host || '')
       .replaceAll('{target.origin}', target.origin || '')
       .replaceAll('{workdir}', workdir || ''))],
+  };
+}
+
+// Human gate (owner hardening): the arsenal pass never auto-fires from
+// pasteboard scan-on-copy or an unconfirmed bar submit. A caller must
+// present an explicit per-run confirmation of manual intake.
+export const ARSENAL_HUMAN_GATE_TOKEN = 'RUN_ARSENAL_PASS';
+export function arsenalHumanGateAccepted(gate) {
+  if (!gate || typeof gate !== 'object') return false;
+  if (gate.confirmed !== true) return false;
+  if (gate.token !== ARSENAL_HUMAN_GATE_TOKEN) return false;
+  if (gate.intake !== 'manual') return false;
+  const source = String(gate.source || '');
+  if (!source || source === 'pasteboard' || source === 'scan-on-copy' || source === 'unconfirmed-bar') return false;
+  return true;
+}
+export function makeArsenalHumanGate({ source = 'manual-confirm' } = {}) {
+  return { confirmed: true, token: ARSENAL_HUMAN_GATE_TOKEN, intake: 'manual', source };
+}
+
+export function isBoxedArsenalEntry(tool, template) {
+  return tool?.boxed === true || template?.boxed === true;
+}
+
+function boxedModulesFor(tool, entry) {
+  const argv = Array.isArray(entry?.argv) ? entry.argv.map(String) : [];
+  const moduleIdx = argv.indexOf('--module');
+  if (moduleIdx >= 0 && argv[moduleIdx + 1]) return [argv[moduleIdx + 1]];
+  if (tool?.boxProfile || (tool?.toolPath || '').includes('boxed-defense')) return ['boxed-defense'];
+  if ((tool?.toolPath || '').includes('scanner-box')) return [...MODULE_IDS];
+  return ['boxed-defense'];
+}
+
+function boxedWorkerArgs(tool, entry) {
+  const argv = Array.isArray(entry?.argv) ? entry.argv.map(String) : [];
+  const profileIdx = argv.indexOf('--profile');
+  const profile = (profileIdx >= 0 && argv[profileIdx + 1]) || tool?.boxProfile || '';
+  return profile ? ['--profile', profile] : [];
+}
+
+function boxedSamples() {
+  return [...builtinSamples(), ...boxedDefenseSamples()];
+}
+
+async function runBoxedArsenalTool({ tool, entry, timeoutMs }) {
+  const avail = boxAvailability();
+  if (!avail.ok) return { refused: avail.reason, contained: false, attempted: false, findings: [], boundary: [], escaped: false, sealed: true };
+  const samples = boxedSamples();
+  const modules = boxedModulesFor(tool, entry);
+  const workerArgs = boxedWorkerArgs(tool, entry);
+  const results = [];
+  for (const module of modules) {
+    results.push(await runInBox({
+      module,
+      samples,
+      timeoutMs: timeoutMs || 20000,
+      workerArgs: module === 'boxed-defense' ? workerArgs : [],
+    }));
+  }
+  const escaped = results.some((r) => r.attempted && r.contained === false);
+  const refused = results.find((r) => r.attempted === false)?.reason || null;
+  const findings = results.flatMap((r) => r.findings || []);
+  const boundary = results.flatMap((r) => r.boundary || []);
+  return {
+    attempted: results.some((r) => r.attempted),
+    contained: !escaped,
+    escaped,
+    sealed: results.every((r) => r.attempted === false || (r.findings && !r.boundary?.some((b) => b.id === 'box-result-refused'))),
+    refused,
+    findings,
+    boundary,
+    out: JSON.stringify({ modules, findings, boundary }),
+    code: escaped ? 3 : 0,
+    timedOut: results.some((r) => r.timedOut),
   };
 }
 
@@ -691,7 +778,17 @@ export async function validateTarget(target) {
 
 const DEP_ERROR = /Traceback|ModuleNotFoundError|ImportError|No module named|Cannot find module|MODULE_NOT_FOUND|error: Microsoft Visual|ECONNREFUSED/;
 
-export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_ROOT }) {
+export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_ROOT, humanGate = null }) {
+  if (!arsenalHumanGateAccepted(humanGate)) {
+    const bound = (tools || []).filter((tool) => tool && tool.toolPath).length;
+    if (typeof record === 'function') {
+      for (const tool of tools || []) {
+        if (!tool?.toolPath) continue;
+        record(tool.id, tool.defaultStage, 'skipped', 'Arsenal pass refused: explicit human confirmation of manual intake is required.');
+      }
+    }
+    return { called: 0, verified: 0, skipped: bound, failed: 0, ran: 0, needsRuntimeIds: [], gated: true, note: 'Arsenal pass refused: explicit human confirmation of manual intake is required. Automatic firing from pasteboard scan-on-copy or an unconfirmed bar submit is not allowed.' };
+  }
   let tgt;
   let targetRefusal = null;
   try { tgt = await validateTarget(target); }
@@ -724,6 +821,38 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       continue;
     }
     const template = INVOKE[tool.id] || dataTemplate(GENERATED[tool.id]);
+    const boxed = isBoxedArsenalEntry(tool, template);
+    if (boxed) {
+      record(tool.id, stage, 'started', 'Arsenal pass: boxed entry runs only inside the PQC-sealed isolation box.');
+      called += 1;
+      const before = treeFingerprint(dir);
+      const boxRun = await runBoxedArsenalTool({ tool, entry, timeoutMs: template?.timeoutMs || RUN_TIMEOUT_MS });
+      if (treeFingerprint(dir) !== before) {
+        record(tool.id, stage, 'failed', 'Not runnable here — the tool changed files in its own tree; the tree must stay read-only.');
+        failed += 1;
+        continue;
+      }
+      if (boxRun.refused) {
+        record(tool.id, stage, 'skipped', 'Not run — ' + boxRun.refused + '; boxed arsenal entries never run on the host.');
+        skipped += 1;
+      } else if (boxRun.escaped) {
+        record(tool.id, stage, 'failed', 'Tripwire — the boxed tool changed a host path or the Ronin source tree; its result is discarded.');
+        failed += 1;
+      } else if (boxRun.sealed === false) {
+        record(tool.id, stage, 'failed', 'The boxed result was not a sealed PQC exchange and was refused.');
+        failed += 1;
+      } else if (boxRun.timedOut) {
+        record(tool.id, stage, 'failed', 'Boxed analysis did not finish inside its run limit.');
+        failed += 1;
+      } else if (boxRun.attempted) {
+        record(tool.id, stage, 'completed', `Ran inside the PQC-sealed box — ${ (boxRun.findings || []).length } finding(s), no host execution, no network egress.`);
+        ran += 1;
+      } else {
+        record(tool.id, stage, 'failed', 'The boxed analyzer did not produce a contained result.');
+        failed += 1;
+      }
+      continue;
+    }
     if (template && targetRefusal) {
       record(tool.id, stage, 'failed', targetRefusal);
       failed += 1;
@@ -817,5 +946,5 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
       failed += 1;
     }
   }
-  return { called, verified, skipped, failed, ran, needsRuntimeIds, note: 'verified=callable/inventory probe; ran=real target run; skipped includes wrong-target-kind, needs-build, needs-runtime-dep, runnable:false; needsRuntimeIds are candidates for the local-model analysis lane' };
+  return { called, verified, skipped, failed, ran, needsRuntimeIds, gated: false, note: 'verified=callable/inventory probe; ran=real target run or boxed in-box analysis; skipped includes wrong-target-kind, needs-build, needs-runtime-dep, runnable:false; needsRuntimeIds are candidates for the local-model analysis lane' };
 }

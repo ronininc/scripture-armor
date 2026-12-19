@@ -702,6 +702,16 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       for key in ["headers", "userAgent", "rps", "scope", "maxDepth", "pageBudget"] {
         if let value = options[key] { body[key] = value }
       }
+      // Pasteboard scan-on-copy never supplies these fields. Only an
+      // explicit manual confirmation may authorize the arsenal pass.
+      let arsenalConfirm = options["arsenalConfirm"] as? String
+      let humanIntake = options["humanIntake"] as? String
+      let intakeSource = options["intakeSource"] as? String
+      if arsenalConfirm == "RUN_ARSENAL_PASS", humanIntake == "manual", let intakeSource, intakeSource != "pasteboard", intakeSource != "scan-on-copy", intakeSource != "unconfirmed-bar" {
+        body["arsenalConfirm"] = arsenalConfirm
+        body["humanIntake"] = humanIntake
+        body["intakeSource"] = intakeSource
+      }
       self.nativeReviewRequest("/api/review/native-webtest", body: body)
     }
   }

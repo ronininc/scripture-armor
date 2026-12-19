@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createScanProgress, estimateRemainingSeconds, paintScanProgress, scanProgressView, WEB_TEST_STAGES } from '../scan-progress.mjs';
-import { runArsenalPass } from '../arsenal-runner.mjs';
+import { runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
 import { renderArmorDashboard } from '../dashboard-view.mjs';
 
 test('ETA reads as estimating until there is enough measured data, then follows the smoothed rate', () => {
@@ -76,7 +76,7 @@ test('engine to page: real arsenal records drive the tracker, and the page code 
     let t = 0; const p = createScanProgress({ now: () => (t += 700), boundTools: tools.filter((x) => x.toolPath).length });
     p.start('run'); for (const s of WEB_TEST_STAGES.slice(0, 7)) p.stage(s);
     const states = [];
-    const result = await runArsenalPass({ tools, target: { kind: 'selftest' }, armorRoot: root, record: (id, stage, state) => { states.push(state); p.tool(state); } });
+    const result = await runArsenalPass({ tools, target: { kind: 'selftest' }, armorRoot: root, humanGate: makeArsenalHumanGate(), record: (id, stage, state) => { states.push(state); p.tool(state); } });
     const mac = process.platform === 'darwin';
     assert.deepEqual([result.verified, result.failed, result.skipped], mac ? [1, 1, 1] : [0, 1, 2]);
     assert.equal(p.state().toolsDone, 3);
