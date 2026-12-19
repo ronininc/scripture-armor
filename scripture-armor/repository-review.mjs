@@ -114,7 +114,7 @@ export function createRepositoryReview({identityDir, fetchBytes = fetchPublicByt
             streamed = true;
           } finally { try { fs.unlinkSync(tmp); } catch {} }
         } else {
-          const r = await fetchBytes(`https://raw.githubusercontent.com/${c.ref.owner}/${c.ref.repo}/${p.commit}/${file.path.split('/').map(encodeURIComponent).join('/')}`); bytes = r.bytes;
+          const r = await fetchBytes(`https://raw.githubusercontent.com/${c.ref.owner}/${c.ref.repo}/${p.commit}/${file.path.split('/').map(encodeURIComponent).join('/')}`, { maxBytes: BUFFERED_BLOB_LIMIT }); bytes = r.bytes;
           const blob = crypto.createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex'); if (blob !== file.sha) throw Error('Content does not match pinned Git blob.');
           review = await analyze(bytes, path.basename(file.path));
         }
