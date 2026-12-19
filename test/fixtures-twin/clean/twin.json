@@ -1,0 +1,8 @@
+{
+  "schema": "scripture-armor.digital-twin/1",
+  "id": "clean-eval-twin",
+  "name": "Clean evaluation twin",
+  "hardware": { "manifest": "hardware/hardware.json" },
+  "firmware": { "manifest": "firmware/firmware.json" },
+  "software": { "root": "software" }
+}

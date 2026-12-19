@@ -1,0 +1,6 @@
+{
+  "schema": "scripture-armor.digital-twin/1",
+  "id": "missing-firmware",
+  "hardware": { "manifest": "hardware/hardware.json" },
+  "software": { "root": "software" }
+}

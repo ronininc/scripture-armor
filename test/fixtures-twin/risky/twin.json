@@ -1,0 +1,8 @@
+{
+  "schema": "scripture-armor.digital-twin/1",
+  "id": "risky-eval-twin",
+  "name": "Risky evaluation twin",
+  "hardware": { "manifest": "hardware/hardware.json" },
+  "firmware": { "manifest": "firmware/firmware.json" },
+  "software": { "root": "software" }
+}

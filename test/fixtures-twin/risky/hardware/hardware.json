@@ -1,0 +1,13 @@
+{
+  "soc": "RiskySoC-9",
+  "cpu": "armv7-a",
+  "board": "risky-eval",
+  "peripherals": ["uart0", "jtag", "usb0"],
+  "secureBoot": false,
+  "sip": false,
+  "tpm": { "present": false, "enabled": false },
+  "iommu": false,
+  "dmaProtection": false,
+  "debug": { "jtag": "enabled", "uart": "exposed", "swd": "unlocked" },
+  "isolation": { "privilegeSeparation": false, "memoryProtection": false }
+}
