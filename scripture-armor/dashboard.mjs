@@ -48,6 +48,7 @@ import { installationMetadata, machineHash } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
 import {createScanProgress} from './scan-progress.mjs';
+import {loadBrainPicker,ollamaInstalledTags} from './brain-picker-binding.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UNCIAL_FONT_ROUTE = '/ui/uncial-antiqua.woff2';
@@ -288,6 +289,51 @@ function writeDashboardSettings(patch) {
 }
 function gateScannersEnabledSetting() {
   return readDashboardSettings().gateScanners !== false;
+}
+// Brain Library dropdown (owner order, 2026-12-19): the dashboard's brain
+// setting reads the Kingmaker Brain Library through lib/brain-picker.mjs —
+// the same view-model `kingmaker models brains` prints — and a pin writes
+// through the picker's selectBrain(), the same saveModelChoice() path
+// `kingmaker models use` writes (state/local-model.txt). The chain is
+// reached through brain-picker-binding.mjs (bundle-resident first, checkout
+// fallback, fail closed with the wall named), and the engine's paths are
+// resolved with the chain's own resolvePaths() — this module invents no
+// second choice file and no parallel pin store. options.brainPicker is the
+// test seam, the same injection shape as options.fetchImpl.
+let brainPickerPromise = null;
+function brainPicker() {
+  if (!brainPickerPromise) {
+    brainPickerPromise = (async () => {
+      if (options.brainPicker) return options.brainPicker;
+      const { picker, pathsModule } = await loadBrainPicker();
+      return { loadBrainChoices: picker.loadBrainChoices, selectBrain: picker.selectBrain, paths: pathsModule.resolvePaths() };
+    })();
+  }
+  return brainPickerPromise;
+}
+// The installed set comes from the binding's loopback Ollama probe
+// (brain-picker-binding.mjs ollamaInstalledTags) — this module makes no
+// direct fetch calls; its network goes through its injected seams.
+async function brainChoicesResponse(res) {
+  let bp;
+  try { bp = await brainPicker(); } catch (error) { return json(res, 503, { ok: false, error: error.message }); }
+  const vm = await bp.loadBrainChoices({ paths: bp.paths, installedTags: await ollamaInstalledTags() });
+  return json(res, 200, { ok: true, ...vm });
+}
+async function brainSelectResponse(input, res) {
+  let bp;
+  try { bp = await brainPicker(); } catch (error) { return json(res, 503, { ok: false, error: error.message }); }
+  if (!input || typeof input.tag !== 'string' || !input.tag) return json(res, 400, { ok: false, error: 'Choose a brain from the list first.' });
+  const vm = await bp.loadBrainChoices({ paths: bp.paths, installedTags: await ollamaInstalledTags() });
+  const entry = vm.entries.find((e) => e.tag === input.tag || e.slug === input.tag || e.id === input.tag);
+  if (!entry) return json(res, 400, { ok: false, error: 'That brain is not in the Brain Library list for this Mac. Refresh the list and choose again.' });
+  // Not on this Mac yet: refuse LOUD, naming the pull — the pin must never
+  // point the local lane at weights that do not exist here (the CLI's own
+  // rule for `models use` on an uninstalled library entry).
+  if (!entry.installed) return json(res, 422, { ok: false, error: `${entry.tag} is in the Brain Library but is not on this Mac yet, so it cannot be pinned. Pull it first: kingmaker models library pull ${entry.tag}` });
+  const chosen = bp.selectBrain(bp.paths, entry.tag);
+  feed('brain-choice', `Brain pinned to ${chosen} from the Brain Library panel. It takes effect when Kingmaker next starts.`);
+  return json(res, 200, { ok: true, chosen });
 }
 const quarantineDir = path.join(identityDir, 'quarantine');
 let analysisBusy = false, deviceLeaseUntil = 0, deviceRenewing = null, wasAuthenticated = false;
@@ -901,6 +947,18 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true, gateScanners: { enabled: gateScannersEnabledSetting(), state: gateScanner.state() } });
     }
     return json(res, 405, { ok: false, error: 'method not allowed' });
+  }
+  // Brain Library dropdown routes: same token posture as the settings
+  // routes above (they sit behind the dashboard token check). The choices
+  // route returns the picker's view-model untouched, libraryError and all,
+  // so a degraded read paints as a degraded panel, never an empty one.
+  if (url.pathname === '/api/brain/choices') {
+    if (req.method !== 'GET') return json(res, 405, { ok: false, error: 'method not allowed' });
+    return brainChoicesResponse(res);
+  }
+  if (url.pathname === '/api/brain/select') {
+    if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'method not allowed' });
+    return brainSelectResponse(await body(req), res);
   }
   if (url.pathname === '/api/update/check') {
     if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'method not allowed' });

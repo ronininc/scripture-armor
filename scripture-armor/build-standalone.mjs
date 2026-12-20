@@ -13,7 +13,7 @@ export const SOURCE_COMPONENTS = [
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
-  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'scan-capacity.mjs', 'run-program-controls.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'cell-seccomp.py', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
+  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'scan-capacity.mjs', 'run-program-controls.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'cell-seccomp.py', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
   'dns-shield.mjs', 'dns-shield', 'dns-profiles', 'ghidra-scripts', 'mac', 'linux', 'windows', 'ui',
   'ghidra-prune-manifest.json', 'bundle-exclude-manifest.json', 'bundle-allowlist.json', 'fixtures/upx-tamper',
   // Shield-Builder layer: scan.mjs loads its detector rule pack from
@@ -122,6 +122,28 @@ export const SMALL_STREAMING_LIB_FILES = Object.freeze([
   'fast-route.mjs', 'local-turn.mjs', 'tool-call.mjs', 'token-meter.mjs',
   'hash-util.mjs', 'weight-hunter-references.mjs', 'weight-hunter-references.json',
 ]);
+// Brain Library dropdown chain (2026-12-20): the dashboard ships in BOTH
+// flavors and its brain panel binds to lib/brain-picker.mjs through
+// brain-picker-binding.mjs, so every bundle carries the picker's full
+// transitive import closure, staged FLAT under brain-picker/ from the lib
+// directory (reaDir) — the same staging discipline as the streaming puller
+// chain above, so the binding's bundle-resident candidate resolves and
+// every relative import in the chain resolves inside brain-picker/
+// unchanged. Traced first-hand from lib/brain-picker.mjs:
+//   brain-picker -> brain-library, mac-profiles, models
+//   brain-library -> mac-profiles, model-bench, weight-hunter-references
+//   model-bench -> fast-route, local-turn, tool-call
+//   fast-route/local-turn/tool-call -> token-meter (+ mac-profiles)
+//   weight-hunter-references -> weight-hunter-references.json, hash-util
+//   paths -> fork
+// No other relative imports exist in the closure (everything else is
+// node: builtins); fork.mjs's only dynamic import sits inside
+// forkBackendLaunch, off the resolvePaths() path.
+export const BRAIN_PICKER_LIB_FILES = Object.freeze([
+  'brain-picker.mjs', 'brain-library.mjs', 'mac-profiles.mjs', 'models.mjs', 'model-bench.mjs',
+  'fast-route.mjs', 'local-turn.mjs', 'tool-call.mjs', 'token-meter.mjs',
+  'weight-hunter-references.mjs', 'weight-hunter-references.json', 'hash-util.mjs', 'paths.mjs', 'fork.mjs',
+]);
 
 export function buildStandalone(args = process.argv.slice(2)) {
   const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -200,7 +222,8 @@ export function buildStandalone(args = process.argv.slice(2)) {
 
   const records = collectBundleRecords(out);
   const required = [
-    'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
+    'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', ...BRAIN_PICKER_LIB_FILES.map((f) => `brain-picker/${f}`),
+    'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
     'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
     'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2',
@@ -767,6 +790,17 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   fs.writeFileSync(path.join(out, 'product.json'), JSON.stringify(flavor === 'small'
     ? { schema: 'scripture-armor.product/1', product: 'standalone', flavor: 'small', streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only' } }
     : { schema: 'scripture-armor.product/1', product: 'standalone' }) + '\n');
+  // Brain Library dropdown chain (see BRAIN_PICKER_LIB_FILES): staged for
+  // EVERY flavor — the dashboard ships in both — flat under brain-picker/
+  // from the lib directory (reaDir), byte-identical to the checkout's lib/
+  // copies, so the bundle form and the checkout form run the same picker
+  // code and the binding's bundle-resident candidate resolves.
+  fs.mkdirSync(path.join(out, 'brain-picker'));
+  for (const file of BRAIN_PICKER_LIB_FILES) {
+    const source = path.join(reaDir, file);
+    if (!fs.existsSync(source)) throw new Error(`release refused: brain picker chain component missing: ${file}`);
+    fs.copyFileSync(source, path.join(out, 'brain-picker', file), fs.constants.COPYFILE_EXCL);
+  }
   if (flavor === 'small') {
     // The streaming flavor's additions. None of these files are in
     // SOURCE_COMPONENTS, so the full flavor's staged output is untouched.
