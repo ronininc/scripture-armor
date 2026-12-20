@@ -865,6 +865,8 @@ What you already run keeps running; what is new waits for renewal.
 Versions published before the licence change were released under the
 Apache License 2.0 and remain available under those terms.
 
+AI training and crawling by automated agents is excluded — see AI-EXCLUSION.md.
+
 ## Origin
 
 Designed by Robbie Glover (Ronin Inc) — Scripture Armor: a closed loop
