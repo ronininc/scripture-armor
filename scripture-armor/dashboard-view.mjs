@@ -330,6 +330,8 @@ body.run-focus .pane[data-pane="run"]{max-height:calc(100vh - 130px);min-height:
 #reviewOpenLink{flex:0 0 auto;padding:9px 20px;border:1px solid var(--gold);border-radius:6px;background:linear-gradient(var(--gold-text),var(--gold));color:var(--on-green);font:700 11px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;cursor:pointer}
 #reviewOpenLink:disabled{opacity:.5;cursor:wait}
 .review-link-hint{margin:6px 2px 0!important;font-size:12px!important;color:var(--muted)!important}
+.review-scan-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.review-scan-actions>#bulkDraft{flex:1 1 100%}
 #reviewPreview{white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto;padding:16px;border:1px solid var(--line);background:var(--term-bg);color:var(--term-text)}
 #reviewPreviewPanel[hidden]{display:none}
 @media(max-width:760px){.install,.security-grid,.member-fields,.account-fields{grid-template-columns:1fr}.member-fields .seat{grid-column:auto}.activate{width:100%}.actions input{min-width:100%;width:100%}.event{grid-template-columns:1fr}.app-grid{grid-template-columns:1fr}.datasets{flex-direction:row;flex-wrap:wrap}.crow{grid-template-columns:120px 1fr 40px}}
