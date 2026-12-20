@@ -90,6 +90,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var pasteboardChangeCount = NSPasteboard.general.changeCount
   private var clipboardVerdictItem: NSMenuItem?
   private var clipboardBusy = false
+  private var webProbeClipboardOwned = false
   private var updatePendingURL: URL { (try? serviceLogURL().deletingLastPathComponent().appendingPathComponent("update-pending.json")) ?? Bundle.main.bundleURL }
   private var updateHealthURL: URL { (try? serviceLogURL().deletingLastPathComponent().appendingPathComponent("update-health.json")) ?? Bundle.main.bundleURL }
   #if ARMOR_REVIEW_UI_TESTS
@@ -500,11 +501,28 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   }
   private func releaseNative() { nativeReviewBusy = false; nativeReviewBusySince = nil }
 
+  // The page renders an ok:false payload through showEjection as a
+  // loud review failure. An explicit web test that cannot start must
+  // land there, never die as a bare return.
+  private func deliverWebTestBusy() {
+    let result: [String: Any] = ["ok": false, "error": "Another test is already running. Wait for it to finish, then run the test again."]
+    webView.callAsyncJavaScript("if(typeof showEjection==='function')showEjection(result)", arguments: ["result": result], in: nil, in: .page, completionHandler: nil)
+  }
+
   private func nativeReviewRequest(_ route: String, body: [String: Any]) {
     guard let base = dashboardURL,
           ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
-    guard claimNative() else { return }
+    guard claimNative() else {
+      // A dropped native request must not vanish silently on the web
+      // test path: tell the page the run never started. The other
+      // routes are fired by callers with their own surfaces and keep
+      // the quiet return.
+      if route == "/api/review/native-webtest" {
+        DispatchQueue.main.async { [weak self] in self?.deliverWebTestBusy() }
+      }
+      return
+    }
     var request = URLRequest(url:endpoint, cachePolicy:.reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: route == "/api/review/native-webtest" ? 180 : 45)
     request.httpMethod = "POST"
     request.setValue(base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/")), forHTTPHeaderField:"Origin")
@@ -650,14 +668,24 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private func runClipboardWebTest(_ urlString: String) {
     guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
           let root = window.contentView, let base = dashboardURL else { return }
+    // Claim the probe slot through the same path as every other web
+    // test. A passive clipboard scan that loses the race is skipped
+    // quietly; it must never hold the slot by writing the busy flag
+    // directly (that is what silently killed explicit tests).
+    guard claimProbe() else { return }
     clipboardBusy = true
-    webProbeBusy = true; webProbeBusySince = Date()
+    webProbeClipboardOwned = true
     let probe = WebProbe()
     webProbe = probe
     probe.run(url: url, hostView: root) { [weak self] record in
       guard let self else { return }
+      // An explicit web test may have preempted this scan; then the
+      // slot and the probe handle belong to that test, and this late
+      // record must not release its claim or clear its handle.
+      guard self.webProbe === probe else { return }
       self.releaseProbe()
       self.webProbe = nil
+      self.webProbeClipboardOwned = false
       guard let endpoint = URL(string: "/api/review/native-webtest", relativeTo: base)?.absoluteURL else { self.clipboardBusy = false; return }
       var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 45)
       request.httpMethod = "POST"
@@ -691,7 +719,20 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func runWebTest(_ urlString: String, options: [String: Any] = [:]) {
     guard let url = URL(string: urlString), url.scheme?.lowercased() == "https",
-          let root = window.contentView, claimProbe() else { return }
+          let root = window.contentView else { return }
+    if !claimProbe() {
+      // The one probe slot is held. A passive clipboard scan never
+      // outranks a test the owner explicitly asked for: preempt it
+      // (its late completion sees it no longer owns the probe handle
+      // and stands down). Any other holder means a test is already
+      // running — say so on the page instead of dying silently.
+      guard webProbeClipboardOwned else { deliverWebTestBusy(); return }
+      webProbe = nil
+      webProbeClipboardOwned = false
+      clipboardBusy = false
+      releaseProbe()
+      guard claimProbe() else { deliverWebTestBusy(); return }
+    }
     let probe = WebProbe()
     webProbe = probe
     probe.run(url: url, options: options, hostView: root) { [weak self] record in
