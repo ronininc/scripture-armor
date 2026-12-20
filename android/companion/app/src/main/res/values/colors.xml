@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="black">#FF000000</color>
+    <color name="ic_launcher_background">#FF000000</color>
     <color name="gold">#FFE8BA45</color>
     <color name="green">#FF4ADE80</color>
     <color name="dim">#73FFFFFF</color>
