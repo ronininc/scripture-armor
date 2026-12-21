@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {
-  lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  chmodSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -14,7 +14,7 @@ import {stageOfflineAnalyzerInstallerComponent} from './stage-installer-componen
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 test('installer staging contains only the inert synthetic analyzer and preserves host state', () => {
-  const temp = mkdtempSync(join(tmpdir(), 'armor-installer-stage-'));
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'armor-installer-stage-')));
   const canary = join(temp, 'host-state');
   const stage = join(temp, 'stage');
   const extracted = join(temp, 'owner-check');
@@ -72,5 +72,29 @@ test('installer staging contains only the inert synthetic analyzer and preserves
     assert.equal(process.getgid?.(), gid);
   } finally {
     rmSync(temp, {recursive:true,force:true});
+  }
+});
+
+test('installer staging refuses existing paths and ancestor symlinks without altering outside files', () => {
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'armor-installer-paths-')));
+  try {
+    const outside = join(temp, 'outside');
+    const alias = join(temp, 'alias');
+    const insecure = join(temp, 'shared');
+    mkdirSync(outside, {mode:0o700});
+    mkdirSync(insecure, {mode:0o700});
+    chmodSync(insecure, 0o777);
+    writeFileSync(join(outside, 'canary'), 'untouched');
+    symlinkSync(outside, alias, 'dir');
+    assert.throws(() => stageOfflineAnalyzerInstallerComponent(alias), {code:'EEXIST'});
+    assert.throws(() => stageOfflineAnalyzerInstallerComponent(join(alias, 'new')), /without symlinks/);
+    assert.throws(() => stageOfflineAnalyzerInstallerComponent(join(insecure, 'new')), /owner-controlled/);
+    assert.throws(() => stageOfflineAnalyzerInstallerComponent(outside), {code:'EEXIST'});
+    assert.throws(() => stageOfflineAnalyzerInstallerComponent(outside + '/../new'), /new staging directory/);
+    assert.deepEqual(readdirSync(outside), ['canary']);
+    assert.equal(readFileSync(join(outside,'canary'),'utf8'), 'untouched');
+    assert.deepEqual(readdirSync(insecure), []);
+  } finally {
+    rmSync(temp, {recursive:true, force:true});
   }
 });

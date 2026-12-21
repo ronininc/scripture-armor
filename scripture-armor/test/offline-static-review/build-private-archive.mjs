@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {createHash} from 'node:crypto';
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
@@ -100,10 +100,24 @@ function tarHeader(name, size) {
   return header;
 }
 
-export function buildPrivateArchive(output) {
+function readRuntime(name) {
+  if (!RUNTIME.includes(name) || realpathSync(source) !== source)
+    throw Error('Analyzer source directory must resolve without symlinks.');
+  const fd = openSync(resolve(source, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 256 * 1024)
+      throw Error('Analyzer runtime must be a bounded, regular source file.');
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function privateArchiveBytes() {
   const files = new Map([
-    ['sandbox-review.mjs', readFileSync(resolve(source, 'sandbox-review.mjs'))],
-    ['sandbox-review-static-worker.mjs', readFileSync(resolve(source, 'sandbox-review-static-worker.mjs'))],
+    ['sandbox-review.mjs', readRuntime('sandbox-review.mjs')],
+    ['sandbox-review-static-worker.mjs', readRuntime('sandbox-review-static-worker.mjs')],
     ['synthetic-fixture.txt', fixture],
     ['owner-check.mjs', ownerCheck],
     ['README.md', readme],
@@ -120,6 +134,11 @@ export function buildPrivateArchive(output) {
   chunks.push(Buffer.alloc(1024));
   const archive = Buffer.concat(chunks);
   checkOfflineAnalyzerArchive(archive);
+  return archive;
+}
+
+export function buildPrivateArchive(output) {
+  const archive = privateArchiveBytes();
   const target = resolve(output);
   mkdirSync(dirname(target), {recursive:true});
   // Never overwrite an existing archive or follow an existing output symlink.
