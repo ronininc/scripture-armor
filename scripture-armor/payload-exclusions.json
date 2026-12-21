@@ -1,0 +1,1544 @@
+{
+ "schema": "scripture-armor/payload-exclusions@1",
+ "generated": "2026-12-21",
+ "rule": "Repo .gitignore (main, unchanged): \"Third-party Colosseum tool trees are local-only and not published\" \u2014 scripture-armor/tools/colosseum/ is gitignored on main. The tool trees below are staged and wired locally in the bundle payload (payload-tree) and ship in the product bundle; they are not committed to this repo, per the repo's own standing rule and the owner's repo-access principle (public repos are the proof catalog; setup-bearing trees stay local/member-gated).",
+ "alsoExcluded": [
+  {
+   "path": "scripture-armor/tools/ghidra",
+   "reason": "Bundle runtime component (Ghidra 12.2), not a registry tool tree; not carried in this repo on main (fetched/built at packaging).",
+   "stats": {
+    "files": 2294,
+    "links": 0,
+    "bytes": 502367050
+   }
+  },
+  {
+   "path": "scripture-armor/tools/jdk",
+   "reason": "Bundle runtime component (JDK for Ghidra), not a registry tool tree; not carried in this repo on main. Contains tools/jdk/lib/modules (146,140,575 bytes), which also exceeds GitHub's 100 MB single-blob limit.",
+   "stats": {
+    "files": 191,
+    "links": 205,
+    "bytes": 316132447
+   }
+  }
+ ],
+ "colosseumTrees": [
+  {
+   "path": "scripture-armor/tools/colosseum/foldable",
+   "files": 0,
+   "symlinks": 0,
+   "bytes": 0
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/aadinternals",
+   "files": 75,
+   "symlinks": 0,
+   "bytes": 7901027
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/amsi-fail",
+   "files": 41,
+   "symlinks": 0,
+   "bytes": 259632
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/art",
+   "files": 37,
+   "symlinks": 0,
+   "bytes": 639122
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/asar",
+   "files": 125,
+   "symlinks": 6,
+   "bytes": 3317886
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/att-ck-navigator-the-map-judges-does-not-fight",
+   "files": 289,
+   "symlinks": 0,
+   "bytes": 2485771
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/autorize",
+   "files": 24,
+   "symlinks": 0,
+   "bytes": 411106
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/backstab",
+   "files": 23,
+   "symlinks": 0,
+   "bytes": 134504
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/batchql",
+   "files": 6,
+   "symlinks": 0,
+   "bytes": 95924
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/blacklist3r",
+   "files": 50,
+   "symlinks": 0,
+   "bytes": 1392065
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/bloodhound",
+   "files": 5829,
+   "symlinks": 0,
+   "bytes": 330484609
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/bloodyad",
+   "files": 56,
+   "symlinks": 0,
+   "bytes": 464810
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/bob",
+   "files": 20,
+   "symlinks": 0,
+   "bytes": 290289
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/burp-oauth-scanner",
+   "files": 12,
+   "symlinks": 0,
+   "bytes": 423004
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/bus-pirate",
+   "files": 1049,
+   "symlinks": 0,
+   "bytes": 19952535
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/bypasswaf",
+   "files": 7,
+   "symlinks": 0,
+   "bytes": 1294334
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/caldera",
+   "files": 408,
+   "symlinks": 0,
+   "bytes": 7956466
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/can-utils",
+   "files": 132,
+   "symlinks": 0,
+   "bytes": 1225938
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/carelink-medtronic-decoders-lab-research",
+   "files": 156,
+   "symlinks": 0,
+   "bytes": 243396
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/caringcaribou",
+   "files": 48,
+   "symlinks": 0,
+   "bytes": 422705
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/cdk",
+   "files": 157,
+   "symlinks": 0,
+   "bytes": 733352
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/certipy",
+   "files": 67,
+   "symlinks": 0,
+   "bytes": 747380
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/chameleon",
+   "files": 78,
+   "symlinks": 0,
+   "bytes": 1870794
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/chipwhisperer",
+   "files": 3053,
+   "symlinks": 0,
+   "bytes": 224894601
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/chisel",
+   "files": 111,
+   "symlinks": 0,
+   "bytes": 448530
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/clairvoyance",
+   "files": 10,
+   "symlinks": 0,
+   "bytes": 33024
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/cloudenum",
+   "files": 20,
+   "symlinks": 0,
+   "bytes": 74009
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/cloudfox",
+   "files": 380,
+   "symlinks": 0,
+   "bytes": 5307745
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/colosseum-d-038-art",
+   "files": 60,
+   "symlinks": 0,
+   "bytes": 2417899
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/colosseum-i-003-marshalsec",
+   "files": 20,
+   "symlinks": 0,
+   "bytes": 11776391
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/corsy-corscanner",
+   "files": 11,
+   "symlinks": 0,
+   "bytes": 52131
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/cosign",
+   "files": 479,
+   "symlinks": 0,
+   "bytes": 3821993
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/crane",
+   "files": 1855,
+   "symlinks": 0,
+   "bytes": 20863251
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/deepfacelive",
+   "files": 696,
+   "symlinks": 0,
+   "bytes": 1466040612
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/dependency-check",
+   "files": 1401,
+   "symlinks": 1,
+   "bytes": 75126140
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/det",
+   "files": 15,
+   "symlinks": 0,
+   "bytes": 36558
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/detectionlab",
+   "files": 416,
+   "symlinks": 2,
+   "bytes": 150678831
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/diamorphine",
+   "files": 5,
+   "symlinks": 0,
+   "bytes": 23252
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/dji-droneid-receiver",
+   "files": 22,
+   "symlinks": 0,
+   "bytes": 9711318
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/dlinject",
+   "files": 14,
+   "symlinks": 0,
+   "bytes": 244466
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/dnscat2",
+   "files": 131,
+   "symlinks": 0,
+   "bytes": 1744336
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/dnschef",
+   "files": 10,
+   "symlinks": 0,
+   "bytes": 58376
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ds-store-exp",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 8069
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/edrsandblast",
+   "files": 106,
+   "symlinks": 0,
+   "bytes": 728763
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/etwpatcher",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 6364
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/evilginx",
+   "files": 1417,
+   "symlinks": 0,
+   "bytes": 18647908
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/flashrom",
+   "files": 451,
+   "symlinks": 0,
+   "bytes": 8453353
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/forgecert",
+   "files": 12,
+   "symlinks": 0,
+   "bytes": 215023
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/foundry",
+   "files": 2654,
+   "symlinks": 6,
+   "bytes": 90002864
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/garak",
+   "files": 960,
+   "symlinks": 1,
+   "bytes": 16730962
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gato-x",
+   "files": 76,
+   "symlinks": 0,
+   "bytes": 6688703
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ghostwriter",
+   "files": 1445,
+   "symlinks": 0,
+   "bytes": 58044431
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/git-dumper",
+   "files": 9,
+   "symlinks": 0,
+   "bytes": 36209
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gitleaks",
+   "files": 453,
+   "symlinks": 1,
+   "bytes": 1207815
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gobgp",
+   "files": 457,
+   "symlinks": 0,
+   "bytes": 32559130
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/godpotato",
+   "files": 18,
+   "symlinks": 0,
+   "bytes": 304739
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gophish",
+   "files": 482,
+   "symlinks": 0,
+   "bytes": 48405759
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gpu-memory-dump-pocs-research",
+   "files": 296,
+   "symlinks": 0,
+   "bytes": 33093227
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/graphql-cop",
+   "files": 25,
+   "symlinks": 0,
+   "bytes": 133033
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/graphrunner",
+   "files": 10,
+   "symlinks": 0,
+   "bytes": 530305
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/gridlab-d",
+   "files": 3342,
+   "symlinks": 0,
+   "bytes": 249929687
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/hackbrowserdata",
+   "files": 294,
+   "symlinks": 0,
+   "bytes": 1190031
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/hcxdumptool",
+   "files": 28,
+   "symlinks": 0,
+   "bytes": 522221
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/hl7apy",
+   "files": 164,
+   "symlinks": 0,
+   "bytes": 10336797
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/honeyscanner",
+   "files": 48,
+   "symlinks": 0,
+   "bytes": 809625
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/honggfuzz",
+   "files": 13033,
+   "symlinks": 12,
+   "bytes": 146902406
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/http-request-smuggler",
+   "files": 60,
+   "symlinks": 0,
+   "bytes": 43644397
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ilspy",
+   "files": 4672,
+   "symlinks": 0,
+   "bytes": 31962239
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/impacket",
+   "files": 395,
+   "symlinks": 0,
+   "bytes": 9623885
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/inql",
+   "files": 241,
+   "symlinks": 0,
+   "bytes": 2843921
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ipmitool",
+   "files": 184,
+   "symlinks": 0,
+   "bytes": 3012400
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/kayak-udsim",
+   "files": 293,
+   "symlinks": 0,
+   "bytes": 2026819
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/keethief-keefarce",
+   "files": 1364,
+   "symlinks": 0,
+   "bytes": 12538918
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/krbrelayup",
+   "files": 173,
+   "symlinks": 0,
+   "bytes": 41188994
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/krbrelayx",
+   "files": 21,
+   "symlinks": 0,
+   "bytes": 160950
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/kubescape",
+   "files": 3410,
+   "symlinks": 0,
+   "bytes": 48145135
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/lfisuite-kadimus",
+   "files": 10,
+   "symlinks": 0,
+   "bytes": 772569
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/libafl",
+   "files": 1650,
+   "symlinks": 58,
+   "bytes": 33976104
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/lsassy",
+   "files": 64,
+   "symlinks": 0,
+   "bytes": 3248614
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/maigret",
+   "files": 246,
+   "symlinks": 0,
+   "bytes": 21652643
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/mailsniper",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 729602
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/marshalsec",
+   "files": 69,
+   "symlinks": 0,
+   "bytes": 639447
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/mavproxy",
+   "files": 492,
+   "symlinks": 0,
+   "bytes": 8796796
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/mfasweep",
+   "files": 7,
+   "symlinks": 0,
+   "bytes": 823705
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/mssqlpwner",
+   "files": 165,
+   "symlinks": 0,
+   "bytes": 37846514
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/mythic",
+   "files": 1041,
+   "symlinks": 2,
+   "bytes": 55488991
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/nfcgate",
+   "files": 222,
+   "symlinks": 1,
+   "bytes": 581038
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/nmap-nse-mainframe",
+   "files": 2611,
+   "symlinks": 0,
+   "bytes": 65811247
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/o365spray",
+   "files": 42,
+   "symlinks": 0,
+   "bytes": 697047
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/open5gs",
+   "files": 1,
+   "symlinks": 0,
+   "bytes": 375
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/openocd",
+   "files": 2211,
+   "symlinks": 0,
+   "bytes": 16109344
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/openqkd-harnesses-category",
+   "files": 125,
+   "symlinks": 0,
+   "bytes": 9797481
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/oqs-openssl",
+   "files": 3185,
+   "symlinks": 0,
+   "bytes": 42011382
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/oras",
+   "files": 545,
+   "symlinks": 0,
+   "bytes": 3580691
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/p4wnp1",
+   "files": 2227,
+   "symlinks": 0,
+   "bytes": 67063232
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pacu",
+   "files": 219,
+   "symlinks": 0,
+   "bytes": 14153894
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/paramminer",
+   "files": 61,
+   "symlinks": 0,
+   "bytes": 2842631
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/phpggc",
+   "files": 380,
+   "symlinks": 0,
+   "bytes": 398875
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pipeviewer",
+   "files": 82,
+   "symlinks": 0,
+   "bytes": 3812327
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/poisontap",
+   "files": 344,
+   "symlinks": 0,
+   "bytes": 40347441
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/postmessage-tracker",
+   "files": 9,
+   "symlinks": 0,
+   "bytes": 20331
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ppfuzz",
+   "files": 22,
+   "symlinks": 0,
+   "bytes": 36150
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/printspoofer",
+   "files": 13,
+   "symlinks": 0,
+   "bytes": 308078
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/privesccheck",
+   "files": 56,
+   "symlinks": 0,
+   "bytes": 2064509
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/prowler",
+   "files": 13487,
+   "symlinks": 0,
+   "bytes": 342354715
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/proxmark3-iceman",
+   "files": 3175,
+   "symlinks": 0,
+   "bytes": 145716119
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pulseview-sigrok",
+   "files": 384,
+   "symlinks": 0,
+   "bytes": 6167701
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pydicom",
+   "files": 543,
+   "symlinks": 0,
+   "bytes": 11337468
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pyexfil",
+   "files": 125,
+   "symlinks": 0,
+   "bytes": 2903111
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pygpoabuse",
+   "files": 11,
+   "symlinks": 0,
+   "bytes": 94947
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pyiso8583",
+   "files": 36,
+   "symlinks": 0,
+   "bytes": 260558
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pylaps",
+   "files": 2,
+   "symlinks": 0,
+   "bytes": 95607
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pypykatz",
+   "files": 245,
+   "symlinks": 0,
+   "bytes": 1760166
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pyrfc-bizploit-meta-sap",
+   "files": 114,
+   "symlinks": 0,
+   "bytes": 3306031
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/pyrit",
+   "files": 4601,
+   "symlinks": 0,
+   "bytes": 183878109
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/redis-rogue-server-rediswritefile",
+   "files": 40,
+   "symlinks": 0,
+   "bytes": 814266
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/regripper",
+   "files": 283,
+   "symlinks": 0,
+   "bytes": 7553957
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/rfidler",
+   "files": 234,
+   "symlinks": 0,
+   "bytes": 36541561
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/roadtools",
+   "files": 175,
+   "symlinks": 0,
+   "bytes": 7040308
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ros-pentesting-ros2-security-tools",
+   "files": 96,
+   "symlinks": 0,
+   "bytes": 275337
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/rowhammer-test-trrespass",
+   "files": 35,
+   "symlinks": 0,
+   "bytes": 410316
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/rsactftool",
+   "files": 245,
+   "symlinks": 0,
+   "bytes": 5186451
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/rubeus",
+   "files": 166,
+   "symlinks": 0,
+   "bytes": 1501827
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ruler",
+   "files": 32,
+   "symlinks": 0,
+   "bytes": 7029192
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/rvc",
+   "files": 276,
+   "symlinks": 0,
+   "bytes": 2649409
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/s3scanner",
+   "files": 68,
+   "symlinks": 0,
+   "bytes": 166590
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/safetykatz",
+   "files": 8,
+   "symlinks": 0,
+   "bytes": 396261
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/samlraider",
+   "files": 119,
+   "symlinks": 0,
+   "bytes": 12950468
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/scapy-infrastructure",
+   "files": 917,
+   "symlinks": 0,
+   "bytes": 24637832
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/seatbelt",
+   "files": 172,
+   "symlinks": 0,
+   "bytes": 924415
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/security-onion",
+   "files": 1761,
+   "symlinks": 0,
+   "bytes": 59731597
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/shadowworkers",
+   "files": 20,
+   "symlinks": 0,
+   "bytes": 364655
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/sharpdpapi",
+   "files": 2,
+   "symlinks": 0,
+   "bytes": 23856
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/sharpstay-powerlurk",
+   "files": 7,
+   "symlinks": 0,
+   "bytes": 120086
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/sharpunhooker",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 98665
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/sharpup",
+   "files": 28,
+   "symlinks": 0,
+   "bytes": 81980
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/showmount",
+   "files": 15,
+   "symlinks": 0,
+   "bytes": 111165
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/spiderfoot",
+   "files": 817,
+   "symlinks": 0,
+   "bytes": 15008361
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ssh-agent-hijack",
+   "files": 2,
+   "symlinks": 0,
+   "bytes": 559
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ssrfmap",
+   "files": 21,
+   "symlinks": 0,
+   "bytes": 293195
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/subjack",
+   "files": 18,
+   "symlinks": 0,
+   "bytes": 37573
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/syswhispers3",
+   "files": 12,
+   "symlinks": 0,
+   "bytes": 482082
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/tempestsdr",
+   "files": 188,
+   "symlinks": 0,
+   "bytes": 70706876
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/tracee",
+   "files": 114,
+   "symlinks": 0,
+   "bytes": 1768284
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/trivy-operator",
+   "files": 476,
+   "symlinks": 0,
+   "bytes": 20445652
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/tshocker",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 76420
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/universal-radio-hacker",
+   "files": 575,
+   "symlinks": 0,
+   "bytes": 27709789
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/wafw00f",
+   "files": 206,
+   "symlinks": 0,
+   "bytes": 210897
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/xxeinjector",
+   "files": 4,
+   "symlinks": 0,
+   "bytes": 135701
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/ysoserial",
+   "files": 92,
+   "symlinks": 0,
+   "bytes": 305526
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/foldable/z3-infrastructure",
+   "files": 4391,
+   "symlinks": 0,
+   "bytes": 60434202
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside",
+   "files": 0,
+   "symlinks": 0,
+   "bytes": 0
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/aflplusplus",
+   "files": 1118,
+   "symlinks": 5,
+   "bytes": 12903606
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/aircrack-ng",
+   "files": 725,
+   "symlinks": 0,
+   "bytes": 20197720
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ais-catcher",
+   "files": 564,
+   "symlinks": 0,
+   "bytes": 9541190
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/arjun",
+   "files": 29,
+   "symlinks": 0,
+   "bytes": 345169
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/arp-scan",
+   "files": 68,
+   "symlinks": 2,
+   "bytes": 2101530
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/aws-consoler",
+   "files": 37,
+   "symlinks": 0,
+   "bytes": 44227
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/bac0",
+   "files": 154,
+   "symlinks": 0,
+   "bytes": 8214108
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/bettercap",
+   "files": 2421,
+   "symlinks": 1,
+   "bytes": 51211329
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/chainbreaker",
+   "files": 13,
+   "symlinks": 0,
+   "bytes": 125012
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/chipsec",
+   "files": 795,
+   "symlinks": 2,
+   "bytes": 87511478
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/cloakify",
+   "files": 67,
+   "symlinks": 0,
+   "bytes": 13283886
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/coercer",
+   "files": 144,
+   "symlinks": 0,
+   "bytes": 13478667
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/commix",
+   "files": 304,
+   "symlinks": 0,
+   "bytes": 4604439
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/confused",
+   "files": 16,
+   "symlinks": 0,
+   "bytes": 36422
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/counterfit",
+   "files": 229,
+   "symlinks": 0,
+   "bytes": 359734871
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/crxcavator",
+   "files": 11,
+   "symlinks": 0,
+   "bytes": 403394
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/deepce",
+   "files": 37,
+   "symlinks": 0,
+   "bytes": 503208
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/dnsrecon",
+   "files": 57,
+   "symlinks": 0,
+   "bytes": 1927969
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/donpapi",
+   "files": 71,
+   "symlinks": 0,
+   "bytes": 3123850
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/dump1090",
+   "files": 743,
+   "symlinks": 0,
+   "bytes": 15458682
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ettercap",
+   "files": 588,
+   "symlinks": 0,
+   "bytes": 16694583
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/extanalysis",
+   "files": 343,
+   "symlinks": 0,
+   "bytes": 19417288
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/facefusion",
+   "files": 247,
+   "symlinks": 0,
+   "bytes": 2083675
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/fierce",
+   "files": 17,
+   "symlinks": 0,
+   "bytes": 311930
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/frida",
+   "files": 33,
+   "symlinks": 0,
+   "bytes": 169163
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ggwave",
+   "files": 192,
+   "symlinks": 0,
+   "bytes": 21081676
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/gitrob",
+   "files": 44,
+   "symlinks": 0,
+   "bytes": 2415398
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/gmsadumper",
+   "files": 6,
+   "symlinks": 0,
+   "bytes": 45191
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/gnuradio",
+   "files": 5782,
+   "symlinks": 0,
+   "bytes": 24086231
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/godoh",
+   "files": 33,
+   "symlinks": 0,
+   "bytes": 104630
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/gps-sdr-sim",
+   "files": 75,
+   "symlinks": 0,
+   "bytes": 7712866
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/gr-iridium",
+   "files": 133,
+   "symlinks": 0,
+   "bytes": 12093656
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/grouper2",
+   "files": 8,
+   "symlinks": 0,
+   "bytes": 2073670
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/hak5",
+   "files": 18,
+   "symlinks": 0,
+   "bytes": 10861
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ike-scan",
+   "files": 75,
+   "symlinks": 1,
+   "bytes": 5024910
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/infection-monkey",
+   "files": 3144,
+   "symlinks": 4,
+   "bytes": 30947232
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/invoke-obfuscation",
+   "files": 18,
+   "symlinks": 0,
+   "bytes": 1377762
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/isf",
+   "files": 115,
+   "symlinks": 0,
+   "bytes": 716477
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/juicypotatong",
+   "files": 19,
+   "symlinks": 0,
+   "bytes": 119612
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/jwt-tool",
+   "files": 11,
+   "symlinks": 0,
+   "bytes": 155547
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/kiterunner",
+   "files": 143,
+   "symlinks": 0,
+   "bytes": 715308
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/knxmap",
+   "files": 39,
+   "symlinks": 0,
+   "bytes": 329381
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/kube-hunter",
+   "files": 140,
+   "symlinks": 1,
+   "bytes": 747412
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/lazagne",
+   "files": 262,
+   "symlinks": 0,
+   "bytes": 1598082
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ldapfragger",
+   "files": 28,
+   "symlinks": 0,
+   "bytes": 372292
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ligolo-ng",
+   "files": 71,
+   "symlinks": 0,
+   "bytes": 427275
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/linenum",
+   "files": 5,
+   "symlinks": 0,
+   "bytes": 57157
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/maad-af",
+   "files": 37,
+   "symlinks": 0,
+   "bytes": 347359
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/macchanger",
+   "files": 26,
+   "symlinks": 0,
+   "bytes": 880835
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/manspider",
+   "files": 45,
+   "symlinks": 0,
+   "bytes": 380328
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/mitm6",
+   "files": 8,
+   "symlinks": 0,
+   "bytes": 45489
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/mobsf",
+   "files": 603,
+   "symlinks": 1,
+   "bytes": 217378230
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/mythril",
+   "files": 994,
+   "symlinks": 0,
+   "bytes": 16040352
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/nosqlmap",
+   "files": 33,
+   "symlinks": 0,
+   "bytes": 240567
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/objection",
+   "files": 361,
+   "symlinks": 0,
+   "bytes": 2680027
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/onesixtyone",
+   "files": 7,
+   "symlinks": 0,
+   "bytes": 22795
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/padbuster",
+   "files": 3,
+   "symlinks": 0,
+   "bytes": 41872
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pcileech",
+   "files": 190,
+   "symlinks": 0,
+   "bytes": 2305762
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/peass-ng",
+   "files": 1931,
+   "symlinks": 0,
+   "bytes": 36325895
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/peirates",
+   "files": 349,
+   "symlinks": 0,
+   "bytes": 2452645
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pkinittools",
+   "files": 9,
+   "symlinks": 0,
+   "bytes": 48443
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/plcscan",
+   "files": 5,
+   "symlinks": 0,
+   "bytes": 59835
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/powerview",
+   "files": 168,
+   "symlinks": 0,
+   "bytes": 3483600
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pret",
+   "files": 48,
+   "symlinks": 0,
+   "bytes": 4971447
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pspy",
+   "files": 43,
+   "symlinks": 0,
+   "bytes": 3854919
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pxethief",
+   "files": 6,
+   "symlinks": 0,
+   "bytes": 93613
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/pywhisker",
+   "files": 24,
+   "symlinks": 0,
+   "bytes": 211764
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/quiet",
+   "files": 1572,
+   "symlinks": 0,
+   "bytes": 71160322
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/robber",
+   "files": 88,
+   "symlinks": 0,
+   "bytes": 866924
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/rtlamr",
+   "files": 54,
+   "symlinks": 0,
+   "bytes": 1580761
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/satdump",
+   "files": 4258,
+   "symlinks": 0,
+   "bytes": 161220210
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/scoutsuite",
+   "files": 1476,
+   "symlinks": 22,
+   "bytes": 6527208
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sharpsccm",
+   "files": 46,
+   "symlinks": 0,
+   "bytes": 2076508
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sharpview",
+   "files": 174,
+   "symlinks": 0,
+   "bytes": 1477779
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sherlock",
+   "files": 56,
+   "symlinks": 0,
+   "bytes": 1360847
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sigploit",
+   "files": 127,
+   "symlinks": 0,
+   "bytes": 105897417
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/singularity",
+   "files": 41,
+   "symlinks": 0,
+   "bytes": 2502566
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sipvicious",
+   "files": 37,
+   "symlinks": 0,
+   "bytes": 232291
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/skyark",
+   "files": 24,
+   "symlinks": 0,
+   "bytes": 729361
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/slither",
+   "files": 15927,
+   "symlinks": 0,
+   "bytes": 26835209
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sliver",
+   "files": 17151,
+   "symlinks": 0,
+   "bytes": 428416137
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/snaffler",
+   "files": 320,
+   "symlinks": 0,
+   "bytes": 4906294
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/ssh-snake",
+   "files": 18,
+   "symlinks": 0,
+   "bytes": 2495572
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sshuttle",
+   "files": 98,
+   "symlinks": 0,
+   "bytes": 878330
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/sstimap",
+   "files": 83,
+   "symlinks": 0,
+   "bytes": 454421
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/steghide",
+   "files": 315,
+   "symlinks": 0,
+   "bytes": 2115578
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/swiftbelt",
+   "files": 17,
+   "symlinks": 0,
+   "bytes": 811883
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/terminus",
+   "files": 627,
+   "symlinks": 0,
+   "bytes": 15097315
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/thc-ipv6",
+   "files": 107,
+   "symlinks": 0,
+   "bytes": 2410855
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/tokentactics",
+   "files": 22,
+   "symlinks": 0,
+   "bytes": 128438
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/traitor",
+   "files": 570,
+   "symlinks": 0,
+   "bytes": 8120817
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/trufflehog",
+   "files": 3623,
+   "symlinks": 2,
+   "bytes": 23068135
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/turbo-intruder",
+   "files": 225,
+   "symlinks": 0,
+   "bytes": 2850920
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/untwister",
+   "files": 45,
+   "symlinks": 0,
+   "bytes": 141635
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/vectr",
+   "files": 885,
+   "symlinks": 0,
+   "bytes": 187706160
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/volatility3",
+   "files": 523,
+   "symlinks": 0,
+   "bytes": 9991538
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/webclientservicescanner",
+   "files": 17,
+   "symlinks": 0,
+   "bytes": 38556
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/wifiphisher",
+   "files": 136,
+   "symlinks": 0,
+   "bytes": 4587653
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/xsstrike",
+   "files": 39,
+   "symlinks": 0,
+   "bytes": 190591
+  },
+  {
+   "path": "scripture-armor/tools/colosseum/run-alongside/yersinia",
+   "files": 84,
+   "symlinks": 0,
+   "bytes": 1248488
+  }
+ ],
+ "colosseumTotals": {
+  "files": 177310,
+  "links": 131,
+  "bytes": 6900078613
+ }
+}

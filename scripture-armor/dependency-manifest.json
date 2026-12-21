@@ -1,0 +1,4461 @@
+{
+ "schema": "scripture-armor/dependency-manifest@1",
+ "generated": "2026-12-21",
+ "purpose": "Per-tool external host programs, derived only from evidence inside each wired tool's own tree (compose files, Dockerfiles, project manifests, README requirement lines, symlink targets). The app surfaces each requirement plainly with an install button (owner ruling 2026-12-21 00:38 MST). Empty list = no external program evidenced in the tree.",
+ "tools": {
+  "format-inspection": {
+   "name": "Format inspection",
+   "toolPath": null,
+   "requires": [],
+   "evidence": {},
+   "note": "bundle-native lane module (sandbox-review.mjs (present)) \u2014 runs inside the bundle; no external tree"
+  },
+  "source-scan": {
+   "name": "Source scan",
+   "toolPath": null,
+   "requires": [],
+   "evidence": {},
+   "note": "bundle-native lane module (scan.mjs (present)) \u2014 runs inside the bundle; no external tree"
+  },
+  "rea-inspection": {
+   "name": "REA inspection",
+   "toolPath": null,
+   "requires": [],
+   "evidence": {},
+   "note": "bundle-native lane module (shield-rea.mjs (present)) \u2014 runs inside the bundle; no external tree"
+  },
+  "binary-analysis": {
+   "name": "Ghidra binary analysis",
+   "toolPath": null,
+   "requires": [],
+   "evidence": {},
+   "note": "bundle-native lane module (tools/ghidra (present)) \u2014 runs inside the bundle; no external tree"
+  },
+  "execution-pass": {
+   "name": "Sandbox execution pass",
+   "toolPath": null,
+   "requires": [],
+   "evidence": {},
+   "note": "bundle-native lane module (sandbox-execute.mjs (present)) \u2014 runs inside the bundle; no external tree"
+  },
+  "colosseum-a-001": {
+   "name": "Caldera",
+   "toolPath": "tools/colosseum/foldable/caldera",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "go",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: # Find the container ID for your docker container running Caldera",
+     "README.md: ## Docker Installation",
+     "README.md: **Docker Container Notes**"
+    ],
+    "docker-compose": [
+     "README.md: Adjust the port forwarding (`-p`) and build args (`--build-arg`) as desired to make ports accessible",
+     "docker-compose.yml"
+    ],
+    "go": [
+     "README.md: * Recommended: [GoLang 1.24+](https://go.dev/doc/install) to dynamically compile GoLang-based agents"
+    ],
+    "node": [
+     "Dockerfile",
+     "README.md: 1. Install NodeJS dependencies: `cd plugins/magma && npm install && cd ..`",
+     "package.json"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: * Python 3.11+ (with Pip3)",
+     "README.md: Note: we HIGHLY recommend installing Caldera in a Python virtual environment to avoid issues with pi",
+     "requirements-dev.txt"
+    ]
+   }
+  },
+  "colosseum-a-002": {
+   "name": "ATT&CK Surface Scanner (Ronin)",
+   "toolPath": "tools/ronin/scanner-box",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-a-003": {
+   "name": "Mythic",
+   "toolPath": "tools/colosseum/foldable/mythic",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "dotnet",
+    "go",
+    "nginx",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "MythicReactUI/Dockerfile",
+     "Mythic_CLI/Dockerfile",
+     "README.md: ## Mythic Docker Containers",
+     "README.md: - <img src=\"https://img.shields.io/docker/image-size/itsafeaturemythic/mythic_go_base/latest\" alt=\"i"
+    ],
+    "docker-compose": [
+     "README.md: Mythic uses Docker and Docker-compose for all of its components, which allows Mythic to provide a wi",
+     "install_docker_debian.sh: apt-get install -y --no-install-recommends docker-ce docker-compose-plugin",
+     "install_docker_kali.sh: # Install Docker and Docker Compose",
+     "install_docker_kali.sh: #apt install docker.io docker-compose -y"
+    ],
+    "dotnet": [
+     "README.md: * BSides Seattle 2019 Slides: [Ready Player 2: Multiplayer Red Teaming against macOS](https://www.sl"
+    ],
+    "go": [
+     "Mythic_CLI/Dockerfile",
+     "Mythic_CLI/src/go.mod",
+     "mythic-docker/.docker/Dockerfile",
+     "mythic-docker/Dockerfile"
+    ],
+    "nginx": [
+     "mythic-react-docker/.docker/Dockerfile",
+     "mythic-react-docker/Dockerfile",
+     "nginx-docker/Dockerfile",
+     "symlink mythic-react-docker/config/modules -> /usr/lib/nginx/modules"
+    ],
+    "node": [
+     "MythicReactUI/Dockerfile",
+     "MythicReactUI/README.md: ### `npm run react-build`",
+     "MythicReactUI/README.md: ### `npm run react-start`",
+     "MythicReactUI/package.json"
+    ],
+    "python3": [
+     "jupyter-docker/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-a-004": {
+   "name": "Sliver",
+   "toolPath": "tools/colosseum/run-alongside/sliver",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "go",
+    "node",
+    "python3",
+    "vagrant"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "test/reflektor/Dockerfile.linux-386.dockerignore",
+     "vendor/github.com/PagerDuty/go-pagerduty/Dockerfile",
+     "vendor/github.com/buger/jsonparser/Dockerfile"
+    ],
+    "docker-compose": [
+     "vendor/github.com/carapace-sh/carapace/compose.yaml",
+     "vendor/github.com/rsteube/carapace/docker-compose.yml",
+     "vendor/github.com/sendgrid/rest/docker-compose.yml"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod",
+     "vendor/tailscale.com/Dockerfile"
+    ],
+    "node": [
+     "docs/sliver-docs/package.json",
+     "vendor/tailscale.com/client/web/package.json"
+    ],
+    "python3": [
+     "vendor/go.opentelemetry.io/otel/requirements.txt"
+    ],
+    "vagrant": [
+     "vendor/github.com/mitchellh/go-ps/Vagrantfile"
+    ]
+   }
+  },
+  "colosseum-a-005": {
+   "name": "Ghostwriter",
+   "toolPath": "tools/colosseum/foldable/ghostwriter",
+   "requires": [
+    "docker",
+    "nginx",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: missing an installation step or an issue with Docker on their host system.",
+     "compose/local/django/Dockerfile",
+     "compose/local/hasura/Dockerfile",
+     "compose/local/node/Dockerfile"
+    ],
+    "nginx": [
+     "compose/production/nginx/Dockerfile"
+    ],
+    "node": [
+     "compose/local/node/Dockerfile",
+     "compose/production/collab-server/Dockerfile",
+     "compose/production/django/Dockerfile",
+     "javascript/package.json"
+    ],
+    "python3": [
+     "compose/local/django/Dockerfile",
+     "compose/production/django/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-a-006": {
+   "name": "VECTR",
+   "toolPath": "tools/colosseum/run-alongside/vectr",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "README.md: - Android Studio with Gradle JDK set to **Java 21**.",
+     "README.md: - The repository's Gradle wrapper; it currently selects **Gradle 9.6.1**.",
+     "README.md: 2. Install the required SDK components and select Java 21 as the Gradle JDK.",
+     "app/build.gradle"
+    ]
+   }
+  },
+  "colosseum-a-007": {
+   "name": "Infection Monkey",
+   "toolPath": "tools/colosseum/run-alongside/infection-monkey",
+   "requires": [
+    "docker",
+    "node",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "build_scripts/README.md: ## Docker",
+     "build_scripts/README.md: ### Building a Docker image",
+     "build_scripts/README.md: ### Running the Docker Image",
+     "build_scripts/README.md: 1. Execute `./build_docker.sh --package docker`. This will pull all necessary dependencies"
+    ],
+    "node": [
+     "build_scripts/docker/Dockerfile",
+     "monkey/monkey_island/cc/next_ui/package.json",
+     "monkey/monkey_island/cc/ui/package.json"
+    ],
+    "powershell": [
+     "deployment_scripts/README.md: - If you run into Execution Policy warnings, you can disable them by prefixing the following snippet"
+    ],
+    "python3": [
+     "build_scripts/docker/Dockerfile",
+     "deployment_scripts/README.md: - Don't forget to add python to PATH or do so while installing it via this script.",
+     "envs/monkey_zoo/packer/Pipfile",
+     "monkey/infection_monkey/Pipfile"
+    ]
+   }
+  },
+  "colosseum-a-008": {
+   "name": "ATT&CK Navigator (the map \u2014 judges, does not fight)",
+   "toolPath": "tools/colosseum/foldable/att-ck-navigator-the-map-judges-does-not-fight",
+   "requires": [
+    "docker",
+    "nginx",
+    "node"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.dev",
+     "README.md: #### Serve Using Docker",
+     "README.md: #### Using Docker"
+    ],
+    "nginx": [
+     "Dockerfile"
+    ],
+    "node": [
+     "Dockerfile",
+     "README.md: * [Node.js v22](https://nodejs.org)",
+     "README.md: npm install",
+     "nav-app/e2e/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-b-001": {
+   "name": "PyRIT",
+   "toolPath": "tools/colosseum/foldable/pyrit",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     ".devcontainer/Dockerfile",
+     ".devcontainer/docker-compose.yml",
+     "docker/Dockerfile",
+     "docker/README.md: # PyRIT Docker Container"
+    ],
+    "docker-compose": [
+     ".devcontainer/docker-compose.yml",
+     "docker/README.md: ## Docker Compose Configuration",
+     "docker/README.md: - **JupyterLab not accessible**: Check logs with `docker compose --profile jupyter logs pyrit-jupyte",
+     "docker/README.md: - [Docker Compose](https://docs.docker.com/compose/install/)"
+    ],
+    "dotnet": [
+     "infra/README.md: - **Authentication**: [MSAL](https://learn.microsoft.com/en-us/entra/msal/) [PKCE](https://oauth.net",
+     "infra/README.md: - **Front Door**: `enableFrontDoor=true` creates a Premium profile, managed `azurefd.net` endpoint, "
+    ],
+    "node": [
+     ".devcontainer/Dockerfile",
+     ".devcontainer/docker-compose.yml",
+     "frontend/package.json",
+     "infra/README.md: - **Supply chain**: [ACR](https://learn.microsoft.com/en-us/azure/container-registry/) pull uses man"
+    ],
+    "python3": [
+     ".devcontainer/Dockerfile",
+     "README.md: - **[Python framework](https://microsoft.github.io/PyRIT/latest/code/framework/):**",
+     "docker/Dockerfile",
+     "docker/README.md: - **PyRIT**: Built from the source checkout, with matching Python and frontend compatibility stamps"
+    ]
+   }
+  },
+  "colosseum-b-002": {
+   "name": "garak",
+   "toolPath": "tools/colosseum/foldable/garak",
+   "requires": [
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "node": [
+     "garak-report/README.md: - Requires **Node.js 18+** (Node 20 LTS tested)",
+     "garak-report/README.md: npm install",
+     "garak-report/package.json"
+    ],
+    "python3": [
+     "README.md: * **agents and apps:** REST and WebSocket endpoints, LangChain Serve, Python functions",
+     "README.md: * For detectors, try a blank generator and a blank probe: `python3 -m garak -t test.Blank -S probes.",
+     "README.md: * For generators, try a blank probe and always.Pass detector: `python3 -m garak -t mymodule -S probe",
+     "README.md: * For probes, try a blank generator and always.Pass detector: `python3 -m garak -t test.Blank -S pro"
+    ]
+   }
+  },
+  "colosseum-b-003": {
+   "name": "ART (Adversarial Robustness Toolbox)",
+   "toolPath": "tools/colosseum/foldable/art",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "peruns-fart/peruns-fart.sln",
+     "peruns-fart/peruns-fart/peruns-fart.csproj"
+    ]
+   }
+  },
+  "colosseum-b-004": {
+   "name": "Counterfit",
+   "toolPath": "tools/colosseum/run-alongside/counterfit",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "infrastructure/Dockerfile",
+     "infrastructure/DockerfileCounterfitJupyterlab.dockerfile",
+     "infrastructure/DockerfileJupyterhubShell.dockerfile"
+    ],
+    "python3": [
+     "README.md: #### Installation with Python virtual environment, follow these steps",
+     "README.md: sudo apt install python3.8 python3.8-venv",
+     "infrastructure/Dockerfile",
+     "infrastructure/DockerfileCounterfitJupyterlab.dockerfile"
+    ]
+   }
+  },
+  "colosseum-c-001": {
+   "name": "BloodHound",
+   "toolPath": "tools/colosseum/foldable/bloodhound",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "go",
+    "nginx",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     ".devcontainer/docker-compose.yml",
+     "README.md: - [Docker Compose Example](./examples/docker-compose/README.md)",
+     "docker-compose.dev-portal.yml",
+     "docker-compose.dev.yml"
+    ],
+    "docker-compose": [
+     ".devcontainer/docker-compose.yml",
+     "README.md: - [Docker Compose Example](./examples/docker-compose/README.md)",
+     "docker-compose.dev-portal.yml",
+     "docker-compose.dev.yml"
+    ],
+    "go": [
+     "debian/README.md: apt update && apt install devscripts sed jq wget dh-golang golang-any yarnpkg",
+     "go.mod"
+    ],
+    "nginx": [
+     "docker-compose.dev-portal.yml"
+    ],
+    "node": [
+     "cmd/dev-portal/package.json",
+     "cmd/ui/package.json",
+     "package.json",
+     "packages/javascript/bh-playwright-testing/package.json"
+    ],
+    "python3": [
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-c-002": {
+   "name": "Impacket",
+   "toolPath": "tools/colosseum/foldable/impacket",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Docker Support"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: python3 -m pipx install .",
+     "README.md: python3 -m pipx install impacket",
+     "requirements-test.txt"
+    ]
+   }
+  },
+  "colosseum-c-003": {
+   "name": "Certipy",
+   "toolPath": "tools/colosseum/foldable/certipy",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-c-004": {
+   "name": "Rubeus",
+   "toolPath": "tools/colosseum/foldable/rubeus",
+   "requires": [
+    "dotnet",
+    "powershell"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Rubeus.sln",
+     "Rubeus/Rubeus.csproj"
+    ],
+    "powershell": [
+     "README.md: - [Sidenote: Running Rubeus Through PowerShell](#sidenote-running-rubeus-through-powershell)"
+    ]
+   }
+  },
+  "colosseum-c-005": {
+   "name": "KrbRelayUp",
+   "toolPath": "tools/colosseum/foldable/krbrelayup",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "KrbRelayUp.sln",
+     "KrbRelayUp/KrbRelayUp.csproj"
+    ]
+   }
+  },
+  "colosseum-c-006": {
+   "name": "krbrelayx",
+   "toolPath": "tools/colosseum/foldable/krbrelayx",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-c-007": {
+   "name": "ForgeCert",
+   "toolPath": "tools/colosseum/foldable/forgecert",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "ForgeCert.sln",
+     "ForgeCert/ForgeCert.csproj"
+    ]
+   }
+  },
+  "colosseum-c-008": {
+   "name": "PKINITtools",
+   "toolPath": "tools/colosseum/run-alongside/pkinittools",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: * [Mor Rubin](https://twitter.com/rubin_mor) for their first PKINIT implementation in python as part",
+     "README.md: These tools are only compatible with Python 3.5+. Clone the repository from GitHub, install the depe",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-c-009": {
+   "name": "pywhisker",
+   "toolPath": "tools/colosseum/run-alongside/pywhisker",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Whisker.sln",
+     "Whisker/Whisker.csproj"
+    ]
+   }
+  },
+  "colosseum-d-001": {
+   "name": "mitm6",
+   "toolPath": "tools/colosseum/run-alongside/mitm6",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "Readme.md: You can install the latest release from PyPI with `pip install mitm6`, or the latest version from so",
+     "Readme.md: mitm6 is compatible with both Python 2.7 and 3.x. You can install the requirements for your version ",
+     "requirements.txt",
+     "setup.py"
+    ]
+   }
+  },
+  "colosseum-d-002": {
+   "name": "Coercer",
+   "toolPath": "tools/colosseum/run-alongside/coercer",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: sudo python3 -m pip install coercer",
+     "installer.ps1: # Download and install Python",
+     "installer.ps1: $PythonInstallerPath = Join-Path -Path $Env:TEMP -ChildPath \"python-$PythonVersion.exe\"",
+     "installer.ps1: Desc     = \"If installed, do not uninstall Python $PythonVersion from the system\""
+    ]
+   }
+  },
+  "colosseum-d-003": {
+   "name": "WebClientServiceScanner",
+   "toolPath": "tools/colosseum/run-alongside/webclientservicescanner",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "setup.py",
+     "setup.py: #!/usr/bin/env python"
+    ]
+   }
+  },
+  "colosseum-d-004": {
+   "name": "DonPAPI",
+   "toolPath": "tools/colosseum/run-alongside/donpapi",
+   "requires": [
+    "node",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "node": [
+     "frontend/README.md: npm install",
+     "frontend/package.json"
+    ],
+    "powershell": [
+     "README.md: - **PowerShellHistory**: PowerShell history files"
+    ],
+    "python3": [
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-d-005": {
+   "name": "gMSADumper",
+   "toolPath": "tools/colosseum/run-alongside/gmsadumper",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-d-006": {
+   "name": "LAPSToolkit / pyLAPS",
+   "toolPath": "tools/colosseum/foldable/pylaps",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-007": {
+   "name": "PowerUpSQL / MSSQLPwner",
+   "toolPath": "tools/colosseum/foldable/mssqlpwner",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "templates/msbuild_sql_query.csproj"
+    ]
+   }
+  },
+  "colosseum-d-008": {
+   "name": "Snaffler",
+   "toolPath": "tools/colosseum/run-alongside/snaffler",
+   "requires": [
+    "dotnet",
+    "powershell"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SnaffCore/SnaffCore.csproj",
+     "SnaffCore/UltraSnaffCore.csproj",
+     "Snaffler.sln",
+     "Snaffler/Snaffler.csproj"
+    ],
+    "powershell": [
+     "README.md: * the second rule looks inside files using regexen designed to find hard-coded credentials in PowerS",
+     "README.md: * the third rule looks inside files using regexen designed to find hard-coded credentials in `cmd.ex"
+    ]
+   }
+  },
+  "colosseum-d-009": {
+   "name": "MANSPIDER",
+   "toolPath": "tools/colosseum/run-alongside/manspider",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ## Installation (Docker)"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - **Python 3.14 support** - ready for the latest Python releases",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-d-010": {
+   "name": "PowerView",
+   "toolPath": "tools/colosseum/run-alongside/powerview",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "install.sh: # installing required package that is required by gssapi-python",
+     "pyproject.toml",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-d-011": {
+   "name": "BloodyAD",
+   "toolPath": "tools/colosseum/foldable/bloodyad",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "pyproject.toml",
+     "requirements-dev.txt",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-d-012": {
+   "name": "pyGPOAbuse",
+   "toolPath": "tools/colosseum/foldable/pygpoabuse",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SharpGPOAbuse.sln",
+     "SharpGPOAbuse/SharpGPOAbuse.csproj"
+    ]
+   }
+  },
+  "colosseum-d-013": {
+   "name": "Grouper2",
+   "toolPath": "tools/colosseum/run-alongside/grouper2",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-014": {
+   "name": "SharpSCCM",
+   "toolPath": "tools/colosseum/run-alongside/sharpsccm",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SharpSCCM.csproj",
+     "SharpSCCM.sln",
+     "UnitTests/UnitTests.csproj"
+    ]
+   }
+  },
+  "colosseum-d-015": {
+   "name": "PXEThief",
+   "toolPath": "tools/colosseum/run-alongside/pxethief",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: 2. Install Python (From https://www.python.org/ or through the store, both should work fine)",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-d-016": {
+   "name": "SharpStay / PowerLurk",
+   "toolPath": "tools/colosseum/foldable/sharpstay-powerlurk",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SharpStay/SharpStay.sln",
+     "SharpStay/SharpStay/SharpStay.csproj"
+    ]
+   }
+  },
+  "colosseum-d-017": {
+   "name": "GodPotato",
+   "toolPath": "tools/colosseum/foldable/godpotato",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "GodPotato.csproj"
+    ]
+   }
+  },
+  "colosseum-d-018": {
+   "name": "JuicyPotatoNG",
+   "toolPath": "tools/colosseum/run-alongside/juicypotatong",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "JuicyPotatoNG.sln"
+    ]
+   }
+  },
+  "colosseum-d-019": {
+   "name": "PrintSpoofer",
+   "toolPath": "tools/colosseum/foldable/printspoofer",
+   "requires": [
+    "dotnet",
+    "powershell"
+   ],
+   "evidence": {
+    "dotnet": [
+     "PrintSpoofer.sln"
+    ],
+    "powershell": [
+     "README.md: - Run PowerShell as SYSTEM in the current console"
+    ]
+   }
+  },
+  "colosseum-d-020": {
+   "name": "PrivescCheck",
+   "toolPath": "tools/colosseum/foldable/privesccheck",
+   "requires": [
+    "powershell"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: ### PowerShell Execution Policy",
+     "README.md: ### PowerShell Version 2",
+     "README.md: > Although PowerShell version 2 ~~is still enabled by default on recent versions of Windows~~ ([Powe"
+    ]
+   }
+  },
+  "colosseum-d-021": {
+   "name": "SharpUp",
+   "toolPath": "tools/colosseum/foldable/sharpup",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SharpUp.sln",
+     "SharpUp/SharpUp.csproj"
+    ]
+   }
+  },
+  "colosseum-d-022": {
+   "name": "Minidump Detector (Ronin)",
+   "toolPath": "tools/ronin/scanner-box",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-023": {
+   "name": "pypykatz",
+   "toolPath": "tools/colosseum/foldable/pypykatz",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: The installer will create a pypykatz executable in the python's Script directory. You can run it fro",
+     "README.md: python3 setup.py install",
+     "pyproject.toml",
+     "setup.py"
+    ]
+   }
+  },
+  "colosseum-d-024": {
+   "name": "lsassy",
+   "toolPath": "tools/colosseum/foldable/lsassy",
+   "requires": [
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: **pwsh** command is a command understood by powershell (most of the time, **cmd** command is also va"
+    ],
+    "python3": [
+     "README.md: **lsassy** works with python >= 3.7",
+     "README.md: python3 -m pip install lsassy",
+     "README.md: python3 setup.py install",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-d-025": {
+   "name": "SafetyKatz",
+   "toolPath": "tools/colosseum/foldable/safetykatz",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SafetyKatz.sln",
+     "SafetyKatz/SafetyKatz.csproj"
+    ]
+   }
+  },
+  "colosseum-d-026": {
+   "name": "Seatbelt",
+   "toolPath": "tools/colosseum/foldable/seatbelt",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Seatbelt.sln",
+     "Seatbelt/Seatbelt.csproj"
+    ]
+   }
+  },
+  "colosseum-d-027": {
+   "name": "SharpView",
+   "toolPath": "tools/colosseum/run-alongside/sharpview",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "SharpView.sln",
+     "SharpView/SharpView.csproj"
+    ]
+   }
+  },
+  "colosseum-d-028": {
+   "name": "SysWhispers3",
+   "toolPath": "tools/colosseum/foldable/syswhispers3",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: - [@PetrBenes](https://twitter.com/PetrBenes), [NTInternals.net team](https://undocumented.ntinterna"
+    ]
+   }
+  },
+  "colosseum-d-029": {
+   "name": "Invoke-Obfuscation",
+   "toolPath": "tools/colosseum/run-alongside/invoke-obfuscation",
+   "requires": [
+    "powershell"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: - Added additional Invoke-Expression/IEX syntax using PowerShell automatic variables",
+     "README.md: - Added decoding if powershell -enc syntax is entered as a SCRIPTBLOCK value.",
+     "README.md: functions since they are required if running on PowerShell 2.0."
+    ]
+   }
+  },
+  "colosseum-d-030": {
+   "name": "Chameleon",
+   "toolPath": "tools/colosseum/foldable/chameleon",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-031": {
+   "name": "SharpUnhooker",
+   "toolPath": "tools/colosseum/foldable/sharpunhooker",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-032": {
+   "name": "ART (Adversarial Robustness Toolbox)",
+   "toolPath": "tools/colosseum/foldable/art",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "peruns-fart/peruns-fart.sln",
+     "peruns-fart/peruns-fart/peruns-fart.csproj"
+    ]
+   }
+  },
+  "colosseum-d-033": {
+   "name": "AMSI.fail",
+   "toolPath": "tools/colosseum/foldable/amsi-fail",
+   "requires": [
+    "dotnet",
+    "node",
+    "powershell"
+   ],
+   "evidence": {
+    "dotnet": [
+     "csharp/AMSIFail.sln",
+     "csharp/AMSIFail/AMSIFail.csproj"
+    ],
+    "node": [
+     "docs/package.json"
+    ],
+    "powershell": [
+     "README.md: - In the PowerShell command prompt, any supplied content would first be sent to AmsiScanBuffer(), be",
+     "README.md: - When a PowerShell process is created, AMSI.DLL is loaded from disk into its address space."
+    ]
+   }
+  },
+  "colosseum-d-034": {
+   "name": "EtwPatcher",
+   "toolPath": "tools/colosseum/foldable/etwpatcher",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-035": {
+   "name": "EDRSandblast",
+   "toolPath": "tools/colosseum/foldable/edrsandblast",
+   "requires": [
+    "dotnet",
+    "python3"
+   ],
+   "evidence": {
+    "dotnet": [
+     "EDRSandblast.sln"
+    ],
+    "python3": [
+     "Offsets/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-d-036": {
+   "name": "Backstab",
+   "toolPath": "tools/colosseum/foldable/backstab",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Backstab.sln",
+     "README.md: - Pavel Yosifovich: [(@Zodiacon)](https://twitter.com/zodiacon) mentioned to us during his awesome ["
+    ]
+   }
+  },
+  "colosseum-d-037": {
+   "name": "Terminus",
+   "toolPath": "tools/colosseum/run-alongside/terminus",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: > If you're installing TerminusDB on Windows with Docker, follow the comprehensive guide for [Termin",
+     "README.md: The easiest way to install TerminusDB as a developer is by following the [10-minutes docker getting ",
+     "docker-compose.e2e.yml"
+    ],
+    "docker-compose": [
+     "docker-compose.e2e.yml",
+     "docker-compose.yml",
+     "tests/acid/jepsen/docker-compose.yml",
+     "tests/manual/commit_queue_contention/docker-compose.stress.yml"
+    ],
+    "node": [
+     "Dockerfile",
+     "README.md: - \ud83c\udf10 **[JavaScript Client (v12)](https://www.npmjs.com/package/terminusdb)**: Browser and Node.js sup",
+     "dashboard/package.json",
+     "docker/debug/Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - \ud83d\udc0d **[Python Client (v12)](https://pypi.org/project/terminusdb/)**: Full-featured Python library fo",
+     "src/test/python_tests/requirements.txt",
+     "tests/acid/alice/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-d-038": {
+   "name": "ART (Adversarial Robustness Toolbox)",
+   "toolPath": "tools/colosseum/foldable/colosseum-d-038-art",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Spartacus.sln",
+     "Spartacus/Assets/solution/proxy.sln",
+     "Spartacus/Spartacus.csproj"
+    ]
+   }
+  },
+  "colosseum-d-039": {
+   "name": "Robber",
+   "toolPath": "tools/colosseum/run-alongside/robber",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-040": {
+   "name": "PipeViewer",
+   "toolPath": "tools/colosseum/foldable/pipeviewer",
+   "requires": [
+    "docker",
+    "dotnet"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: * Presented at Insomnihack 2023 [\"Breaking Docker's Named Pipes SYSTEMatically\"](https://www.youtube",
+     "README.md: * Presented at TyphoonCon 2023 [\"Breaking Docker's Named Pipes SYSTEMatically\"](https://typhooncon.c"
+    ],
+    "dotnet": [
+     "PipeViewer.sln",
+     "PipeViewer/PipeViewer.csproj"
+    ]
+   }
+  },
+  "colosseum-d-041": {
+   "name": "Prowler",
+   "toolPath": "tools/colosseum/foldable/prowler",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "nginx",
+    "node",
+    "perl",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Common Issues with Docker Pull Installation",
+     "README.md: ### Docker Compose",
+     "README.md: - **Neo4j** (default; the Docker Compose files already ship a `neo4j` service)."
+    ],
+    "docker-compose": [
+     "README.md: ### Docker Compose",
+     "README.md: - **Neo4j** (default; the Docker Compose files already ship a `neo4j` service).",
+     "README.md: - `Docker Compose` installed: https://docs.docker.com/compose/install/.",
+     "api/README.md: Before using this method, ensure `docker compose`, `tmux`, and `uv` are installed."
+    ],
+    "nginx": [
+     "contrib/reverse-proxy/docker-compose.reverse-proxy.yml"
+    ],
+    "node": [
+     "Dockerfile",
+     "api/Dockerfile",
+     "docs/README.md: npm install --global mint@4.2.689",
+     "mcp_server/README.md: npm install --save-exact mcp-remote@0.1.38"
+    ],
+    "perl": [
+     "Dockerfile",
+     "api/Dockerfile"
+    ],
+    "powershell": [
+     "Dockerfile",
+     "api/Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - **Prowler SDK**: A Python SDK designed to extend the functionality of the Prowler CLI for advanced",
+     "README.md: Prowler CLI is available as a project in [PyPI](https://pypi.org/project/prowler-cloud/). Consequent",
+     "README.md: Python >=3.10, <3.14 is required with [uv](https://docs.astral.sh/uv/):"
+    ]
+   }
+  },
+  "colosseum-d-042": {
+   "name": "SSH-Snake",
+   "toolPath": "tools/colosseum/run-alongside/ssh-snake",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-043": {
+   "name": "ssh-agent-hijack",
+   "toolPath": "tools/colosseum/foldable/ssh-agent-hijack",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-d-044": {
+   "name": "showmount / nfspy",
+   "toolPath": "tools/colosseum/foldable/showmount",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "INSTALLING.md: NfSpy uses Python's distutils package, so installation is as simple as",
+     "setup.py",
+     "setup.py: #!/usr/bin/env python",
+     "setup.py: print \"python-fuse not detected, not installing nfspy.\""
+    ]
+   }
+  },
+  "colosseum-e-001": {
+   "name": "ROADtools",
+   "toolPath": "tools/colosseum/foldable/roadtools",
+   "requires": [
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "dotnet": [
+     "roadoidc/README.md: * Configure the roadoidc EAM URL as a redirect URL on this application. This URL consists of the `is",
+     "roadoidc/README.md: * The discovery endpoint should be the `issuer` URL, plus the `eam/.well-known/openid-configuration`",
+     "roadoidc/README.md: The default will save it in `flaskapp/app_config.py`, from where flask can pick up the values. The o"
+    ],
+    "node": [
+     "README.md: Every commit to master is automatically built into a release version with Azure Pipelines. This ensu",
+     "README.md: If you want to make changes to the Angular front-end, you will need to have `node` and `npm` install",
+     "README.md: npm install",
+     "roadrecon/frontend/package.json"
+    ],
+    "python3": [
+     "README.md: * Use asynchronous HTTP calls in Python to dump all available information in the Azure AD graph to t",
+     "README.md: There are multiple ways to install roadtx. Note that roadtx requires Python 3.10 or newer.",
+     "roadlib/pyproject.toml",
+     "roadlib/setup.py"
+    ]
+   }
+  },
+  "colosseum-e-002": {
+   "name": "GraphRunner",
+   "toolPath": "tools/colosseum/foldable/graphrunner",
+   "requires": [
+    "php",
+    "powershell"
+   ],
+   "evidence": {
+    "php": [
+     "README.md: * A simple PHP redirector for harvesting authentication codes during an OAuth flow"
+    ],
+    "powershell": [
+     "README.md: * A PowerShell script where the majority of modules are located"
+    ]
+   }
+  },
+  "colosseum-e-003": {
+   "name": "AADInternals",
+   "toolPath": "tools/colosseum/foldable/aadinternals",
+   "requires": [
+    "powershell"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: Run the following PowerShell command to install"
+    ]
+   }
+  },
+  "colosseum-e-004": {
+   "name": "TokenTactics",
+   "toolPath": "tools/colosseum/run-alongside/tokentactics",
+   "requires": [
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "powershell": [
+     "capturetokenphish/setup.sh: # Install PowerShell",
+     "capturetokenphish/setup.sh: sudo apt-get install -y powershell"
+    ],
+    "python3": [
+     "capturetokenphish/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-e-005": {
+   "name": "MailSniper",
+   "toolPath": "tools/colosseum/foldable/mailsniper",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-e-006": {
+   "name": "Ruler",
+   "toolPath": "tools/colosseum/foldable/ruler",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-e-007": {
+   "name": "MAAD-AF",
+   "toolPath": "tools/colosseum/run-alongside/maad-af",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-e-008": {
+   "name": "o365spray",
+   "toolPath": "tools/colosseum/foldable/o365spray",
+   "requires": [
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "php": [
+     "README.md: - https://www.useragentstring.com/pages/useragentstring.php?name=<browser>"
+    ],
+    "python3": [
+     "requirements.txt",
+     "setup.py",
+     "setup.py: #!/usr/bin/env python3"
+    ]
+   }
+  },
+  "colosseum-e-009": {
+   "name": "MFASweep",
+   "toolPath": "tools/colosseum/foldable/mfasweep",
+   "requires": [
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: * The script now uses an `Invoke-MFASweepWebRequest` wrapper so it can run cleanly on both Windows P",
+     "README.md: MFASweep is a PowerShell script that attempts to log in to various Microsoft services using a provid"
+    ],
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-e-010": {
+   "name": "SkyArk",
+   "toolPath": "tools/colosseum/run-alongside/skyark",
+   "requires": [
+    "powershell"
+   ],
+   "evidence": {
+    "powershell": [
+     "AWStealth/README.md: If you use PowerShell version 5 or above - The tool would prompt you and could automatically install",
+     "AWStrace/README.md: The tool could also prompt you and automatically install the AWS PowerShell module for you.",
+     "AzureStealth/README.md: ### How To Install Azure PowerShell Modules:",
+     "AzureStealth/README.md: **Using PowerShell \\ CloudShell - you can load and run the scan directly from GitHub, simply use the"
+    ]
+   }
+  },
+  "colosseum-e-011": {
+   "name": "Pacu",
+   "toolPath": "tools/colosseum/foldable/pacu",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.dev",
+     "README.md: ## How to use Pacu's Docker image"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: Pacu is a fairly lightweight program, as it requires only [Python3.7+](https://www.python.org/downlo",
+     "pacu/modules/cfn__resource_injection/cfn__resource_injection_lambda/requirements.txt",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-e-012": {
+   "name": "ScoutSuite",
+   "toolPath": "tools/colosseum/run-alongside/scoutsuite",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "docker/Dockerfile",
+     "docker/Dockerfile-aws",
+     "docker/Dockerfile-azure",
+     "docker/Dockerfile-base"
+    ],
+    "python3": [
+     "docker/Dockerfile",
+     "requirements.txt",
+     "setup.py",
+     "setup.py: #!/usr/bin/env python"
+    ]
+   }
+  },
+  "colosseum-e-013": {
+   "name": "CloudFox",
+   "toolPath": "tools/colosseum/foldable/cloudfox",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: # go build .",
+     "README.md: **Option 3:** [Install Go](https://golang.org/doc/install), use `go install github.com/BishopFox/clo",
+     "README.md: [Install Go](https://golang.org/doc/install), clone the CloudFox repository and compile from source",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-e-014": {
+   "name": "Prowler",
+   "toolPath": "tools/colosseum/foldable/prowler",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "nginx",
+    "node",
+    "perl",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Common Issues with Docker Pull Installation",
+     "README.md: ### Docker Compose",
+     "README.md: - **Neo4j** (default; the Docker Compose files already ship a `neo4j` service)."
+    ],
+    "docker-compose": [
+     "README.md: ### Docker Compose",
+     "README.md: - **Neo4j** (default; the Docker Compose files already ship a `neo4j` service).",
+     "README.md: - `Docker Compose` installed: https://docs.docker.com/compose/install/.",
+     "api/README.md: Before using this method, ensure `docker compose`, `tmux`, and `uv` are installed."
+    ],
+    "nginx": [
+     "contrib/reverse-proxy/docker-compose.reverse-proxy.yml"
+    ],
+    "node": [
+     "Dockerfile",
+     "api/Dockerfile",
+     "docs/README.md: npm install --global mint@4.2.689",
+     "mcp_server/README.md: npm install --save-exact mcp-remote@0.1.38"
+    ],
+    "perl": [
+     "Dockerfile",
+     "api/Dockerfile"
+    ],
+    "powershell": [
+     "Dockerfile",
+     "api/Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - **Prowler SDK**: A Python SDK designed to extend the functionality of the Prowler CLI for advanced",
+     "README.md: Prowler CLI is available as a project in [PyPI](https://pypi.org/project/prowler-cloud/). Consequent",
+     "README.md: Python >=3.10, <3.14 is required with [uv](https://docs.astral.sh/uv/):"
+    ]
+   }
+  },
+  "colosseum-e-015": {
+   "name": "aws_consoler",
+   "toolPath": "tools/colosseum/run-alongside/aws-consoler",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "docs/installation.rst: $ python setup.py install",
+     "docs/installation.rst: .. _Python installation guide: http://docs.python-guide.org/en/latest/starting/installation/",
+     "docs/installation.rst: If you don't have `pip`_ installed, this `Python installation guide`_ can guide",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-e-016": {
+   "name": "CloudEnum",
+   "toolPath": "tools/colosseum/foldable/cloudenum",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-e-017": {
+   "name": "S3Scanner",
+   "toolPath": "tools/colosseum/foldable/s3scanner",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     ".dev/docker-compose.yml",
+     "README.md: * \ud83d\udc33 Docker support",
+     "packaging/docker/Dockerfile"
+    ],
+    "docker-compose": [
+     ".dev/docker-compose.yml"
+    ],
+    "go": [
+     ".dev/docker-compose.yml",
+     "README.md: | Go                        | ![Golang](https://img.shields.io/github/v/release/sa7mon/s3scanner?lab",
+     "go.mod",
+     "packaging/docker/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-f-001": {
+   "name": "Clairvoyance",
+   "toolPath": "tools/colosseum/foldable/clairvoyance",
+   "requires": [
+    "docker",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: * [Damn Vulnerable GraphQL Application - @dolevf](https://github.com/dolevf/Damn-Vulnerable-GraphQL-"
+    ],
+    "node": [
+     "README.md: * Handle node"
+    ],
+    "python3": [
+     "README.md: $ python setup.py install",
+     "requirements.txt",
+     "setup.py"
+    ]
+   }
+  },
+  "colosseum-f-002": {
+   "name": "InQL",
+   "toolPath": "tools/colosseum/foldable/inql",
+   "requires": [
+    "java",
+    "node"
+   ],
+   "evidence": {
+    "java": [
+     "README.md: $ sudo apt install -y openjdk-17-jdk",
+     "README.md: - The Montoya API needs Java 17 or later.",
+     "README.md: 1. Install Java 17+, for example in Debian-based distros:",
+     "build.gradle"
+    ],
+    "node": [
+     "lib/graphiql/package.json",
+     "lib/voyager/package.json"
+    ]
+   }
+  },
+  "colosseum-f-003": {
+   "name": "BatchQL",
+   "toolPath": "tools/colosseum/foldable/batchql",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-004": {
+   "name": "GraphQL-Cop",
+   "toolPath": "tools/colosseum/foldable/graphql-cop",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ## Docker Setup and Usage",
+     "README.md: ### Building the Docker Image",
+     "README.md: ### Running the Docker Container"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - Python3",
+     "README.md: Final command installs all the Python packages listed in the requirements.txt.",
+     "README.md: python3 -m pip install -r requirements.txt"
+    ]
+   }
+  },
+  "colosseum-f-005": {
+   "name": "jwt_tool",
+   "toolPath": "tools/colosseum/run-alongside/jwt-tool",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Docker"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: *(An older Python 2.x version of this tool is available on the legacy branch for those who need it, ",
+     "README.md: This tool is written natively in **Python 3** (version 3.6+) using the common libraries, however var",
+     "README.md: You will also need to install colorama: `python3 -m pip install colorama`"
+    ]
+   }
+  },
+  "colosseum-f-006": {
+   "name": "Kiterunner",
+   "toolPath": "tools/colosseum/run-alongside/kiterunner",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-f-007": {
+   "name": "Arjun",
+   "toolPath": "tools/colosseum/run-alongside/arjun",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "setup.py",
+     "setup.py: #!/usr/bin/env python3"
+    ]
+   }
+  },
+  "colosseum-f-008": {
+   "name": "Commix",
+   "toolPath": "tools/colosseum/run-alongside/commix",
+   "requires": [
+    "dotnet",
+    "perl",
+    "php",
+    "powershell",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: * **Unix-like and Windows** - PHP, Python, Perl, Ruby, ASP.NET, JSP and CGI back ends - see [Windows"
+    ],
+    "perl": [
+     "README.md: * **Code injection** - [`--eval`](https://github.com/commixproject/commix/wiki/Usage#test-for-code-i",
+     "README.md: * **Unix-like and Windows** - PHP, Python, Perl, Ruby, ASP.NET, JSP and CGI back ends - see [Windows"
+    ],
+    "php": [
+     "README.md: * **Code injection** - [`--eval`](https://github.com/commixproject/commix/wiki/Usage#test-for-code-i",
+     "README.md: * **Unix-like and Windows** - PHP, Python, Perl, Ruby, ASP.NET, JSP and CGI back ends - see [Windows"
+    ],
+    "powershell": [
+     "README.md: * **Code injection** - [`--eval`](https://github.com/commixproject/commix/wiki/Usage#test-for-code-i"
+    ],
+    "python3": [
+     "README.md: * **Code injection** - [`--eval`](https://github.com/commixproject/commix/wiki/Usage#test-for-code-i",
+     "README.md: * **Unix-like and Windows** - PHP, Python, Perl, Ruby, ASP.NET, JSP and CGI back ends - see [Windows",
+     "README.md: > **[Python](https://www.python.org/downloads/)** (version **3.7** or later) is required for running",
+     "setup.py"
+    ],
+    "ruby": [
+     "README.md: * **Code injection** - [`--eval`](https://github.com/commixproject/commix/wiki/Usage#test-for-code-i",
+     "README.md: * **Unix-like and Windows** - PHP, Python, Perl, Ruby, ASP.NET, JSP and CGI back ends - see [Windows"
+    ]
+   }
+  },
+  "colosseum-f-009": {
+   "name": "LFISuite / Kadimus",
+   "toolPath": "tools/colosseum/foldable/lfisuite-kadimus",
+   "requires": [
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "php": [
+     "README.md: - php://filter",
+     "README.md: - php://input"
+    ],
+    "python3": [
+     "README.md: * Python <b>2.7</b>.x",
+     "README.md: * Python extra modules: termcolor, requests"
+    ]
+   }
+  },
+  "colosseum-f-010": {
+   "name": "XSStrike",
+   "toolPath": "tools/colosseum/run-alongside/xsstrike",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-f-011": {
+   "name": "Autorize",
+   "toolPath": "tools/colosseum/foldable/autorize",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: - Python Environment \u2192 **Select File**"
+    ]
+   }
+  },
+  "colosseum-f-012": {
+   "name": "Turbo Intruder",
+   "toolPath": "tools/colosseum/run-alongside/turbo-intruder",
+   "requires": [
+    "java",
+    "python3"
+   ],
+   "evidence": {
+    "java": [
+     "build.gradle"
+    ],
+    "python3": [
+     "readme.md: - **Flexible** - Runs are configured using Python. This enables handling of complex requirements suc"
+    ]
+   }
+  },
+  "colosseum-f-013": {
+   "name": "SSTImap",
+   "toolPath": "tools/colosseum/run-alongside/sstimap",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: - Burp Suite extension temporarily removed, as _Jython_ doesn't support Python3",
+     "README.md: - Code is changed to use newer python features",
+     "README.md: - [ ] Better integration for Python scripts",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-f-014": {
+   "name": "NoSQLMap",
+   "toolPath": "tools/colosseum/run-alongside/nosqlmap",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: --victim host.docker.internal \\",
+     "README.md: This repo also includes an intentionally vulnerable web application to test NoSQLMap with. To run th",
+     "docker-compose.yml"
+    ],
+    "docker-compose": [
+     "docker-compose.yml",
+     "vuln_apps/docker-compose.yml"
+    ],
+    "php": [
+     "README.md: --uri \"/acct.php?acctid=test\" \\",
+     "README.md: --uri \"/orderdata.php?ordersearch=test\" \\",
+     "README.md: --uri \"/userdata.php?usersearch=test\" \\",
+     "vuln_apps/docker-compose.yml"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: -   Python with PyMongo,",
+     "README.md: There are some various other libraries required that a normal Python installation should have readil",
+     "README.md: python setup.py install"
+    ]
+   }
+  },
+  "colosseum-f-015": {
+   "name": "LDAPFragger",
+   "toolPath": "tools/colosseum/run-alongside/ldapfragger",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "LDAPFragger.sln",
+     "LDAPFragger/LDAPFragger.csproj"
+    ]
+   }
+  },
+  "colosseum-f-016": {
+   "name": "XXEinjector",
+   "toolPath": "tools/colosseum/foldable/xxeinjector",
+   "requires": [
+    "java",
+    "php"
+   ],
+   "evidence": {
+    "java": [
+     "README.md: --netdoc      Use netdoc protocol instead of file (Java).",
+     "README.md: --oob\t\t    Out of Band exploitation method. FTP is default. FTP can be used in any application. HTTP",
+     "README.md: --upload\t    Uploads specified file using Java jar schema into temp file. (--upload=/tmp/upload.txt)"
+    ],
+    "php": [
+     "README.md: --expect\t    Uses PHP expect extension to execute arbitrary system command. Best works with HTTP and",
+     "README.md: --phpfilter\tUse PHP filter to base64 encode target file before sending."
+    ]
+   }
+  },
+  "colosseum-f-017": {
+   "name": "ppfuzz",
+   "toolPath": "tools/colosseum/foldable/ppfuzz",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-018": {
+   "name": "SSRFmap",
+   "toolPath": "tools/colosseum/foldable/ssrfmap",
+   "requires": [
+    "php",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "php": [
+     "README.md: * Memcached:  It is used for mainly storing serialized data, but when it comes to De-serialize these",
+     "README.md: - PHP   <br>"
+    ],
+    "python3": [
+     "README.md: * Memcached:  It is used for mainly storing serialized data, but when it comes to De-serialize these",
+     "README.md: - Python <br>"
+    ],
+    "ruby": [
+     "README.md: * Memcached:  It is used for mainly storing serialized data, but when it comes to De-serialize these",
+     "README.md: - Ruby  <br>"
+    ]
+   }
+  },
+  "colosseum-f-019": {
+   "name": "HTTP Request Smuggler / smuggler.py",
+   "toolPath": "tools/colosseum/foldable/http-request-smuggler",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "build.gradle"
+    ]
+   }
+  },
+  "colosseum-f-020": {
+   "name": "SAMLRaider",
+   "toolPath": "tools/colosseum/foldable/samlraider",
+   "requires": [
+    "dotnet",
+    "java"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: - PortSwigger Burp BApp Store: https://portswigger.net/bappstore/c61cfa893bb14db4b01775554f7b802e"
+    ],
+    "java": [
+     "build.gradle"
+    ]
+   }
+  },
+  "colosseum-f-021": {
+   "name": "OAuth-Tester / Burp OAuth scanner",
+   "toolPath": "tools/colosseum/foldable/burp-oauth-scanner",
+   "requires": [
+    "dotnet",
+    "java"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: * https://oauth.net/2/",
+     "README.md: * https://openid.net/connect/",
+     "README.md: * https://openid.net/specs/openid-connect-core-1_0.html",
+     "README.md: * https://portswigger.net/web-security/oauth"
+    ],
+    "java": [
+     "README.md: * via CLI using gradle command: `gradlew build fatJar`;",
+     "README.md: * via GUI using the extension \"Gradle for Java\" for VS-Code:",
+     "build.gradle"
+    ]
+   }
+  },
+  "colosseum-f-022": {
+   "name": "Corsy / CORScanner",
+   "toolPath": "tools/colosseum/foldable/corsy-corscanner",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: Corsy only works with `Python 3` and has just one dependency:",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-f-023": {
+   "name": "PostMessage-Tracker",
+   "toolPath": "tools/colosseum/foldable/postmessage-tracker",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-024": {
+   "name": "git-dumper",
+   "toolPath": "tools/colosseum/foldable/git-dumper",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "docker-compose.yml"
+    ],
+    "docker-compose": [
+     "docker-compose.yml"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: Alternatively, you can install it via pip. Note that modern Python environments may require you to u",
+     "pyproject.toml",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-f-025": {
+   "name": "ds_store_exp",
+   "toolPath": "tools/colosseum/foldable/ds-store-exp",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-026": {
+   "name": "Subzy / subjack",
+   "toolPath": "tools/colosseum/foldable/subjack",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: If you get an error `exec format error: ./subzy`, you need to [install Golang](https://golang.org/do",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-f-027": {
+   "name": "BypassWAF",
+   "toolPath": "tools/colosseum/foldable/bypasswaf",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-028": {
+   "name": "wafw00f",
+   "toolPath": "tools/colosseum/foldable/wafw00f",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Via Docker"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: python3 -m pip install .",
+     "README.md: python3 -m pip install wafw00f",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-f-029": {
+   "name": "ParamMiner",
+   "toolPath": "tools/colosseum/foldable/paramminer",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "build.gradle"
+    ]
+   }
+  },
+  "colosseum-f-030": {
+   "name": "Singularity of Origin",
+   "toolPath": "tools/colosseum/run-alongside/singularity",
+   "requires": [
+    "docker",
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Readme.md: * **Docker API** (`docker-api.js`): This payload exploits the"
+    ],
+    "go": [
+     "go.mod"
+    ],
+    "python3": [
+     "Readme.md: * **pyethapp** (`pyethapp.js`): Exploits the Python implementation of the"
+    ]
+   }
+  },
+  "colosseum-f-031": {
+   "name": "ShadowWorkers",
+   "toolPath": "tools/colosseum/foldable/shadowworkers",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-032": {
+   "name": "ysoserial",
+   "toolPath": "tools/colosseum/foldable/ysoserial",
+   "requires": [
+    "docker",
+    "dotnet",
+    "java"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "dotnet": [
+     "README.md: * [ysoserial.net](https://github.com/pwntester/ysoserial.net): similar project for .NET deserializat"
+    ],
+    "java": [
+     "Dockerfile",
+     "README.md: * [Java-Deserialization-Cheat-Sheet](https://github.com/GrrrDog/Java-Deserialization-Cheat-Sheet): i",
+     "README.md: * [marshalsec](https://github.com/frohoff/marshalsec): similar project for various Java deserializat",
+     "README.md: Requires Java 1.7+ and Maven 3.x+"
+    ]
+   }
+  },
+  "colosseum-f-033": {
+   "name": ".NET Deserialization Detector (Ronin)",
+   "toolPath": "tools/ronin/scanner-box",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-f-034": {
+   "name": "phpggc",
+   "toolPath": "tools/colosseum/foldable/phpggc",
+   "requires": [
+    "docker",
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: # Docker",
+     "README.md: If you don't want to install PHP, you can build a docker image using:"
+    ],
+    "php": [
+     "Dockerfile",
+     "README.md: # /tmp/my_wrapper.php",
+     "README.md: # PHPGGC: PHP Generic Gadget Chains",
+     "README.md: - RCE (PHP code): `./phpggc Symfony/RCE2 'phpinfo();'`"
+    ],
+    "python3": [
+     "Dockerfile"
+    ]
+   }
+  },
+  "colosseum-f-035": {
+   "name": "marshalsec",
+   "toolPath": "tools/colosseum/foldable/marshalsec",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "README.md: # Java Unmarshaller Security - Turning your data into code execution",
+     "README.md: * Compiled class files to load need to be served according to Java classpath conventions.",
+     "README.md: * Set up a webserver hosting a Java classpath under some path.",
+     "README.md: Java 8 required. Build using maven ```mvn clean package -DskipTests```. Run as"
+    ]
+   }
+  },
+  "colosseum-f-036": {
+   "name": "Blacklist3r / ViewGen",
+   "toolPath": "tools/colosseum/foldable/blacklist3r",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "MachineKey/AspDotNetWrapper/AspDotNetWrapper.sln",
+     "MachineKey/AspDotNetWrapper/AspDotNetWrapper/AspDotNetWrapper.csproj",
+     "README.md: - [ASP.NET Cryptography for Pentesters](https://blog.liquidsec.net/2021/06/01/asp-net-cryptography-f",
+     "README.md: - [Code injection attacks using publicly disclosed ASP.NET machine keys](https://www.microsoft.com/e"
+    ]
+   }
+  },
+  "colosseum-f-037": {
+   "name": "redis-rogue-server / RedisWriteFile",
+   "toolPath": "tools/colosseum/foldable/redis-rogue-server-rediswritefile",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-g-001": {
+   "name": "TruffleHog",
+   "toolPath": "tools/colosseum/run-alongside/trufflehog",
+   "requires": [
+    "docker",
+    "go",
+    "powershell"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.goreleaser",
+     "README.md: # to scan from the local docker daemon",
+     "README.md: ## 12: Scan a Docker image for only verified secrets"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod"
+    ],
+    "powershell": [
+     "README.md: #### &nbsp;&nbsp;&nbsp;&nbsp;Windows PowerShell"
+    ]
+   }
+  },
+  "colosseum-g-002": {
+   "name": "Gitleaks",
+   "toolPath": "tools/colosseum/foldable/gitleaks",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: # Docker (DockerHub)",
+     "README.md: # Docker (ghcr.io)",
+     "README.md: Gitleaks can be installed using Homebrew, Docker, or Go. Gitleaks is also available in binary form f"
+    ],
+    "go": [
+     "Dockerfile",
+     "README.md: # Golang regular expression used to detect secrets. Note Golang's regex engine",
+     "README.md: # Golang regular expression used to match paths. This can be used as a standalone rule or it can be ",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-g-003": {
+   "name": "GitRob",
+   "toolPath": "tools/colosseum/run-alongside/gitrob",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-g-004": {
+   "name": "Confused",
+   "toolPath": "tools/colosseum/run-alongside/confused",
+   "requires": [
+    "go",
+    "java",
+    "node",
+    "php",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: - git clone https://github.com/visma-prodsec/confused ; cd confused ; go get ; go build",
+     "go.mod"
+    ],
+    "java": [
+     "README.md: ### Maven (mvn)",
+     "README.md: for Python (pypi) `requirements.txt`, JavaScript (npm) `package.json`, PHP (composer) `composer.json"
+    ],
+    "node": [
+     "README.md: # Example when @mycompany private scope has been registered in npm, using -s",
+     "README.md: ### JavaScript (npm)",
+     "README.md: for Python (pypi) `requirements.txt`, JavaScript (npm) `package.json`, PHP (composer) `composer.json"
+    ],
+    "php": [
+     "README.md: for Python (pypi) `requirements.txt`, JavaScript (npm) `package.json`, PHP (composer) `composer.json"
+    ],
+    "python3": [
+     "README.md: ### Python (PyPI)",
+     "README.md: for Python (pypi) `requirements.txt`, JavaScript (npm) `package.json`, PHP (composer) `composer.json"
+    ],
+    "ruby": [
+     "README.md: ### Ruby (rubygems)"
+    ]
+   }
+  },
+  "colosseum-h-001": {
+   "name": "Peirates",
+   "toolPath": "tools/colosseum/run-alongside/peirates",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "go",
+    "node"
+   ],
+   "evidence": {
+    "docker": [
+     "build/Dockerfile",
+     "build/Dockerfile.dev",
+     "build/README.md: * Put your cloud (AMI), container (Docker), OS (deb, rpm, pkg) package configurations and scripts in",
+     "deployments/docker-compose.yml"
+    ],
+    "docker-compose": [
+     "deployments/docker-compose.yml"
+    ],
+    "go": [
+     "build/Dockerfile",
+     "go.mod",
+     "test/README.md: go install golang.org/x/vuln/cmd/govulncheck@latest"
+    ],
+    "node": [
+     "test/README.md: ## Node filesystem secret integration test"
+    ]
+   }
+  },
+  "colosseum-h-002": {
+   "name": "CDK",
+   "toolPath": "tools/colosseum/foldable/cdk",
+   "requires": [
+    "docker",
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: * If you are committing a new evaluate/exploit scripts, please add a simple doc to your PR message, "
+    ],
+    "go": [
+     "go.mod"
+    ],
+    "python3": [
+     "test/CDK-deploy-test/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-h-003": {
+   "name": "kube-hunter",
+   "toolPath": "tools/colosseum/run-alongside/kube-hunter",
+   "requires": [
+    "docker",
+    "node",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "node": [
+     "kube_hunter/README.md: *The first node of every event tree is the NewHostEvent*"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: * python 3.x",
+     "README.md: **Run kube-hunter**: kube-hunter is available as a container (aquasec/kube-hunter), and we also offe",
+     "README.md: Install module dependencies. (You may prefer to do this within a [Virtual Environment](https://packa"
+    ],
+    "ruby": [
+     "docs/Gemfile"
+    ]
+   }
+  },
+  "colosseum-h-004": {
+   "name": "deepce",
+   "toolPath": "tools/colosseum/run-alongside/deepce",
+   "requires": [
+    "docker",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: - Docker Group Privilege Escalation",
+     "README.md: - Docker Version",
+     "README.md: - Escalate to root via membership to the docker group on a host and run a custom payload",
+     "README.md: - Exploit a writable docker sock file in order to print the contents of `/etc/shadow`"
+    ],
+    "python3": [
+     "README.md: # Or using python requests"
+    ],
+    "ruby": [
+     "README.md: There are some great container enumeration/escape scripts and enumeration tools that I've got inspir"
+    ]
+   }
+  },
+  "colosseum-h-005": {
+   "name": "CDK",
+   "toolPath": "tools/colosseum/foldable/cdk",
+   "requires": [
+    "docker",
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: * If you are committing a new evaluate/exploit scripts, please add a simple doc to your PR message, "
+    ],
+    "go": [
+     "go.mod"
+    ],
+    "python3": [
+     "test/CDK-deploy-test/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-h-006": {
+   "name": "trivy-operator",
+   "toolPath": "tools/colosseum/foldable/trivy-operator",
+   "requires": [
+    "docker",
+    "go",
+    "node"
+   ],
+   "evidence": {
+    "docker": [
+     "build/mkdocs-material/Dockerfile",
+     "build/trivy-operator/Dockerfile",
+     "build/trivy-operator/Dockerfile.fips.ubi9",
+     "build/trivy-operator/Dockerfile.ubi9"
+    ],
+    "go": [
+     "go.mod"
+    ],
+    "node": [
+     "README.md: - Vulnerability Scans: Automated vulnerability scanning for Kubernetes workloads, control-plane and "
+    ]
+   }
+  },
+  "colosseum-h-007": {
+   "name": "Kubescape",
+   "toolPath": "tools/colosseum/foldable/kubescape",
+   "requires": [
+    "docker",
+    "go",
+    "node",
+    "powershell"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: # Start the offline Grype-DB server (using docker)",
+     "build/Dockerfile",
+     "build/Dockerfile.dockerignore",
+     "build/README.md: # Build all artifacts and Docker images locally without publishing"
+    ],
+    "go": [
+     "build/README.md: - **Go 1.23+** - [Installation Guide](https://golang.org/doc/install)",
+     "docs/installation.md: - Make (optional: `make build` runs `go build -v .`)",
+     "go.mod"
+    ],
+    "node": [
+     "README.md: For workload scans, Kubescape can infer image platforms from scheduled Nodes, node selectors, and re"
+    ],
+    "powershell": [
+     "README.md: ### Windows (PowerShell)",
+     "docs/installation.md: ### Windows (PowerShell)",
+     "docs/installation.md: Requires PowerShell v5.0 or higher:",
+     "install.ps1: # PowerShell 7 hands back a byte[] while Windows PowerShell 5.1 hands back a"
+    ]
+   }
+  },
+  "colosseum-h-008": {
+   "name": "ORAS",
+   "toolPath": "tools/colosseum/foldable/oras",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "test/e2e/Dockerfile"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod",
+     "test/e2e/Dockerfile",
+     "test/e2e/go.mod"
+    ]
+   }
+  },
+  "colosseum-h-009": {
+   "name": "crane",
+   "toolPath": "tools/colosseum/foldable/crane",
+   "requires": [
+    "docker",
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "cmd/gcrane/Dockerfile"
+    ],
+    "go": [
+     "cmd/krane/go.mod",
+     "go.mod",
+     "pkg/authn/k8schain/go.mod",
+     "pkg/authn/kubernetes/go.mod"
+    ],
+    "python3": [
+     "vendor/go.opentelemetry.io/otel/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-h-010": {
+   "name": "Gato-X",
+   "toolPath": "tools/colosseum/foldable/gato-x",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "pyproject.toml",
+     "setup.py"
+    ]
+   }
+  },
+  "colosseum-h-012": {
+   "name": "Dependency-Check",
+   "toolPath": "tools/colosseum/foldable/dependency-check",
+   "requires": [
+    "docker",
+    "dotnet",
+    "go",
+    "java",
+    "node",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Docker",
+     "README.md: To build dependency-check docker image run the command:",
+     "README.md: docker pull owasp/dependency-check:$DC_VERSION"
+    ],
+    "dotnet": [
+     "Dockerfile",
+     "README.md: * dotnet core version 8.0",
+     "README.md: 1. To analyze .NET Assemblies the dotnet 8 run time or SDK must be installed."
+    ],
+    "go": [
+     "Dockerfile",
+     "README.md: 2. If analyzing GoLang projects `go` must be installed."
+    ],
+    "java": [
+     "Dockerfile",
+     "README.md: ### Gradle Plugin",
+     "README.md: ### Gradle build Environment",
+     "README.md: ### Java Version"
+    ],
+    "node": [
+     "Dockerfile",
+     "README.md: 4. The analysis of `npm`, `pnpm`, and `yarn` projects requires `npm`, `pnpm`, or `yarn` to be instal"
+    ],
+    "python3": [
+     "src/test/resources/Pipfile",
+     "src/test/resources/requirements.txt"
+    ],
+    "ruby": [
+     "Dockerfile",
+     "README.md: * Ruby [bundler-audit](https://github.com/rubysec/bundler-audit#install)",
+     "README.md: 5. The analysis of Ruby is a wrapper around `bundle-audit`, which must be installed."
+    ]
+   }
+  },
+  "colosseum-h-013": {
+   "name": "Cosign",
+   "toolPath": "tools/colosseum/foldable/cosign",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.golangci-lint",
+     "README.md: * Docker Hub"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod",
+     "release/README.md: **WARNING**: Tags should not be updated to a new ref or deleted/recreated after creation. Go provide"
+    ]
+   }
+  },
+  "colosseum-i-001": {
+   "name": "PEASS-ng",
+   "toolPath": "tools/colosseum/run-alongside/peass-ng",
+   "requires": [
+    "dotnet",
+    "node"
+   ],
+   "evidence": {
+    "dotnet": [
+     "winPEAS/winPEASexe/Tests/winPEAS.Tests.csproj",
+     "winPEAS/winPEASexe/winPEAS.sln",
+     "winPEAS/winPEASexe/winPEAS/winPEAS.csproj"
+    ],
+    "node": [
+     "linPEAS/README.md: - **Sep 2026**: Added a passive Android Qualcomm KGSL check for CVE-2024-23380, correlating the `/de"
+    ]
+   }
+  },
+  "colosseum-i-002": {
+   "name": "LinEnum",
+   "toolPath": "tools/colosseum/run-alongside/linenum",
+   "requires": [
+    "docker"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: * Checks to determine if we're in a Docker container",
+     "README.md: * Checks to see if the host has Docker installed"
+    ]
+   }
+  },
+  "colosseum-i-003": {
+   "name": "marshalsec",
+   "toolPath": "tools/colosseum/foldable/colosseum-i-003-marshalsec",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-i-004": {
+   "name": "pspy",
+   "toolPath": "tools/colosseum/run-alongside/pspy",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: Either use Go installed on your system or run the Docker-based build process which ran to create the",
+     "README.md: For the latter, ensure Docker is installed, and then run `make build-build-image` to build a Docker ",
+     "docker/Dockerfile.build",
+     "docker/Dockerfile.development"
+    ],
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-i-005": {
+   "name": "Traitor",
+   "toolPath": "tools/colosseum/run-alongside/traitor",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: - Writeable docker.sock",
+     "vendor/github.com/creack/pty/Dockerfile.golang",
+     "vendor/github.com/creack/pty/Dockerfile.riscv"
+    ],
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-i-006": {
+   "name": "Sudoers Audit (Ronin)",
+   "toolPath": "tools/ronin/sudoers-audit",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-i-007": {
+   "name": "Chainbreaker",
+   "toolPath": "tools/colosseum/run-alongside/chainbreaker",
+   "requires": [
+    "dotnet",
+    "python3"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: * Chainbreaker2 has been significantly refactored and with accitional functionality added by [Luke G",
+     "README.md: * Hashed Keychain password, suitable for cracking with [hashcat](https://hashcat.net/hashcat/) or"
+    ],
+    "python3": [
+     "requirements.txt",
+     "setup.py"
+    ]
+   }
+  },
+  "colosseum-i-008": {
+   "name": "SwiftBelt",
+   "toolPath": "tools/colosseum/run-alongside/swiftbelt",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: **-JupyterCheck** --> Checks for the presence of the ipython history db (which Jupyter notebook uses"
+    ]
+   }
+  },
+  "colosseum-i-009": {
+   "name": "LaZagne",
+   "toolPath": "tools/colosseum/run-alongside/lazagne",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-i-010": {
+   "name": "HackBrowserData",
+   "toolPath": "tools/colosseum/foldable/hackbrowserdata",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-i-011": {
+   "name": "KeeThief / KeeFarce",
+   "toolPath": "tools/colosseum/foldable/keethief-keefarce",
+   "requires": [
+    "dotnet",
+    "powershell"
+   ],
+   "evidence": {
+    "dotnet": [
+     "DecryptionShellcode/DecryptionShellcode.sln",
+     "KeePass-2.34-Source-Patched/Ext/KeePassMsi/KeePassMsi.sln",
+     "KeePass-2.34-Source-Patched/KeePass.sln",
+     "KeePass-2.34-Source-Patched/KeePass/KeePass.csproj"
+    ],
+    "powershell": [
+     "README.md: ## PowerShell"
+    ]
+   }
+  },
+  "colosseum-i-012": {
+   "name": "SharpDPAPI",
+   "toolPath": "tools/colosseum/foldable/sharpdpapi",
+   "requires": [
+    "powershell"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: **`mimikittenz`** is a post-exploitation powershell tool that utilizes the Windows function **`ReadP"
+    ]
+   }
+  },
+  "colosseum-i-013": {
+   "name": "dlinject",
+   "toolPath": "tools/colosseum/foldable/dlinject",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-i-014": {
+   "name": "Diamorphine / Reptile",
+   "toolPath": "tools/colosseum/foldable/diamorphine",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-i-015": {
+   "name": "Tracee",
+   "toolPath": "tools/colosseum/foldable/tracee",
+   "requires": [
+    "docker"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ]
+   }
+  },
+  "colosseum-j-001": {
+   "name": "Ligolo-ng",
+   "toolPath": "tools/colosseum/run-alongside/ligolo-ng",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-j-002": {
+   "name": "Chisel",
+   "toolPath": "tools/colosseum/foldable/chisel",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: ### Docker"
+    ],
+    "go": [
+     "README.md: - Server optionally doubles as a [reverse proxy](http://golang.org/pkg/net/http/httputil/#NewSingleH",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-j-003": {
+   "name": "sshuttle",
+   "toolPath": "tools/colosseum/run-alongside/sshuttle",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "scripts/compose.yml"
+    ],
+    "docker-compose": [
+     "scripts/compose.yml"
+    ],
+    "python3": [
+     "docs/installation.rst: python -m pip install .",
+     "docs/requirements.rst: - Python 3.10 or greater.",
+     "pyproject.toml",
+     "scripts/README.md: # --client-py -> Python version to use in client (manged by pyenv)"
+    ]
+   }
+  },
+  "colosseum-j-004": {
+   "name": "Yersinia",
+   "toolPath": "tools/colosseum/run-alongside/yersinia",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-j-005": {
+   "name": "bettercap",
+   "toolPath": "tools/colosseum/run-alongside/bettercap",
+   "requires": [
+    "docker",
+    "dotnet",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.arm64"
+    ],
+    "dotnet": [
+     "README.md: * **WiFi** networks scanning, [deauthentication attack](https://www.evilsocket.net/2018/07/28/Projec"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-j-006": {
+   "name": "bettercap",
+   "toolPath": "tools/colosseum/run-alongside/ettercap",
+   "requires": [
+    "dotnet",
+    "perl"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.TESTS: check (will use bundled check if it isn't already installed) available at http://check.sourceforge.n",
+     "README.md: - Alberto Ornaghi (ALoR) <alor@users.sourceforge.net>"
+    ],
+    "perl": [
+     "README.md: - To have perl regexp in the filters: `libpcre`"
+    ]
+   }
+  },
+  "colosseum-j-007": {
+   "name": "macchanger",
+   "toolPath": "tools/colosseum/run-alongside/macchanger",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-j-008": {
+   "name": "Scapy (infrastructure)",
+   "toolPath": "tools/colosseum/foldable/scapy-infrastructure",
+   "requires": [
+    "python3",
+    "vagrant"
+   ],
+   "evidence": {
+    "python3": [
+     "pyproject.toml",
+     "setup.py",
+     "setup.py: #! /usr/bin/env python"
+    ],
+    "vagrant": [
+     "doc/vagrant_ci/Vagrantfile"
+    ]
+   }
+  },
+  "colosseum-j-009": {
+   "name": "ike-scan",
+   "toolPath": "tools/colosseum/run-alongside/ike-scan",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-j-010": {
+   "name": "onesixtyone",
+   "toolPath": "tools/colosseum/run-alongside/onesixtyone",
+   "requires": [
+    "ruby"
+   ],
+   "evidence": {
+    "ruby": [
+     "Gemfile",
+     "Readme.md: gem install bundler"
+    ]
+   }
+  },
+  "colosseum-j-011": {
+   "name": "arp-scan",
+   "toolPath": "tools/colosseum/run-alongside/arp-scan",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-j-012": {
+   "name": "fierce",
+   "toolPath": "tools/colosseum/run-alongside/fierce",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: $ python -m pip install dnspython==1.16.0",
+     "README.md: $ python -m pip install fierce",
+     "README.md: First, install [`poetry`](https://python-poetry.org/docs/#installation) and development packages:",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-j-013": {
+   "name": "dnsrecon",
+   "toolPath": "tools/colosseum/run-alongside/dnsrecon",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: DNSRecon requires Python 3.14 or higher.",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-j-014": {
+   "name": "THC-IPv6",
+   "toolPath": "tools/colosseum/run-alongside/thc-ipv6",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-j-015": {
+   "name": "dnschef",
+   "toolPath": "tools/colosseum/foldable/dnschef",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "Pipfile",
+     "README: DNSChef is a cross-platform application developed in Python which should run on most platforms which",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-j-016": {
+   "name": "GoBGP",
+   "toolPath": "tools/colosseum/foldable/gobgp",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-k-001": {
+   "name": "Aircrack-ng",
+   "toolPath": "tools/colosseum/run-alongside/aircrack-ng",
+   "requires": [
+    "docker",
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     ".devcontainer/Dockerfile",
+     "Dockerfile",
+     "Dockerfile.release",
+     "INSTALLING: - aircrackng/git (https://hub.docker.com/r/aircrackng/git): every commit in the git repository"
+    ],
+    "dotnet": [
+     "lib/csharp/Example1/Example1.sln",
+     "lib/csharp/Example1/Example1/Example1.csproj",
+     "lib/csharp/MonoExample/NDesk-dbus/NDesk-dbus.csproj",
+     "lib/csharp/MonoExample/NewStationNotify.sln"
+    ],
+    "node": [
+     ".devcontainer/Dockerfile"
+    ],
+    "python3": [
+     ".devcontainer/Dockerfile",
+     "Dockerfile",
+     "scripts/airdrop-ng/setup.py",
+     "scripts/airgraph-ng/setup.py"
+    ]
+   }
+  },
+  "colosseum-k-002": {
+   "name": "hcxdumptool",
+   "toolPath": "tools/colosseum/foldable/hcxdumptool",
+   "requires": [
+    "dotnet",
+    "php"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: - [An overview of Hashcat mode 22000.](https://hashcat.net/wiki/doku.php?id=cracking_wpawpa2)",
+     "README.md: - [Hashcat mode 22000 write-up by **atom** of the Hashcat forums.](https://hashcat.net/forum/thread-",
+     "README.md: - [Old but still applicable write-up by **atom** of the Hashcat forums covering a new attack on WPA/"
+    ],
+    "php": [
+     "README.md: - [An overview of Hashcat mode 22000.](https://hashcat.net/wiki/doku.php?id=cracking_wpawpa2)"
+    ]
+   }
+  },
+  "colosseum-k-003": {
+   "name": "Wifiphisher",
+   "toolPath": "tools/colosseum/run-alongside/wifiphisher",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: * ...modular. Users can <a href=\"http://wifiphisher.readthedocs.io/en/latest/extensions.html\">write ",
+     "README.md: sudo python setup.py install # Install any dependencies",
+     "setup.py",
+     "setup.py: #!/usr/bin/env python3"
+    ]
+   }
+  },
+  "colosseum-k-004": {
+   "name": "GNU Radio",
+   "toolPath": "tools/colosseum/run-alongside/gnuradio",
+   "requires": [
+    "docker",
+    "dotnet",
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "release/dockerfiles/Dockerfile.codec2"
+    ],
+    "dotnet": [
+     "README.md: For Ubuntu, the latest builds (both released and pulled from master branch) are maintained as PPAs ("
+    ],
+    "php": [
+     "README.md: For Ubuntu, the latest builds (both released and pulled from master branch) are maintained as PPAs (",
+     "README.md: For other operating systems and versions, see [Quick Start](https://wiki.gnuradio.org/index.php/Inst",
+     "README.md: Platform-specific guides and Cross-platform guides are described in [Other Installation Methods](htt",
+     "README.md: [Installing From Source](https://wiki.gnuradio.org/index.php?title=LinuxInstall#From_Source)."
+    ],
+    "python3": [
+     "release/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-k-005": {
+   "name": "Universal Radio Hacker",
+   "toolPath": "tools/colosseum/foldable/universal-radio-hacker",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: #### Docker Images",
+     "data/Dockerfile"
+    ],
+    "python3": [
+     "README.md: To install URH from source you need to have ```python-setuptools``` installed. You can get them with",
+     "README.md: python setup.py install",
+     "data/Dockerfile",
+     "data/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-k-006": {
+   "name": "TempestSDR",
+   "toolPath": "tools/colosseum/foldable/tempestsdr",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "README.md: The project is built with Eclipse with the CDT plugin (but this is not required). Currently it suppo"
+    ]
+   }
+  },
+  "colosseum-k-007": {
+   "name": "SatDump",
+   "toolPath": "tools/colosseum/run-alongside/satdump",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "java"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Docker",
+     "README.md: #### X11 under docker",
+     "docker-compose.yml"
+    ],
+    "docker-compose": [
+     "docker-compose.yml"
+    ],
+    "java": [
+     "android/app/build.gradle",
+     "android/build.gradle"
+    ]
+   }
+  },
+  "colosseum-k-008": {
+   "name": "Dump1090",
+   "toolPath": "tools/colosseum/run-alongside/dump1090",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-k-009": {
+   "name": "gr-iridium",
+   "toolPath": "tools/colosseum/run-alongside/gr-iridium",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-k-010": {
+   "name": "AIS-catcher",
+   "toolPath": "tools/colosseum/run-alongside/ais-catcher",
+   "requires": [
+    "docker",
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.dev"
+    ],
+    "dotnet": [
+     "msvc/AIS-catcher RTLSDR.sln"
+    ],
+    "node": [
+     "frontend/README.md: npm install                      # once, at frontend/; a workspace",
+     "frontend/package.json",
+     "frontend/packages/core/package.json",
+     "frontend/packages/map/package.json"
+    ],
+    "python3": [
+     "README.md: [Installation](https://jvde-github.github.io/AIS-catcher-docs/installation/overview) \u00b7 [Documentatio",
+     "python/README.md: ### Free-threaded Python and thread safety",
+     "python/README.md: ### `format=\"annotated\"` \u2014 Python `dict` with units, descriptions, lookup text",
+     "python/README.md: ### `format=\"dictionary\"` (default) \u2014 Python `dict`"
+    ]
+   }
+  },
+  "colosseum-k-011": {
+   "name": "rtlamr",
+   "toolPath": "tools/colosseum/run-alongside/rtlamr",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: - GoLang >=1.21 (Go build environment setup guide: http://golang.org/doc/code.html)",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-k-012": {
+   "name": "gps-sdr-sim (shielded lab only)",
+   "toolPath": "tools/colosseum/run-alongside/gps-sdr-sim",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-l-001": {
+   "name": "MobSF",
+   "toolPath": "tools/colosseum/run-alongside/mobsf",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "nginx",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "docker/docker-compose.yml",
+     "docker/docker-compose_swarm.yml"
+    ],
+    "docker-compose": [
+     "docker/docker-compose.yml",
+     "docker/docker-compose_swarm.yml"
+    ],
+    "nginx": [
+     "docker/docker-compose.yml"
+    ],
+    "python3": [
+     "Dockerfile",
+     "pyproject.toml",
+     "setup.bat: echo [ERROR] MobSF dependencies require Python 3.12-3.13. Your python points to %var%",
+     "setup.bat: echo [ERROR] python3 is not installed"
+    ]
+   }
+  },
+  "colosseum-l-002": {
+   "name": "Frida",
+   "toolPath": "tools/colosseum/run-alongside/frida",
+   "requires": [
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "node": [
+     "README.md: npm install frida       # Node.js bindings"
+    ],
+    "python3": [
+     "README.md: pip install frida       # Python bindings"
+    ]
+   }
+  },
+  "colosseum-l-003": {
+   "name": "Objection",
+   "toolPath": "tools/colosseum/run-alongside/objection",
+   "requires": [
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "node": [
+     "agent/package.json"
+    ],
+    "python3": [
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-m-001": {
+   "name": "ISF",
+   "toolPath": "tools/colosseum/run-alongside/isf",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: ## Python requirements",
+     "README.md: * python-nmap",
+     "README.zh-cn.md: * python-nmap",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-m-002": {
+   "name": "PLCScan",
+   "toolPath": "tools/colosseum/run-alongside/plcscan",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-m-003": {
+   "name": "BAC0",
+   "toolPath": "tools/colosseum/run-alongside/bac0",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "doc/README.rst: Typical controllers can be programmed in different ways, depending on the manufacturer selling them ",
+     "doc/requirements.txt",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-m-004": {
+   "name": "KNXmap",
+   "toolPath": "tools/colosseum/run-alongside/knxmap",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: KNXmap heavily relies on the [asyncio](https://docs.python.org/3/library/asyncio.html) module and th",
+     "README.md: sudo python setup.py install",
+     "setup.py",
+     "setup.py: print('Python 3.4 or newer is required')"
+    ]
+   }
+  },
+  "colosseum-o-001": {
+   "name": "DET",
+   "toolPath": "tools/colosseum/foldable/det",
+   "requires": [
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: - [X] PowerShell implementation (HTTP, DNS, ICMP, SMTP (used with Gmail))"
+    ],
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-o-002": {
+   "name": "PyExfil",
+   "toolPath": "tools/colosseum/foldable/pyexfil",
+   "requires": [
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: - [ ] Add Golang/C++ support for portability."
+    ],
+    "python3": [
+     "README.md: - **[CALL_TO_ACTION.md](CALL_TO_ACTION.md)** \u2014 a curated list of open tasks: modules that still need",
+     "README.md: - Thanks to [@Nilesh0301](https://github.com/Nilesh0301) for pointing out some Python compatibility ",
+     "README.md: - [x] Full compatibility between Python2 and Python3.",
+     "pyexfil/Stega/datamatrix/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-o-003": {
+   "name": "dnscat2",
+   "toolPath": "tools/colosseum/foldable/dnscat2",
+   "requires": [
+    "docker",
+    "dotnet",
+    "ruby"
+   ],
+   "evidence": {
+    "docker": [
+     "server/Dockerfile"
+    ],
+    "dotnet": [
+     "README.md: # gpg --keyserver hkp://keys.gnupg.net --recv-keys 409B6B1796C275462A1703113804BB82D39DC0E3",
+     "README.md: * [Issue tracker](https://github.com/iagox86/dnscat2/issues) (you can also email me issues, just put"
+    ],
+    "ruby": [
+     "README.md: # ruby ./dnscat2.rb",
+     "README.md: #### Ruby as root",
+     "README.md: $ gem install bundler",
+     "README.md: $ sudo apt-get install ruby-dev"
+    ]
+   }
+  },
+  "colosseum-o-004": {
+   "name": "godoh",
+   "toolPath": "tools/colosseum/run-alongside/godoh",
+   "requires": [
+    "go"
+   ],
+   "evidence": {
+    "go": [
+     "README.md: * `go build` which will drop you a new `godoh` binary for the current architecture",
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-o-005": {
+   "name": "Steghide",
+   "toolPath": "tools/colosseum/run-alongside/steghide",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-o-006": {
+   "name": "Cloakify",
+   "toolPath": "tools/colosseum/run-alongside/cloakify",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README_GETTING_STARTED.txt: - Python 2.7.x"
+    ]
+   }
+  },
+  "colosseum-o-007": {
+   "name": "quiet",
+   "toolPath": "tools/colosseum/run-alongside/quiet",
+   "requires": [
+    "node"
+   ],
+   "evidence": {
+    "node": [
+     "README.md: 1. **Install the skill** with the [skills](https://github.com/vercel-labs/skills) CLI (needs Node.js"
+    ]
+   }
+  },
+  "colosseum-o-008": {
+   "name": "ggwave",
+   "toolPath": "tools/colosseum/run-alongside/ggwave",
+   "requires": [
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "node": [
+     "README-tmpl.md: ### Node.js",
+     "README-tmpl.md: npm install ggwave",
+     "README.md: ### Node.js",
+     "README.md: npm install ggwave"
+    ],
+    "python3": [
+     "README-tmpl.md: ### Python",
+     "README.md: ### Python",
+     "bindings/python/setup.py"
+    ]
+   }
+  },
+  "colosseum-p-001": {
+   "name": "AFL++",
+   "toolPath": "tools/colosseum/run-alongside/aflplusplus",
+   "requires": [
+    "docker",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "docs/INSTALL.md: An easy way to install AFL++ with everything compiled is available via docker:",
+     "frida_mode/many-linux/Dockerfile",
+     "frida_mode/ub1804/Dockerfile"
+    ],
+    "node": [
+     "frida_mode/ts/package.json"
+    ],
+    "python3": [
+     "Dockerfile",
+     "docs/INSTALL.md: * NO_PYTHON - disable python support",
+     "docs/INSTALL.md: sudo apt-get install -y build-essential python3-dev automake cmake git flex bison libglib2.0-dev lib",
+     "docs/INSTALL.md: sudo apt-get install -y python3-pip # for Unicorn mode"
+    ]
+   }
+  },
+  "colosseum-p-002": {
+   "name": "honggfuzz",
+   "toolPath": "tools/colosseum/foldable/honggfuzz",
+   "requires": [
+    "docker",
+    "nginx",
+    "perl",
+    "php",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "nginx": [
+     "README.md: *   **NGINX Unit**: Infinite loop"
+    ],
+    "perl": [
+     "README.md: *   **Perl**: Multiple interpreter crashes"
+    ],
+    "php": [
+     "README.md: *   **PHP**: WDDX bugs, generic interpreter crashes"
+    ],
+    "python3": [
+     "README.md: *   **Python/Ruby**: Interpreter bugs"
+    ],
+    "ruby": [
+     "README.md: *   **Python/Ruby**: Interpreter bugs"
+    ]
+   }
+  },
+  "colosseum-p-003": {
+   "name": "LibAFL",
+   "toolPath": "tools/colosseum/foldable/libafl",
+   "requires": [
+    "docker",
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "dotnet": [
+     "README.md: - [s1341](https://twitter.com/srubenst1341) <github@shmarya.net>"
+    ],
+    "node": [
+     "fuzzers/fuzz_anything/baby_fuzzer_wasm/pkg/package.json"
+    ],
+    "python3": [
+     "Dockerfile",
+     "bindings/pylibafl/pyproject.toml",
+     "fuzzers/README.md: - [`fuzz_anything`](./fuzz_anything/): Fuzzers for advanced targets like WASM or python, and other f"
+    ]
+   }
+  },
+  "colosseum-q-001": {
+   "name": "SpiderFoot",
+   "toolPath": "tools/colosseum/foldable/spiderfoot",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "dotnet",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.full",
+     "README.md: - Dockerfile for Docker-based deployments",
+     "docker-compose-dev.yml"
+    ],
+    "docker-compose": [
+     "docker-compose-dev.yml",
+     "docker-compose-full.yml",
+     "docker-compose.yml"
+    ],
+    "dotnet": [
+     "Dockerfile"
+    ],
+    "node": [
+     "spiderfoot/static/package.json"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - Bring your own Python SpiderFoot modules",
+     "README.md: - Python 3.7+",
+     "README.md: To install and run SpiderFoot, you need at least Python 3.7 and a number of Python libraries which y"
+    ]
+   }
+  },
+  "colosseum-q-003": {
+   "name": "Maigret",
+   "toolPath": "tools/colosseum/foldable/maigret",
+   "requires": [
+    "docker",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.fr.md: ### Docker",
+     "README.md: ### Docker",
+     "README.zh-CN.md: ### Docker"
+    ],
+    "powershell": [
+     "README.fr.md: - **Lancez-le depuis un terminal** : ouvrez l'invite de commandes (`Win+R`, tapez `cmd`, Entr\u00e9e) ou ",
+     "README.md: - **Run it from a terminal** \u2014 open Command Prompt (press `Win+R`, type `cmd`, hit Enter) or PowerSh",
+     "README.zh-CN.md: - **\u4ece\u7ec8\u7aef\u8fd0\u884c** \u2014\u2014 \u6253\u5f00\u547d\u4ee4\u63d0\u793a\u7b26(\u6309 `Win+R`,\u8f93\u5165 `cmd`,\u56de\u8f66)\u6216 PowerShell,\u4ee5\u4fbf\u4f20\u5165\u989d\u5916\u53c2\u6570:"
+    ],
+    "python3": [
+     "Dockerfile",
+     "Installer.bat: echo          Python 3.8 or higher and pip3 required.",
+     "Installer.bat: echo Python 3.8 or higher is required. Please install it first.",
+     "Installer.bat: python -m pip install --upgrade pip==23.3.2"
+    ]
+   }
+  },
+  "colosseum-q-004": {
+   "name": "Sherlock",
+   "toolPath": "tools/colosseum/run-alongside/sherlock",
+   "requires": [
+    "docker",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     ".actor/Dockerfile",
+     "Dockerfile"
+    ],
+    "node": [
+     ".actor/Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-r-001": {
+   "name": "Evilginx",
+   "toolPath": "tools/colosseum/foldable/evilginx",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "vendor/github.com/pelletier/go-toml/Dockerfile"
+    ],
+    "go": [
+     "go.mod"
+    ]
+   }
+  },
+  "colosseum-r-002": {
+   "name": "GoPhish",
+   "toolPath": "tools/colosseum/foldable/gophish",
+   "requires": [
+    "docker",
+    "go",
+    "node"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Docker"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod"
+    ],
+    "node": [
+     "Dockerfile",
+     "package.json"
+    ]
+   }
+  },
+  "colosseum-r-003": {
+   "name": "FaceFusion",
+   "toolPath": "tools/colosseum/run-alongside/facefusion",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "install.py: #!/usr/bin/env python3",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-r-004": {
+   "name": "RVC",
+   "toolPath": "tools/colosseum/foldable/rvc",
+   "requires": [
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "powershell": [
+     "RVCRealtimeVST/README.en.md: - Windows PowerShell 5.1 or PowerShell 7",
+     "RVCRealtimeVST/README.md: - Windows PowerShell 5.1 \u6216 PowerShell 7"
+    ],
+    "python3": [
+     "README.md: python -m pip install --upgrade huggingface_hub",
+     "README.md: python -m pip install --upgrade pip setuptools wheel",
+     "README.md: python -m pip install -r requirments_cpu_py312.txt",
+     "README.md: python -m pip install -r requirments_cu118_py312.txt"
+    ]
+   }
+  },
+  "colosseum-r-005": {
+   "name": "DeepFaceLive",
+   "toolPath": "tools/colosseum/foldable/deepfacelive",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "build/linux/Dockerfile"
+    ],
+    "python3": [
+     "build/linux/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-r-006": {
+   "name": "Bob",
+   "toolPath": "tools/colosseum/foldable/bob",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-s-002": {
+   "name": "ipmitool / BMC audit scripts",
+   "toolPath": "tools/colosseum/foldable/ipmitool",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-s-003": {
+   "name": "PRET",
+   "toolPath": "tools/colosseum/run-alongside/pret",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-s-004": {
+   "name": "SIPVicious",
+   "toolPath": "tools/colosseum/run-alongside/sipvicious",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: SIPVicious OSS requires Python 3.6 or newer.",
+     "README.md: python3 -m pip install .",
+     "setup.py",
+     "setup.py: #!/usr/bin/env python"
+    ]
+   }
+  },
+  "colosseum-s-005": {
+   "name": "PyDicom",
+   "toolPath": "tools/colosseum/foldable/pydicom",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: *pydicom* can run anywhere Python runs without any other requirements, although if you're working",
+     "README.md: *pydicom* is a pure Python package for working with [DICOM](https://www.dicomstandard.org/) files.",
+     "README.md: Compressing using RLE requires no additional packages but can be quite slow. It can be sped up by in",
+     "README.md: Converting JPEG, JPEG-LS or JPEG 2000 compressed *Pixel Data* to an ``ndarray`` requires installing "
+    ]
+   }
+  },
+  "colosseum-s-006": {
+   "name": "HL7apy",
+   "toolPath": "tools/colosseum/foldable/hl7apy",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: Alternatively you can use pip to install it from [PyPI](https://pypi.python.org/pypi/hl7apy/)",
+     "README.md: HL7apy is platform independent and supports Python 3.9 and later",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-s-007": {
+   "name": "PyRFC / Bizploit / Meta-SAP",
+   "toolPath": "tools/colosseum/foldable/pyrfc-bizploit-meta-sap",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: ### Docker",
+     "README.md: - Docker container examples for Linux, Intel and ARM based Darwin: [SAP/fundamental-tools/docker](ht",
+     "README.md: - Docker containers: [SAP fundamental-tools/docker](https://github.com/SAP/fundamental-tools/tree/ma",
+     "README.md: - [Docker](#docker)"
+    ],
+    "python3": [
+     "README.md: # ABAP structures are mapped to Python dictionaries",
+     "README.md: # ABAP tables are mapped to Python lists, of dictionaries representing ABAP tables' rows",
+     "README.md: # ABAP variables are mapped to Python variables",
+     "README.md: # expose python function my_stfc_connection as ABAP function STFC_CONNECTION, to be called from ABAP"
+    ]
+   }
+  },
+  "colosseum-s-008": {
+   "name": "PyISO8583",
+   "toolPath": "tools/colosseum/foldable/pyiso8583",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "docs/requirements.txt",
+     "pyproject.toml",
+     "requirements-dev.txt",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-s-009": {
+   "name": "Nmap NSE mainframe scripts",
+   "toolPath": "tools/colosseum/foldable/nmap-nse-mainframe",
+   "requires": [
+    "dotnet",
+    "php",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "dotnet": [
+     "libdnet-stripped/INSTALL: #\thttp://openvpn.sourceforge.net/",
+     "libssh2/win32/libssh2.sln",
+     "libz/README: - For PalmOs, see https://palmzlib.sourceforge.net/",
+     "libz/contrib/dotzlib/DotZLib.sln"
+    ],
+    "php": [
+     "macosx/README.md: * [zenmap.icns](../zenmap/install_scripts/macosx/zenmap.icns): The icon file for the bundle. It was "
+    ],
+    "python3": [
+     "liblinear/README: - Python Interface",
+     "macosx/README.md: * [launcher.sh](../zenmap/install_scripts/macosx/launcher.sh): A launcher script that configures the",
+     "macosx/README.md: **Zenmap (zenmap_auth) > zenmap.bin (launcher.sh) > python zenmap.py**",
+     "ndiff/README: python setup.py install"
+    ],
+    "ruby": [
+     "macosx/README.md: * [zenmap.bundle](../zenmap/install_scripts/macosx/zenmap.bundle): An XML configuration file for gtk",
+     "macosx/README.md: 1.\tFirst, the bundler ([make-bundle.sh](../zenmap/install_scripts/macosx/make-bundle.sh)) look at th"
+    ]
+   }
+  },
+  "colosseum-s-010": {
+   "name": "TShOcker",
+   "toolPath": "tools/colosseum/foldable/tshocker",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-t-001": {
+   "name": "Proxmark3 (Iceman)",
+   "toolPath": "tools/colosseum/foldable/proxmark3-iceman",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: - Docker container",
+     "README.md: - [ Iceman fork based container v1.7 ](https://hub.docker.com/r/iceman1001/proxmark3/)",
+     "README.md: - [ Iceman repo based ubuntu 18.04 container ](https://hub.docker.com/r/secopsconsult/proxmark3)",
+     "docker/README.md: # Docker tests"
+    ],
+    "python3": [
+     "client/requirements.txt",
+     "client/requirements.txt: # Install with:  python3 -m pip install -r client/requirements.txt",
+     "client/requirements.txt: # Python packages the scripts in client/ import. None of them are needed to",
+     "docker/fedora-41/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-t-002": {
+   "name": "ChipWhisperer",
+   "toolPath": "tools/colosseum/foldable/chipwhisperer",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: * __Software__: The ChipWhisperer software includes a Python API for talking to ChipWhisperer hardwa",
+     "docs/requirements.txt",
+     "openadc/controlsw/python/setup.py",
+     "pyproject.toml"
+    ]
+   }
+  },
+  "colosseum-t-003": {
+   "name": "OpenOCD",
+   "toolPath": "tools/colosseum/foldable/openocd",
+   "requires": [
+    "perl",
+    "php",
+    "python3"
+   ],
+   "evidence": {
+    "perl": [
+     "README.md: - perl"
+    ],
+    "php": [
+     "README.macOS.md: - MacPorts (<https://www.macports.org/install.php>)"
+    ],
+    "python3": [
+     "README.md: - python",
+     "README.md: - python-ply"
+    ]
+   }
+  },
+  "colosseum-t-004": {
+   "name": "Flashrom",
+   "toolPath": "tools/colosseum/foldable/flashrom",
+   "requires": [
+    "docker"
+   ],
+   "evidence": {
+    "docker": [
+     "util/docker/flashrom.org/Dockerfile",
+     "util/manibuilder/Dockerfile.alpine",
+     "util/manibuilder/Dockerfile.anita",
+     "util/manibuilder/Dockerfile.centos"
+    ]
+   }
+  },
+  "colosseum-t-005": {
+   "name": "PulseView / sigrok",
+   "toolPath": "tools/colosseum/foldable/pulseview-sigrok",
+   "requires": [
+    "ruby"
+   ],
+   "evidence": {
+    "ruby": [
+     "INSTALL: $ gem install --pre asciidoctor-pdf"
+    ]
+   }
+  },
+  "colosseum-t-006": {
+   "name": "Bus Pirate / Shikra",
+   "toolPath": "tools/colosseum/foldable/bus-pirate",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "node",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "docker-compose.yml",
+     "docker/Dockerfile",
+     "readme.md: # NOTE: should you need to customize your users in docker for some reason:",
+     "readme.md: # docker compose build"
+    ],
+    "docker-compose": [
+     "docker-compose.yml",
+     "readme.md: # docker compose build",
+     "readme.md: # docker compose build --build-arg UID=\"$(id -u)\" --build-arg GID=\"$(id -g)\" --build-arg USERNAME=\"b"
+    ],
+    "node": [
+     "src/translation/editor/jquery-ui-1.14.1.dark/package.json"
+    ],
+    "python3": [
+     "docker/Dockerfile",
+     "src/lib/bluetag/Dockerfile"
+    ]
+   }
+  },
+  "colosseum-t-007": {
+   "name": "PCILeech",
+   "toolPath": "tools/colosseum/run-alongside/pcileech",
+   "requires": [
+    "dotnet",
+    "python3"
+   ],
+   "evidence": {
+    "dotnet": [
+     "pcileech.sln",
+     "readme.md: * Blog: http://blog.frizk.net"
+    ],
+    "python3": [
+     "readme.md: * Execute Python memory analysis scripts on the remote host."
+    ]
+   }
+  },
+  "colosseum-t-008": {
+   "name": "P4wnP1 A.L.O.A.",
+   "toolPath": "tools/colosseum/foldable/p4wnp1",
+   "requires": [
+    "docker",
+    "go",
+    "node"
+   ],
+   "evidence": {
+    "docker": [
+     "build_support/Dockerfile"
+    ],
+    "go": [
+     "go.mod"
+    ],
+    "node": [
+     "dist/www/codemirror/package.json"
+    ]
+   }
+  },
+  "colosseum-t-009": {
+   "name": "Hak5 (Rubber Ducky / Bash Bunny)",
+   "toolPath": "tools/colosseum/run-alongside/hak5",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-t-010": {
+   "name": "PoisonTap",
+   "toolPath": "tools/colosseum/foldable/poisontap",
+   "requires": [
+    "dotnet",
+    "node",
+    "php"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: * DNS pinning and DNS rebinding security are **bypassed** due to exhausting the DNS pinning table, d",
+     "README.md: * exposes the **internal router** to the attacker, making it accessible **remotely** via outbound We"
+    ],
+    "node": [
+     "README.md: * **backend_server.js** - This is the Node.js server that you run on your Internet-accessible server",
+     "README.md: * **pi_poisontap.js** - This runs via Node.js on the Raspberry Pi Zero and is the HTTP server respon",
+     "README.md: * For example, when the http://nfl.com/PoisonTap iframe is loaded, PoisonTap accepts the diverted In",
+     "README.md: * Once the internal DNS server responds, the web browser hits the public IP, ultimately hitting the "
+    ],
+    "php": [
+     "README.md: * <a href=\"https://www.owasp.org/index.php/HttpOnly\" target=_blank>HttpOnly</a> Cookies",
+     "README.md: * <a href=\"https://www.wikiwand.com/en/HTTPS\" target=_blank>HTTPS cookie protection</a> when <a href",
+     "README.md: * If a server is using HTTPS, but the cookies do not explicitly set the <a href=\"https://www.owasp.o"
+    ]
+   }
+  },
+  "colosseum-t-011": {
+   "name": "RFIDler",
+   "toolPath": "tools/colosseum/foldable/rfidler",
+   "requires": [
+    "dotnet",
+    "python3"
+   ],
+   "evidence": {
+    "dotnet": [
+     "windows-src/RFIDler-install/rfidlerinstall.sln",
+     "windows-src/RFIDler-mon/rfidlermonitor.sln"
+    ],
+    "python3": [
+     "python/README.md: # RFIDler CLI python wrapper",
+     "python/setup.py",
+     "python/setup.py: # https://stackoverflow.com/questions/64383756/has-python-package-serial-been-renamed-to-pyserial"
+    ]
+   }
+  },
+  "colosseum-t-012": {
+   "name": "NFCGate",
+   "toolPath": "tools/colosseum/foldable/nfcgate",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "app/build.gradle",
+     "build.gradle",
+     "common/build.gradle",
+     "nfcd/build.gradle"
+    ]
+   }
+  },
+  "colosseum-t-013": {
+   "name": "MAVProxy",
+   "toolPath": "tools/colosseum/foldable/mavproxy",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "MAVProxy/modules/mavproxy_map3d/requirements.txt",
+     "requirements.txt",
+     "setup.py",
+     "setup.py: # fall back on. matplotlib>=3.9 sets the python floor. Where the marker excludes"
+    ]
+   }
+  },
+  "colosseum-t-014": {
+   "name": "DJI DroneID-Receiver",
+   "toolPath": "tools/colosseum/foldable/dji-droneid-receiver",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: Create a virtual environment for Python and install the requirements:",
+     "README.md: First, setup the Python environment. Due to the UHD driver, this does not work with a virtual enviro",
+     "README.md: sudo apt install libuhd-dev uhd-host python3-uhd",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-t-015": {
+   "name": "can-utils",
+   "toolPath": "tools/colosseum/foldable/can-utils",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-t-016": {
+   "name": "CaringCaribou",
+   "toolPath": "tools/colosseum/foldable/caringcaribou",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: - Create a python file with a function `module_main(args)` (or copy the template) in the `caringcari",
+     "README.md: - Python 3.7 or higher",
+     "README.md: - Run `python setup.py install`",
+     "README.md: - python-can"
+    ]
+   }
+  },
+  "colosseum-t-017": {
+   "name": "Kayak / UDSim",
+   "toolPath": "tools/colosseum/foldable/kayak-udsim",
+   "requires": [
+    "java"
+   ],
+   "evidence": {
+    "java": [
+     "Kayak-core/pom.xml",
+     "Kayak-kcd/pom.xml",
+     "Kayak-logging/pom.xml",
+     "Kayak-mapview/pom.xml"
+    ]
+   }
+  },
+  "colosseum-t-018": {
+   "name": "rowhammer-test / TRRespass",
+   "toolPath": "tools/colosseum/foldable/rowhammer-test-trrespass",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-u-001": {
+   "name": "DetectionLab",
+   "toolPath": "tools/colosseum/foldable/detectionlab",
+   "requires": [
+    "powershell",
+    "terraform",
+    "vagrant"
+   ],
+   "evidence": {
+    "powershell": [
+     "README.md: * Powershell transcript logging is enabled. All logs are saved to `\\\\wef\\pslogs`",
+     "README.md: * [PowerShell \u2665 the Blue Team](https://blogs.msdn.microsoft.com/powershell/2015/06/09/powershell-the"
+    ],
+    "terraform": [
+     "README.md: * [AWS via Terraform](https://www.detectionlab.network/deployment/aws/)",
+     "README.md: * [Azure via Terraform & Ansible](https://www.detectionlab.network/deployment/azure/)",
+     "README.md: * [ESXi via Terraform & Ansible](https://www.detectionlab.network/deployment/esxi/)"
+    ],
+    "vagrant": [
+     "HyperV/README.md: This build also requires vagrant-reload. If you do not have it installed, you will be prompted to in",
+     "HyperV/Vagrantfile",
+     "README.md: * [Basic Vagrant Usage](https://www.detectionlab.network/introduction/basicvagrant/)",
+     "Vagrant/Exchange/Vagrantfile"
+    ]
+   }
+  },
+  "colosseum-u-002": {
+   "name": "Security Onion",
+   "toolPath": "tools/colosseum/foldable/security-onion",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "README.md: *   **Community**: [Discussions & Support](https://securityonion.net/docs/community-support)",
+     "README.md: *   **FAQ**: [Frequently Asked Questions](https://securityonion.net/docs/faq)",
+     "README.md: *   **Training**: [Official Training](https://securityonion.net/training)",
+     "README.md: | **Install** | [Installation Instructions](https://securityonion.net/docs/installation) |"
+    ]
+   }
+  },
+  "colosseum-u-003": {
+   "name": "srsRAN / Open5GS",
+   "toolPath": "tools/colosseum/foldable/open5gs",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-u-004": {
+   "name": "SigPloit",
+   "toolPath": "tools/colosseum/run-alongside/sigploit",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-u-005": {
+   "name": "ROS-PenTesting / ROS2-Security-Tools",
+   "toolPath": "tools/colosseum/foldable/ros-pentesting-ros2-security-tools",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "sros2/setup.py"
+    ]
+   }
+  },
+  "colosseum-u-006": {
+   "name": "GridLAB-D",
+   "toolPath": "tools/colosseum/foldable/gridlab-d",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "VS2005/gridlabd.sln"
+    ]
+   }
+  },
+  "colosseum-v-001": {
+   "name": "RsaCtfTool",
+   "toolPath": "tools/colosseum/foldable/rsactftool",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile_full",
+     "README.md: ### Docker"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: - Python 3.9+",
+     "pyproject.toml",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-v-002": {
+   "name": "PadBuster",
+   "toolPath": "tools/colosseum/run-alongside/padbuster",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-v-003": {
+   "name": "Untwister",
+   "toolPath": "tools/colosseum/run-alongside/untwister",
+   "requires": [
+    "dotnet",
+    "java",
+    "php",
+    "python3",
+    "ruby"
+   ],
+   "evidence": {
+    "dotnet": [
+     "tests/README.md: These unit tests are written using [CPPUnit](http://cppunit.sourceforge.net/doc/cvs/), you will need"
+    ],
+    "java": [
+     "README.md: * Java's Random() class"
+    ],
+    "php": [
+     "README.md: * PHP's MT-variant (php_mt_rand)"
+    ],
+    "python3": [
+     "README.md: #!/usr/bin/env python",
+     "README.md: * Python 2.7",
+     "README.md: * Requires Boost C++ Python library",
+     "README.md: brew install boost --with-python"
+    ],
+    "ruby": [
+     "README.md: * Ruby's MT-variant DEFAULT::rand()"
+    ]
+   }
+  },
+  "colosseum-v-004": {
+   "name": "Z3 (infrastructure)",
+   "toolPath": "tools/colosseum/foldable/z3-infrastructure",
+   "requires": [
+    "docker",
+    "dotnet",
+    "go",
+    "java",
+    "node",
+    "powershell",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     ".github/swarm/integration/Dockerfile"
+    ],
+    "dotnet": [
+     "examples/dotnet/dotnet.csproj"
+    ],
+    "go": [
+     "examples/go/go.mod",
+     "src/api/go/go.mod"
+    ],
+    "java": [
+     "README-CMake.md: | Java | `Z3_BUILD_JAVA_BINDINGS` | `JAVA_HOME`, `Z3_JAVA_JAR_INSTALLDIR` |",
+     "README.md: ### ``Java``",
+     "README.md: * [Java API](https://z3prover.github.io/api/html/namespacecom_1_1microsoft_1_1z3.html)",
+     "README.md: multi-precision functionality. Python is required to build Z3. Building Java, .NET, OCaml and"
+    ],
+    "node": [
+     ".junco/Z3-pulse-loop/package.json",
+     "src/api/js/package.json"
+    ],
+    "powershell": [
+     ".github/swarm/integration/Dockerfile"
+    ],
+    "python3": [
+     ".github/swarm/integration/Dockerfile",
+     "README-CMake.md: ### Build only Python bindings against an installed Z3",
+     "README-CMake.md: ### Files generated by the Python build system",
+     "README-CMake.md: -DPython3_EXECUTABLE=/path/to/python3.10"
+    ]
+   }
+  },
+  "colosseum-v-005": {
+   "name": "OQS-OpenSSL",
+   "toolPath": "tools/colosseum/foldable/oqs-openssl",
+   "requires": [
+    "perl",
+    "python3"
+   ],
+   "evidence": {
+    "perl": [
+     "Configurations/README.design: can be declared to depend on other files, in this case a perl module.",
+     "INSTALL: * Perl 5 with core modules (please read NOTES.PERL)",
+     "INSTALL: * The perl module Text::Template (please read NOTES.PERL)",
+     "README-OpenSSL.md: - Configuration data: output of 'perl configdata.pm --dump'"
+    ],
+    "python3": [
+     "oqs-test/README.md: brew install python3",
+     "oqs-test/README.md: sudo apt install python3 python3-pytest python3-pytest-xdist python3-psutil",
+     "test/README.external: The tests will run in a python virtual environment which requires virtualenv"
+    ]
+   }
+  },
+  "colosseum-v-006": {
+   "name": "CHIPSEC",
+   "toolPath": "tools/colosseum/run-alongside/chipsec",
+   "requires": [
+    "docker",
+    "dotnet",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "chipsec_tools/log_parser/Dockerfile"
+    ],
+    "dotnet": [
+     "drivers/windows/chipsec/chipsec_hlpr.sln",
+     "drivers/windows/pcifilter/pcifilter.sln"
+    ],
+    "python3": [
+     "chipsec_tools/compression/setup.py",
+     "chipsec_tools/log_parser/Dockerfile",
+     "chipsec_tools/log_parser/Pipfile",
+     "chipsec_tools/log_parser/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-v-007": {
+   "name": "Honeyscanner",
+   "toolPath": "tools/colosseum/foldable/honeyscanner",
+   "requires": [
+    "docker",
+    "go",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "README.md: - After running a Honeypot using Docker containers locally, you will be able to specify the target i",
+     "README.md: - Before you run Honeyscanner, you need to control or own a Honeypot instance. For testing purposes,",
+     "README.md: - For testing Honeyscanner against [Conpot](https://github.com/mushorg/conpot), use the following Do",
+     "README.md: - For testing Honeyscanner against [Dionaea](https://github.com/DinoTools/dionaea), use the followin"
+    ],
+    "go": [
+     "ddos_honeypots_attack_in_Go/go.mod"
+    ],
+    "python3": [
+     "README.md: - Pipenv v2023.12.1 - Required to install Python dependencies",
+     "README.md: - Python v3.10.12 - Required to run the project",
+     "README.md: 2. Navigate to the Honeyscanner's folder, install the required Python packages and activate the virt",
+     "README.md: In case of troubles with running python on a specific version we suggest that you install the latest"
+    ]
+   }
+  },
+  "colosseum-v-008": {
+   "name": "Slither",
+   "toolPath": "tools/colosseum/run-alongside/slither",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ### Using Docker",
+     "README.md: * [Using Docker](#using-docker)"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: * Detector API to write custom analyses in Python",
+     "README.md: **Slither** is a Solidity & Vyper static analysis framework written in Python3. It runs a suite of v",
+     "README.md: > Slither requires Python 3.10+."
+    ]
+   }
+  },
+  "colosseum-v-009": {
+   "name": "Foundry",
+   "toolPath": "tools/colosseum/foldable/foundry",
+   "requires": [
+    "docker",
+    "node",
+    "perl"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "node": [
+     "README.md: - [**Anvil**](https://getfoundry.sh/anvil) \u2014 Fast local Ethereum development node.",
+     "benches/README.md: 5. **Node.js and npm** - Some repositories require npm dependencies",
+     "benches/README.md: 5. **npm/Node.js errors**: Ensure Node.js and npm are installed for repositories that require them",
+     "editors/README.md: in its documentation. Remove Solar's `editors/vscode` npm Dependabot entry after"
+    ],
+    "perl": [
+     "Dockerfile"
+    ]
+   }
+  },
+  "colosseum-v-010": {
+   "name": "Mythril",
+   "toolPath": "tools/colosseum/run-alongside/mythril",
+   "requires": [
+    "docker",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: Install from Pypi (Python 3.7-3.10):",
+     "pyproject.toml",
+     "requirements.txt"
+    ]
+   }
+  },
+  "colosseum-v-011": {
+   "name": "CRXcavator",
+   "toolPath": "tools/colosseum/run-alongside/crxcavator",
+   "requires": [
+    "node"
+   ],
+   "evidence": {
+    "node": [
+     "package.json"
+    ]
+   }
+  },
+  "colosseum-v-012": {
+   "name": "ExtAnalysis",
+   "toolPath": "tools/colosseum/run-alongside/extanalysis",
+   "requires": [
+    "docker",
+    "docker-compose",
+    "python3"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "README.md: ## Docker Build",
+     "README.md: ## Docker Usage",
+     "README.md: ## Installing Docker Engine"
+    ],
+    "docker-compose": [
+     "README.md: ### Using Docker Compose",
+     "docker-compose.yml"
+    ],
+    "python3": [
+     "Dockerfile",
+     "README.md: ## Python Modules Used:",
+     "README.md: **$** `python3 extanalysis.py`",
+     "README.md: - `python-whois` for Whois lookup"
+    ]
+   }
+  },
+  "colosseum-v-013": {
+   "name": "ILSpy",
+   "toolPath": "tools/colosseum/foldable/ilspy",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Build/AppHostPatcher/AppHostPatcher.csproj",
+     "Build/ConvertToNetstandardReferences/ConvertToNetstandardReferences.csproj",
+     "Build/MakeEverythingPublic/MakeEverythingPublic.csproj",
+     "Extensions/Examples/Example1.Extension/Example1.Extension.csproj"
+    ]
+   }
+  },
+  "colosseum-v-013-dnspyex": {
+   "name": "dnSpyEx",
+   "toolPath": "tools/colosseum/foldable/ilspy",
+   "requires": [
+    "dotnet"
+   ],
+   "evidence": {
+    "dotnet": [
+     "Build/AppHostPatcher/AppHostPatcher.csproj",
+     "Build/ConvertToNetstandardReferences/ConvertToNetstandardReferences.csproj",
+     "Build/MakeEverythingPublic/MakeEverythingPublic.csproj",
+     "Extensions/Examples/Example1.Extension/Example1.Extension.csproj"
+    ]
+   }
+  },
+  "colosseum-v-014": {
+   "name": "asar",
+   "toolPath": "tools/colosseum/foldable/asar",
+   "requires": [
+    "node"
+   ],
+   "evidence": {
+    "node": [
+     "README.md: This module requires Node 22.12.0 or later.",
+     "README.md: npm install --engine-strict @electron/asar",
+     "package.json"
+    ]
+   }
+  },
+  "colosseum-v-015": {
+   "name": "Volatility 3",
+   "toolPath": "tools/colosseum/run-alongside/volatility3",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "README.md: - The version of Python used to run Volatility",
+     "README.md: Volatility 3 requires Python 3.8.0 or later and is published on the [PyPi registry](https://pypi.org",
+     "pyproject.toml",
+     "test/README.md: The Volatility 3 Testing Framework requires the same version of Python as Volatility 3 itself. To in"
+    ]
+   }
+  },
+  "colosseum-v-016": {
+   "name": "RegRipper",
+   "toolPath": "tools/colosseum/foldable/regripper",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-v-019": {
+   "name": "GPU memory dump PoCs (research)",
+   "toolPath": "tools/colosseum/foldable/gpu-memory-dump-pocs-research",
+   "requires": [
+    "java",
+    "python3"
+   ],
+   "evidence": {
+    "java": [
+     "VulkanAndroid/covertVKListener/app/build.gradle",
+     "VulkanAndroid/covertVKListener/build.gradle",
+     "VulkanAndroid/covertVKWriter/app/build.gradle",
+     "VulkanAndroid/covertVKWriter/build.gradle"
+    ],
+    "python3": [
+     "PoCLLMAttack/llama.cpp/requirements.txt"
+    ]
+   }
+  },
+  "colosseum-v-020": {
+   "name": "CareLink/Medtronic decoders (lab research)",
+   "toolPath": "tools/colosseum/foldable/carelink-medtronic-decoders-lab-research",
+   "requires": [
+    "ruby"
+   ],
+   "evidence": {
+    "ruby": [
+     "Gemfile",
+     "minimed_rf.gemspec"
+    ]
+   }
+  },
+  "colosseum-v-021": {
+   "name": "OpenQKD harnesses (category)",
+   "toolPath": "tools/colosseum/foldable/openqkd-harnesses-category",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-a-002-invoke-atomicredteam": {
+   "name": "Invoke-AtomicRedTeam",
+   "toolPath": "tools/ronin/scanner-box",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-c-001-sharphound": {
+   "name": "SharpHound",
+   "toolPath": "tools/colosseum/foldable/bloodhound/local-harnesses/collectors/sharphound",
+   "requires": [],
+   "evidence": {}
+  },
+  "colosseum-h-013-rekor": {
+   "name": "Rekor",
+   "toolPath": "tools/colosseum/foldable/cosign",
+   "requires": [
+    "docker",
+    "go"
+   ],
+   "evidence": {
+    "docker": [
+     "Dockerfile",
+     "Dockerfile.golangci-lint",
+     "README.md: * Docker Hub"
+    ],
+    "go": [
+     "Dockerfile",
+     "go.mod",
+     "release/README.md: **WARNING**: Tags should not be updated to a new ref or deleted/recreated after creation. Go provide"
+    ]
+   }
+  },
+  "colosseum-u-005-sros2": {
+   "name": "SROS2",
+   "toolPath": "tools/colosseum/foldable/ros-pentesting-ros2-security-tools",
+   "requires": [
+    "python3"
+   ],
+   "evidence": {
+    "python3": [
+     "sros2/setup.py"
+    ]
+   }
+  }
+ }
+}
