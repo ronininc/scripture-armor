@@ -29,6 +29,7 @@ test('offline worker leaves narrower permissions, comments, indented examples an
     syntheticWorkflow('permissions: read-all'),
     syntheticWorkflow('# permissions: write-all'),
     syntheticWorkflow('description: |\n  permissions: write-all'),
+    Buffer.from('on: true\npermissions: write-all\njobs:\n'),
     Buffer.from('permissions: write-all\nname: unrelated configuration\n'),
   ]) {
     const result=await reviewUploadedFile(input,'test.yml');
