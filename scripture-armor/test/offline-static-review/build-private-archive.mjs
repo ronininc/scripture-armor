@@ -94,7 +94,8 @@ export function buildPrivateArchive(output) {
   const archive = Buffer.concat(chunks);
   const target = resolve(output);
   mkdirSync(dirname(target), {recursive:true});
-  writeFileSync(target, archive, {mode:0o600});
+  // Never overwrite an existing archive or follow an existing output symlink.
+  writeFileSync(target, archive, {mode:0o600,flag:'wx'});
   return {path:target, sha256:sha(archive), bytes:archive.length};
 }
 
