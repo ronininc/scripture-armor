@@ -51,7 +51,7 @@ async function main() {
   const inbound=path.join(root,'in');
   let fileEvidence=null;
   if (fs.existsSync(path.join(inbound,'file.manifest'))) {
-    if(moduleId!=='boxed-defense'||extra.length!==2||extra[0]!=='--profile'||!/^colosseum-[a-z]-[0-9]{3}$/.test(extra[1]))
+    if(moduleId!=='boxed-defense'||extra.length!==2||extra[0]!=='--profile'||!/^colosseum-[a-z]-[0-9]{3}(?:-[a-z0-9]+)*$/.test(extra[1]))
       throw Error('Descriptor intake is limited to a fixed defensive profile');
     fileEvidence=openDesktopFile(core,inbound,target);
   }

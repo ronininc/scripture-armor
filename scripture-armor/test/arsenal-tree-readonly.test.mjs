@@ -81,20 +81,10 @@ test('callable check and arsenal pass leave every tool tree byte-for-byte unchan
     const before = snapshot(root);
     const records = {};
     const record = (id, stage, state, note) => { records[id] = [state, note]; };
-    // Probe path (no template for this target kind) and real-run path (url target).
-    await runArsenalPass({ tools: TOOLS, target: { kind: 'selftest' }, armorRoot: root, humanGate: makeArsenalHumanGate(), record });
-    const mac = process.platform === 'darwin';
-    assert.equal(records.buildonly[0], 'skipped');
-    assert.equal(records.declared[0], 'skipped');
-    assert.equal(records.mixed[0], mac ? 'completed' : 'skipped', records.mixed[1]);
-    assert.equal(records.pyt[0], mac ? 'completed' : 'skipped', records.pyt[1]);
-    assert.equal(records.writer[0], mac ? 'completed' : 'skipped', records.writer[1]);
-    if (!mac) assert.match(records.writer[1], /macOS-only/);
-    const run = await runArsenalPass({ tools: TOOLS, target: 'http://1.1.1.1/', armorRoot: root, humanGate: makeArsenalHumanGate(), record });
-    assert.equal(records['colosseum-f-001'][0], mac ? 'completed' : 'skipped', records['colosseum-f-001'][1]);
-    if (mac) assert.ok(run.ran >= 1);
-    else assert.equal(run.ran, 0);
-    // Off macOS the tools are not started, so the tree cannot change.
+    const run = await runArsenalPass({tools:TOOLS,target:'https://invalid.example/',armorRoot:root,humanGate:makeArsenalHumanGate(),record});
+    assert.equal(run.gated,true);
+    assert.equal(run.ran,0);
+    for (const tool of TOOLS) assert.equal(records[tool.id][0],'skipped');
     assert.deepEqual(snapshot(root), before);
     for (const leaked of ['cwd-file', 'home-file', 'tmp-file', 'out.txt', 'dist', '__pycache__']) {
       assert.ok(!snapshot(root).some((r) => r.split('|')[0].split('/').includes(leaked)), leaked);

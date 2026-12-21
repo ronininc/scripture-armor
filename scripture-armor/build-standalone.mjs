@@ -75,24 +75,12 @@ export const SOURCE_COMPONENTS = [
   // templates the runner loads at startup, one per belt-verified
   // tool. Ships empty until the belt's first verified greens land.
   'arsenal-templates.json',
-  // Arsenal wiring (2026-11-27, owner ruling: no inventory-only
-  // tools — every tool active): the Colosseum fold-in trees. They
-  // landed in the source tree on 2026-11-27 and were committed,
-  // but this list never named them, so every build shipped
-  // without the arsenal while the registry counted it. The
-  // registry bindings + stage runner ride the same wiring pass.
-  'tools/colosseum',
   // Ronin-authored replacements for foreign prebuilt tools (owner ruling
   // 2026-12-09): readable source, tracked in git, so always present.
   'tools/ronin',
 ];
-// Optional source components (PR #23 review P1, 2026-12-08): the Colosseum
-// fold-in trees are 4+ GB of third-party code kept out of the public repo
-// (.gitignore). When present in the checkout they stage exactly as before;
-// when absent the build continues WITHOUT the arsenal and says so loudly, so
-// a clean checkout builds. arsenal-runner.mjs already reports an unbound tool
-// whose executable is absent instead of failing the run.
-export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze(['tools/colosseum']);
+// Scan-only builds never stage the legacy third-party Coliseum trees.
+export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze([]);
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
 // line has always produced it. 'small' is the streaming flavor: the heavy

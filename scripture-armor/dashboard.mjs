@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {coliseumFileProfiles,scanUploadedColiseumFile} from './tools/ronin/scanner-box/coliseum-file-scan.mjs';
 import { renderArmorDashboard } from './dashboard-view.mjs';
 import { readProtectionStatus } from './protection-status.mjs';
 import { createDeviceProtection, deviceResources } from './device-protection.mjs';
@@ -19,8 +20,6 @@ import {recordBlocklistVerdicts, readBlocklistLog} from './blocklist-feed.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
-import {runArsenalPass, arsenalHumanGateAccepted} from './arsenal-runner.mjs';
-import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -423,9 +422,8 @@ function feed(type, message, extra = {}) {
   appendProtectionFeed(feedFile,{ at: new Date().toISOString(), type, message, ...extra });
 }
 const TOOL_IDS=new Map(TOOL_REGISTRY.tools.map(tool=>[tool.id,tool]));
-// SCAN page progress bar / percent / ETA: real units only (web-test stages +
-// one unit per bound arsenal tool). See scan-progress.mjs.
-const scanProgress=createScanProgress({boundTools:TOOL_REGISTRY.tools.filter(tool=>tool.toolPath).length});
+// Link reviews never queue Coliseum catalog tools.
+const scanProgress=createScanProgress({boundTools:0});
 const TOOL_STAGES=new Set(TOOL_REGISTRY.stages.map(stage=>stage.id));
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
 const toolRunOrder=new Map();
@@ -692,57 +690,8 @@ async function webTestResponse(input,res) {
         if (fed.held && fed.held.length) feed('firewall-blocklist', 'Not blocked, held for your review: ' + fed.held.map((h) => h.host).join(', ') + ' — named only by in-page telemetry the native probe could not corroborate, so it was not added to the firewall blocklist feed. The finding stays in the report.');
         if (fed.unresolved.length) feed('firewall-blocklist', 'Condemned host(s) could not be resolved for the blocklist feed: ' + fed.unresolved.join(', ') + '. Nothing was recorded for them.');
       } catch (error) { feed('firewall-blocklist', 'The blocklist feed could not be written: ' + error.message); }
-      // Arsenal wiring (2026-11-27, owner ruling: no inventory-only
-      // tools): after the verdict, every bound Colosseum tool is
-      // called in registry order and records its true state through
-      // the same activity feed the native tools use.
-      let arsenal = { ran: 0, verified: 0, skipped: 0, failed: 0, needsRuntimeIds: [] };
-      let localModel = { analyzed: 0, failed: 0, skipped: 0, model: null, findings: [] };
-      try {
-        checkpoint('arsenal');
-        const humanGate = input.arsenalHumanGate && typeof input.arsenalHumanGate === 'object' ? input.arsenalHumanGate : {
-          confirmed: input.arsenalConfirm === 'RUN_ARSENAL_PASS',
-          token: typeof input.arsenalConfirm === 'string' ? input.arsenalConfirm : '',
-          intake: typeof input.humanIntake === 'string' ? input.humanIntake : '',
-          source: typeof input.intakeSource === 'string' ? input.intakeSource : '',
-        };
-        if (!arsenalHumanGateAccepted(humanGate)) {
-          term('[arsenal] withheld — explicit human confirmation of manual intake is required.');
-          feed('arsenal', 'The arsenal pass was withheld: pasteboard scan-on-copy and unconfirmed bar submit cannot start it. Confirm manual intake to run the boxed arsenal.');
-          arsenal = { ran: 0, verified: 0, skipped: TOOL_REGISTRY.tools.filter((tool) => tool.toolPath).length, failed: 0, needsRuntimeIds: [], gated: true };
-        } else {
-        term('[arsenal] calling the full arsenal in sequence…');
-        arsenal = await runArsenalPass({ tools: TOOL_REGISTRY.tools, target: result.webTest.url, humanGate, record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); } });
-        }
-        // Local-model lane: cover needs-runtime skips by analyzing already-
-        // collected artifacts with an abliterated local model only. Read-only;
-        // never attacks the target. Counts as analyzed (not a silent skip).
-        const needsRuntime = Array.isArray(arsenal.needsRuntimeIds) ? arsenal.needsRuntimeIds : [];
-        if (needsRuntime.length) {
-          checkpoint('local-model');
-          term('[local-model] covering ' + needsRuntime.length + ' needs-runtime check' + (needsRuntime.length === 1 ? '' : 's') + ' with a local abliterated model…');
-          let pageSource = '';
-          try { pageSource = intake?.bytes ? intake.bytes.toString('utf8') : ''; } catch { pageSource = ''; }
-          localModel = await runLocalModelAnalysisPass({
-            toolIds: needsRuntime,
-            tools: TOOL_REGISTRY.tools,
-            target: result.webTest.url,
-            pageSource,
-            probe,
-            sourceFindings: result.findings || [],
-            behaviorFindings: result.webTest.findings || [],
-            hostResolution: { checkedHosts: result.webTest.summary?.hostsChecked, unresolvedHosts: [], findings: [] },
-            record: (toolId, stage, state, status) => { scanProgress.tool(state); toolActivity(runId, input.url, toolId, stage, state, status); },
-          });
-          if (localModel.findings?.length) refreshWebTestPresentation(result, localModel.findings);
-          term('[local-model] done — ' + (localModel.analyzed || 0) + ' analyzed by ' + (localModel.model || 'local model') + ', ' + (localModel.findings?.length || 0) + ' finding' + ((localModel.findings?.length || 0) === 1 ? '' : 's'));
-        }
-        const stillSkipped = Math.max(0, (arsenal.skipped || 0) - (localModel.analyzed || 0));
-        term('[arsenal] done — ' + (arsenal.ran || 0) + ' ran on target, ' + (localModel.analyzed || 0) + ' analyzed by local model, ' + arsenal.verified + ' callable/inventory, ' + stillSkipped + ' skipped (wrong-kind / needs-build / not-runnable), ' + ((arsenal.failed || 0) + (localModel.failed || 0)) + ' failed');
-      } catch (error) {
-        feed('arsenal', 'The arsenal pass could not run: ' + error.message);
-        throw error;
-      }
+      // Coliseum is restricted to the dropped-file static inspection lane.
+      term('[arsenal] scan-only: no Coliseum tools run against links.');
       checkpoint('verdict');
       const verdict = '[verdict] danger '+String(result.risk.level||'unknown').toUpperCase()+' — '+result.webTest.findings.length+' behavior finding'+(result.webTest.findings.length===1?'':'s')+', '+(result.findings||[]).length+' source finding'+((result.findings||[]).length===1?'':'s');
       feed('run-terminal', verdict, {run: runId, term: 1});
@@ -1065,6 +1014,9 @@ async function api(req, res, url) {
     await resumeDeviceChecks('activation');
     return json(res, 200, { ok: true, activated: true, migrated: activated.migrated, entitlement: activated.entitlement });
   }
+  if (req.method === 'GET' && url.pathname === '/api/review/coliseum-profiles') {
+    return json(res,200,{ok:true,profiles:coliseumFileProfiles()});
+  }
   if (req.method === 'POST' && url.pathname === '/api/review/upload') {
     try {await account.verifyEntitlement();} catch {return json(res,403,{ok:false,error:'Sign in and activate before file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
@@ -1074,6 +1026,14 @@ async function api(req, res, url) {
     const chunks=[];let count=0;
     for await(const chunk of req){count+=chunk.length;if(count>16*1024*1024)return json(res,413,{ok:false,error:'The single-file limit is 16 MiB.'});chunks.push(chunk);}
     const upload=Buffer.concat(chunks);
+    const coliseumProfile=req.headers['x-armor-coliseum-profile'];
+    if (coliseumProfile !== undefined) {
+      try {
+        const coliseum=await exclusiveAnalysis(()=>scanUploadedColiseumFile({bytes:upload,name,profileId:coliseumProfile}));
+        return json(res,200,{ok:true,coliseum});
+      } catch (error) { return json(res,400,{ok:false,error:error.message}); }
+      finally {upload.fill(0);for(const chunk of chunks)chunk.fill(0);}
+    }
     try {
       const headroom=await userRunHeadroom();
       await device?.stop();

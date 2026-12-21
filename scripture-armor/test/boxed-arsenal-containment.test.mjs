@@ -47,31 +47,15 @@ test('runArsenalPass will not auto-fire without explicit human gate confirmation
   assert.equal(pasteboard.ran, 0);
 });
 
-test('boxed:true is enforced at runtime and never falls through to host execution', async () => {
-  const runner = fs.readFileSync(path.join(ROOT, 'arsenal-runner.mjs'), 'utf8');
-  assert.match(runner, /if \(boxed\) \{/);
-  assert.match(runner, /runBoxedArsenalTool/);
-  assert.match(runner, /continue;/);
+test('boxed registry entries cannot fall through to target execution', async () => {
   const tool = by['colosseum-a-004'];
   assert.equal(tool.boxed, true);
   assert.equal(isBoxedArsenalEntry(tool, templates[tool.id]), true);
-  const records = {};
-  const result = await runArsenalPass({
-    tools: [tool],
-    target: 'https://example.com/',
-    armorRoot: ROOT,
-    humanGate: makeArsenalHumanGate(),
-    record: (id, stage, state, note) => { records[id] = [state, note]; },
-  });
-  if (boxOk) {
-    assert.equal(records[tool.id][0], 'completed', records[tool.id][1]);
-    assert.match(records[tool.id][1], /PQC-sealed box/);
-    assert.equal(result.ran, 1);
-  } else {
-    assert.equal(records[tool.id][0], 'skipped', records[tool.id][1]);
-    assert.match(records[tool.id][1], /never run on the host|No OS isolation sandbox/);
-    assert.equal(result.ran, 0);
-  }
+  const records = [];
+  const result = await runArsenalPass({tools:[tool],target:'https://invalid.example/',humanGate:makeArsenalHumanGate(),record:(...row)=>records.push(row)});
+  assert.equal(result.gated,true);
+  assert.equal(result.ran,0);
+  assert.equal(records[0][2],'skipped');
 });
 
 test('boxed tools cannot reach the network or escape the box', { skip: !boxOk }, async () => {
@@ -160,13 +144,13 @@ test('boxed defensive analyzers inspect staged artifacts and never import networ
   }
 });
 
-test('dashboard and review controls require manual confirmation before the arsenal pass', () => {
+test('dashboard and review controls do not dispatch Coliseum against links', () => {
   const dash = fs.readFileSync(path.join(ROOT, 'dashboard.mjs'), 'utf8');
   const review = fs.readFileSync(path.join(ROOT, 'review-controls.mjs'), 'utf8');
   const mac = fs.readFileSync(path.join(ROOT, 'mac', 'ScriptureArmorApp.swift'), 'utf8');
-  assert.match(dash, /arsenalHumanGateAccepted/);
-  assert.match(dash, /arsenal pass was withheld/);
-  assert.match(review, /arsenalConfirm:'RUN_ARSENAL_PASS'/);
+  assert.doesNotMatch(dash, /runArsenalPass\(/);
+  assert.match(dash, /no Coliseum tools run against links/);
+  assert.doesNotMatch(review, /RUN_ARSENAL_PASS/);
   assert.match(review, /Confirm manual intake/);
   assert.doesNotMatch(review, /Running the full web test automatically/);
   assert.match(mac, /Pasteboard scan-on-copy never supplies these fields/);

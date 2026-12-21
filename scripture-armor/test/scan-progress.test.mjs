@@ -77,8 +77,7 @@ test('engine to page: real arsenal records drive the tracker, and the page code 
     p.start('run'); for (const s of WEB_TEST_STAGES.slice(0, 7)) p.stage(s);
     const states = [];
     const result = await runArsenalPass({ tools, target: { kind: 'selftest' }, armorRoot: root, humanGate: makeArsenalHumanGate(), record: (id, stage, state) => { states.push(state); p.tool(state); } });
-    const mac = process.platform === 'darwin';
-    assert.deepEqual([result.verified, result.failed, result.skipped], mac ? [1, 1, 1] : [0, 1, 2]);
+    assert.deepEqual([result.verified, result.failed, result.skipped], [0, 0, 3]);
     assert.equal(p.state().toolsDone, 3);
     p.stage('verdict');
     const html = renderArmorDashboard({ token: 't', logo: '', reportLogo: '', emblemMasks: null, termsText: '', checkout: { discordMembership: '#', download: '#' }, version: '1.3.0' });

@@ -35,33 +35,18 @@ function fixtureRoot({ colosseum }) {
 }
 const quiet = (fn) => { const warn = console.warn, lines = []; console.warn = (...a) => lines.push(a.join(' ')); try { return { value: fn(), lines }; } finally { console.warn = warn; } };
 
-test('tools/colosseum stays listed and is the only optional component', () => {
-  assert.ok(SOURCE_COMPONENTS.includes('tools/colosseum'));
-  assert.deepEqual([...OPTIONAL_SOURCE_COMPONENTS], ['tools/colosseum']);
-});
-
-test('present Colosseum trees are staged exactly as before (bytes, modes, internal links)', () => {
+test('scan-only builds exclude legacy Coliseum trees, even when present', () => {
+  assert.ok(!SOURCE_COMPONENTS.includes('tools/colosseum'));
+  assert.ok(!OPTIONAL_SOURCE_COMPONENTS.includes('tools/colosseum'));
   const root = fixtureRoot({ colosseum: true }), out = path.join(temp(), 'out');
-  fs.mkdirSync(out);
-  const { value, lines } = quiet(() => stageSourceComponents(out, { root, components: ['scan.mjs', 'tools/colosseum'] }));
-  assert.deepEqual(value.omittedOptional, []);
-  assert.deepEqual(lines, []);
-  const staged = path.join(out, 'tools', 'colosseum', 'f-001');
-  assert.equal(fs.readFileSync(path.join(staged, 'main.py'), 'utf8'), 'print("fixture")\n');
-  assert.equal(fs.statSync(path.join(staged, 'main.py')).mode & 0o777, 0o755);
-  assert.equal(fs.existsSync(path.join(staged, 'alias.py')), false);
-  assert.equal(fs.existsSync(path.join(out, 'tools', 'colosseum', 'unbound')), false, 'unbound tree not staged');
-});
-
-test('missing Colosseum trees are skipped with a clear warning; the rest still stages', () => {
-  const root = fixtureRoot({ colosseum: false }), out = path.join(temp(), 'out');
-  fs.mkdirSync(out);
-  const { value, lines } = quiet(() => stageSourceComponents(out, { root, components: ['scan.mjs', 'tools/colosseum'] }));
-  assert.deepEqual(value.omittedOptional, ['tools/colosseum']);
-  assert.equal(lines.length, 1);
-  assert.match(lines[0], /optional component missing, building without it: tools\/colosseum/);
-  assert.ok(fs.existsSync(path.join(out, 'scan.mjs')));
-  assert.equal(fs.existsSync(path.join(out, 'tools', 'colosseum')), false);
+  try {
+    fs.mkdirSync(out);
+    const {value,lines}=quiet(()=>stageSourceComponents(out,{root,components:SOURCE_COMPONENTS.filter(x=>x==='scan.mjs'||x==='tools/colosseum')}));
+    assert.deepEqual(value.omittedOptional,[]);
+    assert.deepEqual(lines,[]);
+    assert.ok(fs.existsSync(path.join(out,'scan.mjs')));
+    assert.ok(!fs.existsSync(path.join(out,'tools','colosseum')));
+  } finally {fs.rmSync(root,{recursive:true,force:true});fs.rmSync(path.dirname(out),{recursive:true,force:true});}
 });
 
 test('a missing mandatory component still refuses the build', () => {

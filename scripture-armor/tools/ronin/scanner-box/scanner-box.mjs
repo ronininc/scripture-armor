@@ -93,7 +93,7 @@ export async function runInBox({ module, samples = [], timeoutMs = 20000, hostCa
   const base = { schema: BOX_SCHEMA, module, sandbox: 'macos-seatbelt', seal: 'v4: X25519+ML-KEM-768 / ChaCha20-Poly1305 / Ed25519+ML-DSA-65' };
   if (!MODULE_IDS.includes(module) && module !== '__selftest-hostile' && module !== 'boxed-defense') return { ...base, attempted: false, reason: 'Unknown box module: ' + module };
   if (boxedFile && (module!=='boxed-defense'||samples.length||workerArgs.length!==2||workerArgs[0]!=='--profile'||
-    !/^colosseum-[a-z]-[0-9]{3}$/.test(workerArgs[1]??'')))
+    !/^colosseum-[a-z]-[0-9]{3}(?:-[a-z0-9]+)*$/.test(workerArgs[1]??'')))
     return {...base,attempted:false,reason:'Descriptor intake is limited to the fixed defensive profile route.'};
   const avail = boxAvailability();
   if (!avail.ok) return { ...base, attempted: false, reason: avail.reason };

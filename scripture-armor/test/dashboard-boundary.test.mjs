@@ -40,7 +40,7 @@ test('server/browser capability boundary is explicit, packaged and removes the c
  const server=fs.readFileSync(path.join(ROOT,'dashboard.mjs'),'utf8'),view=fs.readFileSync(path.join(ROOT,'dashboard-view.mjs'),'utf8');
  assert.doesNotMatch(server,/\bfetch\s*\(/);assert.doesNotMatch(view,/from ['"]node:|readFileSync|readdirSync|createArmorAccountSession|verifyEntitlement/);
  const html=renderArmorDashboard({token:'synthetic-token',logo:'',termsText:'<terms>',checkout:{download:'https://www.ronininc.org/armor/checkout?purpose=download',discordMembership:'https://www.ronininc.org/armor/checkout?purpose=discord-membership'}});
- assert.match(html,/mode:'same-origin',credentials:'omit',redirect:'error'/);assert.match(html,/API_PATHS\.has\(url\)/);assert.match(html,/&lt;terms&gt;/);
+ assert.match(html,/mode:'same-origin',credentials:'omit',redirect:'error'/);assert.match(html,/API_PATHS\.has\(url\)/);assert.match(html,/id="coliseumScan"/);assert.match(html,/&lt;terms&gt;/);
  for(const [name,source] of [['dashboard.mjs',server],['dashboard-view.mjs',view]]) {
   const r=scanSourceText(source,name,crypto.createHash('sha256').update(source).digest('hex'));assert(!r.findings.some(f=>f.rule==='behavior-covert-exfiltration'));assert(!r.findings.some(f=>['critical','high'].includes(f.severity)));
  }
@@ -74,6 +74,17 @@ test('real local scan and clean denial preserve clean bytes; fixed-origin accoun
   assert.equal((await post('/api/account/verify',{code:'12345678'})).status,200);
   const activated=await post('/api/activate',{acceptTerms:true,confirmMigration:true});assert.equal(activated.status,200,await activated.text());
   const scanned=await post('/api/scan',{path:target});assert.equal(scanned.status,200,await scanned.text());
+  const list=await fetch(origin+'/api/review/coliseum-profiles',{headers:{origin,'x-scripture-armor-token':token}});
+  assert.equal(list.status,200);
+  const {profiles}=await list.json();
+  assert.ok(profiles.some(p=>p.id==='colosseum-a-005'));
+  const scanFile=(profileId)=>fetch(origin+'/api/review/upload',{method:'POST',headers:{origin,'x-scripture-armor-token':token,'content-type':'application/octet-stream','x-armor-filename':'fixture.txt','x-armor-coliseum-profile':profileId},body:'synthetic report template'});
+  assert.equal((await scanFile('not-a-profile')).status,400);
+  if(process.platform==='darwin'){
+   const scan=await scanFile('colosseum-a-005');assert.equal(scan.status,200);
+   const {coliseum}=await scan.json();assert.equal(coliseum.complete,true);
+   assert.ok(coliseum.findings.some(f=>f.id==='boxed-report-template'));
+  }
   const denied=await post('/api/clean',{path:target,confirm:'QUARANTINE'});assert.equal(denied.status,409,await denied.text());
   assert.equal(fs.readFileSync(target,'utf8'),content);assert.equal(fs.existsSync(path.join(identityDir,'quarantine')),false);
   assert(!JSON.stringify(remote).includes(content));assert(remote.filter(r=>r.action==='check').length>=2);
