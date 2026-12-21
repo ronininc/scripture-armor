@@ -1,7 +1,7 @@
 import Foundation
 import LocalAuthentication
 
-enum LocalKeyAction { case inspectMetadata, protectKeys, unlockKeys, rotate }
+enum LocalKeyAction { case inspectMetadata, protectKeys, unlockKeys, rotate, reviewThisDrop }
 enum LocalKeyAuthorizationError: Error { case unavailable, denied, superseded }
 struct AuthorizedKeyAction {
   fileprivate let id: UUID
@@ -72,6 +72,7 @@ final class LocalKeyAuthorization {
     case .protectKeys: reason = "Protect Scripture Armor keys on this device"
     case .unlockKeys: reason = "Unlock Scripture Armor protected keys"
     case .inspectMetadata: reason = "Unlock Scripture Armor key management"
+    case .reviewThisDrop: reason = "Review this isolated file on this Mac only"
     }
     context.evaluate(reason: reason) { [weak self] accepted in
       defer { context.invalidate() }
@@ -98,4 +99,60 @@ final class LocalKeyAuthorization {
     return current.id == authorization.id && current.action == action && current.revision == revision
       && clock().isFinite && clock() < current.deadline
   }
+}
+
+
+// A local drop has no account, tenant, paired-device, or report-release
+// authority. An in-process caller must look up descriptorID in the active
+// frozen-file store and remeasure that same descriptor before consuming.
+struct LocalDropReviewScope: Equatable {
+  let sessionID: UUID
+  let descriptorID: UUID
+  let sha256: String
+  let byteLength: UInt64
+
+  init?(sessionID: UUID, descriptorID: UUID, sha256: String, byteLength: UInt64) {
+    guard sha256.utf8.count == 64, sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+          byteLength > 0, byteLength < UInt64(Int64.max) else { return nil }
+    self.sessionID = sessionID
+    self.descriptorID = descriptorID
+    self.sha256 = sha256
+    self.byteLength = byteLength
+  }
+
+  fileprivate var binding: String {
+    "scripture-armor/local-review-this-drop/1|" + sessionID.uuidString + "|" +
+      descriptorID.uuidString + "|" + sha256 + "|" + String(byteLength)
+  }
+}
+
+// Local native opaque permit only: no Codable, selector, HTTP, IPC, URL,
+// account adapter, device admission, signing or report-release conversion.
+struct AuthorizedLocalDropReview {
+  fileprivate let evidence: AuthorizedKeyAction
+}
+
+final class LocalDropReviewAuthorization {
+  private let gate: LocalKeyAuthorization
+
+  init() { gate = LocalKeyAuthorization() }
+  #if ARMOR_AUTH_TESTS
+  init(testContext: @escaping () -> KeyAuthenticationContext, clock: @escaping () -> TimeInterval) {
+    gate = LocalKeyAuthorization(testContext: testContext, clock: clock)
+  }
+  #endif
+
+  func authorize(_ scope: LocalDropReviewScope,
+                 completion: @escaping (Result<AuthorizedLocalDropReview, LocalKeyAuthorizationError>) -> Void) {
+    gate.authorize(.reviewThisDrop, revision: scope.binding) { result in
+      completion(result.map { AuthorizedLocalDropReview(evidence: $0) })
+    }
+  }
+
+  func consumeForIsolatedLocalReview(_ permit: AuthorizedLocalDropReview,
+                                      verifiedSnapshot: LocalDropReviewScope) -> Bool {
+    gate.consume(permit.evidence, action: .reviewThisDrop, revision: verifiedSnapshot.binding)
+  }
+
+  func invalidate() { gate.invalidate() }
 }

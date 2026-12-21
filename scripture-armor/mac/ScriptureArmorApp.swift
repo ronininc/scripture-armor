@@ -80,6 +80,9 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   private var statusTimer: Timer?
   private var statusShown = -1
   private var nativeReviewToken = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+  // No dashboard path fallback: unavailable if the signed native bundle
+  // does not carry the exact independent, fixed report-only stage.
+  private let frozenDropReview = LocalFrozenDropReview(runner: BundledLocalDropOfflineRunner.fromSignedProduct())
   private var nativeReviewBusy = false
   private var nativeReviewBusySince: Date?
   private var webProbeBusySince: Date?
@@ -207,7 +210,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     NSApp.mainMenu = main
   }
 
-  func applicationWillTerminate(_ notification: Notification) { stopDashboard() }
+  func applicationWillTerminate(_ notification: Notification) { frozenDropReview.cancel(); stopDashboard() }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
   private func bundled(_ relative: String) throws -> URL {
@@ -439,7 +442,24 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     guard url.isFileURL, !nativeReviewBusy,
           let values = try? url.resourceValues(forKeys: [.isRegularFileKey,.isSymbolicLinkKey,.isAliasFileKey]),
           values.isRegularFile == true, values.isSymbolicLink != true, values.isAliasFile != true else { return }
-    nativeReviewRequest("/api/review/native-file", body: ["path":url.path])
+    frozenDropReview.reviewSelected(url) { [weak self] result in
+      DispatchQueue.main.async {
+        guard let self, let window = self.window else { return }
+        let alert = NSAlert()
+        switch result {
+        case .success(let report):
+          alert.messageText = "Local fixed checks finished"
+          alert.informativeText = "Read \(report.observedBytes) bytes through EOF. Found \(report.findingCount) advisory matches. Nothing was sent or released."
+        case .failure(LocalFrozenDropError.runnerUnavailable):
+          alert.messageText = "Isolated local review unavailable"
+          alert.informativeText = "This build does not carry the required offline descriptor runner. No file was scanned or sent."
+        case .failure:
+          alert.messageText = "Local file review not completed"
+          alert.informativeText = "No review result was issued or sent."
+        }
+        alert.beginSheetModal(for:window)
+      }
+    }
   }
 
   private func deliverBatchJobs(_ payload: [String: Any]) {
@@ -511,7 +531,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
 
   private func nativeReviewRequest(_ route: String, body: [String: Any]) {
     guard let base = dashboardURL,
-          ["/api/review/native-file","/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
+          ["/api/review/native-finding","/api/review/native-retain","/api/review/native-link","/api/review/eject-original","/api/review/native-webtest","/api/review/native-batch","/api/review/native-firewall-status","/api/review/native-firewall-install","/api/review/native-purge"].contains(route),
           let endpoint = URL(string: route, relativeTo: base)?.absoluteURL else { return }
     guard claimNative() else {
       // A dropped native request must not vanish silently on the web
