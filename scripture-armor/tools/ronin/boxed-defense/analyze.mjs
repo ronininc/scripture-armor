@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { StringDecoder } from 'node:string_decoder';
 import { parseSudoers, auditParsed } from '../sudoers-audit/sudoers-audit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -28,11 +29,49 @@ function walk(root, rel = '') {
   return out;
 }
 
-function readText(abs, max = 1024 * 1024) {
+const BUFFERED_LIMIT = 1024 * 1024;
+const CHUNK_BYTES = 256 * 1024;
+
+// Inspect existing literal indicators through EOF. The descriptor is opened
+// once, never follows a symlink, and must still identify the file after reading.
+function scanLiteralContents(file, indicators) {
+  const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+  const fd = fs.openSync(file.abs, flags);
+  const identity = s => [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs, s.nlink].join(':');
+  const before = fs.fstatSync(fd, { bigint: true });
+  const buffer = Buffer.allocUnsafe(CHUNK_BYTES);
+  const decoder = new StringDecoder('utf8');
+  const pending = new Set(indicators);
+  const found = new Set();
+  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
+  let carry = '', text = '';
+  let size = 0n;
+  const bufferText = before.size < BigInt(BUFFERED_LIMIT);
+  function inspect(chunk) {
+    if (bufferText) text += chunk;
+    if (!pending.size) return;
+    const view = carry + chunk.toLowerCase();
+    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
+    carry = carryLimit ? view.slice(-carryLimit) : '';
+  }
   try {
-    const b = fs.readFileSync(abs);
-    return b.length > max ? null : b.toString('utf8');
-  } catch { return null; }
+    if (!before.isFile() || before.dev !== BigInt(file.st.dev) || before.ino !== BigInt(file.st.ino) ||
+        before.size !== BigInt(file.st.size)) throw new Error('File identity changed');
+    while (true) {
+      const n = fs.readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      size += BigInt(n);
+      if (size > before.size) throw new Error('File grew during scan');
+      if (bufferText || pending.size) inspect(decoder.write(buffer.subarray(0, n)));
+    }
+    if (bufferText || pending.size) inspect(decoder.end());
+    if (size !== before.size || identity(before) !== identity(fs.fstatSync(fd, { bigint: true })))
+      throw new Error('File changed during scan');
+    return { indicators: found, text: bufferText ? text : null };
+  } finally {
+    buffer.fill(0);
+    fs.closeSync(fd);
+  }
 }
 
 function finding(id, severity, file, detail) {
@@ -60,13 +99,26 @@ export function analyzeBoxedTree(root, profileId) {
         out.push(finding('boxed-filename-indicator', 'moderate', f.rel, `${profile.replaces} artifact name indicator "${ind}" in a boxed file. Static inspection only.`));
       }
     }
-    const text = f.st.size < 1024 * 1024 ? readText(f.abs) : null;
-    if (!text) continue;
-    const lower = text.toLowerCase();
+    let scanned;
+    try {
+      scanned = scanLiteralContents(f, strings);
+    } catch {
+      out.push(finding('boxed-content-not-verified', 'moderate', f.rel, 'The file could not be verified through EOF. No clean result is issued.'));
+      continue;
+    }
     for (const ind of strings) {
-      if (lower.includes(ind)) {
+      if (scanned.indicators.has(ind)) {
         out.push(finding('boxed-string-indicator', 'moderate', f.rel, `${profile.replaces} artifact string indicator present in boxed text. Static inspection only.`));
       }
+    }
+    const text = scanned.text;
+    if (text === null) {
+      const bufferedKinds = new Set(['secret-scan', 'credential-exposure', 'sudoers', 'forensic', 'sbom',
+        'attack-definition', 'report-template', 'lsass-indicator', 'graphql-schema', 'ike-config', 'snmp-config']);
+      if (bufferedKinds.has(profile.kind) || /sudoers/.test(relLower))
+        out.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel,
+          'Literal indicators were checked through EOF. This profile also requires a bounded parser that did not run on this file size.'));
+      continue;
     }
     if (profile.kind === 'secret-scan' || profile.kind === 'credential-exposure') {
       if (PRIVATE_KEY.test(text)) out.push(finding('boxed-private-key-header', 'high', f.rel, 'Private-key header found in a boxed artifact. The key material is not copied out.'));
