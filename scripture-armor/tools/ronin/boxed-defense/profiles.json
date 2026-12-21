@@ -4133,6 +4133,137 @@
         "harnesses",
         "category"
       ]
+    },
+    {
+      "id": "colosseum-a-002",
+      "displayName": "ATT&CK Technique Definition Review",
+      "replaces": "Invoke-AtomicRedTeam",
+      "kind": "attack-definition",
+      "priorCategory": "g-not-runnable",
+      "priorPath": "tools/colosseum/foldable/invoke-atomicredteam",
+      "filenameIndicators": [
+        "attack",
+        "atomic",
+        "technique",
+        "t1059"
+      ],
+      "stringIndicators": [
+        "attack_technique",
+        "attack-technique",
+        "t1059",
+        "technique definition"
+      ]
+    },
+    {
+      "id": "colosseum-d-022",
+      "displayName": "Minidump Header Review",
+      "kind": "minidump-header",
+      "filenameIndicators": [],
+      "stringIndicators": []
+    },
+    {
+      "id": "colosseum-f-033",
+      "displayName": ".NET Serializer Source and Config Review",
+      "kind": "dotnet-source",
+      "filenameIndicators": [],
+      "stringIndicators": []
+    },
+    {
+      "id": "colosseum-f-001",
+      "displayName": "GraphQL Schema Exposure Review",
+      "kind": "graphql-schema",
+      "filenameIndicators": [
+        "graphql.config",
+        "schema.graphql"
+      ],
+      "stringIndicators": [
+        "__schema",
+        "introspection: true"
+      ],
+      "replaces": "GraphQL Schema Exposure Review"
+    },
+    {
+      "id": "colosseum-f-004",
+      "displayName": "GraphQL Schema Configuration Review",
+      "kind": "graphql-schema",
+      "filenameIndicators": [
+        "schema.graphql",
+        "graphql.config"
+      ],
+      "stringIndicators": [
+        "allowbatchedhttprequests",
+        "introspection: true"
+      ],
+      "replaces": "GraphQL Schema Configuration Review"
+    },
+    {
+      "id": "colosseum-f-007",
+      "displayName": "HTTP Request Parameter Review",
+      "kind": "static-request",
+      "filenameIndicators": [
+        ".http",
+        ".har"
+      ],
+      "stringIndicators": [
+        "querystring",
+        "request.query"
+      ],
+      "replaces": "HTTP Request Parameter Review"
+    },
+    {
+      "id": "colosseum-f-008",
+      "displayName": "Process Invocation Source Review",
+      "kind": "static-source",
+      "filenameIndicators": [
+        "process-wrapper"
+      ],
+      "stringIndicators": [
+        "child_process",
+        "processstartinfo"
+      ],
+      "replaces": "Process Invocation Source Review"
+    },
+    {
+      "id": "colosseum-f-013",
+      "displayName": "Template Rendering Source Review",
+      "kind": "static-source",
+      "filenameIndicators": [
+        ".j2",
+        ".twig"
+      ],
+      "stringIndicators": [
+        "render_template_string",
+        "template.from_string"
+      ],
+      "replaces": "Template Rendering Source Review"
+    },
+    {
+      "id": "colosseum-f-024",
+      "displayName": "Version-Control Disclosure Review",
+      "kind": "static-source",
+      "filenameIndicators": [
+        ".gitmodules",
+        ".git/config"
+      ],
+      "stringIndicators": [
+        "gitdir:",
+        "[remote \"origin\"]"
+      ],
+      "replaces": "Version-Control Disclosure Review"
+    },
+    {
+      "id": "colosseum-j-013",
+      "displayName": "DNS Export Review",
+      "kind": "static-dns",
+      "filenameIndicators": [
+        ".zone",
+        "dns-export"
+      ],
+      "stringIndicators": [
+        " in axfr",
+        " in soa "
+      ],
+      "replaces": "DNS Export Review"
     }
   ]
 }
