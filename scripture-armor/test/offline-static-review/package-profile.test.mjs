@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, realpathSync, rmSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -35,6 +35,8 @@ test('offline analyzer package profile is explicit and leaves the default bundle
       'installer-components/offline-static-review/STAGING.json',
       'installer-components/offline-static-review/offline-static-review.tar',
     ]);
+    assert.deepEqual(profiled.files.filter(file => !component.has(file.path)), normal.files);
+    assert.deepEqual(Object.keys(profiled).filter(key => key !== 'packageProfile'), Object.keys(normal));
     for (const file of component.values()) {
       assert.ok(file.size > 0);
       assert.match(file.sha256, /^[0-9a-f]{64}$/);
@@ -48,6 +50,24 @@ test('offline analyzer package profile is explicit and leaves the default bundle
     assert.equal(staging.privileges, 'unchanged');
 
     assert.throws(() => build(join(temp, 'unknown'), 'other-profile'));
+    assert.equal(existsSync(join(temp, 'unknown')), false);
+    for (const flags of [
+      ['--package-profile'],
+      ['--package-profile=offline-static-review'],
+      ['--package-profile','offline-static-review','--package-profile','offline-static-review'],
+    ]) {
+      const out = join(temp, 'invalid');
+      assert.throws(() => execFileSync(process.execPath,
+        [builder, '--out', out, '--flavor', 'small', '--rea-dir', rea, ...flags],
+        {cwd:root, stdio:['ignore','pipe','pipe']}), /one valid --package-profile/);
+      assert.equal(existsSync(out), false);
+    }
+    const outside = join(temp, 'outside');
+    const alias = join(temp, 'alias');
+    mkdirSync(outside, {mode:0o700});
+    symlinkSync(outside, alias, 'dir');
+    assert.throws(() => build(join(alias, 'blocked'), 'offline-static-review'), /without symlinks/);
+    assert.equal(existsSync(join(outside, 'blocked')), false);
   } finally {
     rmSync(temp, {recursive:true,force:true});
   }

@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
-import { stageOfflineAnalyzerInstallerComponent } from './test/offline-static-review/stage-installer-component.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const requireBuildModule = createRequire(import.meta.url);
 export const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'scan-progress.mjs', 'tool-catalog.json', 'tool-registry.json', 'arsenal-confinement.json', 'credential-vault.mjs',
@@ -154,9 +155,10 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const out = path.resolve(opt('--out') || 'dist/scripture-armor');
   const flavor = opt('--flavor') || 'full';
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
-  const packageProfile = opt('--package-profile');
-  if (packageProfile && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
-    throw new Error(`release refused: unknown package profile: ${packageProfile}`);
+  const profiles = args.filter(arg => arg === '--package-profile' || arg.startsWith('--package-profile='));
+  const packageProfile = profiles.length === 0 ? null : opt('--package-profile');
+  if (profiles.length > 0 && (profiles.length !== 1 || !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile)))
+    throw new Error('release refused: specify one valid --package-profile value');
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
@@ -789,10 +791,20 @@ export function applyBundleExclusions(out, manifest) {
 
 export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
-  if (packageProfile && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
+  if (packageProfile !== null && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
     throw new Error(`release refused: unknown package profile: ${packageProfile}`);
+  let offlineStager;
+  if (packageProfile === 'offline-static-review') {
+    // Optional source-build helper only. A default build or npm install never
+    // loads, bundles, or activates the profile or its helpers.
+    const helper = './test/offline-static-review/stage-installer-component.mjs';
+    if (!fs.existsSync(path.join(HERE, helper)))
+      throw new Error('release refused: offline-static-review requires a source checkout');
+    offlineStager = requireBuildModule(helper);
+    offlineStager.assertOfflineStageDestination(out);
+  }
   if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
-  fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(out, offlineStager ? { mode:0o700 } : { recursive: true });
   const { omittedOptional } = stageSourceComponents(out, { cloneRuntimes });
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
@@ -856,8 +868,8 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   fs.copyFileSync(adapter, path.join(out, 'lib', 'keychain-seal.mjs'), fs.constants.COPYFILE_EXCL);
   const original = fs.readFileSync(path.join(out, 'account-session-store.mjs'), 'utf8');
   if (original.split("from './lib/keychain-seal.mjs'").length !== 2 || original.includes("from '../lib/")) throw new Error('release refused: unexpected account session adapter import');
-  if (packageProfile === 'offline-static-review') {
-    stageOfflineAnalyzerInstallerComponent(path.join(out, 'installer-components'));
+  if (offlineStager) {
+    offlineStager.stageOfflineAnalyzerInstallerComponent(path.join(out, 'installer-components'));
   }
   return { omittedOptional };
 }

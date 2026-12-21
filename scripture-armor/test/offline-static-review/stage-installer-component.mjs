@@ -32,12 +32,24 @@ function requirePrivateParent(parent) {
   }
 }
 
-export function stageOfflineAnalyzerInstallerComponent(outputDir) {
+export function assertOfflineStageDestination(outputDir) {
   if (typeof outputDir !== 'string' || !outputDir || /[\0\r\n]/.test(outputDir) ||
       outputDir.split('/').includes('..'))
     throw new Error('A new staging directory is required.');
   const root = resolve(outputDir);
   requirePrivateParent(dirname(root));
+  // lstat observes even a dangling link; nothing may replace existing output.
+  try {
+    lstatSync(root);
+    throw Object.assign(new Error('Staging directory already exists.'), {code:'EEXIST'});
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  return root;
+}
+
+export function stageOfflineAnalyzerInstallerComponent(outputDir) {
+  const root = assertOfflineStageDestination(outputDir);
   // Build and check before creating anything at the destination.
   const bytes = privateArchiveBytes();
   const policy = checkOfflineAnalyzerArchive(bytes);
