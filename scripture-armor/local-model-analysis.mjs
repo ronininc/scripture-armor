@@ -30,7 +30,16 @@ export const ABLITERATED_MODELS = Object.freeze([
 
 /** 8 GB class, including a 10 GiB ceiling so a base M3 stays on the compact tier. */
 export const COMPACT_RAM_LIMIT_BYTES = 10 * 1024 ** 3;
-export const COMPACT_NUM_CTX = 2048;
+// FIX PASS 2026-12-20 (TWIN-SCAN-REPORT Finding P-3 / D-1): the shipped
+// 2048 made every compact-tier pass fail — the lane's own payload builder
+// produces 8,499–10,444-token requests, so Ollama refused primary AND
+// fallback with HTTP 400 "request exceeds the available context size
+// (2048 tokens)" and 0 of 48 check-coverages could complete. 16384 is
+// the value the twin scan proved end-to-end (48/48 coverages completed):
+// it covers the largest measured payload (10,444 tokens) plus the system
+// prompt and the JSON response, and sits far inside the models'
+// 262,144-token context_length.
+export const COMPACT_NUM_CTX = 16384;
 
 export function prefersCompactTier(totalMemBytes = os.totalmem()) {
   const bytes = Number(totalMemBytes);
@@ -276,7 +285,12 @@ function assertParsedModel(parsed) {
   return parsed;
 }
 
-export async function callAbliteratedModel({ model, payload, timeoutMs = 180000, totalMemBytes, options } = {}) {
+// FIX PASS 2026-12-20 (TWIN-SCAN-REPORT Finding P-3): the shipped 180 s
+// default killed real compact-tier passes — measured pass times on this
+// tier were 353–1,282 s (twin scan §4), and the Stage-1 attempt died on
+// the 180 s cap. 900 s is the per-call timeout the twin scan proved
+// end-to-end (6/6 passes, 48/48 coverages completed with it).
+export async function callAbliteratedModel({ model, payload, timeoutMs = 900000, totalMemBytes, options } = {}) {
   assertAbliterated(model);
   const body = {
     model,

@@ -202,6 +202,13 @@ const SOURCE_EXTS = new Set([
   '.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.sh', '.bash', '.zsh',
   '.rb', '.pl', '.pm', '.php', '.c', '.h', '.cc', '.cpp', '.hpp', '.rs',
   '.go', '.java', '.kt', '.swift', '.lua', '.ps1', '.bat', '.cmd',
+  // Web content (FIX PASS 2026-12-20): HTML pages ARE source for a web
+  // target — they carry markup, inline script and the references the
+  // source rules judge. Before this fix they classified 'data' and the
+  // file-scan lane recorded not-applicable without scanning (twin scan:
+  // 92 of 94 pages unscanned by this lane; TWIN-SCAN-REPORT Finding P-1).
+  // .svg is scriptable web content and is judged by the same rules.
+  '.html', '.htm', '.xhtml', '.shtml', '.svg',
 ]);
 const MANIFEST_NAMES = new Set(['package.json', 'requirements.txt', 'pipfile', 'gemfile', 'cargo.toml']);
 
