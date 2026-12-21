@@ -13,6 +13,28 @@ const REASONS = new Set(['narrow_static_checks_only','unsupported_text','contain
 const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED','CI_WORKFLOW_WRITE_ALL','NPM_LOCK_PLAINTEXT_DISTRIBUTION','K8S_DEPLOYMENT_PRIVILEGED_CONTAINER']);
 const REFUSAL = 'OS sandbox review unavailable or invalid; no review receipt was issued.';
 
+const PNG_MODE = 'png-structure-v1';
+const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a','hex');
+const exactKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value) &&
+  Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value,key));
+
+/** Opt-in worker protocol; never accept an image receipt on the legacy path. */
+export function parsePngWorkerResult(stdout, byteLength) {
+  const parsed = JSON.parse(stdout);
+  if (!Number.isInteger(byteLength) || byteLength < PNG_SIGNATURE.length || byteLength > LIMIT ||
+      !exactKeys(parsed,['mode','reason','findings']) || parsed.mode !== PNG_MODE ||
+      !['png_chunk_framing_only','png_structure_not_scanned'].includes(parsed.reason) ||
+      (parsed.reason === 'png_chunk_framing_only' && (byteLength < 58 || byteLength > 1024*1024)) ||
+      !Array.isArray(parsed.findings) ||
+      parsed.findings.length > (parsed.reason === 'png_chunk_framing_only' ? 1 : 0)) throw Error(REFUSAL);
+  const findings = parsed.findings.map(f => {
+    if (!exactKeys(f,['rule','byteOffset']) || f.rule !== 'PNG_BYTES_AFTER_IEND' || !Number.isInteger(f.byteOffset) ||
+        f.byteOffset < 58 || f.byteOffset >= byteLength) throw Error(REFUSAL);
+    return {rule:'PNG_BYTES_AFTER_IEND',byteOffset:f.byteOffset};
+  });
+  return {findings,limitations:[parsed.reason]};
+}
+
 export function profile(node, worker) {
   // Only the selected Homebrew runtime's library-format paths are admitted;
   // never allow the Cellar tree, working copy, owner-home, or supplied paths.
@@ -36,8 +58,9 @@ export function profile(node, worker) {
 (deny file-write*)`;
 }
 
-function workerResult(stdout, containerHint) {
+export function parseLegacyWorkerResult(stdout, containerHint) {
   const parsed = JSON.parse(stdout);
+  if (parsed && Object.hasOwn(parsed,'mode')) throw Error(REFUSAL);
   if (!REASONS.has(parsed?.reason) || !Array.isArray(parsed.findings) || parsed.findings.length > 25 ||
       typeof parsed.moreFindings !== 'boolean' ||
       (parsed.reason === 'narrow_static_checks_only' && containerHint) ||
@@ -80,18 +103,27 @@ function runWorker(snapshot, node, worker, mode, signal) {
       clearTimeout(timer);
       signal?.removeEventListener('abort',fail);
       if (failed || code !== 0 || signal) return reject(Error(REFUSAL));
-      try { resolve(workerResult(Buffer.concat(output).toString('utf8'), mode === 'container')); }
+      try {
+        const report = Buffer.concat(output).toString('utf8');
+        resolve(mode === PNG_MODE ? parsePngWorkerResult(report,snapshot.length) : parseLegacyWorkerResult(report,mode === 'container'));
+      }
       catch { reject(Error(REFUSAL)); }
     });
     child.stdin.end(snapshot);
   });
 }
 
-/** Only this single, fixed-purpose worker is eligible. No caller-supplied policies. */
+/**
+ * Only this single, fixed-purpose worker is eligible. No caller-supplied
+ * policies. The local-only PNG opt-in returns png-structure-review/1 with
+ * a zero-based byte offset; it is not a file-review/1 report and must not
+ * be forwarded to its approval or presentation consumers.
+ */
 export async function reviewUploadedFile(bytes,name,options={}) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > LIMIT ||
       typeof name !== 'string' || !name || name.length > 256 || /[\0\r\n]/.test(name) ||
-      !options || Object.keys(options).some(key => !['readRoots','retentionIdentityDir','signal'].includes(key)) ||
+      !options || Object.keys(options).some(key => !['readRoots','retentionIdentityDir','signal','mode'].includes(key)) ||
+      ('mode' in options && options.mode !== PNG_MODE) ||
       (options.signal !== undefined && !(options.signal instanceof AbortSignal)) ||
       ('readRoots' in options && (!Array.isArray(options.readRoots) || options.readRoots.length !== 0)) ||
       ('retentionIdentityDir' in options && options.retentionIdentityDir !== null))
@@ -104,10 +136,13 @@ export async function reviewUploadedFile(bytes,name,options={}) {
     const worker = realpathSync(WORKER);
     const contentSha256 = createHash('sha256').update(snapshot).digest('hex');
     // Only fixed grammar selectors cross argv; never user-provided file names or paths.
-    const mode = CONTAINERS.test(name) ? 'container' :
+    const mode = options.mode === PNG_MODE ? PNG_MODE : CONTAINERS.test(name) ? 'container' :
       ['package-lock.json','npm-shrinkwrap.json'].includes(name) ? 'npm-lockfile' : 'auto';
+    if (mode === PNG_MODE && (!/\.png$/i.test(name) || !snapshot.subarray(0,PNG_SIGNATURE.length).equals(PNG_SIGNATURE)))
+      throw Error(REFUSAL);
     const report = await runWorker(snapshot,node,worker,mode,options.signal);
-    return {schema:'scripture-armor.file-review/1', status:'limited', sandbox:'macos-seatbelt',
+    return {schema:mode === PNG_MODE ? 'scripture-armor.png-structure-review/1' : 'scripture-armor.file-review/1',
+      ...(mode === PNG_MODE ? {mode} : {}), status:'limited', sandbox:'macos-seatbelt',
       contentSha256, ...report, targetExecuted:false, commandAuthority:false,
       isolation:{network:false, vault:false, ownerKeysCopied:false, workspaceDestroyedOnReturn:true}};
   } catch {
