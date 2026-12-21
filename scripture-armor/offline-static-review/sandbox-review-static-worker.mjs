@@ -9,6 +9,25 @@ const RULES = [
   ['DEBUG_ENABLED', /\b["']?(?:debug|app_debug|debug_mode)["']?\s*[:=]\s*["']?(?:true|yes|1)\b/i]
 ];
 
+// Parse bounded input as data, not code, and only accept the npm v2/v3
+// package-map shape. This is one document-level transport policy finding.
+function hasPlaintextLockfileRegistry(text) {
+  if (text.trimStart()[0] !== '{') return false;
+  let data;
+  try { data = JSON.parse(text); }
+  catch { return false; }
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!record(data) || ![2,3].includes(data.lockfileVersion) || !record(data.packages) ||
+      !Object.hasOwn(data.packages,'') || !record(data.packages[''])) return false;
+  return Object.entries(data.packages).some(([path,entry]) => {
+    if (!/(?:^|\/)node_modules\/[^/]/u.test(path) || !record(entry) || entry.link === true ||
+        typeof entry.resolved !== 'string' || !/^http:\/\//i.test(entry.resolved)) return false;
+    // URL parses the literal only; it never resolves DNS or opens a socket.
+    try { return new URL(entry.resolved).protocol === 'http:'; }
+    catch { return false; }
+  });
+}
+
 function assess(bytes,container) {
   const limited = reason => ({reason,findings:[],moreFindings:false});
   const head = bytes.subarray(0,8).toString('hex');
@@ -39,6 +58,11 @@ function assess(bytes,container) {
   const workflowWriteAll = /^(?:permissions|'permissions'|"permissions"):[ 	]+(?:write-all|'write-all'|"write-all")(?:[ 	]+(?:#.*)?|)$/u;
   const findings = [];
   let count = 0;
+  // Line 1 anchors the lockfile document; do not expose package names or URLs.
+  if (hasPlaintextLockfileRegistry(text)) {
+    count++;
+    findings.push({rule:'NPM_LOCK_PLAINTEXT_DISTRIBUTION',line:1});
+  }
   for (let index=0; index<lines.length; index++) {
     if (workflowShape && workflowWriteAll.test(lines[index])) {
       count++;

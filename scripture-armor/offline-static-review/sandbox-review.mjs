@@ -10,7 +10,7 @@ const TIMEOUT_MS = 8000;
 const WORKER = fileURLToPath(new URL('./sandbox-review-static-worker.mjs', import.meta.url));
 const CONTAINERS = /\.(?:zip|jar|war|apk|docx|xlsx|pptx|epub|gz|bz2|xz|zst|tar|tgz|7z|rar|iso|dmg)$/i;
 const REASONS = new Set(['narrow_static_checks_only','unsupported_text','container_not_scanned','text_limits_exceeded']);
-const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED','CI_WORKFLOW_WRITE_ALL']);
+const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED','CI_WORKFLOW_WRITE_ALL','NPM_LOCK_PLAINTEXT_DISTRIBUTION']);
 const REFUSAL = 'OS sandbox review unavailable or invalid; no review receipt was issued.';
 
 export function profile(node, worker) {
