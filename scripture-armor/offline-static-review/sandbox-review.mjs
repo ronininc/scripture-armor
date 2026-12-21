@@ -10,7 +10,7 @@ const TIMEOUT_MS = 8000;
 const WORKER = fileURLToPath(new URL('./sandbox-review-static-worker.mjs', import.meta.url));
 const CONTAINERS = /\.(?:zip|jar|war|apk|docx|xlsx|pptx|epub|gz|bz2|xz|zst|tar|tgz|7z|rar|iso|dmg)$/i;
 const REASONS = new Set(['narrow_static_checks_only','unsupported_text','container_not_scanned','text_limits_exceeded']);
-const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED','CI_WORKFLOW_WRITE_ALL']);
+const RULES = new Set(['PRIVATE_KEY_HEADER','TLS_VERIFY_DISABLED','DEBUG_ENABLED','CI_WORKFLOW_WRITE_ALL','NPM_LOCK_PLAINTEXT_DISTRIBUTION','K8S_DEPLOYMENT_PRIVILEGED_CONTAINER']);
 const REFUSAL = 'OS sandbox review unavailable or invalid; no review receipt was issued.';
 
 export function profile(node, worker) {
@@ -51,11 +51,11 @@ function workerResult(stdout, containerHint) {
   return {findings, limitations:[parsed.reason, ...(parsed.moreFindings ? ['findings_truncated'] : [])]};
 }
 
-function runWorker(snapshot, node, worker, containerHint, signal) {
+function runWorker(snapshot, node, worker, mode, signal) {
   return new Promise((resolve,reject) => {
     if (signal?.aborted) return reject(Error(REFUSAL));
     const child = spawn('/usr/bin/sandbox-exec', ['-p',profile(node,worker),node,
-      '--max-old-space-size=96','--max-semi-space-size=4',worker,containerHint ? 'container' : 'auto'],
+      '--max-old-space-size=96','--max-semi-space-size=4',worker,mode],
       {cwd:'/',env:{HOME:'/var/empty',PATH:'/usr/bin:/bin',LANG:'C',OPENSSL_CONF:'/dev/null'},
        stdio:['pipe','pipe','ignore'],detached:true});
     let size = 0;
@@ -80,7 +80,7 @@ function runWorker(snapshot, node, worker, containerHint, signal) {
       clearTimeout(timer);
       signal?.removeEventListener('abort',fail);
       if (failed || code !== 0 || signal) return reject(Error(REFUSAL));
-      try { resolve(workerResult(Buffer.concat(output).toString('utf8'), containerHint)); }
+      try { resolve(workerResult(Buffer.concat(output).toString('utf8'), mode === 'container')); }
       catch { reject(Error(REFUSAL)); }
     });
     child.stdin.end(snapshot);
@@ -103,7 +103,10 @@ export async function reviewUploadedFile(bytes,name,options={}) {
     const node = realpathSync(process.execPath);
     const worker = realpathSync(WORKER);
     const contentSha256 = createHash('sha256').update(snapshot).digest('hex');
-    const report = await runWorker(snapshot,node,worker,CONTAINERS.test(name),options.signal);
+    // Only fixed grammar selectors cross argv; never user-provided file names or paths.
+    const mode = CONTAINERS.test(name) ? 'container' :
+      ['package-lock.json','npm-shrinkwrap.json'].includes(name) ? 'npm-lockfile' : 'auto';
+    const report = await runWorker(snapshot,node,worker,mode,options.signal);
     return {schema:'scripture-armor.file-review/1', status:'limited', sandbox:'macos-seatbelt',
       contentSha256, ...report, targetExecuted:false, commandAuthority:false,
       isolation:{network:false, vault:false, ownerKeysCopied:false, workspaceDestroyedOnReturn:true}};
