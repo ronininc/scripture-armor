@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
-import { parseSudoers, auditParsed } from '../sudoers-audit/sudoers-audit.mjs';
+import { parseSudoers, parseSudoersLines, auditParsed } from '../sudoers-audit/sudoers-audit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PROFILES = JSON.parse(fs.readFileSync(path.join(HERE, 'profiles.json'), 'utf8'));
@@ -32,13 +32,125 @@ function walk(root, rel = '') {
 const BUFFERED_LIMIT = 1024 * 1024;
 const CHUNK_BYTES = 256 * 1024;
 
+// All signals here are fixed observations, not extracted credentials. Keep
+// bounded windows and continue reading after a match. Whitespace normalization
+// applies only to patterns whose original rule already accepts arbitrary space.
+function streamingSignals(kind, filename, relative) {
+  const secrets = kind === 'secret-scan' || kind === 'credential-exposure';
+  const plain = new Map();
+  const compressed = new Map();
+  const found = new Set();
+  const lower = filename.toLowerCase();
+  if (secrets) {
+    compressed.set('secret', SECRET_VALUE);
+    plain.set('aws', AWS_KEY);
+  }
+  if (kind === 'attack-definition') plain.set('attack', /attack[_-]?technique|\bT\d{4}(?:\.\d{3})?\b/i);
+  if (kind === 'report-template') plain.set('report', /report|template|finding/i);
+  if (kind === 'lsass-indicator') plain.set('lsass', /lsass/i);
+  if (kind === 'graphql-schema') compressed.set('graphql', /__schema|introspection|type\s+Query/i);
+  if (kind === 'ike-config') compressed.set('ike', /ikev?2|ipsec|conn\s+\S+/i);
+  if (kind === 'snmp-config') plain.set('snmp', /\b(?:ro|rw)?community\b/i);
+  if (kind === 'forensic' && lower.endsWith('.dmp')) found.add('forensic');
+  if (kind === 'sbom' && /(package\.json|go\.mod|cargo\.toml|requirements\.txt|pom\.xml|sbom)/i.test(relative)) found.add('sbom');
+  if (kind === 'graphql-schema' && /\.(graphql|gql)$/i.test(relative)) found.add('graphql');
+  if (kind === 'ike-config' && /ipsec|ike/i.test(relative)) found.add('ike');
+  if (kind === 'snmp-config' && /snmp/i.test(relative)) found.add('snmp');
+  let rawTail = ['report-template','lsass-indicator'].includes(kind) ? relative.slice(-96) : '';
+  let normalTail = '', priorSpace = false, keyTail = '', prefix = '';
+  const keyStart = '-----BEGIN ';
+  function testWindow(rules, value, final) {
+    for (const [id, rule] of rules) {
+      if (found.has(id)) continue;
+      // A boundary at the end of a read has no right-hand context yet.
+      const candidate = final ? value : value + '#';
+      const match = rule.exec(candidate);
+      if (match && (final || match.index + match[0].length < value.length)) found.add(id);
+
+    }
+  }
+  function feed(text, final = false) {
+    if (prefix.length < 4) prefix += text.slice(0,4-prefix.length);
+    if (kind === 'forensic' && /^(?:MDMP|\x7fELF|MZ)/.test(prefix)) found.add('forensic');
+    if (kind === 'lsass-indicator' && prefix.startsWith('MDMP')) found.add('lsass');
+    if (plain.size) {
+      const joined = rawTail + text;
+      testWindow(plain,joined,final);
+      // Do not invent a left word boundary when dropping an older chunk.
+      rawTail = joined.length > 96 ? (/\w/.test(joined[joined.length-96-1])?'x':' ') + joined.slice(-96) : joined;
+    }
+    if (compressed.size) {
+      let folded = text.replace(/\s+/g,' ');
+      if (priorSpace && folded.startsWith(' ')) folded = folded.slice(1);
+      if (text) priorSpace = /\s$/.test(text);
+      const joined = normalTail + folded;
+      testWindow(compressed,joined,final);
+      normalTail = joined.slice(-96);
+    }
+    if (secrets && !found.has('private')) {
+      const joined = keyTail + text;
+      if (PRIVATE_KEY.test(joined)) found.add('private');
+      const start = joined.lastIndexOf(keyStart);
+      const after = start < 0 ? '' : joined.slice(start+keyStart.length);
+      const open = start >= 0 && /^(?:[A-Z ]*|[A-Z ]*PRIVATE KEY-{1,4})$/.test(after);
+      keyTail = open ? keyStart+after.slice(-64) : joined.slice(-(keyStart.length-1));
+    }
+  }
+  return { feed, found };
+}
+
+// Keep only logical sudoers records; comments never enter the retained tree.
+function collectSudoers() {
+  const records = [];
+  let physical = '', logical = '', count = 1, start = 1, retained = 0, incomplete = false;
+  function emit() {
+    const clean = logical.replace(/\s+/g,' ').trim();
+    logical = '';
+    if (!clean) return;
+    retained += clean.length;
+    if (records.length >= 16384 || retained > 1024 * 1024) { incomplete = true; return; }
+    records.push({ line:start, text:clean });
+  }
+  function line(raw) {
+    if (!logical) start = count;
+    count++;
+    if (!/^\s*[#@]include(?:dir)?\b/.test(raw)) {
+      const at=raw.indexOf('#');
+      if (at>=0) raw=raw.slice(0,at);
+    }
+    const continuation=/\\\s*$/.test(raw);
+    logical += continuation ? raw.replace(/\\\s*$/,' ') : raw;
+    if (logical.length>65536) { incomplete=true; return; }
+    if (!continuation) emit();
+  }
+  return {
+    feed(text) {
+      if(incomplete)return;
+      const parts=(physical+text).split('\n');
+      physical=parts.pop();
+      if(physical.length>65536){incomplete=true;return;}
+      for(const raw of parts) {
+        if(raw.length>65536){incomplete=true;return;}
+        line(raw.endsWith('\r')?raw.slice(0,-1):raw);
+        if(incomplete)return;
+      }
+    },
+    finish() {
+      if(!incomplete){
+        line(physical);
+        if(!incomplete&&logical.trim())emit();
+      }
+      return incomplete ? null : parseSudoersLines(records);
+    },
+  };
+}
+
 // Inspect existing literal indicators through EOF. The descriptor is opened
 // once, never follows a symlink, and must still identify the file after reading.
-function scanLiteralContents(file, indicators) {
+function scanLiteralContents(file, indicators, profile) {
   const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const fd = fs.openSync(file.abs, flags);
   const identity = s => [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs, s.nlink].join(':');
-  const before = fs.fstatSync(fd, { bigint: true });
   const buffer = Buffer.allocUnsafe(CHUNK_BYTES);
   const decoder = new StringDecoder('utf8');
   const pending = new Set(indicators);
@@ -46,15 +158,20 @@ function scanLiteralContents(file, indicators) {
   const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
   let carry = '', text = '';
   let size = 0n;
-  const bufferText = before.size < BigInt(BUFFERED_LIMIT);
+  const bufferText = file.st.size < BUFFERED_LIMIT;
+  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
+  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
   function inspect(chunk) {
     if (bufferText) text += chunk;
+    specialized?.feed(chunk);
+    sudo?.feed(chunk);
     if (!pending.size) return;
     const view = carry + chunk.toLowerCase();
     for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
     carry = carryLimit ? view.slice(-carryLimit) : '';
   }
   try {
+    const before = fs.fstatSync(fd, { bigint: true });
     if (!before.isFile() || before.dev !== BigInt(file.st.dev) || before.ino !== BigInt(file.st.ino) ||
         before.size !== BigInt(file.st.size)) throw new Error('File identity changed');
     while (true) {
@@ -62,12 +179,13 @@ function scanLiteralContents(file, indicators) {
       if (!n) break;
       size += BigInt(n);
       if (size > before.size) throw new Error('File grew during scan');
-      if (bufferText || pending.size) inspect(decoder.write(buffer.subarray(0, n)));
+      if (bufferText || pending.size || specialized) inspect(decoder.write(buffer.subarray(0, n)));
     }
-    if (bufferText || pending.size) inspect(decoder.end());
+    if (bufferText || pending.size || specialized) inspect(decoder.end());
     if (size !== before.size || identity(before) !== identity(fs.fstatSync(fd, { bigint: true })))
       throw new Error('File changed during scan');
-    return { indicators: found, text: bufferText ? text : null };
+    specialized?.feed('',true);
+    return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
   } finally {
     buffer.fill(0);
     fs.closeSync(fd);
@@ -101,7 +219,7 @@ export function analyzeBoxedTree(root, profileId) {
     }
     let scanned;
     try {
-      scanned = scanLiteralContents(f, strings);
+      scanned = scanLiteralContents(f, strings, profile);
     } catch {
       out.push(finding('boxed-content-not-verified', 'moderate', f.rel, 'The file could not be verified through EOF. No clean result is issued.'));
       continue;
@@ -113,11 +231,29 @@ export function analyzeBoxedTree(root, profileId) {
     }
     const text = scanned.text;
     if (text === null) {
-      const bufferedKinds = new Set(['secret-scan', 'credential-exposure', 'sudoers', 'forensic', 'sbom',
-        'attack-definition', 'report-template', 'lsass-indicator', 'graphql-schema', 'ike-config', 'snmp-config']);
-      if (bufferedKinds.has(profile.kind) || /sudoers/.test(relLower))
-        out.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel,
-          'Literal indicators were checked through EOF. This profile also requires a bounded parser that did not run on this file size.'));
+      const signals = {
+        private:['boxed-private-key-header','high','Private-key header detected. No key material was copied out.'],
+        aws:['boxed-cloud-key-id','high','Cloud access-key identifier pattern detected. No value was copied out.'],
+        secret:['boxed-plaintext-secret-key','high','Plaintext secret assignment detected. No value was copied out.'],
+        forensic:['boxed-forensic-artifact','info','Forensic or binary artifact present. Nothing was executed.'],
+        sbom:['boxed-sbom-manifest','info','Dependency manifest present for static review.'],
+        attack:['boxed-attack-definition','info','Technique definition artifact found. Nothing was executed.'],
+        report:['boxed-report-template','info','Report template artifact found. No server was started.'],
+        lsass:['boxed-lsass-indicator','moderate','LSASS-related indicator found. No credential value was read out.'],
+        graphql:['boxed-graphql-schema','info','GraphQL schema marker found. No network was used.'],
+        ike:['boxed-ike-config','info','IKE/IPsec configuration marker found. No network was used.'],
+        snmp:['boxed-snmp-config','moderate','SNMP configuration marker found. No value was copied out.'],
+      };
+      for (const key of scanned.signals) out.push(finding(...signals[key].slice(0,2), f.rel, signals[key][2]));
+      if (profile.kind === 'sudoers' || /sudoers/.test(relLower)) {
+        if (scanned.sudo) {
+          for (const hit of auditParsed(scanned.sudo, { file:f.rel }))
+            out.push(finding('boxed-sudoers-'+hit.rule,hit.severity,f.rel,hit.detail));
+        } else {
+          out.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel,
+            'Text was checked through EOF. Sudoers exceeds bounded logical-line or rule limits.'));
+        }
+      }
       continue;
     }
     if (profile.kind === 'secret-scan' || profile.kind === 'credential-exposure') {

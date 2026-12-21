@@ -77,8 +77,12 @@ function splitCommas(s) {
 
 // Parse sudoers text into Defaults, aliases, include directives and rules.
 export function parseSudoers(text) {
+  return parseSudoersLines(logicalLines(text));
+}
+
+export function parseSudoersLines(lines) {
   const result = { defaults: [], cmndAliases: {}, includes: [], rules: [] };
-  for (const { line, text: t } of logicalLines(text)) {
+  for (const { line, text: t } of lines) {
     let m;
     if ((m = t.match(/^[#@](include|includedir)\s+(.+)$/))) {
       result.includes.push({ line, kind: m[1], target: m[2].trim() });

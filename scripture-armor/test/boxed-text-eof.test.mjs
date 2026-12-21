@@ -24,7 +24,8 @@ try{
  assert.ok(result.some(x=>x.id==='boxed-string-indicator'));
  assert.ok(!result.some(x=>x.id==='boxed-content-not-verified'||x.id==='boxed-defense-clean'));
  const special=profiles.find(p=>p.kind==='secret-scan');
- assert.ok(analyzeBoxedTree(root,special.id).some(x=>x.id==='boxed-specialized-check-not-verified'));
+ const negative=analyzeBoxedTree(root,special.id);
+ assert.ok(!negative.some(x=>x.id==='boxed-specialized-check-not-verified'||x.id==='boxed-plaintext-secret-key'));
  console.log(JSON.stringify({test:'existing boxed text path finds cross-chunk marker near EOF',bytes:total,MiBps:rate,
-  cappedSpecializedParserStillReported:true,patternsChecked:generic.stringIndicators.length,profileCount:profiles.length}));
+  specializedNegativePassed:true,patternsChecked:generic.stringIndicators.length,profileCount:profiles.length}));
 }finally{fs.rmSync(root,{recursive:true,force:true});}
