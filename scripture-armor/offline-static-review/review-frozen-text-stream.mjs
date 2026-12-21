@@ -18,6 +18,23 @@ const pathName=/^[A-Za-z0-9._-]{1,128}$/;
 const containers=/\.(?:zip|jar|war|apk|docx|xlsx|pptx|epub|gz|bz2|xz|zst|tar|tgz|7z|rar|iso|dmg)$/i;
 const WORKER=fileURLToPath(new URL('./fixed-text-stream-worker.mjs', import.meta.url));
 
+const KUBE_WORKER=fileURLToPath(new URL('./fixed-kube-stream-worker.mjs', import.meta.url));
+const kubeKeys=['schema','byteLength','contentSha256','eof','reason','findings'];
+function parseKube(raw,expectedBytes,expectedSha) {
+  const r=JSON.parse(raw);
+  if(!r||Object.keys(r).length!==kubeKeys.length||kubeKeys.some(k=>!Object.hasOwn(r,k))||
+    r.schema!=='scripture-armor.fixed-kube-eof/1'||r.byteLength!==expectedBytes||
+    r.contentSha256!==expectedSha||r.eof!==true||
+    !['kube_declaration_only','kube_json_not_scanned'].includes(r.reason)||
+    !Array.isArray(r.findings)||r.findings.length>1)throw Error(DEFAULT_ERROR);
+  if(r.findings.length){
+    const f=r.findings[0];
+    if(r.reason!=='kube_declaration_only'||!f||Object.keys(f).length!==2||
+      f.rule!=='K8S_DEPLOYMENT_PRIVILEGED_CONTAINER'||f.line!==1)throw Error(DEFAULT_ERROR);
+  }
+  return r;
+}
+
 function parse(raw,expectedBytes,expectedSha) {
   const r=JSON.parse(raw);
   if(!r||keys.length!==Object.keys(r).length||keys.some(k=>!Object.hasOwn(r,k))||
@@ -34,10 +51,12 @@ function parse(raw,expectedBytes,expectedSha) {
 
 /** Input contract: exact owner-authorized immutable fingerprint in its owned,
  * canonical 0700 staging root; no recursive paths or arbitrary live inputs. */
-export async function reviewFrozenTextStream({frozenRoot, name, expectedSha256, signal}={}) {
+export function reviewFrozenTextStream(options) { return reviewFrozenStream(options,false); }
+export function reviewFrozenKubeStream(options) { return reviewFrozenStream(options,true); }
+async function reviewFrozenStream({frozenRoot, name, expectedSha256, signal}={},kube) {
   if(process.platform!=='darwin'||process.getuid()===0||typeof frozenRoot!=='string'||
     resolve(frozenRoot)!==frozenRoot||typeof name!=='string'||!pathName.test(name)||['.','..'].includes(name)||
-    containers.test(name)||!/^[a-f0-9]{64}$/.test(expectedSha256??'')||
+    containers.test(name)||(kube&&!/\.json$/i.test(name))||!/^[a-f0-9]{64}$/.test(expectedSha256??'')||
     (signal!==undefined&&!(signal instanceof AbortSignal))||signal?.aborted)
     throw Error(DEFAULT_ERROR);
   let fd, child, abort;
@@ -52,7 +71,7 @@ export async function reviewFrozenTextStream({frozenRoot, name, expectedSha256, 
       (before.mode&0o100n)||before.nlink!==1n||before.size<1n||before.size>BigInt(Number.MAX_SAFE_INTEGER-1))
       throw Error(DEFAULT_ERROR);
     const byteLength=Number(before.size), sha=createHash('sha256');
-    const node=realpathSync(process.execPath),worker=realpathSync(WORKER);
+    const node=realpathSync(process.execPath),worker=realpathSync(kube?KUBE_WORKER:WORKER);
     child=spawn('/usr/bin/sandbox-exec',['-p',profile(node,worker),node,'--max-old-space-size=64',worker],
       {cwd:'/',env:{HOME:'/var/empty',PATH:'/usr/bin:/bin',LANG:'C',OPENSSL_CONF:'/dev/null'},
        stdio:['pipe','pipe','ignore'],detached:true});
@@ -86,7 +105,7 @@ export async function reviewFrozenTextStream({frozenRoot, name, expectedSha256, 
     if(!['dev','ino','size','mtimeNs','ctimeNs','mode'].every(k=>before[k]===after[k]&&after[k]===named[k])||
       root.ino!==endRoot.ino||root.dev!==endRoot.dev||root.mode!==endRoot.mode||root.uid!==endRoot.uid||signal?.aborted)
       throw Error(DEFAULT_ERROR);
-    const receipt=parse(out,byteLength,expectedSha256);
+    const receipt=(kube?parseKube:parse)(out,byteLength,expectedSha256);
     return Object.freeze({...receipt,status:'limited_static',sandbox:'macos-seatbelt',
       targetExecuted:false,commandAuthority:false,network:false,extraReadRoots:false});
   } catch {
