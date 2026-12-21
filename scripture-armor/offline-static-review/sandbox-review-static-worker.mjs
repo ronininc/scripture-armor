@@ -6,6 +6,8 @@ const MAX_TEXT = 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a','hex');
 const PNG_CHUNKS_LIMIT = 1024;
 const PNG_MODE = 'png-structure-v1';
+const LICENSE_MODE = 'license-header-v1';
+const LICENSE_LIMIT = 20 * 1024;
 const ARCHIVE_HEX = ['504b0304','504b0506','504b0708','1f8b','425a68','fd377a585a00',
                      '377abcaf271c','526172211a07','28b52ffd'];
 const RULES = [
@@ -208,20 +210,43 @@ function assessPng(bytes) {
     findings:end === null || end === bytes.length ? [] : [{rule:'PNG_BYTES_AFTER_IEND',byteOffset:end}]};
 }
 
+// A narrow inventory of opening labels, not a license-text matcher or a
+// redistribution decision. Do not inspect the rest of the text for labels.
+function assessLicenseHeader(bytes) {
+  if (bytes.length > LICENSE_LIMIT) throw Error();
+  const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/u.test(text)) throw Error();
+  const opening = [];
+  for (const line of text.split(/\r\n|\r|\n/u,16)) {
+    if (line.trim()) opening.push(line.trim());
+    if (opening.length === 2) break;
+  }
+  const [first = '',second = ''] = opening;
+  const spdx = /^SPDX-License-Identifier:[ \t]+(MIT|Apache-2\.0|AGPL-3\.0-only|GPL-3\.0-only|MPL-2\.0)$/u.exec(first);
+  let header = 'unknown';
+  if (spdx) header = spdx[1];
+  else if (first === 'MIT License') header = 'MIT';
+  else if (first === 'Apache License' && second === 'Version 2.0, January 2004') header = 'Apache-2.0';
+  else if (first === 'Mozilla Public License Version 2.0') header = 'MPL-2.0';
+  // GPL/AGPL headings alone cannot determine "only" vs "or later".
+  return {mode:LICENSE_MODE,header};
+}
+
 const chunks = [];
 let bytes;
 let size = 0;
 try {
   const mode = process.argv[2];
-  if (!['container','auto','npm-lockfile',PNG_MODE].includes(mode) || process.argv.length !== 3) throw Error();
+  if (!['container','auto','npm-lockfile',PNG_MODE,LICENSE_MODE].includes(mode) || process.argv.length !== 3) throw Error();
   for await (const chunk of process.stdin) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size > LIMIT) throw Error();
+    if (size > (mode === LICENSE_MODE ? LICENSE_LIMIT : LIMIT)) throw Error();
   }
   if (!size) throw Error();
   bytes = Buffer.concat(chunks,size);
-  process.stdout.write(JSON.stringify(mode === PNG_MODE ? assessPng(bytes) : assess(bytes,mode)));
+  process.stdout.write(JSON.stringify(mode === PNG_MODE ? assessPng(bytes) :
+    mode === LICENSE_MODE ? assessLicenseHeader(bytes) : assess(bytes,mode)));
 } catch {
   process.exitCode = 2;
 } finally {
