@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+import {createHash} from 'node:crypto';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const source = resolve(here, '../../offline-static-review');
+export const RUNTIME = Object.freeze(['sandbox-review.mjs', 'sandbox-review-static-worker.mjs']);
+export const MEMBERS = Object.freeze([
+  ...RUNTIME, 'synthetic-fixture.txt', 'owner-check.mjs', 'README.md', 'MANIFEST.sha256',
+]);
+
+const fixture = Buffer.from('DEBUG=true\n"verify_tls": false\nSAFE_SYNTHETIC=value\n', 'utf8');
+const ownerCheck = Buffer.from(`import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {reviewUploadedFile} from './sandbox-review.mjs';
+
+if (process.argv.length !== 2) {
+  console.error('refused: this owner check accepts no target, path, policy, or worker arguments');
+  process.exit(2);
+}
+const fixture = await readFile(fileURLToPath(new URL('./synthetic-fixture.txt', import.meta.url)));
+const result = await reviewUploadedFile(fixture, 'synthetic-fixture.txt');
+assert.equal(result.targetExecuted, false);
+assert.equal(result.commandAuthority, false);
+assert.equal(result.isolation.network, false);
+assert.deepEqual(result.findings, [
+  {rule:'DEBUG_ENABLED', line:1},
+  {rule:'TLS_VERIFY_DISABLED', line:2},
+]);
+console.log(JSON.stringify({schema:result.schema,status:result.status,sandbox:result.sandbox,
+  findings:result.findings,targetExecuted:result.targetExecuted,commandAuthority:result.commandAuthority}));
+`, 'utf8');
+const readme = Buffer.from(`# Private synthetic offline analyzer check
+
+This non-installing archive contains exactly the existing two-file analyzer runtime closure,
+one fixed synthetic fixture, this documentation, a SHA-256 manifest, and a checked owner entry.
+
+From an extracted copy, run only:
+
+    node owner-check.mjs
+
+The entry accepts no arguments and reaches the worker only through \`sandbox-review.mjs\`, which
+launches the fixed worker inside the existing macOS Seatbelt profile. It cannot select another
+target, worker, policy, read root, export, or destination. The runtime files are non-executable.
+
+This checks only the bundled synthetic text. It does not install, enable, register, wire, sign,
+deploy, fetch, submit, export, or verify an installer/release. It is not evidence that any real
+input is vulnerability-free. Archives, binaries, unsupported formats, and production inputs are
+not tested.
+`, 'utf8');
+
+function sha(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
+function octal(value, width) { return `${value.toString(8).padStart(width - 1, '0')}\0`; }
+function tarHeader(name, size) {
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100, 'utf8');
+  header.write(octal(0o444, 8), 100, 8, 'ascii');
+  header.write(octal(0, 8), 108, 8, 'ascii');
+  header.write(octal(0, 8), 116, 8, 'ascii');
+  header.write(octal(size, 12), 124, 12, 'ascii');
+  header.write(octal(0, 12), 136, 12, 'ascii');
+  header.fill(0x20, 148, 156);
+  header.write('0', 156, 1, 'ascii');
+  header.write('ustar\0', 257, 6, 'ascii');
+  header.write('00', 263, 2, 'ascii');
+  header.write('root', 265, 4, 'ascii');
+  header.write('wheel', 297, 5, 'ascii');
+  const checksum = header.reduce((sum, byte) => sum + byte, 0);
+  header.write(`${checksum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'ascii');
+  return header;
+}
+
+export function buildPrivateArchive(output) {
+  const files = new Map([
+    ['sandbox-review.mjs', readFileSync(resolve(source, 'sandbox-review.mjs'))],
+    ['sandbox-review-static-worker.mjs', readFileSync(resolve(source, 'sandbox-review-static-worker.mjs'))],
+    ['synthetic-fixture.txt', fixture],
+    ['owner-check.mjs', ownerCheck],
+    ['README.md', readme],
+  ]);
+  const manifest = [...files].map(([name, bytes]) => `${sha(bytes)}  ${name}\n`).join('');
+  files.set('MANIFEST.sha256', Buffer.from(manifest, 'ascii'));
+  const chunks = [];
+  for (const name of MEMBERS) {
+    const bytes = files.get(name);
+    chunks.push(tarHeader(name, bytes.length), bytes);
+    const padding = (512 - bytes.length % 512) % 512;
+    if (padding) chunks.push(Buffer.alloc(padding));
+  }
+  chunks.push(Buffer.alloc(1024));
+  const archive = Buffer.concat(chunks);
+  const target = resolve(output);
+  mkdirSync(dirname(target), {recursive:true});
+  writeFileSync(target, archive, {mode:0o600});
+  return {path:target, sha256:sha(archive), bytes:archive.length};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  if (process.argv.length !== 3) throw new Error('usage: node build-private-archive.mjs OUTPUT.tar');
+  console.log(JSON.stringify(buildPrivateArchive(process.argv[2])));
+}
