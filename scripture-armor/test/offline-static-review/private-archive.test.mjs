@@ -18,6 +18,7 @@ test('private archive is exact, reproducible, synthetic-only and Seatbelt-contai
   const archiveA = join(temp, 'a.tar');
   const archiveB = join(temp, 'b.tar');
   const extracted = join(temp, 'extracted');
+  const report = join(extracted, 'synthetic-review-report.json');
   const outside = join(temp, 'outside.txt');
   const probe = join(temp, 'probe.mjs');
   const server = createServer(socket => socket.end());
@@ -57,11 +58,29 @@ test('private archive is exact, reproducible, synthetic-only and Seatbelt-contai
       assert.ok(match);
       assert.equal(digest(readFileSync(join(extracted, match[2]))), match[1]);
     }
-    const entry = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs')], {encoding:'utf8'});
+    const stdoutOnly = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs')], {encoding:'utf8'});
+    assert.equal(stdoutOnly.status, 0, stdoutOnly.stderr);
+    assert.equal(JSON.parse(stdoutOnly.stdout).findings.length, 2);
+    assert.throws(() => lstatSync(report), {code:'ENOENT'});
+    const pathRejected = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs'), '--report', outside], {encoding:'utf8'});
+    assert.equal(pathRejected.status, 2);
+    const entry = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs'), '--report'], {encoding:'utf8'});
     assert.equal(entry.status, 0, entry.stderr);
-    assert.deepEqual(JSON.parse(entry.stdout).findings, [
+    const receipt = JSON.parse(entry.stdout);
+    assert.equal(receipt.schema, 'scripture-armor.synthetic-offline-review-receipt/1');
+    assert.equal(receipt.report, 'synthetic-review-report.json');
+    const localReport = JSON.parse(readFileSync(report, 'utf8'));
+    assert.equal(localReport.schema, 'scripture-armor.synthetic-offline-review-report/1');
+    assert.equal(localReport.fixture, 'synthetic-fixture.txt');
+    assert.deepEqual(localReport.findings, [
       {rule:'DEBUG_ENABLED', line:1}, {rule:'TLS_VERIFY_DISABLED', line:2},
     ]);
+    assert.equal(localReport.targetExecuted, false);
+    assert.equal(localReport.commandAuthority, false);
+    assert.equal(localReport.isolation.network, false);
+    assert.equal(lstatSync(report).mode & 0o777, 0o600);
+    const overwrite = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs'), '--report'], {encoding:'utf8'});
+    assert.notEqual(overwrite.status, 0);
     const rejected = spawnSync(process.execPath, [join(extracted, 'owner-check.mjs'), outside], {encoding:'utf8'});
     assert.equal(rejected.status, 2);
     assert.match(rejected.stderr, /^refused:/);

@@ -2,10 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const requireBuildModule = createRequire(import.meta.url);
 export const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'scan-progress.mjs', 'tool-catalog.json', 'tool-registry.json', 'arsenal-confinement.json', 'credential-vault.mjs',
@@ -99,6 +101,9 @@ export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze(['tools/colosseum']);
 // per-device choice surface, and the daily churn scan instead. The choice
 // is per-device at install/config time and never forced either way.
 export const BUILD_FLAVORS = Object.freeze(['full', 'small']);
+// Explicit, inert packaging additions. Absence means the historical bundle
+// layout exactly; profiles never activate a component or alter install state.
+export const OPTIONAL_PACKAGE_PROFILES = Object.freeze(['offline-static-review']);
 const SMALL_STREAMING_FILES = ['streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md'];
 const SMALL_STREAMING_UNITS = ['streaming-churn.service', 'streaming-churn.timer'];
 // WALL-BUNDLE-RESIDENT-PULLER clearing (Item 5, 2026-11-06): the small
@@ -150,6 +155,10 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const out = path.resolve(opt('--out') || 'dist/scripture-armor');
   const flavor = opt('--flavor') || 'full';
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
+  const profiles = args.filter(arg => arg === '--package-profile' || arg.startsWith('--package-profile='));
+  const packageProfile = profiles.length === 0 ? null : opt('--package-profile');
+  if (profiles.length > 0 && (profiles.length !== 1 || !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile)))
+    throw new Error('release refused: specify one valid --package-profile value');
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
@@ -167,7 +176,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (fs.existsSync(out)) throw new Error(`release refused: output already exists: ${out}`);
 
 
-  const staged = stageStandaloneSources(out, { reaDir, flavor, cloneRuntimes: args.includes('--clone-runtimes') });
+  const staged = stageStandaloneSources(out, { reaDir, flavor, packageProfile, cloneRuntimes: args.includes('--clone-runtimes') });
   if (flavor === 'full') {
     copyRuntime(ghidraHome, path.join(out, 'tools', 'ghidra'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Route B (2026-11-05): the staged Ghidra is pruned per the manifest kept
@@ -233,7 +242,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.3.0', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.3.0', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), ...(packageProfile ? { packageProfile } : {}), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   writeBuildAttestation(out);
   console.log(`built ${out}: ${records.length} verified files`);
@@ -780,10 +789,22 @@ export function applyBundleExclusions(out, manifest) {
   return { removed, absent };
 }
 
-export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', cloneRuntimes = false } = {}) {
+export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
+  if (packageProfile !== null && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
+    throw new Error(`release refused: unknown package profile: ${packageProfile}`);
+  let offlineStager;
+  if (packageProfile === 'offline-static-review') {
+    // Optional source-build helper only. A default build or npm install never
+    // loads, bundles, or activates the profile or its helpers.
+    const helper = './test/offline-static-review/stage-installer-component.mjs';
+    if (!fs.existsSync(path.join(HERE, helper)))
+      throw new Error('release refused: offline-static-review requires a source checkout');
+    offlineStager = requireBuildModule(helper);
+    offlineStager.assertOfflineStageDestination(out);
+  }
   if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
-  fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(out, offlineStager ? { mode:0o700 } : { recursive: true });
   const { omittedOptional } = stageSourceComponents(out, { cloneRuntimes });
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
@@ -847,6 +868,9 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   fs.copyFileSync(adapter, path.join(out, 'lib', 'keychain-seal.mjs'), fs.constants.COPYFILE_EXCL);
   const original = fs.readFileSync(path.join(out, 'account-session-store.mjs'), 'utf8');
   if (original.split("from './lib/keychain-seal.mjs'").length !== 2 || original.includes("from '../lib/")) throw new Error('release refused: unexpected account session adapter import');
+  if (offlineStager) {
+    offlineStager.stageOfflineAnalyzerInstallerComponent(path.join(out, 'installer-components'));
+  }
   return { omittedOptional };
 }
 

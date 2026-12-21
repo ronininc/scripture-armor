@@ -22,9 +22,28 @@ function assess(bytes,container) {
   if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/u.test(text)) return limited('unsupported_text');
   const lines = text.split(/\r\n|\r|\n/u);
   if (lines.length > 10000 || lines.some(line => line.length > 8192)) return limited('text_limits_exceeded');
+  // Narrow workflow text shape, not a YAML parser. Require a top-level trigger
+  // and a block-style jobs map with at least one runnable/reusable job. This
+  // avoids treating an empty jobs key in unrelated configuration as a workflow.
+  const jobsIndex = lines.findIndex(line => /^(?:jobs|'jobs'|"jobs"):[ 	]*(?:#.*)?$/u.test(line));
+  const jobLines = [];
+  if (jobsIndex >= 0) {
+    for (const line of lines.slice(jobsIndex + 1)) {
+      if (/^(?:[A-Za-z_]|['"])[^:]*:/u.test(line)) break;
+      jobLines.push(line);
+    }
+  }
+  const workflowShape = lines.some(line => /^(?:on|'on'|"on"):(?:[ 	]|$)/u.test(line)) &&
+    jobLines.some(line => /^ {2}[A-Za-z_][A-Za-z0-9_-]*:[ 	]*(?:#.*)?$/u.test(line)) &&
+    jobLines.some(line => /^ {4}(?:runs-on|uses):[ 	]+\S/u.test(line));
+  const workflowWriteAll = /^(?:permissions|'permissions'|"permissions"):[ 	]+(?:write-all|'write-all'|"write-all")(?:[ 	]+(?:#.*)?|)$/u;
   const findings = [];
   let count = 0;
   for (let index=0; index<lines.length; index++) {
+    if (workflowShape && workflowWriteAll.test(lines[index])) {
+      count++;
+      if (findings.length < 25) findings.push({rule:'CI_WORKFLOW_WRITE_ALL',line:index+1});
+    }
     for (const [rule,pattern] of RULES) {
       if (pattern.test(lines[index])) {
         count++;
