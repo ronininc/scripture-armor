@@ -14,12 +14,12 @@ export const MEMBERS = OFFLINE_ANALYZER_MEMBERS;
 const fixture = Buffer.from('DEBUG=true\n"verify_tls": false\nSAFE_SYNTHETIC=value\n', 'utf8');
 const ownerCheck = Buffer.from(`import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {reviewUploadedFile} from './sandbox-review.mjs';
 
-if (process.argv.length !== 4 || process.argv[2] !== '--report' || !process.argv[3] || /[\\0\\r\\n]/.test(process.argv[3])) {
-  console.error('refused: use --report OUTPUT.json; no target, input, policy, worker, or destination is accepted');
+const saveReport = process.argv.length === 3 && process.argv[2] === '--report';
+if (process.argv.length !== 2 && !saveReport) {
+  console.error('refused: use --report for the fixed local report; no paths or targets are accepted');
   process.exit(2);
 }
 const fixture = await readFile(fileURLToPath(new URL('./synthetic-fixture.txt', import.meta.url)));
@@ -43,21 +43,31 @@ const report = {
   commandAuthority:result.commandAuthority,
   isolation:result.isolation,
 };
-const output = resolve(process.argv[3]);
-await writeFile(output, JSON.stringify(report, null, 2) + '\\n', {encoding:'utf8',mode:0o600,flag:'wx'});
-console.log(JSON.stringify({schema:'scripture-armor.synthetic-offline-review-receipt/1',report:output,
-  contentSha256:report.contentSha256,status:report.status}));
+if (saveReport) {
+  const name = 'synthetic-review-report.json';
+  const out = fileURLToPath(new URL('./synthetic-review-report.json', import.meta.url));
+  await writeFile(out, JSON.stringify(report, null, 2) + '\\n', {encoding:'utf8',mode:0o600,flag:'wx'});
+  console.log(JSON.stringify({schema:'scripture-armor.synthetic-offline-review-receipt/1',report:name,
+    contentSha256:report.contentSha256,status:report.status}));
+} else {
+  console.log(JSON.stringify({schema:result.schema,status:result.status,sandbox:result.sandbox,
+    findings:result.findings,targetExecuted:result.targetExecuted,commandAuthority:result.commandAuthority}));
+}
 `, 'utf8');
 const readme = Buffer.from(`# Private synthetic offline analyzer check
 
 This non-installing archive contains exactly the existing two-file analyzer runtime closure,
 one fixed synthetic fixture, this documentation, a SHA-256 manifest, and a checked owner entry.
 
-From an extracted copy, choose a new local report path and run only:
+From an extracted copy, run the check (prints results without writing):
 
-    node owner-check.mjs --report ./synthetic-review-report.json
+    node owner-check.mjs
 
-The entry accepts only that output path and reaches the worker through \`sandbox-review.mjs\`, which
+To save results beside the extracted files at the fixed path synthetic-review-report.json:
+
+    node owner-check.mjs --report
+
+The entry accepts only the optional --report flag and reaches the worker through \`sandbox-review.mjs\`, which
 launches the fixed worker inside the existing macOS Seatbelt profile. It cannot select another
 input, target, worker, policy, read root, export transport, or destination. The report is created
 once with owner-only permissions; an existing path or symlink is refused. Runtime files are
