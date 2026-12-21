@@ -22,9 +22,19 @@ function assess(bytes,container) {
   if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/u.test(text)) return limited('unsupported_text');
   const lines = text.split(/\r\n|\r|\n/u);
   if (lines.length > 10000 || lines.some(line => line.length > 8192)) return limited('text_limits_exceeded');
+  // Narrow workflow text shape, not a YAML parser. Only an exact top-level
+  // declaration is reported; comments, indented examples, and nearby values
+  // in other configuration formats are not treated as workflow permissions.
+  const workflowShape = lines.some(line => /^(?:on|'on'|"on"):(?:[ 	]|$)/u.test(line)) &&
+    lines.some(line => /^(?:jobs|'jobs'|"jobs"):[ 	]*(?:#.*)?$/u.test(line));
+  const workflowWriteAll = /^(?:permissions|'permissions'|"permissions"):[ 	]+(?:write-all|'write-all'|"write-all")(?:[ 	]+(?:#.*)?|)$/u;
   const findings = [];
   let count = 0;
   for (let index=0; index<lines.length; index++) {
+    if (workflowShape && workflowWriteAll.test(lines[index])) {
+      count++;
+      if (findings.length < 25) findings.push({rule:'CI_WORKFLOW_WRITE_ALL',line:index+1});
+    }
     for (const [rule,pattern] of RULES) {
       if (pattern.test(lines[index])) {
         count++;
