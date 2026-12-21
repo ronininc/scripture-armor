@@ -13,12 +13,13 @@ export const MEMBERS = OFFLINE_ANALYZER_MEMBERS;
 
 const fixture = Buffer.from('DEBUG=true\n"verify_tls": false\nSAFE_SYNTHETIC=value\n', 'utf8');
 const ownerCheck = Buffer.from(`import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {reviewUploadedFile} from './sandbox-review.mjs';
 
-if (process.argv.length !== 2) {
-  console.error('refused: this owner check accepts no target, path, policy, or worker arguments');
+if (process.argv.length !== 4 || process.argv[2] !== '--report' || !process.argv[3] || /[\\0\\r\\n]/.test(process.argv[3])) {
+  console.error('refused: use --report OUTPUT.json; no target, input, policy, worker, or destination is accepted');
   process.exit(2);
 }
 const fixture = await readFile(fileURLToPath(new URL('./synthetic-fixture.txt', import.meta.url)));
@@ -30,21 +31,37 @@ assert.deepEqual(result.findings, [
   {rule:'DEBUG_ENABLED', line:1},
   {rule:'TLS_VERIFY_DISABLED', line:2},
 ]);
-console.log(JSON.stringify({schema:result.schema,status:result.status,sandbox:result.sandbox,
-  findings:result.findings,targetExecuted:result.targetExecuted,commandAuthority:result.commandAuthority}));
+const report = {
+  schema:'scripture-armor.synthetic-offline-review-report/1',
+  fixture:'synthetic-fixture.txt',
+  contentSha256:result.contentSha256,
+  status:result.status,
+  sandbox:result.sandbox,
+  findings:result.findings,
+  limitations:result.limitations,
+  targetExecuted:result.targetExecuted,
+  commandAuthority:result.commandAuthority,
+  isolation:result.isolation,
+};
+const output = resolve(process.argv[3]);
+await writeFile(output, JSON.stringify(report, null, 2) + '\\n', {encoding:'utf8',mode:0o600,flag:'wx'});
+console.log(JSON.stringify({schema:'scripture-armor.synthetic-offline-review-receipt/1',report:output,
+  contentSha256:report.contentSha256,status:report.status}));
 `, 'utf8');
 const readme = Buffer.from(`# Private synthetic offline analyzer check
 
 This non-installing archive contains exactly the existing two-file analyzer runtime closure,
 one fixed synthetic fixture, this documentation, a SHA-256 manifest, and a checked owner entry.
 
-From an extracted copy, run only:
+From an extracted copy, choose a new local report path and run only:
 
-    node owner-check.mjs
+    node owner-check.mjs --report ./synthetic-review-report.json
 
-The entry accepts no arguments and reaches the worker only through \`sandbox-review.mjs\`, which
+The entry accepts only that output path and reaches the worker through \`sandbox-review.mjs\`, which
 launches the fixed worker inside the existing macOS Seatbelt profile. It cannot select another
-target, worker, policy, read root, export, or destination. The runtime files are non-executable.
+input, target, worker, policy, read root, export transport, or destination. The report is created
+once with owner-only permissions; an existing path or symlink is refused. Runtime files are
+non-executable.
 
 This checks only the bundled synthetic text. It does not install, enable, register, wire, sign,
 deploy, fetch, submit, export, or verify an installer/release. It is not evidence that any real
