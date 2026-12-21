@@ -72,3 +72,16 @@ export async function loadBrainPicker(opts = {}) {
   }
   return { binding, picker, pathsModule };
 }
+
+// Reuse the library picker implementation, not the other product's state.
+export async function loadArmorBrainPicker(identityDir) {
+  if (typeof identityDir !== 'string' || !path.isAbsolute(identityDir)) {
+    throw new TypeError('Armor brain picker requires an absolute identity directory');
+  }
+  const { picker, pathsModule } = await loadBrainPicker();
+  return {
+    paths: { ...pathsModule.resolvePaths(), state: path.join(identityDir, 'brain-library') },
+    loadBrainChoices: picker.loadBrainChoices,
+    selectBrain: picker.selectBrain,
+  };
+}

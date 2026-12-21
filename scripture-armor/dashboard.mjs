@@ -47,7 +47,7 @@ import { installationMetadata, machineHash } from './installation-metadata.mjs';
 import TOOL_CATALOG from './tool-catalog.json' with {type:'json'};
 import TOOL_REGISTRY from './tool-registry.json' with {type:'json'};
 import {createScanProgress} from './scan-progress.mjs';
-import {loadBrainPicker,ollamaInstalledTags} from './brain-picker-binding.mjs';
+import {loadArmorBrainPicker,ollamaInstalledTags} from './brain-picker-binding.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UNCIAL_FONT_ROUTE = '/ui/uncial-antiqua.woff2';
@@ -289,23 +289,13 @@ function writeDashboardSettings(patch) {
 function gateScannersEnabledSetting() {
   return readDashboardSettings().gateScanners !== false;
 }
-// Brain Library dropdown (owner order, 2026-12-19): the dashboard's brain
-// setting reads the Kingmaker Brain Library through lib/brain-picker.mjs —
-// the same view-model `kingmaker models brains` prints — and a pin writes
-// through the picker's selectBrain(), the same saveModelChoice() path
-// `kingmaker models use` writes (state/local-model.txt). The chain is
-// reached through brain-picker-binding.mjs (bundle-resident first, checkout
-// fallback, fail closed with the wall named), and the engine's paths are
-// resolved with the chain's own resolvePaths() — this module invents no
-// second choice file and no parallel pin store. options.brainPicker is the
-// test seam, the same injection shape as options.fetchImpl.
+// Reuse the library picker, but keep Armor's selection in Armor's identity.
 let brainPickerPromise = null;
 function brainPicker() {
   if (!brainPickerPromise) {
     brainPickerPromise = (async () => {
       if (options.brainPicker) return options.brainPicker;
-      const { picker, pathsModule } = await loadBrainPicker();
-      return { loadBrainChoices: picker.loadBrainChoices, selectBrain: picker.selectBrain, paths: pathsModule.resolvePaths() };
+      return loadArmorBrainPicker(identityDir);
     })();
   }
   return brainPickerPromise;
@@ -331,7 +321,7 @@ async function brainSelectResponse(input, res) {
   // rule for `models use` on an uninstalled library entry).
   if (!entry.installed) return json(res, 422, { ok: false, error: `${entry.tag} is in the Brain Library but is not on this Mac yet, so it cannot be pinned. Pull it first: kingmaker models library pull ${entry.tag}` });
   const chosen = bp.selectBrain(bp.paths, entry.tag);
-  feed('brain-choice', `Brain pinned to ${chosen} from the Brain Library panel. It takes effect when Kingmaker next starts.`);
+  feed('brain-choice', `Brain pinned to ${chosen} from the Brain Library panel. Saved for Scripture Armor.`);
   return json(res, 200, { ok: true, chosen });
 }
 const quarantineDir = path.join(identityDir, 'quarantine');

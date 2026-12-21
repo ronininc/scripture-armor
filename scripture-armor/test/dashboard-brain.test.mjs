@@ -6,6 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createArmorDashboard } from '../dashboard.mjs';
 import { selectBrain } from '../../lib/brain-picker.mjs';
+import { loadArmorBrainPicker } from '../brain-picker-binding.mjs';
 import { readModelChoice } from '../../lib/models.mjs';
 
 // The Brain Library dropdown routes, end to end over loopback HTTP: the
@@ -80,4 +81,26 @@ test('brain choices + select routes: token posture, view-model passthrough, real
     // POST without the token is refused before any of this.
     assert.equal((await fetch(base + '/api/brain/select', { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ tag: 'acme/installed:7b' }) })).status, 403);
   } finally { await new Promise((resolve) => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
+
+test('the production Armor picker pins the catalog scanner without writing Kingmaker state', async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-brain-isolated-'));
+  const before = process.env.SOL_GHOST_HOME;
+  const shared = path.join(temp, 'shared');
+  const sharedPin = path.join(shared, 'local-model.txt');
+  const identity = path.join(temp, 'armor');
+  process.env.SOL_GHOST_HOME = shared;
+  try {
+    fs.mkdirSync(shared);
+    fs.writeFileSync(sharedPin, 'shared:test\n');
+    const picker = await loadArmorBrainPicker(identity);
+    const pin = 'zefancai/open-jev-2b:merged-abliterated';
+    assert.equal(picker.selectBrain(picker.paths, pin), pin);
+    assert.equal(fs.readFileSync(path.join(identity, 'brain-library', 'local-model.txt'), 'utf8'), pin + '\n');
+    assert.equal(fs.readFileSync(sharedPin, 'utf8'), 'shared:test\n');
+  } finally {
+    if (before == null) delete process.env.SOL_GHOST_HOME;
+    else process.env.SOL_GHOST_HOME = before;
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
