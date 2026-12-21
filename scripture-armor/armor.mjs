@@ -537,25 +537,32 @@ export function permutedAlphabet(armorSeed) {
 
 export function armorEncode(payload, armorSeed) {
   const alphabet = permutedAlphabet(armorSeed);
-  const chars = new Array(payload.length);
-  for (let i = 0; i < payload.length; i++) chars[i] = alphabet[payload[i]];
-  const lines = [];
-  for (let i = 0; i < chars.length; i += 48) lines.push(chars.slice(i, i + 48).join(''));
+  const lines = new Array(Math.ceil(payload.length / 48));
+  const chars = new Array(48);
+  for (let start = 0, line = 0; start < payload.length; start += 48, line++) {
+    const count = Math.min(48, payload.length - start);
+    chars.length = count;
+    for (let i = 0; i < count; i++) chars[i] = alphabet[payload[start + i]];
+    lines[line] = chars.join('');
+  }
   return lines.join('\n');
 }
 
 export function armorDecode(bodyText, armorSeed) {
   const alphabet = permutedAlphabet(armorSeed);
-  const inverse = new Map();
-  alphabet.forEach((glyph, byteVal) => inverse.set(glyph, byteVal));
-  const bytes = [];
-  for (const ch of bodyText) {
-    if (ch === '\n' || ch === '\r' || ch === ' ' || ch === '\t') continue;
-    const v = inverse.get(ch);
-    if (v === undefined) throw new Error('armor body contains a foreign glyph');
-    bytes.push(v);
+  const inverse = new Uint16Array(0x12040);
+  alphabet.forEach((glyph, byteVal) => { inverse[glyph.codePointAt(0)] = byteVal + 1; });
+  const bytes = Buffer.alloc(bodyText.length);
+  let count = 0;
+  for (let i = 0; i < bodyText.length; i++) {
+    const cp = bodyText.codePointAt(i);
+    if (cp === 10 || cp === 13 || cp === 32 || cp === 9) continue;
+    const v = inverse[cp];
+    if (!v) throw new Error('armor body contains a foreign glyph');
+    bytes[count++] = v - 1;
+    if (cp > 0xffff) i++;
   }
-  return Buffer.from(bytes);
+  return bytes.subarray(0, count);
 }
 
 // ---------------------------------------------------------------------------
@@ -768,7 +775,7 @@ export function sha256Hex(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
-export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null } = {}) {
+export function sealPlaintextParts(plaintext, me, peer, { expires = null, scan = null } = {}) {
   const fileKey = crypto.randomBytes(32);
   const sealedFile = aeadSeal(fileKey, plaintext);
   const payload = Buffer.concat([sealedFile.ct, sealedFile.tag]); // armored body
@@ -808,6 +815,11 @@ export function sealPlaintext(plaintext, me, peer, { expires = null, scan = null
   const signData = frameSignData(frame, body);
   frame.sig = b64(crypto.sign(null, signData, me.signPriv));
   frame.sig_pq = b64(crypto.sign(null, signData, me.mldsaPriv));
+  return { frame, body, payload };
+}
+
+export function sealPlaintext(plaintext, me, peer, options) {
+  const { frame, body } = sealPlaintextParts(plaintext, me, peer, options);
   const text = `SCRIPTURE-ARMOR v4\n${JSON.stringify(frame)}\n${body}\n`;
   return { frame, text };
 }

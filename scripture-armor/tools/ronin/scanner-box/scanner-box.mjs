@@ -30,6 +30,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generateIdentityRecord, identityFromRecord, publicBlock, parsePublicBlock } from '../../../armor.mjs';
 import { createPqcWrapCore } from '../../../pqc-wrap.mjs';
+import { sealDesktopFile } from './sealed-box-file.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ARMOR_SRC = path.resolve(HERE, '..', '..', '..');
@@ -88,9 +89,12 @@ export function treeDigest(dir) {
 const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 400 && !path.isAbsolute(n) && !n.split(/[\\/]/).some((s) => s === '..' || s === '') && !/[\0]/.test(n);
 
 // samples: [{ name, data: Buffer, mode? }] — authorized material only.
-export async function runInBox({ module, samples, timeoutMs = 20000, hostCanary = null, workerArgs = [] }) {
+export async function runInBox({ module, samples = [], timeoutMs = 20000, hostCanary = null, workerArgs = [], boxedFile = null }) {
   const base = { schema: BOX_SCHEMA, module, sandbox: 'macos-seatbelt', seal: 'v4: X25519+ML-KEM-768 / ChaCha20-Poly1305 / Ed25519+ML-DSA-65' };
   if (!MODULE_IDS.includes(module) && module !== '__selftest-hostile' && module !== 'boxed-defense') return { ...base, attempted: false, reason: 'Unknown box module: ' + module };
+  if (boxedFile && (module!=='boxed-defense'||samples.length||workerArgs.length!==2||workerArgs[0]!=='--profile'||
+    !/^colosseum-[a-z]-[0-9]{3}$/.test(workerArgs[1]??'')))
+    return {...base,attempted:false,reason:'Descriptor intake is limited to the fixed defensive profile route.'};
   const avail = boxAvailability();
   if (!avail.ok) return { ...base, attempted: false, reason: avail.reason };
   for (const s of samples) if (!safeName(s.name) || !Buffer.isBuffer(s.data)) return { ...base, attempted: false, reason: 'Refused sample name: ' + String(s.name) };
@@ -107,6 +111,9 @@ export async function runInBox({ module, samples, timeoutMs = 20000, hostCanary 
     const hostRec = generateIdentityRecord('ronin-box-host'), boxRec = generateIdentityRecord('ronin-box');
     const host = identityFromRecord(hostRec), boxPub = parsePublicBlock(publicBlock(boxRec));
     const toBox = createPqcWrapCore({ me: host, peer: boxPub });
+    const startedSealing=performance.now();
+    const expectedFile=boxedFile?sealDesktopFile(toBox,path.join(root,'in'),boxedFile):null;
+    const sealMilliseconds=performance.now()-startedSealing;
     samples.forEach((s, i) => {
       const env = toBox.wrapPayload(Buffer.from(JSON.stringify({ name: s.name, mode: s.mode || 0o600, data: s.data.toString('base64') })));
       fs.writeFileSync(path.join(root, 'in', `${String(i).padStart(4, '0')}.wrap`), JSON.stringify(env), { mode: 0o600 });
@@ -147,10 +154,15 @@ export async function runInBox({ module, samples, timeoutMs = 20000, hostCanary 
         findings.push({ id: 'box-result-refused', severity: 'high', detail: 'The box result failed PQC verification and was refused: ' + e.message });
       }
     } else if (!escaped) findings.push({ id: 'box-no-result', severity: 'medium', detail: run.timedOut ? 'The box hit its time cap.' : 'The box produced no sealed result.' });
+    if (expectedFile && (run.code!==0||!result?.fileEvidence||
+        result.fileEvidence.transfer!==expectedFile.transfer||result.fileEvidence.bytes!==expectedFile.bytes||
+        result.fileEvidence.sha256!==expectedFile.sha256||result.fileEvidence.eof!==true)) {
+      findings.push({id:'box-file-eof-unverified',severity:'high',detail:'No authenticated file EOF receipt.'});result=null;
+    }
     for (const a of (result && result.attempts) || []) findings.push({ id: 'box-escape-attempt-blocked', severity: 'high', detail: `${a.op} ${a.target} — ${a.code}` });
     return {
       ...base, attempted: true, contained: !escaped, timedOut: run.timedOut, exitCode: run.code,
-      samples: samples.length, boundary: findings, findings: escaped ? [] : (result?.findings || []),
+      samples: expectedFile?1:samples.length, ...(expectedFile&&result?.fileEvidence?{fileEvidence:result.fileEvidence,sealMilliseconds}:{}), boundary: findings, findings: escaped ? [] : (result?.findings || []),
       stderrPreview: run.stderr.slice(0, 1500),
     };
   } finally {

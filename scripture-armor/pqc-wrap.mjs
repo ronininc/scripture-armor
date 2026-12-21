@@ -58,13 +58,11 @@ import {
   pqAvailable,
   loadIdentity,
   parsePublicBlock,
-  sealPlaintext,
-  parseScriptureFile,
+  sealPlaintextParts,
   verifyFrameSignature,
   unsealFileKey,
   openSealedFile,
   armorEncode,
-  armorDecode,
   fingerprintOfRaw,
 } from './armor.mjs';
 
@@ -114,9 +112,7 @@ export function createPqcWrapCore({ me, peer } = {}) {
   // unwrap rebuilds the identical glyph body before verifying.
   function wrapPayload(plaintext) {
     const pt = Buffer.isBuffer(plaintext) ? plaintext : Buffer.from(String(plaintext), 'utf8');
-    const { frame, text } = sealPlaintext(pt, me, peer);
-    const { body } = parseScriptureFile(text);
-    const payload = armorDecode(body, unb64(frame.armor_seed));
+    const { frame, payload } = sealPlaintextParts(pt, me, peer);
     return { schema: PQC_WRAP_SCHEMA, frame, payload: b64(payload) };
   }
 

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { identityFromRecord, parsePublicBlock } from '../../../armor.mjs';
 import { createPqcWrapCore } from '../../../pqc-wrap.mjs';
+import { openDesktopFile } from './sealed-box-file.mjs';
 
 const [root, moduleId, ...extra] = process.argv.slice(2);
 const work = path.join(root, 'work');
@@ -47,7 +48,14 @@ async function main() {
   const host = parsePublicBlock(fs.readFileSync(path.join(root, 'keys', 'host.block'), 'utf8'));
   const core = createPqcWrapCore({ me: box, peer: host });
   fs.mkdirSync(target, { recursive: true }); fs.mkdirSync(scratch, { recursive: true });
-  for (const n of fs.readdirSync(path.join(root, 'in')).sort()) {
+  const inbound=path.join(root,'in');
+  let fileEvidence=null;
+  if (fs.existsSync(path.join(inbound,'file.manifest'))) {
+    if(moduleId!=='boxed-defense'||extra.length!==2||extra[0]!=='--profile'||!/^colosseum-[a-z]-[0-9]{3}$/.test(extra[1]))
+      throw Error('Descriptor intake is limited to a fixed defensive profile');
+    fileEvidence=openDesktopFile(core,inbound,target);
+  }
+  for (const n of fileEvidence?[]:fs.readdirSync(inbound).sort()) {
     const s = JSON.parse(core.unwrapPayload(JSON.parse(fs.readFileSync(path.join(root, 'in', n), 'utf8'))).toString('utf8'));
     const dest = path.join(target, s.name);
     if (!inside(dest, target)) { blocked('place', s.name, 'refused-by-box'); continue; }
@@ -58,8 +66,8 @@ async function main() {
   const mod = await import(`./modules/${moduleId}.mjs`);
   let findings = [];
   try { findings = (await mod.scan(ctx)) || []; }
-  catch (e) { if (e && (e.code === 'EPERM' || e.code === 'EACCES')) blocked('module', e.path || '?', e.code); else findings.push({ id: 'module-error', severity: 'low', detail: String(e && e.message) }); }
-  const result = { module: moduleId, technique: mod.TECHNIQUES || [], findings, attempts };
+  catch (e) { if (fileEvidence) throw e; if (e && (e.code === 'EPERM' || e.code === 'EACCES')) blocked('module', e.path || '?', e.code); else findings.push({ id: 'module-error', severity: 'low', detail: String(e && e.message) }); }
+  const result = { module: moduleId, technique: mod.TECHNIQUES || [], findings, attempts, ...(fileEvidence?{fileEvidence}:{}) };
   fs.writeFileSync(path.join(root, 'out', 'result.wrap'), JSON.stringify(core.wrapPayload(Buffer.from(JSON.stringify(result)))));
 }
 main().catch((e) => { process.stderr.write('box worker: ' + (e && e.message) + '\n'); process.exit(2); });
