@@ -4,12 +4,12 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
+import {checkOfflineAnalyzerArchive, OFFLINE_ANALYZER_MEMBERS} from './release-policy.mjs';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const source = resolve(here, '../../offline-static-review');
 export const RUNTIME = Object.freeze(['sandbox-review.mjs', 'sandbox-review-static-worker.mjs']);
-export const MEMBERS = Object.freeze([
-  ...RUNTIME, 'synthetic-fixture.txt', 'owner-check.mjs', 'README.md', 'MANIFEST.sha256',
-]);
+export const MEMBERS = OFFLINE_ANALYZER_MEMBERS;
 
 const fixture = Buffer.from('DEBUG=true\n"verify_tls": false\nSAFE_SYNTHETIC=value\n', 'utf8');
 const ownerCheck = Buffer.from(`import assert from 'node:assert/strict';
@@ -92,6 +92,7 @@ export function buildPrivateArchive(output) {
   }
   chunks.push(Buffer.alloc(1024));
   const archive = Buffer.concat(chunks);
+  checkOfflineAnalyzerArchive(archive);
   const target = resolve(output);
   mkdirSync(dirname(target), {recursive:true});
   // Never overwrite an existing archive or follow an existing output symlink.
