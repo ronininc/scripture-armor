@@ -81,6 +81,24 @@ function hasPlaintextLockfileRegistry(text) {
   });
 }
 
+// Manifest declaration only; not a cluster dry-run or status check.
+function declaresPrivilegedDeployment(text) {
+  if (typeof text !== 'string' || Buffer.byteLength(text) > LIMIT || text.trimStart()[0] !== '{') return false;
+  let root;
+  try { root = JSON.parse(text); } catch { return false; }
+  const named = v => record(v) && typeof v.name === 'string' && v.name.trim().length > 0;
+  if (!record(root) || root.apiVersion !== 'apps/v1' || root.kind !== 'Deployment' ||
+      !named(root.metadata) || !record(root.spec) || !record(root.spec.selector) ||
+      !record(root.spec.template) || !record(root.spec.template.spec)) return false;
+  const pod = root.spec.template.spec;
+  const validContainer = v => named(v) && typeof v.image === 'string' && v.image.trim().length > 0 &&
+      (!Object.hasOwn(v,'securityContext') || record(v.securityContext));
+  if (!Array.isArray(pod.containers) || pod.containers.length === 0 || !pod.containers.every(validContainer)) return false;
+  if (Object.hasOwn(pod,'initContainers') &&
+      (!Array.isArray(pod.initContainers) || !pod.initContainers.every(validContainer))) return false;
+  return [...pod.containers, ...(pod.initContainers ?? [])].some(v => v.securityContext?.privileged === true);
+}
+
 function assess(bytes,mode) {
   const limited = reason => ({reason,findings:[],moreFindings:false});
   const head = bytes.subarray(0,8).toString('hex');
@@ -115,6 +133,10 @@ function assess(bytes,mode) {
   if (mode === 'npm-lockfile' && hasPlaintextLockfileRegistry(text)) {
     count++;
     findings.push({rule:'NPM_LOCK_PLAINTEXT_DISTRIBUTION',line:1});
+  }
+  if (declaresPrivilegedDeployment(text)) {
+    count++;
+    findings.push({rule:'K8S_DEPLOYMENT_PRIVILEGED_CONTAINER',line:1});
   }
   for (let index=0; index<lines.length; index++) {
     if (workflowShape && workflowWriteAll.test(lines[index])) {
