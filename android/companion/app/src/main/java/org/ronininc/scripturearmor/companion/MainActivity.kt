@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.ronininc.scripturearmor.companion.databinding.ActivityMainBinding
 import org.ronininc.scripturearmor.companion.databinding.ItemMacNodeBinding
-import java.io.File
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
@@ -33,7 +32,8 @@ class MainActivity : AppCompatActivity() {
     private val client = NodeClient()
     private val nodes = mutableListOf<MacNode>()
     private val tools = mutableListOf<BoxedTool>()
-    private var photoFile: File? = null
+    private lateinit var vault: PhoneVault
+    private var photoName: String? = null
     private var healthJob: Job? = null
     private val repoTools = RepoTools()
     private var picked: List<PickedFile> = emptyList()
@@ -47,10 +47,9 @@ class MainActivity : AppCompatActivity() {
         pairFromPayload(payload)
     }
     private val capture = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val path = result.data?.getStringExtra(CaptureActivity.EXTRA_PATH) ?: return@registerForActivityResult
-        photoFile = File(path)
-        binding.preview.setImageBitmap(BitmapFactory.decodeFile(path))
-        appendLog("Captured field photo ${photoFile?.name}")
+        val name = result.data?.getStringExtra(CaptureActivity.EXTRA_PHOTO) ?: return@registerForActivityResult
+        showPhoto(name)
+        appendLog("Captured and sealed field photo $name")
     }
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -63,8 +62,9 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         CompanionInsets.applySystemBars(binding.mainScroll, includeIme = true)
-        store = NodeStore(this)
-        nodes += store.load()
+        vault = PhoneVault(this)
+        store = NodeStore(this, vault)
+        openVault()
         renderNodes()
         if (savedInstanceState == null) pairFromLauncher(intent)
 
@@ -76,9 +76,8 @@ class MainActivity : AppCompatActivity() {
         binding.humanGate.setOnCheckedChangeListener { _, checked -> binding.runAnalyzers.isEnabled = checked }
         binding.runAnalyzers.setOnClickListener { runAnalyzers() }
 
-        val prefs = getPreferences(MODE_PRIVATE)
-        binding.sourceGroup.check(when (prefs.getString("tools", "app")) { "repo" -> R.id.sourceRepo; "mac" -> R.id.sourceMac; else -> R.id.sourceApp })
-        binding.sourceGroup.setOnCheckedChangeListener { _, id -> prefs.edit().putString("tools", when (id) { R.id.sourceRepo -> "repo"; R.id.sourceMac -> "mac"; else -> "app" }).apply() }
+        binding.sourceGroup.check(when (savedSource()) { "repo" -> R.id.sourceRepo; "mac" -> R.id.sourceMac; else -> R.id.sourceApp })
+        binding.sourceGroup.setOnCheckedChangeListener { _, id -> keep { vault.write(SOURCE, when (id) { R.id.sourceRepo -> "repo"; R.id.sourceMac -> "mac"; else -> "app" }.toByteArray()) } }
         binding.chooseFiles.setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
         binding.checkFiles.setOnClickListener { checkFiles() }
         binding.shareReport.setOnClickListener {
@@ -87,6 +86,58 @@ class MainActivity : AppCompatActivity() {
         val tabs = listOf(binding.tabCheck to binding.pageCheck, binding.tabMacs to binding.pageMacs, binding.tabPhoto to binding.pagePhoto, binding.tabTools to binding.pageTools)
         for ((tab, _) in tabs) tab.setOnClickListener { showTab(tabs, tab) }
         showTab(tabs, tabs[savedInstanceState?.getInt("tab") ?: if (nodes.isEmpty()) 0 else 1].first)
+    }
+
+    /** Reads what the app keeps, first sealing anything an older version left in the clear. */
+    private fun openVault() {
+        try {
+            nodes += store.load()
+        } catch (_: Exception) {
+            // Never overwrite pairings that will not open unless the owner says so.
+            AlertDialog.Builder(this)
+                .setTitle(R.string.vault_unreadable_title)
+                .setMessage(R.string.vault_unreadable)
+                .setNegativeButton(R.string.vault_leave, null)
+                .setPositiveButton(R.string.vault_erase) { _, _ -> keep { store.erase(); vaultLocked = false } }
+                .show()
+            vaultLocked = true
+        }
+        try {
+            cacheDir.listFiles { f -> f.name.matches(Regex("field-\\d+\\.jpg")) }.orEmpty().forEach { vault.adopt(it, it.name) }
+            vault.names().lastOrNull { it.startsWith("field-") }?.let(::showPhoto)
+        } catch (_: Exception) {
+            toast(getString(R.string.photo_unreadable))
+        }
+    }
+
+    private var vaultLocked = false
+
+    private fun saveNodes() {
+        if (vaultLocked) toast(getString(R.string.vault_not_saved)) else keep { store.save(nodes) }
+    }
+
+    /** Saves to the vault or says that it was not saved. It is never saved unsealed instead. */
+    private fun keep(save: () -> Unit) {
+        try { save() } catch (_: Exception) { toast(getString(R.string.vault_not_saved)) }
+    }
+
+    private fun savedSource(): String {
+        val old = getPreferences(MODE_PRIVATE)
+        old.getString("tools", null)?.let { value ->
+            keep { vault.write(SOURCE, value.toByteArray()); old.edit().clear().commit() }
+            return value
+        }
+        return try { vault.read(SOURCE)?.toString(Charsets.UTF_8) } catch (_: Exception) { null } ?: "app"
+    }
+
+    private fun showPhoto(name: String) {
+        try {
+            val bytes = vault.read(name) ?: return
+            photoName = name
+            binding.preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        } catch (_: Exception) {
+            toast(getString(R.string.photo_unreadable))
+        }
     }
 
     private var tabIndex = 0
@@ -264,7 +315,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 nodes.removeAll { it.host == node.host && it.appPort == node.appPort }
                 nodes += node
-                store.save(nodes)
+                saveNodes()
                 renderNodes()
                 setStatus("Paired ${node.label}. ${nodes.size} live Mac session(s).")
             } catch (e: Exception) {
@@ -322,7 +373,7 @@ class MainActivity : AppCompatActivity() {
             item.nodeTarget.isChecked = node.targeted
             item.nodeTarget.setOnCheckedChangeListener { _, checked ->
                 node.targeted = checked
-                store.save(nodes)
+                saveNodes()
             }
             item.nodeUnpair.setOnClickListener { unpair(node) }
             binding.nodeRow.addView(item.root)
@@ -332,8 +383,8 @@ class MainActivity : AppCompatActivity() {
     private fun targeted(): List<MacNode> = nodes.filter { it.targeted && !it.cookie.isNullOrBlank() }
 
     private fun uploadPhoto() {
-        val file = photoFile
-        if (file == null || !file.exists()) {
+        val name = photoName
+        if (name == null) {
             toast("Capture a field photo first.")
             return
         }
@@ -343,11 +394,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+            val bytes = try { withContext(Dispatchers.IO) { vault.read(name) } } catch (_: Exception) { null }
+            if (bytes == null) { toast(getString(R.string.photo_unreadable)); return@launch }
             val results = targets.map { node ->
                 node.label to withContext(Dispatchers.IO) {
                     try {
-                        client.upload(node, file.name, "image/jpeg", bytes)
+                        client.upload(node, name, "image/jpeg", bytes)
                     } catch (e: Exception) {
                         HttpResult(0, e.message ?: "upload failed")
                     }
@@ -446,7 +498,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             nodes.removeAll { it.id == node.id }
-            store.save(nodes)
+            saveNodes()
             renderNodes()
             setStatus("Unpaired ${node.label}.")
         }
@@ -475,6 +527,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val SOURCE = "tool-source"
         const val MAX_FILES = 50
         const val MAX_TOTAL = 8L * 1024 * 1024
     }

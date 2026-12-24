@@ -7,11 +7,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import org.ronininc.scripturearmor.companion.databinding.ActivityCaptureBinding
-import java.io.File
 
 class CaptureActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCaptureBinding
@@ -40,12 +40,18 @@ class CaptureActivity : AppCompatActivity() {
 
     private fun takePhoto() {
         val capture = imageCapture ?: return
-        val file = File(cacheDir, "field-${System.currentTimeMillis()}.jpg")
-        val opts = ImageCapture.OutputFileOptions.Builder(file).build()
-        capture.takePicture(opts, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                setResult(RESULT_OK, Intent().putExtra(EXTRA_PATH, file.absolutePath))
-                finish()
+        // Taken in memory, so the photo is never on the phone unsealed.
+        capture.takePicture(ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageCapturedCallback() {
+            override fun onCaptureSuccess(image: ImageProxy) {
+                try {
+                    val jpeg = image.use { it.planes[0].buffer.run { ByteArray(remaining()).also { out -> get(out) } } }
+                    val name = "field-${System.currentTimeMillis()}.jpg"
+                    PhoneVault(this@CaptureActivity).write(name, jpeg)
+                    setResult(RESULT_OK, Intent().putExtra(EXTRA_PHOTO, name))
+                    finish()
+                } catch (e: Exception) {
+                    Toast.makeText(this@CaptureActivity, "The photo could not be sealed, so it was not kept.", Toast.LENGTH_LONG).show()
+                }
             }
 
             override fun onError(exception: ImageCaptureException) {
@@ -57,6 +63,6 @@ class CaptureActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        const val EXTRA_PATH = "photoPath"
+        const val EXTRA_PHOTO = "photoName"
     }
 }

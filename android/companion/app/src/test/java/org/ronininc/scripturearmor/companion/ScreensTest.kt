@@ -19,6 +19,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class ScreensTest {
+    @org.junit.Before fun key() = lendTestKey()
+
     @Test
     fun everyTabShowsItsOwnPageOnly() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()

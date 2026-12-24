@@ -39,6 +39,7 @@ import { createArmorAccountSession } from './account-session.mjs';
 import { activateArmor } from './activation-flow.mjs';
 import { createCanaryHome } from './canary-home.mjs';
 import { createLiveFeed } from './live-feed.mjs';
+import { createPhoneNode } from './phone-node.mjs';
 import { hasActivation, recordActivation } from './activation-record.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
@@ -412,6 +413,7 @@ const requestSubmitter = createArmorSubmitter({
 
 const canaryHome = createCanaryHome({ identityDir, account, fetchImpl: egressFetch, feed: (type, message) => feed(type, message), ...(options.homeDir ? { home: options.homeDir } : {}) });
 const liveFeed = createLiveFeed({ identityDir, protectionFeed: () => readProtectionFeed(feedFile), firewallState: () => firewallState });
+const phoneNode = createPhoneNode({ identityDir, feed: (type, message) => feed(type, message), ...options.phoneNode });
 
 async function runRea(target) {
   const candidates = [path.join(HERE, 'rea', 'rea.mjs'), path.join(HERE, '..', 'lib', 'rea.mjs')];
@@ -1113,6 +1115,12 @@ async function api(req, res, url) {
     try { return json(res, 200, req.method === 'GET' ? { ok: true, live: liveFeed.state() } : { ok: true, ...liveFeed.tryIt((await body(req)).text) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/phones') {
+    try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
+    try { return json(res, 200, { ok: true, ...await phoneNode.act(await body(req)) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
   if (req.method === 'POST' && url.pathname === '/api/sealed') {
     try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
@@ -1190,8 +1198,8 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();});
-server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();void device?.stop();});
+server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();if(status().activated)void phoneNode.resume();});
+server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();void phoneNode.stop();void device?.stop();});
 if (options.autoInstallFirewall === true && process.platform === 'darwin') {
   server.once('listening', () => {
     let refreshing = false;

@@ -36,4 +36,10 @@
     <string name="share_report">Share report</string>
     <string name="streaming">Getting the tools…</string>
     <string name="reading">Reading with %1$d tools from %2$s…</string>
+    <string name="vault_unreadable_title">Your saved Macs cannot be opened</string>
+    <string name="vault_unreadable">They are sealed, and this phone could not unseal them. File checks still work. You can erase them and pair your Macs again, or leave them for now.</string>
+    <string name="vault_leave">Leave for now</string>
+    <string name="vault_erase">Erase and pair again</string>
+    <string name="vault_not_saved">This could not be sealed, so it was not saved.</string>
+    <string name="photo_unreadable">A saved photo could not be opened.</string>
 </resources>
