@@ -14,7 +14,7 @@ Scripture Armor seals what matters into packages that stay unreadable to everyon
 | Ronin Launcher | Offers Armor as its own download; the Launcher's public release is still to come |
 | This repository | [1.3.0](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.0) is the last signed and notarized release; [1.3.4](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.4) is a scan-only preview |
 
-Downloads are linked to each person's account email. You sign in to Armor with that email and a one-time code. The Find Flaws tab below is newer than both releases and is not in a released app yet.
+Downloads are linked to each person's account email. You sign in to Armor with that email and a one-time code. The pages shown below are newer than both releases and are not in a released app yet.
 
 **What Armor does**
 
@@ -32,7 +32,7 @@ Downloads are linked to each person's account email. You sign in to Armor with t
 | top level (`armor.mjs`, `vaultd.mjs`, …) | The command-line tools and vault daemon |
 | `lib/` | Shared engines, including REA |
 | `android/companion/` | The Android companion app |
-| `docs/` | Technical brief, security reviews, DNS Shield and custody notes |
+| `docs/` | Technical brief, security reviews, screenshots, DNS Shield and custody notes |
 
 Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
 
@@ -43,6 +43,61 @@ Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
 *How it works — the mechanism, for the technical reader — is documented below.*
 
 ---
+
+## What it looks like
+
+Every page of the desktop app. The pictures use demo data: the firewall numbers, alerts, addresses and accounts in them are made up.
+
+### HOME
+
+| | |
+|---|---|
+| **STATUS**<br><img src="docs/screenshots/home-status.png" alt="HOME page, STATUS" width="400"> | **NUMBERS**<br><img src="docs/screenshots/home-numbers.png" alt="HOME page, NUMBERS" width="400"> |
+| **DEVICE**<br><img src="docs/screenshots/home-device.png" alt="HOME page, DEVICE" width="400"> | **HOW IT WORKS**<br><img src="docs/screenshots/home-how-it-works.png" alt="HOME page, HOW IT WORKS" width="400"> |
+| **RUN**<br><img src="docs/screenshots/run.png" alt="HOME page, RUN" width="400"> |  |
+
+### FIND FLAWS
+
+| | |
+|---|---|
+| **SCAN**<br><img src="docs/screenshots/find-flaws-scan.png" alt="FIND FLAWS page, SCAN" width="400"> | **RULES**<br><img src="docs/screenshots/find-flaws-rules.png" alt="FIND FLAWS page, RULES" width="400"> |
+| **REPORTS**<br><img src="docs/screenshots/find-flaws-reports.png" alt="FIND FLAWS page, REPORTS" width="400"> |  |
+
+### LIVE
+
+| | |
+|---|---|
+| **FEED**<br><img src="docs/screenshots/live-feed.png" alt="LIVE page, FEED" width="400"> | **TRY IT**<br><img src="docs/screenshots/live-try-it.png" alt="LIVE page, TRY IT" width="400"> |
+
+### SEALED
+
+| | |
+|---|---|
+| **FILES**<br><img src="docs/screenshots/sealed-files.png" alt="SEALED page, FILES" width="400"> | **DECOYS**<br><img src="docs/screenshots/sealed-decoys.png" alt="SEALED page, DECOYS" width="400"> |
+| **ALERTS**<br><img src="docs/screenshots/sealed-alerts.png" alt="SEALED page, ALERTS" width="400"> |  |
+
+### ACCOUNT
+
+| | |
+|---|---|
+| **Sign in**<br><img src="docs/screenshots/sign-in.png" alt="ACCOUNT page, Sign in" width="400"> | **Activate**<br><img src="docs/screenshots/activate.png" alt="ACCOUNT page, Activate" width="400"> |
+| **ACCOUNT**<br><img src="docs/screenshots/account.png" alt="ACCOUNT page, ACCOUNT" width="400"> | **SUPPORT**<br><img src="docs/screenshots/account-support.png" alt="ACCOUNT page, SUPPORT" width="400"> |
+| **LINKS**<br><img src="docs/screenshots/account-links.png" alt="ACCOUNT page, LINKS" width="400"> | **BRAIN**<br><img src="docs/screenshots/account-brain.png" alt="ACCOUNT page, BRAIN" width="400"> |
+| **UPDATES**<br><img src="docs/screenshots/account-updates.png" alt="ACCOUNT page, UPDATES" width="400"> |  |
+
+### PALETTE
+
+| | |
+|---|---|
+| **PALETTE**<br><img src="docs/screenshots/palette.png" alt="PALETTE page, PALETTE" width="400"> |  |
+
+### Android companion
+
+| CHECK FILES | MACS | PHOTO | MAC TOOLS |
+|---|---|---|---|
+| <img src="docs/screenshots/companion-check.png" alt="Companion, CHECK FILES" width="190"> | <img src="docs/screenshots/companion-macs.png" alt="Companion, MACS" width="190"> | <img src="docs/screenshots/companion-photo.png" alt="Companion, PHOTO" width="190"> | <img src="docs/screenshots/companion-tools.png" alt="Companion, MAC TOOLS" width="190"> |
+
+See [the companion's README](android/companion/README.md).
 
 ## Find Flaws: read code and write bug reports
 

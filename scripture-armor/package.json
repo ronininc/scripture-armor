@@ -43,6 +43,8 @@
     "sealed-controls.mjs",
     "live-feed.mjs",
     "live-controls.mjs",
+    "mobile/mobile-tools.js",
+    "mobile/mobile-tools.json",
     "build-standalone.mjs",
     "launch.mjs",
     "terms.mjs",

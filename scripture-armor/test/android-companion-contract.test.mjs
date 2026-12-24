@@ -173,6 +173,12 @@ test('Android companion can hold two independent Mac sessions and honor the huma
     assert.equal(missingNow.status, 400);
     assert.equal(studio.runs.length, 0);
 
+    const pack = (file, headers = {}) => request(https, studio.appPort, { path: '/arsenal/mobile-tools.' + file, headers });
+    assert.equal((await pack('js')).status, 401, 'an unpaired phone gets no tools');
+    const own = { cookie: cookies.studio, 'user-agent': UA };
+    for (const file of ['js', 'json']) assert.deepEqual((await pack(file, own)).buf, fs.readFileSync(new URL('../mobile/mobile-tools.' + file, import.meta.url)));
+    assert.notEqual((await pack('mjs', own)).status, 200);
+
     for (const node of [studio, laptop]) {
       const boxed = JSON.parse((await request(https, node.appPort, { path: '/arsenal/boxed', headers: { cookie: cookies[node.name], 'user-agent': UA } })).text);
       assert.equal(boxed.ok, true);

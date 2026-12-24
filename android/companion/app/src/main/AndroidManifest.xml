@@ -19,8 +19,14 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
+            <!-- Ronin Launcher on this phone can hand over a pairing link. The owner still confirms it here. -->
+            <intent-filter>
+                <action android:name="org.ronininc.scripturearmor.companion.PAIR" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -34,5 +40,11 @@
             android:name=".QrScanActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <!-- The sealed box: its own process and user ID, with no permissions, internet or files. -->
+        <service
+            android:name=".SandboxService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":sealed" />
     </application>
 </manifest>

@@ -2,6 +2,20 @@
 
 Installable Pixel companion for Scripture Armor. The phone keeps a separate live HTTPS session to each paired Mac on the local LAN or the private Headscale/Tailscale mesh (for example a Mac Studio and a MacBook Pro at the same time), shows connection health side by side, and can target either Mac or both. Pairing works over Wi-Fi or cellular/eSIM when the Mac is reachable on RFC1918 LAN or `100.64.0.0/10`.
 
+## Check files on the phone
+
+**CHECK FILES** looks for security flaws in files you pick on the phone. It needs no Mac, no internet and no other app.
+
+- **Everything ships in the app.** The engine is the QuickJS virtual machine, compiled in from the source in `app/src/main/cpp`, and the app carries its own copy of the tools.
+- **The sealed box.** The engine runs in an Android isolated process: its own user ID, no permissions, no internet, no access to the app's or the phone's files. It gets one pipe in and one pipe out, runs one check, and ends itself. The parts of QuickJS that open files, sockets or programs are not in this repository. It refuses to run outside that process.
+- It runs Armor's tools. It is not a Linux virtual machine and cannot start other programs.
+- **Get the tools from** this app, the repo (this GitHub repository) or a paired Mac. All three are the same file, `scripture-armor/mobile/mobile-tools.js`, so newer tools can be streamed without a new app. If a source cannot be reached, the app uses another copy and tells you.
+- For the repo, the app pins one version. Every copy is checked against its list (SHA-256), and streamed tools are kept in memory only. The list comes from the same place as the tools, so the check catches damage and mix-ups; it is not a signature.
+- 271 of the 274 tools run on the phone, and tests hold the app's own engine to exactly the Mac's answers on the same files. Ghidra, the sandbox execution pass and format inspection (archives and documents) stay on the Mac.
+- Up to 50 files and 8 MB at a time. The files stay on the phone. The report leaves it only if you share it.
+
+After changing any reading tool, rebuild the pack and commit it: `node android/companion/tools/build-mobile-tools.mjs`. CI refuses a stale one.
+
 ## Pairing
 
 Each Mac companion (`lib/phone-companion.mjs`) serves:
@@ -9,7 +23,7 @@ Each Mac companion (`lib/phone-companion.mjs`) serves:
 - HTTP setup on port `3090`: Ronin Local CA (`/ronin-ca.pem`, `/ronin-ca.cer`, `/ronin-ca.mobileconfig`)
 - HTTPS app on port `3091`: QR token pairing (`/?pair=`), six-digit `/pair-code`, `/family`, `/field/upload`, `/arsenal/boxed`, `/arsenal/run`
 
-The app allows private RFC1918 LAN, loopback/link-local, `.local` names, and the private Headscale/Tailscale mesh (`100.64.0.0/10`, Tailscale IPv6 ULA `fd7a:115c:a1e0::/48`, and `.ts.net` MagicDNS). Arbitrary public IPs and public internet hostnames are refused.
+The app allows private RFC1918 LAN, loopback/link-local, `.local` names, and the private Headscale/Tailscale mesh (`100.64.0.0/10`, Tailscale IPv6 ULA `fd7a:115c:a1e0::/48`, and `.ts.net` MagicDNS). Other public addresses are refused. The one exception is streaming tools from the repo, which downloads from `api.github.com` and `raw.githubusercontent.com` only.
 
 ## Human gate
 
@@ -21,5 +35,7 @@ Boxed analyzers run only after the owner checks the manual-intake confirmation o
 cd android/companion
 scripts/build-apk.sh
 ```
+
+Libraries come from any copy of Maven Central that answers. To use your own: `RONIN_MAVEN=https://your.mirror/maven2 scripts/build-apk.sh`.
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk` and can be sideloaded on a Pixel.

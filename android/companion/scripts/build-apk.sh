@@ -17,11 +17,18 @@ if [[ -z "${ANDROID_HOME:-}" ]]; then
   exit 1
 fi
 
-if [[ -x ./gradlew ]]; then
-  ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
-else
-  gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
-fi
+GRADLE=./gradlew
+[[ -x ./gradlew ]] || GRADLE=gradle
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+build() { "$GRADLE" --no-daemon :app:assembleDebug :app:testDebugUnitTest 2>&1 | tee "$LOG"; }
+until build; do
+  # A source can answer at first and refuse a file later. Only then try again, with the next source.
+  used="$(sed -n 's/^Libraries from //p' "$LOG" | head -n 1)"
+  grep -qE "status code (429|5[0-9][0-9])|Could not (GET|HEAD|download)|MavenArtifactFetcher" "$LOG" && [[ -n "$used" && " ${RONIN_MAVEN:-} " != *" skip:$used "* ]] || exit 1
+  echo "$used stopped sending files. Trying the next source." >&2
+  export RONIN_MAVEN="${RONIN_MAVEN:-} skip:$used"
+done
 
 APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 if [[ ! -f "$APK" ]]; then

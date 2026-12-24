@@ -35,6 +35,9 @@ class MainActivity : AppCompatActivity() {
     private val tools = mutableListOf<BoxedTool>()
     private var photoFile: File? = null
     private var healthJob: Job? = null
+    private val repoTools = RepoTools()
+    private var picked: List<PickedFile> = emptyList()
+    private var report = ""
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) toast("Camera permission is required to scan or capture.")
@@ -50,6 +53,10 @@ class MainActivity : AppCompatActivity() {
         appendLog("Captured field photo ${photoFile?.name}")
     }
 
+    private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) loadPicked(uris)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CompanionInsets.enableEdgeToEdge(this)
@@ -59,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         store = NodeStore(this)
         nodes += store.load()
         renderNodes()
+        if (savedInstanceState == null) pairFromLauncher(intent)
 
         binding.scanQr.setOnClickListener { ensureCamera { qrScan.launch(Intent(this, QrScanActivity::class.java)) } }
         binding.pairCode.setOnClickListener { pairFromHostAndCode() }
@@ -67,6 +75,97 @@ class MainActivity : AppCompatActivity() {
         binding.loadAnalyzers.setOnClickListener { loadAnalyzers() }
         binding.humanGate.setOnCheckedChangeListener { _, checked -> binding.runAnalyzers.isEnabled = checked }
         binding.runAnalyzers.setOnClickListener { runAnalyzers() }
+
+        val prefs = getPreferences(MODE_PRIVATE)
+        binding.sourceGroup.check(when (prefs.getString("tools", "app")) { "repo" -> R.id.sourceRepo; "mac" -> R.id.sourceMac; else -> R.id.sourceApp })
+        binding.sourceGroup.setOnCheckedChangeListener { _, id -> prefs.edit().putString("tools", when (id) { R.id.sourceRepo -> "repo"; R.id.sourceMac -> "mac"; else -> "app" }).apply() }
+        binding.chooseFiles.setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
+        binding.checkFiles.setOnClickListener { checkFiles() }
+        binding.shareReport.setOnClickListener {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null))
+        }
+        val tabs = listOf(binding.tabCheck to binding.pageCheck, binding.tabMacs to binding.pageMacs, binding.tabPhoto to binding.pagePhoto, binding.tabTools to binding.pageTools)
+        for ((tab, _) in tabs) tab.setOnClickListener { showTab(tabs, tab) }
+        showTab(tabs, tabs[savedInstanceState?.getInt("tab") ?: if (nodes.isEmpty()) 0 else 1].first)
+    }
+
+    private var tabIndex = 0
+
+    private fun showTab(tabs: List<Pair<TextView, android.view.View>>, chosen: TextView) {
+        tabs.forEachIndexed { i, (tab, page) ->
+            val on = tab === chosen
+            if (on) tabIndex = i
+            page.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
+            tab.isSelected = on
+            tab.setTextColor(ContextCompat.getColor(this, if (on) R.color.white else R.color.dim))
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("tab", tabIndex)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun loadPicked(uris: List<android.net.Uri>) {
+        lifecycleScope.launch {
+            try {
+                picked = withContext(Dispatchers.IO) {
+                    require(uris.size <= MAX_FILES) { "Choose up to $MAX_FILES files." }
+                    var total = 0L
+                    val used = mutableSetOf<String>()
+                    uris.map { uri ->
+                        val shown = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                        val base = (shown ?: "file").replace('/', '_').ifBlank { "file" }
+                        var name = base; var n = 2
+                        while (!used.add(name)) name = "${n++}-$base"
+                        val out = java.io.ByteArrayOutputStream()
+                        contentResolver.openInputStream(uri)!!.use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val got = input.read(buffer); if (got < 0) break
+                                total += got; require(total <= MAX_TOTAL) { "Those files are over 8 MB together. Choose fewer." }
+                                out.write(buffer, 0, got)
+                            }
+                        }
+                        PickedFile(name, out.toByteArray())
+                    }
+                }
+                binding.fileList.text = picked.joinToString("\n") { it.name }
+                binding.checkFiles.isEnabled = true
+            } catch (e: Exception) {
+                toast(e.message ?: "Those files could not be read.")
+            }
+        }
+    }
+
+    private fun checkFiles() {
+        val files = picked
+        if (files.isEmpty()) return
+        val preferred = when (binding.sourceGroup.checkedRadioButtonId) { R.id.sourceRepo -> ToolSource.REPO; R.id.sourceMac -> ToolSource.MAC; else -> ToolSource.APP }
+        val mac = targeted().firstOrNull() ?: nodes.firstOrNull { !it.cookie.isNullOrBlank() }
+        binding.checkFiles.isEnabled = false
+        binding.shareReport.visibility = android.view.View.GONE
+        binding.checkResult.text = getString(R.string.streaming)
+        lifecycleScope.launch {
+            try {
+                val stream = withContext(Dispatchers.IO) {
+                    ToolStream.open(preferred, mapOf(
+                        ToolSource.APP to { ToolPack.verified(assets.open("mobile-tools.json").use { it.readBytes() }.toString(Charsets.UTF_8), assets.open("mobile-tools.js").use { it.readBytes() }, "this app") },
+                        ToolSource.REPO to { repoTools.fetch() },
+                        ToolSource.MAC to { client.mobileTools(mac ?: throw IllegalStateException("no Mac is paired")) },
+                    ))
+                }
+                binding.checkResult.text = getString(R.string.reading, stream.pack.toolCount, stream.pack.from)
+                val result = withContext(Dispatchers.IO) { ToolSandbox.read(this@MainActivity, stream.pack, files) }
+                report = ToolSandbox.report(result, stream.pack, files.map { it.name })
+                binding.checkResult.text = listOfNotNull(stream.note, report).joinToString("\n\n")
+                binding.shareReport.visibility = android.view.View.VISIBLE
+            } catch (e: Exception) {
+                binding.checkResult.text = e.message ?: "The check did not finish."
+            } finally {
+                binding.checkFiles.isEnabled = true
+            }
+        }
     }
 
     override fun onResume() {
@@ -94,6 +193,19 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             toast(e.message ?: "invalid host")
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pairFromLauncher(intent)
+    }
+
+    /** A link from Ronin Launcher goes through the same question as a scanned QR: nothing pairs until the owner agrees. */
+    private fun pairFromLauncher(intent: Intent) {
+        if (intent.action != "$packageName.PAIR") return
+        val link = intent.getStringExtra("link") ?: return
+        intent.removeExtra("link")
+        pairFromPayload(link)
     }
 
     private fun pairFromPayload(payload: String) {
@@ -360,6 +472,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun appendLog(text: String) {
         binding.logView.append(text + "\n")
+    }
+
+    private companion object {
+        const val MAX_FILES = 50
+        const val MAX_TOTAL = 8L * 1024 * 1024
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
