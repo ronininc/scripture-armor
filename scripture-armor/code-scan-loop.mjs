@@ -84,6 +84,9 @@ export function planTools(tools) {
   return plan;
 }
 
+// Each box may use up to about 700 MB, so leave most of the machine free.
+export const boxesFor = ({ totalMem = os.totalmem(), cpus = os.availableParallelism() } = {}) => Math.max(1, Math.min(4, cpus - 1, Math.floor(totalMem / (7.5 * 1024 ** 3))));
+
 function batches(files, offset) {
   const list = [...files.slice(offset % (files.length || 1)), ...files.slice(0, offset % (files.length || 1))], out = [];
   let cur = [], bytes = 0;
@@ -96,7 +99,7 @@ function batches(files, offset) {
 }
 
 // --------------------------------------------------------------- the loop
-export async function runCodeScan({ source, tools = null, minutes = 15, cleanPasses = 2, signal = null, onProgress = () => {}, now = Date.now } = {}) {
+export async function runCodeScan({ source, tools = null, minutes = 15, cleanPasses = 2, signal = null, onProgress = () => {}, now = Date.now, boxes = boxesFor() } = {}) {
   const avail = codeBoxAvailability();
   if (!avail.ok) throw new Error(avail.reason);
   tools ??= JSON.parse(fs.readFileSync(path.join(HERE, 'tool-registry.json'), 'utf8')).tools;
@@ -148,7 +151,7 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
           onProgress({ pass, setting: row.setting, filesRead: row.files, filesTotal: files.length, findings: found.size, cleanPasses: clean, cleanTarget: cleanPasses, seconds: Math.round((now() - started) / 1000) });
         }
       };
-      await Promise.all(Array.from({ length: Math.min(4, Math.max(1, os.availableParallelism() - 1)) }, work));
+      await Promise.all(Array.from({ length: boxes }, work));
       stopped = over(); if (stopped) break;
       row.finished = true;
       clean = full && row.newFindings === 0 ? clean + 1 : 0;
@@ -207,9 +210,9 @@ function neighbours(found, imports, files) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [dir, ...rest] = process.argv.slice(2), opt = (n, d) => { const i = rest.indexOf(n); return i >= 0 ? Number(rest[i + 1]) : d; };
-  if (!dir) { console.log('Usage: node code-scan-loop.mjs <folder> [--minutes 15] [--clean 2] [--json]'); process.exit(2); }
+  if (!dir) { console.log('Usage: node code-scan-loop.mjs <folder> [--minutes 15] [--clean 2] [--boxes n] [--json]'); process.exit(2); }
   const ac = new AbortController(); process.once('SIGINT', () => ac.abort());
-  const r = await runCodeScan({ source: folderSource(path.resolve(dir)), minutes: opt('--minutes', 15), cleanPasses: opt('--clean', 2), signal: ac.signal, onProgress: (p) => process.stderr.write(`\rpass ${p.pass} (${p.setting}) ${p.filesRead}/${p.filesTotal} files, ${p.findings} found   `) });
+  const r = await runCodeScan({ source: folderSource(path.resolve(dir)), minutes: opt('--minutes', 15), ...(opt('--boxes', 0) ? { boxes: opt('--boxes', 0) } : {}), cleanPasses: opt('--clean', 2), signal: ac.signal, onProgress: (p) => process.stderr.write(`\rpass ${p.pass} (${p.setting}) ${p.filesRead}/${p.filesTotal} files, ${p.findings} found   `) });
   process.stderr.write('\n');
   if (rest.includes('--json')) console.log(JSON.stringify(r, null, 2));
   else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail}`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}; ${c.tools.canFindFlaws} can find flaws, ${c.tools.traceOnly} only look for traces of hacking tools.`); }

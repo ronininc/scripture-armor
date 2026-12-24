@@ -62,6 +62,10 @@ cd scripture-armor
 node code-scan-loop.mjs /full/path/to/project --minutes 15 --clean 2
 ```
 
+Everything runs on your own machine. An 8 GB Mac is enough: the scan sizes
+itself to the memory it finds and opens one box at a time there, which peaked
+at about 750 MB on a 62 MB test project. Bigger machines run up to four.
+
 **How well it works.** Measured on small projects with planted flaws that were
 written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
 flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
@@ -923,7 +927,7 @@ cd scripture-armor
 node --test test/*.test.mjs
 ```
 
-Fourteen of these currently fail on Linux and are known; some need a Mac or a
+Thirteen of these currently fail on Linux and are known; some need a Mac or a
 running account service. GitHub runs the containment, code reader and bug
 report tests on both macOS and Linux for every change.
 

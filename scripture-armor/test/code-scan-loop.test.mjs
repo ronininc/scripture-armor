@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { runCodeBox, codeBoxAvailability } from '../tools/ronin/scanner-box/code-box.mjs';
-import { runCodeScan, folderSource, memorySource } from '../code-scan-loop.mjs';
+import { runCodeScan, folderSource, memorySource, boxesFor } from '../code-scan-loop.mjs';
 
 const { ok, reason } = codeBoxAvailability();
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-loop-')));
@@ -81,6 +81,15 @@ test('loop: code inside an archive is read, unreadable files are listed, and sec
   assert.ok(r.coverage.files.notRead.some((x) => x.file === 'huge.js' && /large/.test(x.reason)));
   assert.ok(r.findings.some((f) => f.cls === 'hardcoded-secret'));
   assert.doesNotMatch(JSON.stringify(r), /Winter-2024/);
+});
+
+test('memory: an 8 GB machine gets one box at a time; bigger ones get more, never above four', () => {
+  const GiB = 1024 ** 3;
+  assert.equal(boxesFor({ totalMem: 8 * GiB, cpus: 8 }), 1);
+  assert.equal(boxesFor({ totalMem: 4 * GiB, cpus: 8 }), 1);
+  assert.equal(boxesFor({ totalMem: 16 * GiB, cpus: 8 }), 2);
+  assert.equal(boxesFor({ totalMem: 64 * GiB, cpus: 12 }), 4);
+  assert.equal(boxesFor({ totalMem: 64 * GiB, cpus: 1 }), 1);
 });
 
 test('folder source: refuses unsafe folders and never follows links out', () => {

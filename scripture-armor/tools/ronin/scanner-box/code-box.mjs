@@ -21,6 +21,7 @@ const ARMOR = path.resolve(HERE, '..', '..', '..');
 const WORKER = 'tools/ronin/scanner-box/code-box-worker.mjs';
 const DATA = ['tools/ronin/scanner-box/attack-surface-rules.json', 'tools/ronin/boxed-defense/profiles.json', 'tools/ronin/sudoers-audit/sudoers-rules.json', 'shield-packs/scan-rules-pack.json', 'product.json', 'package.json'];
 const OUTPUT_CAP = 64 * 1024 * 1024;
+const HEAP = ['--max-old-space-size=512', '--max-semi-space-size=16']; // so an 8 GB Mac stays usable
 
 export function codeBoxAvailability() {
   if (process.platform === 'linux') {
@@ -54,7 +55,7 @@ export function stageBoxCode(dir) {
 function macBox({ root, code, upload, scratch, node, timeoutMs, signal }) {
   const env = { PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch, LANG: 'en_US.UTF-8', OPENSSL_CONF: '/dev/null' };
   return new Promise((resolve, reject) => {
-    const child = spawn('/usr/bin/sandbox-exec', ['-p', boxPolicy({ root, nodeBin: node }), node, path.join(code, WORKER), upload, scratch], { env, cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const child = spawn('/usr/bin/sandbox-exec', ['-p', boxPolicy({ root, nodeBin: node }), node, ...HEAP, path.join(code, WORKER), upload, scratch], { env, cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let stdout = '', stderr = '', done = false;
     const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } };
     const end = (err, v) => { if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener('abort', stop); err ? reject(err) : resolve(v); };
@@ -63,6 +64,7 @@ function macBox({ root, code, upload, scratch, node, timeoutMs, signal }) {
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
     child.stdout.on('data', (c) => { stdout += c; if (stdout.length > OUTPUT_CAP) { kill(); end(new Error('The box returned too much.')); } });
     child.stderr.on('data', (c) => { if (stderr.length < 16384) stderr += c; });
+    try { os.setPriority(child.pid, 10); } catch { /* keep the normal priority */ }
     child.on('error', (e) => end(e));
     child.on('close', (code_) => end(null, { code: code_, stdout, stderr }));
   });
@@ -90,7 +92,7 @@ export async function runCodeBox({ files, job, stage = null, timeoutMs = 45000, 
       run = await runSandboxedCommand({
         root, codeRoot: code, readRoots: inUsr ? [] : [prefix], timeoutMs, stdoutCap: OUTPUT_CAP, signal,
         env: { PATH: '/usr/bin:/bin', HOME: '/work/scratch', TMPDIR: '/work/scratch', LANG: 'C.UTF-8' },
-        command: [inUsr ? node : `/roots/0/bin/${path.basename(node)}`, path.posix.join('/armor/scripture-armor', WORKER), '/work/upload', '/work/scratch'],
+        command: [inUsr ? node : `/roots/0/bin/${path.basename(node)}`, ...HEAP, path.posix.join('/armor/scripture-armor', WORKER), '/work/upload', '/work/scratch'],
       });
     } else run = await macBox({ root, code, upload, scratch, node, timeoutMs, signal });
     if (treeDigest(code) !== before) return { ok: false, reason: 'The box changed its own code; its result was refused.' };
