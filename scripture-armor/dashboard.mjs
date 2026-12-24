@@ -38,6 +38,7 @@ import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
 import { activateArmor } from './activation-flow.mjs';
 import { createCanaryHome } from './canary-home.mjs';
+import { createLiveFeed } from './live-feed.mjs';
 import { hasActivation, recordActivation } from './activation-record.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
@@ -410,6 +411,7 @@ const requestSubmitter = createArmorSubmitter({
 });
 
 const canaryHome = createCanaryHome({ identityDir, account, fetchImpl: egressFetch, feed: (type, message) => feed(type, message), ...(options.homeDir ? { home: options.homeDir } : {}) });
+const liveFeed = createLiveFeed({ identityDir, protectionFeed: () => readProtectionFeed(feedFile), firewallState: () => firewallState });
 
 async function runRea(target) {
   const candidates = [path.join(HERE, 'rea', 'rea.mjs'), path.join(HERE, '..', 'lib', 'rea.mjs')];
@@ -1104,6 +1106,11 @@ async function api(req, res, url) {
     try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate before reading code.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
     try { return json(res, 200, { ok: true, ...await codeScan.act(await body(req, 1024 * 1024)) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
+  if (url.pathname === '/api/live' && ['GET', 'POST'].includes(req.method)) {
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Sign in and activate Scripture Armor first.' });
+    try { return json(res, 200, req.method === 'GET' ? { ok: true, live: liveFeed.state() } : { ok: true, ...liveFeed.tryIt((await body(req)).text) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/sealed') {

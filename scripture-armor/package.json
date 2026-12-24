@@ -41,6 +41,8 @@
     "canary-home.mjs",
     "decoy-files.mjs",
     "sealed-controls.mjs",
+    "live-feed.mjs",
+    "live-controls.mjs",
     "build-standalone.mjs",
     "launch.mjs",
     "terms.mjs",
@@ -129,7 +131,7 @@
   ],
   "name": "scripture-armor",
   "scripts": {
-    "test": "node test/run-tests.mjs && node --test test/credential-vault.test.mjs test/dashboard-checkout.test.mjs test/entitlement-client.test.mjs test/activation-flow.test.mjs test/free-activation.test.mjs test/canary-home.test.mjs test/panel-pages.test.mjs test/activation-record.test.mjs test/standalone-package.test.mjs test/account-session.test.mjs test/dashboard-account.test.mjs test/product-boundaries.test.mjs test/binary-analysis-confidence.test.mjs test/installation-quota.test.mjs test/native-pane.test.mjs test/web-probe-forgery.test.mjs test/repository-stream-redos.test.mjs test/standalone-optional-components.test.mjs test/package-closure.test.mjs test/standalone-source-closure.test.mjs test/scan-progress.test.mjs test/arsenal-tree-readonly.test.mjs test/upx-tamper-fixture.test.mjs test/bundle-exclusions.test.mjs test/sudoers-audit.test.mjs test/arsenal-confinement.test.mjs test/scanner-box.test.mjs test/pqc-wrap-strict.test.mjs test/cell-breakout.test.mjs test/run-split-pane.test.mjs test/arsenal-wiring.test.mjs test/boxed-arsenal-containment.test.mjs test/companion-family-arsenal.test.mjs test/android-companion-contract.test.mjs test/local-model-analysis.test.mjs test/staged-font-allowlist.test.mjs test/presign-bundle-gate.test.mjs test/review-intake.test.mjs test/scan-capacity.test.mjs test/run-program-controls.test.mjs test/review-crawl.test.mjs",
+    "test": "node test/run-tests.mjs && node --test test/credential-vault.test.mjs test/dashboard-checkout.test.mjs test/entitlement-client.test.mjs test/activation-flow.test.mjs test/free-activation.test.mjs test/canary-home.test.mjs test/panel-pages.test.mjs test/live-feed.test.mjs test/activation-record.test.mjs test/standalone-package.test.mjs test/account-session.test.mjs test/dashboard-account.test.mjs test/product-boundaries.test.mjs test/binary-analysis-confidence.test.mjs test/installation-quota.test.mjs test/native-pane.test.mjs test/web-probe-forgery.test.mjs test/repository-stream-redos.test.mjs test/standalone-optional-components.test.mjs test/package-closure.test.mjs test/standalone-source-closure.test.mjs test/scan-progress.test.mjs test/arsenal-tree-readonly.test.mjs test/upx-tamper-fixture.test.mjs test/bundle-exclusions.test.mjs test/sudoers-audit.test.mjs test/arsenal-confinement.test.mjs test/scanner-box.test.mjs test/pqc-wrap-strict.test.mjs test/cell-breakout.test.mjs test/run-split-pane.test.mjs test/arsenal-wiring.test.mjs test/boxed-arsenal-containment.test.mjs test/companion-family-arsenal.test.mjs test/android-companion-contract.test.mjs test/local-model-analysis.test.mjs test/staged-font-allowlist.test.mjs test/presign-bundle-gate.test.mjs test/review-intake.test.mjs test/scan-capacity.test.mjs test/run-program-controls.test.mjs test/review-crawl.test.mjs",
     "test:runtime": "node --test test/ghidra-symbol-normalization.test.mjs test/standalone-package.test.mjs"
   },
   "type": "module",

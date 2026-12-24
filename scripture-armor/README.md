@@ -110,6 +110,18 @@ flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
 projects. "No more found" never means "no bugs exist". It does not read
 compiled programs, and it does not look up known-vulnerable package versions.
 
+## The LIVE page
+
+**LIVE** shows Armor working, side by side: what the firewall blocked, and what
+the vault sealed, opened with approval, or refused. Every line comes from a real
+record on this computer; nothing is simulated, so a quiet page means nothing has
+happened. **TRY IT** seals a note you type with this computer's own keys and shows
+the result. The note is not saved or sent.
+
+The firewall figure is macOS's own packet count for Armor's rules, published every
+30 seconds by the firewall helper. It is a count: macOS does not say here who was
+blocked. A helper installed before this version has to be updated once to publish it.
+
 ## Call-home canaries
 
 The app's **SEALED** page shows sealed files and canaries in the Armor hand, and
