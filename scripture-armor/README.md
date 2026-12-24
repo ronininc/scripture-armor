@@ -5,6 +5,10 @@ own machine can open, and know by hash if it ever comes back wrong.**
 Node.js ≥ 24, no npm install. Sealing and opening need no network and no
 account. The owner panel signs in to a Ronin account.
 
+Armor is a standalone app, downloaded on its own. It needs neither Kingmaker nor
+the Ronin Launcher to run. Your download is linked to your account email.
+Ronin Inc charges only if you want us to set it up and configure it for you.
+
 Scripture Armor began as a design for one person's key vault. It is
 released on its own because the problem it answers is everyone's:
 public-key cryptography is under a closing window (see *Threat model*),
@@ -916,12 +920,10 @@ need a Mac or a running account service.
 
 ## License
 
-**Proprietary — see `LICENSE`.** Scripture Armor is private,
-commercial software: not free, and not open source. Access is
-application-gated — membership is arranged in direct conversation
-with Ronin Inc, and membership details are shared after review. Membership covers improvements: if a membership lapses,
-the version you already hold keeps working in full; only future
-upgrades stop. What you wrap in the armor stays yours.
+See `LICENSE` for the terms in force. Ronin Inc charges only for setting Armor up
+and configuring it for you. The licence text and the activation check in current
+builds still describe the earlier paid membership and have not been changed to
+match yet. What you wrap in the armor stays yours.
 
 ## Origin
 

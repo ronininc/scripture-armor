@@ -6,7 +6,15 @@
 
 Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
 
-**Download:** [Scripture Armor 1.3.0 for Apple silicon Macs](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.0) is the current release, signed and notarized. [1.3.4](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.4) is a scan-only preview. The Find Flaws tab below is newer than both and is not in a released app yet.
+**Getting Armor.** Armor is a standalone app. It does not need Kingmaker or any other Ronin app.
+
+| Where | Status |
+|---|---|
+| [ronininc.org](https://ronininc.org/scripture-armor) | Downloads are paused for now |
+| Ronin Launcher | Offers Armor as its own download; the Launcher's public release is still to come |
+| This repository | [1.3.0](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.0) is the last signed and notarized release; [1.3.4](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.4) is a scan-only preview |
+
+Downloads are linked to each person's account email. You sign in to Armor with that email and a one-time code. The Find Flaws tab below is newer than both releases and is not in a released app yet.
 
 **What Armor does**
 
@@ -27,7 +35,9 @@ Scripture Armor seals what matters into packages that stay unreadable to everyon
 
 Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
 
-**Status:** the source is public to read; the product is commercial. You apply to Ronin Inc, you're screened, and membership details are shared after review: [ronininc.org/scripture-armor](https://ronininc.org/scripture-armor). See [License](#license) for the terms on each part.
+**Price:** Armor is free. Ronin Inc charges only if you want us to set it up and configure it for you.
+
+> The app, the licence files and `docs/` still describe the earlier paid membership, and current builds still check for it when you activate. They have not been changed to match yet. The licence files are the terms in force until they are updated. See [License](#license).
 
 *How it works — the mechanism, for the technical reader — is documented below.*
 
@@ -861,7 +871,7 @@ never carry confidentiality.
   sealed; structure is visible.
 - Not a phone-home. The canary is an identifier, not a transmitter.
   Sealing, opening and inspecting packages call out to nobody. (The desktop
-  app does contact ronininc.org for sign-in, membership and updates, and DNS
+  app does contact ronininc.org for sign-in, activation and updates, and DNS
   Shield contacts its DNS servers.) The beacon fires when the packet
   *wakes on an observed network*: when it is presented to a daemon of
   this tool (return-match) or pointed at with `inspect`. A packet that
@@ -945,12 +955,7 @@ report tests on both macOS and Linux for every change.
 | Top level | [PolyForm Noncommercial 1.0.0](LICENSE), with the [AI Exclusion Rider](AI-EXCLUSION.md) |
 | `scripture-armor/` | [Proprietary](scripture-armor/LICENSE). No licence is granted by having a copy. |
 
-Commercial use runs through a Ronin Inc membership: you apply at
-<https://ronininc.org/scripture-armor>, you're screened, and membership details
-are shared after review. No seat is sold anywhere else.
-
-When a membership lapses, improvements lock — the service does not.
-What you already run keeps running; what is new waits for renewal.
+Ronin Inc charges only for setting Armor up and configuring it for you. The app, the licence files and `docs/` still describe the earlier paid membership, and current builds still check for it when you activate. They have not been changed to match yet.
 
 Versions published before the licence change were released under the
 Apache License 2.0 and remain available under those terms.
