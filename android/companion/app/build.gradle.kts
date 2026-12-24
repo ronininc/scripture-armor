@@ -49,6 +49,7 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.systemProperty("robolectric.dependency.repo.url", gradle.extra["mavenSource"] as String) }
     }
     buildFeatures {
         viewBinding = true

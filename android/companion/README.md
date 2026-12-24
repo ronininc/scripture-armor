@@ -36,4 +36,6 @@ cd android/companion
 scripts/build-apk.sh
 ```
 
+Libraries come from any copy of Maven Central that answers. To use your own: `RONIN_MAVEN=https://your.mirror/maven2 scripts/build-apk.sh`.
+
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk` and can be sideloaded on a Pixel.
