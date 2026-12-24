@@ -115,7 +115,7 @@ test('a flaw that crosses files is found when both files are read together', () 
 });
 
 test('hybrid post-quantum code is rated low, and a secret value is never repeated', () => {
-  const hybrid = at('a.js', ["const a = crypto.createECDH('prime256v1');", "const k = 'ml-kem-768';"]);
+  const hybrid = at('a.js', ["const a = crypto.createECDH('prime256v1');", "const k = 'ml-kem-768';"], { low: true });
   assert.ok(hybrid.length && hybrid.filter((f) => f.cls === 'quantum-crypto').every((f) => f.severity === 'low'));
   assert.ok(!JSON.stringify(at('a.js', ["const dbPassword = 'Winter-2024-prod';"])).includes('Winter'));
 });
