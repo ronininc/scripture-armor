@@ -110,6 +110,35 @@ flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
 projects. "No more found" never means "no bugs exist". It does not read
 compiled programs, and it does not look up known-vulnerable package versions.
 
+## Call-home canaries
+
+The app's **SEALED** page shows sealed files and canaries in the Armor hand, and
+warns you when one turns up where it should not.
+
+- **Sealed files.** Every sealed file carries a canary, a random ID. Your Armor
+  registers a hash of each one it issues. If any copy of Armor meets one of your
+  files where it does not belong, it reports the hash and ronininc.org emails you.
+- **Decoy files.** Armor can plant a made-up "Passwords", "Bank details" or
+  "Recovery codes" file. Opening it loads one web picture, and that is the alert.
+  There is no script or macro inside; nothing runs on the reader's computer.
+
+**What is sent:** a hash of the canary and the reason. ronininc.org adds the time,
+internet address, rough place and program, and keeps alerts for 90 days. Decoy
+files send their file name. File contents, and the names and folders of sealed
+files, are never sent. Turn it off under SEALED, then ALERTS.
+
+**What it cannot do:** a sealed file is text, so it cannot report by itself; it
+needs a copy of Armor with the app running and its terms accepted. A decoy needs
+the computer to be online and a program that loads web pictures. An address is a
+clue, not proof of who it was. A legitimate recipient whose vault was not told
+about the file can also set off an alert.
+
+`vaultd.mjs` and `armor.mjs inspect` open no connection. They leave a note
+(`canary-outbox.mjs`) that the app sends (`canary-home.mjs`). The characters are
+an original drawing after the public-domain Voynich manuscript
+(`tools/ronin/sealed-hand/make-font.py`). They change how sealed text looks, not
+how strong it is; the file format is unchanged.
+
 ## The 274 tools, and the probe-only rule
 
 Every registered tool may look; none may attack, leave its sandbox or reach
@@ -414,10 +443,8 @@ record shape** (to stderr, and appended to `beacon.log` in the identity
 dir) whenever a package's frame signature does not verify
 (reason_class `signature-invalid`, surface marked `"via":"inspect"`).
 
-Posture, again: **sight, not strike.** Nothing in this tool calls out,
-retaliates, or reaches back. The beacon fires where the packet wakes —
-in the log of the machine it was presented to, for the owner of that
-machine to testify from.
+Posture, again: **sight, not strike.** Armor never strikes back at a thief.
+It does call home: see *Call-home canaries*.
 
 The testimony log also records registrations, pending requests,
 approvals, refusals (including refused approvals, oversized frames,
@@ -863,8 +890,8 @@ never carry confidentiality.
   expose no content-derived value at all.) In repo mode the wrapped
   tree also preserves the source tree's relative paths. Content is
   sealed; structure is visible.
-- Not a phone-home. The canary is an identifier, not a transmitter.
-  Nothing in this tool calls out. The beacon fires when the packet
+- Not a transmitter on its own. The canary is an identifier; a sealed file
+  cannot send anything. The app sends the alert (see *Call-home canaries*). The beacon fires when the packet
   *wakes on an observed network*: when it is presented to a daemon of
   this tool (return-match) or pointed at with `inspect`. A packet that
   is never presented anywhere is never reported — its confidentiality

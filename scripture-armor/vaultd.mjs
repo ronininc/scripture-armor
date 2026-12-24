@@ -61,6 +61,7 @@ import {
   commitFor, frameDigest, verifyLocalRegister, signLocalRegister,
   ownerDirFor, ownerSocketFor, ownerTokenPathFor, ownerConfirmPathFor, readOwnerConfirm,
 } from './armor.mjs';
+import { noteSighting } from './canary-outbox.mjs';
 import { loadPolicy, classifyBuffer, scanDigestOf, scanFile, tierParams } from './scan.mjs';
 import {
   probeCells, createStaging, stagePayload, writeMarker, readMarker,
@@ -908,6 +909,9 @@ function serve(flags) {
       surface: { daemon_label: id.label, seal_fp: id.sealFp, socket: socketPath },
       ...expected,
     });
+    // Call home: leave a note (a hash and a reason) for the panel to send.
+    // This daemon itself still makes no network connection.
+    noteSighting(dir, { frame, reason: reason_class === 'bad-frame-signature' ? 'signature-invalid' : reason_class, ownSignFp: id.signFp });
     // B2: every beacon refusal is also attempts-feed testimony — the
     // beacon chokepoint is where the daemon's refusal classes surface.
     attemptsFeed.recordAttempt({

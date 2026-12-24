@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const TERMS_VERSION = 'terms/1';
+export const TERMS_VERSION = 'terms/2';
 
 // Writing rule (Robbie, 2026-10-24 00:59 MST) for ALL user-facing
 // text in this build: simple terms first, with the technical
@@ -61,8 +61,17 @@ The rules it runs by:
    empty (zero-byte files are vouched for by the manifest).
 4. If something shows up that doesn't match, the armor raises a
    flag and writes down the evidence — it never fights back (a
-   mismatch becomes a beacon event in the log; sight, not strike,
-   and nothing ever calls out or retaliates).
+   mismatch becomes a beacon event in the log; sight, not strike).
+   It also calls home. If this copy of Armor meets a sealed file
+   that belongs to someone else and does not belong here, it tells
+   ronininc.org, which emails the owner. Your own sealed files and
+   any decoy files you plant are watched the same way for you.
+   What is sent: a hash of the file's canary, the reason, and, for
+   an alert, the time, internet address, rough place and program.
+   Decoy files send their file name. The contents of your files,
+   and the names and locations of sealed files, are never sent.
+   Alerts are kept for 90 days. You can turn this off at any time
+   (SEALED, then ALERTS).
 5. Bad software is judged by what it DOES, never by who made it
    (the behavior classes: remote activation, silent persistence,
    sensor access, covert exfiltration, resistance to removal).

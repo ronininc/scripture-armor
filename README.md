@@ -22,6 +22,7 @@ Downloads are linked to each person's account email. You sign in to Armor with t
 - **Reads code for security flaws** and drafts one bug report per finding.
 - **Reviews files, links and programs** in a sandbox before you trust them.
 - **Filters DNS** for your devices.
+- **Calls home** when one of your sealed files turns up in someone else's Armor, or when a decoy file you planted is opened. You get an email. File contents are never sent, and you can turn it off. (The desktop app does this; the command-line tools never connect to anything.)
 
 **What's in this repository**
 

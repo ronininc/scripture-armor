@@ -37,6 +37,7 @@ import { migrateCredentials, previewMigration } from './credential-vault.mjs';
 import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
 import { activateArmor } from './activation-flow.mjs';
+import { createCanaryHome } from './canary-home.mjs';
 import { hasActivation, recordActivation } from './activation-record.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
@@ -54,17 +55,18 @@ import {loadBrainPicker,ollamaInstalledTags} from './brain-picker-binding.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UNCIAL_FONT_ROUTE = '/ui/uncial-antiqua.woff2';
 const UNCIAL_FONT_FILE = 'uncial-antiqua.woff2';
+const FONT_ROUTES = new Map([[UNCIAL_FONT_ROUTE, UNCIAL_FONT_FILE], ['/ui/sealed-hand.woff2', 'sealed-hand.woff2']]);
 
 // Exact allowlisted UI asset. The request path is never joined: the route
 // matches one pathname, then this reads one filename inside ui/. A symlink
 // that resolves anywhere else is refused, and the bytes must be a wOFF2.
-function readUncialFont() {
+function readFont(name) {
   let dir;
   try { dir = fs.realpathSync(path.join(HERE, 'ui')); } catch { return null; }
-  const expected = path.join(dir, UNCIAL_FONT_FILE);
+  const expected = path.join(dir, name);
   let real;
   try { real = fs.realpathSync(expected); } catch { return null; }
-  if (real !== expected || path.basename(real) !== UNCIAL_FONT_FILE) return null;
+  if (real !== expected || path.basename(real) !== name) return null;
   let bytes;
   try { bytes = fs.readFileSync(real); } catch { return null; }
   if (bytes.length < 48 || bytes.subarray(0, 4).toString('latin1') !== 'wOF2') return null;
@@ -406,6 +408,8 @@ const requestSubmitter = createArmorSubmitter({
     vaultAlive: createVaultLiveness({ socketPath: daemonSocketFor(identityDir) }),
   }),
 });
+
+const canaryHome = createCanaryHome({ identityDir, account, fetchImpl: egressFetch, feed: (type, message) => feed(type, message), ...(options.homeDir ? { home: options.homeDir } : {}) });
 
 async function runRea(target) {
   const candidates = [path.join(HERE, 'rea', 'rea.mjs'), path.join(HERE, '..', 'lib', 'rea.mjs')];
@@ -1102,6 +1106,12 @@ async function api(req, res, url) {
     try { return json(res, 200, { ok: true, ...await codeScan.act(await body(req, 1024 * 1024)) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/sealed') {
+    try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
+    try { return json(res, 200, { ok: true, ...await canaryHome.act(await body(req, 24 * 1024 * 1024)) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
   if (req.method === 'POST' && url.pathname === '/api/scan') {
     try { await account.verifyAccess(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'Sign in with your verified account first.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'activate Scripture Armor first' });
@@ -1162,8 +1172,8 @@ const server = http.createServer(async (req, res) => {
       try { return await api(req, res, url); } finally { mutationBusy = false; }
     }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (req.method === 'GET' && url.pathname === UNCIAL_FONT_ROUTE) {
-      const font = readUncialFont();
+    if (req.method === 'GET' && FONT_ROUTES.has(url.pathname)) {
+      const font = readFont(FONT_ROUTES.get(url.pathname));
       if (!font) { res.writeHead(404); return res.end('not found'); }
       res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': font.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       return res.end(font);
@@ -1173,8 +1183,8 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>{device?.start('installation');gatePoller?.start();});
-server.on('close',()=>{repositoryReview.close();gatePoller?.stop();void device?.stop();});
+server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();});
+server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();void device?.stop();});
 if (options.autoInstallFirewall === true && process.platform === 'darwin') {
   server.once('listening', () => {
     let refreshing = false;
