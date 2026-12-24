@@ -932,7 +932,7 @@ report tests on both macOS and Linux for every change.
 - **macOS:** 1.3.0 is the current signed and notarized release. A fresh install, in-app updates and rollback are separate acceptance checks.
 - **macOS firewall:** having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
 - **Linux and Windows:** installers are in `scripture-armor/`, but there is no packaged release for either. The Windows one has not been run on a live machine.
-- **Find Flaws:** tested on Linux and in a browser with a stubbed account. The Mac folder picker has not been compiled, and live reading has only been tested against a fake site.
+- **Find Flaws:** tested on Linux and macOS, and in a browser with a stubbed account. It builds into the Mac app, but nobody has clicked through it there yet, and live reading has only been tested against a fake site.
 
 ## License
 
