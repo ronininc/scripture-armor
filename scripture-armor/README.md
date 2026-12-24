@@ -5,6 +5,10 @@ own machine can open, and know by hash if it ever comes back wrong.**
 Node.js ≥ 24, no npm install. Sealing and opening need no network and no
 account. The owner panel signs in to a Ronin account.
 
+Armor is a standalone app, downloaded on its own. It needs neither Kingmaker nor
+the Ronin Launcher to run. Your download is linked to your account email.
+Ronin Inc charges only if you want us to set it up and configure it for you.
+
 Scripture Armor began as a design for one person's key vault. It is
 released on its own because the problem it answers is everyone's:
 public-key cryptography is under a closing window (see *Threat model*),
@@ -47,8 +51,8 @@ node dashboard.mjs
 ```
 
 The first screen requires your account password and the eight-digit code sent
-to your registered email. A fresh server-verified entitlement precedes activation;
-returning from checkout does not authenticate or activate this installation.
+to your registered email. That verified account is all activation needs: Armor is free
+and nothing checks for payment. An ended session or a revoked device still locks it.
 If the Ronin Launcher supplies a `scripture-armor.credential-migration/1`
 manifest, the UI previews its item count and imports those named credentials
 on activation. Originals stay in place unless you separately consent to the
@@ -105,6 +109,47 @@ written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
 flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
 projects. "No more found" never means "no bugs exist". It does not read
 compiled programs, and it does not look up known-vulnerable package versions.
+
+## The LIVE page
+
+**LIVE** shows Armor working, side by side: what the firewall blocked, and what
+the vault sealed, opened with approval, or refused. Every line comes from a real
+record on this computer; nothing is simulated, so a quiet page means nothing has
+happened. **TRY IT** seals a note you type with this computer's own keys and shows
+the result. The note is not saved or sent.
+
+The firewall figure is macOS's own packet count for Armor's rules, published every
+30 seconds by the firewall helper. It is a count: macOS does not say here who was
+blocked. A helper installed before this version has to be updated once to publish it.
+
+## Call-home canaries
+
+The app's **SEALED** page shows sealed files and canaries in the Armor hand, and
+warns you when one turns up where it should not.
+
+- **Sealed files.** Every sealed file carries a canary, a random ID. Your Armor
+  registers a hash of each one it issues. If any copy of Armor meets one of your
+  files where it does not belong, it reports the hash and ronininc.org emails you.
+- **Decoy files.** Armor can plant a made-up "Passwords", "Bank details" or
+  "Recovery codes" file. Opening it loads one web picture, and that is the alert.
+  There is no script or macro inside; nothing runs on the reader's computer.
+
+**What is sent:** a hash of the canary and the reason. ronininc.org adds the time,
+internet address, rough place and program, and keeps alerts for 90 days. Decoy
+files send their file name. File contents, and the names and folders of sealed
+files, are never sent. Turn it off under SEALED, then ALERTS.
+
+**What it cannot do:** a sealed file is text, so it cannot report by itself; it
+needs a copy of Armor with the app running and its terms accepted. A decoy needs
+the computer to be online and a program that loads web pictures. An address is a
+clue, not proof of who it was. A legitimate recipient whose vault was not told
+about the file can also set off an alert.
+
+`vaultd.mjs` and `armor.mjs inspect` open no connection. They leave a note
+(`canary-outbox.mjs`) that the app sends (`canary-home.mjs`). The characters are
+an original drawing after the public-domain Voynich manuscript
+(`tools/ronin/sealed-hand/make-font.py`). They change how sealed text looks, not
+how strong it is; the file format is unchanged.
 
 ## The 274 tools, and the probe-only rule
 
@@ -410,10 +455,8 @@ record shape** (to stderr, and appended to `beacon.log` in the identity
 dir) whenever a package's frame signature does not verify
 (reason_class `signature-invalid`, surface marked `"via":"inspect"`).
 
-Posture, again: **sight, not strike.** Nothing in this tool calls out,
-retaliates, or reaches back. The beacon fires where the packet wakes —
-in the log of the machine it was presented to, for the owner of that
-machine to testify from.
+Posture, again: **sight, not strike.** Armor never strikes back at a thief.
+It does call home: see *Call-home canaries*.
 
 The testimony log also records registrations, pending requests,
 approvals, refusals (including refused approvals, oversized frames,
@@ -859,8 +902,8 @@ never carry confidentiality.
   expose no content-derived value at all.) In repo mode the wrapped
   tree also preserves the source tree's relative paths. Content is
   sealed; structure is visible.
-- Not a phone-home. The canary is an identifier, not a transmitter.
-  Nothing in this tool calls out. The beacon fires when the packet
+- Not a transmitter on its own. The canary is an identifier; a sealed file
+  cannot send anything. The app sends the alert (see *Call-home canaries*). The beacon fires when the packet
   *wakes on an observed network*: when it is presented to a daemon of
   this tool (return-match) or pointed at with `inspect`. A packet that
   is never presented anywhere is never reported — its confidentiality
@@ -916,12 +959,10 @@ need a Mac or a running account service.
 
 ## License
 
-**Proprietary — see `LICENSE`.** Scripture Armor is private,
-commercial software: not free, and not open source. Access is
-application-gated — membership is arranged in direct conversation
-with Ronin Inc, and membership details are shared after review. Membership covers improvements: if a membership lapses,
-the version you already hold keeps working in full; only future
-upgrades stop. What you wrap in the armor stays yours.
+See `LICENSE` for the terms in force. Ronin Inc charges only for setting Armor up
+and configuring it for you. The app no longer checks for payment. The licence
+text still describes the earlier paid membership and has not been changed to
+match yet. What you wrap in the armor stays yours.
 
 ## Origin
 

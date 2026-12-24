@@ -106,11 +106,13 @@ export function createFirewallBridge({ here = HERE, identityDir, execFileImpl = 
       }
       let receiptLoaded = false;
       let receiptDetail = null;
+      let packets = null;
       {
         try {
           const receipt = JSON.parse(fs.readFileSync(FW_RECEIPT_FILE, 'utf8'));
           receiptLoaded = receiptProvesLoaded(receipt);
           if (receiptLoaded && install?.running && Date.parse(receipt.observedAt) >= install.startedAt) install.loaded = true;
+          if (receiptLoaded && Number.isSafeInteger(receipt.packetsBlocked) && Number.isSafeInteger(receipt.packetsAllowed)) packets = { blocked: receipt.packetsBlocked, allowed: receipt.packetsAllowed, observedAt: receipt.observedAt };
           if (receiptLoaded) receiptDetail = { pfEnabled: typeof receipt.pfEnabled === 'boolean' ? receipt.pfEnabled : null, anchorRules: typeof receipt.anchorRules === 'number' ? receipt.anchorRules : null, observedAt: receipt.observedAt };
         } catch {}
       }
@@ -122,7 +124,7 @@ export function createFirewallBridge({ here = HERE, identityDir, execFileImpl = 
         : !complete ? 'Installed; live PF enforcement evidence is incomplete or unreadable from this process, and no fresh daemon reload receipt is present.'
         : 'Installed; the readable live PF evidence does not show enforcement active.';
       if (receiptDetail && rulesCount === null && receiptDetail.anchorRules !== null) rulesCount = receiptDetail.anchorRules;
-      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, detail }, 'firewall-bridge/pfctl'), install } };
+      return { ok: true, firewall: { ...normalizeFirewallState({ installationFilesPresent: true, pfEnabled, mainRulesetReferencesAnchor, liveAnchorRulesPresent, receiptLoaded, rulesCount, detail }, 'firewall-bridge/pfctl'), packets, install } };
     } catch (error) {
       return { ok: false, state: 'unknown', error: 'Firewall status could not be read: ' + (error && error.message) };
     }

@@ -28,7 +28,7 @@ test('independent frozen opener requires an explicit absolute identity before re
 });
 test('two synthetic product installs mint different keys and refuse adopting each other without modifying either store',()=>{
  const root=temp(),home=path.join(root,'home'),standalone=path.join(root,'standalone');fs.mkdirSync(home);fs.mkdirSync(standalone);
- for(const file of ['armor.mjs','scan.mjs','finding-explain.mjs','product-paths.mjs','daemon-transport.mjs','package.json'])fs.copyFileSync(path.join(ROOT,file),path.join(standalone,file));
+ for(const file of ['armor.mjs','canary-outbox.mjs','scan.mjs','finding-explain.mjs','product-paths.mjs','daemon-transport.mjs','package.json'])fs.copyFileSync(path.join(ROOT,file),path.join(standalone,file));
  fs.cpSync(path.join(ROOT,'shield-packs'),path.join(standalone,'shield-packs'),{recursive:true}); // scan.mjs loads its detector rule pack from shield-packs/ at runtime (Shield-Builder B4)
  fs.writeFileSync(path.join(standalone,'product.json'),JSON.stringify({schema:'scripture-armor.product/1',product:'standalone'}));
  const env={...process.env,HOME:home},run=(script,args)=>execFileSync(process.execPath,[script,...args],{env,stdio:'pipe',timeout:10000});
@@ -77,6 +77,6 @@ test('npm files close every local top-level runtime import and include exporter/
  // file, not an import of the packager itself (the package-local adapter is staged
  // by an explicit copyFileSync). The import scan must not read it as an import.
  const ADAPTER_LITERALS=["from '../lib/keychain-seal.mjs'","from './lib/keychain-seal.mjs'"];
- for(const file of pkg.files.filter(f=>f.endsWith('.mjs'))){let text=fs.readFileSync(path.join(ROOT,file),'utf8');for(const literal of ADAPTER_LITERALS)text=text.split(literal).join('');for(const match of text.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g))assert.ok(files.has(match[1]),file+' omits '+match[1]);}
+ for(const file of pkg.files.filter(f=>f.endsWith('.mjs'))){let text=fs.readFileSync(path.join(ROOT,file),'utf8');for(const literal of ADAPTER_LITERALS)text=text.split(literal).join('');for(const match of text.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)){const needs=path.posix.join(path.posix.dirname(file),match[1]);assert.ok([...files].some(f=>needs===f||needs.startsWith(f+'/')),file+' omits '+needs);}}
  for(const required of ['account-session.mjs','product.json','product-paths.mjs','vault-paths.mjs','ghidra-scripts'])assert.ok(files.has(required));
 });

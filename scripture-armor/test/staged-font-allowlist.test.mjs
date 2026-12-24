@@ -31,13 +31,13 @@ function policy() {
   };
 }
 
-test('pins stay empty and the only static font is the ui woff2', () => {
+test('pins stay empty and the only static fonts are the two ui woff2 files', () => {
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'bundle-allowlist.json'), 'utf8'));
   assert.deepEqual(raw.pins, []);
-  assert.deepEqual(raw.staticWoff2, [FONT_REL]);
+  assert.deepEqual(raw.staticWoff2, [FONT_REL, 'ui/sealed-hand.woff2']);
   const { allowlist } = policy();
   assert.equal(allowlist.pins.size, 0);
-  assert.deepEqual([...allowlist.staticWoff2], [FONT_REL]);
+  assert.deepEqual([...allowlist.staticWoff2], [FONT_REL, 'ui/sealed-hand.woff2']);
   const npm = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.ok(npm.files.includes('ui'));
   assert.ok(npm.files.includes(FONT_REL));

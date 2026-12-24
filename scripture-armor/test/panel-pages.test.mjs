@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { renderArmorDashboard } from '../dashboard-view.mjs';
+const html = renderArmorDashboard({ token: 't', logo: '', reportLogo: '', emblemMasks: null, termsText: '', version: '1' });
+
+test('the menu has its own LIVE and SEALED pages, and full pages are split by simple labels', () => {
+  assert.deepEqual([...html.matchAll(/class="view-btn[^>]*>([A-Z]+)</g)].map((m) => m[1]), ['HOME', 'LIVE', 'SEALED', 'ACCOUNT', 'PALETTE']);
+  for (const l of ['STATUS', 'NUMBERS', 'DEVICE', 'HOW IT WORKS', 'SCAN', 'RULES', 'REPORTS', 'FEED', 'TRY IT', 'FILES', 'DECOYS', 'ALERTS', 'ACCOUNT', 'SUPPORT', 'LINKS', 'BRAIN', 'UPDATES']) assert.ok(html.includes(`data-swap="${l}"`), l);
+});
+test('a hidden page stays hidden: RUN no longer shows under the other pages', () => { assert.match(html, /\.pane\.hidden,\.swap-off\{display:none!important\}/); });
+test('the Armor hand covers all 256 characters and ships beside the first font', () => {
+  const f = fs.readFileSync(new URL('../ui/sealed-hand.woff2', import.meta.url)); assert.equal(f.subarray(0, 4).toString(), 'wOF2'); assert.equal(f.readUInt16BE(12) > 5, true);
+  assert.match(html, /url\('\/ui\/sealed-hand\.woff2'\)/);
+});

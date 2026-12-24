@@ -52,6 +52,7 @@ import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
 import { productPaths, assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
+import { noteSighting } from './canary-outbox.mjs';
 import { transportFor, daemonSocketFor, resolveEndpoint } from './daemon-transport.mjs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -1756,11 +1757,14 @@ function cmdInspect(flags, pos) {
     if (fingerprintOfRaw(pubRawFromX(peer.sign_pub)) === frame.sender_sign_fp) senderLabel = label;
   }
   const sigOk = verifyFrameSignature(frame, body);
+  if (!sigOk || !me || frame.recipient_seal_fp !== me.sealFp) {
+    noteSighting(dir, { frame, reason: sigOk ? 'viewed-elsewhere' : 'signature-invalid', ownSignFp: me?.signFp });
+  }
   if (!sigOk) {
     // inspect is the tool pointed at surfaced data — a package that does not
     // verify is a beacon event here too, same record shape as the daemon's.
-    // Sight, not strike: the record is emitted and filed locally; nothing
-    // calls out.
+    // Sight, not strike: the record is emitted and filed locally. This
+    // command makes no connection; the panel sends the call-home note.
     const record = {
       event: 'beacon',
       canary: frame.canary ?? null,

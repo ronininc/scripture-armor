@@ -3,6 +3,7 @@ const ORIGIN = 'https://www.ronininc.org';
 const BASE = `${ORIGIN}/api/armor/auth/`;
 const INSTALLATIONS_URL = `${ORIGIN}/api/armor/license/installations/`;
 const HEALTH_URL = `${ORIGIN}/api/armor/account/installations/health`;
+const CANARIES_URL = `${ORIGIN}/api/armor/canaries/`;
 const LIMIT = 32 * 1024;
 const REQUEST_LIMIT = 64 * 1024;
 async function readJson(response) {
@@ -73,7 +74,7 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
     const timeout = new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error('Account service timed out. Access remains locked.')); }, Math.max(1, Math.min(timeoutMs, 10_000))); });
     try {
       return await Promise.race([(async () => {
-        const response = await fetchImpl(action === 'health' ? HEALTH_URL : action.endsWith('-installation') ? INSTALLATIONS_URL + action.split('-')[0] : `${BASE}${action}`, { method: action === 'me' ? 'GET' : 'POST', redirect: 'manual', signal: controller.signal,
+        const response = await fetchImpl(action === 'health' ? HEALTH_URL : action.startsWith('canary-') ? CANARIES_URL + action.slice(7) : action.endsWith('-installation') ? INSTALLATIONS_URL + action.split('-')[0] : `${BASE}${action}`, { method: action === 'me' ? 'GET' : 'POST', redirect: 'manual', signal: controller.signal,
           headers: { origin: ORIGIN, accept: 'application/json', ...(action === 'me' ? {} : { 'content-type': 'application/json' }), ...(requestCookie ? { cookie: requestCookie } : {}) },
           ...(action === 'me' ? {} : { body: encodedBody }) });
         // An installation /check revocation is authentication revocation, not a
@@ -216,7 +217,24 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       const previous = { ...pending }; clear(); pending = null;
       return takeChallenge(await request('resend', { email: previous.email, purpose: previous.purpose, password: password(input.password) }, null), previous.email, previous.purpose);
     },
+    // Call-home canaries: hashes and short labels only (canary-home.mjs).
+    async canaries(action, data) {
+      if (!['register', 'list', 'remove'].includes(action)) throw new Error('Unknown canary request.');
+      await ensureAuthenticated();
+      try { return (await request('canary-' + action, data)).body; }
+      catch (error) { throw state().authenticated ? new Error('Call-home alerts could not reach ronininc.org. Try again later.', { cause: error }) : error; }
+    },
     ensureAuthenticated,
+    // Armor is free. Access needs a verified email session and an installation
+    // that has not been revoked; nothing asks whether anyone has paid. Access
+    // never outlives the session it came from.
+    async verifyAccess() {
+      await ensureAuthenticated();
+      await installationRequest('check');
+      const at = now();
+      return Object.freeze({ schema: 'scripture-armor.account-access/1', product: 'scripture-armor', verifiedAt: at, term: Object.freeze({ startsAt: at, endsAt: sessionExpiresAt }) });
+    },
+    // Only the firewall's signed vendor updates still use this.
     async verifyEntitlement() {
       await ensureAuthenticated();
       // Billing/capacity availability is not authentication revocation. Keep

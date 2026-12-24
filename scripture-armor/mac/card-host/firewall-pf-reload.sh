@@ -173,6 +173,12 @@ else
     && "$PFCTL" -s info 2>/dev/null | grep -q 'Status: Enabled'; then
     loaded=true
   fi
+  # Running totals for the app's LIVE page: packets matched by this anchor's block and
+  # pass rules. Read-only. -v adds the counters; no address or program is published.
+  totals=$("$PFCTL" -a "$ANCHOR" -vsr 2>/dev/null | awk '
+    /^(block|pass)/ { kind = $1 }
+    /Evaluations:/ { for (i = 1; i < NF; i++) if ($i == "Packets:") sum[kind] += $(i + 1) }
+    END { printf "%.0f %.0f", sum["block"], sum["pass"] }')
   installed_sha=""
   [[ -f "$INSTALLED" ]] && installed_sha=$(shasum -a 256 "$INSTALLED" | cut -d' ' -f1)
   cat > "$RECEIPT.tmp" <<EOF
@@ -181,6 +187,8 @@ else
   "anchor": "$ANCHOR",
   "loaded": $loaded,
   "anchorRules": $count,
+  "packetsBlocked": ${totals% *},
+  "packetsAllowed": ${totals#* },
   "sha256": "$installed_sha",
   "observedAt": "$(date -u +%FT%TZ)"
 }

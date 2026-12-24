@@ -37,7 +37,9 @@ import { migrateCredentials, previewMigration } from './credential-vault.mjs';
 import { createAccountSessionStore } from './account-session-store.mjs';
 import { createArmorAccountSession } from './account-session.mjs';
 import { activateArmor } from './activation-flow.mjs';
-import { hasPaidActivation, recordPaidActivation } from './paid-activation.mjs';
+import { createCanaryHome } from './canary-home.mjs';
+import { createLiveFeed } from './live-feed.mjs';
+import { hasActivation, recordActivation } from './activation-record.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
 import { createArmorSubmitter, submitQueueDir, submitVaultDir } from './submit-request.mjs';
@@ -54,17 +56,18 @@ import {loadBrainPicker,ollamaInstalledTags} from './brain-picker-binding.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UNCIAL_FONT_ROUTE = '/ui/uncial-antiqua.woff2';
 const UNCIAL_FONT_FILE = 'uncial-antiqua.woff2';
+const FONT_ROUTES = new Map([[UNCIAL_FONT_ROUTE, UNCIAL_FONT_FILE], ['/ui/sealed-hand.woff2', 'sealed-hand.woff2']]);
 
 // Exact allowlisted UI asset. The request path is never joined: the route
 // matches one pathname, then this reads one filename inside ui/. A symlink
 // that resolves anywhere else is refused, and the bytes must be a wOFF2.
-function readUncialFont() {
+function readFont(name) {
   let dir;
   try { dir = fs.realpathSync(path.join(HERE, 'ui')); } catch { return null; }
-  const expected = path.join(dir, UNCIAL_FONT_FILE);
+  const expected = path.join(dir, name);
   let real;
   try { real = fs.realpathSync(expected); } catch { return null; }
-  if (real !== expected || path.basename(real) !== UNCIAL_FONT_FILE) return null;
+  if (real !== expected || path.basename(real) !== name) return null;
   let bytes;
   try { bytes = fs.readFileSync(real); } catch { return null; }
   if (bytes.length < 48 || bytes.subarray(0, 4).toString('latin1') !== 'wOF2') return null;
@@ -381,19 +384,15 @@ async function resumeDeviceChecks(trigger='resume') {
   if(Date.now()<deviceLeaseUntil-5000){device.start(trigger);return;}
   if(!deviceRenewing) deviceRenewing=(async()=>{
     try {
-      const entitlement=await account.verifyEntitlement();
+      const access=await account.verifyAccess();
       if(!status().activated) return;
-      deviceLeaseUntil=Math.min(Date.now()+60000,Number(entitlement.term.endsAt)*1000);
+      deviceLeaseUntil=Math.min(Date.now()+60000,Number(access.term.endsAt)*1000);
       if(Number.isFinite(deviceLeaseUntil)&&deviceLeaseUntil>Date.now())device.start(trigger);
     } catch {deviceLeaseUntil=0;}
     finally {deviceRenewing=null;}
   })();
   await deviceRenewing;
 }
-const armorCheckout = Object.freeze({
-  download: 'https://www.ronininc.org/armor/checkout?purpose=download',
-  discordMembership: 'https://www.ronininc.org/armor/checkout?purpose=discord-membership',
-});
 
 // "Submit a request to Ronin Inc" (submit-request.mjs): filed under the
 // dashboard's signed-in account only, queued in the product store first,
@@ -410,6 +409,9 @@ const requestSubmitter = createArmorSubmitter({
     vaultAlive: createVaultLiveness({ socketPath: daemonSocketFor(identityDir) }),
   }),
 });
+
+const canaryHome = createCanaryHome({ identityDir, account, fetchImpl: egressFetch, feed: (type, message) => feed(type, message), ...(options.homeDir ? { home: options.homeDir } : {}) });
+const liveFeed = createLiveFeed({ identityDir, protectionFeed: () => readProtectionFeed(feedFile), firewallState: () => firewallState });
 
 async function runRea(target) {
   const candidates = [path.join(HERE, 'rea', 'rea.mjs'), path.join(HERE, '..', 'lib', 'rea.mjs')];
@@ -467,7 +469,7 @@ async function runGateReview(job) {
 }
 const gateActivated = () => {
   const identity = loadIdentity(identityDir);
-  return Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity));
+  return Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasActivation(identityDir, identity));
 };
 const gateScanner = createGateScanner({
   isEnabled: () => gateScannersEnabledSetting() && gateActivated(),
@@ -531,7 +533,7 @@ function status() {
   const identity = loadIdentity(identityDir);
   let migration = { count: 0, entries: [] };
   try { migration = previewMigration(migrationManifest, { identityDir }); } catch (error) { migration = { count: 0, entries: [], error: error.message }; }
-  const activatedNow = Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, identity));
+  const activatedNow = Boolean(account.state().authenticated && identity && hasCurrentAcceptance(identityDir, 'owner') && hasActivation(identityDir, identity));
   // One protection verdict (2026-11-27, the continuity fix): every
   // surface renders from these same fields — this panel's headline
   // and the menu-bar companion reading /api/review/native-status —
@@ -877,10 +879,10 @@ async function api(req, res, url) {
     const claimed=String(req.headers['x-armor-native-review-token']||'');
     if(!/^[a-f0-9]{64}$/.test(nativeReviewToken||'')||!/^[a-f0-9]{64}$/.test(claimed)||!crypto.timingSafeEqual(Buffer.from(claimed),Buffer.from(nativeReviewToken)))return json(res,403,{ok:false,error:'Native review authorization required.'});
     // The native shell needs the same authoritative state as the panel even
-    // when that state is inactive. This route cannot sit behind entitlement
+    // when that state is inactive. This route cannot sit behind sign-in
     // verification or the companion would infer false from an auth error.
     if(url.pathname==='/api/review/native-status')return json(res,200,{ok:true,...status()});
-    try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
+    try{await account.verifyAccess();}catch{return json(res,403,{ok:false,error:'Sign in and activate before native file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
     const input=await body(req, ['/api/review/native-webtest','/api/review/native-batch','/api/review/native-gate-contact'].includes(url.pathname) ? 2*1024*1024 : undefined);
     if(url.pathname==='/api/review/native-report'){
@@ -1025,7 +1027,7 @@ async function api(req, res, url) {
     } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
   if(req.method==='POST'&&url.pathname==='/api/review/repository-control'){
-    await account.verifyEntitlement();const input=await body(req);
+    await account.verifyAccess();const input=await body(req);
     if(input.action==='pause')repositoryReview.pause();else if(input.action==='resume')repositoryReview.resume();else return json(res,400,{ok:false,error:'Choose pause or resume.'});
     return json(res,200,{ok:true,repositoryJob:repositoryReview.state()});
   }
@@ -1050,26 +1052,26 @@ async function api(req, res, url) {
     try { await account.reserveInstallation(); }
     catch (error) { return json(res, error.status === 409 ? 409 : 403, { ok: false, error: error.message }); }
     const currentIdentity = loadIdentity(identityDir);
-    const alreadyActive = Boolean(currentIdentity && hasCurrentAcceptance(identityDir, 'owner') && hasPaidActivation(identityDir, currentIdentity));
+    const alreadyActive = Boolean(currentIdentity && hasCurrentAcceptance(identityDir, 'owner') && hasActivation(identityDir, currentIdentity));
     let activated;
     try {
-      if (alreadyActive) await account.verifyEntitlement();
+      if (alreadyActive) await account.verifyAccess();
       activated = await activateArmor({
         input,
         alreadyActive,
-        verifyEntitlement: () => account.verifyEntitlement(),
+        verifyAccess: () => account.verifyAccess(),
         ensureIdentity: () => loadIdentity(identityDir) || createIdentity(identityDir, input.label || os.hostname()),
         acceptTerms: () => { if (!hasCurrentAcceptance(identityDir, 'owner')) recordAcceptance(identityDir, 'owner'); },
         migrateCredentials: () => migrationManifest ? migrateCredentials({ identityDir, manifestFile: migrationManifest, allowPlaintextBackup: input.allowPlaintextBackup === true }) : { imported: [] },
         recordFeed: ({ migrated }) => feed('activation', 'Scripture Armor activated', { migrated }),
-        recordPaidActivation: (identity, entitlement) => recordPaidActivation(identityDir, identity, entitlement),
+        recordActivation: (identity, access) => recordActivation(identityDir, identity, access),
       });
     } catch (error) { return json(res, /terms and migration/.test(error.message) ? 400 : 403, { ok: false, error: error.message }); }
     await resumeDeviceChecks('activation');
-    return json(res, 200, { ok: true, activated: true, migrated: activated.migrated, entitlement: activated.entitlement });
+    return json(res, 200, { ok: true, activated: true, migrated: activated.migrated, access: activated.access });
   }
   if (req.method === 'POST' && url.pathname === '/api/review/upload') {
-    try {await account.verifyEntitlement();} catch {return json(res,403,{ok:false,error:'Sign in and activate before file review.'});}
+    try {await account.verifyAccess();} catch {return json(res,403,{ok:false,error:'Sign in and activate before file review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
     if(!/^application\/octet-stream(?:;|$)/i.test(req.headers['content-type']||''))return json(res,415,{ok:false,error:'Upload one file as binary data.'});
     let name;try{name=decodeURIComponent(String(req.headers['x-armor-filename']||''));}catch{return json(res,400,{ok:false,error:'Invalid file name.'});}
@@ -1089,7 +1091,7 @@ async function api(req, res, url) {
     }finally{upload.fill(0);for(const chunk of chunks)chunk.fill(0);device?.start('resume');}
   }
   if(req.method==='POST'&&url.pathname==='/api/review/link') {
-    try{await account.verifyEntitlement();}catch{return json(res,403,{ok:false,error:'Sign in and activate before link review.'});}
+    try{await account.verifyAccess();}catch{return json(res,403,{ok:false,error:'Sign in and activate before link review.'});}
     if(!status().activated)return json(res,409,{ok:false,error:'Activate Scripture Armor first.'});
     const input=await body(req);
     return reviewLinkResponse(input,res);
@@ -1101,13 +1103,24 @@ async function api(req, res, url) {
     return json(res,202,{ok:true,deviceScan:device.state()});
   }
   if (req.method === 'POST' && url.pathname === '/api/code-scan') {
-    try { await account.verifyEntitlement(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate before reading code.' }); }
+    try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate before reading code.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
     try { return json(res, 200, { ok: true, ...await codeScan.act(await body(req, 1024 * 1024)) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
+  if (url.pathname === '/api/live' && ['GET', 'POST'].includes(req.method)) {
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Sign in and activate Scripture Armor first.' });
+    try { return json(res, 200, req.method === 'GET' ? { ok: true, live: liveFeed.state() } : { ok: true, ...liveFeed.tryIt((await body(req)).text) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
+  if (req.method === 'POST' && url.pathname === '/api/sealed') {
+    try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
+    try { return json(res, 200, { ok: true, ...await canaryHome.act(await body(req, 24 * 1024 * 1024)) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
   if (req.method === 'POST' && url.pathname === '/api/scan') {
-    try { await account.verifyEntitlement(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'A verified account and current membership are required.' }); }
+    try { await account.verifyAccess(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'Sign in with your verified account first.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'activate Scripture Armor first' });
     const input = await body(req),run=crypto.randomUUID();
     const targetState = safeTarget(input.path), target = targetState.path;
@@ -1130,7 +1143,7 @@ async function api(req, res, url) {
     return json(res, 200, { ok: true, class: cls, record, rea });
   }
   if (req.method === 'POST' && url.pathname === '/api/clean') {
-    try { await account.verifyEntitlement(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'A verified account and current membership are required.' }); }
+    try { await account.verifyAccess(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'Sign in with your verified account first.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'activate Scripture Armor first' });
     const input = await body(req);
     if (input.confirm !== 'QUARANTINE') return json(res, 400, { ok: false, error: 'clean requires QUARANTINE confirmation' });
@@ -1151,7 +1164,7 @@ async function api(req, res, url) {
 
 const logo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-ronin.png')).toString('base64'); } catch { return ''; } })();
 const reportLogo = (() => { try { return fs.readFileSync(path.join(HERE, 'ui', 'scripture-armor-crest-report.png')).toString('base64'); } catch { return ''; } })();
-const emblemMasks = (() => { const read = name => { try { return fs.readFileSync(path.join(HERE, 'ui', name)).toString('base64'); } catch { return ''; } }; return { knot: read('emblem-knot-mask.png'), network: read('emblem-network-mask.png'), crest: read('emblem-crest-mask.png') }; })(); const html = renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText: TERMS_TEXT, checkout: armorCheckout, version: armorVersion });
+const emblemMasks = (() => { const read = name => { try { return fs.readFileSync(path.join(HERE, 'ui', name)).toString('base64'); } catch { return ''; } }; return { knot: read('emblem-knot-mask.png'), network: read('emblem-network-mask.png'), crest: read('emblem-crest-mask.png') }; })(); const html = renderArmorDashboard({ token, logo, reportLogo, emblemMasks, termsText: TERMS_TEXT, version: armorVersion });
 
 let mutationBusy = false;
 const server = http.createServer(async (req, res) => {
@@ -1166,8 +1179,8 @@ const server = http.createServer(async (req, res) => {
       try { return await api(req, res, url); } finally { mutationBusy = false; }
     }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (req.method === 'GET' && url.pathname === UNCIAL_FONT_ROUTE) {
-      const font = readUncialFont();
+    if (req.method === 'GET' && FONT_ROUTES.has(url.pathname)) {
+      const font = readFont(FONT_ROUTES.get(url.pathname));
       if (!font) { res.writeHead(404); return res.end('not found'); }
       res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': font.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       return res.end(font);
@@ -1177,8 +1190,8 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>{device?.start('installation');gatePoller?.start();});
-server.on('close',()=>{repositoryReview.close();gatePoller?.stop();void device?.stop();});
+server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();});
+server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();void device?.stop();});
 if (options.autoInstallFirewall === true && process.platform === 'darwin') {
   server.once('listening', () => {
     let refreshing = false;

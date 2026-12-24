@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// The stored names keep their old "paid" spelling so installations activated
+// before Armor became free stay activated. They no longer mean a payment.
 const SCHEMA = 'ronin.scripture-armor-paid-activation/v1';
 const FILE = 'paid-activation.json';
 
@@ -11,15 +13,15 @@ function canonical(record) {
 
 function markerPath(identityDir) { return path.join(identityDir, FILE); }
 
-export function recordPaidActivation(identityDir, identity, entitlement, at = new Date().toISOString()) {
+export function recordActivation(identityDir, identity, access, at = new Date().toISOString()) {
   const record = {
     schema: SCHEMA,
     product: 'scripture-armor',
     signFp: identity.signFp,
     sealFp: identity.sealFp,
     activatedAt: at,
-    entitlementVerifiedAt: entitlement.verifiedAt,
-    entitlementTermEnd: entitlement.term.endsAt,
+    entitlementVerifiedAt: access.verifiedAt,
+    entitlementTermEnd: access.term.endsAt,
   };
   record.signature = crypto.sign(null, Buffer.from(canonical(record)), identity.signPriv).toString('base64url');
   fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 });
@@ -31,7 +33,7 @@ export function recordPaidActivation(identityDir, identity, entitlement, at = ne
   return record;
 }
 
-export function loadPaidActivation(identityDir, identity) {
+export function loadActivation(identityDir, identity) {
   const file = markerPath(identityDir);
   try {
     const stat = fs.lstatSync(file);
@@ -47,4 +49,4 @@ export function loadPaidActivation(identityDir, identity) {
   } catch { return null; }
 }
 
-export function hasPaidActivation(identityDir, identity) { return Boolean(identity && loadPaidActivation(identityDir, identity)); }
+export function hasActivation(identityDir, identity) { return Boolean(identity && loadActivation(identityDir, identity)); }
