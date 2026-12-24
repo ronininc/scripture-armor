@@ -930,7 +930,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
       chooseNativeReviewFile()
       return
     }
-    if url.scheme == "scripture-armor" && url.host == "choose-file" {
+    if url.scheme == "scripture-armor" && (url.host == "choose-file" || url.host == "choose-code-folder") {
       decisionHandler(.cancel)
       guard navigationAction.navigationType == .linkActivated,
             navigationAction.sourceFrame.isMainFrame,
@@ -938,15 +938,16 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
             current.host == dashboardURL.host, current.port == dashboardURL.port,
             current.scheme == "http" else { return }
       let panel = NSOpenPanel()
-      panel.title = "Choose a file for Armor and Ghidra analysis"
-      panel.canChooseFiles = true
-      panel.canChooseDirectories = false
+      let wantsFolder = url.host == "choose-code-folder"
+      panel.title = wantsFolder ? "Choose the code folder to read" : "Choose a file for Armor and Ghidra analysis"
+      panel.canChooseFiles = !wantsFolder
+      panel.canChooseDirectories = wantsFolder
       panel.allowsMultipleSelection = false
       panel.beginSheetModal(for: window) { [weak self] response in
         guard response == .OK, let selected = panel.url,
               let self, let base = self.dashboardURL,
               var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
-        components.queryItems = [URLQueryItem(name: "native", value: "1"), URLQueryItem(name: "selectedFile", value: selected.path)]
+        components.queryItems = [URLQueryItem(name: "native", value: "1"), URLQueryItem(name: wantsFolder ? "codeFolder" : "selectedFile", value: selected.path)]
         guard let selectedURL = components.url else { return }
         self.webView.load(URLRequest(url: selectedURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
       }

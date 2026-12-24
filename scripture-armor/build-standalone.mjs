@@ -70,6 +70,8 @@ export const SOURCE_COMPONENTS = [
   // sequence — unlisted, the bundle dies at import, same rule
   // as every module above.
   'arsenal-runner.mjs', 'arsenal-boundary.mjs', 'probe-policy.mjs',
+  // Repeat-until-clean code scan and bug reports (dashboard.mjs imports them).
+  'code-scan-loop.mjs', 'code-scan-controls.mjs', 'live-source.mjs', 'bounty.mjs',
   'local-model-analysis.mjs',
   // Green-up belt output (2026-11-27): data-form invocation
   // templates the runner loads at startup, one per belt-verified

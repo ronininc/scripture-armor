@@ -20,6 +20,7 @@ import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
 import {runArsenalPass, arsenalHumanGateAccepted} from './arsenal-runner.mjs';
+import {createCodeScanController} from './code-scan-controls.mjs';
 import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -425,6 +426,7 @@ function feed(type, message, extra = {}) {
 const TOOL_IDS=new Map(TOOL_REGISTRY.tools.map(tool=>[tool.id,tool]));
 // SCAN page progress bar / percent / ETA: real units only (web-test stages +
 // one unit per bound arsenal tool). See scan-progress.mjs.
+const codeScan=createCodeScanController({identityDir,feed:(type,message)=>feed(type,message),exclusive:operation=>exclusiveAnalysis(operation)});
 const scanProgress=createScanProgress({boundTools:TOOL_REGISTRY.tools.filter(tool=>tool.toolPath).length});
 const TOOL_STAGES=new Set(TOOL_REGISTRY.stages.map(stage=>stage.id));
 const TOOL_STATES=new Set(['started','completed','skipped','failed']);
@@ -556,6 +558,7 @@ function status() {
     verdict,
     repositoryReview:repositoryReview.state(),
     scanProgress:scanProgress.state(),
+    codeScan:codeScan.state(),
     gateScanners: gateScanner.state(),
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: machineLabel(identity),
@@ -1096,6 +1099,12 @@ async function api(req, res, url) {
     await resumeDeviceChecks('manual');
     if(!account.state().authenticated||Date.now()>=deviceLeaseUntil)return json(res,403,{ok:false,error:'Sign in and activate this installation before analysis.'});
     return json(res,202,{ok:true,deviceScan:device.state()});
+  }
+  if (req.method === 'POST' && url.pathname === '/api/code-scan') {
+    try { await account.verifyEntitlement(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate before reading code.' }); }
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
+    try { return json(res, 200, { ok: true, ...await codeScan.act(await body(req, 1024 * 1024)) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/scan') {
     try { await account.verifyEntitlement(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'A verified account and current membership are required.' }); }

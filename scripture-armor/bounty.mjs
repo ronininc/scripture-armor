@@ -32,7 +32,7 @@ const INFO = {
   'memory-safety': ['Memory corruption', 'CWE-120', 'AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H', 'Data is copied without a size limit. Longer data than expected overwrites nearby memory.'],
   'format-string': ['Format string flaw', 'CWE-134', 'AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H', 'Outside text is used as a format, which can read or change memory.'],
   'tls-off': ['Certificate check disabled', 'CWE-295', 'AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N', 'The connection accepts any certificate, so someone on the network path could read or change it.', true],
-  'ci-config': ['Build pipeline takes untrusted input', 'CWE-829', 'AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N', 'A stranger’s pull request or issue can influence the build and what it has access to.'],
+  'ci-config': ['Build pipeline takes untrusted input', 'CWE-829', 'AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N', 'A stranger’s pull request or issue can influence the build and what it has access to.'],
   'cloud-config': ['Exposed cloud resource', 'CWE-284', 'AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N', 'The resource can be reached from anywhere.', true],
 };
 const THEORY = new Set(['quantum-crypto', 'old-tls', 'weak-hash', 'weak-cipher', 'static-iv', 'timing-compare', 'cookie', 'unpinned-dependency', 'container-config', 'k8s-config', 'server-config', 'debug-on', 'csrf-off', 'regex-injection', 'hidden-error', 'exposed-listener', 'file-permissions', 'privilege-config']);
