@@ -7,7 +7,7 @@ const installationProvider = () => ({ installationId: 'c'.repeat(64), installati
 const NOW = Math.floor(Date.now() / 1000), EMAIL = 'member@example.test', PASSWORD = 'synthetic-long-password', OTP = '12345678', COOKIE = `ronin_armor=${'a'.repeat(64)}`;
 const response = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 function fixture() {
-  const seen = []; let expire = false, denyEntitlement = false;
+  const seen = []; let expire = false, denyEntitlement = false, revoked = false;
   const fetchImpl = async (url, options) => {
     seen.push({ url, options, body: options.body ? JSON.parse(options.body) : null });
     assert.equal(new URL(url).origin, 'https://www.ronininc.org'); assert.equal(options.redirect, 'manual');
@@ -18,12 +18,12 @@ function fixture() {
       return response({ ok: true, mfaVerified: true, member: { email: EMAIL, paid: false } }, 200, { 'set-cookie': `${COOKIE}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200` });
     }
     if (action === 'me') return expire ? response({ ok: false, member: null }, 401) : response({ ok: true, mfaVerified: true, member: { email: EMAIL, paid: false, mfa_verified_at: NOW } });
-    if (action === 'check') return response({ ok: true, active: true, installationId: JSON.parse(options.body).installationId, quotaReservationOnly: true, deviceAdmissionGranted: false });
+    if (action === 'check') return revoked ? response({ ok: false, error: 'revoked' }, 403) : response({ ok: true, active: true, installationId: JSON.parse(options.body).installationId, quotaReservationOnly: true, deviceAdmissionGranted: false });
     if (action === 'entitlement') return denyEntitlement ? response({ ok: false }, 403) : response({ schema: 'ronin.armor-entitlement/v1', product: 'scripture-armor', entitled: true, verifiedAt: NOW, term: { startsAt: NOW - 1, endsAt: NOW + 3600 }, discordAccess: 'separate_verified_admission_required' });
     if (action === 'logout') return response({ ok: true });
     throw new Error('unexpected remote route');
   };
-  return { seen, fetchImpl, expire: () => { expire = true; }, denyEntitlement: () => { denyEntitlement = true; } };
+  return { seen, fetchImpl, revoke: () => { revoked = true; }, expire: () => { expire = true; }, denyEntitlement: () => { denyEntitlement = true; } };
 }
 test('password + email OTP establish private cookie, then fresh me + entitlement; public state omits every secret', async () => {
   const f = fixture(), account = createArmorAccountSession({ installationProvider, fetchImpl: f.fetchImpl, now: () => NOW });
@@ -95,22 +95,20 @@ test('trusted entitlement call has a hard deadline even if injected transport ig
   await assert.rejects(verifyArmorEntitlement({}, { requestCookie: COOKIE, requireAccountSession: true, timeoutMs: 25, fetchImpl: async () => new Promise(() => {}) }), /unavailable/);
 });
 
-test('real session transport + activation flow cannot create identity or migrate before OTP and fresh entitlement', async () => {
+test('real session transport + activation flow cannot create identity or migrate before OTP and fresh account check', async () => {
   const f = fixture(), account = createArmorAccountSession({ installationProvider, fetchImpl: f.fetchImpl, now: () => NOW }), effects = [];
-  const activate = () => activateArmor({ input: { acceptTerms: true, confirmMigration: true }, alreadyActive: false, verifyEntitlement: () => account.verifyEntitlement(),
+  const activate = () => activateArmor({ input: { acceptTerms: true, confirmMigration: true }, alreadyActive: false, verifyAccess: () => account.verifyAccess(),
     ensureIdentity: () => { effects.push('identity'); return { id: 'fixture' }; }, acceptTerms: () => effects.push('terms'),
-    migrateCredentials: () => { effects.push('migration'); return { imported: [] }; }, recordFeed: () => effects.push('feed'), recordPaidActivation: () => effects.push('paid-marker') });
+    migrateCredentials: () => { effects.push('migration'); return { imported: [] }; }, recordFeed: () => effects.push('feed'), recordActivation: () => effects.push('marker') });
   await assert.rejects(activate()); assert.deepEqual(effects, []);
   await account.login({ email: EMAIL, password: PASSWORD }); await assert.rejects(activate()); assert.deepEqual(effects, []);
   await assert.rejects(account.verify({ code: '00000000' })); await assert.rejects(activate()); assert.deepEqual(effects, []);
   await account.verify({ code: OTP }); await activate();
-  assert.deepEqual(effects, ['identity','terms','migration','feed','paid-marker']);
+  assert.deepEqual(effects, ['identity','terms','migration','feed','marker']);
   const g = fixture(), denied = createArmorAccountSession({ installationProvider, fetchImpl: g.fetchImpl, now: () => NOW });
-  await denied.login({ email: EMAIL, password: PASSWORD }); await denied.verify({ code: OTP }); g.denyEntitlement();
-  await assert.rejects(activateArmor({ input: { acceptTerms: true, confirmMigration: true }, verifyEntitlement: () => denied.verifyEntitlement(), ensureIdentity: () => { throw new Error('must never execute'); } }));
-  // Same doctrine as above: activation is refused (ensureIdentity never ran),
-  // but the denial alone does not revoke the verified login.
-  assert.equal(denied.state().authenticated, true);
+  await denied.login({ email: EMAIL, password: PASSWORD }); await denied.verify({ code: OTP }); g.revoke();
+  await assert.rejects(activateArmor({ input: { acceptTerms: true, confirmMigration: true }, verifyAccess: () => denied.verifyAccess(), ensureIdentity: () => { throw new Error('must never execute'); } }));
+  assert.equal(denied.state().authenticated, false);
 });
 
 test('entitlement verification defaults to requiring a trusted MFA cookie; legacy body credentials cannot opt out', async () => {

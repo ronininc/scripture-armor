@@ -217,6 +217,16 @@ export function createArmorAccountSession({ fetchImpl = globalThis.fetch, timeou
       return takeChallenge(await request('resend', { email: previous.email, purpose: previous.purpose, password: password(input.password) }, null), previous.email, previous.purpose);
     },
     ensureAuthenticated,
+    // Armor is free. Access needs a verified email session and an installation
+    // that has not been revoked; nothing asks whether anyone has paid. Access
+    // never outlives the session it came from.
+    async verifyAccess() {
+      await ensureAuthenticated();
+      await installationRequest('check');
+      const at = now();
+      return Object.freeze({ schema: 'scripture-armor.account-access/1', product: 'scripture-armor', verifiedAt: at, term: Object.freeze({ startsAt: at, endsAt: sessionExpiresAt }) });
+    },
+    // Only the firewall's signed vendor updates still use this.
     async verifyEntitlement() {
       await ensureAuthenticated();
       // Billing/capacity availability is not authentication revocation. Keep

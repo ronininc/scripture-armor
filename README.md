@@ -37,7 +37,7 @@ Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
 
 **Price:** Armor is free. Ronin Inc charges only if you want us to set it up and configure it for you.
 
-> The app, the licence files and `docs/` still describe the earlier paid membership, and current builds still check for it when you activate. They have not been changed to match yet. The licence files are the terms in force until they are updated. See [License](#license).
+> A verified email account is all activation needs; the app no longer checks for payment. The licence files and `docs/` still describe the earlier paid membership and have not been changed to match yet. The licence files are the terms in force until they are updated. See [License](#license).
 
 *How it works — the mechanism, for the technical reader — is documented below.*
 
@@ -955,7 +955,7 @@ report tests on both macOS and Linux for every change.
 | Top level | [PolyForm Noncommercial 1.0.0](LICENSE), with the [AI Exclusion Rider](AI-EXCLUSION.md) |
 | `scripture-armor/` | [Proprietary](scripture-armor/LICENSE). No licence is granted by having a copy. |
 
-Ronin Inc charges only for setting Armor up and configuring it for you. The app, the licence files and `docs/` still describe the earlier paid membership, and current builds still check for it when you activate. They have not been changed to match yet.
+Ronin Inc charges only for setting Armor up and configuring it for you. A verified email account is all activation needs; the app no longer checks for payment. The licence files and `docs/` still describe the earlier paid membership and have not been changed to match yet.
 
 Versions published before the licence change were released under the
 Apache License 2.0 and remain available under those terms.

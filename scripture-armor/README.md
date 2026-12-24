@@ -51,8 +51,8 @@ node dashboard.mjs
 ```
 
 The first screen requires your account password and the eight-digit code sent
-to your registered email. A fresh server-verified entitlement precedes activation;
-returning from checkout does not authenticate or activate this installation.
+to your registered email. That verified account is all activation needs: Armor is free
+and nothing checks for payment. An ended session or a revoked device still locks it.
 If the Ronin Launcher supplies a `scripture-armor.credential-migration/1`
 manifest, the UI previews its item count and imports those named credentials
 on activation. Originals stay in place unless you separately consent to the
@@ -921,8 +921,8 @@ need a Mac or a running account service.
 ## License
 
 See `LICENSE` for the terms in force. Ronin Inc charges only for setting Armor up
-and configuring it for you. The licence text and the activation check in current
-builds still describe the earlier paid membership and have not been changed to
+and configuring it for you. The app no longer checks for payment. The licence
+text still describes the earlier paid membership and has not been changed to
 match yet. What you wrap in the armor stays yours.
 
 ## Origin

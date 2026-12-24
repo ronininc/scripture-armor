@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { refreshBundleManifest, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'paid-activation.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
+const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
 
 test('release signing refreshes Mach-O hashes only, and refuses a changed file set', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-manifest-refresh-'));
