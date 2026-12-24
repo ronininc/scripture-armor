@@ -47,6 +47,12 @@ function fixtureRoot() {
   write(t('pyt', 'pyt', '__init__.py'), '', 0o644);
   write(t('pyt', 'pyt', 'helper.py'), 'def usage():\n    return "usage: pyt"\n', 0o644);
   write(t('pyt', 'setup.py'), 'if __name__ == "__main__":\n    open(__file__ + ".built", "w").write("x")\n', 0o644);
+  // Node is what every registered tool runs on. This one tries to write into its own tree.
+  write(t('nodewriter', 'nodewriter.mjs'), `import fs from 'node:fs';
+let own = 'WROTE'; try { fs.writeFileSync(new URL('./self-file', import.meta.url), 'x'); } catch (e) { own = 'refused ' + e.code; }
+fs.writeFileSync('./cwd-file', 'x');
+console.log('usage: nodewriter, own tree ' + own);
+`, 0o644);
   // Declared entry pointing at a build script is refused.
   write(t('declared', 'build.sh'), BUILD_SH);
   // A templated (real-run) tool: colosseum-f-001 runs [entry, url].
@@ -88,12 +94,20 @@ test('callable check and arsenal pass leave every tool tree byte-for-byte unchan
       assert.equal(run.called, 0);
       for (const t of TOOLS) { assert.equal(records[t.id][0], 'skipped', t.id); assert.match(records[t.id][1], /probe-only/, t.id); }
     }
-    // The sandboxed launcher itself still protects the tree: run the ones that write.
+    // The sandboxed launcher itself still protects the tree.
     const mac = process.platform === 'darwin';
+    const launch = (id, tool) => {
+      const entry = probeEntryPoint(path.join(root, 'tools', id), tool);
+      return runOnce([...entry.argv, '--help'], { armorRoot: root, entry, timeoutMs: 8000, outputCap: 8192 });
+    };
+    const node = await launch('nodewriter', { entry: { argv: ['node', 'nodewriter.mjs'] } });
+    if (mac) assert.match(node.out, /usage: nodewriter, own tree refused E(PERM|ACCES)/);
+    else assert.match(node.refused, /macOS-only/);
+    // Shell and Python fixtures: macOS may refuse to start a shell at all under
+    // this profile. Whether they start or not, the tree must not change.
     for (const id of ['mixed', 'writer', 'pyt']) {
-      const entry = probeEntryPoint(path.join(root, 'tools', id));
-      const r = await runOnce([...entry.argv, '--help'], { armorRoot: root, entry, timeoutMs: 8000, outputCap: 8192 });
-      if (mac) { assert.ok(!r.refused, r.refused); assert.match(r.out, /usage/, id); } else assert.match(r.refused, /macOS-only/);
+      const r = await launch(id);
+      if (mac) { assert.ok(!r.refused, r.refused); assert.equal(r.escaped, false, id); } else assert.match(r.refused, /macOS-only/);
     }
     // Off macOS the tools are not started, so the tree cannot change.
     assert.deepEqual(snapshot(root), before);
