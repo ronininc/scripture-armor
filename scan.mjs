@@ -749,9 +749,24 @@ function ghidraVersion(home) {
   return `ghidra ${path.basename(home)}`;
 }
 
-function spawnWithTimeout(cmd, args, { timeoutMs, env, cwd }) {
+// Ghidra, Java and UPX read the owner's files, so they run with no network.
+// Ghidra looks up this computer's name on every start and can be configured to
+// fetch debug symbols from public servers; neither may happen here. With no OS
+// way to cut the network the engine is refused. `parentSandboxed` is only for
+// a caller whose own OS sandbox already denies the network.
+export function offlineCommand(cmd, args, { platform = process.platform, exists = fs.existsSync, uid = process.getuid?.(), parentSandboxed = false } = {}) {
+  if (parentSandboxed) return [cmd, ...args];
+  if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) return ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', cmd, ...args];
+  if (platform === 'linux' && exists('/usr/bin/unshare')) return ['/usr/bin/unshare', ...(uid === 0 ? [] : ['--map-root-user']), '--net', '--', cmd, ...args];
+  const e = new Error('ENGINE_OFFLINE_UNAVAILABLE: this system has no way to run the analysis engine without a network; the scan was not run');
+  e.code = 'ENGINE_OFFLINE_UNAVAILABLE';
+  throw e;
+}
+
+export function spawnEngine(cmd, args, { timeoutMs, env, cwd, parentSandboxed = false }) {
+  const [bin, ...argv] = offlineCommand(cmd, args, { parentSandboxed });
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(bin, argv, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '', timedOut = false;
     proc.stdout.on('data', (d) => { out += d; if (out.length > 4 * 1024 * 1024) out = out.slice(-4 * 1024 * 1024); });
     proc.stderr.on('data', (d) => { err += d; if (err.length > 4 * 1024 * 1024) err = err.slice(-4 * 1024 * 1024); });
@@ -786,7 +801,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
     const scriptDir = path.join(HERE, 'ghidra-scripts');
     const env = { ...process.env };
     if (jdk) env.JAVA_HOME = jdk;
-    const res = await spawnWithTimeout(gh.headless, [
+    const res = await spawnEngine(gh.headless, [
       path.join(work, 'proj'), 'ScanProj',
       '-import', staged,
       '-scriptPath', scriptDir,

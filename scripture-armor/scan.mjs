@@ -523,9 +523,25 @@ function ghidraVersion(home) {
   return `ghidra ${path.basename(home)}`;
 }
 
-function spawnWithTimeout(cmd, args, { timeoutMs, env, cwd }) {
+// Ghidra, Java and UPX read the owner's files, so they run with no network.
+// Ghidra looks up this computer's name on every start and can be configured to
+// fetch debug symbols from public servers; neither may happen here. With no OS
+// way to cut the network the engine is refused. `parentSandboxed` is only for
+// review-worker.mjs, whose own OS sandbox already denies the network and does
+// not allow a second one inside it.
+export function offlineCommand(cmd, args, { platform = process.platform, exists = fs.existsSync, uid = process.getuid?.(), parentSandboxed = false } = {}) {
+  if (parentSandboxed) return [cmd, ...args];
+  if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) return ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', cmd, ...args];
+  if (platform === 'linux' && exists('/usr/bin/unshare')) return ['/usr/bin/unshare', ...(uid === 0 ? [] : ['--map-root-user']), '--net', '--', cmd, ...args];
+  const e = new Error('ENGINE_OFFLINE_UNAVAILABLE: this system has no way to run the analysis engine without a network; the scan was not run');
+  e.code = 'ENGINE_OFFLINE_UNAVAILABLE';
+  throw e;
+}
+
+export function spawnEngine(cmd, args, { timeoutMs, env, cwd, parentSandboxed = false }) {
+  const [bin, ...argv] = offlineCommand(cmd, args, { parentSandboxed });
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(bin, argv, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '', timedOut = false;
     proc.stdout.on('data', (d) => { out += d; if (out.length > 4 * 1024 * 1024) out = out.slice(-4 * 1024 * 1024); });
     proc.stderr.on('data', (d) => { err += d; if (err.length > 4 * 1024 * 1024) err = err.slice(-4 * 1024 * 1024); });
@@ -559,7 +575,7 @@ export function exporterCaps(policy) {
 // Runs the exporter over a staged COPY of the target (the original is
 // never handed to the JVM). Workdir lives under <store>/scan-work/<uuid>/
 // (0700) and is wiped on every exit path — pass, fail, and timeout.
-export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
+export async function runGhidraExporter(targetAbs, { policy, storeDir, parentSandboxed = false }) {
   const gh = findGhidra(policy);
   if (!gh) {
     const e = new Error('GHIDRA_NOT_FOUND: no Ghidra installation found (set scan.ghidra_home in policy.json or SCRIPTURE_GHIDRA_HOME) — binary scan fails closed');
@@ -582,7 +598,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
     const env = { ...process.env };
     if (jdk) env.JAVA_HOME = jdk;
     const caps = exporterCaps(policy);
-    const res = await spawnWithTimeout(gh.headless, [
+    const res = await spawnEngine(gh.headless, [
       path.join(work, 'proj'), 'ScanProj',
       '-import', staged,
       '-scriptPath', scriptDir,
@@ -590,7 +606,7 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir }) {
       `cap.strings=${caps.strings}`, `cap.paths=${caps.paths}`, `cap.sites=${caps.sites}`, `cap.decompile=${caps.decompile}`,
       '-deleteProject',
       '-analysisTimeoutPerFile', String(timeoutS),
-    ], { timeoutMs: timeoutS * 1000, env, cwd: work });
+    ], { timeoutMs: timeoutS * 1000, env, cwd: work, parentSandboxed });
     if (res.timedOut) {
       const e = new Error(`scan-timeout: Ghidra analysis exceeded ${timeoutS}s — verdict unscanned-engine-error`);
       e.code = 'ENGINE_TIMEOUT';
@@ -871,7 +887,7 @@ export function findUpx(policy) {
 // decompressor, not an executor: the target is never run. The original
 // file is never handed to upx (a copy is), and the workdir is wiped by
 // the caller's finally on every path.
-async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir }) {
+async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir, parentSandboxed = false }) {
   const workRoot = path.join(storeDir, 'scan-work');
   fs.mkdirSync(workRoot, { recursive: true, mode: 0o700 });
   const work = path.join(workRoot, `upx-${crypto.randomUUID()}`);
@@ -882,7 +898,7 @@ async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir }) {
     const out = path.join(work, 'unpacked.bin');
     fs.copyFileSync(targetAbs, copy);
     const timeoutMs = Math.min(policy?.scan?.timeout_s ?? 600, 300) * 1000;
-    const res = await spawnWithTimeout(upxBin, ['-d', '-o', out, copy], { timeoutMs, env: { ...process.env }, cwd: work });
+    const res = await spawnEngine(upxBin, ['-d', '-o', out, copy], { timeoutMs, env: { ...process.env }, cwd: work, parentSandboxed });
     if (res.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size === 0) {
       const tail = (res.err || res.out || '').trim().split('\n').filter(Boolean).slice(-2).join(' ');
       return { error: `upx -d exited ${res.code}${tail ? `: ${tail.slice(0, 300)}` : ''}`, cleanup };
@@ -893,10 +909,10 @@ async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir }) {
   }
 }
 
-export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) {
+export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha, parentSandboxed = false }) {
   const started = new Date().toISOString();
   const t0 = Date.now();
-  const first = await runGhidraExporter(targetAbs, { policy, storeDir });
+  const first = await runGhidraExporter(targetAbs, { policy, storeDir, parentSandboxed });
   const engineVersion = first.engineVersion;
   let normalized = normalizeBinaryFindings(first.obs, targetSha, storeDir, first.caps);
   let findings = normalized.findings;
@@ -916,10 +932,10 @@ export async function scanBinaryFile(targetAbs, { policy, storeDir, targetSha })
     // the loader stub never earns a pass for the program inside.
     const upxBin = findUpx(policy);
     let unpacked = null;
-    if (upxBin) unpacked = await tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir });
+    if (upxBin) unpacked = await tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir, parentSandboxed });
     if (unpacked && unpacked.path) {
       try {
-        const second = await runGhidraExporter(unpacked.path, { policy, storeDir });
+        const second = await runGhidraExporter(unpacked.path, { policy, storeDir, parentSandboxed });
         const n2 = normalizeBinaryFindings(second.obs, targetSha, storeDir, second.caps);
         findings = n2.findings;
         shortfalls = [...shortfalls, ...(n2.shortfalls || [])];
@@ -983,7 +999,7 @@ export function dataRecord(targetSha) {
 // One entry point for callers: classify + scan a file on disk.
 // Returns { cls, record|null } — record is null only when the caller
 // explicitly declines scanning (data class under --no-scan semantics).
-export async function scanFile(targetAbs, { policy, storeDir }) {
+export async function scanFile(targetAbs, { policy, storeDir, parentSandboxed = false }) {
   const fd = fs.openSync(targetAbs, 'r');
   let head;
   try {
@@ -1005,7 +1021,7 @@ export async function scanFile(targetAbs, { policy, storeDir }) {
     const text = fs.readFileSync(targetAbs, 'utf8');
     return { cls, record: scanSourceText(text, path.basename(targetAbs), targetSha) };
   }
-  return { cls, record: await scanBinaryFile(targetAbs, { policy, storeDir, targetSha }) };
+  return { cls, record: await scanBinaryFile(targetAbs, { policy, storeDir, targetSha, parentSandboxed }) };
 }
 
 // ---------------------------------------------------------------------------
