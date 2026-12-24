@@ -3,7 +3,6 @@ package org.ronininc.scripturearmor.companion
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.CheckBox
@@ -134,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         try {
             val bytes = vault.read(name) ?: return
             photoName = name
-            binding.preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            binding.preview.setImageBitmap(PhotoTurn.upright(bytes))
         } catch (_: Exception) {
             toast(getString(R.string.photo_unreadable))
         }

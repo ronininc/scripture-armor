@@ -46,7 +46,7 @@ class PhoneVault internal constructor(private val dir: File, private val key: ()
     /** Null when there is no such record. Throws [VaultUnreadable] rather than pretend it is empty. */
     @Synchronized
     fun read(name: String): ByteArray? {
-        if (!file(name).exists()) return null
+        if (!kept(name)) return null
         try {
             val blob = AtomicFile(file(name)).readFully()
             check(blob.size >= MAGIC.size + NONCE + TAG && blob.copyOf(MAGIC.size).contentEquals(MAGIC)) { "not a vault record" }
@@ -62,18 +62,21 @@ class PhoneVault internal constructor(private val dir: File, private val key: ()
     @Synchronized
     fun delete(name: String) = AtomicFile(file(name)).delete()
 
-    fun names(): List<String> = dir.list().orEmpty().filter { it.endsWith(SUFFIX) }.map { it.removeSuffix(SUFFIX) }.sorted()
+    fun names(): List<String> = dir.list().orEmpty().map { it.removeSuffix(BACKUP) }.filter { it.endsWith(SUFFIX) }.map { it.removeSuffix(SUFFIX) }.distinct().sorted()
 
     /** Moves a file an older version saved in the clear. It is removed only after the sealed copy reads back the same. */
     @Synchronized
     fun adopt(plain: File, name: String) {
         if (!plain.isFile) return
         val bytes = plain.readBytes()
-        if (!file(name).exists()) write(name, bytes)
+        if (!kept(name)) write(name, bytes)
         else if (!read(name).contentEquals(bytes)) { plain.delete(); return }   // the sealed copy is newer
         check(read(name).contentEquals(bytes)) { "$name did not read back" }
         check(plain.delete()) { "the old unsealed copy could not be removed" }
     }
+
+    /** Android 9 and older can leave only the backup when a save is cut off. AtomicFile puts it back on the next read. */
+    private fun kept(name: String) = file(name).let { it.exists() || File(it.path + BACKUP).exists() }
 
     private fun file(name: String): File {
         require(name.matches(Regex("[a-z0-9][a-z0-9.-]{0,80}")) && !name.contains("..")) { "bad record name" }
@@ -86,6 +89,7 @@ class PhoneVault internal constructor(private val dir: File, private val key: ()
         private const val TRANSFORM = "AES/GCM/NoPadding"
         private const val ALIAS = "scripture-armor-phone-vault"
         private const val SUFFIX = ".sealed"
+        private const val BACKUP = ".bak"
         private const val NONCE = 12
         private const val TAG = 16
         private val MAGIC = "SAV1".toByteArray()
