@@ -6,17 +6,89 @@
 
 Scripture Armor seals what matters into packages that stay unreadable to everyone but their owner. A sealed package doesn't open on a stranger's machine, doesn't open because someone holds the file, and doesn't open because a password leaked — there is no password. It opens where its owner sealed it, when the owner approves, and it can prove it hasn't been touched: alter a byte and the seal says so. A compromised machine knocks on a sealed door; it doesn't become the door. You don't need a password or a lock and key — for a door that no one can find.
 
-**Public macOS download: Scripture Armor 1.3.0 for Apple silicon.** Use the [product page](https://ronininc.org/scripture-armor) or [signed update manifest](https://ronininc.org/armor/latest.json). The public DMG was fetched and matched the manifest SHA-256; this verifies artifact delivery, not clean-install acceptance or active firewall enforcement.
+**Download:** [Scripture Armor 1.3.0 for Apple silicon Macs](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.0) is the current release, signed and notarized. [1.3.4](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.4) is a scan-only preview. The Find Flaws tab below is newer than both and is not in a released app yet.
 
-**What's in this checkout:** the private Armor source, including the seal/restore CLI, vault daemon and approval flow, scanning and review modules, macOS service scripts, and test suites. The public DMG and deployed update endpoint are separate release artifacts. Do not infer the served installer version from this checkout's `package.json`.
+**What Armor does**
 
-The [Ronin Skill Library](https://github.com/ronininc/ronin-skill-library) is a separate, free resource. Its access does not change Scripture Armor membership or activation.
+- **Seals** files and whole repositories so only their matching copy can open them, with your approval each time.
+- **Reads code for security flaws** and drafts one bug report per finding.
+- **Reviews files, links and programs** in a sandbox before you trust them.
+- **Filters DNS** for your devices.
 
-**Status:** Scripture Armor is private and commercial. The download is public; activation is application-gated — you apply to Ronin Inc, you're screened, and membership details are shared after review: ronininc.org/scripture-armor. (Versions published before the licence change were released under Apache 2.0 and remain available under those terms; current versions are not open source.)
+**What's in this repository**
+
+| Path | What it holds |
+|---|---|
+| `scripture-armor/` | The desktop product: owner panel, scanner box, sandboxes, installers for macOS, Linux and Windows |
+| top level (`armor.mjs`, `vaultd.mjs`, …) | The command-line tools and vault daemon |
+| `lib/` | Shared engines, including REA |
+| `android/companion/` | The Android companion app |
+| `docs/` | Technical brief, security reviews, DNS Shield and custody notes |
+
+Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
+
+**Status:** the source is public to read; the product is commercial. You apply to Ronin Inc, you're screened, and membership details are shared after review: [ronininc.org/scripture-armor](https://ronininc.org/scripture-armor). See [License](#license) for the terms on each part.
 
 *How it works — the mechanism, for the technical reader — is documented below.*
 
 ---
+
+## Find Flaws: read code and write bug reports
+
+The **FIND FLAWS** tab reads code for security flaws, again and again, until
+nothing new turns up. It only reads. Nothing is attacked, changed or run.
+
+1. **Pick what to read.** A code folder, or a live address that is in scope for
+   a bug bounty program. Source, dependencies, app and infrastructure files
+   (Docker, Kubernetes, Terraform, CI, nginx) and archives are all read.
+2. **Confirm the program's rules.** Paste the program page. Armor picks out the
+   scope, speed limit, required headers and what is not eligible, and you
+   confirm with a button. Needed for live addresses and for reports.
+3. **Let it run.** It stops when several full passes in a row find nothing new,
+   at your time limit, or when you press Stop.
+4. **Finish the reports.** Each bug gets its own draft: where the flaw is, how
+   someone could get in, the impact and the fix. A draft unlocks only after you
+   record how you reproduced it. Armor never submits anything.
+
+On a live site Armor's own fetcher reads what every visitor is served (pages,
+scripts and source maps), at the program's speed limit and never above two
+requests a second. It sends no forms or made-up values and skips links that
+might do something. The tools only see the copies.
+
+From a terminal:
+
+```sh
+cd scripture-armor
+node code-scan-loop.mjs /full/path/to/project --minutes 15 --clean 2
+```
+
+**How well it works.** Measured on small projects with planted flaws that were
+written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
+flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
+projects. "No more found" never means "no bugs exist". It does not read
+compiled programs, and it does not look up known-vulnerable package versions.
+
+## The 274 tools, and the probe-only rule
+
+Every registered tool may look; none may attack, leave its sandbox or reach
+another program. `probe-policy.mjs` allows tools by name and refuses all
+others, and no tool process can be given a network.
+
+| Tools | What they are |
+|---|---|
+| 269 | Ronin's own read-only analyzers. They run only inside the sealed scanner box. |
+| 3 | Built-in reading stages: source, REA and format inspection |
+| 1 | Binary analysis with Ghidra (and UPX). Outside programs, run locally with their network cut off. |
+| 1 | The execution pass: runs an uploaded program inside a sealed sandbox. macOS only. |
+
+Only 18 of the 274 can find flaws in code. The other analyzers look for traces
+of named hacking tools. No third-party hacking tool is run or included.
+
+The scanner box uses Seatbelt on macOS and namespaces on Linux. Files cross
+into it, and results out of it, sealed with the same post-quantum format as
+packages. With no such sandbox available, nothing runs. Binary analysis is
+refused on Windows, because its network cannot be cut off there yet. Details
+and test results: `ARCHITECTURE.md` in `scripture-armor/tools/ronin/scanner-box/`.
 
 ## The doctrine
 
@@ -414,8 +486,8 @@ the tree ships a service path:
 | Platform | Default service registration |
 |---|---|
 | **macOS** | **Implemented — the default.** `mac/install-armor.sh` installs vaultd as a system **LaunchDaemon** (`org.ronininc.scripture-vaultd`, `RunAtLoad` + `KeepAlive`): started by launchd at boot, **before any login**, running as the owner user, surviving logout. A pre-existing per-user LaunchAgent install is booted out and its plist is moved aside as a backup, never deleted. |
-| **Linux** | **NOT IMPLEMENTED in this tree.** No systemd unit or Linux installer ships here; run `vaultd.mjs serve` under your own supervisor (or let Kingmaker's `launch.mjs` bring it up). The `dns-profiles/` files are resolver configuration, not service registration. |
-| **Windows** | **NOT IMPLEMENTED in this tree.** No Windows service wrapper ships here; run `vaultd.mjs serve` under your own service host. The `dns-profiles/` files are resolver configuration, not service registration. |
+| **Linux** | **Implemented in `scripture-armor/`.** `scripture-armor/linux/install-armor.sh` installs vaultd as a systemd service that starts at boot, before any login. The top-level tree has no Linux installer. |
+| **Windows** | **Implemented in `scripture-armor/`, not yet run on a live Windows machine.** `scripture-armor/windows/install-armor.ps1` registers vaultd as a boot task. |
 
 **Designated hosts (macOS).** On a host designated as an always-on
 armor node, the standard install also sets the system sleep policy so
@@ -672,9 +744,9 @@ still a plain file in the store.
 
 ## Threshold identity custody
 
-`identity.json` holds the vault identity's four private keys whole and in
-the clear. File mode 0600 is all that stands between them and anyone who
-can read the store — a backup, a disk image, another process under the
+`identity.json` holds the vault identity's four private keys whole, and in
+the clear unless the store is sealed (above). On an unsealed store, file mode
+0600 is all that stands between them and anyone who can read it — a backup, a disk image, another process under the
 same uid. `custody.mjs` removes that condition for a store that opts in:
 
 - **Split.** `splitIdentity` cuts each private key — X25519, Ed25519,
@@ -784,7 +856,9 @@ never carry confidentiality.
   tree also preserves the source tree's relative paths. Content is
   sealed; structure is visible.
 - Not a phone-home. The canary is an identifier, not a transmitter.
-  Nothing in this tool calls out. The beacon fires when the packet
+  Sealing, opening and inspecting packages call out to nobody. (The desktop
+  app does contact ronininc.org for sign-in, membership and updates, and DNS
+  Shield contacts its DNS servers.) The beacon fires when the packet
   *wakes on an observed network*: when it is presented to a daemon of
   this tool (return-match) or pointed at with `inspect`. A packet that
   is never presented anywhere is never reported — its confidentiality
@@ -839,25 +913,37 @@ prompt, a 20,000-zero-byte-file flood restored only under an informed
 approval); `trust` refusing garbage; store permissions; and the
 `dns-profiles/` templates parsing with their placeholders intact.
 
-The full battery runs every suite — `run-tests.mjs`,
-`run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
-`run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
-`run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
-`run-tests-gemini-fix.mjs` — in order, through `run-all-tests.mjs`
-(the scan suite additionally defers 4 checks to the cell suite).
+`run-all-tests.mjs` runs every top-level suite in order. It needs Ghidra set up
+(`SCRIPTURE_GHIDRA_HOME`) for the binary checks.
+
+The desktop product has its own tests:
+
+```sh
+cd scripture-armor
+node --test test/*.test.mjs
+```
+
+Fourteen of these currently fail on Linux and are known; some need a Mac or a
+running account service. GitHub runs the containment, code reader and bug
+report tests on both macOS and Linux for every change.
+
 ## Release verification and limits
 
-- **macOS delivery:** the 1.3.0 public DMG and signed manifest are available. A fresh install and in-app update, including rollback behavior, are separate acceptance checks.
-- **macOS firewall:** this repository contains macOS service scripts; having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
-- **Other platforms:** the macOS artifact check does not verify Windows or Linux packaging, install, or enforcement.
+- **macOS:** 1.3.0 is the current signed and notarized release. A fresh install, in-app updates and rollback are separate acceptance checks.
+- **macOS firewall:** having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
+- **Linux and Windows:** installers are in `scripture-armor/`, but there is no packaged release for either. The Windows one has not been run on a live machine.
+- **Find Flaws:** tested on Linux and in a browser with a stubbed account. The Mac folder picker has not been compiled, and live reading has only been tested against a fake site.
 
 ## License
 
-Scripture Armor is private and commercial. The download is public at
-<https://ronininc.org/scripture-armor>; access and licensing run
-through the application on that page: you apply, you're screened, and
-membership details are shared after review. No seat is sold
-anywhere else.
+| Part | Terms |
+|---|---|
+| Top level | [PolyForm Noncommercial 1.0.0](LICENSE), with the [AI Exclusion Rider](AI-EXCLUSION.md) |
+| `scripture-armor/` | [Proprietary](scripture-armor/LICENSE). No licence is granted by having a copy. |
+
+Commercial use runs through a Ronin Inc membership: you apply at
+<https://ronininc.org/scripture-armor>, you're screened, and membership details
+are shared after review. No seat is sold anywhere else.
 
 When a membership lapses, improvements lock — the service does not.
 What you already run keeps running; what is new waits for renewal.

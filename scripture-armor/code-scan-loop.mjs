@@ -36,7 +36,8 @@ const NOT_READING = {
 // ------------------------------------------------------------ where code is
 export function folderSource(dir, { identityDir = null } = {}) {
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new Error('Choose a folder by its full path.');
-  const root = fs.realpathSync(dir), home = fs.realpathSync(os.homedir());
+  let root; try { root = fs.realpathSync(dir); } catch { throw new Error('That folder could not be found.'); }
+  const home = fs.realpathSync(os.homedir());
   if (!fs.statSync(root).isDirectory()) throw new Error('Choose a folder.');
   const guarded = ['.ssh', '.aws', '.gnupg', '.kube', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library'].map((p) => path.join(home, p)).concat(identityDir ? [path.resolve(identityDir)] : []);
   if (root === path.parse(root).root || root === home || home.startsWith(root + path.sep) || guarded.some((g) => root === g || root.startsWith(g + path.sep))) throw new Error('That folder holds more than one project, or private keys. Choose the project folder itself.');

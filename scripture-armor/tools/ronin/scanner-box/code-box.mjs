@@ -25,6 +25,7 @@ const OUTPUT_CAP = 64 * 1024 * 1024;
 export function codeBoxAvailability() {
   if (process.platform === 'linux') {
     for (const b of ['unshare', 'setpriv', 'prlimit']) if (!fs.existsSync('/usr/bin/' + b)) return { ok: false, reason: `No sealed box on this system (${b} is missing); nothing was read.` };
+    if (process.getuid() !== 0 && !['/usr/bin/newuidmap', '/usr/bin/newgidmap'].every((f) => fs.existsSync(f))) return { ok: false, reason: 'No sealed box for this account: install the “uidmap” package, or run on macOS. Nothing was read.' };
     try { crypto.generateKeyPairSync('ml-kem-768'); } catch { return { ok: false, reason: 'Post-quantum sealing needs Node 24 or newer; nothing was read.' }; }
     return { ok: true };
   }

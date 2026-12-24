@@ -105,12 +105,13 @@ export function runSandboxedCommand({root, codeRoot, readRoots = [], command, en
     ...readRoots, '--', ...command,
   ];
   // As root, mount/net/pid namespaces need no user namespace. Unprivileged
-  // callers get a user namespace mapping them to the drop uid (then the
-  // setpriv "drop" is to their own mapped uid). The root path is the one
+  // callers get a user namespace (needs uidmap and an /etc/subuid entry). The root path is the one
   // exercised on this VM; see HERMES-REPORT.md.
   const unshareArgs = ['--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private'];
   if (process.getuid?.() !== 0) {
-    unshareArgs.push('--user', `--map-users=${DROP_UID},${process.getuid()},1`, `--map-groups=${DROP_GID},${process.getgid()},1`);
+    // Inside, uid 0 is the caller and the drop uid is one of the caller's own
+    // subordinate ids, so the drop to nobody is a real change of identity.
+    unshareArgs.push('--user', '--map-root-user', '--map-auto');
   }
   unshareArgs.push('/bin/sh', INNER, ...innerArgs);
   return new Promise((resolve, reject) => {
