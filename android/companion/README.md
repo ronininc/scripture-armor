@@ -16,11 +16,21 @@ Installable Pixel companion for Scripture Armor. The phone keeps a separate live
 
 After changing any reading tool, rebuild the pack and commit it: `node android/companion/tools/build-mobile-tools.mjs`. CI refuses a stale one.
 
+## What the app keeps
+
+Everything the app saves is sealed, with no setting to turn that off: paired Macs and their sign-in cookies, field photos, and your choice of tool source. The key is made on the phone and held by Android's own key store, so the app itself cannot read it out. If something cannot be sealed, it is not saved, and the app says so. Records an older version saved in the clear are sealed on first launch and the open copy is removed. Photos are taken in memory and sealed before they are written.
+
+If the phone loses its key, saved pairings cannot be recovered. The app says so and offers to erase them. File checks work either way.
+
 ## Pairing
 
-Each Mac companion (`lib/phone-companion.mjs`) serves:
+**With Scripture Armor on the Mac:** open its PHONES page, press TURN ON, then GET A CODE. On the phone, open MACS and type the address and the code. Agree to the certificate only if the SHA-256 number matches the one on the Mac. Armor answers the phone itself (`scripture-armor/phone-node.mjs`); no other Ronin app has to run. Photos and pairings are sealed to that Mac's Armor identity. If Kingmaker is already using the ports, pair through Kingmaker instead.
 
-- HTTP setup on port `3090`: Ronin Local CA (`/ronin-ca.pem`, `/ronin-ca.cer`, `/ronin-ca.mobileconfig`)
+**With Kingmaker:** its companion (`lib/phone-companion.mjs`) uses the same ports.
+
+Both serve:
+
+- HTTP setup on port `3090`: Ronin Local CA (`/ronin-ca.pem`; Kingmaker also `/ronin-ca.cer` and `/ronin-ca.mobileconfig`)
 - HTTPS app on port `3091`: QR token pairing (`/?pair=`), six-digit `/pair-code`, `/family`, `/field/upload`, `/arsenal/boxed`, `/arsenal/run`
 
 The app allows private RFC1918 LAN, loopback/link-local, `.local` names, and the private Headscale/Tailscale mesh (`100.64.0.0/10`, Tailscale IPv6 ULA `fd7a:115c:a1e0::/48`, and `.ts.net` MagicDNS). Other public addresses are refused. The one exception is streaming tools from the repo, which downloads from `api.github.com` and `raw.githubusercontent.com` only.
