@@ -368,6 +368,7 @@ body.run-focus .pane[data-pane="run"]{max-height:calc(100vh - 130px);min-height:
 <div class="top"><span class="version">INSTALLER V${version || '0.0.0'}</span><span class="label">SCRIPTURE ARMOR</span></div>
 <section class="brand">${logo ? `<img alt="Scripture Armor SA crest with Ronin Inc wordmark" src="data:image/png;base64,${logo}">` : ''}${reportLogo ? `<img id="reportCrest" alt="" src="data:image/png;base64,${reportLogo}" hidden>` : ''}<h1>SCRIPTURE ARMOR</h1><h2>by Ronin Inc</h2><p>Post-quantum containment, scanning, and a vault that answers only to you.</p></section>
 <nav class="views" aria-label="Home surface views"><button type="button" class="view-btn on" data-view="home">HOME</button><button type="button" class="view-btn" data-view="live">LIVE</button><button type="button" class="view-btn" data-view="sealed">SEALED</button><button type="button" class="view-btn" data-view="phones">PHONES</button><button type="button" class="view-btn" data-view="permissions">PERMISSIONS</button><button type="button" class="view-btn" data-view="account">ACCOUNT</button><button type="button" class="view-btn" data-view="palette">PALETTE</button></nav>
+<button type="button" id="updateReady" class="update-ready" hidden></button>
 <p id="feedback" role="status" aria-live="polite"></p>
 <div id="view-home">
 <section class="panel" id="homeProtection"><h2>AUTOMATIC PROTECTION</h2><p id="protectionStatus" role="status">Checking the device daemon…</p><p id="firewallStatus" role="status">Firewall state has not been read yet.</p><div class="checkout"><button id="firewallInstall" class="hidden">INSTALL FIREWALL</button><button id="firewallRefresh">CHECK FIREWALL</button></div></section>
@@ -495,7 +496,7 @@ function renderChart(s){
  fill.style.width=pct===null?(d.state==='scanning'?'35%':'0%'):pct+'%';
  q('#progressLabel').textContent=label;
 }
-function render(s){codeScan.paint(s.codeScan);window.showRepositoryProgress?.(s.repositoryReview);renderScanProgress(s.scanProgress,s.repositoryReview);
+function render(s){q('#updateReady').hidden=!s.updateReady;if(s.updateReady)q('#updateReady').textContent='SCRIPTURE ARMOR '+s.updateReady+' IS READY. SEE THE UPDATE';codeScan.paint(s.codeScan);window.showRepositoryProgress?.(s.repositoryReview);renderScanProgress(s.scanProgress,s.repositoryReview);
 const d=s.deviceScan||{};
 q('#deviceScanStatus').textContent=({not_enabled:'Automatic device scanning is unavailable in this runtime.',not_started:'Device inspection is preparing…',queued:'Device inspection is queued.',waiting_for_login:'Sign in and activate to begin device analysis.',paused_for_resources:'Device inspection is waiting for resources or the active review to finish.',scanning:'Device inspection is running one file at a time.',completed_scoped_scan:'The configured device scope has been inspected.',inspection_incomplete:'Some checks could not complete; the device is not marked clean.',unsafe_audit_storage:'Audit storage needs attention before checks can run.',stopped:'Device inspection is stopped.'}[d.state]||'Device inspection status is unavailable.')+' '+(d.checked||0)+' code files checked · '+(d.findings||0)+' findings · '+(d.blocked||0)+' deferred or inaccessible. Coverage is limited to the configured accessible folders.';
 window.renderDeviceFindings?.(d.findingItems||[]);
@@ -527,6 +528,7 @@ window.showFirewallInstall=function(payload){const el=q('#firewallStatus');if(!p
 q('#firewallRefresh').onclick=()=>{window.webkit?.messageHandlers?.armorFirewallStatus?.postMessage({});};
 q('#firewallInstall').onclick=()=>{window.webkit?.messageHandlers?.armorFirewallInstall?.postMessage({});};
 let stagedUpdate=null;
+q('#updateReady').onclick=()=>{q('.view-btn[data-view=account]').click();[...qa('#view-account .swap-btn')].find(b=>b.textContent==='UPDATES')?.click();q('#updateCheck').click();};
 q('#updateCheck').onclick=async()=>{stagedUpdate=null;q('#updateInstall').classList.add('hidden');q('#updateStatus').textContent='Checking for updates…';
   try{const r=await call('/api/update/check',{method:'POST',body:'{}'});
     if(r.status==='issuer-key-not-provisioned')q('#updateStatus').textContent='issuer-key-not-provisioned';

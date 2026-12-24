@@ -66,6 +66,8 @@ USED_ATTESTATION=${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}
 node "$ARMOR/build-standalone.mjs" --record-compiled-macho "$USED_ATTESTATION" --app "$OUT" \
   --macho "Contents/MacOS/Scripture Armor" \
   --macho "Contents/Helpers/ArmorUpdateHelper"
+# Signing happens later, on the owner's Mac, and needs this record of the exact files built here.
+if [ -n "${SCRIPTURE_ATTESTATION_OUT:-}" ]; then cp "$USED_ATTESTATION" "$SCRIPTURE_ATTESTATION_OUT"; fi
 find "$RESOURCES/armor/tools/jdk" -type l -print > "$ICON_TMP/jdk-symlinks"
 if [ -s "$ICON_TMP/jdk-symlinks" ]; then
   echo "release refused: staged JDK still contains a symlink" >&2
@@ -106,8 +108,8 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Scripture Armor</string>
 <key>CFBundleIconFile</key><string>ScriptureArmor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3.3</string>
-<key>CFBundleVersion</key><string>1.3.3</string>
+<key>CFBundleShortVersionString</key><string>1.4.0</string>
+<key>CFBundleVersion</key><string>1.4.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

@@ -48,6 +48,7 @@ jobs:
           SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
           SCRIPTURE_JDK_HOME: ${{ runner.temp }}/runtime-inputs/jdk
           SCRIPTURE_PREPRUNED_GHIDRA: 1
+          SCRIPTURE_ATTESTATION_OUT: ${{ runner.temp }}/armor-cloud-output/build-attestation.json
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/armor-cloud-output"
@@ -55,6 +56,8 @@ jobs:
           node scripture-armor/test/release-seams.mjs \
             "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Resources/armor" \
             scripture-armor/mac/ScriptureArmorApp.swift --daemon
+          node scripture-armor/build-standalone.mjs --verify-allowlist "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
+            --policy scripture-armor --attestation "$SCRIPTURE_ATTESTATION_OUT"
           ditto -c -k --keepParent "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" \
             "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip"
           shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip" \
@@ -65,5 +68,6 @@ jobs:
           path: |
             ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip
             ${{ runner.temp }}/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256
+            ${{ runner.temp }}/armor-cloud-output/build-attestation.json
           if-no-files-found: error
           retention-days: 14

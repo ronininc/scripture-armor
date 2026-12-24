@@ -1063,6 +1063,7 @@ report tests on both macOS and Linux for every change.
 
 ## Release verification and limits
 
+- **Updates:** Armor asks `ronininc.org` for the newest version a minute after it starts and twice a day, and shows a button. It sends nothing about your computer. Copies older than 1.3.0 need one manual download.
 - **macOS:** 1.3.0 is the current signed and notarized release. A fresh install, in-app updates and rollback are separate acceptance checks.
 - **macOS firewall:** having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
 - **Linux and Windows:** installers are in `scripture-armor/`, but there is no packaged release for either. The Windows one has not been run on a live machine.

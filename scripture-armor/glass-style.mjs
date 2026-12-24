@@ -22,6 +22,7 @@ radial-gradient(36vmax 30vmax at 18% 88%,color-mix(in srgb,var(--gold-deep) 46%,
 .views .view-btn{border:0;background:none;color:var(--muted);border-radius:20px;padding:10px 16px}
 .views .view-btn:hover{color:var(--text)}
 .views .view-btn.on{color:var(--text);background:var(--glass-gold);box-shadow:var(--glass-rim)}
+.update-ready{display:block;margin:0 auto 14px;padding:12px 20px;border:1px solid var(--glass-edge);border-radius:999px;background:var(--glass-green);color:var(--green-text);font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;cursor:pointer;box-shadow:var(--glass-rim)}.update-ready[hidden]{display:none}
 .swap{width:fit-content;max-width:100%;padding:4px;gap:2px;border-radius:20px;background:var(--glass-in-deep);box-shadow:inset 0 1px 4px var(--shadow)}
 .swap .swap-btn.swap-btn{border:0;border-radius:16px;padding:9px 14px}
 .swap .swap-btn.swap-btn[aria-pressed=true]{background:color-mix(in srgb,var(--text) 13%,transparent);box-shadow:var(--glass-rim)}
