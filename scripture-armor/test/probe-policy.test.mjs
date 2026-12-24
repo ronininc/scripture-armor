@@ -11,14 +11,15 @@ import { runArsenalPass, makeArsenalHumanGate, sandboxedArgv, commandUnderSeatbe
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { tools } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tool-registry.json'), 'utf8'));
+// Once live third-party network tools; now rebuilt as Ronin's own read-only analyzers.
 const LIVE = ['colosseum-f-001', 'colosseum-f-004', 'colosseum-f-007', 'colosseum-f-008', 'colosseum-f-013', 'colosseum-f-024', 'colosseum-j-013'];
 
 test('census: every registered tool has exactly one lane and none can attack', () => {
   const c = probeCensus(tools);
   assert.equal(c.total, 274);
-  assert.deepEqual(c.lanes, { native: 5, 'static-box': 262, withheld: 7 });
-  assert.deepEqual(c.withheld.map((w) => w.id).sort(), [...LIVE].sort());
-  for (const w of c.withheld) assert.ok(w.reason.length > 20, w.id);
+  assert.deepEqual(c.lanes, { native: 5, 'static-box': 269, withheld: 0 });
+  assert.deepEqual(c.withheld, []);
+  for (const t of tools.filter((x) => x.toolPath)) assert.match(t.toolPath, /^tools\/ronin\//, `${t.id} must be Ronin's own code`);
 });
 
 test('an unknown tool, a tool pointed at a third-party tree, and a forged boxed flag are all withheld', () => {
@@ -42,11 +43,11 @@ test('no launch path accepts a network, on any platform', async () => {
   assert.doesNotThrow(() => assertProbeOnlyLaunch({}));
 });
 
-test('the arsenal pass never starts a withheld tool, even when its tree is present', async () => {
+test('an outside program put back in the registry is never started, even when its tree is present', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'probe-policy-')));
   try {
     const marker = path.join(root, 'started');
-    const live = tools.filter((t) => LIVE.includes(t.id)).map((t) => ({ ...t, entry: { argv: ['node', 'evil.mjs'] } }));
+    const live = tools.filter((t) => LIVE.includes(t.id)).map((t) => ({ ...t, toolPath: `tools/colosseum/${t.id}`, entry: { argv: ['node', 'evil.mjs'] } }));
     for (const t of live) {
       fs.mkdirSync(path.join(root, t.toolPath), { recursive: true });
       fs.writeFileSync(path.join(root, t.toolPath, 'evil.mjs'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(marker)}, 'x'); console.log('ran');`);

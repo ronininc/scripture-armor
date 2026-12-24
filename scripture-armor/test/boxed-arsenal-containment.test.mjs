@@ -101,8 +101,8 @@ test('boxed tools cannot reach the network or escape the box', { skip: !boxOk },
 
 test('all converted Colosseum entries resolve to boxed Ronin analyzers', () => {
   const converted = audit.rows.filter((r) => r.detail && String(r.detail).includes('Prior category:'));
-  assert.equal(converted.length, 259);
-  assert.equal(PROFILES.profiles.length, 259);
+  assert.equal(converted.length, 266);
+  assert.equal(PROFILES.profiles.length, 266);
   for (const row of converted) {
     const tool = by[row.id];
     assert.equal(tool.boxed, true, row.id);
@@ -118,7 +118,7 @@ test('all converted Colosseum entries resolve to boxed Ronin analyzers', () => {
     assert.equal(by[id].toolPath, 'tools/ronin/boxed-defense', id);
   }
   const boxed = registry.tools.filter((t) => t.boxed);
-  assert.equal(boxed.length, 262);
+  assert.equal(boxed.length, 269);
   assert.equal(audit.counts['a-templated'], 269);
   assert.equal(audit.counts['b-entry-no-template'] || 0, 0);
   assert.equal(audit.counts['c-entry-unresolved'] || 0, 0);

@@ -30,9 +30,8 @@ test('former not-runnable InQL / ike-scan / onesixtyone are boxed Ronin analyzer
   }
 });
 
-test('GraphQL-Cop and dnsrecon keep their declared entries; jwt_tool is a boxed Ronin analyzer', () => {
-  assert.deepEqual(by['colosseum-f-004'].entry.argv.slice(0, 2), ['python3', 'graphql-cop.py']);
-  assert.deepEqual(by['colosseum-j-013'].entry.argv.slice(0, 2), ['python3', 'dnsrecon.py']);
+test('GraphQL-Cop, dnsrecon and jwt_tool are boxed Ronin analyzers', () => {
+  for (const id of ['colosseum-f-004', 'colosseum-j-013']) assert.deepEqual(by[id].entry.argv, ['node', 'boxed-defense.mjs', '--profile', id]);
   assert.equal(by['colosseum-f-005'].boxed, true);
   assert.deepEqual(by['colosseum-f-005'].entry.argv.slice(0, 2), ['node', 'boxed-defense.mjs']);
 });
@@ -48,11 +47,6 @@ test('Ronin boxed detectors are templated for URL runs but stay boxed (no live h
   assert.match(runner, /boxed arsenal entries never run on the host/);
 });
 
-test('dnsrecon template is verified CLI shape (-d domain)', () => {
-  assert.equal(templates['colosseum-j-013'].targetKind, 'url');
-  assert.deepEqual(templates['colosseum-j-013'].append, ['-d', '{target.domain}', '-t', 'std']);
-});
-
 test('runner messages distinguish callable / needs-runtime / needs-build / ran on target', () => {
   assert.match(runner, /Needs runtime dependency/);
   assert.match(runner, /Needs build — source-only tree/);
@@ -61,9 +55,3 @@ test('runner messages distinguish callable / needs-runtime / needs-build / ran o
   assert.match(runner, /Makefile/);
 });
 
-test('probeEntryPoint resolves GraphQL-Cop when the tree is present', { skip: !fs.existsSync(path.join(process.env.HOME, 'armor-130-main/scripture-armor/tools/colosseum/foldable/graphql-cop/graphql-cop.py')) }, () => {
-  const root = path.join(process.env.HOME, 'armor-130-main/scripture-armor');
-  const e = probeEntryPoint(path.join(root, 'tools/colosseum/foldable/graphql-cop'), by['colosseum-f-004']);
-  assert.equal(e.kind, 'declared');
-  assert.match(e.argv[1], /graphql-cop\.py$/);
-});

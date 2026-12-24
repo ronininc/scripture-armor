@@ -37,15 +37,9 @@ const RUN_OUTPUT_CAP = 32768;
 // Per-tool target invocation templates, keyed by registry id.
 // argv receives the resolved entry, the normalized target
 // ({kind, url, host, origin}) and a per-tool work directory.
-// First set: the URL-taking web tools, plus two host tools so the
-// kind machinery is exercised end to end.
+// Only Ronin's own boxed analyzers are listed. No tool is aimed at a live
+// target (probe-policy.mjs).
 const INVOKE = {
-  // Clairvoyance — GraphQL endpoint introspection by URL.
-  'colosseum-f-001': { targetKind: 'url', argv: (entry, target) => [...entry.argv, target.url] },
-  // GraphQL-Cop — GraphQL audit; CLI verified (-t/--target). Needs Python deps (requests, termcolor).
-  'colosseum-f-004': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '-t', target.url, '-o', 'json'] },
-  // Arjun — HTTP parameter discovery against a URL.
-  'colosseum-f-007': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '-u', target.url] },
   // Ronin boxed detectors/scanners — attack ONLY sealed fixtures inside the
   // isolation box (PQC-wrapped). The live URL is never the probe target.
   'colosseum-a-002': { targetKind: 'url', argv: (entry) => [...entry.argv], boxed: true },

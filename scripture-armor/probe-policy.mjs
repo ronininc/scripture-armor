@@ -9,7 +9,8 @@
 //               arsenal runner never launches them.
 //   static-box  Ronin's own read-only analyzers. They run only inside the
 //               sealed scanner box: no network, no host writes, no programs.
-//   withheld    Everything else. Never started.
+//   withheld    Everything else, and any outside program. Never started. Today
+//               no registered tool is in this lane.
 //
 // arsenal-runner.mjs asks probeLane() before it looks at a tool, and
 // assertProbeOnlyLaunch() again where the sandbox command line is built, which
@@ -24,19 +25,6 @@ const STATIC_BOX = Object.freeze({
   'tools/ronin/scanner-box': 'box-cli.mjs',
 });
 
-// Why each live third-party tool is withheld. They talk to a live target over
-// an encrypted tunnel the sandbox cannot see into, so Armor cannot prove what
-// they send. What cannot be proven probe-only is not run.
-const LIVE_REASONS = Object.freeze({
-  'colosseum-f-001': 'it guesses GraphQL field names against a live server',
-  'colosseum-f-004': 'it sends overload-style GraphQL queries to a live server',
-  'colosseum-f-007': 'it floods a live server with guessed parameter names',
-  'colosseum-f-008': 'it sends command-injection payloads to a live server',
-  'colosseum-f-013': 'it sends template-injection payloads to a live server',
-  'colosseum-f-024': 'it downloads the contents of an exposed repository from a live server',
-  'colosseum-j-013': 'it queries live name servers about the target',
-});
-
 export function probeLane(tool) {
   const withheld = (why) => ({ lane: 'withheld', reason: `Withheld by the probe-only rule: ${why}.` });
   if (!tool || typeof tool.id !== 'string') return withheld('it is not a registered tool');
@@ -44,7 +32,7 @@ export function probeLane(tool) {
   const script = STATIC_BOX[tool.toolPath];
   const argv = Array.isArray(tool.entry?.argv) ? tool.entry.argv : [];
   if (tool.boxed === true && script && argv[0] === 'node' && argv[1] === script) return { lane: 'static-box', reason: null };
-  return withheld(LIVE_REASONS[tool.id] || 'it is not one of the read-only analyzers this build allows');
+  return withheld('it is not one of the read-only analyzers this build allows');
 }
 
 export function probeCensus(tools) {

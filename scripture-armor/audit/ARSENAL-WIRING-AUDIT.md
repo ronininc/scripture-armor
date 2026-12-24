@@ -6,14 +6,14 @@ Prior incomplete wiring (unstripped upstream entries) is treated as unfinished w
 
 | Category | Before | After | Meaning |
 |---|---:|---:|---|
-| a-templated | 10 | 269 | Runnable + templated (262 Ronin boxed analyzers + 7 pre-existing web/DNS templates) |
+| a-templated | 10 | 269 | Runnable + templated (269 Ronin boxed analyzers) |
 | b-entry-no-template | 44 | 0 | Entry resolves but NO run template (inventory/--help only) |
 | c-entry-unresolved | 70 | 0 | Entry unresolved / misnamed |
 | f-needs-build | 60 | 0 | Source-only; needs build (Makefile/CMake/Go/Cargo) |
 | g-no-path | 84 | 5 | No toolPath (native/internal stage tools only) |
 | g-not-runnable | 6 | 0 | Explicitly not runnable (reason recorded) |
 
-All 269 Colosseum tools are wired. 262 run only as Ronin boxed analyzers over files staged inside the PQC-sealed `ronin-box-*` directory. The remaining 7 keep their pre-existing verified web/DNS templates. No offensive binary, C2 server, credential dumper, phishing kit, exploitation tool, or license-blocked third-party source is wired, built, or bundled.
+All 269 Colosseum tools are wired. All run only as Ronin boxed analyzers over files staged inside the PQC-sealed `ronin-box-*` directory. The last 7, live third-party web/DNS tools, were replaced the same way. `probe-policy.mjs` refuses to start anything else. No offensive binary, C2 server, credential dumper, phishing kit, exploitation tool, or license-blocked third-party source is wired, built, or bundled.
 
 ## a-templated (will real-run)
 - colosseum-a-001 — Caldera Artifact Analysis (Ronin)
@@ -99,19 +99,19 @@ All 269 Colosseum tools are wired. 262 run only as Ronin boxed analyzers over fi
 - colosseum-e-015 — aws_consoler Artifact Analysis (Ronin)
 - colosseum-e-016 — CloudEnum Artifact Analysis (Ronin)
 - colosseum-e-017 — S3Scanner Artifact Analysis (Ronin)
-- colosseum-f-001 — Clairvoyance
+- colosseum-f-001 — Clairvoyance Artifact Analysis (Ronin)
 - colosseum-f-002 — GraphQL Schema Artifact Analyzer (Ronin)
 - colosseum-f-003 — BatchQL Artifact Analysis (Ronin)
-- colosseum-f-004 — GraphQL-Cop
+- colosseum-f-004 — GraphQL-Cop Artifact Analysis (Ronin)
 - colosseum-f-005 — jwt_tool Artifact Analysis (Ronin)
 - colosseum-f-006 — Kiterunner Artifact Analysis (Ronin)
-- colosseum-f-007 — Arjun
-- colosseum-f-008 — Commix
+- colosseum-f-007 — Arjun Artifact Analysis (Ronin)
+- colosseum-f-008 — Commix Artifact Analysis (Ronin)
 - colosseum-f-009 — LFISuite / Kadimus Artifact Analysis (Ronin)
 - colosseum-f-010 — XSStrike Artifact Analysis (Ronin)
 - colosseum-f-011 — Autorize Artifact Analysis (Ronin)
 - colosseum-f-012 — Turbo Intruder Artifact Analysis (Ronin)
-- colosseum-f-013 — SSTImap
+- colosseum-f-013 — SSTImap Artifact Analysis (Ronin)
 - colosseum-f-014 — NoSQLMap Artifact Analysis (Ronin)
 - colosseum-f-015 — LDAPFragger Artifact Analysis (Ronin)
 - colosseum-f-016 — XXEinjector Artifact Analysis (Ronin)
@@ -122,7 +122,7 @@ All 269 Colosseum tools are wired. 262 run only as Ronin boxed analyzers over fi
 - colosseum-f-021 — OAuth-Tester / Burp OAuth scanner Artifact Analysis (Ronin)
 - colosseum-f-022 — Corsy / CORScanner Artifact Analysis (Ronin)
 - colosseum-f-023 — PostMessage-Tracker Artifact Analysis (Ronin)
-- colosseum-f-024 — git-dumper
+- colosseum-f-024 — git-dumper Artifact Analysis (Ronin)
 - colosseum-f-025 — ds_store_exp Artifact Analysis (Ronin)
 - colosseum-f-026 — Subzy / subjack Artifact Analysis (Ronin)
 - colosseum-f-027 — BypassWAF Artifact Analysis (Ronin)
@@ -181,7 +181,7 @@ All 269 Colosseum tools are wired. 262 run only as Ronin boxed analyzers over fi
 - colosseum-j-010 — SNMP Artifact Analyzer (Ronin)
 - colosseum-j-011 — arp-scan Artifact Analysis (Ronin)
 - colosseum-j-012 — fierce Artifact Analysis (Ronin)
-- colosseum-j-013 — dnsrecon
+- colosseum-j-013 — dnsrecon Artifact Analysis (Ronin)
 - colosseum-j-014 — THC-IPv6 Artifact Analysis (Ronin)
 - colosseum-j-015 — dnschef Artifact Analysis (Ronin)
 - colosseum-j-016 — GoBGP Artifact Analysis (Ronin)

@@ -2789,11 +2789,11 @@
   },
   {
    "id": "colosseum-f-001",
-   "displayName": "Clairvoyance",
+   "displayName": "Clairvoyance Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "foldable",
-   "toolPath": "tools/colosseum/foldable/clairvoyance",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "driver": {
     "orchestration": "KEV \u2014 Ronin's personal KEV build: the orchestration fine-tuning for OpenJev (owner definition 2026-12-14, as named in the Kingmaker Brain Library catalog). KEV routes and tunes the stack; it is a method/tuning layer, not a weights artifact \u2014 no KEV weights exist.",
     "brain": "abliterated Open Jev \u2014 merged GGUF: abliterated Qwen3.5-2B base with the Open Jev adapter merged on top",
@@ -2806,19 +2806,18 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-module",
-    "module": "clairvoyance",
-    "runtime": "bundled-python",
-    "source": "probe48"
-   },
    "entry": {
     "argv": [
-     "python3",
-     "-m",
-     "clairvoyance"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-001"
     ]
-   }
+   },
+   "replaces": "Clairvoyance",
+   "boxed": true,
+   "boxProfile": "colosseum-f-001",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"Clairvoyance Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-002",
@@ -2886,15 +2885,17 @@
   },
   {
    "id": "colosseum-f-004",
-   "displayName": "GraphQL-Cop",
+   "displayName": "GraphQL-Cop Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "foldable",
-   "toolPath": "tools/colosseum/foldable/graphql-cop",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "entry": {
     "argv": [
-     "python3",
-     "graphql-cop.py"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-004"
     ]
    },
    "driver": {
@@ -2909,12 +2910,10 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-file",
-    "file": "graphql-cop.py",
-    "runtime": "bundled-python",
-    "source": "hand:audit"
-   }
+   "replaces": "GraphQL-Cop",
+   "boxed": true,
+   "boxProfile": "colosseum-f-004",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"GraphQL-Cop Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-005",
@@ -2981,11 +2980,11 @@
   },
   {
    "id": "colosseum-f-007",
-   "displayName": "Arjun",
+   "displayName": "Arjun Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "run-alongside",
-   "toolPath": "tools/colosseum/run-alongside/arjun",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "driver": {
     "orchestration": "KEV \u2014 Ronin's personal KEV build: the orchestration fine-tuning for OpenJev (owner definition 2026-12-14, as named in the Kingmaker Brain Library catalog). KEV routes and tunes the stack; it is a method/tuning layer, not a weights artifact \u2014 no KEV weights exist.",
     "brain": "abliterated Open Jev \u2014 merged GGUF: abliterated Qwen3.5-2B base with the Open Jev adapter merged on top",
@@ -2998,27 +2997,26 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-module",
-    "module": "arjun",
-    "runtime": "bundled-python",
-    "source": "probe48"
-   },
    "entry": {
     "argv": [
-     "python3",
-     "-m",
-     "arjun"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-007"
     ]
-   }
+   },
+   "replaces": "Arjun",
+   "boxed": true,
+   "boxProfile": "colosseum-f-007",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"Arjun Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-008",
-   "displayName": "Commix",
+   "displayName": "Commix Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "run-alongside",
-   "toolPath": "tools/colosseum/run-alongside/commix",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "driver": {
     "orchestration": "KEV \u2014 Ronin's personal KEV build: the orchestration fine-tuning for OpenJev (owner definition 2026-12-14, as named in the Kingmaker Brain Library catalog). KEV routes and tunes the stack; it is a method/tuning layer, not a weights artifact \u2014 no KEV weights exist.",
     "brain": "abliterated Open Jev \u2014 merged GGUF: abliterated Qwen3.5-2B base with the Open Jev adapter merged on top",
@@ -3031,18 +3029,18 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-file",
-    "file": "commix.py",
-    "runtime": "bundled-python",
-    "source": "audit-scan"
-   },
    "entry": {
     "argv": [
-     "python3",
-     "commix.py"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-008"
     ]
-   }
+   },
+   "replaces": "Commix",
+   "boxed": true,
+   "boxProfile": "colosseum-f-008",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"Commix Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-009",
@@ -3174,11 +3172,11 @@
   },
   {
    "id": "colosseum-f-013",
-   "displayName": "SSTImap",
+   "displayName": "SSTImap Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "run-alongside",
-   "toolPath": "tools/colosseum/run-alongside/sstimap",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "driver": {
     "orchestration": "KEV \u2014 Ronin's personal KEV build: the orchestration fine-tuning for OpenJev (owner definition 2026-12-14, as named in the Kingmaker Brain Library catalog). KEV routes and tunes the stack; it is a method/tuning layer, not a weights artifact \u2014 no KEV weights exist.",
     "brain": "abliterated Open Jev \u2014 merged GGUF: abliterated Qwen3.5-2B base with the Open Jev adapter merged on top",
@@ -3191,18 +3189,18 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-file",
-    "file": "sstimap.py",
-    "runtime": "bundled-python",
-    "source": "probe48"
-   },
    "entry": {
     "argv": [
-     "python3",
-     "sstimap.py"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-013"
     ]
-   }
+   },
+   "replaces": "SSTImap",
+   "boxed": true,
+   "boxProfile": "colosseum-f-013",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"SSTImap Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-014",
@@ -3526,11 +3524,11 @@
   },
   {
    "id": "colosseum-f-024",
-   "displayName": "git-dumper",
+   "displayName": "git-dumper Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "foldable",
-   "toolPath": "tools/colosseum/foldable/git-dumper",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "driver": {
     "orchestration": "KEV \u2014 Ronin's personal KEV build: the orchestration fine-tuning for OpenJev (owner definition 2026-12-14, as named in the Kingmaker Brain Library catalog). KEV routes and tunes the stack; it is a method/tuning layer, not a weights artifact \u2014 no KEV weights exist.",
     "brain": "abliterated Open Jev \u2014 merged GGUF: abliterated Qwen3.5-2B base with the Open Jev adapter merged on top",
@@ -3543,18 +3541,18 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "entryDeclaration": {
-    "kind": "python-file",
-    "file": "git_dumper.py",
-    "runtime": "bundled-python",
-    "source": "probe48"
-   },
    "entry": {
     "argv": [
-     "python3",
-     "git_dumper.py"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-f-024"
     ]
-   }
+   },
+   "replaces": "git-dumper",
+   "boxed": true,
+   "boxProfile": "colosseum-f-024",
+   "analysisPurpose": "Read already-collected artifacts for issues the \"git-dumper Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access."
   },
   {
    "id": "colosseum-f-025",
@@ -5412,15 +5410,17 @@
   },
   {
    "id": "colosseum-j-013",
-   "displayName": "dnsrecon",
+   "displayName": "dnsrecon Artifact Analysis (Ronin)",
    "defaultStage": "armor-scan",
-   "form": "run-alongside",
-   "toolPath": "tools/colosseum/run-alongside/dnsrecon",
-   "source": "colosseum",
+   "form": "ronin",
+   "toolPath": "tools/ronin/boxed-defense",
+   "source": "ronin",
    "entry": {
     "argv": [
-     "python3",
-     "dnsrecon.py"
+     "node",
+     "boxed-defense.mjs",
+     "--profile",
+     "colosseum-j-013"
     ]
    },
    "driver": {
@@ -5435,13 +5435,10 @@
    },
    "brainDependency": true,
    "brainRole": "directed-tool",
-   "analysisPurpose": "Read already-collected artifacts for issues the \"dnsrecon\" check covers. Do not probe or request new network access.",
-   "entryDeclaration": {
-    "kind": "python-module",
-    "module": "dnsrecon",
-    "runtime": "bundled-python",
-    "source": "probe48"
-   }
+   "analysisPurpose": "Read already-collected artifacts for issues the \"dnsrecon Artifact Analysis (Ronin)\" check covers. Do not probe or request new network access.",
+   "replaces": "dnsrecon",
+   "boxed": true,
+   "boxProfile": "colosseum-j-013"
   },
   {
    "id": "colosseum-j-014",
