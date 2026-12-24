@@ -85,13 +85,21 @@ jobs:
         run: node --test test/mobile-engine.test.mjs
       - name: Run in the sealed process on Android 14
         working-directory: android/companion
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
           chmod +x gradlew
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo chmod 666 /dev/kvm
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
           echo no | avdmanager create avd -n armor -k 'system-images;android-34;default;x86_64' --force
           "$ANDROID_HOME/emulator/emulator" -avd armor -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          emulator=$!
+          for i in $(seq 1 150); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 "$emulator" 2>/dev/null && [ "$i" -lt 150 ] || { echo "Android did not start:"; tail -40 emulator.log; exit 1; }
+            sleep 2
+          done
           adb install app/build/outputs/apk/debug/app-debug.apk
           adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           # Offline from here: the app must need nothing but itself.
