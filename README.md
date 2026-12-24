@@ -45,6 +45,22 @@ Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
 
 ---
 
+## The Ronin family
+
+Every public app works on its own. None of them needs the Launcher. Where an app has an account, it is your email address.
+
+| App | What it does | How to get it |
+|---|---|---|
+| Kingmaker | A voice-driven agent that runs on your own computer | [Public repo](https://github.com/ronininc/kingmaker). Free for independent creators; companies need a paid licence |
+| **Scripture Armor** (this one) | Seals your files, reads code for flaws, and keeps apps out of your personal information | [Public repo](https://github.com/ronininc/scripture-armor). The app is free |
+| Brain Library | Which local AI models work best on which Mac, with the benchmarks | [Public repo](https://github.com/ronininc/kingmaker-brain-library) |
+| Skill Library | 197 reusable build skills for coding agents | [Public repo](https://github.com/ronininc/ronin-skill-library) |
+| Ronin Home | An Android home screen and keyboard | [Public repo](https://github.com/ronininc/ronin-os). Open source |
+| Ronin Launcher | One place to install and set up every Ronin app, and to reach your computer from your phone | Private. Ronin installs it for you, [by appointment](https://www.ronininc.org/schedule/) |
+| Solomon | The paid layer on top: takes the request in, checks the result, hands it over | Private. Comes with the Launcher |
+
+Ronin Inc charges when you want us to set things up and configure them for you.
+
 ## What it looks like
 
 Every page of the desktop app. The pictures use demo data: the firewall numbers, alerts, addresses and accounts in them are made up.
