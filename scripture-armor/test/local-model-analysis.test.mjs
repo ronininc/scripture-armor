@@ -282,7 +282,7 @@ test('a stalled Ollama body hits the deadline instead of hanging', async () => {
   }
 });
 
-test('8 GB prefers the compact abliterated tier and caps num_ctx at 2048', async () => {
+test('8 GB prefers the compact abliterated tier and caps num_ctx at 16384', async () => {
   const eight = 8 * GiB;
   assert.ok(eight <= COMPACT_RAM_LIMIT_BYTES);
   const installed = new Set([
@@ -295,7 +295,7 @@ test('8 GB prefers the compact abliterated tier and caps num_ctx at 2048', async
   assert.equal(await pickAbliteratedModel(installed, { totalMemBytes: eight }), COMPACT_ABLITERATED_MODELS[0]);
   assert.equal(await pickAbliteratedModel(new Set([PRIMARY_MODEL, FALLBACK_MODEL]), { totalMemBytes: eight }), PRIMARY_MODEL);
   assert.equal(modelCallOptions(eight).num_ctx, COMPACT_NUM_CTX);
-  assert.equal(COMPACT_NUM_CTX, 2048);
+  assert.equal(COMPACT_NUM_CTX, 16384); // raised from 2048, which was too small for a real payload
   let seen;
   const result = await runLocalModelAnalysisPass({
     toolIds: ['colosseum-f-007'],
@@ -313,7 +313,7 @@ test('8 GB prefers the compact abliterated tier and caps num_ctx at 2048', async
   });
   assert.equal(result.model, 'huihui_ai/qwen3-abliterated:1.7b');
   assert.equal(seen.model, 'huihui_ai/qwen3-abliterated:1.7b');
-  assert.equal(seen.options.num_ctx, 2048);
+  assert.equal(seen.options.num_ctx, COMPACT_NUM_CTX);
   assert.equal(seen.options.temperature, 0.1);
 });
 

@@ -42,19 +42,53 @@ not a defense against Ronin's own module code — modules are readable Ronin-aut
 
 Detection tables live in `attack-surface-rules.json` (data). Default targets are the synthetic fixtures
 in `fixtures.json` / `fixtures.mjs`; `--sample <path>` places authorized host files *into* the box.
-Arsenal runner processes (third-party tools) are macOS-only. They run under
-`arsenal-runner.mjs` `sandboxProfile`, a deny-default seatbelt: no network for
-probes; a URL target may use TCP 80/443 and UDP 53 only toward addresses the
-runner has already accepted; a host target may use UDP 500 (ike-scan) and UDP
-161 (onesixtyone) toward those addresses and no other ports. Loopback, link-local,
-and cloud-metadata addresses are denied. Writes stay in scratch. Only the
-interpreter and the tool entry may execute. On Linux and every other OS the
-runner refuses. `linux-review-inner.sh` confines the review lane and the SOFT
-cell; it is not an arsenal runner.
+No third-party tool runs. `probe-policy.mjs` allows Ronin's own read-only
+analyzers by name and refuses everything else, and the sandbox command builder
+refuses any network. The older URL and host network lanes in
+`arsenal-runner.mjs` remain in the source but nothing can start them.
 
 Boxed arsenal entries (`boxed: true`) never use that host runner path. They
 launch only through `runInBox` against files staged inside the PQC-sealed
-`ronin-box-*` directory. The 174 previously unwired third-party entries are
+`ronin-box-*` directory. All 266 `boxed-defense` entries are
 replaced by Ronin `boxed-defense` analyzers: static IOC, secret, SBOM,
 misconfiguration, and forensic inspection only. `runArsenalPass` refuses to
 start without an explicit human confirmation of manual intake.
+
+## Repeat-until-clean code scan
+`code-scan-loop.mjs` reads the code the owner picks. Each batch of copies goes
+into a fresh sealed box (`code-box.mjs`; Seatbelt on macOS, namespaces with a
+private root on Linux), and only a sealed result comes out. The box holds only
+its own reader code: no network, no scanned folder, no host files.
+
+| Pass | What it does |
+|---|---|
+| 1 | Common causes: one-line rules on ordinary files |
+| 2 | Follows values through variables, helpers and split calls; large files, archives, encoded text |
+| 3+ | Full pass: re-reads everything, widens the window, adds weak hints beside earlier findings |
+
+It stops after N full passes find nothing new, at the time limit, or on Stop.
+Only the first is called clean, and the wording is always "no more found by
+these tools". The tools are deterministic, so extra clean passes confirm; they
+do not prove the code is safe.
+
+272 of the 274 registered tools take part. 18 can find flaws in code. The other
+254 only look for traces of named hacking tools and are counted apart.
+Ghidra and the execution pass are left out because they do not read code.
+
+**Measured** on three planted sets written without sight of the rules, scored
+before any tuning on that set (flaw reported on the right line):
+
+| Set | Flaws found | Safe look-alikes flagged | Logic flaws found |
+|---|---|---|---|
+| 1, reader alone | 53 / 69 | 7 / 46 | 0 / 7 |
+| 2, full scan | 41 / 67 | 5 / 58 | 0 / 8 |
+| 3, full scan, final rules | 56 / 65 | 9 / 64 | 1 / 8 |
+
+Real projects are messier than planted ones, so expect lower numbers there.
+
+## Live sites and bug reports
+`live-source.mjs` fetches what an in-scope site serves to every visitor (pages,
+scripts, source maps) at the program's speed limit, capped at two requests a
+second. It submits nothing and skips links that might do something. `bounty.mjs`
+reads the program page and writes one report per bug. A report stays a draft
+until a person records how they reproduced it. Armor never submits.

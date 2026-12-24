@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isMaintenanceScript, probeEntryPoint, runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
+import { isMaintenanceScript, probeEntryPoint, runOnce, runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
 
 function snapshot(dir) {
   const rows = [];
@@ -47,6 +47,12 @@ function fixtureRoot() {
   write(t('pyt', 'pyt', '__init__.py'), '', 0o644);
   write(t('pyt', 'pyt', 'helper.py'), 'def usage():\n    return "usage: pyt"\n', 0o644);
   write(t('pyt', 'setup.py'), 'if __name__ == "__main__":\n    open(__file__ + ".built", "w").write("x")\n', 0o644);
+  // Node is what every registered tool runs on. This one tries to write into its own tree.
+  write(t('nodewriter', 'nodewriter.mjs'), `import fs from 'node:fs';
+let own = 'WROTE'; try { fs.writeFileSync(new URL('./self-file', import.meta.url), 'x'); } catch (e) { own = 'refused ' + e.code; }
+fs.writeFileSync('./cwd-file', 'x');
+console.log('usage: nodewriter, own tree ' + own);
+`, 0o644);
   // Declared entry pointing at a build script is refused.
   write(t('declared', 'build.sh'), BUILD_SH);
   // A templated (real-run) tool: colosseum-f-001 runs [entry, url].
@@ -81,19 +87,28 @@ test('callable check and arsenal pass leave every tool tree byte-for-byte unchan
     const before = snapshot(root);
     const records = {};
     const record = (id, stage, state, note) => { records[id] = [state, note]; };
-    // Probe path (no template for this target kind) and real-run path (url target).
-    await runArsenalPass({ tools: TOOLS, target: { kind: 'selftest' }, armorRoot: root, humanGate: makeArsenalHumanGate(), record });
+    // None of these fixtures is on the probe-only list, so the pass starts none
+    // of them on any platform (probe-policy.mjs).
+    for (const target of [{ kind: 'selftest' }, 'http://1.1.1.1/']) {
+      const run = await runArsenalPass({ tools: TOOLS, target, armorRoot: root, humanGate: makeArsenalHumanGate(), record });
+      assert.equal(run.called, 0);
+      for (const t of TOOLS) { assert.equal(records[t.id][0], 'skipped', t.id); assert.match(records[t.id][1], /probe-only/, t.id); }
+    }
+    // The sandboxed launcher itself still protects the tree.
     const mac = process.platform === 'darwin';
-    assert.equal(records.buildonly[0], 'skipped');
-    assert.equal(records.declared[0], 'skipped');
-    assert.equal(records.mixed[0], mac ? 'completed' : 'skipped', records.mixed[1]);
-    assert.equal(records.pyt[0], mac ? 'completed' : 'skipped', records.pyt[1]);
-    assert.equal(records.writer[0], mac ? 'completed' : 'skipped', records.writer[1]);
-    if (!mac) assert.match(records.writer[1], /macOS-only/);
-    const run = await runArsenalPass({ tools: TOOLS, target: 'http://1.1.1.1/', armorRoot: root, humanGate: makeArsenalHumanGate(), record });
-    assert.equal(records['colosseum-f-001'][0], mac ? 'completed' : 'skipped', records['colosseum-f-001'][1]);
-    if (mac) assert.ok(run.ran >= 1);
-    else assert.equal(run.ran, 0);
+    const launch = (id, tool) => {
+      const entry = probeEntryPoint(path.join(root, 'tools', id), tool);
+      return runOnce([...entry.argv, '--help'], { armorRoot: root, entry, timeoutMs: 8000, outputCap: 8192 });
+    };
+    const node = await launch('nodewriter', { entry: { argv: ['node', 'nodewriter.mjs'] } });
+    if (mac) assert.match(node.out, /usage: nodewriter, own tree refused E(PERM|ACCES)/);
+    else assert.match(node.refused, /macOS-only/);
+    // Shell and Python fixtures: macOS may refuse to start a shell at all under
+    // this profile. Whether they start or not, the tree must not change.
+    for (const id of ['mixed', 'writer', 'pyt']) {
+      const r = await launch(id);
+      if (mac) { assert.ok(!r.refused, r.refused); assert.equal(r.escaped, false, id); } else assert.match(r.refused, /macOS-only/);
+    }
     // Off macOS the tools are not started, so the tree cannot change.
     assert.deepEqual(snapshot(root), before);
     for (const leaked of ['cwd-file', 'home-file', 'tmp-file', 'out.txt', 'dist', '__pycache__']) {

@@ -4133,6 +4133,107 @@
         "harnesses",
         "category"
       ]
+    },
+    {
+      "id": "colosseum-f-001",
+      "displayName": "Clairvoyance Artifact Analysis (Ronin)",
+      "replaces": "Clairvoyance",
+      "kind": "graphql-schema",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/foldable/clairvoyance",
+      "filenameIndicators": [
+        "clairvoyance"
+      ],
+      "stringIndicators": [
+        "clairvoyance",
+        "__schema"
+      ]
+    },
+    {
+      "id": "colosseum-f-004",
+      "displayName": "GraphQL-Cop Artifact Analysis (Ronin)",
+      "replaces": "GraphQL-Cop",
+      "kind": "graphql-schema",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/foldable/graphql-cop",
+      "filenameIndicators": [
+        "graphql-cop"
+      ],
+      "stringIndicators": [
+        "graphql-cop",
+        "introspection"
+      ]
+    },
+    {
+      "id": "colosseum-f-007",
+      "displayName": "Arjun Artifact Analysis (Ronin)",
+      "replaces": "Arjun",
+      "kind": "web-artifact",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/run-alongside/arjun",
+      "filenameIndicators": [
+        "arjun"
+      ],
+      "stringIndicators": [
+        "arjun"
+      ]
+    },
+    {
+      "id": "colosseum-f-008",
+      "displayName": "Commix Artifact Analysis (Ronin)",
+      "replaces": "Commix",
+      "kind": "web-artifact",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/run-alongside/commix",
+      "filenameIndicators": [
+        "commix"
+      ],
+      "stringIndicators": [
+        "commix"
+      ]
+    },
+    {
+      "id": "colosseum-f-013",
+      "displayName": "SSTImap Artifact Analysis (Ronin)",
+      "replaces": "SSTImap",
+      "kind": "web-artifact",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/run-alongside/sstimap",
+      "filenameIndicators": [
+        "sstimap"
+      ],
+      "stringIndicators": [
+        "sstimap"
+      ]
+    },
+    {
+      "id": "colosseum-f-024",
+      "displayName": "git-dumper Artifact Analysis (Ronin)",
+      "replaces": "git-dumper",
+      "kind": "web-artifact",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/foldable/git-dumper",
+      "filenameIndicators": [
+        "git-dumper"
+      ],
+      "stringIndicators": [
+        "git-dumper",
+        "git_dumper"
+      ]
+    },
+    {
+      "id": "colosseum-j-013",
+      "displayName": "dnsrecon Artifact Analysis (Ronin)",
+      "replaces": "dnsrecon",
+      "kind": "generic-artifact",
+      "priorCategory": "live-third-party",
+      "priorPath": "tools/colosseum/run-alongside/dnsrecon",
+      "filenameIndicators": [
+        "dnsrecon"
+      ],
+      "stringIndicators": [
+        "dnsrecon"
+      ]
     }
   ]
 }

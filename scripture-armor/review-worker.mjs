@@ -34,7 +34,7 @@ try {
   let binary=null;
   if(parsed.kind==='binary') {
     progress({tool:'binary-analysis',phase:'start'});
-    try {const result=await scanFile(input,{storeDir:scratch,policy:{...DEFAULT_POLICY,scan:{...DEFAULT_POLICY.scan,timeout_s:15}}});binary=result.record;progress({tool:'binary-analysis',phase:'done',detail:'verdict '+(binary?.verdict||'unknown')});}
+    try {const result=await scanFile(input,{parentSandboxed:true,storeDir:scratch,policy:{...DEFAULT_POLICY,scan:{...DEFAULT_POLICY.scan,timeout_s:15}}});binary=result.record;progress({tool:'binary-analysis',phase:'done',detail:'verdict '+(binary?.verdict||'unknown')});}
     catch{parsed.limitations.push('Binary analysis could not complete inside the sandbox; not marked clean.');progress({tool:'binary-analysis',phase:'fail',detail:'could not complete — not marked clean'});}
   }
   const limited=parsed.limitations.length>0;

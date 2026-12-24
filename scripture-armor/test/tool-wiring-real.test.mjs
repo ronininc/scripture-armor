@@ -1,0 +1,49 @@
+// A tool counts as wired only when it runs in the sealed box, reports what was
+// planted for it, stays quiet on a neutral file, and a failure looks different
+// from a clean result.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { runCodeBox, codeBoxAvailability } from '../tools/ronin/scanner-box/code-box.mjs';
+import { planTools } from '../code-scan-loop.mjs';
+import { profileById } from '../tools/ronin/boxed-defense/analyze.mjs';
+
+const { ok, reason } = codeBoxAvailability();
+const { tools } = JSON.parse(fs.readFileSync(new URL('../tool-registry.json', import.meta.url), 'utf8'));
+const plan = planTools(tools);
+const vectors = JSON.parse(fs.readFileSync(new URL('./fixtures/scanner-box-fixtures.json', import.meta.url), 'utf8'));
+
+test('inventory: 269 analyzers and 3 reading stages take part, 2 stages do not', () => {
+  assert.equal(plan.profiles.length + plan.modules.length, 269);
+  assert.deepEqual([...plan.natives].sort(), ['format-inspection', 'rea-inspection', 'source-scan']);
+  assert.equal(plan.skipped.length, 2);
+});
+
+test('every artifact analyzer reports its own planted sample and nothing in a neutral file', { skip: !ok && reason, timeout: 60000 }, async () => {
+  const files = plan.profiles.map((id) => ({ name: `s/${id}.dat`, data: Buffer.from(`${profileById(id).stringIndicators[0]}\n`) }));
+  files.push({ name: 'neutral.dat', data: Buffer.from('zzzz\n') });
+  const missing = [];
+  for (let i = 0; i < plan.profiles.length; i += 70) {
+    const ids = plan.profiles.slice(i, i + 70), names = new Set(ids.map((id) => `s/${id}.dat`));
+    const r = await runCodeBox({ files: files.filter((f) => names.has(f.name) || f.name === 'neutral.dat'), job: { profiles: ids, depth: 1 } });
+    assert.equal(r.ok, true, r.reason);
+    assert.deepEqual(r.result.failed, []);
+    assert.equal(r.result.ran.length, ids.length);
+    assert.equal(r.result.traces['neutral.dat'], undefined);
+    for (const id of ids) if (!(r.result.traces[`s/${id}.dat`] || []).includes(id)) missing.push(id);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('the other analyzers and reading stages each find a planted flaw; an unknown tool is a failure, not a clean result', { skip: !ok && reason, timeout: 60000 }, async () => {
+  const { samplesFromFixtureDoc, builtinSamples } = await import('../tools/ronin/scanner-box/fixtures.mjs');
+  const files = [...samplesFromFixtureDoc(vectors), ...builtinSamples()].map((s) => ({ name: s.name, data: s.data }));
+  files.push({ name: 'a.js', data: Buffer.from('eval(req.body.x);\n') }, { name: 'b.pdf', data: Buffer.from('%PDF-1.4\n/JavaScript\n') });
+  const r = await runCodeBox({ files, job: { natives: plan.natives, modules: plan.modules, profiles: ['no-such-tool'], depth: 1 } });
+  assert.equal(r.ok, true, r.reason);
+  const by = new Set(r.result.findings.map((f) => f.tool));
+  for (const id of ['source-scan', 'rea-inspection', ...plan.modules.map((m) => m.id)]) assert.ok(by.has(id), id);
+  assert.ok(r.result.limits.some((l) => l.file === 'b.pdf'), 'format inspection');
+  assert.deepEqual(r.result.failed.map((f) => f.id), ['no-such-tool']);
+  assert.ok(!r.result.ran.includes('no-such-tool'));
+});

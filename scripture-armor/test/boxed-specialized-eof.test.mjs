@@ -20,7 +20,7 @@ const fixtures={
 const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'armor-specialized-eof-')));
 try {
   const profiles=PROFILES.profiles.filter(p=>Object.hasOwn(fixtures,p.kind));
-  assert.equal(profiles.length,32);
+  assert.equal(profiles.length,34);
   const repeat='# harmless test padding only\n';
   const pad=repeat.repeat(Math.ceil(2*1024*1024/repeat.length));
   for(const p of profiles){

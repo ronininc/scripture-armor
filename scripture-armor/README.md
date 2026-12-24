@@ -2,8 +2,8 @@
 
 **Seal any file — or an entire repository — inside a closed loop only its
 own machine can open, and know by hash if it ever comes back wrong.**
-Zero-dependency Node.js ≥ 24. No npm install, no network, no account.
-`node:crypto`, `node:fs`, `node:net`, and nothing else.
+Node.js ≥ 24, no npm install. Sealing and opening need no network and no
+account. The owner panel signs in to a Ronin account.
 
 Scripture Armor began as a design for one person's key vault. It is
 released on its own because the problem it answers is everyone's:
@@ -32,6 +32,9 @@ hashes that machine issued, and an owner who approves every opening.
   move request alone cannot move an original. Separate owner consent permits
   moving it into a private plaintext rollback backup, retained until the owner
   explicitly removes it; that backup is not encrypted or automatically erased.
+- `code-scan-loop.mjs` — reads code for security flaws until nothing new turns
+  up, and drafts bug reports (see *Find Flaws*).
+- `probe-policy.mjs` — the one gate every scanner tool has to pass.
 - `build-standalone.mjs` — the release assembler. A production bundle is
   refused unless the Armor CLI, REA, exporter and real platform prerequisites
   are present. It runs Java version, native-decompiler loading, headless-launcher
@@ -65,12 +68,65 @@ The malware-purge stack is a release requirement, not an optional download:
 - `build-standalone.mjs` fails closed if REA, Ghidra, its JDK, the CLI, the
   dashboard or the vault components are missing.
 
-Arsenal tools (the Colosseum runner) are macOS-only. Each one runs under a
-deny-default seatbelt profile, or it does not run. The tool's argv, env, and
-captured output cross that boundary as a sealed v4 exchange; plaintext stdout
-is not accepted. There is no Linux arsenal path: the Linux pivot-root sandbox
-(`linux-review-inner.sh`) is for file review and the SOFT cell, not for
-third-party arsenal tools.
+## Find Flaws: read code and write bug reports
+
+The **FIND FLAWS** tab reads code for security flaws, again and again, until
+nothing new turns up. It only reads. Nothing is attacked, changed or run.
+
+1. **Pick what to read.** A code folder, or a live address that is in scope for
+   a bug bounty program. Source, dependencies, app and infrastructure files
+   (Docker, Kubernetes, Terraform, CI, nginx) and archives are all read.
+2. **Confirm the program's rules.** Paste the program page. Armor picks out the
+   scope, speed limit, required headers and what is not eligible, and you
+   confirm with a button. Needed for live addresses and for reports.
+3. **Let it run.** It stops when several full passes in a row find nothing new,
+   at your time limit, or when you press Stop.
+4. **Finish the reports.** Each bug gets its own draft: where the flaw is, how
+   someone could get in, the impact and the fix. A draft unlocks only after you
+   record how you reproduced it. Armor never submits anything.
+
+On a live site Armor's own fetcher reads what every visitor is served (pages,
+scripts and source maps), at the program's speed limit and never above two
+requests a second. It sends no forms or made-up values and skips links that
+might do something. The tools only see the copies.
+
+From a terminal:
+
+```sh
+node code-scan-loop.mjs /full/path/to/project --minutes 15 --clean 2
+```
+
+Everything runs on your own machine. An 8 GB Mac is enough: the scan sizes
+itself to the memory it finds and opens one box at a time there, which peaked
+at about 750 MB on a 62 MB test project. Bigger machines run up to four.
+
+**How well it works.** Measured on small projects with planted flaws that were
+written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
+flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
+projects. "No more found" never means "no bugs exist". It does not read
+compiled programs, and it does not look up known-vulnerable package versions.
+
+## The 274 tools, and the probe-only rule
+
+Every registered tool may look; none may attack, leave its sandbox or reach
+another program. `probe-policy.mjs` allows tools by name and refuses all
+others, and no tool process can be given a network.
+
+| Tools | What they are |
+|---|---|
+| 269 | Ronin's own read-only analyzers. They run only inside the sealed scanner box. |
+| 3 | Built-in reading stages: source, REA and format inspection |
+| 1 | Binary analysis with Ghidra (and UPX). Outside programs, run locally with their network cut off. |
+| 1 | The execution pass: runs an uploaded program inside a sealed sandbox. macOS only. |
+
+Only 18 of the 274 can find flaws in code. The other analyzers look for traces
+of named hacking tools. No third-party hacking tool is run or included.
+
+The scanner box uses Seatbelt on macOS and namespaces on Linux. Files cross
+into it, and results out of it, sealed with the same post-quantum format as
+packages. With no such sandbox available, nothing runs. Binary analysis is
+refused on Windows, because its network cannot be cut off there yet. Details
+and test results: `ARCHITECTURE.md` in `tools/ronin/scanner-box/`.
 
 ---
 
@@ -815,11 +871,10 @@ never carry confidentiality.
 
 ## Format compatibility
 
-Packages are `SCRIPTURE-ARMOR v1` — the same format as the original
-internal tools; this fix changes daemon behavior, not the package
-format. Identities are interchangeable via `--identity-dir`; an
-identity created by either tool works in both, and packages wrapped by
-either open in both. One operational consequence of the closed loop:
+Packages are written as `SCRIPTURE-ARMOR v4`: hybrid-sealed (X25519 +
+ML-KEM-768) and dual-signed (Ed25519 + ML-DSA-65). v1–v3 packages still open,
+under the cryptography they were sealed with (see FORMAT.md). Identities are
+interchangeable via `--identity-dir`. One operational consequence of the closed loop:
 packages wrapped by an older tool that never registered issuances are
 refused by this daemon as never-issued until their issuances are
 recorded — `node armor.mjs register <file.scripture>` does exactly
@@ -828,7 +883,8 @@ that, deliberately, in the open.
 ## Tests
 
 ```sh
-node test/run-tests.mjs        # or: npm test
+node test/run-tests.mjs        # sealing and the vault daemon
+node --test test/*.test.mjs    # panel, scanner box, tools, bug reports
 ```
 
 Builds identities and a fixture repo (nested dirs, a 10 MiB file, a
@@ -854,13 +910,9 @@ prompt, a 20,000-zero-byte-file flood restored only under an informed
 approval); `trust` refusing garbage; store permissions; and the
 `dns-profiles/` templates parsing with their placeholders intact.
 
-The full battery across every suite — `run-tests.mjs`,
-`run-tests-v2-scan.mjs`, `run-tests-v2-cell.mjs`,
-`run-tests-v2-airlock.mjs`, `run-tests-v2-estate.mjs`,
-`run-tests-v2-phase4.mjs`, `run-tests-v4-pq.mjs`, and
-`run-tests-gemini-fix.mjs` — totals **431 checks** (53 + 83 + 94 +
-61 + 27 + 68 + 22 + 23; the scan suite additionally defers 4 checks
-to the cell suite).
+Further suites are `test/run-tests-*.mjs`; the scan suite needs Ghidra set up.
+Thirteen of the `*.test.mjs` tests currently fail on Linux and are known; some
+need a Mac or a running account service.
 
 ## License
 

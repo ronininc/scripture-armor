@@ -94,7 +94,7 @@ export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protected
 // Run an arbitrary command inside the same sandbox construction the review
 // worker runs in. Exported for the escape-probe proof (and for tests); the
 // review path below uses it with the stock worker command.
-export function runSandboxedCommand({root, codeRoot, readRoots = [], command, env, timeoutMs = 25000, stdoutCap = 1024 * 1024, onProgress = null}) {
+export function runSandboxedCommand({root, codeRoot, readRoots = [], command, env, timeoutMs = 25000, stdoutCap = 1024 * 1024, onProgress = null, signal = null}) {
   const libDir = path.join(path.dirname(codeRoot), 'lib');
   const pkgJson = path.join(path.dirname(codeRoot), 'package.json');
   const innerArgs = [
@@ -105,20 +105,23 @@ export function runSandboxedCommand({root, codeRoot, readRoots = [], command, en
     ...readRoots, '--', ...command,
   ];
   // As root, mount/net/pid namespaces need no user namespace. Unprivileged
-  // callers get a user namespace mapping them to the drop uid (then the
-  // setpriv "drop" is to their own mapped uid). The root path is the one
+  // callers get a user namespace (needs uidmap and an /etc/subuid entry). The root path is the one
   // exercised on this VM; see HERMES-REPORT.md.
   const unshareArgs = ['--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private'];
   if (process.getuid?.() !== 0) {
-    unshareArgs.push('--user', `--map-users=${DROP_UID},${process.getuid()},1`, `--map-groups=${DROP_GID},${process.getgid()},1`);
+    // Inside, uid 0 is the caller and the drop uid is one of the caller's own
+    // subordinate ids, so the drop to nobody is a real change of identity.
+    unshareArgs.push('--user', '--map-root-user', '--map-auto');
   }
   unshareArgs.push('/bin/sh', INNER, ...innerArgs);
   return new Promise((resolve, reject) => {
     let stdout = '', stderr = '', settled = false;
     const child = spawn('/usr/bin/unshare', unshareArgs, {env, cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true});
     const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} };
-    const finish = (error, result) => { if (settled) return; settled = true; clearTimeout(timer); untrackReview(child.pid); error ? reject(error) : resolve(result); };
+    const finish = (error, result) => { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener('abort', stop); untrackReview(child.pid); error ? reject(error) : resolve(result); };
     const timer = setTimeout(() => { kill(); finish(Error('Sandbox review timed out; no clean verdict was issued.')); }, timeoutMs);
+    const stop = () => { kill(); finish(Error('Stopped.')); };
+    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, {once: true});
     trackReview(child.pid, root);
     child.on('error', () => finish(Error('OS sandbox could not start; review was not run.')));
     child.stdout.on('data', (chunk) => { stdout += chunk; if (stdout.length > stdoutCap) { kill(); finish(Error('Review output limit exceeded.')); } });

@@ -711,11 +711,11 @@
     },
     {
       "id": "colosseum-f-001",
-      "name": "Clairvoyance",
-      "path": "tools/colosseum/foldable/clairvoyance",
+      "name": "Clairvoyance Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
-      "entryKind": "python-module"
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-002",
@@ -735,10 +735,10 @@
     },
     {
       "id": "colosseum-f-004",
-      "name": "GraphQL-Cop",
-      "path": "tools/colosseum/foldable/graphql-cop",
+      "name": "GraphQL-Cop Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
       "entryKind": "declared"
     },
     {
@@ -759,19 +759,19 @@
     },
     {
       "id": "colosseum-f-007",
-      "name": "Arjun",
-      "path": "tools/colosseum/run-alongside/arjun",
+      "name": "Arjun Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
-      "entryKind": "python-module"
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-008",
-      "name": "Commix",
-      "path": "tools/colosseum/run-alongside/commix",
+      "name": "Commix Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
-      "entryKind": "python-file"
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-009",
@@ -807,11 +807,11 @@
     },
     {
       "id": "colosseum-f-013",
-      "name": "SSTImap",
-      "path": "tools/colosseum/run-alongside/sstimap",
+      "name": "SSTImap Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
-      "entryKind": "python-file"
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-014",
@@ -895,11 +895,11 @@
     },
     {
       "id": "colosseum-f-024",
-      "name": "git-dumper",
-      "path": "tools/colosseum/foldable/git-dumper",
+      "name": "git-dumper Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
-      "entryKind": "python-file"
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
+      "entryKind": "declared"
     },
     {
       "id": "colosseum-f-025",
@@ -1367,10 +1367,10 @@
     },
     {
       "id": "colosseum-j-013",
-      "name": "dnsrecon",
-      "path": "tools/colosseum/run-alongside/dnsrecon",
+      "name": "dnsrecon Artifact Analysis (Ronin)",
+      "path": "tools/ronin/boxed-defense",
       "category": "a-templated",
-      "detail": "",
+      "detail": "Replaced a live third-party network tool with Ronin boxed defensive analysis. Prior category: live-third-party",
       "entryKind": "declared"
     },
     {

@@ -124,7 +124,7 @@ function resolveFetchBudget(options) {
   return plan;
 }
 
-export async function fetchPublicBytes(input,{resolve=dns.lookup,request=https.request,maxBytes,allowPartial=false,headers,userAgent,scope,rateLimiter,requestOrigin,inScopeHosts,hostMetrics,rps,timeoutMs,adaptive=true}={}) {
+export async function fetchPublicBytes(input,{resolve=dns.lookup,request=https.request,maxBytes,allowPartial=false,headers,userAgent,scope,rateLimiter,requestOrigin,inScopeHosts,hostMetrics,rps,timeoutMs,adaptive=true,allowUrl=null}={}) {
   const plan = resolveFetchBudget({ maxBytes: maxBytes === undefined && adaptive === false ? FETCH_FLOOR_BYTES : maxBytes, hostMetrics, rps });
   const limit = maxBytes === undefined ? (adaptive === false ? FETCH_FLOOR_BYTES : plan.maxBytes) : maxBytes;
   if(!Number.isSafeInteger(limit)||limit<1||limit>FETCH_HARD_CEILING_BYTES)throw Error('Review limit must be between 1 byte and 256 MiB.');
@@ -133,6 +133,8 @@ export async function fetchPublicBytes(input,{resolve=dns.lookup,request=https.r
   const limiter = rateLimiter || createRateLimiter({ rps: controls.rps });
   const started=Date.now();let url=publicReviewURL(input);
   if (scope && !urlInScope(url, scope)) throw Error('The link is outside the authorized in-scope allowlist.');
+  // Called for the first address and for every redirect, before it is requested.
+  if (allowUrl) allowUrl(url);
   const originForHeaders = requestOrigin || url.href;
   const scopedHosts = inScopeHosts || scope?.hosts || [url.hostname.replace(/^\[|\]$/g, '').toLowerCase()];
   for(let hop=0;hop<=3;hop++) {
@@ -187,6 +189,7 @@ export async function fetchPublicBytes(input,{resolve=dns.lookup,request=https.r
       if(hop===3)throw Error('Too many link redirects.');
       url=publicReviewURL(new URL(response.redirect,url).href);
       if (scope && !urlInScope(url, scope)) throw Error('Redirect left the authorized in-scope allowlist.');
+      if (allowUrl) allowUrl(url);
       continue;
     }
     if(!response.bytes?.length)throw Error('The linked response was empty.');return response;

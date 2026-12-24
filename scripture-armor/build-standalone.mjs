@@ -69,7 +69,9 @@ export const SOURCE_COMPONENTS = [
   // imports at startup to call the bound Colosseum tools in
   // sequence — unlisted, the bundle dies at import, same rule
   // as every module above.
-  'arsenal-runner.mjs', 'arsenal-boundary.mjs',
+  'arsenal-runner.mjs', 'arsenal-boundary.mjs', 'probe-policy.mjs',
+  // Repeat-until-clean code scan and bug reports (dashboard.mjs imports them).
+  'code-scan-loop.mjs', 'code-scan-controls.mjs', 'live-source.mjs', 'bounty.mjs',
   'local-model-analysis.mjs',
   // Green-up belt output (2026-11-27): data-form invocation
   // templates the runner loads at startup, one per belt-verified
@@ -234,7 +236,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', ...BRAIN_PICKER_LIB_FILES.map((f) => `brain-picker/${f}`),
     'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
     'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'paid-activation.mjs',
-    'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
+    'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'rea/scan-langs.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
   ];
@@ -857,6 +859,10 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   }
   fs.mkdirSync(path.join(out, 'rea'));
   for (const file of ['rea.mjs', 'rea-rules.mjs']) fs.copyFileSync(path.join(reaDir, file), path.join(out, 'rea', file), fs.constants.COPYFILE_EXCL);
+  // The every-language source rules the repeat-until-clean code scan reads with.
+  const langs = path.join(HERE, '..', 'scan-langs.mjs');
+  if (!fs.existsSync(langs)) throw new Error('release refused: mandatory component missing: scan-langs.mjs');
+  fs.copyFileSync(langs, path.join(out, 'rea', 'scan-langs.mjs'), fs.constants.COPYFILE_EXCL);
 
   // The account-session adapter is package-local (lib/keychain-seal.mjs,
   // byte-identical to the repo-level lib/ copy) and imported as
