@@ -40,6 +40,7 @@ import { activateArmor } from './activation-flow.mjs';
 import { createCanaryHome } from './canary-home.mjs';
 import { createLiveFeed } from './live-feed.mjs';
 import { createPhoneNode } from './phone-node.mjs';
+import { createAppPermissions } from './app-permissions.mjs';
 import { hasActivation, recordActivation } from './activation-record.mjs';
 import { assertProductIdentityDir, canonicalPath } from './product-paths.mjs';
 import { createHostLittleBrother, enrichFindings } from './lb-host.mjs';
@@ -414,6 +415,7 @@ const requestSubmitter = createArmorSubmitter({
 const canaryHome = createCanaryHome({ identityDir, account, fetchImpl: egressFetch, feed: (type, message) => feed(type, message), ...(options.homeDir ? { home: options.homeDir } : {}) });
 const liveFeed = createLiveFeed({ identityDir, protectionFeed: () => readProtectionFeed(feedFile), firewallState: () => firewallState });
 const phoneNode = createPhoneNode({ identityDir, feed: (type, message) => feed(type, message), ...options.phoneNode });
+const appPermissions = createAppPermissions({ identityDir, feed: (type, message) => feed(type, message), ...options.appPermissions });
 
 async function runRea(target) {
   const candidates = [path.join(HERE, 'rea', 'rea.mjs'), path.join(HERE, '..', 'lib', 'rea.mjs')];
@@ -1115,6 +1117,13 @@ async function api(req, res, url) {
     try { return json(res, 200, req.method === 'GET' ? { ok: true, live: liveFeed.state() } : { ok: true, ...liveFeed.tryIt((await body(req)).text) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
+  // Blocking keeps working when the account server cannot be reached, so this only needs an activated installation.
+  if (['GET', 'POST'].includes(req.method) && url.pathname === '/api/permissions') {
+    if (!status().activated) return json(res, 409, { ok: false, error: 'Sign in and activate Scripture Armor first.' });
+    try { return json(res, 200, { ok: true, ...(req.method === 'GET' ? { permissions: await appPermissions.state() } : await appPermissions.act(await body(req))) }); }
+    catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+  }
+  if (req.method === 'GET' && url.pathname === '/api/permissions/icon') return json(res, 200, { ok: true, icon: status().activated ? await appPermissions.icon(req.headers['x-armor-app']) : null });
   // The list is a GET, so the page's polling never holds the one-change-at-a-time lock.
   if (['GET', 'POST'].includes(req.method) && url.pathname === '/api/phones') {
     try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
@@ -1199,8 +1208,8 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();if(status().activated)void phoneNode.resume();});
-server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();void phoneNode.stop();void device?.stop();});
+server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();appPermissions.start();if(status().activated)void phoneNode.resume();});
+server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();appPermissions.stop();void phoneNode.stop();void device?.stop();});
 if (options.autoInstallFirewall === true && process.platform === 'darwin') {
   server.once('listening', () => {
     let refreshing = false;

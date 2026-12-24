@@ -3,7 +3,7 @@
     <style name="Theme.ScriptureArmorCompanion" parent="Theme.MaterialComponents.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">@color/black</item>
+        <item name="android:windowBackground">@drawable/glass_back</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
@@ -12,5 +12,17 @@
         <item name="colorSecondary">@color/gold</item>
         <item name="colorOnSurface">@color/white</item>
         <item name="android:textColor">@color/white</item>
+        <item name="materialButtonStyle">@style/GlassButton</item>
+    </style>
+
+    <style name="GlassButton" parent="Widget.MaterialComponents.Button">
+        <item name="cornerRadius">26dp</item>
+        <item name="android:minHeight">@dimen/companion_button_min</item>
+        <item name="android:textColor">@color/glass_button_text</item>
+        <item name="backgroundTint">@color/glass_button</item>
+        <item name="strokeColor">@color/glass_edge</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>
