@@ -40,7 +40,7 @@ export function vaultLine(r) {
     default: return null;
   }
 }
-const FEED = { 'firewall-blocklist': 'note', 'firewall-install': 'note', 'gate-scan': 'ok', 'gate-refused': 'stopped', 'gate-dropped': 'note', 'gate-scan-failed': 'wait' };
+const FEED = { 'permission-blocked': 'stopped', 'permission-warning': 'wait', 'firewall-blocklist': 'note', 'firewall-install': 'note', 'gate-scan': 'ok', 'gate-refused': 'stopped', 'gate-dropped': 'note', 'gate-scan-failed': 'wait' };
 
 export function createLiveFeed({ identityDir, protectionFeed, firewallState }) {
   let last = null; const counted = [];

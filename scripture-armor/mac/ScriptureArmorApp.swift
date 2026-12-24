@@ -67,6 +67,8 @@ private final class ReviewDropView: NSView {
 private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
   private var window: NSWindow!
   private var webView: WKWebView!
+  // The look of the two pages shown before the dashboard is up. It matches glass-style.mjs.
+  private static let glassPage = "<meta charset='utf-8'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;color:#f5f5f5;font:17px/1.5 -apple-system;background:radial-gradient(60vmax 46vmax at 12% 10%,#5a4a1c,transparent 70%),radial-gradient(60vmax 46vmax at 90% 90%,#1c4632,transparent 70%),#020303}main{max-width:560px;padding:32px 36px;border:1px solid #ffffff2b;border-radius:24px;background:linear-gradient(150deg,#ffffff1a,#ffffff08 45%);box-shadow:inset 0 1px 0 #ffffff57,0 18px 50px #0006}h1{margin:0 0 8px;color:#efbd3f;font-size:24px}p{margin:0}</style>"
   private var dropView: ReviewDropView!
   private var dashboard: Process?
   private var serviceLogHandle: FileHandle?
@@ -144,7 +146,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     root.addSubview(webView);root.addSubview(reviewView)
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
-    webView.loadHTMLString("<style>body{background:#050506;color:#efbd3f;font:18px -apple-system;padding:48px}</style><h1>Scripture Armor</h1><p>Preparing the local protection runtime…</p>", baseURL: nil)
+    webView.loadHTMLString("\(Self.glassPage)<main><h1>Scripture Armor</h1><p>Getting your protection ready…</p></main>", baseURL: nil)
     #if ARMOR_REVIEW_UI_TESTS
     // This route does not exist in production builds. No live account store,
     // identity, vault daemon or release app is started by the UI proof.
@@ -426,7 +428,7 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     stopDashboard()
     dashboardURL = nil
     let escaped = message.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-    webView.loadHTMLString("<style>body{background:#000;color:#eee;font:16px -apple-system;padding:48px}h1{color:#efbd3f}</style><h1>Scripture Armor could not start</h1><p>\(escaped)</p>", baseURL: nil)
+    webView.loadHTMLString("\(Self.glassPage)<main><h1>Scripture Armor could not start</h1><p>\(escaped)</p></main>", baseURL: nil)
   }
 
   private func localFrame(_ frame: WKFrameInfo) -> Bool {

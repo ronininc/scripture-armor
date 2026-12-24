@@ -38,6 +38,10 @@ hashes that machine issued, and an owner who approves every opening.
   explicitly removes it; that backup is not encrypted or automatically erased.
 - `code-scan-loop.mjs` — reads code for security flaws until nothing new turns
   up, and drafts bug reports (see *Find Flaws*).
+- `app-permissions.mjs` — takes macOS permissions back from apps the owner has not
+  allowed on the PERMISSIONS page. It reads macOS's record and changes it only
+  through macOS's own `tccutil`.
+- `glass-style.mjs` — the liquid glass look of every page, mixed from the PALETTE colours.
 - `probe-policy.mjs` — the one gate every scanner tool has to pass.
 - `build-standalone.mjs` — the release assembler. A production bundle is
   refused unless the Armor CLI, REA, exporter and real platform prerequisites

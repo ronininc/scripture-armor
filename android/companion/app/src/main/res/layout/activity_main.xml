@@ -3,7 +3,7 @@
     android:id="@+id/mainScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black"
+    android:background="@drawable/glass_back"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:scrollbars="vertical">
@@ -58,7 +58,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:orientation="horizontal">
+            android:background="@drawable/glass_bar"
+            android:orientation="horizontal"
+            android:padding="4dp">
 
             <TextView
                 android:id="@+id/tabCheck"
@@ -113,6 +115,9 @@
             android:id="@+id/pageCheck"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/glass_card"
+            android:padding="18dp"
             android:orientation="vertical">
 
         <TextView
@@ -217,6 +222,9 @@
             android:id="@+id/pageMacs"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/glass_card"
+            android:padding="18dp"
             android:orientation="vertical">
 
         <TextView
@@ -314,6 +322,9 @@
             android:id="@+id/pagePhoto"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/glass_card"
+            android:padding="18dp"
             android:orientation="vertical">
 
         <TextView
@@ -340,7 +351,7 @@
             android:layout_height="@dimen/companion_preview_height"
             android:layout_marginBottom="12dp"
             android:adjustViewBounds="true"
-            android:background="@color/card"
+            android:background="@drawable/glass_card"
             android:contentDescription="Field photo preview"
             android:scaleType="centerCrop" />
 
@@ -357,6 +368,9 @@
             android:id="@+id/pageTools"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/glass_card"
+            android:padding="18dp"
             android:orientation="vertical">
 
         <TextView

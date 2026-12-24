@@ -52,3 +52,17 @@ jobs:
             echo "a confinement test was skipped"
             exit 1
           fi
+      - name: App permissions on a real Mac
+        working-directory: scripture-armor
+        env:
+          ARMOR_REAL_TCC_TEST: "1"
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap test/app-permissions.test.mjs | tee "$RUNNER_TEMP/permissions-tap.txt"
+          if grep -E '^ok .*# SKIP' "$RUNNER_TEMP/permissions-tap.txt"; then
+            echo "the real Mac test was skipped"
+            exit 1
+          fi
+      - name: The Mac app's Swift still compiles
+        working-directory: scripture-armor/mac
+        run: swiftc -typecheck ScriptureArmorApp.swift WebProbe.swift LocalKeyAuthorization.swift ProtectedIdentityVault.swift ProtectedGenerationStore.swift NativeKeyRotation.swift

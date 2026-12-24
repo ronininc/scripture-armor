@@ -21,6 +21,7 @@ Downloads are linked to each person's account email. You sign in to Armor with t
 - **Seals** files and whole repositories so only their matching copy can open them, with your approval each time.
 - **Reads code for security flaws** and drafts one bug report per finding.
 - **Reviews files, links and programs** in a sandbox before you trust them.
+- **Keeps apps out of your personal information** unless you allow it on Armor's own Permissions page, even when macOS already said yes. (Mac only for now.)
 - **Filters DNS** for your devices.
 - **Calls home** when one of your sealed files turns up in someone else's Armor, or when a decoy file you planted is opened. You get an email. File contents are never sent, and you can turn it off. (The desktop app does this; the command-line tools never connect to anything.)
 
@@ -75,6 +76,18 @@ Every page of the desktop app. The pictures use demo data: the firewall numbers,
 |---|---|
 | **FILES**<br><img src="docs/screenshots/sealed-files.png" alt="SEALED page, FILES" width="400"> | **DECOYS**<br><img src="docs/screenshots/sealed-decoys.png" alt="SEALED page, DECOYS" width="400"> |
 | **ALERTS**<br><img src="docs/screenshots/sealed-alerts.png" alt="SEALED page, ALERTS" width="400"> |  |
+
+### PHONES
+
+| | |
+|---|---|
+| **PHONES**<br><img src="docs/screenshots/phones.png" alt="PHONES page" width="400"> |  |
+
+### PERMISSIONS
+
+| | |
+|---|---|
+| **YOUR APPS**<br><img src="docs/screenshots/permissions.png" alt="PERMISSIONS page, one row per app" width="400"> | **ONE APP**<br><img src="docs/screenshots/permissions-app.png" alt="PERMISSIONS page, the popup for one app" width="400"> |
 
 ### ACCOUNT
 
@@ -137,6 +150,41 @@ written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
 flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
 projects. "No more found" never means "no bugs exist". It does not read
 compiled programs, and it does not look up known-vulnerable package versions.
+
+## App permissions: blocked unless you allow it
+
+The **PERMISSIONS** page lists every app on your Mac with its name and logo.
+Click one to see everything it could use: contacts, calendar, photos, camera,
+microphone, screen, keyboard, files and more, 24 in all. Everything starts as
+blocked. Press a switch to allow it.
+
+1. Give Armor **Full Disk Access** once. macOS keeps its list of app
+   permissions behind that switch.
+2. Allow what your trusted apps need.
+3. Press **TURN BLOCKING ON**. Armor changes nothing before that.
+
+From then on Armor checks every four seconds. If an app has a macOS permission
+you have not allowed in Armor, Armor has macOS take it back, checks that it is
+gone, and writes it on the LIVE page. An allowed app is asked by macOS as usual
+the next time it needs something.
+
+**What it cannot do**
+
+- It works while Armor is open. An app that has just been let in can look for
+  up to a few seconds, and one that is already using something may keep it until
+  you quit that app.
+- Location is kept apart by macOS and is set in System Settings; the page has a
+  button for it.
+- macOS has no permission for a Mac's name, serial number or similar details, so
+  no app can hide them from other apps.
+- Command-line programs, and permissions set by a work or school profile, cannot
+  be taken back. The page names them.
+- Mac only for now. Windows and Linux are not covered.
+
+Your choices are signed with this installation's own key, so another program
+cannot allow itself by editing the list. The code is
+`scripture-armor/app-permissions.mjs`, and CI proves it against macOS's real
+permission record on a real Mac.
 
 ## The 274 tools, and the probe-only rule
 
