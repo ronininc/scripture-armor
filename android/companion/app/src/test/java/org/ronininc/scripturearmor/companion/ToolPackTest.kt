@@ -25,11 +25,25 @@ class ToolPackTest {
 
     @Test fun usesTheChosenSourceAndSaysWhenItSwaps() {
         val down = { throw IllegalStateException("offline") }
-        assertEquals("repo", ToolStream.open(ToolSource.REPO, { pack("repo") }, { pack("mac") }).pack.from)
-        assertEquals("mac", ToolStream.open(ToolSource.MAC, { pack("repo") }, { pack("mac") }).also { assertNull(it.note) }.pack.from)
-        val swapped = ToolStream.open(ToolSource.MAC, { pack("the repo") }, down)
-        assertEquals("the repo", swapped.pack.from); assertTrue(swapped.note!!.contains("Your Mac could not be used (offline)"))
-        assertThrows(IllegalStateException::class.java) { ToolStream.open(ToolSource.REPO, down, down) }
+        fun open(want: ToolSource, repo: () -> ToolPack, mac: () -> ToolPack, app: () -> ToolPack = { pack("this app") }) =
+            ToolStream.open(want, mapOf(ToolSource.REPO to repo, ToolSource.MAC to mac, ToolSource.APP to app))
+        for ((want, from) in listOf(ToolSource.REPO to "repo", ToolSource.MAC to "mac", ToolSource.APP to "this app")) {
+            val r = open(want, { pack("repo") }, { pack("mac") }); assertEquals(from, r.pack.from); assertNull(r.note)
+        }
+        assertEquals("Your Mac could not be used (offline), so the tools came from repo.", open(ToolSource.MAC, { pack("repo") }, down).note)
+        assertEquals("this app", open(ToolSource.REPO, down, down).pack.from)
+        assertThrows(IllegalStateException::class.java) { open(ToolSource.REPO, down, down, down) }
+    }
+
+    @Test fun onlyTheSealedProcessMayRunTools() {
+        for (uid in listOf(99_000, 99_999, 90_123, 1_099_500)) assertTrue(SandboxService.sealed(uid))
+        for (uid in listOf(0, 1000, 10_234, 1_010_234)) assertTrue(!SandboxService.sealed(uid))
+    }
+
+    @Test fun jobsCrossIntoTheBoxWhole() {
+        val out = java.io.ByteArrayOutputStream(); SandboxWire.send(out, tools, listOf(PickedFile("ü \"x\".js", byteArrayOf(0, -1, 7)), PickedFile("empty", ByteArray(0))))
+        val job = SandboxWire.receive(out.toByteArray().inputStream())
+        assertTrue(job.script.contentEquals(tools)); assertEquals("ü \"x\".js", String(job.names[0])); assertTrue(job.data[0].contentEquals(byteArrayOf(0, -1, 7))); assertEquals(0, job.data[1].size)
     }
 
     @Test fun oneFlawFromSeveralToolsIsOneLineWorstFirst() {
@@ -43,10 +57,5 @@ class ToolPackTest {
         val r = ToolSandbox.parse("""{"ran":[],"failed":[],"findings":[{"tool":"t","cls":"x","severity":"high","file":"a.js","line":0,"detail":"hint"},
             {"tool":"source-scan","cls":"x","severity":"high","file":"a.js","line":9,"detail":"exact"},{"tool":"t","cls":"z","severity":"high","file":"a.js","line":0,"detail":"only hint"}]}""")
         assertEquals(listOf("high exact", "medium only hint"), r.findings.map { "${it.severity} ${it.detail}" })
-    }
-
-    @Test fun fileNamesCannotBreakOutOfTheScript() {
-        val s = ToolSandbox.runScript(listOf("a\"];evil();//.js"))
-        assertTrue(s.contains("\\\"];evil")); assertEquals(1, Regex("armorRead").findAll(s).count())
     }
 }

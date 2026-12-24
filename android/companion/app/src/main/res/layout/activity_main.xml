@@ -140,10 +140,17 @@
             android:layout_height="wrap_content">
 
             <RadioButton
+                android:id="@+id/sourceApp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/source_app"
+                android:textColor="@color/white" />
+
+            <RadioButton
                 android:id="@+id/sourceRepo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:checked="true"
                 android:minHeight="@dimen/companion_touch_min"
                 android:text="@string/source_repo"
                 android:textColor="@color/white" />

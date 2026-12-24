@@ -9,6 +9,7 @@ on:
       - "scripture-armor/tools/ronin/**"
       - "scripture-armor/tool-registry.json"
       - "scripture-armor/test/mobile-tools.test.mjs"
+      - "scripture-armor/test/mobile-engine.test.mjs"
       - "lib/companion-host-policy.mjs"
       - "lib/companion-now-context.mjs"
       - "scripture-armor/test/companion-family-arsenal.test.mjs"
@@ -49,7 +50,7 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
       - name: Build installable debug APK
         working-directory: android/companion
         run: |
@@ -66,11 +67,44 @@ jobs:
           path: android/companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  # The app's own engine and tools, in the real sealed process, on a real Android system.
+  sealed-box:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1 emulator system-images;android-34;default;x86_64
+      - name: Same answers from the app's engine as from the Mac's tools
+        working-directory: scripture-armor
+        run: node --test test/mobile-engine.test.mjs
+      - name: Run in the sealed process on Android 14
+        working-directory: android/companion
+        run: |
+          chmod +x gradlew
+          sudo chmod 666 /dev/kvm
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          echo no | avdmanager create avd -n armor -k 'system-images;android-34;default;x86_64' --force
+          "$ANDROID_HOME/emulator/emulator" -avd armor -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          # Offline from here: the app must need nothing but itself.
+          adb shell cmd connectivity airplane-mode enable
+          adb shell am instrument -w org.ronininc.scripturearmor.companion.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          grep -q '^OK (' result.txt
+
   publish-release:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs:
       - companion-contract
       - apk
+      - sealed-box
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

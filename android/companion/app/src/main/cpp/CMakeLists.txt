@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(armorengine C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_EXTENSIONS ON)
+# QuickJS core only. quickjs-libc (files, network, programs) is deliberately absent.
+add_library(armorengine SHARED jni.c engine.c quickjs/quickjs.c quickjs/dtoa.c quickjs/libregexp.c quickjs/libunicode.c)
+target_compile_definitions(armorengine PRIVATE _GNU_SOURCE)
+target_compile_options(armorengine PRIVATE -O2 -fvisibility=hidden -fstack-protector-strong)
+set_source_files_properties(jni.c engine.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
+set_source_files_properties(quickjs/quickjs.c quickjs/dtoa.c quickjs/libregexp.c quickjs/libunicode.c PROPERTIES COMPILE_OPTIONS "-w")
+target_link_options(armorengine PRIVATE -Wl,-z,max-page-size=16384 -Wl,--gc-sections)
+target_link_libraries(armorengine m)

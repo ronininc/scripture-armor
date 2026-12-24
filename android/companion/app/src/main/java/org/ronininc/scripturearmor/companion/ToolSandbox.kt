@@ -1,55 +1,68 @@
 package org.ronininc.scripturearmor.companion
 
+import android.content.ComponentName
 import android.content.Context
-import androidx.javascriptengine.IsolateStartupParameters
-import androidx.javascriptengine.JavaScriptSandbox
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 class PickedFile(val name: String, val bytes: ByteArray)
 data class FileFinding(val severity: String, val file: String, val line: Int, val detail: String)
 data class ReadResult(val findings: List<FileFinding>, val toolsRun: Int, val toolsFailed: Int, val notRead: List<String>)
 
 /**
- * The phone's sealed box: a bare JavaScript engine in Android's own isolated process. That process
- * has no internet, no files, no camera and no view of this app. It is given copies of the chosen
- * files and hands back text. It is closed and thrown away after every run.
+ * Runs the tools in Armor's own sealed box ([SandboxService]). Everything it needs ships in the app:
+ * the engine is compiled in, and nothing depends on another app or a download.
  */
 object ToolSandbox {
-    private const val HEAP = 512L * 1024 * 1024
-    private val NEEDED = listOf(
-        JavaScriptSandbox.JS_FEATURE_PROMISE_RETURN,
-        JavaScriptSandbox.JS_FEATURE_PROVIDE_CONSUME_ARRAY_BUFFER,
-        JavaScriptSandbox.JS_FEATURE_EVALUATE_WITHOUT_TRANSACTION_LIMIT,
-        JavaScriptSandbox.JS_FEATURE_ISOLATE_TERMINATION,
-    )
-
     /** Blocking; call it off the main thread. */
-    fun read(context: Context, pack: ToolPack, files: List<PickedFile>, minutes: Long = 3): ReadResult {
-        val old = "Update \"Android System WebView\" in the Play Store, then try again."
-        check(JavaScriptSandbox.isSupported()) { "This phone has no sealed engine. $old" }
-        JavaScriptSandbox.createConnectedInstanceAsync(context.applicationContext).get(20, TimeUnit.SECONDS).use { box ->
-            check(NEEDED.all { box.isFeatureSupported(it) }) { "This phone's sealed engine is too old. $old" }
-            val limits = IsolateStartupParameters().apply { if (box.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_ISOLATE_MAX_HEAP_SIZE)) maxHeapSizeBytes = HEAP }
-            box.createIsolate(limits).use { isolate ->
-                try {
-                    isolate.evaluateJavaScriptAsync(pack.script + "\n;'ready'").get(30, TimeUnit.SECONDS)
-                    files.forEachIndexed { i, f -> isolate.provideNamedData("f$i", f.bytes) }
-                    return parse(isolate.evaluateJavaScriptAsync(runScript(files.map { it.name })).get(minutes, TimeUnit.MINUTES))
-                } catch (_: TimeoutException) {
-                    throw IllegalStateException("The tools took too long and were stopped. Try fewer files.")
-                } catch (e: ExecutionException) {
-                    throw IllegalStateException("The tools stopped early: ${e.cause?.message?.take(200) ?: "unknown reason"}")
-                }
-            }
+    fun read(context: Context, pack: ToolPack, files: List<PickedFile>, seconds: Int = 180): ReadResult =
+        parse(run(context, pack.script.toByteArray(), files, seconds))
+
+    internal fun run(context: Context, script: ByteArray, files: List<PickedFile>, seconds: Int): String {
+        val app = context.applicationContext
+        val bound = CompletableFuture<IBinder>()
+        val link = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder) { bound.complete(binder) }
+            override fun onServiceDisconnected(name: ComponentName?) {}
+            override fun onNullBinding(name: ComponentName?) { bound.completeExceptionally(IOException("no engine")) }
+        }
+        val (jobIn, jobOut) = ParcelFileDescriptor.createPipe()
+        val (answerIn, answerOut) = ParcelFileDescriptor.createPipe()
+        try {
+            check(app.bindService(Intent(app, SandboxService::class.java), link, Context.BIND_AUTO_CREATE)) { "The sealed engine could not start." }
+            val box = try { bound.get(20, TimeUnit.SECONDS) } catch (_: Exception) { throw IllegalStateException("The sealed engine could not start.") }
+            val call = Parcel.obtain()
+            try {
+                jobIn.writeToParcel(call, 0); answerOut.writeToParcel(call, 0); call.writeInt(seconds)
+                box.transact(SandboxWire.RUN, call, null, IBinder.FLAG_ONEWAY)
+            } finally { call.recycle() }
+            // Only the box holds these ends now, so its end is seen here at once.
+            jobIn.close(); answerOut.close()
+            thread(name = "armor-send") { try { ParcelFileDescriptor.AutoCloseOutputStream(jobOut).use { SandboxWire.send(it, script, files) } } catch (_: IOException) {} }
+            val reading = CompletableFuture.supplyAsync { ParcelFileDescriptor.AutoCloseInputStream(answerIn).use { it.readBytes() } }
+            val answer = try { reading.get(seconds + 30L, TimeUnit.SECONDS) } catch (_: TimeoutException) {
+                throw IllegalStateException("The tools took too long and were stopped. Try fewer files.")
+            } catch (_: ExecutionException) { ByteArray(0) }
+            check(answer.isNotEmpty()) { "The sealed engine stopped early. Try fewer files." }
+            val text = answer.copyOfRange(1, answer.size).toString(Charsets.UTF_8)
+            check(answer[0].toInt() == 1) { text }
+            return text
+        } finally {
+            for (end in listOf(jobIn, jobOut, answerIn, answerOut)) try { end.close() } catch (_: IOException) {}
+            try { app.unbindService(link) } catch (_: IllegalArgumentException) {}
         }
     }
-
-    internal fun runScript(names: List<String>): String =
-        "Promise.all(${JSONArray(names)}.map(async(name,i)=>({name,data:await android.consumeNamedDataAsArrayBuffer('f'+i)}))).then((f)=>armorRead(f)).then((r)=>JSON.stringify(r))"
 
     internal fun parse(json: String): ReadResult {
         val r = JSONObject(json); val order = listOf("critical", "high", "medium", "low")

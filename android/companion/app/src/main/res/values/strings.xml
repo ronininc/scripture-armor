@@ -24,15 +24,16 @@
     <string name="tab_macs">MACS</string>
     <string name="tab_photo">PHOTO</string>
     <string name="tab_tools">MAC TOOLS</string>
-    <string name="check_intro">Look for security flaws in files on this phone. Armor\'s tools only read. They run in a sealed engine with no internet, and your files stay on the phone.</string>
-    <string name="source_title">Stream the tools from</string>
-    <string name="source_repo">The repo (GitHub)</string>
-    <string name="source_mac">My paired Mac</string>
+    <string name="check_intro">Look for security flaws in files on this phone. Armor\'s tools only read. They run in this app\'s own sealed box, with no internet, and your files stay on the phone.</string>
+    <string name="source_title">Get the tools from</string>
+    <string name="source_app">This app (works offline)</string>
+    <string name="source_repo">Stream from the repo (GitHub)</string>
+    <string name="source_mac">Stream from my paired Mac</string>
     <string name="choose_files">Choose files</string>
     <string name="no_files">No files chosen yet.</string>
     <string name="check_files">Check files</string>
-    <string name="check_note">If one source cannot be reached, the other is used and you are told.</string>
+    <string name="check_note">If a source cannot be reached, another copy is used and you are told.</string>
     <string name="share_report">Share report</string>
-    <string name="streaming">Streaming the tools…</string>
+    <string name="streaming">Getting the tools…</string>
     <string name="reading">Reading with %1$d tools from %2$s…</string>
 </resources>

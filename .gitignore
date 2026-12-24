@@ -28,3 +28,5 @@ android/companion/app/build/
 android/companion/local.properties
 android/companion/*.apk
 *.apk
+android/companion/.kotlin/
+android/companion/app/.cxx/

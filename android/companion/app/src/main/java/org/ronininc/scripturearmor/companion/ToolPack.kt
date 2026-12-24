@@ -6,8 +6,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** Where the reading tools are streamed from. The two are interchangeable: same files, same check. */
-enum class ToolSource { REPO, MAC }
+/** Where the reading tools come from. All three are interchangeable: same files, same check. */
+enum class ToolSource(val title: String) { APP("The copy in this app"), REPO("The repo"), MAC("Your Mac") }
 
 /** Armor's reading tools, held in memory only. Nothing is installed or written to the phone. */
 class ToolPack(val script: String, val toolCount: Int, val sha256: String, val from: String) {
@@ -62,15 +62,20 @@ class RepoTools(
     companion object { const val REPO = "ronininc/scripture-armor" }
 }
 
-/** Uses the chosen source; if it cannot be reached, uses the other one and says so. */
+/** Uses the chosen source. If it cannot be reached, uses the next one and says so. The app's own copy is always there. */
 object ToolStream {
     class Result(val pack: ToolPack, val note: String?)
 
-    fun open(preferred: ToolSource, repo: () -> ToolPack, mac: () -> ToolPack): Result {
-        val (first, second) = if (preferred == ToolSource.REPO) repo to mac else mac to repo
-        val problem = try { return Result(first(), null) } catch (e: Exception) { e.message ?: "no answer" }
-        val chosen = if (preferred == ToolSource.REPO) "The repo" else "Your Mac"
-        val other = try { second() } catch (e: Exception) { throw IllegalStateException("Neither source worked. $chosen: $problem. The other: ${e.message ?: "no answer"}.") }
-        return Result(other, "$chosen could not be used ($problem), so the tools came from ${other.from}.")
+    fun open(preferred: ToolSource, sources: Map<ToolSource, () -> ToolPack>): Result {
+        val order = listOf(preferred) + listOf(ToolSource.REPO, ToolSource.MAC, ToolSource.APP).filter { it != preferred }
+        var problem = ""
+        for (source in order) {
+            val pack = try { sources.getValue(source)() } catch (e: Exception) {
+                if (problem.isEmpty()) problem = "${preferred.title} could not be used (${e.message ?: "no answer"})"
+                continue
+            }
+            return Result(pack, if (source == preferred) null else "$problem, so the tools came from ${pack.from}.")
+        }
+        throw IllegalStateException("$problem, and no other copy worked.")
     }
 }

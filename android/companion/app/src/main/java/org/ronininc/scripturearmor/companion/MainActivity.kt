@@ -76,8 +76,8 @@ class MainActivity : AppCompatActivity() {
         binding.runAnalyzers.setOnClickListener { runAnalyzers() }
 
         val prefs = getPreferences(MODE_PRIVATE)
-        binding.sourceMac.isChecked = prefs.getString("tools", "repo") == "mac"
-        binding.sourceGroup.setOnCheckedChangeListener { _, id -> prefs.edit().putString("tools", if (id == R.id.sourceMac) "mac" else "repo").apply() }
+        binding.sourceGroup.check(when (prefs.getString("tools", "app")) { "repo" -> R.id.sourceRepo; "mac" -> R.id.sourceMac; else -> R.id.sourceApp })
+        binding.sourceGroup.setOnCheckedChangeListener { _, id -> prefs.edit().putString("tools", when (id) { R.id.sourceRepo -> "repo"; R.id.sourceMac -> "mac"; else -> "app" }).apply() }
         binding.chooseFiles.setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
         binding.checkFiles.setOnClickListener { checkFiles() }
         binding.shareReport.setOnClickListener {
@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
     private fun checkFiles() {
         val files = picked
         if (files.isEmpty()) return
-        val preferred = if (binding.sourceMac.isChecked) ToolSource.MAC else ToolSource.REPO
+        val preferred = when (binding.sourceGroup.checkedRadioButtonId) { R.id.sourceRepo -> ToolSource.REPO; R.id.sourceMac -> ToolSource.MAC; else -> ToolSource.APP }
         val mac = targeted().firstOrNull() ?: nodes.firstOrNull { !it.cookie.isNullOrBlank() }
         binding.checkFiles.isEnabled = false
         binding.shareReport.visibility = android.view.View.GONE
@@ -148,7 +148,11 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val stream = withContext(Dispatchers.IO) {
-                    ToolStream.open(preferred, { repoTools.fetch() }, { client.mobileTools(mac ?: throw IllegalStateException("no Mac is paired")) })
+                    ToolStream.open(preferred, mapOf(
+                        ToolSource.APP to { ToolPack.verified(assets.open("mobile-tools.json").use { it.readBytes() }.toString(Charsets.UTF_8), assets.open("mobile-tools.js").use { it.readBytes() }, "this app") },
+                        ToolSource.REPO to { repoTools.fetch() },
+                        ToolSource.MAC to { client.mobileTools(mac ?: throw IllegalStateException("no Mac is paired")) },
+                    ))
                 }
                 binding.checkResult.text = getString(R.string.reading, stream.pack.toolCount, stream.pack.from)
                 val result = withContext(Dispatchers.IO) { ToolSandbox.read(this@MainActivity, stream.pack, files) }

@@ -34,5 +34,11 @@
             android:name=".QrScanActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+        <!-- The sealed box: its own process and user ID, with no permissions, internet or files. -->
+        <service
+            android:name=".SandboxService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":sealed" />
     </application>
 </manifest>

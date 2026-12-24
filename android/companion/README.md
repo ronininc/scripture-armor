@@ -4,12 +4,14 @@ Installable Pixel companion for Scripture Armor. The phone keeps a separate live
 
 ## Check files on the phone
 
-**CHECK FILES** looks for security flaws in files you pick on the phone. No Mac is needed.
+**CHECK FILES** looks for security flaws in files you pick on the phone. It needs no Mac, no internet and no other app.
 
-- **Stream the tools from** the repo (this GitHub repository) or a paired Mac. The two are interchangeable: both serve the same file, `scripture-armor/mobile/mobile-tools.js`. If one cannot be reached, the app uses the other and tells you.
-- The app pins one repository version, checks the tools against their list (SHA-256), and keeps them in memory only. Nothing is installed. The list comes from the same place as the tools, so the check catches damage and mix-ups; it is not a signature.
-- **The sealed engine.** The tools run in Android's `JavaScriptSandbox`: a bare JavaScript engine in its own isolated process, with no internet, no files, and no view of the app. It is thrown away after each check. It is not a full virtual machine, which Android does not offer to ordinary apps. It needs a current Android System WebView.
-- 271 of the 274 tools run on the phone, and a test holds them to exactly the Mac's answers on the same files. Ghidra, the sandbox execution pass and format inspection (archives and documents) stay on the Mac.
+- **Everything ships in the app.** The engine is the QuickJS virtual machine, compiled in from the source in `app/src/main/cpp`, and the app carries its own copy of the tools.
+- **The sealed box.** The engine runs in an Android isolated process: its own user ID, no permissions, no internet, no access to the app's or the phone's files. It gets one pipe in and one pipe out, runs one check, and ends itself. The parts of QuickJS that open files, sockets or programs are not in this repository. It refuses to run outside that process.
+- It runs Armor's tools. It is not a Linux virtual machine and cannot start other programs.
+- **Get the tools from** this app, the repo (this GitHub repository) or a paired Mac. All three are the same file, `scripture-armor/mobile/mobile-tools.js`, so newer tools can be streamed without a new app. If a source cannot be reached, the app uses another copy and tells you.
+- For the repo, the app pins one version. Every copy is checked against its list (SHA-256), and streamed tools are kept in memory only. The list comes from the same place as the tools, so the check catches damage and mix-ups; it is not a signature.
+- 271 of the 274 tools run on the phone, and tests hold the app's own engine to exactly the Mac's answers on the same files. Ghidra, the sandbox execution pass and format inspection (archives and documents) stay on the Mac.
 - Up to 50 files and 8 MB at a time. The files stay on the phone. The report leaves it only if you share it.
 
 After changing any reading tool, rebuild the pack and commit it: `node android/companion/tools/build-mobile-tools.mjs`. CI refuses a stale one.
