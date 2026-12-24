@@ -26,6 +26,7 @@ import { createPqcWrapCore } from './pqc-wrap.mjs';
 import { runInBox, MODULE_IDS, boxAvailability } from './tools/ronin/scanner-box/scanner-box.mjs';
 import { builtinSamples } from './tools/ronin/scanner-box/fixtures.mjs';
 import { boxedDefenseSamples } from './tools/ronin/boxed-defense/fixtures.mjs';
+import { probeLane, assertProbeOnlyLaunch } from './probe-policy.mjs';
 
 const ARMOR_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PROBE_TIMEOUT_MS = 4000;
@@ -45,12 +46,6 @@ const INVOKE = {
   'colosseum-f-004': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '-t', target.url, '-o', 'json'] },
   // Arjun — HTTP parameter discovery against a URL.
   'colosseum-f-007': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '-u', target.url] },
-  // Commix — command-injection testing against a URL, non-interactive.
-  'colosseum-f-008': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '--url', target.url, '--batch'] },
-  // SSTImap — template-injection testing against a URL.
-  'colosseum-f-013': { targetKind: 'url', argv: (entry, target) => [...entry.argv, '-u', target.url] },
-  // git-dumper — fetches an exposed .git from the target origin into workdir.
-  'colosseum-f-024': { targetKind: 'url', argv: (entry, target, workdir) => [...entry.argv, target.origin, workdir] },
   // Ronin boxed detectors/scanners — attack ONLY sealed fixtures inside the
   // isolation box (PQC-wrapped). The live URL is never the probe target.
   'colosseum-a-002': { targetKind: 'url', argv: (entry) => [...entry.argv], boxed: true },
@@ -402,6 +397,7 @@ export function sandboxProfile({ armorRoot, scratch, network = 'none', extraWrit
   return assertDenyDefaultProfile(lines.join('\n'));
 }
 export function sandboxedArgv(argv, armorRoot, platform = process.platform, exists = fs.existsSync, { scratch = os.tmpdir(), network = 'none', extraWrite = [], allowAddrs = [], extraExecutables = [], readRoots = [], proxyPort = 0, relayPorts = [] } = {}) {
+  assertProbeOnlyLaunch({ network });
   if (platform !== 'darwin' || !exists('/usr/bin/sandbox-exec')) return null;
   if (process.getuid?.() === 0) return null;
   const executables = [...argv.filter((a, i) => i === 0 || (typeof a === 'string' && a.startsWith('/'))), ...extraExecutables];
@@ -453,6 +449,8 @@ export function acceptArsenalResult(boxRoot, host, boxPub) {
 
 export function runOnce(argv, { armorRoot, entry, timeoutMs, outputCap, network = 'none', extraWrite = [], allowAddrs = [], allowHost = '' }) {
   return new Promise((resolve) => {
+    try { assertProbeOnlyLaunch({ network }); }
+    catch (e) { resolve({ code: null, out: '', timedOut: false, refused: e.message, escaped: false }); return; }
     let out = '';
     let settled = false;
     let runRoot = null;
@@ -798,6 +796,12 @@ export async function runArsenalPass({ tools, target, record, armorRoot = ARMOR_
   for (const tool of tools) {
     if (!tool.toolPath) continue;
     const stage = tool.defaultStage;
+    const gate = probeLane(tool);
+    if (gate.lane !== 'static-box') {
+      record(tool.id, stage, 'skipped', gate.reason);
+      skipped += 1;
+      continue;
+    }
     const dir = path.join(armorRoot, tool.toolPath);
     if (tool.runnable === false) {
       record(tool.id, stage, 'skipped', tool.notRunnableReason || 'Not runnable in this bundle.');

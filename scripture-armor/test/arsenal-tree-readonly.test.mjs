@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isMaintenanceScript, probeEntryPoint, runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
+import { isMaintenanceScript, probeEntryPoint, runOnce, runArsenalPass, makeArsenalHumanGate } from '../arsenal-runner.mjs';
 
 function snapshot(dir) {
   const rows = [];
@@ -81,19 +81,20 @@ test('callable check and arsenal pass leave every tool tree byte-for-byte unchan
     const before = snapshot(root);
     const records = {};
     const record = (id, stage, state, note) => { records[id] = [state, note]; };
-    // Probe path (no template for this target kind) and real-run path (url target).
-    await runArsenalPass({ tools: TOOLS, target: { kind: 'selftest' }, armorRoot: root, humanGate: makeArsenalHumanGate(), record });
+    // None of these fixtures is on the probe-only list, so the pass starts none
+    // of them on any platform (probe-policy.mjs).
+    for (const target of [{ kind: 'selftest' }, 'http://1.1.1.1/']) {
+      const run = await runArsenalPass({ tools: TOOLS, target, armorRoot: root, humanGate: makeArsenalHumanGate(), record });
+      assert.equal(run.called, 0);
+      for (const t of TOOLS) { assert.equal(records[t.id][0], 'skipped', t.id); assert.match(records[t.id][1], /probe-only/, t.id); }
+    }
+    // The sandboxed launcher itself still protects the tree: run the ones that write.
     const mac = process.platform === 'darwin';
-    assert.equal(records.buildonly[0], 'skipped');
-    assert.equal(records.declared[0], 'skipped');
-    assert.equal(records.mixed[0], mac ? 'completed' : 'skipped', records.mixed[1]);
-    assert.equal(records.pyt[0], mac ? 'completed' : 'skipped', records.pyt[1]);
-    assert.equal(records.writer[0], mac ? 'completed' : 'skipped', records.writer[1]);
-    if (!mac) assert.match(records.writer[1], /macOS-only/);
-    const run = await runArsenalPass({ tools: TOOLS, target: 'http://1.1.1.1/', armorRoot: root, humanGate: makeArsenalHumanGate(), record });
-    assert.equal(records['colosseum-f-001'][0], mac ? 'completed' : 'skipped', records['colosseum-f-001'][1]);
-    if (mac) assert.ok(run.ran >= 1);
-    else assert.equal(run.ran, 0);
+    for (const id of ['mixed', 'writer', 'pyt']) {
+      const entry = probeEntryPoint(path.join(root, 'tools', id));
+      const r = await runOnce([...entry.argv, '--help'], { armorRoot: root, entry, timeoutMs: 8000, outputCap: 8192 });
+      if (mac) { assert.ok(!r.refused, r.refused); assert.match(r.out, /usage/, id); } else assert.match(r.refused, /macOS-only/);
+    }
     // Off macOS the tools are not started, so the tree cannot change.
     assert.deepEqual(snapshot(root), before);
     for (const leaked of ['cwd-file', 'home-file', 'tmp-file', 'out.txt', 'dist', '__pycache__']) {
