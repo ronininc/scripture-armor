@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         store = NodeStore(this)
         nodes += store.load()
         renderNodes()
+        if (savedInstanceState == null) pairFromLauncher(intent)
 
         binding.scanQr.setOnClickListener { ensureCamera { qrScan.launch(Intent(this, QrScanActivity::class.java)) } }
         binding.pairCode.setOnClickListener { pairFromHostAndCode() }
@@ -192,6 +193,19 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             toast(e.message ?: "invalid host")
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pairFromLauncher(intent)
+    }
+
+    /** A link from Ronin Launcher goes through the same question as a scanned QR: nothing pairs until the owner agrees. */
+    private fun pairFromLauncher(intent: Intent) {
+        if (intent.action != "$packageName.PAIR") return
+        val link = intent.getStringExtra("link") ?: return
+        intent.removeExtra("link")
+        pairFromPayload(link)
     }
 
     private fun pairFromPayload(payload: String) {
