@@ -81,6 +81,18 @@ class NodeClient {
     fun boxed(node: MacNode): HttpResult =
         get(tlsClient(node.caPem), "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/arsenal/boxed", cookie = node.cookie)
 
+    /** The same tools the repository holds, served by a paired Mac. */
+    fun mobileTools(node: MacNode): ToolPack {
+        CompanionProtocol.resolveLanOrRefuse(node.host)
+        val client = tlsClient(node.caPem)
+        val base = "https://${CompanionProtocol.hostForUrl(node.host)}:${node.appPort}/arsenal/mobile-tools"
+        val list = get(client, "$base.json", cookie = node.cookie)
+        check(list.status == 200) { if (list.status == 404) "Armor on ${node.label} is too old to share its tools" else "${node.label} answered ${list.status}" }
+        val script = get(client, "$base.js", cookie = node.cookie)
+        check(script.status == 200) { "${node.label} answered ${script.status}" }
+        return ToolPack.verified(list.body, script.bytes, node.label)
+    }
+
     fun runBoxed(node: MacNode, toolIds: List<String>, confirmed: Boolean): HttpResult {
         val macId = node.localMacId ?: "mac-local"
         val body = CompanionProtocol.arsenalRunJson(listOf(macId), toolIds, confirmed, node.host)

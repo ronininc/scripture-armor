@@ -23,6 +23,10 @@ const classOf = (rule) => CLASS.find(([re]) => re.test(rule))?.[1] || rule.repla
 const NOTE = /inventory|notice|finding-cap|boxed-(?:sbom|graphql|ike|report|attack|forensic|defense)|persistence-agent$|src-child-process$|src-dynamic-import|bulk-read|behavior-remote|base64-blob/;
 const TRACE = /^boxed-(?:filename|string)-indicator$/;
 
+// Sudo rules only mean something in a sudo policy file. The sudo tool reads every
+// file it is given, so anything else it reports is a false alarm.
+const sudoPolicy = (name, text) => /sudoers/i.test(name) || /^\s*(?:Defaults\b.*[=!]|[\w%@.-]+\s+[\w.-]+\s*=\s*\([^)\n]*\))/m.test(text || '');
+
 async function engine(dir, file) {
   const p = path.join(dir, file);
   return fs.existsSync(p) ? import(p) : null;
@@ -107,6 +111,7 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const f of analyzeBoxedTree(root, id)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
+      if (/^boxed-sudoers-/.test(f.id) && !sudoPolicy(f.file, texts.find((t) => t.name === f.file)?.text)) continue;
       add(id, f.id, f.severity, f.file, 0, f.detail);
     }
   });

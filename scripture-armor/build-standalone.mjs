@@ -11,7 +11,7 @@ const requireBuildModule = createRequire(import.meta.url);
 export const SOURCE_COMPONENTS = [
   'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'scan-progress.mjs', 'tool-catalog.json', 'tool-registry.json', 'arsenal-confinement.json', 'credential-vault.mjs',
-  'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'canary-outbox.mjs', 'canary-home.mjs', 'decoy-files.mjs', 'sealed-controls.mjs', 'live-feed.mjs', 'live-controls.mjs',
+  'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'canary-outbox.mjs', 'canary-home.mjs', 'decoy-files.mjs', 'sealed-controls.mjs', 'live-feed.mjs', 'live-controls.mjs', 'mobile/mobile-tools.js', 'mobile/mobile-tools.json',
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
@@ -235,7 +235,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const required = [
     'armor.mjs', 'vaultd.mjs', 'dashboard.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', ...BRAIN_PICKER_LIB_FILES.map((f) => `brain-picker/${f}`),
     'credential-vault.mjs', 'scan.mjs', 'daemon-transport.mjs',
-    'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'canary-outbox.mjs', 'canary-home.mjs', 'decoy-files.mjs', 'sealed-controls.mjs', 'live-feed.mjs', 'live-controls.mjs',
+    'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'canary-outbox.mjs', 'canary-home.mjs', 'decoy-files.mjs', 'sealed-controls.mjs', 'live-feed.mjs', 'live-controls.mjs', 'mobile/mobile-tools.js', 'mobile/mobile-tools.json',
     'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'rea/scan-langs.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2', 'ui/sealed-hand.woff2',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',

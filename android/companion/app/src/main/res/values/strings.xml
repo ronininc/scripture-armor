@@ -13,11 +13,26 @@
     <string name="load_analyzers">Load boxed analyzers</string>
     <string name="run_analyzers">Confirm manual intake and run</string>
     <string name="human_gate">I confirm this is a manual intake run. Boxed analyzers stay gated until I confirm.</string>
-    <string name="lan_only">Local LAN and private Headscale/Tailscale mesh (100.64.0.0/10) are allowed over Wi-Fi or cellular. Arbitrary public internet hosts are blocked.</string>
+    <string name="lan_only">Local LAN and private Headscale/Tailscale mesh (100.64.0.0/10) are allowed over Wi-Fi or cellular. Other public internet hosts are blocked, except GitHub when you stream tools from the repo.</string>
     <string name="section_nodes">Paired Mac nodes</string>
     <string name="section_pair">Pair a Mac</string>
     <string name="section_field">Field capture</string>
     <string name="section_analyzers">Boxed analyzers</string>
     <string name="qr_hint">Scan the pairing QR shown on the Mac. LAN or private mesh.</string>
     <string name="no_nodes">No Mac nodes paired yet. Pair the Mac Studio and the MacBook Pro independently; both stay live at once.</string>
+    <string name="tab_check">CHECK FILES</string>
+    <string name="tab_macs">MACS</string>
+    <string name="tab_photo">PHOTO</string>
+    <string name="tab_tools">MAC TOOLS</string>
+    <string name="check_intro">Look for security flaws in files on this phone. Armor\'s tools only read. They run in a sealed engine with no internet, and your files stay on the phone.</string>
+    <string name="source_title">Stream the tools from</string>
+    <string name="source_repo">The repo (GitHub)</string>
+    <string name="source_mac">My paired Mac</string>
+    <string name="choose_files">Choose files</string>
+    <string name="no_files">No files chosen yet.</string>
+    <string name="check_files">Check files</string>
+    <string name="check_note">If one source cannot be reached, the other is used and you are told.</string>
+    <string name="share_report">Share report</string>
+    <string name="streaming">Streaming the tools…</string>
+    <string name="reading">Reading with %1$d tools from %2$s…</string>
 </resources>

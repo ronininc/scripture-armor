@@ -5,6 +5,10 @@ on:
     paths:
       - "android/companion/**"
       - "lib/phone-companion.mjs"
+      - "scripture-armor/mobile/**"
+      - "scripture-armor/tools/ronin/**"
+      - "scripture-armor/tool-registry.json"
+      - "scripture-armor/test/mobile-tools.test.mjs"
       - "lib/companion-host-policy.mjs"
       - "lib/companion-now-context.mjs"
       - "scripture-armor/test/companion-family-arsenal.test.mjs"
@@ -32,7 +36,7 @@ jobs:
           node-version: 24
       - name: Phone companion family and Android contract tests
         working-directory: scripture-armor
-        run: node --test test/companion-family-arsenal.test.mjs test/android-companion-contract.test.mjs
+        run: node --test test/companion-family-arsenal.test.mjs test/android-companion-contract.test.mjs test/mobile-tools.test.mjs
 
   apk:
     runs-on: ubuntu-24.04

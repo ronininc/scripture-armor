@@ -17,6 +17,13 @@
         android:paddingEnd="@dimen/companion_screen_gutter"
         android:paddingBottom="@dimen/companion_content_bottom">
 
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center_horizontal"
+            android:contentDescription="@string/brand"
+            android:src="@drawable/crest_silver" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,21 +46,179 @@
             android:textSize="12sp" />
 
         <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/lan_only"
-            android:textColor="@color/dim"
-            android:textSize="14sp" />
-
-        <TextView
             android:id="@+id/statusLine"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:text="Ready"
             android:textColor="@color/gold"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tabCheck"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/tab_line"
+                android:gravity="center"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/tab_check"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabMacs"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/tab_line"
+                android:gravity="center"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/tab_macs"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabPhoto"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/tab_line"
+                android:gravity="center"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/tab_photo"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabTools"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/tab_line"
+                android:gravity="center"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/tab_tools"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pageCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/check_intro"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/source_title"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
+
+        <RadioGroup
+            android:id="@+id/sourceGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/sourceRepo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/source_repo"
+                android:textColor="@color/white" />
+
+            <RadioButton
+                android:id="@+id/sourceMac"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/companion_touch_min"
+                android:text="@string/source_mac"
+                android:textColor="@color/white" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/chooseFiles"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="@dimen/companion_button_min"
+            android:text="@string/choose_files" />
+
+        <TextView
+            android:id="@+id/fileList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/no_files"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/checkFiles"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:enabled="false"
+            android:minHeight="@dimen/companion_button_min"
+            android:text="@string/check_files" />
+
+        <TextView
+            android:id="@+id/checkResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/check_note"
+            android:textIsSelectable="true"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/shareReport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            android:minHeight="@dimen/companion_button_min"
+            android:text="@string/share_report" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pageMacs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:lineSpacingExtra="3dp"
+            android:text="@string/lan_only"
+            android:textColor="@color/dim"
             android:textSize="14sp" />
 
         <TextView
@@ -136,6 +301,14 @@
             android:minHeight="@dimen/companion_button_min"
             android:text="@string/pair_with_code" />
 
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pagePhoto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -170,6 +343,14 @@
             android:layout_height="wrap_content"
             android:minHeight="@dimen/companion_button_min"
             android:text="@string/upload_selected" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pageTools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
         <TextView
             android:layout_width="match_parent"
@@ -214,6 +395,8 @@
             android:enabled="false"
             android:minHeight="@dimen/companion_button_min"
             android:text="@string/run_analyzers" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/logView"

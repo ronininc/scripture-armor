@@ -159,8 +159,8 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 @font-face{font-family:'Armor Sealed Hand';src:url('/ui/sealed-hand.woff2') format('woff2');font-display:block}
 .pane.hidden,.swap-off{display:none!important}
 .swap{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.swap-btn{border:0;border-bottom:2px solid var(--line);background:none;color:var(--muted);padding:9px 12px;font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;cursor:pointer}
-.swap-btn[aria-pressed=true]{border-color:var(--gold);color:var(--text)}
+.swap .swap-btn.swap-btn{margin:0;border:0;border-bottom:2px solid var(--line);background:none;color:var(--muted);padding:9px 12px;font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;cursor:pointer}
+.swap .swap-btn.swap-btn[aria-pressed=true]{border-color:var(--gold);color:var(--text)}
 .swap-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 :root{color-scheme:dark;--bg:#020303;--bg-glow:#111815;--panel:#080b0b;--panel-deep:#050807;--line:#292929;--line-soft:#17211c;--text:#f5f5f5;--muted:#a4a9b1;--gold:#efbd3f;--gold-text:#f7d878;--gold-deep:#725f28;--gold-wash:#171306;--mint:#b9f4cf;--green:#47db83;--green-deep:#357a55;--green-wash:#102d20;--green-text:#aaf5c8;--chip-line:#28533c;--chip-bg:#0a1710;--chip-text:#8ff0b5;--on-green:#03150a;--danger:#ff9a88;--danger-bright:#ff9b8b;--danger-deep:#8b3e31;--danger-wash:#29110d;--input-bg:#030404;--input-text:#ffffff;--term-bg:#020303;--term-text:#cfe6d4;--term-dim:#7d8b80;--term-accent:#efbd3f;--shield-a:#5ae897;--shield-b:#168348;--emblem-knot:#25b2e8;--emblem-network:#2fe35c;--emblem-crest:#dfe5ea;--logo-glow:rgba(255,255,255,.13);--shadow:rgba(0,0,0,.4)}
 *{box-sizing:border-box}
