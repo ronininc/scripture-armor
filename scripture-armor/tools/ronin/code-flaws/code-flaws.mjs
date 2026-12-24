@@ -106,7 +106,7 @@ const RULES = [
   R('weak-cipher', 'high', CODE, /createCipheriv?\(\s*['"][^'"]*(?:ecb|des|rc4|rc2|bf-|blowfish)|\bcreateCipher\s*\(|Cipher\.getInstance\(\s*"(?:DES|DESede|RC4|ARCFOUR|Blowfish|AES"|[^"]*\/ECB)|\bAES\.MODE_ECB|\bmodes\.ECB|\bDES3?\.new|\bARC4\b|\bdes\.New(?:TripleDES)?Cipher|rc4\.NewCipher|openssl_encrypt\([^;]*(?:ecb|des|rc4)|Cipher\.new\(\s*['"][^'"]*(?:ecb|des|rc4)|CipherMode\.ECB|EVP_(?:des|rc4|\w+_ecb)|DES_ecb_encrypt/i, 'Broken or pattern-leaking cipher (DES, RC4 or ECB mode).', 'Use AES-256-GCM or ChaCha20-Poly1305 with a fresh random nonce.'),
   R('static-iv', 'medium', CODE, /\b(?:iv|nonce|IV)\w*\s*(?::[^=]+)?:?=\s*(?:Buffer\.(?:alloc|from)\s*\(\s*(?:\d+|['"])|b?['"][^'"]{8,}['"]|b?['"]\\x00['"]\s*\*|bytes\s*\(\s*\d+\s*\)|\[\]byte\(\s*"|new\s+byte\s*\[\s*\d+\s*\]\s*;|new\s+(?:Uint8Array|IvParameterSpec)\s*\(\s*(?:\d+|"|new byte))/, 'Fixed initialization vector. Reusing it exposes patterns or the key stream.', 'Generate a new random nonce for every message.'),
   R('weak-random', 'medium', CODE, /Math\.random\s*\(|\brandom\.(?:choice|choices|randint|random|randrange|sample|getrandbits)\s*\(|\bmt_rand\s*\(|\brand\s*\(\s*\)|\buniqid\s*\(|\brand\.(?:Int|Intn|Int63|Read)\s*\(|new\s+(?:java\.util\.)?Random\s*\(|\brand\s*\(\s*\d/, 'Predictable random numbers used for something secret.', 'Use the platform cryptographic random source.', { need: SECRETISH, wide: true, not: /SystemRandom|crypto\/rand/ }),
-  R('tls-off', 'high', ['*'], /rejectUnauthorized['"]?\s*[:=]\s*false|NODE_TLS_REJECT_UNAUTHORIZED['"\]]*\s*[:=]\s*['"]?0|\bverify\s*=\s*False|InsecureSkipVerify\s*:\s*true|_create_unverified_context|CERT_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*(?:,|=>)\s*(?:false|0)|VERIFY_NONE|check_hostname\s*=\s*False|ALLOW_ALL_HOSTNAME|NoopHostnameVerifier|\bcurl\b[^\n|]*\s(?:-k|--insecure)\b|ServerCertificateValidationCallback[^\n]*true|strict-ssl\s*=\s*false/i, 'Certificate checking is turned off, so anyone on the network path can read or change the traffic.', 'Remove the override. Trust a private CA explicitly if you need one.'),
+  R('tls-off', 'high', ['*'], /rejectUnauthorized['"]?\s*[:=]\s*false|NODE_TLS_REJECT_UNAUTHORIZED['"\]]*\s*[:=]\s*['"]?0|\bverify\s*=\s*False|InsecureSkipVerify\s*:\s*true|_create_unverified_context|CERT_NONE|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*(?:,|=>)\s*(?:false|0)|VERIFY_NONE|check_hostname\s*=\s*False|ALLOW_ALL_HOSTNAME|NoopHostnameVerifier|\bcurl\b[^\n|]*\s(?:-k|--insecure)\b|ServerCertificateValidationCallback[^\n]*true|strict-ssl\s*=\s*false|validate_certs\s*:\s*(?:false|no)\b/i, 'Certificate checking is turned off, so anyone on the network path can read or change the traffic.', 'Remove the override. Trust a private CA explicitly if you need one.'),
   R('old-tls', 'medium', ['*'], /ssl_protocols[^;\n]*\b(?:SSLv[23]|TLSv1(?:\.1)?(?![.\d]))|PROTOCOL_(?:SSLv\w+|TLSv1(?:_1)?)\b(?!_2)|minVersion['"]?\s*[:=]\s*['"]?(?:TLSv1(?:\.1)?['"]|tls\.VersionTLS1[01]\b|tls\.VersionSSL)|SSLContext\.getInstance\(\s*"(?:SSL|TLSv1(?:\.1)?)"|secureProtocol\s*:\s*['"](?:SSLv|TLSv1(?:_1)?_)|SslProtocols\.(?:Ssl|Tls\b|Tls11)|minimum_protocol_version\s*=\s*"(?:SSLv3|TLSv1(?:_2016|\.1_2016)?)"|min_tls_version\s*=\s*"(?:1\.[01]|TLS1_[01])"|ssl_policy\s*=\s*"ELBSecurityPolicy-(?:2016|TLS-1-[01])/i, 'Outdated TLS version is allowed.', 'Allow TLS 1.2 and 1.3 only.'),
   R('hardcoded-secret', 'high', ['*'], /\b\w*(?:passw(?:or)?d|passwd|pwd|secret|api_?key|access_?key|auth_?token|private_?key|jwt_?key|signing_?key)\w*['"]?\]?\s*(?::\s*(?:string|str)\s*)?(?::=|=>|[:=])\s*(?:os\.getenv\([^,)]+,\s*|process\.env\.\w+\s*(?:\|\||\?\?)\s*)?(?:"[^"\s${}<>]{6,}"|'[^'\s${}<>]{6,}')/i, 'Password or key written into the code. Anyone who can read the source can use it.', 'Move it to a secret store and change the exposed value.', { secret: true, not: /example|placeholder|change_?me|your[_-]|xxx|\*\*\*|label|_?(?:field|name|header|param|url|path|regex|pattern|type|error|message)['"]?\]?\s*[:=]/i }),
   R('hardcoded-secret', 'high', ['yaml', 'conf', 'docker', 'tf'], /^\s*-?\s*(?:ENV\s+|ARG\s+)?\w*(?:PASSWORD|PASSWD|SECRET(?:_KEY)?|API_?KEY|TOKEN)\w*\s*[:= ]\s*(?!["']?(?:\$|\{|%|null|true|false|<|\/|\d+\s*$))["']?[^\s"'#]{6,}/i, 'Password or key written into a configuration file.', 'Move it to a secret store and change the exposed value.', { secret: true, not: /example|placeholder|change_?me|your[_-]|secretKeyRef|secretName|_FILE\b|valueFrom|var\.|data\.|\$\{\{/i }),
@@ -115,19 +115,26 @@ const RULES = [
   // code and data handling
   R('code-execution', 'medium', ['js'], /(?:^|[^\w$.])eval\s*\(\s*[^'")\s]|\bnew\s+Function\s*\(\s*[^)'"\s]/, 'Runs text as code.', 'Parse the data instead of running it.'),
   R('code-execution', 'medium', ['py', 'rb', 'php'], /(?<![\w.>$])(?:eval|exec)\s*\(\s*[^'")\s]/, 'Runs text as code.', 'Parse the data instead of running it.', { not: /literal_eval|\bexec\s*\(\s*\$?(?:cmd|command)/ }),
-  R('deserialization', 'high', CODE, /\b(?:pickle|cPickle|dill|shelve|marshal)\.loads?\s*\(|\byaml\.(?:unsafe_load|full_load)\s*\(|\byaml\.load\s*\((?![^)]*Safe)|\bunserialize\s*\(|\bMarshal\.load\b|\bYAML\.(?:unsafe_)?load\s*\(|new\s+ObjectInputStream\s*\(|\bXMLDecoder\s*\(|\bjsonpickle\.decode|\bBinaryFormatter\b|TypeNameHandling\.(?:All|Auto|Objects)|serialize\.unserialize/, 'Rebuilds objects from data. Crafted data can run code.', 'Use a plain data format such as JSON and check its shape.', { not: /allowed_classes|permitted_classes|setObjectInputFilter/ }),
+  R('deserialization', 'high', CODE, /\b(?:pickle|cPickle|dill|shelve|marshal)\.loads?\s*\(|\byaml\.(?:unsafe_load|full_load)\s*\(|\byaml\.load\s*\((?!.*Safe)|\bunserialize\s*\(|\bMarshal\.load\b|\bYAML\.(?:unsafe_)?load\s*\(|new\s+ObjectInputStream\s*\(|\bXMLDecoder\s*\(|\bjsonpickle\.decode|\bBinaryFormatter\b|TypeNameHandling\.(?:All|Auto|Objects)|serialize\.unserialize/, 'Rebuilds objects from data. Crafted data can run code.', 'Use a plain data format such as JSON and check its shape.', { not: /allowed_classes|permitted_classes|setObjectInputFilter/ }),
   R('xxe', 'high', CODE, /resolve_entities\s*=\s*True|noent\s*:\s*true|LIBXML_NOENT|libxml_disable_entity_loader\s*\(\s*false|\bno_network\s*=\s*False|XML_PARSE_NOENT|Nokogiri::XML\([^)]*noent|DtdProcessing\.Parse/i, 'XML reader follows external entities, which can expose files on the server.', 'Turn off DTDs and external entities.'),
   R('cors', 'medium', CODE, /Access-Control-Allow-Origin['"]?\s*[,:)\]=]+\s*(?:['"]\*['"]|req\.headers\.origin|request\.headers)|origin\s*:\s*(?:['"]\*['"]|true)\s*,[^}]*credentials\s*:\s*true|credentials\s*:\s*true\s*,[^}]*origin\s*:\s*(?:['"]\*['"]|true)|CORS_(?:ORIGIN_)?ALLOW_ALL(?:_ORIGINS)?\s*=\s*True|CORS\([^)]*origins\s*=\s*['"]\*['"]|allow_origins\s*=\s*\[\s*['"]\*/i, 'Any website may call this service from a visitor’s browser.', 'List the exact sites that are allowed.'),
   R('cors', 'high', ['js'], /origin\s*:\s*(?:\(\s*\w+\s*,\s*(\w+)\s*\)\s*=>|function\s*\(\s*\w+\s*,\s*(\w+)\s*\)\s*\{\s*(?:return\s+)?)\s*\w+\s*\(\s*null\s*,\s*(?:true|\w*[oO]rigin)\s*\)/, 'Every website is accepted as a trusted origin, so any site can act as a signed-in visitor.', 'List the exact sites that are allowed.'),
   R('cookie', 'medium', CODE, /httpOnly\s*:\s*false|\bsecure\s*:\s*false|(?:SESSION|CSRF)_COOKIE_(?:SECURE|HTTPONLY)['"\]]*\s*=\s*False|set_cookie\([^)]*(?:httponly|secure)\s*=\s*False|HttpOnly\s*:\s*false|setHttpOnly\(\s*false|setSecure\(\s*false/, 'Login cookie can be read by scripts or sent without encryption.', 'Set HttpOnly, Secure and SameSite.'),
-  R('debug-on', 'medium', [...CODE, 'conf', 'yaml', 'docker'], /\bapp\.run\([^)]*debug\s*=\s*True|^\s*DEBUG\s*=\s*True|^\s*(?:FLASK_DEBUG|APP_DEBUG|DJANGO_DEBUG)\s*[:=]\s*['"]?(?:1|true)|ENV\s+FLASK_(?:DEBUG[= ]1|ENV[= ]development)|display_errors['"]?\s*[,=]\s*['"]?(?:1|on)|errorhandler\(\s*\)/i, 'Debug mode is on, which shows internals and can allow code execution.', 'Turn debug off outside development.'),
+  R('debug-on', 'medium', [...CODE, 'conf', 'yaml', 'docker'], /\bapp\.run\([^)]*debug\s*=\s*True|\b(?:FastAPI|Starlette|Sanic)\([^)]*debug\s*=\s*True|^\s*DEBUG\s*=\s*True|^\s*(?:FLASK_DEBUG|APP_DEBUG|DJANGO_DEBUG)\s*[:=]\s*['"]?(?:1|true)|ENV\s+FLASK_(?:DEBUG[= ]1|ENV[= ]development)|display_errors['"]?\s*[,=]\s*['"]?(?:1|on)|errorhandler\(\s*\)/i, 'Debug mode is on, which shows internals and can allow code execution.', 'Turn debug off outside development.'),
   R('csrf-off', 'medium', CODE, /@csrf_exempt|csrf\(\)\.disable|csrf\s*:\s*false|skip_before_action\s+:verify_authenticity_token|WTF_CSRF_ENABLED\s*=\s*False/i, 'Protection against forged requests is turned off.', 'Turn it back on for anything that changes data.'),
   R('nosql-injection', 'high', ['js', 'py'], /\$where['"]?\s*:\s*(?:`|['"][^'"]*['"]\s*\+|\w)/, 'Database filter built from text that runs as code.', 'Avoid $where. Use plain field filters.'),
-  R('path-traversal', 'medium', ['py', 'java'], /\bextractall\s*\((?![^)]*(?:filter|members)\s*=)/, 'Unpacks an archive without checking where its files land.', 'Check each path stays inside the target folder.'),
+  R('path-traversal', 'medium', ['py', 'java'], /\bextractall\s*\((?![^)]*(?:filter\s*=\s*['"](?:data|tar)|members\s*=))/, 'Unpacks an archive without checking where its files land.', 'Check each path stays inside the target folder.'),
   R('jwt', 'medium', ['js'], /\b(?:jwt|jsonwebtoken|JWT)\.decode\s*\(|\bjwtDecode\s*\(|\bjwt_decode\s*\(/, 'Login token is read without checking its signature, so anyone can write their own.', 'Use verify() with a fixed algorithm list.'),
   R('old-tls', 'medium', ['py'], /TLSVersion\.(?:SSLv3|TLSv1|TLSv1_1)\b/, 'Outdated TLS version is allowed.', 'Allow TLS 1.2 and 1.3 only.'),
   R('timing-compare', 'medium', CODE, /\b\w*(?:digest|hmac|signature|sign)\w*\s*\([^=!<>]*\)\s*[!=]==?\s*(?!null|None|nil|undefined|['"\d])|\w\s*[!=]==?\s*\w*(?:digest|hmac|signature|sign)\w*\s*\(/i, 'Secret compared with a normal equality check, which leaks how much of it matched.', 'Use a constant-time comparison.'),
   R('mass-assignment', 'high', ['rb'], /\.permit!/, 'Every field a visitor sends is accepted. An attacker can set fields you never offered, such as an admin flag.', 'List the allowed fields with permit(:name, ...).'),
+  R('prototype-pollution', 'medium', ['js'], /\b(\w+)\[(\w+)\]\s*=\s*\w+\(\s*\1\[\2\]/, 'Merges nested objects key by key. If the keys come from a request, __proto__ changes shared object defaults.', 'Refuse the keys __proto__, constructor and prototype.', { fileNot: /__proto__|Object\.create\(null\)/ }),
+  R('cors', 'high', ['js'], /origin\s*:\s*\(?\s*\w+\s*\)?\s*=>\s*[\w.]+(?:\.get\(\s*['"]origin['"]\s*\)|\.headers?\.origin)/i, 'Every website is accepted as a trusted origin, so any site can act as a signed-in visitor.', 'List the exact sites that are allowed.'),
+  R('timing-compare', 'medium', CODE, /\b\w+\s*[!=]==?\s*expected\w*\b|\bexpected\w*\s*[!=]==?\s*\w+/i, 'Secret compared with a normal equality check, which leaks how much of it matched.', 'Use a constant-time comparison.', { need: /signature|hmac|digest|\bmac\b|api_?key|token/i, not: /\.length|typeof|null|undefined/ }),
+  R('xss', 'medium', ['js'], /dangerouslySetInnerHTML\s*=\s*\{(?!\s*\{\s*__html\s*:\s*(?:["'`]|\w*\.?sanitize|DOMPurify))(?![^}]*sanitize)/, 'Page inserts raw HTML. If that text can come from another user, it can run script as the visitor.', 'Sanitize it, or render it as text.'),
+  R('file-permissions', 'medium', ['yaml', 'py', 'js', 'go', 'php', 'rb', 'sh'], /\bmode\s*:\s*["']?0?777\b|\bchmod(?:Sync)?\s*\([^)]*0o?777|\bchmod\s+(?:-R\s+)?0?777\b/, 'Anyone on the machine can change this file or folder.', 'Give access only to the account that needs it.'),
+  R('path-traversal', 'high', ['conf'], /^\s*alias\s+\S+\/\s*;/, 'The location has no trailing slash but its alias does, so ../ reaches the folder above.', 'End the location with a slash.', { prev: /location\s+\/[^\s{]*[^/\s{]\s*\{\s*$/ }),
+  R('memory-safety', 'low', ['c'], /=\s*\w+\s*\*\s*sizeof\s*[( ]|alloc\s*\(\s*\w+\s*\*\s*\w+/, 'Size is multiplied without an overflow check. A huge count can make a tiny buffer.', 'Check the count first, or use calloc.', { low: true }),
   R('prototype-pollution', 'medium', ['js'], /\b\w+\[(\w+)\]\s*=\s*\w+\[\1\]/, 'Copies every key from one object to another. If the keys come from a request, __proto__ changes shared object defaults.', 'Refuse the keys __proto__, constructor and prototype.', { fileNeed: /(?:function\s+|const\s+)\w*(?:merge|extend|deep|assign)\w*/i, fileNot: /__proto__|hasOwn|Object\.create\(null\)|constructor/ }),
   R('xxe', 'high', ['java'], /\.newDocumentBuilder\s*\(|\.newSAXParser\s*\(|\.createXML(?:Stream|Event)Reader\s*\(|new\s+SAXBuilder\s*\(|new\s+SAXReader\s*\(/, 'XML reader uses Java’s default settings, which follow external entities and can expose files on the server.', 'Turn on disallow-doctype-decl before parsing.', { context: { bad: /disallow-doctype-decl|SUPPORT_DTD|external-general-entities|ACCESS_EXTERNAL_DTD/, lines: 10 } }),
   // C memory
@@ -145,16 +152,16 @@ const RULES = [
   // weak signals
   R('hidden-error', 'low', CODE, /catch\s*(?:\([^)]*\))?\s*\{\s*\}|except(?:\s+\w+)?\s*:\s*pass\b|rescue\s*(?:=>\s*\w+)?\s*;?\s*nil/, 'An error is swallowed. A failed check may look like success.', 'Handle or report the error.', { low: true }),
   R('container-config', 'low', ['yaml'], /^\s*image\s*:\s*["']?[^\s"':@]+(?::latest)?["']?\s*$/, 'Image version is not fixed.', 'Pin the image by digest.', { low: true }),
-  R('weak-hash', 'low', CODE, /createHash\(\s*['"](?:md5|sha1)['"]|hashlib\.(?:md5|sha1)\s*\(/, 'Weak hash. Harmless for cache keys, unsafe for security.', 'Use SHA-256 if this protects anything.', { low: true }),
+  R('weak-hash', 'low', CODE, /createHash\(\s*['"](?:md5|sha1)['"]|hashlib\.(?:md5|sha1)\s*\(/, 'Weak hash. Harmless for cache keys, unsafe for security.', 'Use SHA-256 if this protects anything.', { low: true, not: /usedforsecurity\s*=\s*False|etag|cache/i }),
   R('exposed-listener', 'low', CODE, /['"]0\.0\.0\.0['"]/, 'Listens on every network interface.', 'Bind to the address you need.', { low: true }),
 ];
 
 // ---------------------------------------------------------- following a value
 const SOURCES = {
-  js: /\b(?:req|request|ctx(?:\.request)?|event)\s*\.\s*(?:query|params|param|body|headers|cookies|files?|queryStringParameters|pathParameters|originalUrl|url)\b|\bprocess\.argv\b|\blocation\.(?:search|hash|href)\b|\bdocument\.(?:referrer|cookie)\b|searchParams\.get\s*\(|new URLSearchParams\(/,
+  js: /\b(?:req|request|ctx(?:\.request)?|event)\s*\.\s*(?:query|params|param|body|headers|cookies|files?|queryStringParameters|pathParameters|originalUrl|url)\b|\bprocess\.argv\b|\blocation\.(?:search|hash|href)\b|\bdocument\.(?:referrer|cookie)\b|searchParams\.get\s*\(|new URLSearchParams\(|\buse(?:SearchParams|Params)\s*\(|\bctx\.get\s*\(|\bc\.req\.(?:query|param|json|parseBody|header)\s*\(/,
   py: /\brequest\.(?:args|form|values|json|get_json|get_data|data|cookies|headers|files|GET|POST|FILES|query_params|body)\b|\binput\s*\(|\bsys\.argv\b/,
-  php: /\$_(?:GET|POST|REQUEST|COOKIE|FILES)\b|php:\/\/input/,
-  rb: /\bparams\s*\[|\bparams\.(?:require|permit|fetch)|\brequest\.(?:params|query_string|headers)\b|\bcookies\s*\[/,
+  php: /\$_(?:GET|POST|REQUEST|COOKIE|FILES)\b|php:\/\/input|(?:\$request|\brequest\(\))->(?:input|query|get|post|all|json|cookie|header|route|string)\s*\(/,
+  rb: /@?\bparams\s*\[|\bparams\.(?:require|permit|fetch)|\brequest\.(?:params|query_string|headers)\b|\bcookies\s*\[/,
   go: /\b(?:r|req|request)\.(?:URL\.Query\(\)|FormValue|PostFormValue|URL\.Path|Header\.Get|PathValue)|mux\.Vars\(|\bc\.(?:Query|Param|PostForm)\(/,
   java: /\.getParameter\s*\(|\.getHeader\s*\(|\.getQueryString\s*\(|\.getPathInfo\s*\(/,
   c: /\bargv\s*\[|\bgetenv\s*\(/,
@@ -171,23 +178,24 @@ const CLEAN = {
 };
 // [class, languages, call, how to judge its arguments, severity, detail, fix]
 const SINKS = [
-  ['sql-injection', ['*'], /(?:\.\s*(?:query|execute|executemany|raw|exec|executeQuery|executeUpdate|prepareStatement|createQuery|createNativeQuery|Query|QueryRow|QueryContext|Exec|ExecContext|find_by_sql|whereRaw|orderByRaw|all|get|run|where|order)|\b(?:mysqli?_query|pg_query|sqlite3_exec|text))\s*\(/, 'sql', 'critical', 'Outside input is placed into a database query. An attacker can change the query to read or alter other data.', 'Pass values as query parameters.'],
+  ['sql-injection', ['*'], /(?:\.\s*(?:query|execute|executemany|raw|exec|executeQuery|executeUpdate|prepareStatement|createQuery|createNativeQuery|Query|QueryRow|QueryContext|Exec|ExecContext|find_by_sql|whereRaw|orderByRaw|selectRaw|havingRaw|groupByRaw|all|get|run|where|order)|\b(?:mysqli?_query|pg_query|sqlite3_exec|text)|->\s*(?:query|exec|prepare|select|selectRaw|whereRaw|orderByRaw|havingRaw)|\bDB::(?:select|raw|statement|unprepared))\s*\(/, 'sql', 'critical', 'Outside input is placed into a database query. An attacker can change the query to read or alter other data.', 'Pass values as query parameters.'],
   ['sql-injection', ['js', 'py', 'go', 'java', 'php'], /(?<![\w$])(?!(?:console|log|logger|logging|print|fmt|String|res|response|reply|JSON|Math)\b)[A-Za-z_$][\w$]*(?:(?:\.|->)\w+)+\s*\(/, 'anysql', 'critical', 'Outside input is placed into a database query. An attacker can change the query to read or alter other data.', 'Pass values as query parameters.'],
-  ['command-injection', ['js'], /(?:^|[^\w$.]|\b(?:child_process|cp|childProcess)\.)(?:exec|execSync)\s*\(/, 'any', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Call the program directly with an argument list, without a shell.'],
+  ['command-injection', ['js'], /(?:^|[^\w$.]|\b(?:child_process|cp|childProcess)\.)(?:exec|execSync)\s*\(|\bexeca\.command(?:Sync)?\s*\(|\bshelljs?\.exec\s*\(/, 'any', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Call the program directly with an argument list, without a shell.'],
   ['command-injection', ['js'], /\b(?:spawn|spawnSync|execFile|execFileSync)\s*\(/, 'spawn', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Use a fixed program name and no shell.'],
-  ['command-injection', ['py'], /\bos\.(?:system|popen)\s*\(|\bcommands\.getoutput\s*\(/, 'any', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Use subprocess with an argument list and no shell.'],
+  ['command-injection', ['py'], /\bos\.(?:system|popen)\s*\(|\bcreate_subprocess_shell\s*\(|\bcommands\.getoutput\s*\(/, 'any', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Use subprocess with an argument list and no shell.'],
   ['command-injection', ['py'], /\bsubprocess\.\w+\s*\(/, 'shell', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Use an argument list and no shell.'],
   ['command-injection', ['php', 'rb', 'c'], /(?<![\w>.$])(?:system|exec|shell_exec|passthru|popen|proc_open|spawn|IO\.popen|Open3\.\w+)\s*\(/, 'cmd', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Call the program directly with separate arguments.'],
   ['command-injection', ['go', 'java', 'cs'], /\bexec\.Command(?:Context)?\s*\(|getRuntime\(\)\s*\.\s*exec\s*\(|new\s+ProcessBuilder\s*\(|Process\.Start\s*\(/, 'goexec', 'critical', 'Outside input reaches a system command. An attacker can add their own command and run it on the server.', 'Use a fixed program and pass values as separate arguments.'],
   ['path-traversal', ['*'], /\b(?:fs|fsp|promises)\s*\.\s*\w+\s*\(|\.download\s*\(|\b(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|sendFile|sendfile|send_file|send_from_directory|file_get_contents|file_put_contents|readfile|fopen|FileResponse|FileInputStream|FileReader|FileOutputStream)\s*\(|(?<![\w.])open\s*\(|\bos\.(?:Open|Create|ReadFile|WriteFile|Remove|remove|unlink|OpenFile)\s*\(|\bioutil\.ReadFile\s*\(|\bhttp\.ServeFile\s*\(|new\s+File\s*\(|\bPaths\.get\s*\(|\bFile\.(?:read|open|new|ReadAllText)\s*\(|\b(?:include|require)(?:_once)?\s*\(?\s*(?=[$"'])/, 'path', 'high', 'Outside input chooses which file is opened. An attacker can walk out of the folder with ../ and reach other files.', 'Strip the path to a file name, or check the resolved path stays inside the folder.'],
-  ['ssrf', ['*'], /(?<![\w.$])(?:fetch|got|axios|urlopen|curl_init|needle)\s*\(|\baxios\.\w+\s*\(|\bhttps?\.(?:get|request|Get|Post|Head|NewRequest|NewRequestWithContext)\s*\(|\brequests\.\w+\s*\(|\bhttpx\.\w+\s*\(|urllib\.request\.\w+\s*\(|Net::HTTP\.\w+\s*\(|URI\.open\s*\(|HTTParty\.\w+\s*\(|new\s+URL\s*\((?=[^;]*\)\s*\.open(?:Connection|Stream))|HttpRequest\.newBuilder\s*\(|CURLOPT_URL\s*,/, 'first', 'high', 'Outside input chooses the address the server connects to. An attacker can point it at internal systems.', 'Allow only a fixed list of hosts and block internal addresses.'],
+  ['ssrf', ['*'], /(?<![\w.$])(?:fetch|got|axios|urlopen|curl_init|needle|request)\s*\(|\b\w*[cC]lient\.(?:Get|Post|Head|get|post|head|request)\s*\(|\baxios\.\w+\s*\(|\bhttps?\.(?:get|request|Get|Post|Head|NewRequest|NewRequestWithContext)\s*\(|\brequests\.\w+\s*\(|\bhttpx\.\w+\s*\(|urllib\.request\.\w+\s*\(|Net::HTTP\.\w+\s*\(|URI\.open\s*\(|HTTParty\.\w+\s*\(|new\s+URL\s*\((?=[^;]*\)\s*\.open(?:Connection|Stream))|HttpRequest\.newBuilder\s*\(|CURLOPT_URL\s*,/, 'first', 'high', 'Outside input chooses the address the server connects to. An attacker can point it at internal systems.', 'Allow only a fixed list of hosts and block internal addresses.'],
   ['xss', ['js'], /\bres(?:ponse)?\s*\.\s*(?:send|write|end)\s*\(|\bdocument\.write(?:ln)?\s*\(|\.insertAdjacentHTML\s*\(|\.html\s*\(|dangerouslySetInnerHTML\s*=\s*\{|\.(?:innerHTML|outerHTML)\s*\+?=(?!=)/, 'html', 'high', 'Outside input is written into a page as HTML. An attacker’s link can run script as the visitor.', 'Escape the value or set it as text.'],
   ['xss', ['py', 'php', 'go', 'java', 'rb'], /\b(?:Markup|mark_safe|make_response|HttpResponse|HTMLResponse)\s*\(|\bfmt\.Fprint(?:f|ln)?\s*\(\s*w\b|\btemplate\.HTML\s*\(|getWriter\(\)\s*\.\s*\w+\s*\(|(?:^|[\s;{])(?:echo|print)\s+(?=\S)|<\?=|\braw\s*\(|\breturn\s+(?=f?["'][^\n]*<\w)|\brender\s+(?:html|inline):/, 'html', 'high', 'Outside input is written into a page as HTML. An attacker’s link can run script as the visitor.', 'Escape the value before output.'],
   ['open-redirect', ['*'], /\bredirect(?:_to)?\s*\(|\bredirect_to\s+(?=\w)|\bHttpResponseRedirect\s*\(|\bhttp\.Redirect\s*\(|sendRedirect\s*\(|\bheader\s*\(\s*["']Location|(?<!(?:const|let|var|String|str)\s+)\blocation(?:\.href)?\s*=(?!=)|\blocation\.(?:assign|replace)\s*\(/, 'any', 'medium', 'Outside input decides where the visitor is sent. An attacker can use your address to lead people to a fake page.', 'Allow only local paths or a fixed list of sites.'],
   ['template-injection', ['*'], /\brender_template_string\s*\(|\bfrom_string\s*\(|(?<![\w.])Template\s*\(|\b(?:ejs|pug|nunjucks|Handlebars|handlebars|mustache|_)\.(?:render|compile|renderString|template)\s*\(|\bERB\.new\s*\(|\bVelocity\.evaluate\s*\(/, 'first', 'critical', 'Outside input is used as a page template. Template code can run on the server.', 'Keep templates fixed and pass the input as a value.'],
   ['code-execution', ['js', 'py', 'php', 'rb'], /(?<![\w.$>])(?:eval|exec|assert|create_function|instance_eval|class_eval)\s*\(|\bnew\s+Function\s*\(|\bvm\.runIn\w+\s*\(|\bset(?:Timeout|Interval)\s*\(\s*(?=["'`])/, 'code', 'critical', 'Outside input is run as code on this system.', 'Never run input. Parse it instead.'],
+  ['code-execution', ['java', 'rb', 'cs'], /\bparseExpression\s*\(|\bgetValue\s*\(\s*(?=")|\bMVEL\.eval\s*\(|\bOgnl\.\w+\s*\(|\bengine\.eval\s*\(|\bGroovyShell\(\)\.evaluate\s*\(|\b(?:public_send|send|constantize|const_get|instance_variable_get)\s*\(/, 'first', 'critical', 'Outside input chooses what code runs on this system.', 'Pick from a fixed list instead.'],
   ['nosql-injection', ['js', 'py'], /\.\s*(?:find|findOne|find_one|findOneAndUpdate|updateOne|updateMany|deleteOne|deleteMany|countDocuments|aggregate)\s*\(/, 'object', 'high', 'Outside input goes straight into a database filter. An attacker can send an object such as {"$ne": null} to match any record.', 'Convert each value to text or check its type first.'],
-  ['mass-assignment', ['js', 'py', 'rb', 'php'], /\bObject\.assign\s*\(\s*(?!\{\s*\}\s*,\s*\w+\s*\))|\b(?:_|lodash)\.(?:merge|extend|assign|defaultsDeep)\s*\(|\.\s*(?:create|update|insert|insertOne|updateOne|findByIdAndUpdate|update_attributes|assign_attributes|fill|set)\s*\(|\bnew\s+[A-Z]\w*\s*\(|\b[A-Z]\w*\.(?:new|create)\s*\(|\b[A-Z]\w*\s*\(\s*(?=\*\*)/, 'whole', 'high', 'A whole request is copied onto a record. An attacker can set fields you never offered, such as an admin flag.', 'Copy only the fields you expect.'],
+  ['mass-assignment', ['js', 'py', 'rb', 'php'], /\bObject\.assign\s*\(\s*(?!\{\s*\}\s*,\s*\w+\s*\))|\b(?:_|lodash)\.(?:merge|extend|assign|defaultsDeep)\s*\(|\.\s*(?:create|update|insert|insertOne|updateOne|findByIdAndUpdate|update_attributes|assign_attributes|fill|set)\s*\(|(?:->|::)(?:fill|forceFill|create|update|insert)\s*\(|\bnew\s+[A-Z]\w*\s*\(|\b[A-Z]\w*\.(?:new|create)\s*\(|\b[A-Z]\w*\s*\(\s*(?=\*\*)/, 'whole', 'high', 'A whole request is copied onto a record. An attacker can set fields you never offered, such as an admin flag.', 'Copy only the fields you expect.'],
   ['prototype-pollution', ['js'], /\b(?:merge|deepMerge|extend|defaultsDeep|deepExtend|setPath|mergeDeep)\s*\(/, 'whole', 'high', 'Request data is merged deeply into an object. An attacker can change shared object defaults through __proto__.', 'Refuse the keys __proto__, constructor and prototype.'],
   ['deserialization', ['*'], /\b(?:pickle|cPickle|dill|marshal|jsonpickle)\.\w+\s*\(|\bunserialize\s*\(|\bMarshal\.load\s*\(|\bObjectInputStream\s*\(/, 'any', 'critical', 'Outside input is rebuilt into objects. Crafted data can run code on the server.', 'Use JSON and check its shape.'],
   ['regex-injection', ['js', 'py'], /\bnew\s+RegExp\s*\(|\bre\.(?:compile|match|search)\s*\(/, 'first', 'low', 'Outside input is used as a search pattern and can freeze the server.', 'Escape the input first.'],
@@ -232,6 +240,7 @@ class Flow {
   }
   weigh(whole, cls) {
     // In `check ? a : b` the check decides, it is not carried along.
+    if (REDIRECTISH.has(cls) && /(?:\.test|startsWith|startswith|includes|has|HasPrefix)\s*\([^?]*\)\s*\?\s/.test(whole)) return null;
     const code = /^[^?]*[^?\s]\s+\?\s[^?]*:/.test(whole) ? whole.slice(whole.search(/\s\?\s/) + 3) : whole;
     if (CLEAN_ALL.test(code) && !/[+]/.test(code.replace(/\([^()]*\)/g, ''))) return null;
     if (CLEAN[cls]?.test(code)) return null;
@@ -250,8 +259,19 @@ class Flow {
       }
     }
     for (const m of st.first.matchAll(/@(?:RequestParam|PathVariable|RequestHeader|RequestBody|Query|Param|Body)\b(?:\([^)]*\))?\s*(?:final\s+)?(?:(\w+)\s*:|[\w<>.]+\s+(\w+))/g)) this.set(m[1] || m[2], { whole: /Body/.test(m[0]) });
+    if (lang === 'py') {
+      if (/^\s*@\w+\.(?:route|get|post|put|patch|delete|api_route|websocket)\s*\(/.test(st.first)) this.route = true;
+      else if (this.route && /^\s*(?:async\s+)?def\s/.test(st.first)) {
+        this.route = false;
+        for (const p of callArgs(st.text, st.text.indexOf('(') + 1)) {
+          const m = /^(\w+)\s*(?::\s*([^=]+))?(?:=\s*([\s\S]*))?$/.exec(p);
+          if (m && !/^(?:self|cls|request|req|response|db|session)$/.test(m[1]) && !/\b(?:int|float|bool|UUID|Request|Response|Session|BackgroundTasks|date|datetime|Decimal|Literal|Enum)\b/.test(m[2] || '') && !/Depends|Security/.test(p)) this.set(m[1], {});
+        }
+      }
+    }
     if (lang === 'c') { const m = /\b(?:fgets|gets|scanf|recv|read)\s*\(\s*(?:"[^"]*"\s*,\s*|\w+\s*,\s*)?&?([a-zA-Z_]\w*)/.exec(st.first); if (m) this.set(m[1], {}); const p = /\b(?:sn?printf|str(?:n?cpy|n?cat))\s*\(\s*(\w+)\s*,([\s\S]*)/.exec(st.text); if (p && this.carries(p[2], 'any')) this.set(p[1], { built: true }); }
     if (!st.text.includes('=')) return;
+    const hook = /^\s*const\s*\[\s*(\w+)[^\]]*\]\s*=\s*useSearchParams\s*\(/.exec(st.first); if (hook) { this.set(hook[1], {}); return; }
     const a = /^\s*(?:export\s+)?(?:const|let|var|val|final|static|my|auto|char|String|string|int|byte\[\])?\s*([^=!<>()]{1,200}?|[\w$.<>[\]\s]{1,120}?)\s*(\+|\.|\|\||\?\?)?:?=(?![=>~])\s*([\s\S]+)$/.exec(st.text);
     if (!a || /["'`]/.test(a[1].replace(/\[['"]\w+['"]\]/g, ''))) return;
     const names = a[1].includes('{') ? a[1].replace(/[{}]/g, '').split(',').map((x) => x.split(':').pop().split('=')[0].replace('...', '').trim())
@@ -266,7 +286,7 @@ class Flow {
       // The rows a query returns are not the query.
       const rows = /^\s*(?:await\s+)?[\w$]+(?:(?:\.|->)\w+)+\s*\(/.test(a[3]) && !/^\s*(?:fmt\.Sprintf|String\.format|[\w.]*\.(?:format|concat|join)\s*\()/.test(a[3]) && !this.builders?.test(a[3]);
       const built = rows ? false : !!this.builders?.test(a[3]) || /\+|\$\{|#\{|%|format|\.\s|f["']|Sprintf|concat|join/.test(a[3]) || !!got.built;
-      this.set(name, { clean, built, sql: !rows && (SQLWORD.test(a[3]) || !!got.sql || !!this.builders?.test(a[3]) || (append && this.sqlVars?.has(name))), whole: /\b(?:body|query|json|get_json\(\)|_POST|_GET|_REQUEST|params|all\(\))\s*;?\s*$/.test(a[3]) && !a[1].includes('{') });
+      this.set(name, { clean, built, sql: !rows && (SQLWORD.test(a[3]) || !!got.sql || !!this.builders?.test(a[3]) || (append && this.sqlVars?.has(name))), whole: /^\{\s*\.\.\.(?:req|request|ctx|c)\.[\w.]*body\s*\}/.test(a[3]) || /\b(?:body|query|json|get_json\(\)|_POST|_GET|_REQUEST|params|all\(\))\s*;?\s*$/.test(a[3]) && !a[1].includes('{') });
     }
   }
   judge(mode, cls, st, at) {
@@ -274,20 +294,20 @@ class Flow {
     const hit = (e) => this.carries(e, cls);
     switch (mode) {
       case 'sql': {
-        const e = /^(?:ctx|context|[\w.]+\.Context\(\)|\$\w*(?:conn|db|link|c)\b)/i.test(first) && args[1] ? args[1] : first;
+        const e = /^(?:ctx|context|c$|[\w.]+\.Context\(\)|\$\w*(?:conn|db|link|c)\b)/i.test(first) && args[1] ? args[1] : first;
         const got = hit(e); if (!got) return null;
         const inline = /["'`]/.test(e) && /\+|\$\{|#\{|%|\.format|f["']|\$\w|Sprintf|\.\s*\$/.test(e);
-        if (inline && (SQLWORD.test(e) || /\.\s*(?:where|order)\s*\($/.test(st.text.slice(0, at)))) return got;
+        if (inline && (SQLWORD.test(e) || /(?:\.|->|::)\s*(?:where|order|raw|\w+Raw)\s*\($/.test(st.text.slice(0, at)))) return got;
         return got.name && got.built && got.sql ? got : null;
       }
       case 'anysql': {
-        const e = /Context\(\)$|^ctx$/.test(first) && args[1] ? args[1] : first, got = hit(e);
+        const e = /Context\(\)$|^(?:ctx|c)$/.test(first) && args[1] ? args[1] : first, got = hit(e);
         return got && ((got.name && got.built && got.sql) || (SQLWORD.test(e) && /\bSELECT\b|\bINSERT\b|\bUPDATE\b|\bDELETE\b/.test(e) && /\+|\$\{|#\{|f["']/.test(e))) ? got : null;
       }
       case 'spawn': return hit(first) || (/shell\s*:\s*true/.test(all) || SHELL_ARGS.test(all) ? hit(all) : null);
       case 'shell': return /shell\s*=\s*True/.test(all) || SHELL_ARGS.test(all) ? hit(all) : null;
       case 'cmd': return lang === 'rb' && args.length > 1 ? hit(first) : hit(first);
-      case 'goexec': return hit(first) || (SHELL_ARGS.test(/Context\(\)$|^ctx$/.test(first) ? args.slice(1).join(', ') : all) ? hit(all) : null) || (/getRuntime/.test(st.text) ? hit(all) : null);
+      case 'goexec': return hit(first) || (SHELL_ARGS.test(/Context\(\)$|^(?:ctx|c)$/.test(first) ? args.slice(1).join(', ') : all) ? hit(all) : null) || (/getRuntime/.test(st.text) ? hit(all) : null);
       case 'path': if (/\b(?:fs|fsp|promises)\s*\.\s*\w*(?:mkdtemp|constants)/.test(st.text)) return null; return hit(/ServeFile|send_from_directory/.test(st.text) ? all : first);
       case 'first': return hit(/NewRequest|curl_setopt|CURLOPT_URL/.test(st.text.slice(0, at)) ? all : first);
       case 'html': if (/\.json\s*\(|application\/json/.test(st.text)) return null; return hit(all);
@@ -417,14 +437,14 @@ function fixedIv(stmts, lines) {
 // Weak signal: a route looks a record up by an id from the address and nothing
 // nearby mentions who is asking. Often fine, sometimes the best bug in the app.
 function missingAccessCheck(lines, lang) {
-  const route = { js: /\b(?:app|router|\w*[rR]outer)\.(?:get|post|put|patch|delete)\s*\(/, py: /@\w+\.(?:route|get|post|put|patch|delete)\s*\(/ }[lang];
+  const route = { js: /\b\w+\.(?:get|post|put|patch|delete)\s*\(\s*['"`]\//, py: /@\w+\.(?:route|get|post|put|patch|delete)\s*\(/ }[lang];
   if (!route) return [];
   const out = [], starts = lines.flatMap((l, i) => (l.length < MAX_LINE && route.test(l) ? [i] : []));
   starts.forEach((at, k) => {
     const body = lines.slice(at, Math.min(starts[k + 1] ?? lines.length, at + 40)).join('\n').slice(0, 20000);
     const changes = /\.(?:delete|post|put|patch)\s*\(|methods\s*=\s*\[[^\]]*(?:POST|PUT|DELETE|PATCH)/.test(lines[at]);
     if (!/:\w*[iI]d\b|<(?:\w+:)?\w*id>|params\.\w*[iI]d\b/.test(body) && !(changes && /admin|refund|role|delete/i.test(body))) return;
-    if (/(?:user|session|owner|account|member|customer)_?[iI]d\b[\s\S]{0,60}(?:req\.|request\.|session|current_user|\bg\.)|(?:req\.user|current_user|session\[|g\.user|req\.session|req\.auth)|require(?:Auth|Admin|Role|Login)|login_required|permission|authoriz|isAdmin|can\(/i.test(body)) return;
+    if (/(?:user|session|owner|account|member|customer)_?[iI]d\b[\s\S]{0,60}(?:req\.|request\.|session|current_user|\bg\.)|(?:req\.user|ctx\.state\.user|current_user|session\[|g\.user|req\.session|req\.auth)|require(?:Auth|Admin|Role|Login)|login_required|permission|authoriz|isAdmin|can\(/i.test(body)) return;
     out.push({ cls: 'access-check', severity: 'medium', line: at + 1, detail: 'This route uses an id or changes data, and nothing here checks who is asking. Check by hand whether another account’s id works.', fix: 'Check that the signed-in user owns the record.', confidence: 'low' });
   });
   return out;
@@ -448,9 +468,10 @@ export function readFlaws(text, name, { depth = 2, low = false, window = 8 } = {
       if (st.first.length > MAX_LINE || n >= PER_RULE) continue;
       const m = rule.re.exec(st.text);
       if (!m || m.index > st.first.length || (m.index === st.first.length && st.first.length)) continue;
-      const near = rule.wide ? lines.slice(Math.max(0, st.line - 3), st.line + 1).join('\n') : st.text;
+      const near = rule.wide ? lines.slice(Math.max(0, st.line - 6), st.line + 1).join('\n') : st.text;
       if (rule.need && !rule.need.test(near)) continue;
       if (rule.not && rule.not.test(st.text)) continue;
+      if (rule.prev && !rule.prev.test(lines[st.line - 2] || '')) continue;
       if (rule.fileNeed && !rule.fileNeed.test(clean)) break;
       if (rule.fileNot && rule.fileNot.test(clean)) break;
       if (rule.context && rule.context.bad.test(lines.slice(Math.max(0, st.line - rule.context.lines), st.line).join('\n'))) continue;

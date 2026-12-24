@@ -177,6 +177,8 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
 }
 
 function merge(found, f, pass) {
+  // "Somewhere in this file" is a hint, not a located flaw.
+  if (!f.line && f.tool !== 'source-scan') f = { ...f, confidence: 'low', severity: RANK[f.severity] > 1 ? 'medium' : f.severity };
   // A whole-file hit adds nothing to an exact line of the same kind.
   const exact = f.line ? null : [...found.values()].find((x) => x.cls === f.cls && x.file === f.file && x.line);
   const key = `${f.cls}|${f.file}|${exact ? exact.line : f.line}`;
