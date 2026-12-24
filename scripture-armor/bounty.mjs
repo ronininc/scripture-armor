@@ -44,6 +44,12 @@ const EXCLUDE = [
   [/(?:outdated|vulnerable|known).{0,30}(?:librar|dependenc|component|package)/i, 'unpinned-dependency'], [/(?:credential|secret|api key|token).{0,30}(?:leak|expos|disclos)/i, 'hardcoded-secret'], [/prototype pollution/i, 'prototype-pollution'], [/theoretical/i, 'theoretical'],
 ];
 
+// A ban in the same sentence as the tools counts, unless that sentence only
+// bans going over a speed limit ("must not exceed 5 requests per second").
+const bansAutomation = (line) => line.split(/(?<=[.;!?])\s+/).some((s) => /automat|scanner|scanning tool/i.test(s)
+  && /\b(?:no|not|never|prohibit\w*|forbid\w*|disallow\w*|refrain|don.t)\b/i.test(s)
+  && !/\b(?:exceed\w*|more than|over|above|faster than|beyond)\b[^.;]*\d/i.test(s));
+
 export function readProgram(text, { name = 'Program', url = null } = {}) {
   const p = { name, url, inScope: [], outOfScope: [], excluded: [], maxPerSecond: null, userAgent: null, headers: {}, automation: 'unknown', unsure: [], confirmed: false };
   let part = null;
@@ -55,13 +61,13 @@ export function readProgram(text, { name = 'Program', url = null } = {}) {
     const rate = /(\d+(?:\.\d+)?)\s*(?:requests?|req|calls)\s*(?:per|\/|a|an|each)\s*(second|sec|s|minute|min|m|hour)\b/i.exec(line);
     if (rate) { const v = Number(rate[1]) / (/^m/i.test(rate[2]) ? 60 : /^h/i.test(rate[2]) ? 3600 : 1); p.maxPerSecond = p.maxPerSecond == null ? v : Math.min(v, p.maxPerSecond); }
     if (/automat|scanner|scanning tool/i.test(line)) {
-      if (/\b(?:no|not|never|prohibit\w*|forbid\w*|disallow\w*|refrain|don.t)\b/i.test(line) && !rate) p.automation = 'forbidden';
+      if (bansAutomation(line)) p.automation = 'forbidden';
       else if (p.automation !== 'forbidden') p.automation = rate ? 'limited' : 'allowed';
     }
     const ua = /user[- ]agent\s*(?:string|header)?\s*(?:to|as|of|is|:|=)\s*[`"']?([^\s`"'][^`"'\n]{2,150})/i.exec(line); if (ua) p.userAgent = ua[1].trim();
     const h = /\b(X-[A-Za-z][A-Za-z-]{2,40})\s*:\s*[`"']?([^\s`"',]{1,100})/.exec(line); if (h) p.headers[h[1]] = h[2];
     if (!part) continue;
-    const assets = [...line.matchAll(/(?:https?:\/\/)?((?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,24})(\/[^\s,;)]*)?/gi)].map((m) => { const host = m[1].toLowerCase(); return /^(?:www\.)?(?:github|gitlab)\.com$/.test(host) && m[2] ? host + m[2].replace(/\/$/, '').replace(/\.git$/, '') : host; });
+    const assets = [...line.matchAll(/(?:https?:\/\/)?((?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,24})(\/[^\s,;)]*)?/gi)].map((m) => { const host = m[1].toLowerCase(); const at = (m[2] || '').replace(/[?#].*$/, '').replace(/[/*.]+$/, '').replace(/\.git$/, ''); return at ? host + at : host; });
     for (const a of assets) { const list = part === 'in' ? p.inScope : p.outOfScope; if (!list.includes(a)) list.push(a); }
     if (part === 'out') for (const [re, cls] of EXCLUDE) if (re.test(line) && !p.excluded.includes(cls)) p.excluded.push(cls);
   }
@@ -74,14 +80,24 @@ export function readProgram(text, { name = 'Program', url = null } = {}) {
 // The owner has compared the rules with the program page (a button, not text).
 export const confirmProgram = (program) => ({ ...program, confirmed: true, confirmedAt: new Date().toISOString() });
 
-const matches = (rule, host) => { const r = rule.split('/')[0]; return r.startsWith('*.') ? host.endsWith(r.slice(1)) && host.length > r.length - 1 : host === r; };
-export function hostAllowed(program, host) {
-  const h = String(host).toLowerCase().replace(/\.$/, '');
-  return program.inScope.some((r) => matches(r, h)) && !program.outOfScope.some((r) => matches(r, h));
+// A rule may name a whole host, a wildcard, or one path ("github.com/acme/shop").
+// A path rule covers that path and what is under it, never the rest of the host.
+function covers(rule, host, pathname) {
+  const slash = rule.indexOf('/'), r = slash < 0 ? rule : rule.slice(0, slash), under = slash < 0 ? '' : rule.slice(slash);
+  if (!(r.startsWith('*.') ? host.endsWith(r.slice(1)) && host.length > r.length - 1 : host === r)) return false;
+  const p = pathname.toLowerCase(), u = under.toLowerCase();
+  return !u || p === u || p.startsWith(u + '/');
 }
+export function urlAllowed(program, input) {
+  let u; try { u = new URL(String(input)); } catch { return false; }
+  if (u.protocol !== 'https:' || /%2f|%5c|%2e|\\/i.test(u.pathname)) return false; // hidden slashes or dots could leave the path
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  return program.inScope.some((r) => covers(r, h, u.pathname)) && !program.outOfScope.some((r) => covers(r, h, u.pathname));
+}
+export const hostAllowed = (program, host) => /^[a-z0-9.-]+$/i.test(String(host)) && urlAllowed(program, `https://${host}/`);
 const assetAllowed = (program, asset) => {
-  const a = String(asset || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
-  return hostAllowed(program, a.split('/')[0]) && !/^(?:github|gitlab)\.com/.test(a) || program.inScope.some((r) => r.includes('/') && (a === r.toLowerCase() || a.startsWith(r.toLowerCase() + '/')));
+  const a = String(asset || '').trim().replace(/^https?:\/\//i, '');
+  return a !== '' && !/\s/.test(a) && urlAllowed(program, `https://${a}`);
 };
 
 export function cvss(vector) {

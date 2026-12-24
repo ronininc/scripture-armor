@@ -33,6 +33,18 @@ test('controller: a report is ready only after rules are confirmed and a person 
   } finally { for (const d of [id, code]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('controller: a bad address is refused and does not lock the panel', async () => {
+  const id = tmp(), code = tmp();
+  try {
+    const c = createCodeScanController({ identityDir: id, scan: fakeScan });
+    await c.act({ action: 'rules', text: RULES }); await c.act({ action: 'confirm-rules' });
+    for (const url of ['example.com', 'http://', 'javascript:1', 'https://other.example.com/']) await assert.rejects(c.act({ action: 'start', url }), Error, url);
+    assert.notEqual(c.state().state, 'running');
+    await c.act({ action: 'start', folder: code }); await c.settled();
+    assert.equal(c.state().state, 'finished');
+  } finally { for (const d of [id, code]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('page: the panel is on the page, wired to its route, and never builds HTML from results', () => {
   const html = renderArmorDashboard({ token: 't', logo: '', reportLogo: '', emblemMasks: null, termsText: '', checkout: { discordMembership: '#', download: '#' }, version: '1' });
   for (const i of ['csFolder', 'csUrl', 'csRead', 'csConfirm', 'csStart', 'csStop', 'csReports']) assert.ok(html.includes(`id="${i}"`), i);

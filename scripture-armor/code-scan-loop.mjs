@@ -99,7 +99,7 @@ function batches(files, offset) {
 }
 
 // --------------------------------------------------------------- the loop
-export async function runCodeScan({ source, tools = null, minutes = 15, cleanPasses = 2, signal = null, onProgress = () => {}, now = Date.now, boxes = boxesFor() } = {}) {
+export async function runCodeScan({ source, tools = null, minutes = 15, cleanPasses = 2, signal = null, onProgress = () => {}, now = Date.now, boxes = boxesFor(), runBox = runCodeBox } = {}) {
   const avail = codeBoxAvailability();
   if (!avail.ok) throw new Error(avail.reason);
   tools ??= JSON.parse(fs.readFileSync(path.join(HERE, 'tool-registry.json'), 'utf8')).tools;
@@ -111,7 +111,7 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
 
   const found = new Map(), passes = [], notRead = new Map(), partly = new Map(), readOk = new Map(), ran = new Set(), failed = new Map(), traces = new Map(), imports = new Map(), firstStamp = new Map();
   const stageRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ronin-code-stage-')));
-  let stopped = null, clean = 0, total = 0;
+  let stopped = null, clean = 0, total = 0, lastFailure = null;
   try {
     fs.chmodSync(stageRoot, 0o711);
     const stage = stageBoxCode(stageRoot);
@@ -134,9 +134,10 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
           for (const f of batch) { try { data.push({ name: f.name, data: source.read(f.name) }); } catch (e) { notRead.set(f.name, `Could not be opened (${e.code || e.message}).`); } }
           if (!data.length) continue;
           const names = data.map((d) => d.name);
-          const box = await runCodeBox({ files: data, stage, signal: stopSignal, job: { natives: plan.natives, profiles: plan.profiles, modules: plan.modules, depth, window, low: names.filter((n) => near.has(n)) } });
+          const box = await runBox({ files: data, stage, signal: stopSignal, job: { natives: plan.natives, profiles: plan.profiles, modules: plan.modules, depth, window, low: names.filter((n) => near.has(n)) } });
           if (over() && !box.ok) return;
           if (!box.ok) {
+            lastFailure = box.reason;
             if (batch.length > 1) { const h = batch.length >> 1; queue.push(batch.slice(0, h), batch.slice(h)); } else notRead.set(names[0], `The tools could not finish this file. ${box.reason}`);
             continue;
           }
@@ -153,6 +154,8 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
       };
       await Promise.all(Array.from({ length: boxes }, work));
       stopped = over(); if (stopped) break;
+      // A box that cannot run finds nothing. That is a failure, not a clean pass.
+      if (files.length && !row.files) throw new Error(`The tools could not read any file, so there is no result. ${lastFailure || 'No file could be opened.'}`);
       row.finished = true;
       clean = full && row.newFindings === 0 ? clean + 1 : 0;
       if (clean >= cleanPasses) stopped = 'clean';
@@ -166,8 +169,8 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
   const n = findings.length, count = `${n} possible flaw${n === 1 ? '' : 's'} found.`;
   return {
     schema: 'scripture-armor.code-scan/1', target: { kind: source.kind, label: source.label }, startedAt: new Date(started).toISOString(), seconds: Math.round((now() - started) / 1000),
-    stopped, summary: stopped === 'clean' ? `${count} No more found by these tools in ${cleanPasses} clean pass${cleanPasses === 1 ? '' : 'es'}. Other flaws may remain.`
-      : `${count} The scan ended early (${stopped === 'owner' ? 'you stopped it' : 'time limit reached'}), so there may be more to find.`,
+    stopped, summary: (stopped === 'clean' ? `${count} No more found by these tools in ${cleanPasses} clean pass${cleanPasses === 1 ? '' : 'es'}. Other flaws may remain.`
+      : `${count} The scan ended early (${stopped === 'owner' ? 'you stopped it' : 'time limit reached'}), so there may be more to find.`) + (notRead.size ? ` ${notRead.size} file${notRead.size === 1 ? '' : 's'} could not be read.` : ''),
     passes, findings,
     ruledOut: CLASSES.filter((c) => !hit.has(c)).map((cls) => ({ cls, files: readOk.size, passes: passes.filter((p) => p.finished).length })),
     coverage: {

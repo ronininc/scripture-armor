@@ -83,6 +83,18 @@ test('loop: code inside an archive is read, unreadable files are listed, and sec
   assert.doesNotMatch(JSON.stringify(r), /Winter-2024/);
 });
 
+test('loop: when the box cannot run, the scan fails; it is never called clean', async () => {
+  const broken = async () => ({ ok: false, reason: 'sandbox refused' });
+  await assert.rejects(runCodeScan({ source: memorySource({ 'a.js': 'eval(req.body.x)' }), runBox: broken, minutes: 0.2 }), /could not read any file.*sandbox refused/is);
+});
+
+test('loop: a file the tools cannot finish is listed and named in the summary', async () => {
+  const runBox = async ({ files }) => (files.some((f) => f.name === 'bad.js') ? { ok: false, reason: 'crashed' } : { ok: true, result: { findings: [], traces: {}, notes: 0, ran: ['source-scan'], failed: [], limits: [], imports: {}, refused: [] } });
+  const r = await runCodeScan({ source: memorySource({ 'bad.js': 'x', 'good.js': 'y' }), runBox, minutes: 0.2 });
+  assert.ok(r.coverage.files.notRead.some((f) => f.file === 'bad.js'));
+  assert.match(r.summary, /1 file could not be read/);
+});
+
 test('memory: an 8 GB machine gets one box at a time; bigger ones get more, never above four', () => {
   const GiB = 1024 ** 3;
   assert.equal(boxesFor({ totalMem: 8 * GiB, cpus: 8 }), 1);

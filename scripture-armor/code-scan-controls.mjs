@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runCodeScan, folderSource } from './code-scan-loop.mjs';
 import { liveSource } from './live-source.mjs';
-import { readProgram, confirmProgram, buildReports, confirmReport, renderReport } from './bounty.mjs';
+import { urlAllowed, readProgram, confirmProgram, buildReports, confirmReport, renderReport } from './bounty.mjs';
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max).trim() : '');
 
@@ -23,8 +23,11 @@ export function createCodeScanController({ identityDir, feed = () => {}, exclusi
     if (!url === !dir) throw new Error('Choose one: a folder or a live address.');
     const source = dir ? folder(dir, { identityDir }) : null; // refuse a bad folder before anything starts
     if (url && !program?.confirmed) throw new Error('Read and confirm the program’s rules before scanning a live address.');
+    if (url && !/^https:\/\/[^/\s]+/i.test(url)) throw new Error('Enter the full address, starting with https://');
+    if (url && !urlAllowed(program, url)) throw new Error('That address is not in the program’s scope.');
+    const label = dir ? path.basename(dir) : new URL(url).hostname;
     stopper = new AbortController(); state = 'running'; error = null; progress = { setting: url ? 'reading the live site' : 'starting' }; result = null; reports = [];
-    feed('code-scan', `Reading code for flaws: ${url ? new URL(url).hostname : path.basename(dir)}. Read-only, up to ${minutes} minutes.`);
+    feed('code-scan', `Reading code for flaws: ${label}. Read-only, up to ${minutes} minutes.`);
     running = exclusive(async () => {
       const src = source || await live({ url, program, username, signal: stopper.signal, onProgress: (p) => { progress = { setting: 'reading the live site', filesRead: p.fetched }; } });
       return scan({ source: src, minutes, cleanPasses, signal: stopper.signal, onProgress: (p) => { progress = p; } });

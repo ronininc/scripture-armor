@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readProgram, confirmProgram, hostAllowed, buildReports, confirmReport, renderReport, cvss } from '../bounty.mjs';
 import { liveSource } from '../live-source.mjs';
+import { fetchPublicBytes } from '../review-intake.mjs';
+import { urlAllowed } from '../bounty.mjs';
+import { EventEmitter } from 'node:events';
 
 const PAGE = `Acme Shop bug bounty
 Rules of engagement
@@ -96,4 +99,55 @@ test('severity score follows CVSS 3.1', () => {
   assert.equal(cvss('AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N'), 6.1);
   assert.equal(cvss('AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N'), 6.5);
   assert.equal(cvss('AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H'), 10);
+});
+
+test('scope with a path covers only that path, for sites and repositories alike', async () => {
+  const p = confirmProgram(readProgram('In scope\nhttps://github.com/acme/shop\nhttps://www.example.com/app\n*.api.example.com\nOut of scope\nhttps://www.example.com/app/admin\nAutomated tools are allowed'));
+  for (const u of ['https://github.com/acme/shop', 'https://github.com/acme/shop/blob/x.js', 'https://www.example.com/app', 'https://www.example.com/app/a?b=1', 'https://v1.api.example.com/x']) assert.equal(urlAllowed(p, u), true, u);
+  for (const u of ['https://github.com/other/project', 'https://github.com/acme/shop-private', 'https://github.com/', 'https://www.example.com/', 'https://www.example.com/application', 'https://www.example.com/app/admin/x', 'https://www.example.com/app/%2e%2e/secret', 'https://www.example.com/app/..%2fsecret']) assert.equal(urlAllowed(p, u), false, u);
+  let hit = 0;
+  await assert.rejects(liveSource({ url: 'https://github.com/other/project', program: p, username: 'r', fetchBytes: async () => { hit++; } }), /scope/i);
+  assert.equal(hit, 0);
+});
+
+test('every redirect is checked before it is requested: no action links, no leaving scope', async () => {
+  for (const location of ['/delete?id=1', '/logout', 'https://blog.shop.example.com/']) {
+    const asked = [];
+    const request = (url, opts, cb) => {
+      const href = typeof url === 'string' ? url : url.href || `https://${opts?.host || url.hostname}${url.path}`; asked.push(String(href));
+      const req = new EventEmitter(); req.end = () => {}; req.setTimeout = () => {}; req.destroy = () => {};
+      const reply = cb || opts; setImmediate(() => { const res = new EventEmitter(); res.statusCode = 302; res.headers = { location }; res.resume = () => {}; res.destroy = () => {}; reply(res); setImmediate(() => res.emit('end')); });
+      return req;
+    };
+    const fetchBytes = (u, o) => fetchPublicBytes(u, { ...o, request, resolve: async () => [{ address: '93.184.216.34', family: 4 }] });
+    await assert.rejects(liveSource({ url: 'https://www.shop.example.com/', program: program(), username: 'r', fetchBytes, wait: async () => {} }));
+    assert.equal(asked.length, 1, `${location}: ${asked.join(' ')}`);
+  }
+});
+
+test('stop during a speed-limit wait sends nothing more and returns at once', async () => {
+  const slow = confirmProgram(readProgram('In scope\nwww.shop.example.com\nAutomated tools: at most 1 request per hour'));
+  const ac = new AbortController(); let calls = 0;
+  const fetchBytes = async (url) => { calls++; setTimeout(() => ac.abort(), 20); return { url, contentType: 'text/html', bytes: Buffer.from('<a href="/two">2</a>') }; };
+  const t = Date.now();
+  await assert.rejects(liveSource({ url: 'https://www.shop.example.com/', program: slow, username: 'r', fetchBytes, signal: ac.signal }), /Stopped/);
+  assert.equal(calls, 1);
+  assert.ok(Date.now() - t < 2000);
+});
+
+test('addresses that differ only by their query are both kept', async () => {
+  const site = { '/': '<script src="/a.php?id=one"></script><script src="/a.php?id=two"></script>', '/a.php?id=one': 'one()', '/a.php?id=two': 'two()' };
+  const fetchBytes = async (url) => { const u = new URL(url); return { url, contentType: u.pathname === '/' ? 'text/html' : 'text/javascript', bytes: Buffer.from(site[u.pathname + u.search]) }; };
+  const src = await liveSource({ url: 'https://www.shop.example.com/', program: program(), username: 'r', fetchBytes, wait: async () => {} });
+  const all = src.list().map((f) => String(src.read(f.name)));
+  assert.ok(all.includes('one()') && all.includes('two()'), all.join('|'));
+});
+
+test('a ban on automated tools is kept even beside a request limit', () => {
+  const of = (t) => readProgram(t).automation;
+  assert.equal(of('Automated scanning is prohibited. Manual testing is limited to 2 requests per second.'), 'forbidden');
+  assert.equal(of('Do not use automated scanners. Max 5 requests per second.'), 'forbidden');
+  assert.equal(of('Automated tools must not exceed 5 requests per second.'), 'limited');
+  assert.equal(of('Do not run automated tools at more than 5 requests per second.'), 'limited');
+  assert.equal(of('Automated tooling is limited to 5 requests/second.'), 'limited');
 });
