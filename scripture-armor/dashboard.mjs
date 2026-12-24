@@ -1115,10 +1115,11 @@ async function api(req, res, url) {
     try { return json(res, 200, req.method === 'GET' ? { ok: true, live: liveFeed.state() } : { ok: true, ...liveFeed.tryIt((await body(req)).text) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
-  if (req.method === 'POST' && url.pathname === '/api/phones') {
+  // The list is a GET, so the page's polling never holds the one-change-at-a-time lock.
+  if (['GET', 'POST'].includes(req.method) && url.pathname === '/api/phones') {
     try { await account.verifyAccess(); } catch { return json(res, 403, { ok: false, error: 'Sign in and activate first.' }); }
     if (!status().activated) return json(res, 409, { ok: false, error: 'Activate Scripture Armor first.' });
-    try { return json(res, 200, { ok: true, ...await phoneNode.act(await body(req)) }); }
+    try { return json(res, 200, { ok: true, ...await phoneNode.act(req.method === 'GET' ? { action: 'list' } : await body(req)) }); }
     catch (error) { return json(res, 400, { ok: false, error: error.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/sealed') {

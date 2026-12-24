@@ -44,7 +44,7 @@ class CaptureActivity : AppCompatActivity() {
         capture.takePicture(ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 try {
-                    val jpeg = image.use { it.planes[0].buffer.run { ByteArray(remaining()).also { out -> get(out) } } }
+                    val jpeg = image.use { PhotoTurn.marked(it.planes[0].buffer.run { ByteArray(remaining()).also { out -> get(out) } }, it.imageInfo.rotationDegrees) }
                     val name = "field-${System.currentTimeMillis()}.jpg"
                     PhoneVault(this@CaptureActivity).write(name, jpeg)
                     setResult(RESULT_OK, Intent().putExtra(EXTRA_PHOTO, name))

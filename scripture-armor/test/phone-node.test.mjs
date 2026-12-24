@@ -116,3 +116,47 @@ test('a taken port is said plainly', async (t) => {
   const s = await setup(t, { options: { port: busy.address().port, setupPort: 0 } });
   await assert.rejects(s.node.act({ action: 'switch', on: true }), /Another Ronin app/); assert.equal(s.node.view().on, false);
 });
+
+test('reading the phone list never holds up a button, even while the account service is slow', async () => {
+  const { createArmorDashboard } = await import('../dashboard.mjs');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-phone-list-')), now = Math.floor(Date.now() / 1000);
+  const json = (d, headers = {}) => new Response(JSON.stringify(d), { status: d.reserved ? 201 : d.emailCodeRequired ? 202 : 200, headers: { 'content-type': 'application/json', ...headers } });
+  const quota = { quotaReservationOnly: true, deviceAdmissionGranted: false }, member = { email: 'fixture@example.test', mfa_verified_at: now };
+  let slow = null, waiting = 0;
+  const server = createArmorDashboard({ identityDir: path.join(temp, 'vault'), fetchImpl: async (url, o) => {
+    const action = new URL(url).pathname.split('/').pop(), sent = o.body ? JSON.parse(o.body) : {};
+    if (action === 'login') return json({ ok: true, emailCodeRequired: true, email: member.email, purpose: 'login', challengeId: 'fixture', expiresAt: now + 300 });
+    if (action === 'verify') return json({ ok: true, mfaVerified: true, member }, { 'set-cookie': `ronin_armor=${'d'.repeat(64)};HttpOnly;Secure;Path=/;SameSite=Strict` });
+    if (action === 'me') return json({ ok: true, mfaVerified: true, member });
+    if (action === 'reserve') return json({ installationId: sent.installationId, reserved: true, ...quota });
+    if (action === 'check') { if (slow && !waiting++) await slow; return json({ ok: true, installationId: sent.installationId, active: true, ...quota }); }
+    throw new Error('unexpected ' + action);
+  } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  let release = () => {};
+  try {
+    const origin = 'http://127.0.0.1:' + server.address().port, token = JSON.parse(/const TOKEN=("[^"]+")/.exec(await (await fetch(origin)).text())[1]);
+    const ask = (route, body) => fetch(origin + route, { method: body ? 'POST' : 'GET', headers: { 'x-scripture-armor-token': token, ...(body && { origin, 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }) });
+    assert.equal((await ask('/api/phones')).status, 403);   // not signed in
+    assert.equal((await fetch(origin + '/api/phones')).status, 403);   // no page token
+    await ask('/api/account/login', { email: member.email, password: 'synthetic-password' }); await ask('/api/account/verify', { code: '12345678' });
+    assert.equal((await ask('/api/activate', { acceptTerms: true, confirmMigration: true })).status, 200);
+    slow = new Promise((r) => { release = r; });
+    const list = ask('/api/phones');
+    while (!waiting) await new Promise((r) => setTimeout(r, 5));
+    const off = await ask('/api/phones', { action: 'switch', on: false }); assert.equal(off.status, 200, await off.text());
+    release(); assert.deepEqual([(await list).status, (await (await ask('/api/phones')).json()).on], [200, false]);
+  } finally { release(); await new Promise((r) => server.close(r)); fs.rmSync(temp, { recursive: true, force: true }); }
+});
+
+test('a slow list never paints over what the owner just did', async () => {
+  const { attachPhones } = await import('../phone-controls.mjs');
+  const node = () => ({ append() {}, replaceChildren() {}, removeAttribute() {} }), found = {}, q = (s) => (found[s] ??= node());
+  const view = (on) => ({ on, addresses: [], phones: [], photos: [] }); let finish; const calls = [];
+  const page = attachPhones({ q, document: { createElement: node }, call: (url, o) => { calls.push(o?.method ?? 'GET'); return o ? Promise.resolve(view(false)) : new Promise((r) => { finish = () => r(view(true)); }); } });
+  try {
+    page.show(true); const first = finish; first(); await new Promise((r) => setImmediate(r)); assert.equal(q('#phSwitch').textContent, 'TURN OFF');
+    page.show(true); await q('#phSwitch').onclick(); finish(); await new Promise((r) => setImmediate(r));
+    assert.equal(q('#phSwitch').textContent, 'TURN ON'); assert.deepEqual(calls, ['GET', 'GET', 'POST']);
+  } finally { page.show(false); }
+});

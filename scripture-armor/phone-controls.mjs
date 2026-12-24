@@ -14,7 +14,8 @@ export const PHONES_MARKUP = `<section class="panel phones-page"><style>
 
 export function attachPhones({ q, call, document }) {
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
-  const post = (body) => call('/api/phones', { method: 'POST', body: JSON.stringify(body) });
+  let changes = 0, loading = false;
+  const post = (body) => { changes++; return call('/api/phones', { method: 'POST', body: JSON.stringify(body) }).finally(() => { changes++; }); };
   const fail = (e) => { q('#phError').textContent = e ? e.message : ''; q('#phError').hidden = !e; };
   const run = (f) => async (...a) => { fail(null); try { await f(...a); } catch (e) { fail(e); } };
   let on = false;
@@ -37,6 +38,11 @@ export function attachPhones({ q, call, document }) {
   }
   q('#phSwitch').onclick = run(async () => { q('#phSwitch').disabled = true; try { paint(await post({ action: 'switch', on: !on })); } finally { q('#phSwitch').disabled = false; } });
   q('#phGet').onclick = run(async () => paint(await post({ action: 'code' })));
-  let timer = null; const load = run(async () => paint(await post({ action: 'list' })));
+  let timer = null; // A list asked for before a change, or during one, is out of date when it arrives.
+  const load = run(async () => {
+    if (loading) return;
+    loading = true; const asked = changes;
+    try { const v = await call('/api/phones'); if (asked === changes) paint(v); } finally { loading = false; }
+  });
   return { show(open) { clearInterval(timer); timer = null; if (open) { load(); timer = setInterval(load, 5000); } else hidePhoto(); } };
 }

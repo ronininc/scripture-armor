@@ -26,6 +26,7 @@ fun lendTestKey() { val key = newKey(); PhoneVault.keySource = { key } }
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class PhoneVaultTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val node = MacNode("1", "Studio", "192.168.1.20", 3091, 3090, "PEM", cookie = "c0".repeat(24), localMacId = "mac-local")
@@ -51,6 +52,28 @@ class PhoneVaultTest {
         assertFalse(old.exists()); assertFalse(photo.exists())
         assertEquals(node.cookie, NodeStore(context).load().single().cookie)
         assertArrayEquals(byteArrayOf(1, 2, 3), PhoneVault(context).read("field-1700000000000.jpg"))
+    }
+
+    /** Android 9 and older move the old record aside first, so a cut-off save leaves only that. */
+    @Test fun findsARecordWhoseSaveWasCutOff() {
+        NodeStore(context).save(listOf(node))
+        val sealed = File(context.filesDir, "vault").listFiles()!!.single { it.name.endsWith(".sealed") }
+        assertTrue(sealed.renameTo(File(sealed.path + ".bak")))
+        assertEquals(1, PhoneVault(context).names().size)
+        assertEquals(node.cookie, NodeStore(context).load().single().cookie)
+    }
+
+    @Test fun marksWhichWayUpAPhotoIs() {
+        val out = java.io.ByteArrayOutputStream()
+        android.graphics.Bitmap.createBitmap(40, 20, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        val jpeg = out.toByteArray()
+        assertEquals(0, PhotoTurn.degrees(jpeg)); assertArrayEquals(jpeg, PhotoTurn.marked(jpeg, 0))
+        for (turn in listOf(90, 180, 270)) assertEquals(turn, PhotoTurn.degrees(PhotoTurn.marked(jpeg, turn)))
+        val marked = PhotoTurn.marked(jpeg, 90)
+        assertArrayEquals(marked, PhotoTurn.marked(marked, 90))   // the camera already said so
+        assertEquals(marked.size, PhotoTurn.marked(marked, 180).size)   // replaced, not added twice
+        val shown = PhotoTurn.upright(marked)!!
+        assertEquals(20 to 40, shown.width to shown.height)
     }
 
     @Test fun refusesAlteredSwappedAndForeignRecords() {
