@@ -168,8 +168,9 @@ while [ $i -lt $NROOTS ]; do
   shift; i=$((i + 1))
 done
 [ "${1:-}" = "--" ] && shift
+# Node is given by its path on this computer; outside /usr it is copied in. A path under /roots is already inside the box.
 case "$1" in
-  /usr/*) ;;
+  /usr/*|/roots/*) ;;
   *) mkdir -p "$NEW/opt/node/bin" && cp -a "$1" "$NEW/opt/node/bin/node" && chmod 755 "$NEW/opt" "$NEW/opt/node" "$NEW/opt/node/bin" "$NEW/opt/node/bin/node" || fail copy-node
      shift; set -- /opt/node/bin/node "$@" ;;
 esac
