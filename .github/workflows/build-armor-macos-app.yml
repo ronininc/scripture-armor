@@ -43,6 +43,16 @@ jobs:
           SCRIPTURE_PREPRUNED_GHIDRA: 1
         run: |
           node --test scripture-armor/test/tool-terminal.test.mjs scripture-armor/test/protection-breakdown.test.mjs scripture-armor/test/firewall-heartbeat.test.mjs scripture-armor/test/standalone-package.test.mjs
+      - name: Ghidra finds the flaws planted in a compiled program
+        env:
+          SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
+        run: |
+          set -o pipefail
+          JAVA_HOME="$JAVA_HOME_21_arm64" node --test --test-reporter=tap scripture-armor/test/ghidra-symbol-normalization.test.mjs | tee "$RUNNER_TEMP/ghidra-tap.txt"
+          if grep -E '^ok .*# SKIP' "$RUNNER_TEMP/ghidra-tap.txt"; then
+            echo "a Ghidra test was skipped"
+            exit 1
+          fi
       - name: Build cloud app without release keys
         env:
           SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra
