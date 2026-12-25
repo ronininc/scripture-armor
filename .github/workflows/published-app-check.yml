@@ -1,0 +1,40 @@
+name: Published app check
+
+# Downloads Scripture Armor from the site like a customer, installs it, opens it, and lets the release before it update
+# itself. It uses no keys, signs nothing and publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      older:
+        description: Older published version that should update itself
+        default: 1.3.0
+  push:
+    branches: [claude/published-app-check]
+
+permissions:
+  contents: read
+
+jobs:
+  published-app:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download, install, open and update
+        env:
+          OLD_VERSION: ${{ inputs.older || '1.3.0' }}
+          CHECK_OUT: ${{ runner.temp }}/published-app-check
+        run: node .github/scripts/check-published-armor.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-app-check-${{ matrix.mac }}
+          path: ${{ runner.temp }}/published-app-check
+          retention-days: 14
