@@ -1,12 +1,12 @@
 # Scripture Armor baseline firewall policy (human-readable)
 
-This document explains `policy/baseline-policy.v2.json` (policy `scripture-armor-baseline`, revision 1, schema `scripture-armor.firewall-policy/2`). The JSON file is the enforced policy. If this text and the JSON disagree, the JSON wins, and the difference is a bug in this document.
+This document explains `policy/baseline-policy.v2.json` (policy `scripture-armor-baseline`, revision 2, schema `scripture-armor.firewall-policy/2`). The JSON file is the enforced policy. If this text and the JSON disagree, the JSON wins, and the difference is a bug in this document.
 
 The product ships the baseline together with `policy/test-blocklist-feed.json`. Their sha256 values are pinned in `baseline.mjs`:
 
 | File | sha256 |
 |---|---|
-| `baseline-policy.v2.json` | `1e8a70d2…0b59` |
+| `baseline-policy.v2.json` | `a68103b8…2ffb` |
 | `test-blocklist-feed.json` | `b7f901c8…bd22b` |
 
 Applying the baseline needs no server, no receipt, no enrollment and no issuer key.

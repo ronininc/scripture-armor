@@ -116,3 +116,29 @@ test('chroot breakout cannot read a host sentinel', async (t) => {
     destroyStaging(root);
   }
 });
+
+// The box holds /usr only. Node often lies somewhere else (a version manager, /opt), and then every file check failed.
+test('a file is checked in the sealed box wherever Node lies on this computer', { skip: process.platform !== 'linux' }, (t) => {
+  const soft = probeCells().soft;
+  if (!soft.available) {
+    const why = 'SOFT cell substrate unavailable: ' + soft.missing.join(', ');
+    if (process.env.CI) throw new Error(why);
+    t.skip(why);
+    return;
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-node-elsewhere-')), node = path.join(dir, 'node');
+  try {
+    fs.copyFileSync(fs.realpathSync(process.execPath), node);
+    fs.chmodSync(node, 0o755);
+    const check = `import { reviewUploadedFile } from ${JSON.stringify(new URL('../sandbox-review-linux.mjs', import.meta.url).href)};
+      const r = await reviewUploadedFile(Buffer.from("require('child_process').exec('ls ' + process.argv[2])\\n"), 'run.js');
+      console.log(JSON.stringify({ findings: r.findings.length, ran: r.targetExecuted }));`;
+    const run = spawnSync(node, ['--input-type=module', '-e', check], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const got = JSON.parse(run.stdout);
+    assert.ok(got.findings > 0, run.stdout);
+    assert.equal(got.ran, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

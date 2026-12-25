@@ -104,6 +104,7 @@ if [ "${1:-}" = "--cell" ]; then
   INNER_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
   cp "$INNER_DIR/cell-seccomp.py" "$NEW/cell/seccomp-exec.py" || fail "cell-seccomp-copy"
   chmod 755 "$NEW/cell/seccomp-exec.py" || fail "cell-seccomp-mode"
+  PY=$(readlink -f /usr/bin/python3) || fail "cell-python"
   cd "$NEW" || fail "cell-cd"
   mkdir -p .old
   /sbin/pivot_root . .old || /usr/sbin/pivot_root . .old || fail "cell-pivot"
@@ -115,7 +116,7 @@ if [ "${1:-}" = "--cell" ]; then
   exec /usr/bin/prlimit --cpu="$CPU_SEC" --as="$AS_BYTES" --nproc="$NPROC" --fsize="$FSIZE" --nofile=256 --core=0 \
     /usr/bin/setpriv --reuid="$DUID" --regid="$DGID" --clear-groups \
       --inh-caps=-all --no-new-privs -- \
-      /usr/bin/python3 /cell/seccomp-exec.py -- "$@"
+      "$PY" /cell/seccomp-exec.py -- "$@"
 fi
 
 WORK=$1; CODE=$2; LIB=$3; PKG=$4; DUID=$5; DGID=$6; NROOTS=$7; shift 7
@@ -167,6 +168,12 @@ while [ $i -lt $NROOTS ]; do
   shift; i=$((i + 1))
 done
 [ "${1:-}" = "--" ] && shift
+# Node is given by its path on this computer; outside /usr it is copied in. A path under /roots is already inside the box.
+case "$1" in
+  /usr/*|/roots/*) ;;
+  *) mkdir -p "$NEW/opt/node/bin" && cp -a "$1" "$NEW/opt/node/bin/node" && chmod 755 "$NEW/opt" "$NEW/opt/node" "$NEW/opt/node/bin" "$NEW/opt/node/bin/node" || fail copy-node
+     shift; set -- /opt/node/bin/node "$@" ;;
+esac
 
 mount -t tmpfs -o mode=755,nosuid tmpfs "$NEW/dev" || fail tmpfs-dev
 # mknod(2) is refused on this VM even with CAP_MKNOD, so the five standard

@@ -142,3 +142,12 @@ export function readPfReloadReceipt({ hostDir, env = process.env } = {}) {
     return receipt && receipt.schema === PF_RELOAD_RECEIPT_SCHEMA ? receipt : null;
   } catch { return null; }
 }
+
+// An update can bring new rules, but the helper keeps the ones it was installed with.
+// At every start: when this Mac's loaded rules are not the ones this version ships, ask
+// the root helper to load them. No password is needed; the drop-box is already there.
+export function renewPfAnchorIfOlder({ identityDir, env = process.env } = {}) {
+  const loaded = readPfReloadReceipt({ env })?.sha256 || null;
+  try { if (loaded === compileAnchorFromFeed({ identityDir }).sha256) return { requested: false, reason: 'current' }; } catch (e) { return { requested: false, reason: String(e?.message || e).slice(0, 200) }; }
+  return requestPfAnchorReload({ identityDir, env });
+}
