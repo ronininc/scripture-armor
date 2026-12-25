@@ -22,7 +22,7 @@
             android:layout_height="96dp"
             android:layout_gravity="center_horizontal"
             android:contentDescription="@string/brand"
-            android:src="@drawable/crest_silver" />
+            android:src="@drawable/crest_gold" />
 
         <TextView
             android:layout_width="match_parent"
