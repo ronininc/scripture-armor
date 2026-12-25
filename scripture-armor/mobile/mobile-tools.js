@@ -7635,7 +7635,7 @@ const NFS_ALL = `(?:\\*|0\\.0\\.0\\.0(?:\\/0(?:\\.0\\.0\\.0)?)?|::\\/0)`;
 //   Inside the text of another program a quote is \" and in a Makefile a variable is $$NAME.
 //   Settings stand one on each line, or together on one: { path: /etc/x, mode: "0777" }.
 // A gap between two words has at most 60 blanks and three such breaks, so that a file full of blanks keeps no pattern busy.
-const LISTED = `["'\`]\\s*,\\s*(?:\\[\\s*)?(?:[a-z]?["'\`]|(?![\\s"'\`\\[]))|,\\s*(?:\\[\\s*)?[a-z]?["'\`]|(?<=\\[[^\\]"'\\n]*),\\s*(?![\\s"'\`\\[])`;
+const LISTED = `["'\`]\\s*,\\s*(?:\\[\\s*)?(?:[a-z]?["'\`]|(?![\\s"'\`\\[]))|,\\s*(?:\\[\\s*)?[a-z]?["'\`]|(?<=\\[[^\\]"'\\n]{0,300}),\\s*(?![\\s"'\`\\[])`;
 function everyWay({ source, flags }, lists = true, flow = false) {
   let s = lists ? source.replace(/\["'\]\?\\s\*\[(?::=|=:)\]\\s\*\["'\]\?/g, () => `(?:["']?\\]?\\s*[:=]\\s*["']?|["']\\s*,\\s*["'])`) : source; let out = '';
   s = s.replace(/""\|''/g, () => `""|''|\\\\"\\\\"`);
