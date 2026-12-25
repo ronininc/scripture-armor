@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createCodeScanController } from '../code-scan-controls.mjs';
+import { attachCodeScan, createCodeScanController } from '../code-scan-controls.mjs';
+import { toolName } from '../code-scan-loop.mjs';
 import { renderArmorDashboard } from '../dashboard-view.mjs';
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-panel-')));
@@ -51,4 +52,14 @@ test('page: the panel is on the page, wired to its route, and never builds HTML 
   assert.match(html, /'\/api\/code-scan'/);
   const script = /const codeScan=\(([\s\S]*?)\)\(\{q,call/.exec(html)[1];
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|document\.write/);
+});
+test('page: TOOLS says what each of the 274 tools looks for, and the list can be searched', () => {
+  const html = renderArmorDashboard({ token: 't', logo: '', reportLogo: '', emblemMasks: null, termsText: '', checkout: { discordMembership: '#', download: '#' }, version: '1' });
+  const { tools } = JSON.parse(fs.readFileSync(new URL('../tool-registry.json', import.meta.url), 'utf8')), rows = [.../<ul id="csTools">([\s\S]*?)<\/ul>/.exec(html)[1].matchAll(/<li><b>([^<]+)<\/b> ([^<]{20,})<\/li>/g)];
+  assert.equal(rows.length, tools.length); assert.equal(tools.length, 274);
+  const clear = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); assert.deepEqual(rows.map((r) => clear(r[1])).sort(), tools.map((t) => toolName(t).replace(' (Ronin)', '')).sort()); assert.ok(rows.some((r) => r[1] === 'BloodHound'));
+  // The search box, with a page of three rows.
+  const row = (textContent) => ({ textContent, hidden: false }), list = [row('jwt_tool Login tokens'), row('kube-hunter Kubernetes'), row('CDK Containers')], parts = {}, q = (k) => (parts[k] ??= { classList: { toggle() {} }, append() {}, replaceChildren() {} });
+  q('#csTools').children = list; attachCodeScan({ q, call: async () => ({}), document: { createElement: () => ({}), querySelector: () => null }, navigator: {}, location: { search: '' } });
+  q('#csFind').value = ' KUBER '; q('#csFind').oninput(); assert.deepEqual(list.map((r) => r.hidden), [true, false, true]); q('#csFind').value = ''; q('#csFind').oninput(); assert.ok(list.every((r) => !r.hidden));
 });

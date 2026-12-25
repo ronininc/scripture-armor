@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileView, kindOf, readChecks, wordsOf } from '../tools/ronin/tool-flaws/reader.mjs';
+import CASES from './fixtures/flaw-reader-cases.mjs';
 
+// Milliseconds of work, not of waiting: other tests may run at the same time.
+const worked = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
 const check = (c) => ({ cls: 'demo', severity: 'high', detail: 'What is wrong.', fix: 'What to do.', ...c });
 const lines = (c, name, text, opts) => readChecks([check(c)], fileView(name, Array.isArray(text) ? text.join('\n') : text), opts).map((f) => f.line);
 
@@ -25,6 +28,36 @@ test('comments are not code, in every kind that has them', () => {
     assert.deepEqual(lines({ in: ['*'], re }, name, text), [], name); assert.deepEqual(lines({ in: ['*'], re }, name, `${text}\nBADSET`), [text.split('\n').length + 1], `${name}, after the comment`);
   }
   assert.deepEqual(lines({ in: ['js'], re: /https?:\/\/evil/ }, 'a.js', 'get("http://evil")'), [1], 'an address is not a comment');
+});
+test('a Python text is a description only when it stands alone; what follows a longer text is read', () => {
+  const re = /BADSET/, at = (text) => lines({ in: ['py'], re }, 'a.py', text);
+  assert.deepEqual(at('QUERY = \"\"\"\nSELECT 1\n\"\"\"\nBADSET = 1\n'), [4], 'the closing quotes at the start of a line open nothing');
+  assert.deepEqual(at('def f():\n    \"\"\"BADSET\n    BADSET\"\"\"\n    return BADSET\n'), [4]); assert.deepEqual(at("'''BADSET'''\nx = 1\n"), []);
+  const call = 'db.execute(\n    \"\"\"\n    BADSET\n    \"\"\" % name\n)\n'; assert.deepEqual(at(call), [3], 'inside a call it is a value'); assert.deepEqual(lines({ in: ['py'], re: /execute\(/, need: /BADSET[\s\S]*%/ }, 'a.py', call), [1]);
+  assert.deepEqual(at('x = {\n    # it\'s (\n    "a": 1,\n}\n\"\"\"BADSET\"\"\"\nBADSET\n'), [6]); assert.deepEqual(at('p = r\"\"\"a\\\"\"\"b\"\"\"\nBADSET\n'), [2]);
+});
+test('a name without an ending, and a line that goes on, are read for what they are', () => {
+  for (const [name, kind] of [['etc/selinux/config', 'conf'], ['home/.aws/config', 'conf'], ['.kube/config', 'yaml'], ['web.config', 'xml'], ['.git/config', 'conf'], ['bin/service', 'text'], ['src/r', 'text'], ['bin/sh', 'text'], ['Gemfile', 'rb'], ['app/Dockerfile', 'docker'], ['etc/ssh/sshd_config', 'conf'], ['Makefile', 'make'], ['.env', 'conf']]) assert.equal(kindOf(name), kind, name);
+  assert.deepEqual(lines({ in: ['c'], re: /IOCTL_KILL/, need: /METHOD_NEITHER/ }, 'a.h', '#define IOCTL_KILL \\\n  CTL_CODE(1, 2, METHOD_NEITHER, 0)\n'), [1]);
+  const long = 'A'.repeat(4900), re = /-enc\s+A{40}/; assert.deepEqual(lines({ in: ['bat'], re }, 'a.bat', `@echo off\nrun -enc ${long}`), [2]); assert.deepEqual(lines({ in: ['js'], re }, 'a.min.js', `run -enc ${long}`), []);
+  assert.deepEqual(lines({ in: ['json'], re: /^\s*"enabled":\s*false/m }, 'a.json', '{"a": 1, "enabled": false}\n'), [1]);
+});
+test('comments are not code in project, installer, page and policy files either', () => {
+  for (const [name, text] of [['a.vcxproj', '<!-- <x>BADSET</x>\nBADSET -->'], ['a.wxs', '<!-- BADSET -->'], ['a.aspx', '<%-- BADSET\nBADSET --%>'], ['a.vb', "' BADSET\nREM BADSET"], ['a.iss', '; BADSET'], ['a.nsi', '; BADSET\n# BADSET'], ['a.mof', '// BADSET\n/* BADSET */'], ['a.vmx', '# BADSET'], ['a.pp', '# BADSET'], ['a.bat', '@rem BADSET\n@REM\tBADSET\nrem\tBADSET']]) {
+    const c = { file: /./, re: /BADSET/ }; assert.deepEqual(lines(c, name, text), [], name); assert.deepEqual(lines(c, name, `${text}\nBADSET`), [text.split('\n').length + 1], `${name}, after the comment`);
+  }
+});
+test('an item of a list holds only itself, and a loop with "do" on its own line holds its body', () => {
+  const b = { in: ['yaml'], re: /^\s*-\s*service:/, block: { has: /bad/ } };
+  assert.deepEqual(lines(b, 'a.yaml', ['- service:', '    name: a', '- service:', '    name: bad']), [3]); assert.deepEqual(lines({ in: ['yaml'], re: /^items:/, block: { has: /bad/ } }, 'a.yaml', ['items:', '- a', '- bad', 'other: 1']), [1]);
+  assert.deepEqual(lines({ in: ['sh'], re: /^while\b/, block: { has: /bad/ } }, 'a.sh', ['while true', 'do', '  bad', 'done']), [1]); assert.deepEqual(lines({ in: ['sh'], re: /^while\b/, block: { has: /bad/ } }, 'a.sh', ['while true', 'do', '  good', 'done', 'bad']), []);
+});
+test('lists of Python packages, settings with comments in JSON, commands inside YAML, and the first line that says what a file is', () => {
+  for (const [name, kind] of [['requirements.txt', 'pyreq'], ['requirements-dev.txt', 'pyreq'], ['requirements/base.txt', 'pyreq'], ['constraints.txt', 'pyreq'], ['notes/requirements.md', 'doc'], ['wrangler.jsonc', 'json'], ['app.json5', 'json'], ['notes.txt', 'doc']]) assert.equal(kindOf(name), kind, name);
+  const j = { in: ['json'], re: /"open":\s*true/ }; assert.deepEqual(lines(j, 'a.jsonc', '{\n  // "open": true\n  "url": "https://a.example/", /* "open": true */\n  "open": true\n}\n'), [4]); assert.deepEqual(lines(j, 'tsconfig.json', '{\n  "note": "a // b", "open": true\n}\n'), [2]);
+  assert.deepEqual(lines({ in: ['yaml'], re: /aws iam attach-role-policy/, need: /AdministratorAccess/ }, 'deploy.yml', 'steps:\n  - run: |\n      aws iam attach-role-policy \\\n        --role-name ci \\\n        --policy-arn arn:aws:iam::aws:policy/AdministratorAccess\n'), [3]);
+  assert.deepEqual(lines({ in: ['yaml'], re: /^ssh_pwauth:\s*true/, fileHas: /^#cloud-config/ }, 'user-data.yaml', '#cloud-config\nssh_pwauth: true\n'), [2]); assert.deepEqual(lines({ in: ['sh'], re: /^echo/, fileHas: /^#!\/bin\/bash/ }, 'a.sh', '#!/bin/bash\n# echo no\necho hi\n'), [3]);
+  assert.deepEqual(lines({ in: ['yaml'], re: /BADSET/ }, 'a.yaml', '# BADSET\nx: 1\n'), [], 'an ordinary comment on the first line is still one');
 });
 test('the same statement can clear it or complete it, also over several lines', () => {
   const c = { in: ['ps'], re: /Set-ADUser\b/, need: /-DoesNotRequirePreAuth\s+\$true/i, not: /-WhatIf/ };
@@ -57,9 +90,10 @@ test('one check reports a line once, and a file at most twenty times', () => {
   assert.equal(lines({ in: ['conf'], re: /bad/ }, 'a.conf', Array(500).fill('bad')).length, 20);
 });
 test('odd or hostile input cannot stall it', () => {
-  const t0 = Date.now(), c = [check({ in: ['*'], re: /a\s*=\s*b/, near: { before: 5, after: 5, lacks: /zz/ }, block: { lacks: /yy/ } })];
-  for (const ch of ['(', '{', '"', '<a ', '`', ' ', '\\\n', '- a:\n', '[x]\n', '/*', '<!--', 'a=b{']) for (const name of ['a.js', 'a.xml', 'a.yaml', 'a.ps1', 'a.sql', 'a.sh', 'a.conf', 'named.conf']) readChecks(c, fileView(name, ch.repeat(30000)));
-  assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+  const t0 = worked(), c = [check({ in: ['*'], re: /a\s*=\s*b/, near: { before: 5, after: 5, lacks: /zz/ }, block: { lacks: /yy/ } })];
+  for (const ch of ['(', '{', '"', "'", '"\\', '<a ', '`', '`${', ' ', '\\\n', '- a:\n', '[x]\n', '/*', '<!--', 'a=b{', '#if 0\n', '<<A\n', '"""', '{{', '%(', 'r#"', 'a=b,\n']) for (const name of ['a.js', 'a.xml', 'a.html', 'a.yaml', 'a.ps1', 'a.sql', 'a.sh', 'a.conf', 'named.conf', 'a.py', 'a.rb', 'a.php', 'a.pl', 'a.c', 'a.rs', 'a.tf']) readChecks(c, fileView(name, ch.repeat(6000)));
+  for (const ch of ['(', '{', '"', '<a ', '\\\n', '- a:\n', '[x]\n', '/*', '<!--', 'a=b{']) for (const name of ['a.js', 'a.xml', 'a.yaml', 'a.sh']) readChecks(c, fileView(name, ch.repeat(30000)));
+  assert.ok(worked() - t0 < 10000, `${Math.round(worked() - t0)} ms of work`);
 });
 test('what a pattern cannot match without is read from the pattern itself; when unsure, nothing', () => {
   const all = (...parts) => ({ all: parts }), any = (...parts) => ({ any: parts });
@@ -78,4 +112,8 @@ test('skipping by words is quick and never hides a finding', () => {
   assert.deepEqual(readChecks(common, fileView('a.js', long)).map((f) => f.line), [20001]); assert.ok(Date.now() - t1 < 3000, `${Date.now() - t1} ms`);
   const many = Array.from({ length: 1000 }, (_, i) => check({ in: ['*'], re: new RegExp(`\\bsetting_${i}_x\\s*=\\s*(?:on|true)`) })), text = 'const value = compute(first, second); // ordinary line\n'.repeat(20000), t0 = Date.now();
   assert.deepEqual(readChecks(many, fileView('a.js', text)), []); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+});
+test('forms of real files that were read wrong once are read right', () => {
+  const wrong = CASES.flatMap(([title, file, text, c, want]) => { const got = lines(c, file, text); return JSON.stringify(got) === JSON.stringify(want) ? [] : [`${title} (${file}): wanted ${JSON.stringify(want)}, got ${JSON.stringify(got)}`]; });
+  assert.deepEqual(wrong, []); assert.ok(CASES.length > 380);
 });
