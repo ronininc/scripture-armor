@@ -1,0 +1,42 @@
+name: Try macOS 27
+
+# One question, asked once: does the App permissions page hold on a real Mac with macOS 27?
+on:
+  push:
+    branches: [claude/try-macos-27]
+
+permissions:
+  contents: read
+
+jobs:
+  permissions:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26, xcode-27]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: What this Mac lets a program see
+        run: |
+          sw_vers
+          ls -la "$HOME/Library/Application Support/com.apple.TCC/" || true
+          ls -la "/Library/Application Support/com.apple.TCC/" || true
+          node --input-type=module -e '
+            const { macVersion, readMacGrants } = await import(process.env.GITHUB_WORKSPACE + "/scripture-armor/app-permissions.mjs");
+            console.log("version", await macVersion());
+            for (const part of [false, true]) {
+              try { const r = await readMacGrants({ part }), by = {}; for (const g of r) by[g.service] = (by[g.service] ?? 0) + 1; console.log(part ? "whole-Mac list" : "both lists", r.length, JSON.stringify(by), "managed", r.managed, "unknown", [...r.unknown]); }
+              catch (e) { console.log(part ? "whole-Mac list" : "both lists", e.code, "refused", e.refused, "|", e.cause?.message); }
+            }'
+          tccutil reset ScreenCapture org.ronininc.not-here; echo "tccutil said $?"
+          tccutil list 2>&1 | head -5 || true
+      - name: App permissions on a real Mac
+        working-directory: scripture-armor
+        env:
+          ARMOR_REAL_TCC_TEST: "1"
+        run: node --test --test-reporter=tap test/app-permissions.test.mjs
