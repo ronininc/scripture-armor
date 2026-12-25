@@ -1,0 +1,44 @@
+name: Try slow patterns
+
+# Temporary: looks for patterns in the tool checks that a hostile file could stall. It only reads and measures.
+on:
+  push:
+    branches: [claude/try-slow-patterns]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-slow-patterns
+  cancel-in-progress: true
+
+jobs:
+  search:
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        family: [active-directory, agents-and-people, cloud-and-supply, devices-and-industry, hosts-and-containers, networks, web-access, web-code-and-crypto, windows]
+        part: [1, 2]
+    name: ${{ matrix.family }} ${{ matrix.part }}/2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Search, four shares at once
+        run: |
+          mkdir -p out
+          for k in 1 2 3 4; do
+            n=$(( (${{ matrix.part }} - 1) * 4 + k ))
+            timeout 3240 node slow-patterns.mjs ${{ matrix.family }} "$n/8" --root scripture-armor --out "out/${{ matrix.family }}-$n.jsonl" > "out/${{ matrix.family }}-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/${{ matrix.family }}-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-700
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slow-${{ matrix.family }}-${{ matrix.part }}
+          path: out
