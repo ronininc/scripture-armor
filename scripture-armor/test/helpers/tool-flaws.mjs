@@ -60,11 +60,11 @@ const fastest = (r, text, enough) => { let best = Infinity; for (let k = 0; k < 
 /** Patterns that slow down on hostile text: one thing over and over, on one line and on many, and whole samples in a row. */
 export function stalls(id, checks = [], samples = {}) {
   const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => [t + '\n', ...t.split('\n').filter((l) => l.trim()).flatMap((l) => [l + ' ', l + '\n'])])];
-  const own = copies();
+  const own = copies(), made = new Map(), textOfSize = (s, size) => { const key = `${size} ${s}`; let x = made.get(key); if (x === undefined) made.set(key, x = fewerBlanks((size === 4000 && !s.split('\n')[0].trim() ? 'a' : '') + s.repeat(Math.ceil(size / s.length)).slice(0, size)).split('\n').slice(0, size === 4000 ? 61 : Infinity).join('\n')); return x; }; // each text is made once
   // Only text that can reach a pattern counts: the reader shortens endless blanks, and a statement never begins with an empty line or has more than 61.
   checks.forEach((c, i) => {
     for (const [part, r, size, limit] of [['re', c.re, 4000, 40], ['need', c.need, 4000, 40], ['not', c.not, 4000, 40], ['near', c.near?.has, NEAR, 150], ['near', c.near?.lacks, NEAR, 150], ['block', c.block?.has, 60000, 250], ['block', c.block?.lacks, 60000, 250], ['fileHas', c.fileHas, 200000, 600], ['fileLacks', c.fileLacks, 200000, 600]]) if (r) for (const s of seeds) {
-      const text = fewerBlanks((size === 4000 && !s.split('\n')[0].trim() ? 'a' : '') + s.repeat(Math.ceil(size / s.length)).slice(0, size)).split('\n').slice(0, size === 4000 ? 61 : Infinity).join('\n'), quick = limit / 250;
+      const text = textOfSize(s, size), quick = limit / 250;
       // A quarter of it first: what is quick there is not slow in full, unless its time grows with the fourth power.
       const first = fastest(own(r), text.slice(0, text.length >> 2), quick); if (first <= quick) continue;
       const best = first > limit ? first : fastest(own(r), text, limit); if (best > limit) { bad.push(`${id} check ${i + 1}: ${part} takes ${Math.round(best)} ms on ${size} characters of ${JSON.stringify(s.slice(0, 30))}`); break; }
