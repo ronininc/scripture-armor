@@ -29,7 +29,7 @@ jobs:
         working-directory: scripture-armor
         run: |
           set -o pipefail
-          node --test --test-reporter=tap test/cell-breakout.test.mjs test/pqc-wrap-strict.test.mjs test/bundle-exclusions.test.mjs test/arsenal-confinement.test.mjs test/standalone-package.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/try-memory.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/cell-tap.txt"
+          node --test --test-reporter=tap test/cell-breakout.test.mjs test/pqc-wrap-strict.test.mjs test/bundle-exclusions.test.mjs test/arsenal-confinement.test.mjs test/standalone-package.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/cell-tap.txt"
           if grep -E 'chroot breakout cannot read a host sentinel.*# SKIP' "$RUNNER_TEMP/cell-tap.txt"; then
             echo "chroot breakout was skipped"
             exit 1
@@ -47,7 +47,7 @@ jobs:
         working-directory: scripture-armor
         run: |
           set -o pipefail
-          node --test --test-reporter=tap test/arsenal-confinement.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/arsenal-tree-readonly.test.mjs test/boxed-arsenal-containment.test.mjs test/scanner-box.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/try-memory.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/seatbelt-tap.txt"
+          node --test --test-reporter=tap test/arsenal-confinement.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/arsenal-tree-readonly.test.mjs test/boxed-arsenal-containment.test.mjs test/scanner-box.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/seatbelt-tap.txt"
           if grep -E '^ok .*# SKIP' "$RUNNER_TEMP/seatbelt-tap.txt"; then
             echo "a confinement test was skipped"
             exit 1

@@ -14,6 +14,12 @@
 //   return; the file may execute only itself (no helper programs);
 //   a hard time cap with a process-group kill.
 //
+// A program that ends on its own is run a second time under macOS's own
+// memory checker, Guard Malloc, in the same sandbox: it stops the program
+// where it uses memory wrongly, which otherwise mostly passes unseen.
+// flawsFromRun() turns what both runs gave away into findings. Nothing is
+// sent to the program to cause them.
+//
 // Fail-closed: on any platform or privilege level without the OS
 // sandbox, the pass reports itself unavailable and NOTHING runs
 // unsandboxed. The static review's contract is untouched — its
@@ -23,11 +29,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 
 const q = (value) => JSON.stringify(value);
 
-export function macExecPolicy({ root, target, protectedRoots = [] }) {
+export function macExecPolicy({ root, target, protectedRoots = [], starter = null }) {
   const denied = [...['.scripture-armor', '.scripture-armor.installation', '.ssh', '.codex', '.kingmaker', '.aws'].map((p) => path.join(os.homedir(), p)), ...protectedRoots];
   return `(version 1) (deny default)
 (import "dyld-support.sb")
@@ -38,7 +44,7 @@ export function macExecPolicy({ root, target, protectedRoots = [] }) {
 (deny file-read-data ${denied.map((p) => `(subpath ${q(p)})`).join(' ')})
 (allow file-read* (literal ${q(target)}) (subpath ${q(root)}) (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share") (subpath "/private/var/db/dyld") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom"))
 (allow file-write* (subpath ${q(path.join(root, 'scratch'))}) (literal "/dev/null"))
-(allow process-exec (literal ${q(target)}))`;
+(allow process-exec (literal ${q(target)})${starter ? ` (literal ${q(starter)})` : ''})`;
 }
 
 // The files it wrote: names and permissions only. Their contents stay out of the record.
@@ -68,12 +74,14 @@ export function flawsFromRun(record, name) {
   if (!record?.ran) return [];
   const out = [], said = `${record.stdoutPreview || ''}\n${record.stderrPreview || ''}`, library = /Library not loaded: (\S+)/.exec(record.stderrPreview || '');
   const add = (rule, severity, title, detail, location = name) => out.push({ rule, severity, title, basis: 'executed', location, detail });
+  // The checker's own complaint, or a crash that the plain run did not have.
+  const checked = record.memoryCheck, fault = /^SIG(?:SEGV|BUS)$/, caught = checked?.finished && (/GuardMalloc\[[^\]]*\]: attempted/.test(checked.stderrPreview) || (fault.test(checked.signal) && !fault.test(record.signal)));
   if (library) {
     if (!/^[/@]/.test(library[1])) add('run-library-from-anywhere', 'high', 'It loads a library from whatever folder it is started in', `It asked the system for "${library[1]}" without saying where that library lives. Someone who can put a file with that name in the folder it is started from gets their own code run. Fix: give the library a fixed place inside the app.`);
-  } else if (DAMAGE.test(said)) add('run-memory-damage', 'high', 'It damages its own memory', 'It was started once with no input, and the system or a memory checker reported damaged memory, such as memory freed twice or written past its end. Bugs like this can let crafted input take over the program. Fix: build it with AddressSanitizer, run it again and repair the line it names.');
+  } else if (caught || DAMAGE.test(said)) add('run-memory-damage', 'high', 'It damages its own memory', 'It was started with no input, and a memory checker stopped it: it used memory past its end or after giving it back, or gave it back twice. Bugs like this can let crafted input take over the program. Fix: build it with AddressSanitizer, run it again and repair the line it names.');
   else if (record.signal === 'SIGSEGV' || record.signal === 'SIGBUS') add('run-memory-fault', 'moderate', 'It crashes with a memory fault', `It was started once with no input and used memory it does not own (${record.signal}). At the least it can be made to stop; some of these bugs let crafted input take over the program. Fix: find the crash with a debugger, and check every result before using it.`);
   else if (['SIGABRT', 'SIGTRAP', 'SIGILL', 'SIGFPE'].includes(record.signal)) add('run-crash', 'low', 'It crashes instead of handling a problem', `It was started once with no input and stopped itself (${record.signal}). The sandbox gives it no network and almost no files, so this may be how it meets a missing file. Fix: handle the failure and end with a message.`);
-  if (SECRET.test(said)) add('run-prints-secret', 'high', 'It prints a password or key', 'What it wrote on a plain start contains a password, key or token. Output like this ends up in logs and screenshots that more people can read. The value is not repeated here. Fix: stop printing it, and change the secret.');
+  if (record.printsSecret || SECRET.test(said)) add('run-prints-secret', 'high', 'It prints a password or key', 'What it wrote on a plain start contains a password, key or token. Output like this ends up in logs and screenshots that more people can read. The value is not repeated here. Fix: stop printing it, and change the secret.');
   for (const f of record.left || []) {
     const at = `${name} → ${f.name}`;
     if (f.mode & 0o6000) add('run-file-runs-as-owner', 'high', 'It leaves a program that runs with its owner\'s rights', 'A file it wrote has the set-user or set-group switch on. Anyone who starts that file gets the rights of the person who owns it. Fix: remove that switch.', at);
@@ -81,6 +89,29 @@ export function flawsFromRun(record, name) {
     if (f.key && f.mode & 0o044) add('run-key-anyone-can-read', 'high', 'It leaves a private key that others can read', 'It wrote a private key to a file that other users of the computer can open. Whoever copies the key can act as this program or its owner. Fix: create the file for the owner alone (mode 600).', at);
   }
   return out;
+}
+
+const GUARD = '/usr/lib/libgmalloc.dylib';
+
+// One start of the program inside the sandbox, watched until it ends.
+function runSealed({ policy, command, env, cwd, timeoutMs, maxMemoryKb = 0 }) {
+  return new Promise((resolve) => {
+    const startedAt = Date.now();
+    let stdout = '', stderr = '', settled = false, timedOut = false, tooMuchMemory = false;
+    const child = spawn('/usr/bin/sandbox-exec', ['-p', policy, ...command], { env, cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} };
+    const finish = (fields) => { if (settled) return; settled = true; clearTimeout(timer); clearInterval(watch); resolve({ durationMs: Date.now() - startedAt, ...fields }); };
+    const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
+    const watch = maxMemoryKb && setInterval(() => execFile('/bin/ps', ['-o', 'rss=', '-p', String(child.pid)], (e, kb) => { if (!settled && Number(kb) > maxMemoryKb) { tooMuchMemory = true; kill(); } }), 100);
+    child.on('error', (error) => finish({ ran: false, reason: 'The sandbox could not start the file: ' + error.message }));
+    child.stdout.on('data', (chunk) => { if (stdout.length < 65536) stdout += chunk; });
+    child.stderr.on('data', (chunk) => { if (stderr.length < 65536) stderr += chunk; });
+    child.on('close', (code, signal) => {
+      kill(); // anything it started and left behind
+      finish({ ran: true, timedOut, ...(tooMuchMemory ? { tooMuchMemory } : {}), exitCode: code, signal: signal || null, stdoutPreview: stdout.slice(0, 2000), stderrPreview: stderr.slice(0, 2000), ...(SECRET.test(`${stdout}\n${stderr}`) ? { printsSecret: true } : {}) });
+    });
+    try { os.setPriority(child.pid, 19); } catch {}
+  });
 }
 
 export async function executeUploadedFile(bytes, name, { protectedRoots = [], timeoutMs = 10000 } = {}) {
@@ -96,24 +127,16 @@ export async function executeUploadedFile(bytes, name, { protectedRoots = [], ti
     fs.chmodSync(root, 0o700);
     fs.mkdirSync(scratch, { mode: 0o700 });
     fs.writeFileSync(target, bytes, { mode: 0o500, flag: 'wx' });
-    const policy = macExecPolicy({ root, target, protectedRoots });
-    const env = { PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch, LANG: 'en_US.UTF-8' };
-    return await new Promise((resolve) => {
-      const startedAt = Date.now();
-      let stdout = '', stderr = '', settled = false, timedOut = false;
-      const child = spawn('/usr/bin/sandbox-exec', ['-p', policy, target], { env, cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-      const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} };
-      const finish = (fields) => { if (settled) return; settled = true; clearTimeout(timer); resolve({ ...base, attempted: true, durationMs: Date.now() - startedAt, ...fields }); };
-      const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
-      child.on('error', (error) => finish({ ran: false, reason: 'The sandbox could not start the file: ' + error.message }));
-      child.stdout.on('data', (chunk) => { if (stdout.length < 65536) stdout += chunk; });
-      child.stderr.on('data', (chunk) => { if (stderr.length < 65536) stderr += chunk; });
-      child.on('close', (code, signal) => {
-        kill(); // anything it started and left behind
-        finish({ ran: true, timedOut, exitCode: code, signal: signal || null, stdoutPreview: stdout.slice(0, 2000), stderrPreview: stderr.slice(0, 2000), left: leftIn(scratch) });
-      });
-      try { os.setPriority(child.pid, 19); } catch {}
-    });
+    const env = { PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch, LANG: 'en_US.UTF-8' }, run = { env, cwd: scratch, timeoutMs };
+    const first = await runSealed({ ...run, policy: macExecPolicy({ root, target, protectedRoots }), command: [target] });
+    if (!first.ran) return { ...base, attempted: true, ...first };
+    const record = { ...base, attempted: true, ...first, left: leftIn(scratch) };
+    if (first.timedOut || !fs.existsSync(GUARD) || /Library not loaded/.test(first.stderrPreview)) return record;
+    try { fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { mode: 0o700 }); } catch { return record; } // it left something that cannot be cleared
+    // macOS drops this setting on the way through sandbox-exec, so /usr/bin/env sets it inside the sandbox.
+    const { timedOut, tooMuchMemory, exitCode, signal, stderrPreview = '' } = await runSealed({ ...run, maxMemoryKb: 512 * 1024, policy: macExecPolicy({ root, target, protectedRoots, starter: '/usr/bin/env' }), command: ['/usr/bin/env', `DYLD_INSERT_LIBRARIES=${GUARD}`, target] });
+    record.memoryCheck = { finished: !timedOut && !tooMuchMemory, exitCode, signal, stderrPreview: stderrPreview.replace(/^(?:GuardMalloc\[[^\]]*\]: (?!attempted)|Sysctl \(debug\.).*\n?/gm, '') };
+    return record;
   } finally {
     try { fs.rmSync(root, { recursive: true, force: true }); } catch {}
   }
