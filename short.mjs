@@ -1,0 +1,4 @@
+// Prints the finds and repairs as one short line of data each, so that the log holds them. node short.mjs <WORD> <file.jsonl or .json>...
+import fs from 'node:fs';
+const [word, ...files] = process.argv.slice(2), brief = (r) => r && { ms: Math.round(r.ms), over: r.over || undefined, name: r.name?.slice(-120), how: r.how, letters: r.letters };
+for (const f of files) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { if (!l) continue; const o = JSON.parse(l); delete o.source; delete o.flags; if (o.reader) o.reader = brief(o.reader); if (o.other) o.other = brief(o.other); if (o.tried) o.tried = brief(o.tried); if (o.hits) o.hits = o.hits.slice(0, 4).map((h) => ({ u: h.u.slice(-600), v: h.v, z: h.z, ms: h.ms, why: h.why })); if (o.touched) o.touched = o.touched.length; console.log(`${word} ${JSON.stringify(o)}`); }

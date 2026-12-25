@@ -1,6 +1,6 @@
 // Looks for regular expressions that a hostile file could stall, in one family of tool checks.
 //
-//   node slow-patterns.mjs <family or file.mjs> [share, like 3/8] [--tool id-ending] [--root scripture-armor] [--out file] [--light]
+//   node slow-patterns.mjs <family or file.mjs> [share, like 3/8] [--tool id-ending] [--root scripture-armor] [--out file] [--light] [--reader2 file]
 //
 // Two kinds of slow are looked for:
 //   (a) time that doubles with every one more of something          (exponential)
@@ -23,23 +23,23 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // ------------------------------------------------------------ what is given
 const argv = process.argv.slice(2), opt = (o) => { const i = argv.indexOf(o); return i < 0 ? null : argv[i + 1]; }, LIGHT = argv.includes('--light');
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(opt('--root') ?? path.join(HERE, 'scripture-armor')), TOOLS = path.join(ROOT, 'tools/ronin/tool-flaws'), FIX = path.join(ROOT, 'test/fixtures/tool-flaws');
-const { fileView, readChecks, wordsOf } = await import(pathToFileURL(path.join(TOOLS, 'reader.mjs')));
-const PARTS = (c) => [['file', c.file], ['re', c.re], ['need', c.need], ['not', c.not], ['near.has', c.near?.has], ['near.lacks', c.near?.lacks], ['block.has', c.block?.has], ['block.lacks', c.block?.lacks], ['fileHas', c.fileHas], ['fileLacks', c.fileLacks]].filter(([, r]) => r);
+const NOW = await import(pathToFileURL(path.join(TOOLS, 'reader.mjs'))), { fileView, readChecks, wordsOf } = NOW, OTHER = opt('--reader2') ? await import(pathToFileURL(path.resolve(opt('--reader2')))) : null; // --reader2: a changed reader, to see what it would end
+export const PARTS = (c) => [['file', c.file], ['re', c.re], ['need', c.need], ['not', c.not], ['near.has', c.near?.has], ['near.lacks', c.near?.lacks], ['block.has', c.block?.has], ['block.lacks', c.block?.lacks], ['fileHas', c.fileHas], ['fileLacks', c.fileLacks]].filter(([, r]) => r);
 // The longest text each place can get, and how many line ends can stand in it. A path is as long as macOS allows one.
-const sizeOf = (part) => (part === 'file' ? 1000 : part.startsWith('near') ? 60000 : part.startsWith('block') ? 100000 : part.startsWith('file') ? 1000000 : 4000);
-const linesOf = (part, c) => (part.startsWith('near') ? 60 + (c.near.before ?? 0) + (c.near.after ?? 0) : part.startsWith('block') ? 3000 : part.startsWith('file') && part !== 'file' ? Infinity : 60);
+export const sizeOf = (part) => (part === 'file' ? 1000 : part.startsWith('near') ? 60000 : part.startsWith('block') ? 100000 : part.startsWith('file') ? 1000000 : 4000);
+export const linesOf = (part, c) => (part.startsWith('near') ? 60 + (c.near.before ?? 0) + (c.near.after ?? 0) : part.startsWith('block') ? 3000 : part.startsWith('file') && part !== 'file' ? Infinity : 60);
 const SLOW = 200, WORTH = 120; // milliseconds: reported from here on; looked at further from here on
 
 // ------------------------------------------------------------------- time
 const box = vm.createContext({ r: null, s: '', f: null }), test = new vm.Script('r.test(s)'), call = new vm.Script('f()');
 const cpu = () => { const { user, system } = (process.threadCpuUsage ?? process.cpuUsage)(); return (user + system) / 1000; };
 const limited = (script, limit) => { const a = cpu(); try { script.runInContext(box, { timeout: limit }); } catch (e) { if (/timed out/.test(String(e?.message))) return Infinity; throw e; } return cpu() - a; };
-const quick = (r, s) => { const a = performance.now(); r.test(s); return performance.now() - a; };
-const timed = (r, s, limit) => { box.r = r; box.s = s; return limited(test, limit); };
-const timedCall = (f, limit) => { box.f = f; return limited(call, limit); };
+export const quick = (r, s) => { const a = performance.now(); r.test(s); return performance.now() - a; };
+export const timed = (r, s, limit) => { box.r = r; box.s = s; return limited(test, limit); };
+export const timedCall = (f, limit) => { box.f = f; return limited(call, limit); };
 let tries = 0;
 /** What the full text would take: { ms, power or per, seen: [letters, ms] }, or null when it is quick. ms is Infinity when time doubles with every piece. */
-function stall(r, u, v, z, { size, most = Infinity, limit = WORTH }) {
+export function stall(r, u, v, z, { size, most = Infinity, limit = WORTH }) {
   tries++; const text = (k) => u + v.repeat(k) + z; let last = 0;
   for (const k of [6, 10, 14, 18, 22]) {
     if (k > most) break; const s = text(k); let t = last > 0.02 ? timed(r, s, 1000) : quick(r, s); if (t > 0.3 && t !== Infinity) t = Math.min(t, timed(r, s, 1000));
@@ -90,18 +90,18 @@ export function parse(source) {
   };
   const tree = alt(); if (i < s.length) throw new Error(`left over at ${i} of ${s.slice(0, 80)}`); return { tree, groups };
 }
-const inside = (x) => x.alts ?? x.items ?? (x.body ? [x.body] : []);
+export const inside = (x) => x.alts ?? x.items ?? (x.body ? [x.body] : []);
 
 const CHARS = [...Array(128).keys()].map((k) => String.fromCharCode(k)).concat(['\u00a0', '\u00e9', '\u2019', '\u2028', '\u3042']), N = CHARS.length, INDEX = new Map(CHARS.map((c, k) => [c, k])), taken = new Map();
 /** Which of these letters a set takes. */
-function members(src, flags) {
+export function members(src, flags) {
   const f = flags.replace(/[^iu]/g, ''), key = `${src}/${f}`; let m = taken.get(key);
   if (!m) { const r = new RegExp(`^(?:${src})$`, f); m = Uint8Array.from(CHARS, (c) => (r.test(c) ? 1 : 0)); taken.set(key, m); }
   return m;
 }
 /** A pattern as places for single letters: what stands where (P), its loops (Q), and what follows what, by which loop, under which conditions.
  *  A look at what comes next is a side road that ends; a loop in a look at what came before is walked back over the same letters. */
-function machine(source, flags) {
+export function machine(source, flags) {
   const { tree, groups } = parse(source), P = [], Q = [], C = [], conds = new Map(), out = [], groupAt = []; let edges = 0;
   const place = (m, up, more) => { P.push({ m, up, ...more }); out.push([]); return P.length - 1; }, cond = (src) => { let k = conds.get(src); if (k === undefined) { k = C.length; C.push(src); conds.set(src, k); } return k; };
   const join = (a, b) => (a.length ? (b.length ? [...new Set([...a, ...b])] : a) : b);
@@ -140,7 +140,7 @@ function machine(source, flags) {
 const PREFER = 'aexqzkvwyjbcdfghilmnoprstu0123456789 \n-./_"\'=:,;(){}[]<>|&$#@!%*+?\\`~^\tAEXQZKVWYJBCDFGHILMNOPRSTU', RANK = new Map([...PREFER].map((c, k) => [c, k])), rank = (k) => RANK.get(CHARS[k]) ?? 200 + k;
 const WORD = members('\\w', ''), NL = INDEX.get('\n'), BLANKS = [' ', '\t', '\r', '\u000b', '\u000c', '\u00a0', '\u2028'].map((c) => INDEX.get(c));
 /** Letters that no set of this pattern tells apart count as one. For each set: one of each kind it takes. */
-function kindsOfLetters(m) {
+export function kindsOfLetters(m) {
   const all = [...new Set(m.P.map((p) => p.m))], a = new Int32Array(N), b = new Int32Array(N);
   for (const s of [WORD, ...all]) for (let k = 0; k < N; k++) { a[k] = Math.imul(a[k], 31) + s[k] + 1; b[k] = Math.imul(b[k] ^ s[k], 1000003); b[k] = ((b[k] << 1) | (b[k] >>> 31)) + 7; }
   const by = new Map(); CHARS.forEach((c, k) => { const key = `${a[k]},${b[k]},${k === NL || k > 127 ? k : ''}`; if (!by.has(key)) by.set(key, []); by.get(key).push(k); });
@@ -176,7 +176,7 @@ function ways(m, reps, from, { avoid = null, use = -1, few = 6, stop = 60000 } =
 const takes = (m, p, v) => { for (const c of v) if (!m.P[p].m[INDEX.get(c)]) return false; return true; };
 const setOf = (list) => { const a = new Uint8Array(N); for (const k of list) a[k] = 1; return a; };
 /** The loops worth a try: what is written again and again counts twice at most. */
-function loopPlaces(m, most) {
+export function loopPlaces(m, most) {
   const shown = new Map(), some = [];
   m.P.forEach((p, i) => { if (!p.up.some((q) => m.Q[q].max > 8)) return; const q = m.Q[p.up.at(-1)], k = `${m.source.slice(q.s, q.e)}|${m.source.slice(p.s, p.e)}|${m.source.slice(q.e, q.e + 12)}`, n = shown.get(k) ?? 0; shown.set(k, n + 1); if (n < 2) some.push(i); });
   if (some.length <= most) return some; const step = some.length / most; return Array.from({ length: most }, (_, k) => some[Math.floor(k * step)]);
@@ -191,7 +191,7 @@ function pieces(m, reps, p, letters, { avoid = null } = {}) {
   list.delete(''); return [...list];
 }
 /** Texts made from the pattern alone: [before, what is repeated, how it was found]. */
-function fromPattern(m, reps, places) {
+export function fromPattern(m, reps, places) {
   const out = new Map(), put = (u, v, why) => { if (v && v.length < 400 && u.length < 1500 && !out.has(`${u}\u0000${v}`)) out.set(`${u}\u0000${v}`, [u, v, why]); };
   for (const avoid of [null, setOf(BLANKS), setOf([NL, ...BLANKS])]) {
     const first = ways(m, reps, null, { avoid, few: 5 });
@@ -220,7 +220,7 @@ function marked(source, flags, most = 150) {
   };
   void names; void g; try { return { r: new RegExp(print(tree), `${flags}d`), loops: new Map([...some].map(([x, n]) => [n, x])) }; } catch { return null; }
 }
-const samplesFor = async (family) => { const out = {}; for (const kind of ['', 'held-out/', 'held-out-2/']) { const f = path.join(FIX, `${kind}${family}.mjs`); if (!fs.existsSync(f)) continue; const s = (await import(pathToFileURL(f))).default; for (const [id, { bad = [], good = [] }] of Object.entries(s)) (out[id] ??= []).push(...bad.map(([n, t]) => [n, t, true]), ...good.map(([n, t]) => [n, t, false])); } return out; };
+export const samplesFor = async (family) => { const out = {}; for (const kind of ['', 'held-out/', 'held-out-2/']) { const f = path.join(FIX, `${kind}${family}.mjs`); if (!fs.existsSync(f)) continue; const s = (await import(pathToFileURL(f))).default; for (const [id, { bad = [], good = [] }] of Object.entries(s)) (out[id] ??= []).push(...bad.map(([n, t]) => [n, t, true]), ...good.map(([n, t]) => [n, t, false])); } return out; };
 
 // ----------------------------------------------------- through the reader
 const slashes = '/**/', REMARK = { js: slashes, java: slashes, c: slashes, cs: slashes, go: slashes, rs: slashes, swift: slashes, sol: slashes, php: slashes, css: slashes, tf: slashes, json: slashes, dart: slashes, proto: slashes, st: slashes, sql: slashes, nix: slashes, rexx: slashes, bind: slashes, yaml: '{##}', xml: '<!---->', html: '<!---->', ps: '<##>', lua: '--[[]]' };
@@ -229,10 +229,10 @@ const longRun = /[^\S\n]{17,}/;
 const kept = (t, kind) => (!longRun.test(t) ? [[t, '']] : [[t, ''], ...(REMARK[kind] ? [[t.replace(/[^\S\n]{2,}/g, (run) => run.split('').join(REMARK[kind])), 'with remarks between the blanks']] : []), [t.replace(/[^\S\n]{17,}/g, (run) => `\n${' '.repeat(63)}`.repeat(Math.max(1, Math.floor(run.length / 64)))), 'with the blanks on many lines']]);
 const pick = (w) => (typeof w === 'string' ? [w] : w.any ? pick(w.any.slice().sort((a, b) => (typeof a === 'string' ? a.length : 99) - (typeof b === 'string' ? b.length : 99))[0]) : w.all.flatMap(pick)), needed = (...list) => [...new Set(list.filter(Boolean).map((r) => wordsOf(r)).filter(Boolean).flatMap(pick))];
 /** Puts the text into a file where this part of the check meets it, and times the check. Best of what was tried: { ms, name, letters, how } */
-function through(c, part, hit, bases, others) {
+export function through(c, part, hit, bases, others, { fileView, readChecks } = NOW) {
   const { u, v, z } = hit, size = sizeOf(part), LIMIT = 3000, most = v.includes('\n') ? Math.floor(linesOf(part, c) / (v.split('\n').length - 1)) : Infinity; let best = { ms: 0 }, spent = 0; const t0 = performance.now();
   const times = hit.ms === Infinity ? Math.min(most, Math.max(hit.times, Math.ceil(hit.times + Math.log(1500 / Math.max(1, hit.seen[1])) / Math.log(hit.per)))) : Math.min(most, Math.floor((size - u.length - z.length) / v.length)), T = u + v.repeat(Math.max(1, times)) + z;
-  const enough = () => best.ms >= SLOW * 1.2 || spent > 60 || performance.now() - t0 > 40000;
+  const enough = () => best.ms >= SLOW * 1.2 || spent > 90 || performance.now() - t0 > 12000;
   const attempt = (name, text, how) => { if (enough()) return; spent++; let view; try { view = fileView(name, text); view.statements; } catch { return; } const ms = Math.min(LIMIT, timedCall(() => readChecks([c], view), LIMIT)); if (ms > best.ms) best = { ms, name, letters: text.length, how, over: ms === LIMIT }; };
   if (part === 'file') { // a name has at most 255 letters between two slashes
     const cut = (t) => t.split('/').map((x) => x.replace(/.{250}/gs, '$&/')).join('/').slice(0, 1000).replace(/\u0001/g, '~'), tails = [...new Set(others.map(([n]) => n.split('/').pop()))].slice(0, 6);
@@ -244,6 +244,13 @@ function through(c, part, hit, bases, others) {
     for (const name of names) for (const [t, how] of kept(T, fileView(name, 'x\n').kind)) for (const hold of T.includes('\n') || how.includes('lines') ? ['', '(', '"', '`', '"""', '<a '] : ['', '"']) for (const front of words.length ? [`${words.join(' ')} \u0001 `] : ['']) attempt(name, `${far}\n\n${front}${hold}${t}\n`, `one statement ${how}`.trim());
     if (words.length) for (const name of names) for (const [t, how] of kept(T, fileView(name, 'x\n').kind)) attempt(name, `${far}\n\n${t} \u0001 ${words.join(' ')}\n`, `one statement ${how}`.trim()); // the words it needs after it
     return best;
+  }
+  // Only the statement, then the text; the other words the check needs stand far away, one on a line, where they fit nothing.
+  if (/\.has$|^fileHas$/.test(part)) for (const b of bases) {
+    const lines = b.text.split('\n'), own = lines.slice(b.at, b.end + 1).join('\n'), far = `${'\nx'.repeat(part === 'fileHas' ? 1 : 140)}\n${needed(c.fileHas, c.near?.has, c.block?.has).join('\n')}\n`, base = /^\s*/.exec(own)[0], deep = `${base}    `;
+    for (const [t, how] of kept(T, b.kind)) {
+      if (part === 'near.has') { attempt(b.name, `${own}\n${t}\n${far}`, `on the lines after ${how}`.trim()); attempt(b.name, `${t}\n${own}\n${far}`, `on the lines before ${how}`.trim()); attempt(b.name, `${own} ${t}\n${far}`, `behind the statement ${how}`.trim()); } else if (part === 'block.has') { attempt(b.name, `${own}\n${deep}${t}\n${far}`, `inside the block ${how}`.trim()); if (t.includes('\n')) attempt(b.name, `${own}\n${deep}${t.replace(/\n/g, `\n${deep}`)}\n${far}`, `inside the block, as deep as it ${how}`.trim()); } else { attempt(b.name, `${own}\n\n${t}\n${far}`, `later in the file ${how}`.trim()); attempt(b.name, `${t}\n\n${own}\n${far}`, `earlier in the file ${how}`.trim()); }
+    }
   }
   for (const b of bases) {
     const lines = b.text.split('\n'), { at, end } = b, kind = b.kind, put = (k, ...more) => [...lines.slice(0, k), ...more, ...lines.slice(k)].join('\n'), onto = (k, add) => lines.map((l, i) => (i === k ? l + add : l)).join('\n'), before = (k, add) => lines.map((l, i) => (i === k ? add + l : l)).join('\n');
@@ -257,37 +264,42 @@ function through(c, part, hit, bases, others) {
 }
 
 // ---------------------------------------------------------------- the search
-const family = argv[0], share = /^\d+\/\d+$/.test(argv[1] ?? '') ? argv[1] : '1/1', [mine, all] = share.split('/').map(Number), onlyTool = opt('--tool'), file = family?.endsWith('.mjs') ? path.resolve(family) : path.join(TOOLS, 'families', `${family}.mjs`);
-if (!family || !fs.existsSync(file)) { console.error(`families: ${fs.readdirSync(path.join(TOOLS, 'families')).map((f) => f.replace('.mjs', '')).join(', ')}`); process.exit(2); }
-const name = opt('--samples') ?? path.basename(file, '.mjs'), { checks } = await import(pathToFileURL(file)), samples = await samplesFor(name), outFile = opt('--out'), started = performance.now(), found = [], say = (o) => { if (outFile) fs.appendFileSync(outFile, `${JSON.stringify(o)}\n`); };
-const line = (f) => `${f.family}  ${f.tool} check ${f.check} ${f.part}: ${f.per ? `doubles (x${f.per.toFixed(1)} for each piece; ${f.seen[1].toFixed(0)} ms at ${f.seen[0]} letters)` : `${f.ms >= 10000 ? (f.ms / 1000).toFixed(0) : (f.ms / 1000).toFixed(1)} s for ${f.whole} letters (power ${f.power.toFixed(1)}; ${f.seen[1].toFixed(0)} ms at ${f.seen[0]})`} | ${f.reader ? `through the reader: ${f.reader.over ? 'more than ' : ''}${(f.reader.ms / 1000).toFixed(1)} s, ${f.reader.name.slice(-60)}, ${f.reader.how}` : `not through the reader (${(f.tried?.ms ?? 0).toFixed(0)} ms)`} | ${JSON.stringify(f.u.slice(-70))} + ${JSON.stringify(f.v.slice(0, 80))} again and again${f.also.length ? ` | also ${f.also.join(', ')}` : ''}`;
-const jobs = new Map(); // one pattern in one kind of place is looked at once, however often it is used
-for (const [id, list] of Object.entries(checks)) if (!onlyTool || id.endsWith(onlyTool)) list.forEach((c, i) => { for (const [part, r] of PARTS(c)) { const key = `${sizeOf(part)} ${part.startsWith('near') ? linesOf(part, c) : ''} ${r}`; if (jobs.has(key)) jobs.get(key).also.push(`${id} ${i + 1} ${part}`); else jobs.set(key, { id, i, c, part, r, also: [] }); } });
-const views = new Map(), viewsOf = (id) => { if (!views.has(id)) views.set(id, (samples[id] ?? []).map(([n, t, bad]) => ({ name: n, text: t.endsWith('\n') ? t : `${t}\n`, bad, view: fileView(n, t) }))); return views.get(id); };
-let k = -1, looked = 0;
-for (const { id, i, c, part, r, also } of jobs.values()) {
-  if (++k % all !== mine - 1) continue; looked++; const size = sizeOf(part), lines = linesOf(part, c), hits = [], count = { blank: 0, break: 0, plain: 0 }, kindOf = (v) => (/^[^\S\n]+$/.test(v) ? 'blank' : v.includes('\n') ? 'break' : 'plain'), m = machine(r.source, r.flags), reps = kindsOfLetters(m), places = loopPlaces(m, LIGHT ? 40 : 160), done = new Set();
-  const look = (u, v, why) => { const kind = kindOf(v), key = `${u}\u0000${v}`; if (count[kind] >= 3 || done.has(key)) return; done.add(key); const breaks = v.split('\n').length - 1; for (const z of ['\u0001', '']) { const x = stall(r, u, v, z, { size, most: breaks ? Math.floor(lines / breaks) : Infinity }); if (x) { hits.push({ ...x, u, v, z, why, kind }); count[kind]++; return; } } };
-  for (const [u, v, why] of fromPattern(m, reps, places)) look(u, v, why);
-  // The samples: cut where a loop begins, and at each word.
-  const own = viewsOf(id), texts = new Set(), whole = part.startsWith('near') || part.startsWith('block') || (part.startsWith('file') && part !== 'file');
-  if (part === 'file') for (const s of own) texts.add(s.view.name); else for (const s of own) { if (whole) texts.add(s.view.clean.slice(0, 4000)); else for (const st of s.view.statements) texts.add(st.text.slice(0, 600)); }
-  if (!LIGHT && places.length) {
-    const mk = marked(r.source, r.flags), at = new Map(places.map((p) => [`${m.Q[m.P[p].up.at(-1)].s}`, p])), cut = new Set();
-    if (mk) for (const t of texts) { let f; box.f = () => { f = mk.r.exec(t); }; if (limited(call, 500) === Infinity || !f) continue; for (const [g, span] of Object.entries(f.indices.groups ?? {})) { const x = mk.loops.get(g); if (!x || !span) continue; const p = at.get(`${x.s}`), head = t.slice(Math.max(0, span[0] - 1500), span[0]); if (p === undefined || cut.has(`${p} ${head.slice(-40)}`) || cut.size > 400) continue; cut.add(`${p} ${head.slice(-40)}`); const ls = reps.get(m.P[p].m); for (const l of ls.slice(0, 8)) look(head, CHARS[l], 'sample, letter'); for (const w of pieces(m, reps, p, ls)) look(head, w, 'sample, around or on'); } }
-    const PUMPS = part === 'file' ? PATH_PUMP : PUMP; let heads = new Set();
-    if (whole) for (const t of texts) { const l = t.split('\n'); for (let q = 1; q <= l.length; q++) if (l[q - 1].trim()) heads.add(l.slice(0, q).join('\n').slice(-1500)); } else for (const t of texts) { let n = 0; for (const x of t.matchAll(part === 'file' ? /[/._-]|$/g : /[\s,:=("'[]+|$/g)) { heads.add(t.slice(0, x.index)); heads.add(t.slice(0, x.index + x[0].length)); if (++n > 14) break; } }
-    const top = whole ? 260 : 700; if (heads.size > top) { const list = [...heads], step = list.length / top; heads = new Set(Array.from({ length: top }, (_, q) => list[Math.floor(q * step)])); }
-    for (const h of heads) for (const p of PUMPS) look(h, p, 'sample, word');
+export function readable(c, v) { const quiet = new Set(['doc', 'data']); return (c.in ? c.in.some((x) => (x === '*' ? !quiet.has(v.kind) : v.as.includes(x))) : true) && (c.file ? c.file.test(v.name) : !!c.in); }
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await search();
+async function search() {
+  const family = argv[0], share = /^\d+\/\d+$/.test(argv[1] ?? '') ? argv[1] : '1/1', [mine, all] = share.split('/').map(Number), onlyTool = opt('--tool'), file = family?.endsWith('.mjs') ? path.resolve(family) : path.join(TOOLS, 'families', `${family}.mjs`);
+  if (!family || !fs.existsSync(file)) { console.error(`families: ${fs.readdirSync(path.join(TOOLS, 'families')).map((f) => f.replace('.mjs', '')).join(', ')}`); process.exit(2); }
+  const name = opt('--samples') ?? path.basename(file, '.mjs'), { checks } = await import(pathToFileURL(file)), samples = await samplesFor(name), outFile = opt('--out'), started = performance.now(), found = [], say = (o) => { if (outFile) fs.appendFileSync(outFile, `${JSON.stringify(o)}\n`); };
+  const line = (f) => `${f.family}  ${f.tool} check ${f.check} ${f.part}: ${f.per ? `doubles (x${f.per.toFixed(1)} for each piece; ${f.seen[1].toFixed(0)} ms at ${f.seen[0]} letters)` : `${f.ms >= 10000 ? (f.ms / 1000).toFixed(0) : (f.ms / 1000).toFixed(1)} s for ${f.whole} letters (power ${f.power.toFixed(1)}; ${f.seen[1].toFixed(0)} ms at ${f.seen[0]})`} | ${f.reader ? `through the reader: ${f.reader.over ? 'more than ' : ''}${(f.reader.ms / 1000).toFixed(1)} s, ${f.reader.name.slice(-60)}, ${f.reader.how}` : `not through the reader (${(f.tried?.ms ?? 0).toFixed(0)} ms)`}${f.other ? ` | the changed reader: ${f.other.over ? 'more than ' : ''}${(f.other.ms / 1000).toFixed(2)} s` : ''} | ${JSON.stringify(f.u.slice(-70))} + ${JSON.stringify(f.v.slice(0, 80))} again and again${f.also.length ? ` | also ${f.also.join(', ')}` : ''}`;
+  const jobs = new Map(); // one pattern in one kind of place is looked at once, however often it is used
+  for (const [id, list] of Object.entries(checks)) if (!onlyTool || id.endsWith(onlyTool)) list.forEach((c, i) => { for (const [part, r] of PARTS(c)) { const key = `${sizeOf(part)} ${part.startsWith('near') ? linesOf(part, c) : ''} ${r}`; if (jobs.has(key)) jobs.get(key).also.push(`${id} ${i + 1} ${part}`); else jobs.set(key, { id, i, c, part, r, also: [] }); } });
+  const views = new Map(), viewsOf = (id) => { if (!views.has(id)) views.set(id, (samples[id] ?? []).map(([n, t, bad]) => ({ name: n, text: t.endsWith('\n') ? t : `${t}\n`, bad, view: fileView(n, t) }))); return views.get(id); };
+  let k = -1, looked = 0;
+  for (const { id, i, c, part, r, also } of jobs.values()) {
+    if (++k % all !== mine - 1) continue; looked++; const size = sizeOf(part), lines = linesOf(part, c), hits = [], count = { blank: 0, break: 0, plain: 0 }, kindOf = (v) => (/^[^\S\n]+$/.test(v) ? 'blank' : v.includes('\n') ? 'break' : 'plain'), m = machine(r.source, r.flags), reps = kindsOfLetters(m), places = loopPlaces(m, LIGHT ? 40 : 160), done = new Set();
+    const look = (u, v, why) => { const kind = kindOf(v), key = `${u}\u0000${v}`; if (count[kind] >= 3 || done.has(key)) return; done.add(key); const breaks = v.split('\n').length - 1; for (const z of ['\u0001', '']) { const x = stall(r, u, v, z, { size, most: breaks ? Math.floor(lines / breaks) : Infinity }); if (x) { hits.push({ ...x, u, v, z, why, kind }); count[kind]++; return; } } };
+    for (const [u, v, why] of fromPattern(m, reps, places)) look(u, v, why);
+    // The samples: cut where a loop begins, and at each word.
+    const own = viewsOf(id), texts = new Set(), whole = part.startsWith('near') || part.startsWith('block') || (part.startsWith('file') && part !== 'file');
+    if (part === 'file') for (const s of own) texts.add(s.view.name); else for (const s of own) { if (whole) texts.add(s.view.clean.slice(0, 4000)); else for (const st of s.view.statements) texts.add(st.text.slice(0, 600)); }
+    if (!LIGHT && places.length) {
+      const mk = marked(r.source, r.flags), at = new Map(places.map((p) => [`${m.Q[m.P[p].up.at(-1)].s}`, p])), cut = new Set();
+      if (mk) for (const t of texts) { let f; box.f = () => { f = mk.r.exec(t); }; if (limited(call, 500) === Infinity || !f) continue; for (const [g, span] of Object.entries(f.indices.groups ?? {})) { const x = mk.loops.get(g); if (!x || !span) continue; const p = at.get(`${x.s}`), head = t.slice(Math.max(0, span[0] - 1500), span[0]); if (p === undefined || cut.has(`${p} ${head.slice(-40)}`) || cut.size > 400) continue; cut.add(`${p} ${head.slice(-40)}`); const ls = reps.get(m.P[p].m); for (const l of ls.slice(0, 8)) look(head, CHARS[l], 'sample, letter'); for (const w of pieces(m, reps, p, ls)) look(head, w, 'sample, around or on'); } }
+      const PUMPS = part === 'file' ? PATH_PUMP : PUMP; let heads = new Set();
+      if (whole) for (const t of texts) { const l = t.split('\n'); for (let q = 1; q <= l.length; q++) if (l[q - 1].trim()) heads.add(l.slice(0, q).join('\n').slice(-1500)); } else for (const t of texts) { let n = 0; for (const x of t.matchAll(part === 'file' ? /[/._-]|$/g : /[\s,:=("'[]+|$/g)) { heads.add(t.slice(0, x.index)); heads.add(t.slice(0, x.index + x[0].length)); if (++n > 14) break; } }
+      const top = whole ? 260 : 700; if (heads.size > top) { const list = [...heads], step = list.length / top; heads = new Set(Array.from({ length: top }, (_, q) => list[Math.floor(q * step)])); }
+      for (const h of heads) for (const p of PUMPS) look(h, p, 'sample, word');
+    }
+    if (!hits.length) continue;
+    hits.sort((a, b) => (b.ms === a.ms ? (b.per ?? 0) - (a.per ?? 0) : b.ms - a.ms)); const bases = [];
+    for (const s of own) { if (bases.length >= 4) break; for (const f of readChecks([c], s.view)) { const st = s.view.statements.find((x) => x.at === f.line - 1) ?? s.view.statements.find((x) => x.at === f.line - 2); if (st) { bases.push({ name: s.name, text: s.text, kind: s.view.kind, at: st.at, end: st.last }); break; } } }
+    const fits = own.filter((s) => readable(c, s.view)), others = (fits.length ? fits : own).map((s) => [s.name, s.text]); let reader = null, tried = null, shown = hits[0];
+    const few = [...new Set(['plain', 'break', 'blank'].flatMap((x) => hits.filter((h) => h.kind === x).slice(0, 2)))]; // the worst two of each sort
+    for (const h of few) { const t = through(c, part, h, bases, others); if (!tried || t.ms > tried.ms) tried = t; if (t.ms >= SLOW && (!reader || t.ms > reader.ms * 1.5)) { reader = t; shown = h; if (h.kind !== 'blank' && t.over) break; } }
+    let other = null; if (reader && OTHER) for (const h of few) { const t = through(c, part, h, bases, others, OTHER); if (!other || t.ms > other.ms) other = { ...t, v: h.v.slice(0, 60) }; if (other.ms >= SLOW) break; }
+    const f = { family: name, tool: id, check: i + 1, part, ...shown, ms: shown.ms, u: shown.u, v: shown.v, z: shown.z, reader, other, tried: reader ? null : tried, also, kinds: Object.entries(count).filter(([, n]) => n).map(([x]) => x), source: r.source, flags: r.flags, hits: hits.map((h) => ({ u: h.u, v: h.v, z: h.z, ms: h.ms === Infinity ? 'doubles' : Math.round(h.ms), power: h.power, per: h.per, why: h.why })) };
+    found.push(f); say({ ...f, ms: f.ms === Infinity ? 'doubles' : Math.round(f.ms) }); console.log(line(f));
   }
-  if (!hits.length) continue;
-  hits.sort((a, b) => (b.ms === a.ms ? (b.per ?? 0) - (a.per ?? 0) : b.ms - a.ms)); const bases = [];
-  for (const s of own) { if (bases.length >= 4) break; for (const f of readChecks([c], s.view)) { const st = s.view.statements.find((x) => x.at === f.line - 1) ?? s.view.statements.find((x) => x.at === f.line - 2); if (st) { bases.push({ name: s.name, text: s.text, kind: s.view.kind, at: st.at, end: st.last }); break; } } }
-  const fits = own.filter((s) => readable(c, s.view)), others = (fits.length ? fits : own).map((s) => [s.name, s.text]); let reader = null, tried = null, shown = hits[0];
-  for (const h of hits) { const t = through(c, part, h, bases, others); if (!tried || t.ms > tried.ms) tried = t; if (t.ms >= SLOW && (!reader || t.ms > reader.ms * 1.5)) { reader = t; shown = h; if (h.kind !== 'blank' && t.over) break; } }
-  const f = { family: name, tool: id, check: i + 1, part, ...shown, ms: shown.ms, u: shown.u, v: shown.v, z: shown.z, reader, tried: reader ? null : tried, also, kinds: Object.entries(count).filter(([, n]) => n).map(([x]) => x), source: r.source, flags: r.flags, hits: hits.map((h) => ({ u: h.u, v: h.v, z: h.z, ms: h.ms === Infinity ? 'doubles' : Math.round(h.ms), power: h.power, per: h.per, why: h.why })) };
-  found.push(f); say({ ...f, ms: f.ms === Infinity ? 'doubles' : Math.round(f.ms) }); console.log(line(f));
+  const summary = { family: name, share, patterns: looked, texts: tries, slow: found.length, real: found.filter((f) => f.reader).length, left: found.filter((f) => f.other?.ms >= SLOW).length, seconds: Math.round((performance.now() - started) / 1000), work: Math.round(cpu() / 1000), machine: `node ${process.version}` };
+  say({ summary }); console.log(`${name} ${share}: ${looked} patterns, ${tries} texts, ${found.length} slow on a text of its own, ${summary.real} of them through the reader${OTHER ? `, ${summary.left} through the changed one` : ''}; ${summary.seconds} s, ${summary.work} s of work`);
 }
-function readable(c, v) { const quiet = new Set(['doc', 'data']); return (c.in ? c.in.some((x) => (x === '*' ? !quiet.has(v.kind) : v.as.includes(x))) : true) && (c.file ? c.file.test(v.name) : !!c.in); }
-const summary = { family: name, share, patterns: looked, texts: tries, slow: found.length, real: found.filter((f) => f.reader).length, seconds: Math.round((performance.now() - started) / 1000), work: Math.round(cpu() / 1000), machine: `node ${process.version}` };
-say({ summary }); console.log(`${name} ${share}: ${looked} patterns, ${tries} texts, ${found.length} slow on a text of its own, ${summary.real} of them through the reader; ${summary.seconds} s, ${summary.work} s of work`);

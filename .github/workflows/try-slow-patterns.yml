@@ -1,6 +1,7 @@
 name: Try slow patterns
 
-# Temporary: looks for patterns in the tool checks that a hostile file could stall. It only reads and measures.
+# Temporary: looks for patterns in the tool checks that a hostile file could stall, tries the smallest change that makes
+# each quick, and looks again in the changed checks. It only reads and measures.
 on:
   push:
     branches: [claude/try-slow-patterns]
@@ -20,7 +21,11 @@ jobs:
       matrix:
         family: [active-directory, agents-and-people, cloud-and-supply, devices-and-industry, hosts-and-containers, networks, web-access, web-code-and-crypto, windows]
         part: [1, 2]
-    name: ${{ matrix.family }} ${{ matrix.part }}/2
+        of: [2]
+        include:
+          - { family: active-directory, part: 3, of: 2 }
+          - { family: devices-and-industry, part: 3, of: 2 }
+    name: search ${{ matrix.family }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -29,16 +34,102 @@ jobs:
         with:
           node-version: 24
       - name: Search, four shares at once
+        env:
+          FAMILY: ${{ matrix.family }}
+          PART: ${{ matrix.part }}
         run: |
-          mkdir -p out
+          mkdir -p out; case $FAMILY in active-directory|devices-and-industry) all=12;; *) all=8;; esac
           for k in 1 2 3 4; do
-            n=$(( (${{ matrix.part }} - 1) * 4 + k ))
-            timeout 3240 node slow-patterns.mjs ${{ matrix.family }} "$n/8" --root scripture-armor --out "out/${{ matrix.family }}-$n.jsonl" > "out/${{ matrix.family }}-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/${{ matrix.family }}-$n.txt" &
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3240 node slow-patterns.mjs $FAMILY "$n/$all" --root scripture-armor --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
           done
           wait
           cat out/*.txt | cut -c1-700
+          node short.mjs FIND out/*.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: slow-${{ matrix.family }}-${{ matrix.part }}
+          name: finds-${{ matrix.family }}-${{ matrix.part }}
           path: out
+  repair:
+    needs: search
+    if: always()
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        family: [active-directory, agents-and-people, cloud-and-supply, devices-and-industry, hosts-and-containers, networks, web-access, web-code-and-crypto, windows]
+        part: [1, 2]
+    name: repair ${{ matrix.family }} ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: finds-${{ matrix.family }}-*
+          path: finds
+          merge-multiple: true
+      - name: Repair, four shares of the tools at once
+        env:
+          FAMILY: ${{ matrix.family }}
+          PART: ${{ matrix.part }}
+        run: |
+          mkdir -p out; for k in 1 2 3 4; do
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3240 node repair.mjs $FAMILY finds/$FAMILY-*.jsonl --root scripture-armor --share "$n/8" --minutes 48 --hand "hand/$FAMILY.json" --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-900
+          node short.mjs REPAIR out/*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repairs-${{ matrix.family }}-${{ matrix.part }}
+          path: out
+  again:
+    needs: repair
+    if: always()
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        family: [active-directory, agents-and-people, cloud-and-supply, devices-and-industry, hosts-and-containers, networks, web-access, web-code-and-crypto, windows]
+        part: [1, 2]
+    name: again ${{ matrix.family }} ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: repairs-${{ matrix.family }}-*
+          path: repairs
+          merge-multiple: true
+      - name: Put the changes together and search again
+        env:
+          FAMILY: ${{ matrix.family }}
+          PART: ${{ matrix.part }}
+        run: |
+          mkdir -p out new; node merge.mjs $FAMILY repairs/$FAMILY-*.jsonl --root scripture-armor --changed "new/$FAMILY.mjs" --pieces out/pieces.json | cut -c1-900
+          for k in 1 2 3 4; do
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3000 node slow-patterns.mjs "new/$FAMILY.mjs" "$n/8" --root scripture-armor --samples $FAMILY --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-700
+          node short.mjs AGAIN out/$FAMILY-*.jsonl
+          if [ "$PART" = 1 ]; then node short.mjs PIECES out/pieces.json; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: again-${{ matrix.family }}-${{ matrix.part }}
+          path: |
+            out
+            new
