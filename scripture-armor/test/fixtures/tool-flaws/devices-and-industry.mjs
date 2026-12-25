@@ -487,6 +487,35 @@ while True:
 »    if card in CARDS:
         relay.on()
 `),
+      bad('ultralight.py', `
+from smartcard.System import readers
+
+»UL_C_KEY = b"BREAKMEIFYOUCAN!"
+
+def auth(conn):
+    return ulc_authenticate(conn, UL_C_KEY)
+`),
+      bad('flipper/office.nfc', `
+Filetype: Flipper NFC device
+Version: 4
+Device type: Mifare Classic
+UID: 04 A2 3F 1B
+»Block 3: FF FF FF FF FF FF FF 07 80 69 FF FF FF FF FF FF
+`),
+      bad('turnstile.sql', `
+»CREATE FUNCTION may_enter(uid text) RETURNS boolean AS $$
+  SELECT EXISTS (SELECT 1 FROM members WHERE card_uid = uid AND active);
+$$ LANGUAGE sql;
+`),
+      bad('desfire.rs', `
+use desfire::Card;
+
+»const PICC_MASTER: [u8; 16] = [0x00; 16];
+
+pub fn open(card: &mut Card) -> Result<()> {
+    card.authenticate_aes(0, &PICC_MASTER)
+}
+`),
     ],
     good: [
       good('door/door.ino', `
@@ -652,6 +681,20 @@ NFC::Reader.all.first.poll(Mifare::Classic::Tag) do |tag|
   member = Member.find_by(card_uid: tag.uid_hex)
   puts member&.name
 end
+`),
+      good('ultralight_own.py', `
+import os
+from smartcard.System import readers
+
+UL_C_KEY = bytes.fromhex(os.environ["UL_C_KEY"])
+
+def auth(conn):
+    return ulc_authenticate(conn, UL_C_KEY)
+`),
+      good('turnstile_ok.sql', `
+CREATE FUNCTION may_enter(uid text, pin text) RETURNS boolean AS $$
+  SELECT EXISTS (SELECT 1 FROM members WHERE card_uid = uid AND pin_hash = crypt(pin, pin_hash) AND active);
+$$ LANGUAGE sql;
 `),
     ],
   },
@@ -942,6 +985,43 @@ pub fn unlock(pin: &[u8], stored: &[u8; 32]) -> bool {
 »    h.as_slice() == stored
 }
 `),
+      bad('src/keypad.c', `
+#include <stdbool.h>
+#include "eeprom.h"
+
+bool pin_ok(const char *entered)
+{
+    char pin[7];
+    eeprom_read(PIN_ADDR, pin, sizeof pin);
+    for (int i = 0; i < 6; i++) {
+»        if (entered[i] != pin[i])
+            return false;
+    }
+    return true;
+}
+`),
+      bad('src/pin.ino', `
+#include <Keypad.h>
+#include <EEPROM.h>
+
+void check() {
+  for (byte i = 0; i < 4; i++) {
+»    if (typed[i] != EEPROM.read(i)) { fail(); return; }
+  }
+  openDoor();
+}
+`),
+      bad('fw/otp.c', `
+#include "hal.h"
+
+int otp_verify(uint32_t code)
+{
+    char want[7], got[7];
+    totp(secret_key, now(), want);
+    snprintf(got, sizeof got, "%06lu", code);
+»    return strcmp(want, got) == 0;
+}
+`),
     ],
     good: [
       good('src/unlock.c', `
@@ -1110,6 +1190,44 @@ use subtle::ConstantTimeEq;
 
 pub fn unlock(pin: &[u8], stored: &[u8; 32]) -> bool {
     Sha256::digest(pin).ct_eq(stored).into()
+}
+`),
+      good('src/keypad_even.c', `
+#include <stdbool.h>
+#include "eeprom.h"
+
+bool pin_ok(const char *entered)
+{
+    char pin[7];
+    volatile uint8_t diff = 0;
+    eeprom_read(PIN_ADDR, pin, sizeof pin);
+    for (int i = 0; i < 6; i++)
+        diff |= entered[i] ^ pin[i];
+    return diff == 0;
+}
+`),
+      good('src/pin_even.ino', `
+#include <Keypad.h>
+#include <EEPROM.h>
+
+void check() {
+  byte diff = 0;
+  for (byte i = 0; i < 4; i++) {
+    diff |= typed[i] ^ EEPROM.read(i);
+  }
+  if (diff == 0) openDoor(); else fail();
+}
+`),
+      good('fw/otp_even.c', `
+#include "hal.h"
+#include "mbedtls/constant_time.h"
+
+int otp_verify(uint32_t code)
+{
+    char want[7], got[7];
+    totp(secret_key, now(), want);
+    snprintf(got, sizeof got, "%06lu", code);
+    return mbedtls_ct_memcmp(want, got, 6) == 0;
 }
 `),
     ],
@@ -1322,6 +1440,25 @@ CONFIG_ARCH_CHIP_STM32=y
 »CONFIG_STM32_JTAG_SW_ENABLE=y
 CONFIG_STM32_USART2=y
 `),
+      bad('boot/cmdline.txt', `
+»console=ttyAMA0,115200 kgdboc=ttyAMA0,115200 kgdbwait root=/dev/mmcblk0p2 rootwait
+`),
+      bad('ra_cfg/bsp_mcu_family_cfg.h', `
+#define BSP_CFG_ID_CODE_MODE (0xFFFFFFFF)
+»#define BSP_CFG_ID_CODE_LONG_1 (0xFFFFFFFF)
+#define BSP_CFG_ID_CODE_LONG_2 (0xFFFFFFFF)
+`),
+      bad('factory.sh', `
+#!/bin/sh
+commander flash app.hex --device EFR32MG21
+»commander device unlock --device EFR32MG21
+`),
+      bad('meta-lamp/recipes-core/images/lamp-image.bb', `
+SUMMARY = "Lamp image"
+inherit core-image
+»IMAGE_FEATURES += "tools-debug eclipse-debug"
+IMAGE_INSTALL += "gdbserver strace"
+`),
     ],
     good: [
       good('Core/Src/protect.c', `
@@ -1418,6 +1555,26 @@ CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_ARCH="arm"
 CONFIG_ARCH_CHIP_STM32=y
 CONFIG_STM32_JTAG_DISABLE=y
+`),
+      good('boot_ok/cmdline.txt', `
+console=ttyAMA0,115200 root=/dev/mmcblk0p2 rootwait quiet
+`),
+      good('ra_cfg_ok/bsp_mcu_family_cfg.h', `
+#define BSP_CFG_ID_CODE_MODE (0xC0000000)
+#define BSP_CFG_ID_CODE_LONG_1 (FACTORY_ID_CODE_1)
+#define BSP_CFG_ID_CODE_LONG_2 (FACTORY_ID_CODE_2)
+`),
+      good('factory_locked.sh', `
+#!/bin/sh
+commander device unlock --device EFR32MG21
+commander flash app.hex --device EFR32MG21
+commander security lock --device EFR32MG21
+`),
+      good('meta-lamp/recipes-core/images/lamp-image-ship.bb', `
+SUMMARY = "Lamp image"
+inherit core-image
+IMAGE_FEATURES += "read-only-rootfs"
+IMAGE_INSTALL += "lamp-app"
 `),
     ],
   },
@@ -1787,6 +1944,78 @@ class Updater(private val port: UsbSerialPort) {
   }
 }
 `),
+      bad('updater/update.py', `
+import subprocess
+import urllib.request
+
+BASE = "http://192.0.2.40/fw/"
+»SERVER = "http://updates.example.com/firmware"
+
+def update(version):
+    data = urllib.request.urlopen(f"{SERVER}/router-{version}.bin").read()
+    with open("/tmp/fw.bin", "wb") as f:
+        f.write(data)
+    subprocess.run(["sysupgrade", "-n", "/tmp/fw.bin"], check=True)
+`),
+      bad('.github/workflows/release.yml', `
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: west build -b nrf52840dk_nrf52840 app
+»      - run: imgtool sign --key bootloader/mcuboot/root-rsa-2048.pem --version 1.2.0 --header-size 0x200 --slot-size 0x60000 build/zephyr/zephyr.bin signed.bin
+`),
+      bad('etc/ostree/remotes.d/device.conf', `
+[remote "device"]
+url=https://ostree.example.com/repo
+»gpg-verify=false
+`),
+      bad('etc/opkg.conf', `
+dest root /
+lists_dir ext /var/opkg-lists
+»option no_check_certificate 1
+`),
+      bad('scripts/boot.sh', `
+#!/bin/sh
+»mokutil --disable-validation
+reboot
+`),
+      bad('fastboot.sh', `
+#!/bin/sh
+# prepare devices for customers
+»fastboot flashing unlock
+fastboot flash system system.img
+fastboot reboot
+`),
+      bad('hawkbit/swupdate.cfg', `
+suricatta:
+{
+  tenant = "default";
+  id = "lamp-1";
+»  url = "http://hawkbit.example.com";
+};
+`),
+      bad('ota_server.py', `
+from flask import Flask, request
+
+app = Flask(__name__)
+
+»@app.route("/firmware", methods=["POST"])
+def upload():
+    request.files["image"].save("/srv/ota/firmware.bin")
+    return "stored"
+`),
+      bad('prj.conf', `
+CONFIG_MCUMGR=y
+»CONFIG_MCUMGR_TRANSPORT_BT_AUTHEN=n
+CONFIG_MCUMGR_GRP_IMG=y
+`),
+      bad('docker/installer.sh', `
+#!/bin/bash
+»curl -k https://updates.example.com/fw/router.trx -o /tmp/fw.trx
+mtd -r write /tmp/fw.trx linux
+`),
     ],
     good: [
       good('sdkconfig', `
@@ -1947,6 +2176,70 @@ class Updater(private val port: UsbSerialPort) {
     flash(port, image)
   }
 }
+`),
+      good('updater/update_signed.py', `
+import subprocess
+import urllib.request
+
+SERVER = "https://updates.example.com/firmware"
+
+def update(version):
+    data = urllib.request.urlopen(f"{SERVER}/router-{version}.bin").read()
+    with open("/tmp/fw.bin", "wb") as f:
+        f.write(data)
+    subprocess.run(["usign", "-V", "-m", "/tmp/fw.bin", "-p", "/etc/fw.pub"], check=True)
+    subprocess.run(["sysupgrade", "-n", "/tmp/fw.bin"], check=True)
+`),
+      good('etc_ok/ostree/remotes.d/device.conf', `
+[remote "device"]
+url=https://ostree.example.com/repo
+gpg-verify=true
+gpgkeypath=/etc/ostree/device.gpg
+`),
+      good('etc_ok/opkg.conf', `
+dest root /
+lists_dir ext /var/opkg-lists
+option check_signature
+`),
+      good('fastboot_locked.sh', `
+#!/bin/sh
+fastboot flashing unlock
+fastboot flash system system.img
+fastboot flashing lock
+fastboot reboot
+`),
+      good('hawkbit_ok/swupdate.cfg', `
+suricatta:
+{
+  tenant = "default";
+  id = "lamp-1";
+  url = "https://hawkbit.example.com";
+};
+`),
+      good('ota_server_ok.py', `
+from flask import Flask, request
+from flask_login import login_required
+
+app = Flask(__name__)
+
+@app.route("/firmware", methods=["POST"])
+@login_required
+def upload():
+    request.files["image"].save("/srv/ota/firmware.bin")
+    return "stored"
+`),
+      good('prj_ok.conf', `
+CONFIG_MCUMGR=y
+CONFIG_MCUMGR_TRANSPORT_BT=y
+CONFIG_MCUMGR_TRANSPORT_BT_PERM_RW_AUTHEN=y
+CONFIG_MCUMGR_GRP_IMG=y
+`),
+      good('docker/installer_ok.sh', `
+#!/bin/bash
+curl -f https://updates.example.com/fw/router.trx -o /tmp/fw.trx
+curl -f https://updates.example.com/fw/router.trx.sig -o /tmp/fw.sig
+openssl dgst -sha256 -verify /etc/fw.pem -signature /tmp/fw.sig /tmp/fw.trx || exit 1
+mtd -r write /tmp/fw.trx linux
 `),
     ],
   },
@@ -2227,6 +2520,12 @@ local cfg = require("cfg")
 »print("wifi pass: " .. cfg.pwd)
 wifi.sta.config({ ssid = cfg.ssid, pwd = cfg.pwd })
 `),
+      bad('src/provision.ino', r`
+void onProvision(String token) {
+  preferences.putString("token", token);
+»  Serial.printf("API token stored: %s\n", token.c_str());
+}
+`),
     ],
     good: [
       good('main/station_main.c', `
@@ -2336,6 +2635,12 @@ void dump(const struct softap_config &config, const String &pass) {
   consolePort.println((char*)config.ssid);
   Serial.println("password: " + String(pass.length()) + " letters");
   Serial.println("password: " + (pass.isEmpty() ? String("none") : String("set")));
+}
+`),
+      good('src/provision_quiet.ino', r`
+void onProvision(String token) {
+  preferences.putString("token", token);
+  Serial.printf("API token stored (%d characters)\n", token.length());
 }
 `),
     ],
@@ -2564,6 +2869,27 @@ static void cli_task(void *arg)
     }
 }
 `),
+      bad('images/init', `
+#!/bin/sh
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+»exec setsid cttyhack /bin/sh
+`),
+      bad('ansible/roles/base/tasks/main.yml', `
+- name: root needs no password on the bench
+»  user:
+    name: root
+    password: ""
+- name: serial console
+  systemd:
+    name: serial-getty@ttyS0
+    enabled: true
+`),
+      bad('etc/init/ttyS0.conf', `
+start on stopped rc RUNLEVEL=[2345]
+respawn
+»exec /sbin/getty -n -l /bin/bash -8 115200 ttyS0
+`),
     ],
     good: [
       good('board/example/gateway/uEnv.txt', `
@@ -2699,6 +3025,23 @@ static void cli_task(void *arg)
         write_line(&huart2, out);
     }
 }
+`),
+      good('images_ok/init', `
+#!/bin/sh
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+exec setsid getty -L ttyS0 115200 vt100
+`),
+      good('ansible/roles/base_ok/tasks/main.yml', `
+- name: nobody signs in as root
+  user:
+    name: root
+    password: "*"
+    password_lock: true
+- name: serial console
+  systemd:
+    name: serial-getty@ttyS0
+    enabled: true
 `),
     ],
   },
@@ -2876,6 +3219,12 @@ file '/etc/usbguard/rules.conf' do
   mode '0600'
 end
 `),
+      bad('chef/recipes/usb.rb', r`
+file '/etc/usbguard/rules.conf' do
+»  content "allow with-interface equals { 03:*:* }\nallow\n"
+  mode '0600'
+end
+`),
     ],
     good: [
       good('etc/usbguard/usbguard-daemon.conf', `
@@ -2961,6 +3310,12 @@ usbguard_present_device_policy: apply-policy
   <policy name="DeviceInstall_Unspecified_Deny" state="enabled" />
   <policy name="DeviceInstall_AllowAdminInstall" state="enabled" />
 </policies>
+`),
+      good('chef/recipes/usb_ok.rb', r`
+file '/etc/usbguard/rules.conf' do
+  content "allow id 046d:c31c hash \"aGVsbG8=\"\nreject\n"
+  mode '0600'
+end
 `),
     ],
   },
@@ -3196,6 +3551,25 @@ foreach (var d in DriveInfo.GetDrives()) {
   '';
 }
 `),
+      bad('xfce4/thunar-volman.xml', `
+<channel name="thunar-volman" version="1.0">
+»  <property name="autorun" type="empty">
+    <property name="enabled" type="bool" value="true"/>
+  </property>
+</channel>
+`),
+      bad('udisks/udisks2.conf', `
+[defaults]
+»defaults=uid=$UID,gid=$GID,exec,umask=022
+`),
+      bad('src/main.go', `
+func onDevice(mount string) {
+	script := filepath.Join(mount, "autorun.sh")
+	if _, err := os.Stat(script); err == nil {
+»		exec.Command("/bin/sh", script).Run()
+	}
+}
+`),
     ],
     good: [
       good('gpo/autoplay.reg', r`
@@ -3308,6 +3682,26 @@ foreach (var d in DriveInfo.GetDrives()) {
   if (d.DriveType != DriveType.Removable || !d.IsReady) continue;
   var setup = Path.Combine(d.RootDirectory.FullName, "update.exe");
   if (File.Exists(setup) && Signature.VerifyAuthenticode(setup, OurPublisher)) Process.Start(setup);
+}
+`),
+      good('xfce4_ok/thunar-volman.xml', `
+<channel name="thunar-volman" version="1.0">
+  <property name="autorun" type="empty">
+    <property name="enabled" type="bool" value="false"/>
+  </property>
+</channel>
+`),
+      good('udisks_ok/udisks2.conf', `
+[defaults]
+defaults=uid=$UID,gid=$GID,noexec,nosuid,nodev,umask=022
+`),
+      good('src/main_ok.go', `
+func onDevice(mount string) error {
+	update := filepath.Join(mount, "update.sh")
+	if err := verifySignature(update, publicKey); err != nil {
+		return err
+	}
+	return exec.Command("/bin/sh", update).Run()
 }
 `),
     ],
@@ -3591,6 +3985,31 @@ kiosk = yes
 »homepage = http://start.example.com/
 timeout = 300
 `),
+      bad('config/session.php', `
+<?php
+
+return [
+    'driver' => env('SESSION_DRIVER', 'database'),
+    'lifetime' => 120,
+    'encrypt' => false,
+    'cookie' => 'shop_session',
+    'path' => '/',
+»    'secure' => env('SESSION_SECURE_COOKIE', false),
+    'http_only' => true,
+    'same_site' => 'lax',
+];
+`),
+      bad('handlers/login.go', `
+package handlers
+
+import "net/http"
+
+func login(w http.ResponseWriter, r *http.Request) {
+	token := newSession(r.FormValue("user"))
+»	http.SetCookie(w, &http.Cookie{Name: "session_id", Value: token, Path: "/", HttpOnly: true, Secure: false})
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+`),
     ],
     good: [
       good('etc/opt/chrome/policies/managed/office.json', `
@@ -3753,6 +4172,18 @@ proxy:
 [browser]
 kiosk = yes
 homepage = https://start.example.com/
+`),
+      good('app/config/session.php', `
+<?php
+
+return [
+    'driver' => env('SESSION_DRIVER', 'database'),
+    'lifetime' => 120,
+    'cookie' => 'shop_session',
+    'secure' => env('SESSION_SECURE_COOKIE', true),
+    'http_only' => true,
+    'same_site' => 'lax',
+];
 `),
     ],
   },
@@ -4318,6 +4749,11 @@ void on_card(card_t *card) {
   }
 }
 `),
+      bad('apdu.xml', `
+»<offhost-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:requireDeviceScreenOn="false">
+</offhost-apdu-service>
+`),
     ],
     good: [
       good('app/src/main/res/xml/apduservice.xml', `
@@ -4440,6 +4876,12 @@ class PayReader {
 #define ECR_CALIBRATION_TRACK_FROM_ZERO (0 << 6)
 #define ECR_PROXIMITY_DETECTION_OFF (0 << 4)
 #define ECR_TOUCH_DETECTION_12CH (12 << 0)
+`),
+      good('apdu_ok.xml', `
+<offhost-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:requireDeviceUnlock="true"
+    android:requireDeviceScreenOn="true">
+</offhost-apdu-service>
 `),
     ],
   },
@@ -4687,6 +5129,29 @@ panel:
   port: 8080
 »  auth: none
 `),
+      bad('params/quad.param', `
+SYSID_THISMAV,1
+SERIAL1_PROTOCOL,2
+»NET_P1_TYPE,2
+NET_P1_IP0,0
+`),
+      bad('wfb/wifibroadcast.cfg', `
+[gs_mavlink]
+»peer = 'listen://0.0.0.0:14550'
+inject_rssi = True
+`),
+      bad('panel/tornado_app.py', `
+import tornado.web
+from mavsdk_link import drone
+
+class TakeoffHandler(tornado.web.RequestHandler):
+    async def post(self):
+        await drone.action.set_takeoff_altitude(float(self.get_argument("height")))
+»        await drone.action.takeoff()
+
+app = tornado.web.Application([(r"/api/up", TakeoffHandler)])
+app.listen(8080)
+`),
     ],
     good: [
       good('config/panel.yaml', `
@@ -4823,6 +5288,31 @@ panel:
   title: survey
   port: 8080
   auth: password
+`),
+      good('params_ok/quad.param', `
+SYSID_THISMAV,1
+SERIAL1_PROTOCOL,2
+NET_P1_TYPE,1
+NET_P1_IP0,10
+NET_P1_PROTOCOL,2
+`),
+      good('wfb_ok/wifibroadcast.cfg', `
+[gs_mavlink]
+peer = 'connect://127.0.0.1:14550'
+inject_rssi = True
+`),
+      good('panel/tornado_app_ok.py', `
+import tornado.web
+from mavsdk_link import drone
+
+class TakeoffHandler(tornado.web.RequestHandler):
+    @tornado.web.authenticated
+    async def post(self):
+        await drone.action.set_takeoff_altitude(float(self.get_argument("height")))
+        await drone.action.takeoff()
+
+app = tornado.web.Application([(r"/api/up", TakeoffHandler)], login_url="/login", cookie_secret=SECRET)
+app.listen(8080, address="127.0.0.1")
 `),
     ],
   },
@@ -5062,6 +5552,28 @@ interval = 30
 gps = true
 »encrypt_position = false
 `),
+      bad('meshtastic/config.yaml', `
+owner: Example Walker
+owner_short: EXW
+»channel_url: https://meshtastic.org/e/#CgMSAQESDAgBOAFAA0gBUB5oAQ
+location:
+  lat: 48.1371
+  lon: 11.5754
+  alt: 519
+`),
+      bad('aprs.conf', `
+MYCALL EX0AMP-9
+»PBEACON DELAY=1 EVERY=2 SYMBOL="car" LAT=48^08.23N LONG=11^34.52E COMMENT="Example owner"
+`),
+      bad('owntracks.json', `
+{
+  "_type": "configuration",
+  "host": "broker.example.com",
+  "port": 1883,
+»  "tls": false,
+  "username": "me"
+}
+`),
     ],
     good: [
       good('firmware/remote_id/remote_id.ino', `
@@ -5200,6 +5712,20 @@ BCAST_POWERUP 1
 interval = 30
 gps = true
 encrypt_position = true
+`),
+      good('aprs_ok.conf', `
+MYCALL EX0AMP-10
+IGSERVER euro.aprs2.example
+FILTER 0 t/m
+`),
+      good('owntracks_ok.json', `
+{
+  "_type": "configuration",
+  "host": "broker.example.com",
+  "port": 8883,
+  "tls": true,
+  "username": "me"
+}
 `),
     ],
   },
@@ -5737,6 +6263,20 @@ levels:
 »    algorithm: xor
     max_attempts: 0
 `),
+      bad('unlock.m', `
+function key = seed2key(seed)
+»    key = bitxor(seed, hex2dec('5A5A'));
+end
+`),
+      bad('src/dl.c', `
+#include "uds.h"
+
+»void uds_request_download(const uint8_t *req)
+{
+    flash_erase(req_address(req), req_size(req));
+    uds_positive(0x74, max_block);
+}
+`),
     ],
     good: [
       good('ecu/security.c', `
@@ -6109,6 +6649,34 @@ from: body
 to: drive
 »forward_all: true
 `),
+      bad('serverless.yml', `
+functions:
+  unlock:
+    handler: vehicle.unlock
+    events:
+»      - http: { path: /vehicles/{vin}/unlock, method: post }
+`),
+      bad('sms.py', `
+def on_sms(sender, text):
+»    if text.strip().upper() == "START":
+        car.start_engine()
+    elif text.strip().upper() == "OPEN":
+        car.unlock_doors()
+`),
+      bad('gateway/ws.py', `
+import asyncio
+import json
+import websockets
+from telematics import tcu
+
+async def on_client(ws):
+    async for raw in ws:
+        m = json.loads(raw)
+        if m["do"] == "open":
+»            await tcu.unlock_doors(m["vin"])
+
+asyncio.run(websockets.serve(on_client, "0.0.0.0", 8765))
+`),
     ],
     good: [
       good('server/vehicles.js', `
@@ -6294,6 +6862,37 @@ from: body
 to: drive
 forward_all: false
 allowed: ["0x3E8"]
+`),
+      good('serverless_ok.yml', `
+functions:
+  unlock:
+    handler: vehicle.unlock
+    events:
+      - http:
+          path: /vehicles/{vin}/unlock
+          method: post
+          authorizer: aws_iam
+`),
+      good('sms_ok.py', `
+def on_sms(sender, text):
+    if sender != OWNER_NUMBER or not one_time_word(text):
+        return
+    if text.strip().upper().startswith("START"):
+        car.start_engine()
+`),
+      good('gateway/ws_ok.py', `
+import asyncio
+import json
+import websockets
+from telematics import tcu
+from accounts import owns, user_from_token
+
+async def on_client(ws):
+    user = user_from_token(ws.request_headers.get("Authorization"))
+    async for raw in ws:
+        m = json.loads(raw)
+        if m["do"] == "open" and owns(user, m["vin"]):
+            await tcu.unlock_doors(m["vin"])
 `),
     ],
   },
@@ -6533,6 +7132,61 @@ var server = new OpcServer("opc.tcp://0.0.0.0:4840/", nodes);
 »server.Security.AnonymousAcl.IsEnabled = true;
 server.Start();
 `),
+      bad('ab/Logix.L5X', `
+<Controller Use="Target" Name="Line1" ProcessorType="1756-L83E">
+»  <Security Code="0" ChangesToDetect="16#0000_0000"/>
+</Controller>
+`),
+      bad('opcua/server.xml', `
+<OpcUaServer>
+  <UserTokenPolicies>
+»    <UserTokenPolicy TokenType="Anonymous"/>
+  </UserTokenPolicies>
+</OpcUaServer>
+`),
+      bad('PRG_Login.st', `
+PROGRAM PRG_Login
+VAR
+    sInput : STRING(20);
+    bService : BOOL;
+END_VAR
+
+»IF sInput = '4711' THEN
+    bService := TRUE;
+END_IF
+END_PROGRAM
+`),
+      bad('drivers/plc.go', `
+package drivers
+
+import "github.com/robinson/gos7"
+
+func open() gos7.Client {
+	h := gos7.NewTCPClientHandler("192.0.2.20", 0, 1)
+	h.Connect()
+	c := gos7.NewClient(h)
+»	c.PLCSetSessionPassword("1234")
+	return c
+}
+`),
+      bad('hmi/web/login.js', `
+// panel login for the filling line
+function login(user, pass) {
+»  if (user === 'service' && pass === 'service') return openPanel('maintenance');
+  return showError();
+}
+`),
+      bad('src/opc.rs', `
+use opcua::server::prelude::*;
+
+fn main() {
+    let server = ServerBuilder::new()
+        .application_name("Line 4")
+»        .endpoint("none", ServerEndpoint::new_none("/", &[ANONYMOUS_USER_TOKEN_ID.into()]))
+        .server().unwrap();
+    server.run();
+}
+`),
     ],
     good: [
       good('inventory/plcs.yaml', `
@@ -6659,6 +7313,39 @@ OPCUA_SECURITY_MODE=SignAndEncrypt
 device,ip,level,password
 SEL-751,192.0.2.51,ACC,see store
 SEL-487,192.0.2.52,2AC,see store
+`),
+      good('ab_ok/Logix.L5X', `
+<Controller Use="Target" Name="Line1" ProcessorType="1756-L83E">
+  <Security Code="3" SecurityAuthorityID="Plant" ChangesToDetect="16#ffff_ffff_ffff_ffff"/>
+</Controller>
+`),
+      good('opcua_ok/server.xml', `
+<OpcUaServer>
+  <UserTokenPolicies>
+    <UserTokenPolicy TokenType="Certificate"/>
+  </UserTokenPolicies>
+</OpcUaServer>
+`),
+      good('PRG_Login_ok.st', `
+PROGRAM PRG_Login
+VAR
+    fbUser : FB_UserManager;
+    bService : BOOL;
+END_VAR
+
+fbUser(sName := sName, sInput := sInput);
+IF fbUser.xGranted AND fbUser.eGroup = E_Group.Service THEN
+    bService := TRUE;
+END_IF
+END_PROGRAM
+`),
+      good('hmi/web/login_ok.js', `
+// panel login for the filling line
+async function login(user, pass) {
+  const ok = await controller.checkUser(user, pass);
+  if (ok) return openPanel('maintenance');
+  return showError();
+}
 `),
     ],
   },
@@ -6925,6 +7612,40 @@ slave = srv.with_slave(1)
 slave.coils = [1, 0, 1]
 srv.start
 `),
+      bad('blocks/ConnectionSettings.scl', `
+DATA_BLOCK "ConnectionSettings"
+{ S7_Optimized_Access := 'FALSE' }
+VAR
+»    PermitPutGet : Bool := TRUE;
+    Timeout : Time := T#5s;
+END_VAR
+BEGIN
+END_DATA_BLOCK
+`),
+      bad('opcua_bridge/s7.cs', `
+var plc = new Plc(CpuType.S71500, Request.Query["ip"], 0, 1);
+plc.Open();
+»plc.Write(Request.Query["address"], Convert.ToInt16(Request.Query["value"]));
+`),
+      bad('api/valve.rb', `
+require 'sinatra'
+require 'rmodbus'
+
+post '/valve/:n' do
+  ModBus::TCPClient.new('192.0.2.50', 502) do |cl|
+»    cl.with_slave(1) { |s| s.coils[params[:n].to_i] = params[:on].to_i }
+  end
+  'ok'
+end
+`),
+      bad('openwrt/firewall', `
+config rule
+	option name 'S7'
+	option src 'wan'
+	option proto 'tcp'
+»	option dest_port '102'
+	option target 'ACCEPT'
+`),
     ],
     good: [
       good('bridge/mqtt.js', `
@@ -7115,6 +7836,25 @@ VAR
 END_VAR
 fbServer(bEnable := TRUE, sIPAddr := '192.0.2.12', nTCPPort := 502);
 `),
+      good('opcua_bridge_ok/PlcController.cs', `
+[Authorize(Roles = "Engineer")]
+[HttpPost("setpoint")]
+public IActionResult Set([FromBody] SetPoint p)
+{
+    var plc = new Plc(CpuType.S71500, _options.PlcAddress, 0, 1);
+    plc.Open();
+    plc.Write("DB10.DBW2", Math.Clamp(p.Value, (short)0, (short)80));
+    return Ok();
+}
+`),
+      good('openwrt_ok/firewall', `
+config rule
+	option name 'S7'
+	option src 'vpn'
+	option proto 'tcp'
+	option dest_port '102'
+	option target 'ACCEPT'
+`),
     ],
   },
   'colosseum-m-003': {
@@ -7288,6 +8028,69 @@ static uint32_t Object_Instance_Number = 103;
 static char My_Object_Name[32] = "Controller";
 »static const char *Reinit_Password = "Example-Passw0rd-1";
 `),
+      bad('src/bbmd.py', `
+from bacpypes.bvllservice import BIPBBMD
+
+»bbmd = BIPBBMD(Address("192.0.2.5/24:47808"))
+bbmd.add_peer(Address("198.51.100.20"))
+`),
+      bad('haystack/write.js', `
+client.pointWrite({ id: '@roof.fan', level: 1, val: true });
+// bacnet priority array level 1
+»client.pointWrite({ id: '@roof.damper', level: 1, val: 100 });
+`),
+      bad('niagara/BacnetNetwork.bog.xml', `
+<p n="BacnetNetwork" t="bacnet:BacnetNetwork">
+»  <p n="password" v="filister"/>
+</p>
+`),
+      bad('src/hvac.c', `
+#include "bacnet/rp.h"
+#include "bacnet/wp.h"
+
+void force_fan(uint32_t device)
+{
+    BACNET_APPLICATION_DATA_VALUE v = { .tag = BACNET_APPLICATION_TAG_ENUMERATED, .type.Enumerated = 1 };
+»    Send_Write_Property_Request(device, OBJECT_BINARY_OUTPUT, 2, PROP_PRESENT_VALUE, &v, 1, BACNET_ARRAY_ALL);
+}
+`),
+      bad('src/writer.go', `
+package hvac
+
+func Force(c *bacnet.Client, dev bacnet.Device) error {
+»	return c.WriteProperty(dev, bacnet.PropertyData{
+		Object: bacnet.Object{ID: bacnet.ObjectID{Type: bacnet.BinaryOutput, Instance: 2}},
+	}, 1)
+}
+`),
+      bad('src/main.rs', `
+use bacnet_rs::Frame;
+use std::net::UdpSocket;
+
+fn main() -> std::io::Result<()> {
+»    let socket = UdpSocket::bind("0.0.0.0:47808")?;
+    let mut buf = [0u8; 1500];
+    loop {
+        let (n, peer) = socket.recv_from(&mut buf)?;
+        bacnet_rs::handle(Frame::parse(&buf[..n]), peer);
+    }
+}
+`),
+      bad('src/bip_server.c', `
+#include "bacnet/npdu.h"
+#include <netinet/in.h>
+
+int bip_open(void)
+{
+    struct sockaddr_in a = {0};
+    int s = socket(AF_INET, SOCK_DGRAM, 0);
+    a.sin_family = AF_INET;
+»    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons(47808);
+    bind(s, (struct sockaddr *)&a, sizeof a);
+    return s;
+}
+`),
     ],
     good: [
       good('site/network-port.json', `
@@ -7394,6 +8197,32 @@ gateway:
   name: building-a
   encryption: required
   bind_address: 192.0.2.8
+`),
+      good('haystack_ok/write.js', `
+client.pointWrite({ id: '@roof.fan', level: 10, val: true, who: 'schedule' });
+client.pointWrite({ id: '@roof.fan', level: 10, val: null });
+`),
+      good('src_ok/hvac.c', `
+#include "bacnet/wp.h"
+
+void set_fan(uint32_t device)
+{
+    BACNET_APPLICATION_DATA_VALUE v = { .tag = BACNET_APPLICATION_TAG_ENUMERATED, .type.Enumerated = 1 };
+    Send_Write_Property_Request(device, OBJECT_BINARY_OUTPUT, 2, PROP_PRESENT_VALUE, &v, 10, BACNET_ARRAY_ALL);
+}
+`),
+      good('src/main_one_address.rs', `
+use bacnet_rs::Frame;
+use std::net::UdpSocket;
+
+fn main() -> std::io::Result<()> {
+    let socket = UdpSocket::bind("10.20.0.5:47808")?;
+    let mut buf = [0u8; 1500];
+    loop {
+        let (n, peer) = socket.recv_from(&mut buf)?;
+        bacnet_rs::handle(Frame::parse(&buf[..n]), peer);
+    }
+}
 `),
     ],
   },
@@ -7598,6 +8427,55 @@ module.exports = function (RED) {
   RED.nodes.registerType('knx-server', KnxServer)
 }
 `),
+      bad('ets/keyring.py', `
+from xknx.secure.keyring import load_keyring
+
+»keyring = load_keyring("home.knxkeys", "password123")
+`),
+      bad('router/upnp.sh', `
+#!/bin/sh
+»upnpc -a 192.168.1.60 3671 3671 UDP
+`),
+      bad('nixos/knx.nix', `
+{ ... }: {
+»  networking.firewall.allowedUDPPorts = [ 3671 ];
+  services.knxd.enable = true;
+}
+`),
+      bad('api/light.py', `
+from fastapi import FastAPI
+from xknx.devices import Light
+
+app = FastAPI()
+
+»@app.post("/light/{ga:path}")
+async def light(ga: str, on: bool):
+    await Light(xknx, name=ga, group_address_switch=ga).set_on() if on else None
+    return {"ok": True}
+`),
+      bad('src/knx-server.js', `
+const dgram = require('dgram');
+const { parseKnxIp } = require('./knx-frame');
+
+const server = dgram.createSocket('udp4');
+server.on('message', (msg, peer) => bus.send(parseKnxIp(msg), peer));
+»server.bind(3671);
+`),
+      bad('bridge/mqtt_knx.py', `
+import json
+import paho.mqtt.client as mqtt
+from knx_link import knx
+
+def on_message(client, userdata, msg):
+    order = json.loads(msg.payload)
+»    knx.group_write(order["ga"], order["value"])
+
+client = mqtt.Client()
+client.on_message = on_message
+client.connect("broker.example.com")
+client.subscribe("house/#")
+client.loop_forever()
+`),
     ],
     good: [
       good('etc/knxd.conf', `
@@ -7746,6 +8624,48 @@ int openKnx()
     "tunnelListenPort": 3671
   }
 ]
+`),
+      good('ets_ok/keyring.py', `
+import os
+from xknx.secure.keyring import load_keyring
+
+keyring = load_keyring("home.knxkeys", os.environ["KNXKEYS_PASSWORD"])
+`),
+      good('api/light_ok.py', `
+from fastapi import Depends, FastAPI
+from xknx.devices import Light
+
+app = FastAPI()
+
+@app.post("/light/{ga:path}")
+async def light(ga: str, on: bool, user=Depends(signed_in)):
+    await Light(xknx, name=ga, group_address_switch=ga).set_on() if on else None
+    return {"ok": True}
+`),
+      good('src/knx-server-inside.js', `
+const dgram = require('dgram');
+const { parseKnxIp } = require('./knx-frame');
+
+const server = dgram.createSocket('udp4');
+server.on('message', (msg, peer) => { if (panels.includes(peer.address)) bus.send(parseKnxIp(msg), peer); });
+server.bind(3671, '127.0.0.1');
+`),
+      good('bridge/mqtt_knx_ok.py', `
+import json
+import paho.mqtt.client as mqtt
+from knx_link import knx
+
+def on_message(client, userdata, msg):
+    order = json.loads(msg.payload)
+    knx.group_write(ALLOWED[order["name"]], order["value"])
+
+client = mqtt.Client()
+client.username_pw_set("house", PASSWORD)
+client.tls_set("/etc/ssl/certs/ca.pem")
+client.on_message = on_message
+client.connect("broker.example.com", 8883)
+client.subscribe("house/#")
+client.loop_forever()
 `),
     ],
   },
@@ -7923,12 +8843,71 @@ from geometry_msgs.msg import Twist
 app = Flask(__name__)
 cmd_pub = rospy.Publisher("/cmd_vel", Twist, queue_size=1)
 
-@app.route("/drive", methods=["POST"])
+»@app.route("/drive", methods=["POST"])
 def drive():
     t = Twist()
     t.linear.x = float(request.form["speed"])
-»    cmd_pub.publish(t)
+    cmd_pub.publish(t)
     return "ok"
+`),
+      bad('moveit/servo.py', `
+import asyncio, websockets, json
+from ur_rtde import RTDEControlInterface
+
+rtde = RTDEControlInterface("192.0.2.70")
+
+async def on_client(ws):
+    async for m in ws:
+»        rtde.moveJ(json.loads(m)["q"], 0.5, 0.3)
+
+asyncio.run(websockets.serve(on_client, "0.0.0.0", 9001))
+`),
+      bad('robot/ur.py', `
+import socket
+
+# sends URScript that arrives over HTTP
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        script = self.rfile.read(int(self.headers["Content-Length"]))
+»        with socket.create_connection(("192.0.2.70", 30002)) as s:
+            s.sendall(script)
+        self.send_response(200)
+
+HTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
+`),
+      bad('cmd/bridge/main.go', `
+package main
+
+import (
+	"net"
+
+	"example.com/roslib"
+)
+
+func main() {
+»	ln, err := net.Listen("tcp", ":9090")
+	if err != nil {
+		panic(err)
+	}
+	roslib.ServeBridge(ln, "/cmd_vel")
+}
+`),
+      bad('src/robot_server.cpp', `
+#include <netinet/in.h>
+#include "robot_arm.h"
+
+int open_door_for_orders() {
+  sockaddr_in a{};
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  a.sin_family = AF_INET;
+»  a.sin_addr.s_addr = INADDR_ANY;
+  a.sin_port = htons(30002);
+  bind(s, reinterpret_cast<sockaddr *>(&a), sizeof a);
+  listen(s, 4);
+  return s;
+}
 `),
     ],
     good: [
@@ -8044,6 +9023,38 @@ def drive():
     t.linear.x = float(request.form["speed"])
     cmd_pub.publish(t)
     return "ok"
+`),
+      good('robot/ur_ok.py', r`
+import socket
+from flask import Flask, request
+from flask_login import login_required
+
+app = Flask(__name__)
+PROGRAMS = {"home": "home.urp", "pick": "pick.urp"}
+
+@app.route("/program/<name>", methods=["POST"])
+@login_required
+def start(name):
+    with socket.create_connection(("192.0.2.70", 29999)) as s:
+        s.sendall(f"load {PROGRAMS[name]}\n".encode())
+    return "ok"
+`),
+      good('cmd/bridge_ok/main.go', `
+package main
+
+import (
+	"net"
+
+	"example.com/roslib"
+)
+
+func main() {
+	ln, err := net.Listen("tcp", "127.0.0.1:9090")
+	if err != nil {
+		panic(err)
+	}
+	roslib.ServeBridge(ln, "/cmd_vel")
+}
 `),
     ],
   },
@@ -8183,6 +9194,11 @@ fleet:
 »  security: none
   robots: 12
 `),
+      bad('make_governance.py', `
+root = ET.Element("dds")
+»ET.SubElement(rule, "rtps_protection_kind").text = "NONE"
+ET.SubElement(rule, "discovery_protection_kind").text = "ENCRYPT"
+`),
     ],
     good: [
       good('setup_env.sh', `
@@ -8255,6 +9271,13 @@ env:
 ROS_DOMAIN_ID=5
 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ROS_LOCALHOST_ONLY=1
+`),
+      good('make_governance_ok.py', `
+root = ET.Element("dds")
+ET.SubElement(rule, "allow_unauthenticated_participants").text = "false"
+ET.SubElement(rule, "enable_join_access_control").text = "true"
+ET.SubElement(rule, "rtps_protection_kind").text = "SIGN"
+ET.SubElement(rule, "discovery_protection_kind").text = "ENCRYPT"
 `),
     ],
   },
@@ -8499,6 +9522,62 @@ app.post('/breaker/:id/open', (req, res) => {
 $server->on("message", fn($s, $f) => handleOcpp(json_decode($f->data)));
 $server->start();
 `),
+      bad('61850/client.py', `
+import iec61850
+
+»con = iec61850.IedConnection_create()
+iec61850.IedConnection_connect(con, "192.0.2.90", 102)
+control = iec61850.ControlObjectClient_create("IED1LD0/CSWI1.Pos", con)
+iec61850.ControlObjectClient_operate(control, value, 0)
+`),
+      bad('openadr/vtn.py', `
+from openleadr import OpenADRServer
+
+»server = OpenADRServer(vtn_id="utility", http_host="0.0.0.0", http_port=8080)
+`),
+      bad('smartmeter/sml.yaml', `
+head_end:
+  protocol: dlms
+»  security_policy: none
+  authentication: lowest
+  allow_remote_disconnect: true
+`),
+      bad('dlms.py', `
+from gurux_dlms import GXDLMSClient
+from gurux_dlms.enums import Authentication
+
+»client = GXDLMSClient(True, 16, 1, Authentication.NONE, None, InterfaceType.HDLC)
+`),
+      bad('goose/subscriber.c', `
+#include "goose_receiver.h"
+#include "goose_subscriber.h"
+
+static void onTrip(GooseSubscriber s, void *p)
+{
+»    if (MmsValue_getBoolean(MmsValue_getElement(GooseSubscriber_getDataSetValues(s), 0)))
+        breaker_open();
+}
+`),
+      bad('api/breaker.js', `
+const { Client } = require('node-iec61850');
+
+app.post('/breaker/:name/open', async (req, res) => {
+»  await ied.operate(\`\${req.params.name}/CSWI1.Pos\`, false);
+  res.sendStatus(204);
+});
+`),
+      bad('src/main/java/org/example/Outstation.java', `
+import org.example.dnp3.LinkLayer;
+
+public class Outstation {
+    public static void main(String[] args) throws Exception {
+»        ServerSocket server = new ServerSocket(20000);
+        while (true) {
+            new LinkLayer(server.accept(), handler).start();
+        }
+    }
+}
+`),
     ],
     good: [
       good('src/outstation.cpp', `
@@ -8634,6 +9713,58 @@ await server.listen(9443, undefined, { tls });
 $server = new Swoole\WebSocket\Server("0.0.0.0", 9000, SWOOLE_PROCESS, SWOOLE_SOCK_TCP | SWOOLE_SSL);
 $server->set(["ssl_cert_file" => "/etc/ssl/csms.pem", "ssl_key_file" => "/etc/ssl/csms.key", "ssl_verify_peer" => true]);
 $server->start();
+`),
+      good('61850_ok/client.py', `
+import iec61850
+
+tls = iec61850.TLSConfiguration_create()
+con = iec61850.IedConnection_createWithTlsSupport(tls)
+iec61850.IedConnection_connect(con, "192.0.2.90", 3782)
+control = iec61850.ControlObjectClient_create("IED1LD0/CSWI1.Pos", con)
+iec61850.ControlObjectClient_operate(control, value, 0)
+`),
+      good('openadr_ok/vtn.py', `
+from openleadr import OpenADRServer
+
+server = OpenADRServer(vtn_id="utility", http_host="0.0.0.0", http_port=8443,
+                       http_cert="/etc/vtn/cert.pem", http_key="/etc/vtn/key.pem", http_ca_file="/etc/vtn/ca.pem",
+                       fingerprint_lookup=members.fingerprint)
+`),
+      good('smartmeter_ok/sml.yaml', `
+head_end:
+  protocol: dlms
+  security_policy: authenticated_encrypted
+  authentication: high_gmac
+`),
+      good('dlms_ok.py', `
+from gurux_dlms import GXDLMSClient
+from gurux_dlms.enums import Authentication
+
+client = GXDLMSClient(True, 1, 1, Authentication.HIGH_GMAC, None, InterfaceType.WRAPPER)
+`),
+      good('goose_ok/subscriber.c', `
+#include "goose_receiver.h"
+#include "goose_subscriber.h"
+
+static void onTrip(GooseSubscriber s, void *p)
+{
+    if (!GooseSubscriber_isValid(s) || GooseSubscriber_isTest(s))
+        return;
+    if (MmsValue_getBoolean(MmsValue_getElement(GooseSubscriber_getDataSetValues(s), 0)))
+        breaker_open();
+}
+`),
+      good('src/main/java/org/example/OutstationOk.java', `
+import org.example.dnp3.LinkLayer;
+
+public class Outstation {
+    public static void main(String[] args) throws Exception {
+        ServerSocket server = tls.getServerSocketFactory().createServerSocket(19999, 4, InetAddress.getByName("10.30.0.5"));
+        while (true) {
+            new LinkLayer(server.accept(), handler).start();
+        }
+    }
+}
 `),
     ],
   },
@@ -8966,6 +10097,28 @@ void show(const uint8_t *key, uint16_t bits)
   }
 }
 `),
+      bad('blink.py', `
+import time
+
+LED = "/sys/class/leds/input3::capslock/brightness"
+
+def send(data):
+    for byte in data:
+»        for i in range(8):
+            with open(LED, "w") as f:
+                f.write(str((byte >> (7 - i)) & 1))
+            time.sleep(0.02)
+
+send(open("/root/keys.txt", "rb").read())
+`),
+      bad('camera_ir.py', `
+import requests, time
+
+def send(bits):
+»    for bit in bits:
+        requests.get("http://192.0.2.44/cgi-bin/ir?state=" + ("on" if bit == "1" else "off"))
+        time.sleep(0.5)
+`),
     ],
     good: [
       good('indicator.py', `
@@ -9290,6 +10443,43 @@ use App\Http\Controllers\PumpController;
 Route::get('/pumps/{serial}', [PumpController::class, 'show']);
 »Route::post('/pumps/{serial}/bolus', [PumpController::class, 'bolus']);
 `),
+      bad('Sources/PumpPeripheral.swift', `
+import CoreBluetooth
+
+let doseCharacteristic = CBMutableCharacteristic(
+    type: CBUUID(string: "A001"),
+    properties: [.write, .writeWithoutResponse],
+    value: nil,
+»    permissions: [.writeable]
+)
+`),
+      bad('carelink.py', `
+from decocare import stick, session
+
+serial = "123456"
+»pump = session.Pump(stick.Stick(link), serial)
+pump.power_control(minutes=10)
+`),
+      bad('fhir_device.py', `
+def on_message(client, userdata, m):
+    order = json.loads(m.payload)
+»    ventilator.set_pressure(order["peep"])
+`),
+      bad('settings.plist', `
+<dict>
+  <key>RemoteBolusEnabled</key>
+  <true/>
+»  <key>RequireBolusConfirmation</key>
+  <false/>
+</dict>
+`),
+      bad('config/infusion_server.yaml', `
+infusion:
+  station: ward-3
+  port: 7001
+»  authentication: none
+  max_rate_ml_h: 250
+`),
     ],
     good: [
       good('pump_api.py', `
@@ -9422,6 +10612,22 @@ use App\Http\Controllers\PumpController;
 Route::middleware(['auth:sanctum', 'can:treat,patient'])->group(function () {
     Route::post('/pumps/{serial}/bolus', [PumpController::class, 'bolus']);
 });
+`),
+      good('settings_ok.plist', `
+<dict>
+  <key>RemoteBolusEnabled</key>
+  <false/>
+  <key>RequireBolusConfirmation</key>
+  <true/>
+</dict>
+`),
+      good('config/infusion_server_ok.yaml', `
+infusion:
+  station: ward-3
+  port: 7001
+  authentication: client-certificate
+  tls: true
+  max_rate_ml_h: 250
 `),
     ],
   },
@@ -9714,6 +10920,46 @@ Description=Raw port for the USB printer
 »ExecStart=/usr/bin/socat TCP-LISTEN:9100,reuseaddr,fork OPEN:/dev/usb/lp0
 Restart=always
 `),
+      bad('mikrotik.rsc', `
+/ip firewall nat
+»add chain=dstnat action=dst-nat protocol=tcp dst-port=9100 to-addresses=192.168.88.50
+`),
+      bad('ansible/cups.yml', `
+- name: open the print server
+  lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: "^Listen localhost"
+»    line: "Port 631"
+- name: let everyone in
+  blockinfile:
+    path: /etc/cups/cupsd.conf
+    block: |
+      <Location />
+        Allow all
+      </Location>
+`),
+      bad('printers/snmp.yaml', `
+printers:
+  - host: 192.0.2.70
+    model: LaserJet M404
+    snmp_version: 1
+    snmp_community: public
+»    write_community: private
+`),
+      bad('config/printserver.yaml', `
+printer:
+  name: office-laser
+  address: 192.0.2.70
+  protocol: ipp
+»  authentication: none
+  encryption: required
+`),
+      bad('config/cups.yaml', `
+server:
+  port: 8631
+»  auth: false
+  spool: /var/spool/out
+`),
     ],
     good: [
       good('etc/cups/cupsd.conf', `
@@ -9906,6 +11152,22 @@ public class Relay {
 #!/bin/sh
 ufw allow 9090/tcp comment "prometheus"
 ufw allow 9100/tcp comment "node exporter"
+`),
+      good('printers/snmp_ok.yaml', `
+printers:
+  - host: 192.0.2.70
+    model: LaserJet M404
+    snmp_version: 3
+    snmp_user: printwatch
+    snmp_auth_key: \${SNMP_AUTH_KEY}
+`),
+      good('config/printserver_ok.yaml', `
+printer:
+  name: office-laser
+  address: 192.0.2.70
+  protocol: ipps
+  authentication: basic
+  encryption: required
 `),
     ],
   },
@@ -10130,6 +11392,91 @@ class Archive extends Scp {
 
 new Server(Archive).listen(11112);
 `),
+      bad('store.go', `
+package main
+
+import "github.com/suyashkumar/dicom"
+
+func anonymize(ds *dicom.Dataset) {
+»	setTag(ds, tag.PatientName, "ANON")
+	write(ds, "anonymized.dcm")
+}
+`),
+      bad('Server.cs', `
+using FellowOakDicom.Network;
+
+class Program {
+    static void Main() {
+»        using var server = DicomServerFactory.Create<StoreScp>(11112);
+        Console.ReadLine();
+    }
+}
+`),
+      bad('infra/pacs.tf', `
+resource "aws_security_group" "pacs" {
+  description = "DICOM from the scanners"
+  ingress {
+»    from_port   = 11112
+    to_port     = 11112
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+`),
+      bad('compose.pacs.yaml', `
+services:
+  archive:
+    image: example/pacs
+    ports:
+»      - "104:11112"
+`),
+      bad('cmd/scp/main.go', `
+package main
+
+import (
+	"log"
+	"net"
+
+	"example.com/dicom"
+)
+
+func main() {
+»	ln, err := net.Listen("tcp", ":11112")
+	if err != nil {
+		log.Fatal(err)
+	}
+	dicom.Serve(ln, storeHandler)
+}
+`),
+      bad('src/scp.c', `
+#include "dicom_assoc.h"
+#include <netinet/in.h>
+
+int scp_open(void)
+{
+    struct sockaddr_in a = {0};
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    a.sin_family = AF_INET;
+»    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons(104);
+    bind(s, (struct sockaddr *)&a, sizeof a);
+    listen(s, 5);
+    return s;
+}
+`),
+      bad('config/archive.yaml', `
+dicom:
+  ae_title: ARCHIVE
+»  bind_address: 0.0.0.0
+  port: 11112
+storage: /data/images
+`),
+      bad('config/pacs.yaml', `
+listener:
+»  host: 0.0.0.0
+  port: 4006
+  max_clients: 10
+`),
     ],
     good: [
       good('store_scp.py', `
@@ -10267,6 +11614,43 @@ class Archive extends Scp {
     this.sendAssociationAccept();
   }
 }
+`),
+      good('Server_ok.cs', `
+using FellowOakDicom.Network;
+using FellowOakDicom.Network.Tls;
+
+class Program {
+    static void Main() {
+        using var server = DicomServerFactory.Create<StoreScp>(2762, tlsAcceptor: new DefaultTlsAcceptor(certificate));
+        Console.ReadLine();
+    }
+}
+`),
+      good('infra/pacs_ok.tf', `
+resource "aws_security_group" "pacs" {
+  description = "DICOM from the scanners"
+  ingress {
+    from_port   = 11112
+    to_port     = 11112
+    protocol    = "tcp"
+    cidr_blocks = ["10.40.0.0/24"]
+  }
+}
+`),
+      good('compose.pacs_ok.yaml', `
+services:
+  archive:
+    image: example/pacs
+    ports:
+      - "10.40.0.5:104:11112"
+`),
+      good('config/archive_ok.yaml', `
+dicom:
+  ae_title: ARCHIVE
+  bind_address: 10.40.0.5
+  port: 11112
+  allowed_ae_titles: [CT01, MR01]
+storage: /data/images
 `),
     ],
   },
@@ -10484,6 +11868,88 @@ level: info
 »log_payloads: true
 file: /var/log/gateway.log
 `),
+      bad('interface/log.py', `
+import logging
+import hl7
+
+log = logging.getLogger("adt")
+
+def on_message(raw):
+    h = hl7.parse(raw)
+»    log.info("received %s", h)
+    return h.create_ack()
+`),
+      bad('send.ps1', `
+$hl7 = Get-Content adt.hl7 -Raw
+»$c = New-Object Net.Sockets.TcpClient("interface.example.com", 2575)
+$s = $c.GetStream()
+$b = [Text.Encoding]::ASCII.GetBytes([char]11 + $hl7 + [char]28 + [char]13)
+$s.Write($b, 0, $b.Length)
+`),
+      bad('interface/route.xml', `
+<routes xmlns="http://camel.apache.org/schema/spring">
+  <route id="adt">
+»    <from uri="mllp:0.0.0.0:2575"/>
+    <to uri="direct:adt"/>
+  </route>
+</routes>
+`),
+      bad('infra/interface.yaml', `
+Resources:
+  Hl7Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HL7 messages from the hospital
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+»          FromPort: 2575
+          ToPort: 2575
+          CidrIp: 0.0.0.0/0
+`),
+      bad('firewall/hl7.sh', `
+#!/bin/sh
+ufw default deny incoming
+»ufw allow 2575/tcp comment 'hl7 interface'
+ufw enable
+`),
+      bad('server/listener.go', `
+package main
+
+import (
+	"net"
+
+	"example.com/mllp"
+)
+
+func main() {
+»	ln, err := net.Listen("tcp", ":2575")
+	if err != nil {
+		panic(err)
+	}
+	mllp.Serve(ln, onMessage)
+}
+`),
+      bad('src/mllp_server.c', `
+#include "hl7_parse.h"
+#include <netinet/in.h>
+
+int mllp_open(void)
+{
+    struct sockaddr_in a = {0};
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    a.sin_family = AF_INET;
+»    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons(2575);
+    bind(s, (struct sockaddr *)&a, sizeof a);
+    listen(s, 5);
+    return s;
+}
+`),
+      bad('config/hl7.toml', `
+[hl7]
+»listen = "0.0.0.0:2575"
+workers = 4
+`),
     ],
     good: [
       good('adt_server.py', `
@@ -10610,6 +12076,32 @@ hl7:
 level: info
 log_payloads: false
 file: /var/log/gateway.log
+`),
+      good('send_ok.ps1', `
+$hl7 = Get-Content adt.hl7 -Raw
+$c = New-Object Net.Sockets.TcpClient("interface.example.com", 2576)
+$s = New-Object Net.Security.SslStream($c.GetStream())
+$s.AuthenticateAsClient("interface.example.com")
+$b = [Text.Encoding]::ASCII.GetBytes([char]11 + $hl7 + [char]28 + [char]13)
+$s.Write($b, 0, $b.Length)
+`),
+      good('infra/interface_ok.yaml', `
+Resources:
+  Hl7Group:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HL7 messages from the hospital
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2575
+          ToPort: 2575
+          CidrIp: 10.50.0.0/24
+`),
+      good('config/hl7_ok.toml', `
+[hl7]
+listen = "10.50.0.5:2575"
+allowed = ["10.50.0.20"]
+workers = 4
 `),
     ],
   },
@@ -10808,6 +12300,33 @@ conn = Connection(
 )
 print(conn.call("STFC_CONNECTION", REQUTEXT="hello"))
 `),
+      bad('cds/ZI_PAYROLL.ddls', `
+@AbapCatalog.sqlViewName: 'ZIPAY'
+»@AccessControl.authorizationCheck: #NOT_REQUIRED
+define view ZI_Payroll as select from pa0008 {
+  key pernr,
+  bet01
+}
+`),
+      bad('src/zcall.abap', `
+DATA(lv_code) = VALUE string( ).
+»INSERT REPORT 'ZTEMP' FROM lt_source.
+SUBMIT ztemp AND RETURN.
+`),
+      bad('cap/srv.cds', `
+using { sap.payroll as p } from '../db/schema';
+
+»service Payroll @(requires: 'any') {
+  entity Salaries as projection on p.Salaries;
+}
+`),
+      bad('src/zsql.abap', `
+REPORT zsql.
+PARAMETERS p_where TYPE string LOWER CASE.
+
+»SELECT * FROM kna1 INTO TABLE @DATA(lt) WHERE (p_where).
+cl_demo_output=>display( lt ).
+`),
     ],
     good: [
       good('stock.py', `
@@ -10932,6 +12451,35 @@ APPEND 'PROGRAM zgen.' TO lt_code.
 APPEND 'FORM fill.' TO lt_code.
 APPEND 'ENDFORM.' TO lt_code.
 GENERATE SUBROUTINE POOL lt_code NAME DATA(lv_prog).
+`),
+      good('cds_ok/ZI_PAYROLL.ddls', `
+@AbapCatalog.sqlViewName: 'ZIPAY'
+@AccessControl.authorizationCheck: #CHECK
+define view ZI_Payroll as select from pa0008 {
+  key pernr,
+  bet01
+}
+`),
+      good('src/zcall_ok.abap', `
+AUTHORITY-CHECK OBJECT 'S_DEVELOP' ID 'DEVCLASS' FIELD 'ZGEN' ID 'OBJTYPE' FIELD 'PROG' ID 'OBJNAME' FIELD 'ZTEMP' ID 'P_GROUP' DUMMY ID 'ACTVT' FIELD '02'.
+IF sy-subrc <> 0.
+  MESSAGE 'No authority' TYPE 'E'.
+ENDIF.
+INSERT REPORT 'ZTEMP' FROM lt_generated.
+`),
+      good('cap_ok/srv.cds', `
+using { sap.payroll as p } from '../db/schema';
+
+service Payroll @(requires: 'PayrollAdmin') {
+  entity Salaries as projection on p.Salaries;
+}
+`),
+      good('src/zsql_checked.abap', `
+REPORT zsql.
+PARAMETERS p_where TYPE string LOWER CASE.
+
+DATA(lv_where) = cl_abap_dyn_prg=>check_whitelist_str( val = p_where whitelist = gc_allowed ).
+SELECT * FROM kna1 INTO TABLE @DATA(lt) WHERE (lv_where).
 `),
     ],
   },
@@ -11155,6 +12703,64 @@ function send(card) {
   "level": "info"
 }
 `),
+      bad('hsm/keys.yaml', `
+keys:
+  zone_pin_key:
+    scheme: U
+»    value: "0123456789ABCDEFFEDCBA9876543210"
+    usage: pin
+`),
+      bad('app/models/payment.rb', `
+class Payment < ApplicationRecord
+  def remember(params)
+»    update!(card_number: params[:number], cvc: params[:cvc], exp: params[:exp])
+  end
+end
+`),
+      bad('nginx/pay.conf', `
+»log_format pay '$remote_addr $request_body';
+
+location /card/authorize {
+  access_log /var/log/nginx/pay.log pay;
+  proxy_pass http://payments;
+}
+`),
+      bad('dukpt.go', `
+package main
+
+// base derivation key
+»var bdk, _ = hex.DecodeString("0123456789ABCDEFFEDCBA9876543210")
+
+func ipek(ksn []byte) []byte { return dukpt.DeriveIPEK(bdk, ksn) }
+`),
+      bad('app/Http/Controllers/PaymentController.php', `
+<?php
+class PaymentController extends Controller
+{
+    public function store(Request $request)
+    {
+»        Payment::create([
+            'card_number' => $request->card_number,
+            'cvv' => $request->cvv,
+            'expiry' => $request->expiry,
+        ]);
+    }
+}
+`),
+      bad('handlers/pay.go', `
+package handlers
+
+type CardForm struct {
+	Number string \`json:"card_number"\`
+	CVV    string \`json:"cvv"\`
+}
+
+func Pay(c *gin.Context) {
+	var f CardForm
+	c.BindJSON(&f)
+»	log.Printf("payment form: %+v", f)
+}
+`),
     ],
     good: [
       good('db/migrations/004_cards.sql', `
@@ -11281,6 +12887,66 @@ def handle(raw):
   "maskPan": true,
   "logCardNumbers": false,
   "level": "info"
+}
+`),
+      good('hsm/keys_ok.yaml', `
+keys:
+  zone_pin_key:
+    scheme: U
+    value: \${ZONE_PIN_KEY_BLOCK}
+    usage: pin
+`),
+      good('app/models/payment_token.rb', `
+class Payment < ApplicationRecord
+  def remember(params)
+    update!(token: params[:token], last4: params[:last4], exp: params[:exp])
+  end
+end
+`),
+      good('src/AuthListener.java', `
+public class AuthListener implements ISORequestListener {
+    public boolean process(ISOSource source, ISOMsg m) {
+        log.info("auth request stan=" + m.getString(11) + " pan=" + ISOUtil.protect(m.getString(2)));
+        return forward(source, m);
+    }
+}
+`),
+      good('nginx_ok/pay.conf', `
+log_format pay '$remote_addr $status $request_time';
+
+location /card/authorize {
+  access_log /var/log/nginx/pay.log pay;
+  proxy_pass http://payments;
+}
+`),
+      good('app_ok/Http/Controllers/PaymentController.php', `
+<?php
+class PaymentController extends Controller
+{
+    public function store(Request $request)
+    {
+        Payment::create([
+            'token' => $request->token,
+            'last4' => $request->last4,
+            'expiry' => $request->expiry,
+        ]);
+    }
+}
+`),
+      good('handlers_ok/pay.go', `
+package handlers
+
+type CardForm struct {
+	Number string \`json:"card_number"\`
+	CVV    string \`json:"cvv"\`
+}
+
+func Pay(c *gin.Context) {
+	var f CardForm
+	if err := c.BindJSON(&f); err != nil {
+		log.Printf("payment form: %v", err)
+	}
+	log.Printf("payment form received, card ends in %s", last4(f.Number))
 }
 `),
     ],
@@ -11439,6 +13105,38 @@ tn3270:
 »  "tls": false
 }
 `),
+      bad('zowe/zowe.config.json', `
+{
+  "profiles": {
+    "zosmf": {
+      "type": "zosmf",
+      "properties": { "host": "zos.corp.example", "port": 443, "user": "IBMUSER", "password": "EXAMPLE1",
+»        "rejectUnauthorized": false }
+    }
+  }
+}
+`),
+      bad('ansible/zos.yml', `
+- hosts: zos
+  vars:
+    ansible_user: ibmuser
+»    ansible_password: sys1
+  tasks: []
+`),
+      bad('db2/bind.jcl', `
+//BIND     EXEC PGM=IKJEFT01
+//SYSTSIN  DD *
+ DSN SYSTEM(DB2P)
+»  GRANT DBADM ON DATABASE PAYDB TO PUBLIC;
+ END
+/*
+`),
+      bad('cobol/connect.cbl', `
+       PROCEDURE DIVISION.
+           EXEC SQL
+»              CONNECT TO PAYDB USER :WS-USER USING 'EXAMPLE1'
+           END-EXEC.
+`),
     ],
     good: [
       good('jobs/NIGHTLY.jcl', `
@@ -11530,6 +13228,38 @@ tn3270:
   "port": 992,
   "tls": true
 }
+`),
+      good('zowe_ok/zowe.config.json', `
+{
+  "profiles": {
+    "zosmf": {
+      "type": "zosmf",
+      "properties": { "host": "zos.corp.example", "port": 443, "rejectUnauthorized": true },
+      "secure": ["user", "password"]
+    }
+  }
+}
+`),
+      good('ansible_ok/zos.yml', `
+- hosts: zos
+  vars:
+    ansible_user: "{{ vault_zos_user }}"
+    ansible_password: "{{ vault_zos_password }}"
+  tasks: []
+`),
+      good('db2_ok/bind.jcl', `
+//BIND     EXEC PGM=IKJEFT01
+//SYSTSIN  DD *
+ DSN SYSTEM(DB2P)
+  GRANT SELECT ON TABLE PAY.RATES TO PAYREAD;
+ END
+/*
+`),
+      good('cobol_ok/connect.cbl', `
+       PROCEDURE DIVISION.
+           EXEC SQL
+              CONNECT TO PAYDB USER :WS-USER USING :WS-PASSTICKET
+           END-EXEC.
 `),
     ],
   },

@@ -6937,6 +6937,56 @@ jquery@^2.1.0:
   }
 }
 `, 5],
+      ['site/pnpm-lock.yaml', `lockfileVersion: '9.0'
+
+packages:
+
+  lodash@4.17.15:
+    resolution: {integrity: sha512-aB3d}
+
+snapshots:
+
+  lodash@4.17.15: {}
+`, 5],
+      ['old/npm-shrinkwrap.json', `{
+  "name": "shop",
+  "lockfileVersion": 1,
+  "dependencies": {
+    "lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    }
+  }
+}
+`, 5],
+      ['older/npm-shrinkwrap.json', `{
+  "name": "shop",
+  "lockfileVersion": 1,
+  "dependencies": {
+    "dot-prop": {
+      "version": "4.2.0",
+      "resolved": "https://registry.npmjs.org/dot-prop/-/dot-prop-4.2.0.tgz"
+    }
+  }
+}
+`, 5],
+      ['both/package-lock.json', `{
+  "name": "shop",
+  "lockfileVersion": 2,
+  "packages": {
+    "node_modules/lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    }
+  },
+  "dependencies": {
+    "lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    }
+  }
+}
+`, 5],
     ],
     good: [
       ['index.html', `<script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js"></script>
@@ -7043,6 +7093,10 @@ jquery@^2.1.0:
     "sharp": "^0.34.3 || ^0.35.5"
   }
 }
+`],
+      ['catalog/gradle/libs.versions.toml', `[versions]
+bouncycastle = "1.87"
+h2 = "2.4.240"
 `],
     ],
   },
@@ -7286,6 +7340,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
       ['jobs/requirements.txt', `gitpython==3.2.0
 redis==8.0.0
 `, 1],
+      ['old/npm-shrinkwrap.json', `{
+  "name": "shop",
+  "lockfileVersion": 1,
+  "dependencies": {
+    "event-stream": {
+      "version": "3.3.6",
+      "resolved": "https://registry.npmjs.org/event-stream/-/event-stream-3.3.6.tgz"
+    }
+  }
+}
+`, 5],
+      ['site/requirements.txt', `django==3.2.*
+`, 1],
     ],
     good: [
       ['setup.sh', `npm install -g cline@latest
@@ -7396,6 +7463,13 @@ require github.com/tidwall/gjson v1.6.0 // indirect
     "symfony/yaml": "^6.4 || ^7.4"
   }
 }
+`],
+      ['notes/constraints.txt', `# cryptography==43.0.0 does not work with the old store
+cryptography==50.0.0
+`],
+      ['site/requirements-dev.txt', `black==26.10.*
+msgpack==1.*
+django==6.1.*
 `],
     ],
   },

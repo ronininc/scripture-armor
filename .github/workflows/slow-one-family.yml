@@ -1,0 +1,120 @@
+name: Slow patterns of one family
+
+# Temporary, called by try-slow-patterns.yml: search, repair, search again.
+on:
+  workflow_call:
+    inputs:
+      family:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FAMILY: ${{ inputs.family }}
+
+jobs:
+  search:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Search, four shares at once
+        run: |
+          mkdir -p out
+          for k in 1 2 3 4; do
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3240 node slow-patterns.mjs $FAMILY "$n/8" --root scripture-armor --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-700
+          node short.mjs FIND out/*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finds-${{ inputs.family }}-${{ matrix.part }}
+          path: out
+  repair:
+    needs: search
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: finds-${{ inputs.family }}-*
+          path: finds
+          merge-multiple: true
+      - name: Repair, four shares of the tools at once
+        run: |
+          mkdir -p out; for k in 1 2 3 4; do
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3240 node repair.mjs $FAMILY finds/$FAMILY-*.jsonl --root scripture-armor --share "$n/8" --minutes 48 --hand "hand/$FAMILY.json" --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-900
+          node short.mjs REPAIR out/*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repairs-${{ inputs.family }}-${{ matrix.part }}
+          path: out
+  again:
+    needs: repair
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: repairs-${{ inputs.family }}-*
+          path: repairs
+          merge-multiple: true
+      - name: Put the changes together and search again
+        run: |
+          mkdir -p out new; node merge.mjs $FAMILY repairs/$FAMILY-*.jsonl --root scripture-armor --changed "new/$FAMILY.mjs" --pieces out/pieces.json | cut -c1-900
+          for k in 1 2 3 4; do
+            n=$(( (PART - 1) * 4 + k ))
+            timeout 3000 node slow-patterns.mjs "new/$FAMILY.mjs" "$n/8" --root scripture-armor --samples $FAMILY --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+          done
+          wait
+          cat out/*.txt | cut -c1-700
+          node short.mjs AGAIN out/$FAMILY-*.jsonl
+          if [ "$PART" = 1 ]; then node short.mjs PIECES out/pieces.json; node slow-short.mjs "new/$FAMILY.mjs" | tail -40 | cut -c1-300; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: again-${{ inputs.family }}-${{ matrix.part }}
+          path: |
+            out
+            new

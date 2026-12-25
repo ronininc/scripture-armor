@@ -28,12 +28,12 @@ export const PARTS = (c) => [['file', c.file], ['re', c.re], ['need', c.need], [
 // The longest text each place can get, and how many line ends can stand in it. A path is as long as macOS allows one.
 export const sizeOf = (part) => (part === 'file' ? 1000 : part.startsWith('near') ? 60000 : part.startsWith('block') ? 100000 : part.startsWith('file') ? 1000000 : 4000);
 export const linesOf = (part, c) => (part.startsWith('near') ? 60 + (c.near.before ?? 0) + (c.near.after ?? 0) : part.startsWith('block') ? 3000 : part.startsWith('file') && part !== 'file' ? Infinity : 60);
-const SLOW = 200, WORTH = 120; // milliseconds: reported from here on; looked at further from here on
+const SLOW = 200, WORTH = 120, SAMPLE_TIME = 20000; // milliseconds: reported from here on; looked at further from here on
 
 // ------------------------------------------------------------------- time
 const box = vm.createContext({ r: null, s: '', f: null }), test = new vm.Script('r.test(s)'), call = new vm.Script('f()');
 const cpu = () => { const { user, system } = (process.threadCpuUsage ?? process.cpuUsage)(); return (user + system) / 1000; };
-const limited = (script, limit) => { const a = cpu(); try { script.runInContext(box, { timeout: limit }); } catch (e) { if (/timed out/.test(String(e?.message))) return Infinity; throw e; } return cpu() - a; };
+const limited = (script, limit) => { for (let wait = limit; ; wait *= 5) { const a = cpu(); try { script.runInContext(box, { timeout: wait }); } catch (e) { if (!/timed out/.test(String(e?.message))) throw e; if (cpu() - a > limit * 0.8 || wait > limit * 100) return Infinity; continue; } return cpu() - a; } }; // the clock of the limit also runs while others use the machine
 export const quick = (r, s) => { const a = performance.now(); r.test(s); return performance.now() - a; };
 export const timed = (r, s, limit) => { box.r = r; box.s = s; return limited(test, limit); };
 export const timedCall = (f, limit) => { box.f = f; return limited(call, limit); };
@@ -274,7 +274,7 @@ async function search() {
   const jobs = new Map(); // one pattern in one kind of place is looked at once, however often it is used
   for (const [id, list] of Object.entries(checks)) if (!onlyTool || id.endsWith(onlyTool)) list.forEach((c, i) => { for (const [part, r] of PARTS(c)) { const key = `${sizeOf(part)} ${part.startsWith('near') ? linesOf(part, c) : ''} ${r}`; if (jobs.has(key)) jobs.get(key).also.push(`${id} ${i + 1} ${part}`); else jobs.set(key, { id, i, c, part, r, also: [] }); } });
   const views = new Map(), viewsOf = (id) => { if (!views.has(id)) views.set(id, (samples[id] ?? []).map(([n, t, bad]) => ({ name: n, text: t.endsWith('\n') ? t : `${t}\n`, bad, view: fileView(n, t) }))); return views.get(id); };
-  let k = -1, looked = 0;
+  let k = -1, looked = 0, short = 0;
   for (const { id, i, c, part, r, also } of jobs.values()) {
     if (++k % all !== mine - 1) continue; looked++; const size = sizeOf(part), lines = linesOf(part, c), hits = [], count = { blank: 0, break: 0, plain: 0 }, kindOf = (v) => (/^[^\S\n]+$/.test(v) ? 'blank' : v.includes('\n') ? 'break' : 'plain'), m = machine(r.source, r.flags), reps = kindsOfLetters(m), places = loopPlaces(m, LIGHT ? 40 : 160), done = new Set();
     const look = (u, v, why) => { const kind = kindOf(v), key = `${u}\u0000${v}`; if (count[kind] >= 3 || done.has(key)) return; done.add(key); const breaks = v.split('\n').length - 1; for (const z of ['\u0001', '']) { const x = stall(r, u, v, z, { size, most: breaks ? Math.floor(lines / breaks) : Infinity }); if (x) { hits.push({ ...x, u, v, z, why, kind }); count[kind]++; return; } } };
@@ -288,7 +288,8 @@ async function search() {
       const PUMPS = part === 'file' ? PATH_PUMP : PUMP; let heads = new Set();
       if (whole) for (const t of texts) { const l = t.split('\n'); for (let q = 1; q <= l.length; q++) if (l[q - 1].trim()) heads.add(l.slice(0, q).join('\n').slice(-1500)); } else for (const t of texts) { let n = 0; for (const x of t.matchAll(part === 'file' ? /[/._-]|$/g : /[\s,:=("'[]+|$/g)) { heads.add(t.slice(0, x.index)); heads.add(t.slice(0, x.index + x[0].length)); if (++n > 14) break; } }
       const top = whole ? 260 : 700; if (heads.size > top) { const list = [...heads], step = list.length / top; heads = new Set(Array.from({ length: top }, (_, q) => list[Math.floor(q * step)])); }
-      for (const h of heads) for (const p of PUMPS) look(h, p, 'sample, word');
+      const until = cpu() + SAMPLE_TIME; let seed = 7; const mixed = [...heads].map((h) => [(seed = (seed * 48271) % 2147483647), h]).sort((a, b) => a[0] - b[0]); // in no order, so that what the time allows is spread over all samples
+      for (const [, h] of mixed) { if (cpu() > until) { short++; break; } for (const p of PUMPS) look(h, p, 'sample, word'); }
     }
     if (!hits.length) continue;
     hits.sort((a, b) => (b.ms === a.ms ? (b.per ?? 0) - (a.per ?? 0) : b.ms - a.ms)); const bases = [];
@@ -300,6 +301,6 @@ async function search() {
     const f = { family: name, tool: id, check: i + 1, part, ...shown, ms: shown.ms, u: shown.u, v: shown.v, z: shown.z, reader, other, tried: reader ? null : tried, also, kinds: Object.entries(count).filter(([, n]) => n).map(([x]) => x), source: r.source, flags: r.flags, hits: hits.map((h) => ({ u: h.u, v: h.v, z: h.z, ms: h.ms === Infinity ? 'doubles' : Math.round(h.ms), power: h.power, per: h.per, why: h.why })) };
     found.push(f); say({ ...f, ms: f.ms === Infinity ? 'doubles' : Math.round(f.ms) }); console.log(line(f));
   }
-  const summary = { family: name, share, patterns: looked, texts: tries, slow: found.length, real: found.filter((f) => f.reader).length, left: found.filter((f) => f.other?.ms >= SLOW).length, seconds: Math.round((performance.now() - started) / 1000), work: Math.round(cpu() / 1000), machine: `node ${process.version}` };
-  say({ summary }); console.log(`${name} ${share}: ${looked} patterns, ${tries} texts, ${found.length} slow on a text of its own, ${summary.real} of them through the reader${OTHER ? `, ${summary.left} through the changed one` : ''}; ${summary.seconds} s, ${summary.work} s of work`);
+  const summary = { family: name, share, patterns: looked, short, texts: tries, slow: found.length, real: found.filter((f) => f.reader).length, left: found.filter((f) => f.other?.ms >= SLOW).length, seconds: Math.round((performance.now() - started) / 1000), work: Math.round(cpu() / 1000), machine: `node ${process.version}` };
+  say({ summary }); console.log(`${name} ${share}: ${looked} patterns, ${tries} texts, ${found.length} slow on a text of its own, ${summary.real} of them through the reader${OTHER ? `, ${summary.left} through the changed one` : ''}; ${short ? `for ${short} long patterns not every sample text; ` : ''}${summary.seconds} s, ${summary.work} s of work`);
 }
