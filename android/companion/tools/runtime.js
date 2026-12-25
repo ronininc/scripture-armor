@@ -37,6 +37,7 @@ class Buffer extends Uint8Array {
     if (enc === 'utf16le' || enc === 'ucs2') { let s = ''; for (let i = 0; i + 1 < b.length; i += 2) s += String.fromCharCode(b[i] | b[i + 1] << 8); return s; }
     throw new Error('unsupported encoding ' + enc);
   }
+  swap16() { for (let i = 0; i + 1 < this.length; i += 2) { const x = this[i]; this[i] = this[i + 1]; this[i + 1] = x; } return this; }
   indexOf(v, from = 0) {
     if (typeof v === 'number') return super.indexOf(v, from);
     const n = typeof v === 'string' ? utf8In(v) : v; if (!n.length) return from;
