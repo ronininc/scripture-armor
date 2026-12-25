@@ -2,6 +2,14 @@ name: Build Scripture Armor macOS app
 
 on:
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Which of GitHub's Macs builds it. The newer kind is nearly always free at once.
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
   push:
     branches:
       - candidate/1.2.9-ui-cloud-build
@@ -11,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.machine || 'macos-26' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4

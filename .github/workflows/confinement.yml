@@ -42,7 +42,7 @@ jobs:
           fi
 
   macos-seatbelt:
-    runs-on: macos-15
+    runs-on: macos-26 # macos-15 is often not free for a quarter of an hour, and then the check is given up
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

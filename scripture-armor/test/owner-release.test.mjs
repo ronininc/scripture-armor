@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { DOWNLOAD_URL, look, publish, signRecord, untried, updateKey } from '../mac/release.mjs';
+import { cloudBuild, DOWNLOAD_URL, look, publish, signRecord, untried, updateKey } from '../mac/release.mjs';
 import { checkForUpdates, stageUpdate } from '../updater.mjs';
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519'), pem = publicKey.export({ type: 'spki', format: 'pem' });
@@ -17,6 +17,25 @@ test('one version everywhere, with its notes, and higher than anything already o
 test('GitHub’s build hands over the record that signing needs', () => {
   const w = read('.github/workflows/build-armor-macos-app.yml'); assert.match(w, /SCRIPTURE_ATTESTATION_OUT: /); assert.match(w, /armor-cloud-output\/build-attestation\.json\n/); assert.match(w, /--verify-allowlist/);
   assert.match(read('scripture-armor/mac/build-native-app.sh'), /cp "\$USED_ATTESTATION" "\$SCRIPTURE_ATTESTATION_OUT"/);
+});
+test('when GitHub has no Mac of one kind free, the other kind is asked, and a build that failed is never taken', () => {
+  const w = read('.github/workflows/build-armor-macos-app.yml'), offered = [...w.matchAll(/^ {10}- (macos-\d+)$/gm)].map((m) => m[1]);
+  const at = (...ends) => {
+    const asked = [], said = [], runs = []; let error = null, got = null;
+    const out = (x) => ({ ok: true, err: '', out: typeof x === 'string' ? x : JSON.stringify(x) }), run = (cmd, a) => {
+      const k = a.join(' ');
+      if (k.startsWith('workflow run')) { asked.push(/-f machine=(\S+)/.exec(k)?.[1]); runs.unshift({ id: asked.length, status: 'queued', conclusion: null }); return out(''); }
+      if (k.includes('/runs?head_sha=c1&')) return out({ workflow_runs: runs });
+      if (k.startsWith('run watch')) { const good = ends[asked.length - 1] === 'built'; Object.assign(runs[0], { status: 'completed', conclusion: good ? 'success' : 'failure' }); return { ok: good, out: '', err: '' }; }
+      if (/\/runs\/\d+\/jobs/.test(k)) return out({ jobs: [{ conclusion: 'cancelled', runner_name: ends[asked.length - 1] === 'no machine' ? '' : 'GitHub Actions 7' }] });
+      if (k.startsWith('run download')) got = k; return out('');
+    };
+    try { cloudBuild('c1', '/tmp/x', run, (l) => said.push(l)); } catch (e) { error = e.message; } return { asked, said: said.join('\n'), error, got };
+  };
+  const first = at('built'); assert.equal(first.asked.length, 1); assert.match(first.got, /run download 1 .*scripture-armor-cloud-app-c1/); assert.ok(offered.includes(first.asked[0]), 'the workflow offers that Mac');
+  const second = at('no machine', 'built'); assert.deepEqual([...second.asked].sort(), [...offered].sort()); assert.equal(second.error, null); assert.match(second.got, /run download 2 /); assert.match(second.said, /no Mac/i);
+  const none = at('no machine', 'no machine'); assert.match(none.error, /no Mac/i); assert.equal(none.got, null);
+  const broken = at('broken', 'built'); assert.equal(broken.asked.length, 1, 'a real failure is not tried again'); assert.match(broken.error, /build failed/); assert.equal(broken.got, null);
 });
 test('a record made here is taken by an installed copy, which then gets exactly that file', async () => {
   const dmg = Buffer.from('the new app'), r = signRecord({ version: '9.0.0', sha256: crypto.createHash('sha256').update(dmg).digest('hex'), size: dmg.length }, privateKey);
