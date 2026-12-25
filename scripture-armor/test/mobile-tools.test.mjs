@@ -10,6 +10,8 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { planTools } from '../code-scan-loop.mjs';
 import { runCodeTools } from '../tools/ronin/scanner-box/code-tools.mjs';
+import { FAMILIES } from '../tools/ronin/tool-flaws/index.mjs';
+import { samplesOf } from './helpers/tool-flaws.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), at = (...p) => path.join(ROOT, ...p);
 const js = fs.readFileSync(at('scripture-armor/mobile/mobile-tools.js')), list = JSON.parse(fs.readFileSync(at('scripture-armor/mobile/mobile-tools.json')));
@@ -24,14 +26,16 @@ test('the committed pack is built from the current tools, and its list matches i
 
 test('the phone finds exactly what the Mac finds', async (t) => {
   const files = []; const add = (d, p = '') => { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? add(path.join(d, e.name), p + e.name + '/') : files.push({ name: p + e.name, data: fs.readFileSync(path.join(d, e.name)) }); };
-  add(at('test/fixtures-lang/bad')); files.push({ name: 'odd.bin', data: Buffer.from([0xff, 0xfe, 0, 1, 0xe2, 0x82]) }, { name: 'text ü.js', data: Buffer.from('eval(req.query.x) // ü 漢 \u{1F600}\n') });
+  add(at('test/fixtures-lang/bad')); const planted = files.length;
+  for (const family of Object.keys(FAMILIES)) for (const [id, { bad }] of Object.entries(await samplesOf(family))) bad.forEach(([name, text], i) => files.push({ name: `${id}/${i}/${name}`, data: Buffer.from(text) }));
+  files.push({ name: 'odd.bin', data: Buffer.from([0xff, 0xfe, 0, 1, 0xe2, 0x82]) }, { name: 'text ü.js', data: Buffer.from('eval(req.query.x) // ü 漢 \u{1F600}\n') });
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-w-')), engines = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-e-')); t.after(() => { for (const d of [work, engines]) fs.rmSync(d, { recursive: true, force: true }); });
   for (const f of files) { fs.mkdirSync(path.dirname(path.join(work, f.name)), { recursive: true }); fs.writeFileSync(path.join(work, f.name), f.data); }
   for (const f of ['scan-langs.mjs', 'lib/rea.mjs', 'lib/rea-rules.mjs']) fs.copyFileSync(at(f), path.join(engines, path.basename(f)));
   const p = planTools(JSON.parse(fs.readFileSync(at('scripture-armor/tool-registry.json'))).tools);
   const mac = plain(await runCodeTools({ root: work, enginesDir: engines, rules: JSON.parse(fs.readFileSync(at('scripture-armor/tools/ronin/scanner-box/attack-surface-rules.json'))), job: { natives: p.natives.filter((n) => n !== 'format-inspection'), profiles: p.profiles, modules: p.modules, depth: 2, window: 48, names: files.map((f) => f.name) } }));
   const phone = plain(await engine().armorRead(files));
-  assert.ok(mac.findings.length > 100); assert.deepEqual(keys(phone), keys(mac)); assert.deepEqual(phone.failed, []); assert.equal(phone.ran.length, 271); assert.deepEqual(phone.traces, mac.traces);
+  assert.ok(mac.findings.length > 100 + files.length - planted); assert.deepEqual(keys(phone), keys(mac)); assert.deepEqual(phone.failed, []); assert.equal(phone.ran.length, 271); assert.deepEqual(phone.traces, mac.traces);
 });
 
 test('one check cannot see the files of the one before it', async () => {

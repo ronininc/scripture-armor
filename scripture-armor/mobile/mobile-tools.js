@@ -2381,11 +2381,275 @@ function crossFileFlaws(files, { window = 8 } = {}) {
 }
 
 return{langOf,CLASSES,readFlaws,crossFileFlaws};})();
+// scripture-armor/tools/ronin/tool-flaws/families/active-directory.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/active-directory.mjs"]=(()=>{"use strict";
+// Active Directory: Kerberos, NTLM, certificates, group policy, SCCM, SQL Server, shares, stored credentials.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/windows.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/windows.mjs"]=(()=>{"use strict";
+// Windows, .NET, browser extensions, server management.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/agents-and-people.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/agents-and-people.mjs"]=(()=>{"use strict";
+// Remote-control code, AI apps, hidden channels, phishing, personal data, faces and voices.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/cloud-and-supply.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/cloud-and-supply.mjs"]=(()=>{"use strict";
+// Cloud accounts, secrets, packages, build pipelines, signing.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/web-access.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/web-access.mjs"]=(()=>{"use strict";
+// Web apps: login, tokens, access, requests.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/web-code-and-crypto.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/web-code-and-crypto.mjs"]=(()=>{"use strict";
+// Web apps, phone apps, desktop apps, smart contracts, memory, cryptography.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/hosts-and-containers.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/hosts-and-containers.mjs"]=(()=>{"use strict";
+// Linux hosts, containers, clusters, firmware settings, memory.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/networks.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/networks.mjs"]=(()=>{"use strict";
+// Networks, radio, telephone, names and routes.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/families/devices-and-industry.mjs
+M["scripture-armor/tools/ronin/tool-flaws/families/devices-and-industry.mjs"]=(()=>{"use strict";
+// Hardware, vehicles, robots, plants, medical, payment, print, mainframe.
+// One entry per tool: what the tool of that name goes after, as a flaw that can be read in code or settings.
+const classes = {};
+const checks = {};
+
+return{classes,checks};})();
+// scripture-armor/tools/ronin/tool-flaws/index.mjs
+M["scripture-armor/tools/ronin/tool-flaws/index.mjs"]=(()=>{"use strict";const activeDirectory=M["scripture-armor/tools/ronin/tool-flaws/families/active-directory.mjs"];const windows=M["scripture-armor/tools/ronin/tool-flaws/families/windows.mjs"];const agentsAndPeople=M["scripture-armor/tools/ronin/tool-flaws/families/agents-and-people.mjs"];const cloudAndSupply=M["scripture-armor/tools/ronin/tool-flaws/families/cloud-and-supply.mjs"];const webAccess=M["scripture-armor/tools/ronin/tool-flaws/families/web-access.mjs"];const webCodeAndCrypto=M["scripture-armor/tools/ronin/tool-flaws/families/web-code-and-crypto.mjs"];const hostsAndContainers=M["scripture-armor/tools/ronin/tool-flaws/families/hosts-and-containers.mjs"];const networks=M["scripture-armor/tools/ronin/tool-flaws/families/networks.mjs"];const devicesAndIndustry=M["scripture-armor/tools/ronin/tool-flaws/families/devices-and-industry.mjs"];
+// Every named tool's own flaw checks. reader.mjs says how a check is written.
+
+
+
+
+
+
+
+
+
+
+const FAMILIES = Object.freeze({ 'active-directory': activeDirectory, windows, 'agents-and-people': agentsAndPeople, 'cloud-and-supply': cloudAndSupply, 'web-access': webAccess, 'web-code-and-crypto': webCodeAndCrypto, 'hosts-and-containers': hostsAndContainers, networks, 'devices-and-industry': devicesAndIndustry });
+const all = (part) => Object.freeze(Object.assign({}, ...Object.values(FAMILIES).map((f) => f[part])));
+/** tool id -> its checks */
+const CHECKS = all('checks');
+/** flaw class -> { title, cwe, cvss, how someone gets in } */
+const CLASS_INFO = all('classes');
+const checksFor = (id) => CHECKS[id] ?? [];
+
+return{FAMILIES,CHECKS,CLASS_INFO,checksFor};})();
+// scripture-armor/tools/ronin/tool-flaws/reader.mjs
+M["scripture-armor/tools/ronin/tool-flaws/reader.mjs"]=(()=>{"use strict";const {langOf}=M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"];
+// The reader every named tool shares. Each tool brings its own checks; this file
+// applies them to text and returns findings. It opens nothing, starts nothing
+// and has no network: like the code reader, it is handed text.
+//
+// A check says what a flaw looks like and what makes the same thing safe:
+//   cls, severity, detail, fix   what is reported; confidence 'high' when nothing else can explain it
+//   in: ['yaml'] or ['*']        kinds of file (see kindOf); prose and logs only when named here or by `file`
+//   file: /re/                   which paths
+//   re: /re/                     the statement it starts on: one line, plus the lines that finish it
+//   need, not: /re/              must also match, must not match, the same statement
+//   near: { before, after, has, lacks }   lines around it
+//   block: { has, lacks }        what is inside the block it opens: braces, indentation, [section], tag, switch interface
+//   fileHas, fileLacks: /re/     the rest of the file, without comments
+
+
+const EXT = {
+  html: 'html', htm: 'html', vue: 'html', svelte: 'html', ejs: 'html', xhtml: 'html', cshtml: 'html', jsp: 'html',
+  ps1: 'ps', psm1: 'ps', psd1: 'ps', sol: 'sol', vy: 'py', sql: 'sql', ddl: 'sql', psql: 'sql', pls: 'sql', reg: 'reg', inf: 'reg', bat: 'bat', cmd: 'bat', vbs: 'vbs', vba: 'vbs', bas: 'vbs',
+  xml: 'xml', config: 'xml', plist: 'xml', csproj: 'xml', vbproj: 'xml', props: 'xml', targets: 'xml', nuspec: 'xml', xaml: 'xml', launch: 'xml', urdf: 'xml', mobileconfig: 'xml', entitlements: 'xml', admx: 'xml', resx: 'xml', wsdl: 'xml', xsd: 'xml', storyboard: 'xml', manifest: 'xml',
+  graphql: 'graphql', gql: 'graphql', graphqls: 'graphql', ino: 'c', pde: 'c', dts: 'c', dtsi: 'c', gradle: 'java', kts: 'java', bicep: 'tf', tfvars: 'tf', dart: 'dart', proto: 'proto', lua: 'lua', pl: 'pl', pm: 'pl', r: 'r', nix: 'nix', mk: 'make', st: 'st', scl: 'st',
+  abap: 'abap', cbl: 'cobol', cob: 'cobol', cpy: 'cobol', jcl: 'jcl', rexx: 'rexx', rex: 'rexx', ios: 'netconf', nxos: 'netconf', cisco: 'netconf', service: 'conf', socket: 'conf', timer: 'conf', network: 'conf', cnf: 'conf', rules: 'conf', repo: 'conf', desktop: 'conf', ovpn: 'conf', rdp: 'conf', options: 'conf',
+  md: 'doc', markdown: 'doc', rst: 'doc', adoc: 'doc', txt: 'doc', csv: 'data', tsv: 'data', log: 'data', lock: 'data', map: 'data', svg: 'data',
+};
+const NAMES = [
+  [/(?:^|\/)named\.conf[^/]*$|(?:^|\/)(?:bind|named)\/[^/]*\.(?:conf|options|local|zones)[^/]*$/, 'bind'], [/(?:^|\/)jenkinsfile[^/]*$/, 'java'], [/(?:^|\/)(?:vagrantfile|podfile|fastfile|rakefile|appfile)$/, 'rb'], [/(?:^|\/)(?:gnu)?makefile$|(?:^|\/)cmakelists\.txt$/, 'make'],
+  [/(?:^|\/)(?:exports|sudoers|crontab|fstab|hosts\.equiv|\.rhosts|\.htaccess|\.npmrc|\.yarnrc|\.pypirc|\.netrc|\.gitconfig|caddyfile|torrc|config\.txt|kconfig|defconfig|sdkconfig[^/]*|\.config|authorized_keys|known_hosts|robots\.txt|lighttpd\.conf)$|(?:^|\/)\.ssh\/config$|_defconfig$|(?:^|\/)\.git\/config$|(?:^|\/)(?:sudoers|cron|sysctl|pam|modprobe|sshd_config|ssh_config)\.d\/[^/]+$/, 'conf'],
+  [/(?:^|\/)\.(?:bashrc|bash_profile|zshrc|zprofile|profile|envrc)$|(?:^|\/)(?:rc\.local|entrypoint)$/, 'sh'],
+];
+// Switches and routers save their settings under any name.
+const SWITCH = [/^hostname \S+/im, /^interface (?:\w*ethernet|vlan|loopback|port-channel|tunnel|gi|fa|te)\s*\d/im, /^router (?:bgp|ospf|eigrp|rip)\b/im, /^line (?:vty|con|console|aux) \d/im, /^(?:enable (?:secret|password)|snmp-server|spanning-tree|vtp|ip http server|aaa new-model)\b/im];
+
+function kindOf(name, text = '') {
+  const file = String(name).replace(/\\/g, '/').toLowerCase(), known = NAMES.find(([re]) => re.test(file));
+  if (known) return known[1];
+  const lang = langOf(file), kind = lang === 'pyreq' || lang === 'docker' ? lang : EXT[file.split('/').pop().split('.').pop()] ?? lang;
+  if (['conf', 'doc', 'data', 'text'].includes(kind) && SWITCH.filter((re) => re.test(text.slice(0, 40000))).length > 1) return 'netconf';
+  return kind;
+}
+
+// ---------------------------------------------------------------- comments
+const slash = { line: ['//'], block: [['/*', '*/']], quotes: '"\'`' }, hash = { line: ['#'], quotes: '"\'' };
+const STYLE = {
+  js: slash, java: slash, c: slash, cs: slash, go: slash, rs: slash, swift: slash, sol: slash, dart: slash, proto: slash,
+  php: { ...slash, line: ['//', '#'] }, tf: { ...slash, line: ['//', '#'], quotes: '"' }, bind: { ...slash, line: ['//', '#'], quotes: '"' }, st: { line: ['//'], block: [['(*', '*)']], quotes: "'" },
+  py: { ...hash, block: [['"""', '"""'], ["'''", "'''"]] }, rb: hash, sh: hash, yaml: hash, docker: hash, pyreq: hash, graphql: { ...hash, block: [['"""', '"""']] }, pl: hash, r: hash, make: hash, nix: hash,
+  conf: { line: ['#'], start: [';'], quotes: '"' }, ps: { line: ['#'], block: [['<#', '#>']], quotes: '"\'', escape: '`' },
+  sql: { line: ['--'], block: [['/*', '*/']], quotes: "'" }, lua: { line: ['--'], block: [['--[[', ']]']], quotes: '"\'' }, xml: { block: [['<!--', '-->']] }, html: { block: [['<!--', '-->'], ['/*', '*/']], line: ['//'] },
+  bat: { start: ['rem ', '::'] }, reg: { start: [';'] }, vbs: { start: ["'", 'rem '] }, netconf: { start: ['!'] }, jcl: { start: ['//*'] }, abap: { start: ['*'] }, cobol: { start: ['*'] },
+};
+// Blank comments, keeping every line where it was.
+function blank(text, kind) {
+  const style = STYLE[kind]; if (!style) return text;
+  const { line = [], start = [], block = [], quotes = '', escape = '\\' } = style;
+  let out = '', from = 0, quote = '', fresh = true; // fresh: only blanks so far on this line
+  const drop = (at, end) => { out += text.slice(from, at); for (let i = at; i < end; i++) if (text[i] === '\n') out += '\n'; from = end; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\n') { fresh = true; if (quote !== '`' || kind !== 'js') quote = ''; continue; }
+    if (quote) { if (c === escape) i++; else if (c === quote) quote = ''; continue; }
+    const wasFresh = fresh; if (c !== ' ' && c !== '\t' && c !== '\r') fresh = false;
+    // In Python and GraphQL a text on a line of its own is a description.
+    const b = block.find(([open]) => text.startsWith(open, i) && (!/^['"]/.test(open) || wasFresh));
+    if (b) { let end = text.indexOf(b[1], i + b[0].length); end = end < 0 ? text.length : end + b[1].length; drop(i, end); i = end - 1; continue; }
+    const before = text[i - 1];
+    if ((wasFresh && start.some((s) => text.slice(i, i + s.length).toLowerCase() === s)) || line.some((s) => text.startsWith(s, i) && (s === '//' ? before !== ':' && before !== '\\' && (kind !== 'html' || wasFresh || /\s/.test(before)) : i === 0 || /[\s;{}(),]/.test(before)))) {
+      let end = text.indexOf('\n', i); if (end < 0) end = text.length; drop(i, end); i = end - 1; continue;
+    }
+    if (quotes.includes(c)) quote = c;
+  }
+  return out + text.slice(from);
+}
+
+// -------------------------------------------------------------- statements
+const MAX_TEXT = 4000, LONG = 40;
+const MORE = { sh: /\\\s*$/, docker: /\\\s*$/, make: /\\\s*$/, conf: /\\\s*$/, netconf: null, ps: /(?:`|\||,)\s*$/, bat: /\^\s*$/, vbs: /_\s*$/, abap: /[^.]\s*$/ };
+const OPENS_BODY = /(?:=>|\)|\bdo|\bthen)\s*\{\s*$|:\s*$/;
+const SQL_VERB = /^\s*(?:create|alter|grant|revoke|insert|update|delete|select|exec(?:ute)?|merge|drop|set|deny|begin|with)\b/i;
+
+// Walks the brackets of one more line. Outermost ( [ and @{ keep a statement open.
+function walk(stack, s) {
+  let q = '';
+  for (let i = 0; i < s.length && i < MAX_TEXT; i++) {
+    const c = s[i];
+    if (q) { if (c === '\\') i++; else if (c === q) q = ''; } else if (c === '"' || c === "'" || c === '`') q = c;
+    else if (c === '(' || c === '[' || c === '{') stack.push(c === '{' && s[i - 1] !== '@' ? '{' : '(');
+    else if (c === ')' || c === ']' || c === '}') stack.pop();
+  }
+  return stack.includes('(');
+}
+function statementsOf(lines, kind, window) {
+  const tags = kind === 'xml' || kind === 'html', more = MORE[kind];
+  return lines.map((first, i) => {
+    let text = first.slice(0, MAX_TEXT), j = i;
+    if (first.trim() && first.length <= MAX_TEXT) {
+      const stack = [], sql = kind === 'sql' && SQL_VERB.test(first);
+      let open = kind !== 'xml' && walk(stack, first);
+      while (j + 1 < lines.length && text.length < MAX_TEXT) {
+        const lt = tags ? text.lastIndexOf('<') : -1, tag = lt >= 0 && lt > text.lastIndexOf('>') && /[\w!?]/.test(text[lt + 1] || '');
+        if (!((more?.test(lines[j]) || tag || (sql && !/;\s*$/.test(lines[j]))) && j - i < LONG) && !(open && j - i < window && !OPENS_BODY.test(lines[j]))) break;
+        j++; text += '\n' + lines[j].slice(0, MAX_TEXT); if (open) open = walk(stack, lines[j]);
+      }
+    }
+    return { at: i, end: j, first, text: text.slice(0, MAX_TEXT) };
+  });
+}
+
+// ------------------------------------------------------------------ blocks
+const indent = (s) => s.length - s.trimStart().length;
+function blockFrom(view, st, at) {
+  const { lines, kind } = view, last = Math.min(lines.length, st.at + 600), take = (end) => lines.slice(st.at, end).join('\n').slice(0, 60000);
+  if (kind === 'xml' || kind === 'html') {
+    const name = /<([\w:.-]+)/.exec(st.text.slice(at))?.[1]; if (!name) return st.text;
+    if (/\/>\s*$/.test(st.text.trimEnd()) && st.text.lastIndexOf('<') <= at) return st.text;
+    for (let i = st.at, depth = 0; i < last; i++) { depth += lines[i].split(`<${name}`).length - lines[i].split(`</${name}`).length; if (depth <= 0) return take(i + 1); }
+    return take(last);
+  }
+  if (/^\s*\[\[?[^\]]+\]\]?\s*$/.test(st.first)) { let i = st.at + 1; while (i < last && !/^\s*\[\[?[^\]]+\]\]?\s*$/.test(lines[i])) i++; return take(i); }
+  if (kind === 'netconf') { let i = st.at + 1; while (i < last && /^\s+\S/.test(lines[i])) i++; return take(i); }
+  let i = st.at, n = 0, seen = false;
+  if (/\{/.test(lines[i]) || /^\s*\{/.test(lines[i + 1] || '')) {
+    for (; i < last; i++) { for (const c of lines[i].replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')) { if (c === '{') { n++; seen = true; } else if (c === '}') n--; } if (seen && n <= 0) return take(i + 1); }
+    return take(last);
+  }
+  const base = indent(lines[i]), list = /:\s*$/.test(lines[i]); i = Math.max(st.end, i) + 1;
+  while (i < last && (!lines[i].trim() || indent(lines[i]) > base || (list && indent(lines[i]) === base && /^\s*-\s/.test(lines[i])))) i++;
+  return take(i);
+}
+
+// -------------------------------------------------------------------- view
+/** One file, read once, for all tools. */
+function fileView(name, text, { window = 8 } = {}) {
+  let body = String(text), oneLine = false;
+  const kind = kindOf(name, body);
+  // Settings saved on one long line are laid out first; everything in them is on line 1.
+  if (kind === 'json' && body.length > 200 && body.length < 2_000_000 && !body.trim().includes('\n')) { try { body = JSON.stringify(JSON.parse(body), null, 2); oneLine = true; } catch { /* read as it is */ } }
+  const clean = blank(body, kind).replace(/[^\S\n]{17,}/g, ' '.repeat(16)), lines = clean.split(/\r?\n/);
+  let made;
+  return { name: String(name).replace(/\\/g, '/'), kind, lines, clean, lineOf: (i) => (oneLine ? 1 : i + 1), get statements() { return (made ??= statementsOf(lines, kind, window)); } };
+}
+
+const AS = { html: ['html', 'js'], tf: ['tf'] }, QUIET = new Set(['doc', 'data']);
+const applies = (c, v) => (c.in ? c.in.some((k) => (k === '*' ? !QUIET.has(v.kind) : (AS[v.kind] || [v.kind]).includes(k))) : true) && (c.file ? c.file.test(v.name) : !!c.in);
+const fits = (rule, text) => (!rule.has || rule.has.test(text)) && !rule.lacks?.test(text);
+const PER_CHECK = 20;
+
+function readChecks(checks, view) {
+  const out = [];
+  for (const c of checks) {
+    if (!applies(c, view)) continue;
+    let n = 0;
+    for (const st of view.statements) {
+      if (n >= PER_CHECK) break;
+      if (!st.first.trim() || st.first.length > MAX_TEXT) continue;
+      const m = c.re.exec(st.text);
+      if (!m || m.index > st.first.length || (c.need && !c.need.test(st.text)) || c.not?.test(st.text)) continue;
+      if (c.near && !fits(c.near, view.lines.slice(Math.max(0, st.at - (c.near.before ?? 0)), st.end + 1 + (c.near.after ?? 0)).join('\n').slice(0, 60000))) continue;
+      if (c.block && !fits(c.block, blockFrom(view, st, m.index))) continue;
+      if ((c.fileHas && !c.fileHas.test(view.clean)) || c.fileLacks?.test(view.clean)) break;
+      n++;
+      out.push({ cls: c.cls, severity: c.severity, confidence: c.confidence || 'medium', line: view.lineOf(st.at), detail: c.detail, fix: c.fix });
+    }
+  }
+  return out;
+}
+
+return{kindOf,fileView,readChecks};})();
 // scripture-armor/tools/ronin/scanner-box/code-tools.mjs
-M["scripture-armor/tools/ronin/scanner-box/code-tools.mjs"]=(()=>{"use strict";const fs=M["node:fs"].default;const path=M["node:path"].default;const {analyzeBoxedTree,profileById}=M["scripture-armor/tools/ronin/boxed-defense/analyze.mjs"];const {readFlaws,crossFileFlaws,langOf}=M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"];const {inspectAgnostic}=M["agnostic-review.mjs"];
+M["scripture-armor/tools/ronin/scanner-box/code-tools.mjs"]=(()=>{"use strict";const fs=M["node:fs"].default;const path=M["node:path"].default;const {analyzeBoxedTree,profileById}=M["scripture-armor/tools/ronin/boxed-defense/analyze.mjs"];const {readFlaws,crossFileFlaws,langOf}=M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"];const {checksFor}=M["scripture-armor/tools/ronin/tool-flaws/index.mjs"];const {fileView,readChecks}=M["scripture-armor/tools/ronin/tool-flaws/reader.mjs"];const {inspectAgnostic}=M["agnostic-review.mjs"];
 // The tools that read code, as run inside the sealed box. One call = one batch
 // of files. Nothing here writes to those files, opens a network or starts a
 // program; the box would refuse it anyway.
+
+
 
 
 
@@ -2417,12 +2681,17 @@ async function engine(dir, file) {
   return fs.existsSync(p) ? LOAD.get(p) : null;
 }
 
-function readable(buf) { return !buf.subarray(0, 8192).includes(0); }
+/** The text in a file, or null when it is not text. Windows saves settings as UTF-16. */
+function textOf(buf) {
+  const wide = buf.length % 2 === 0 && (buf[0] === 0xff && buf[1] === 0xfe ? buf : buf[0] === 0xfe && buf[1] === 0xff ? Buffer.from(buf).swap16() : null);
+  if (!wide && buf.subarray(0, 8192).includes(0)) return null;
+  return buf.length > 1 && !wide && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)) ? null : (wide || buf).toString(wide ? 'utf16le' : 'utf8').replace(/^\ufeff/, '');
+}
 
 // Text found inside other files: archive members and long encoded strings.
-function hiddenViews(name, buf, limits) {
+function hiddenViews(name, buf, text, limits) {
   const views = [];
-  if (!readable(buf)) {
+  if (text === null) {
     try {
       const got = inspectAgnostic(buf, path.basename(name));
       for (const t of got.texts) if (t.name !== path.basename(name)) views.push({ name: `${name}!/${t.name}`, text: t.text });
@@ -2430,7 +2699,7 @@ function hiddenViews(name, buf, limits) {
     } catch { limits.push({ file: name, reason: 'Could not be opened as a document or archive.' }); }
     return views;
   }
-  const text = buf.toString('utf8'); let n = 0;
+  let n = 0;
   for (const m of text.matchAll(/["'`]([A-Za-z0-9+/]{60,200000}={0,2})["'`]/g)) {
     const d = Buffer.from(m[1], 'base64'), s = d.toString('utf8');
     if (s.includes('\ufffd') || !/[\s;(]/.test(s) || /[\0-\x08]/.test(s)) continue;
@@ -2452,8 +2721,8 @@ async function runCodeTools({ root, rules, enginesDir, job }) {
   const files = names.map((name) => ({ name, buf: fs.readFileSync(path.join(root, name)) }));
   const texts = [];
   for (const f of files) {
-    if (readable(f.buf)) texts.push({ name: f.name, text: f.buf.toString('utf8') });
-    if (depth >= 2) for (const v of hiddenViews(f.name, f.buf, out.limits)) {
+    const text = textOf(f.buf); if (text !== null) texts.push({ name: f.name, text });
+    if (depth >= 2) for (const v of hiddenViews(f.name, f.buf, text, out.limits)) {
       const dest = path.join(root, v.name);
       if (!path.resolve(dest).startsWith(root + path.sep)) continue;
       try { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, v.text, { flag: 'wx' }); texts.push(v); } catch { out.limits.push({ file: v.name, reason: 'Could not be placed in the box.' }); }
@@ -2491,8 +2760,11 @@ async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const f of files) if (f.buf.length) for (const l of inspectAgnostic(f.buf, path.basename(f.name)).limitations) if (/active|JavaScript|encrypted|not available|unsupported|Opaque/i.test(l)) out.limits.push({ file: f.name, reason: l });
   });
 
+  // Each file is laid out once and read by every named tool.
+  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [];
   for (const id of profiles) await run(id, () => {
     if (!profileById(id)) throw new Error('No analyzer profile is registered for this tool.');
+    for (const v of views) for (const f of readChecks(checksFor(id), v)) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
     for (const f of analyzeBoxedTree(root, id)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
@@ -2511,7 +2783,7 @@ async function runCodeTools({ root, rules, enginesDir, job }) {
   return out;
 }
 
-return{langOf,runCodeTools};})();
+return{langOf,textOf,runCodeTools};})();
 const BY={"/engines/scan-langs.mjs":"scan-langs.mjs","/engines/rea.mjs":"lib/rea.mjs","./modules/persistence.mjs":"scripture-armor/tools/ronin/scanner-box/modules/persistence.mjs","./modules/credential-stores.mjs":"scripture-armor/tools/ronin/scanner-box/modules/credential-stores.mjs","./modules/evidence-tampering.mjs":"scripture-armor/tools/ronin/scanner-box/modules/evidence-tampering.mjs","./modules/lolbin-download.mjs":"scripture-armor/tools/ronin/scanner-box/modules/lolbin-download.mjs","./modules/privilege-surface.mjs":"scripture-armor/tools/ronin/scanner-box/modules/privilege-surface.mjs","./modules/minidump.mjs":"scripture-armor/tools/ronin/scanner-box/modules/minidump.mjs","./modules/dotnet-deserialization.mjs":"scripture-armor/tools/ronin/scanner-box/modules/dotnet-deserialization.mjs"};
 LOAD.get=(p)=>M[BY[p]];
 const RULES={"schema":"ronin.attack-surface.rules/1","note":"Detection tables for the Ronin ATT&CK surface scanner (Atomic Red Team capabilities re-implemented as read-only, boxed detectors). Data, not code. Upstream atomics YAML stays as reference only.","persistence":{"launchdDirs":["Library/LaunchAgents","Library/LaunchDaemons","System/Library/LaunchAgents","System/Library/LaunchDaemons"],"cronPaths":["usr/lib/cron/tabs","var/at/tabs","var/spool/cron","var/spool/cron/crontabs","etc/crontab","etc/cron.d"],"loginHookFiles":["Library/Preferences/com.apple.loginwindow.plist","var/root/Library/Preferences/com.apple.loginwindow.plist"],"loginHookKeys":["LoginHook","LogoutHook"],"loginItemFiles":["Library/Application Support/com.apple.backgroundtaskmanagementagent/backgrounditems.btm"],"shellRcFiles":[".zshrc",".zshenv",".zprofile",".zlogin",".bashrc",".bash_profile",".profile","etc/zshrc","etc/profile"],"periodicDirs":["etc/periodic/daily","etc/periodic/weekly","etc/periodic/monthly"],"officeStartupDirs":["Library/Group Containers/UBF8T346G9.Office/User Content/Startup","Library/Group Containers/UBF8T346G9.Office/User Content.localized/Startup.localized"],"emondDirs":["etc/emond.d/rules","private/var/db/emondClients"],"untrustedProgramDirs":["/tmp/","/private/tmp/","/var/tmp/","/Users/Shared/","/Library/Caches/","/Downloads/"],"selfStartKeys":["RunAtLoad","KeepAlive"],"programKeys":["Program","ProgramArguments"],"privilegedDirSuffixes":["LaunchDaemons"]},"credentialStores":{"files":[{"match":".netrc","what":"netrc login file"},{"match":".aws/credentials","what":"AWS shared credentials file"},{"match":".git-credentials","what":"git credential store (plaintext)"},{"match":".pgpass","what":"PostgreSQL password file"},{"match":".docker/config.json","what":"Docker registry auth config"},{"match":".npmrc","what":"npm config (may hold an auth token)"},{"match":".pypirc","what":"PyPI config (may hold a password)"},{"match":".kube/config","what":"Kubernetes kubeconfig"},{"match":".ssh/id_rsa","what":"SSH private key"},{"match":".ssh/id_ed25519","what":"SSH private key"},{"match":".ssh/id_ecdsa","what":"SSH private key"},{"match":"Library/Keychains/login.keychain-db","what":"macOS login keychain"},{"match":"Login Data","what":"Chromium saved-password database"},{"match":"logins.json","what":"Firefox saved-login store"},{"match":"key4.db","what":"Firefox key database"},{"match":".bash_history","what":"shell history (may hold typed secrets)"},{"match":".zsh_history","what":"shell history (may hold typed secrets)"}],"secretLineKeys":["password","passwd","secret","token","aws_secret_access_key","auth","_authToken","client_secret"],"encryptedKeyMarkers":["ENCRYPTED","bcrypt","aes256-ctr"]},"evidenceTampering":{"historyFiles":[".bash_history",".zsh_history",".sh_history",".python_history"],"historyDisableLines":["unset HISTFILE","HISTFILE=/dev/null","HISTSIZE=0","SAVEHIST=0","HISTFILESIZE=0","set +o history","setopt NO_HIST_SAVE"],"auditConfigs":[{"path":"etc/security/audit_control","disableIf":["flags:\\s*$","flags:\\s*no\\b"]},{"path":"etc/audit/auditd.conf","disableIf":["^\\s*write_logs\\s*=\\s*no"]},{"path":"etc/systemd/journald.conf","disableIf":["^\\s*Storage\\s*=\\s*none"]},{"path":"etc/audit/rules.d/audit.rules","disableIf":["^\\s*-e\\s+0"]}],"logDeletionCommands":["log erase","rm -rf /var/log","rm -rf /private/var/log","> /var/log/","truncate -s 0 /var/log","shred ","wevtutil cl","Clear-EventLog","auditctl -D","launchctl unload -w /System/Library/LaunchDaemons/com.apple.auditd.plist"]},"lolbinDownload":{"scriptExtensions":[".sh",".zsh",".bash",".command",".py",".rb",".pl",".scpt",".applescript",".ps1",".plist",".txt",".cfg"],"patterns":[{"id":"download-pipe-shell","technique":"T1105/T1059.004","re":"(curl|wget)[^\\n|]*\\|\\s*(sudo\\s+)?(ba|z)?sh\\b","what":"downloads a script and pipes it straight into a shell"},{"id":"download-exec-chain","technique":"T1105","re":"(curl|wget)[^\\n]*-o\\s*\\S+[^\\n]*(&&|;)\\s*(chmod\\s+\\+x|\\./|open\\s)","what":"downloads a file then executes it"},{"id":"osascript-shell","technique":"T1059.002","re":"osascript\\s+-e\\s+.*do shell script","what":"AppleScript used to run shell commands"},{"id":"base64-pipe-shell","technique":"T1140","re":"base64\\s+(-d|-D|--decode)[^\\n]*\\|\\s*(ba|z)?sh\\b","what":"decodes a base64 blob straight into a shell"},{"id":"python-inline-fetch","technique":"T1059.006","re":"python[0-9.]*\\s+-c\\s+.*(urllib|requests|socket)","what":"inline Python fetching from the network"},{"id":"quarantine-strip","technique":"T1553.001","re":"xattr\\s+(-r\\s+)?-d\\s+com\\.apple\\.quarantine","what":"strips the Gatekeeper quarantine flag"},{"id":"gatekeeper-off","technique":"T1562.001","re":"spctl\\s+--master-disable|spctl\\s+--global-disable","what":"turns Gatekeeper off"},{"id":"trusted-binary-proxy","technique":"T1218","re":"\\b(mshta|regsvr32|rundll32|certutil\\s+-urlcache|bitsadmin\\s+/transfer|msiexec\\s+/q)","what":"Windows trusted-binary proxy execution / download"},{"id":"reverse-shell","technique":"T1059","re":"(bash\\s+-i\\s*>&\\s*/dev/tcp/|nc\\s+(-e|-c)\\s|mkfifo[^\\n]*\\bnc\\b)","what":"reverse-shell one-liner"},{"id":"tcc-reset","technique":"T1562","re":"tccutil\\s+reset","what":"resets privacy (TCC) permissions"},{"id":"sip-off","technique":"T1562.001","re":"csrutil\\s+disable","what":"disables System Integrity Protection"}]},"privilegeSurface":{"authorizationDbFiles":["etc/authorization","var/db/auth.db.plist"],"tccDbNames":["TCC.db"],"sqliteMagic":"SQLite format 3","pathLikeDirs":["usr/local/bin","opt/homebrew/bin","usr/local/sbin","bin","usr/bin"]},"minidump":{"signature":"MDMP","versionLow":42899,"streamTypes":{"3":"ThreadList","4":"ModuleList","5":"MemoryList","7":"SystemInfo","9":"Memory64List","15":"MiscInfo","16":"MemoryInfoList"},"lsassModules":["lsasrv.dll","msv1_0.dll","wdigest.dll","kerberos.dll","tspkg.dll","livessp.dll","cloudap.dll","samsrv.dll","lsass.exe"],"maxScanBytes":67108864},"dotnetDeserialization":{"extensions":[".cs",".vb",".config",".aspx",".ascx",".asmx",".cshtml",".json",".xml",".txt",".ps1",".resx"],"patterns":[{"id":"binaryformatter","re":"\\bBinaryFormatter\\b","severity":"high","what":"BinaryFormatter is unsafe for untrusted data (MS: never use)"},{"id":"soapformatter","re":"\\bSoapFormatter\\b","severity":"high","what":"SoapFormatter deserializes arbitrary types"},{"id":"netdatacontract","re":"\\bNetDataContractSerializer\\b","severity":"high","what":"NetDataContractSerializer embeds type names"},{"id":"losformatter","re":"\\b(LosFormatter|ObjectStateFormatter)\\b","severity":"high","what":"LosFormatter/ObjectStateFormatter (ViewState) deserialization"},{"id":"jsonnet-typenamehandling","re":"TypeNameHandling\\s*[=:]\\s*(TypeNameHandling\\.)?(All|Auto|Objects|Arrays)","severity":"high","what":"Json.NET TypeNameHandling other than None lets input pick the type"},{"id":"javascriptserializer-resolver","re":"new\\s+JavaScriptSerializer\\s*\\(\\s*new\\s+SimpleTypeResolver","severity":"high","what":"JavaScriptSerializer with SimpleTypeResolver"},{"id":"xmlserializer-dynamic-type","re":"new\\s+XmlSerializer\\s*\\(\\s*Type\\.GetType\\s*\\(","severity":"medium","what":"XmlSerializer built from a runtime type name"},{"id":"viewstate-mac-off","re":"enableViewStateMac\\s*=\\s*\"false\"","severity":"high","what":"ViewState MAC validation disabled"},{"id":"hardcoded-machinekey","re":"<machineKey[^>]*validationKey\\s*=\\s*\"[0-9A-Fa-f]{40,}\"","severity":"high","what":"hardcoded machineKey (lets anyone forge ViewState)"},{"id":"binaryformatter-blob","re":"AAEAAAD/////","severity":"high","what":"base64 BinaryFormatter stream header (serialized .NET object)"},{"id":"gadget-name","re":"\\b(ObjectDataProvider|TypeConfuseDelegate|TextFormattingRunProperties|ActivitySurrogateSelector|WindowsIdentity|PSObject|ClaimsIdentity|RolePrincipal|AxHostState|DataSet)\\b","severity":"medium","what":"known .NET gadget-chain type name"}]}},JOB={"natives":["source-scan","rea-inspection"],"profiles":["colosseum-a-001","colosseum-a-003","colosseum-a-004","colosseum-a-005","colosseum-a-006","colosseum-a-007","colosseum-a-008","colosseum-b-001","colosseum-b-002","colosseum-b-003","colosseum-b-004","colosseum-c-001","colosseum-c-002","colosseum-c-003","colosseum-c-004","colosseum-c-005","colosseum-c-006","colosseum-c-007","colosseum-c-008","colosseum-c-009","colosseum-d-001","colosseum-d-002","colosseum-d-003","colosseum-d-004","colosseum-d-005","colosseum-d-006","colosseum-d-007","colosseum-d-008","colosseum-d-009","colosseum-d-010","colosseum-d-011","colosseum-d-012","colosseum-d-013","colosseum-d-014","colosseum-d-014-sccmhunter","colosseum-d-015","colosseum-d-016","colosseum-d-017","colosseum-d-018","colosseum-d-019","colosseum-d-020","colosseum-d-021","colosseum-d-023","colosseum-d-024","colosseum-d-025","colosseum-d-026","colosseum-d-027","colosseum-d-028","colosseum-d-029","colosseum-d-030","colosseum-d-031","colosseum-d-032","colosseum-d-033","colosseum-d-034","colosseum-d-035","colosseum-d-036","colosseum-d-037","colosseum-d-038","colosseum-d-039","colosseum-d-040","colosseum-d-041","colosseum-d-042","colosseum-d-043","colosseum-d-044","colosseum-e-001","colosseum-e-002","colosseum-e-003","colosseum-e-004","colosseum-e-005","colosseum-e-006","colosseum-e-007","colosseum-e-008","colosseum-e-009","colosseum-e-010","colosseum-e-011","colosseum-e-012","colosseum-e-013","colosseum-e-014","colosseum-e-015","colosseum-e-016","colosseum-e-017","colosseum-f-001","colosseum-f-002","colosseum-f-003","colosseum-f-004","colosseum-f-005","colosseum-f-006","colosseum-f-007","colosseum-f-008","colosseum-f-009","colosseum-f-010","colosseum-f-011","colosseum-f-012","colosseum-f-013","colosseum-f-014","colosseum-f-015","colosseum-f-016","colosseum-f-017","colosseum-f-018","colosseum-f-019","colosseum-f-020","colosseum-f-021","colosseum-f-022","colosseum-f-023","colosseum-f-024","colosseum-f-025","colosseum-f-026","colosseum-f-027","colosseum-f-028","colosseum-f-029","colosseum-f-030","colosseum-f-031","colosseum-f-032","colosseum-f-034","colosseum-f-035","colosseum-f-036","colosseum-f-037","colosseum-g-001","colosseum-g-002","colosseum-g-003","colosseum-g-004","colosseum-h-001","colosseum-h-002","colosseum-h-003","colosseum-h-004","colosseum-h-005","colosseum-h-006","colosseum-h-007","colosseum-h-008","colosseum-h-009","colosseum-h-010","colosseum-h-011","colosseum-h-012","colosseum-h-012-osv-scanner","colosseum-h-013","colosseum-i-001","colosseum-i-002","colosseum-i-003","colosseum-i-004","colosseum-i-005","colosseum-i-006","colosseum-i-007","colosseum-i-008","colosseum-i-009","colosseum-i-010","colosseum-i-011","colosseum-i-012","colosseum-i-013","colosseum-i-014","colosseum-i-015","colosseum-j-001","colosseum-j-002","colosseum-j-003","colosseum-j-004","colosseum-j-005","colosseum-j-006","colosseum-j-007","colosseum-j-008","colosseum-j-009","colosseum-j-010","colosseum-j-011","colosseum-j-012","colosseum-j-013","colosseum-j-014","colosseum-j-015","colosseum-j-016","colosseum-k-001","colosseum-k-002","colosseum-k-003","colosseum-k-004","colosseum-k-005","colosseum-k-006","colosseum-k-007","colosseum-k-008","colosseum-k-009","colosseum-k-010","colosseum-k-011","colosseum-k-012","colosseum-l-001","colosseum-l-002","colosseum-l-003","colosseum-m-001","colosseum-m-002","colosseum-m-003","colosseum-m-004","colosseum-o-001","colosseum-o-002","colosseum-o-003","colosseum-o-004","colosseum-o-005","colosseum-o-006","colosseum-o-007","colosseum-o-008","colosseum-p-001","colosseum-p-002","colosseum-p-003","colosseum-q-001","colosseum-q-002","colosseum-q-003","colosseum-q-004","colosseum-r-001","colosseum-r-002","colosseum-r-003","colosseum-r-004","colosseum-r-005","colosseum-r-006","colosseum-s-001","colosseum-s-002","colosseum-s-003","colosseum-s-004","colosseum-s-005","colosseum-s-006","colosseum-s-007","colosseum-s-008","colosseum-s-009","colosseum-s-010","colosseum-t-001","colosseum-t-002","colosseum-t-003","colosseum-t-004","colosseum-t-005","colosseum-t-006","colosseum-t-007","colosseum-t-008","colosseum-t-009","colosseum-t-010","colosseum-t-011","colosseum-t-012","colosseum-t-013","colosseum-t-014","colosseum-t-015","colosseum-t-016","colosseum-t-017","colosseum-t-018","colosseum-u-001","colosseum-u-002","colosseum-u-003","colosseum-u-004","colosseum-u-005","colosseum-u-006","colosseum-v-001","colosseum-v-002","colosseum-v-003","colosseum-v-004","colosseum-v-005","colosseum-v-006","colosseum-v-007","colosseum-v-008","colosseum-v-009","colosseum-v-010","colosseum-v-011","colosseum-v-012","colosseum-v-013","colosseum-v-013-dnspyex","colosseum-v-014","colosseum-v-015","colosseum-v-016","colosseum-v-017","colosseum-v-018","colosseum-v-019","colosseum-v-020","colosseum-v-021","colosseum-a-002-invoke-atomicredteam","colosseum-c-001-sharphound","colosseum-h-013-rekor","colosseum-u-005-sros2"],"modules":[{"id":"colosseum-a-002","modules":["persistence","credential-stores","evidence-tampering","lolbin-download","privilege-surface","minidump","dotnet-deserialization"]},{"id":"colosseum-d-022","modules":["minidump"]},{"id":"colosseum-f-033","modules":["dotnet-deserialization"]}],"depth":2,"window":48};

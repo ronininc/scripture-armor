@@ -53,7 +53,7 @@ test('loop: finds more on later passes, stops after clean passes, never changes 
     assert.equal(r.coverage.tools.registered, 274);
     assert.equal(r.coverage.tools.ran + r.coverage.tools.skipped.length + r.coverage.tools.failed.length, 274);
     assert.deepEqual(r.coverage.tools.skipped.map((t) => t.id).sort(), ['binary-analysis', 'execution-pass']);
-    assert.ok(r.coverage.tools.traceOnly > 200, 'tools that only look for hacking-tool names are counted apart');
+    assert.equal(r.coverage.tools.traceOnly, 0); assert.equal(r.coverage.tools.canFindFlaws, 272, 'every tool that reads code looks for flaws, not just for the names of hacking tools');
     assert.equal(r.coverage.files.read, 5);
     assert.ok(r.ruledOut.some((x) => x.cls === 'xxe'));
     assert.ok(new Set(r.findings.map((f) => f.id)).size === r.findings.length);

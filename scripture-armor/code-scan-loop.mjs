@@ -219,5 +219,5 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const r = await runCodeScan({ source: folderSource(path.resolve(dir)), minutes: opt('--minutes', 15), ...(opt('--boxes', 0) ? { boxes: opt('--boxes', 0) } : {}), cleanPasses: opt('--clean', 2), signal: ac.signal, onProgress: (p) => process.stderr.write(`\rpass ${p.pass} (${p.setting}) ${p.filesRead}/${p.filesTotal} files, ${p.findings} found   `) });
   process.stderr.write('\n');
   if (rest.includes('--json')) console.log(JSON.stringify(r, null, 2));
-  else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail}`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}; ${c.tools.canFindFlaws} can find flaws, ${c.tools.traceOnly} only look for traces of hacking tools.`); }
+  else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail}`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}, ${c.tools.traceOnly ? `${c.tools.canFindFlaws} of them looking for flaws` : 'each looking for its own kind of flaw'}.`); }
 }

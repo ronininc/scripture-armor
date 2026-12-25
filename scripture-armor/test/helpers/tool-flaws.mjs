@@ -82,7 +82,8 @@ export function sweep(folder, tools) {
 }
 export function heldOut(id, checks, samples) {
   const r = { found: 0, missed: [], quiet: 0, alarms: [] };
-  for (const s of samples.bad || []) if (find(checks, s).length) r.found++; else r.missed.push(`${id} ${s[0]}: ${s[2] ?? ''}`);
+  // Found means pointed at: within three lines of the planted flaw, not just somewhere in the file.
+  for (const s of samples.bad || []) { const got = find(checks, s); if (got.some((f) => Math.abs(f.line - s[2]) <= 3)) r.found++; else r.missed.push(`${id} ${s[0]} line ${s[2]}: ${show(got)}`); }
   for (const s of samples.good || []) { const got = find(checks, s); if (got.length) r.alarms.push(`${id} ${s[0]}: ${show(got)}`); else r.quiet++; }
   return r;
 }

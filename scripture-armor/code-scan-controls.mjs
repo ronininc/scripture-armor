@@ -111,7 +111,7 @@ export function attachCodeScan({ q, call, document, navigator, location }) {
     const d = await post({ action: 'results' }); paintProgram(d.program);
     const root = q('#csReports'), cov = q('#csCoverage'); root.replaceChildren(); cov.replaceChildren(); if (!d.result) return;
     const c = d.result.coverage, add = (t) => cov.append(el('p', t));
-    add(`Files read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}. ${c.tools.canFindFlaws} of those can find flaws; ${c.tools.traceOnly} only look for traces of hacking tools.`);
+    add(`Files read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}, ${c.tools.traceOnly ? `${c.tools.canFindFlaws} of them looking for flaws` : 'each looking for its own kind of flaw'}.`);
     for (const t of c.tools.skipped) add(`Not run: ${t.name}. ${t.reason}`);
     if (c.files.notRead.length) add('Not read: ' + c.files.notRead.slice(0, 20).map((f) => `${f.file} (${f.reason})`).join('; '));
     if (c.files.skipped.length) add('Skipped: ' + c.files.skipped.slice(0, 20).map((f) => `${f.file} (${f.reason})`).join('; '));

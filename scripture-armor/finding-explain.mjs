@@ -556,6 +556,52 @@ Object.assign(TEMPLATES, {
   },
 });
 
+// --- Execution pass: flaws the program's own run gave away (sandbox-execute.mjs) ---
+
+const STARTED = 'Starting it was enough. Armor gave it no input and no network.';
+Object.assign(TEMPLATES, {
+  'run-memory-fault': {
+    what: 'The program crashed because it used memory that does not belong to it.',
+    trigger: STARTED,
+    effect: 'At the least, the program can be made to stop. Some memory bugs also let crafted input take over the program; this run does not show which kind this is.',
+  },
+  'run-memory-damage': {
+    what: 'The program damaged its own memory, for example by freeing it twice or writing past its end, and the system or a memory checker caught it.',
+    trigger: STARTED,
+    effect: 'Damaged memory is how crafted input takes over a program. This run shows the damage, not whether someone can steer it.',
+  },
+  'run-crash': {
+    what: 'The program stopped itself at a problem it did not handle.',
+    trigger: 'Starting it inside the sandbox, where it has no network and almost no files. Outside the sandbox the same problem may not come up.',
+    effect: 'Anyone who can cause the same problem can stop the program.',
+  },
+  'run-prints-secret': {
+    what: 'The program wrote a password, key or token to its output.',
+    trigger: STARTED,
+    effect: 'Output is kept in logs, terminals and screenshots. Everyone who can read those can use the secret.',
+  },
+  'run-file-anyone-can-change': {
+    what: 'The program wrote a file and let every user of the computer change it.',
+    trigger: STARTED,
+    effect: 'Another user, or another program, can change what this one later reads or runs.',
+  },
+  'run-key-anyone-can-read': {
+    what: 'The program wrote a private key into a file that other users of the computer can open.',
+    trigger: STARTED,
+    effect: 'Whoever copies the key can act as this program or its owner.',
+  },
+  'run-file-runs-as-owner': {
+    what: 'The program wrote a file that always runs with the rights of the person who owns it, whoever starts it.',
+    trigger: STARTED,
+    effect: 'A flaw in that file gives any user of the computer the rights of its owner.',
+  },
+  'run-library-from-anywhere': {
+    what: 'The program asked for a library by name only, so the system looks for it in the folder the program is started from.',
+    trigger: STARTED,
+    effect: 'Someone who can put a file with that name in such a folder gets their own code run inside this program.',
+  },
+});
+
 // --- Little Brother enrichment ---
 
 Object.assign(TEMPLATES, {

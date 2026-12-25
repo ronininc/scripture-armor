@@ -22,7 +22,7 @@ export function buildMobileTools() {
     const exported = [], head = [];
     const key = (spec) => { if (spec.startsWith('node:')) return spec; const to = path.posix.join(path.posix.dirname(rel), spec); if (to === STUBBED) return 'agnostic-review.mjs'; add(to); return to; };
     const src = read(rel).replace(/^#!.*\n/, '')
-      .replace(/^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[^\n]*$/gm, (_, what, spec) => { const k = JSON.stringify(key(spec)); head.push(what.startsWith('{') ? `const {${names(what.slice(1, -1)).map(([a, b]) => (b ? `${a}:${b}` : a)).join(',')}}=M[${k}];` : `const ${what}=M[${k}].default;`); return ''; })
+      .replace(/^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[^\n]*$/gm, (_, what, spec) => { const k = JSON.stringify(key(spec)); const whole = /^\*\s+as\s+([A-Za-z_$][\w$]*)$/.exec(what); head.push(what.startsWith('{') ? `const {${names(what.slice(1, -1)).map(([a, b]) => (b ? `${a}:${b}` : a)).join(',')}}=M[${k}];` : whole ? `const ${whole[1]}=M[${k}];` : `const ${what}=M[${k}].default;`); return ''; })
       .replace(/^export\s*\{([^}]*)\};?\s*$/gm, (_, l) => { for (const [a, b] of names(l)) exported.push([b || a, a]); return ''; })
       .replace(/^export\s+((?:async\s+)?function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm, (_, kind, name) => { exported.push([name, name]); return `${kind} ${name}`; })
       .replace(/\bimport\.meta\.url\b/g, JSON.stringify('mem:/' + rel))
