@@ -23,7 +23,7 @@ function walk(root, rel = '') {
     const r = rel ? rel + '/' + e.name : e.name;
     const abs = path.join(root, r);
     let st; try { st = fs.lstatSync(abs); } catch { continue; }
-    out.push({ rel: r, abs, st, name: e.name });
+    out.push({ rel: r, low: r.toLowerCase(), abs, st, name: e.name });
     if (st.isDirectory() && !st.isSymbolicLink()) out.push(...walk(root, r));
   }
   return out;
@@ -148,7 +148,7 @@ function collectSudoers() {
 // Read one file through EOF and hand it over piece by piece. The descriptor is
 // opened once, never follows a symlink, and must still identify the file after
 // reading.
-function readThrough(file, piece, wanted = () => true) {
+function readThrough(file, piece) {
   const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const fd = fs.openSync(file.abs, flags);
   const identity = s => [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs, s.nlink].join(':');
@@ -164,9 +164,9 @@ function readThrough(file, piece, wanted = () => true) {
       if (!n) break;
       size += BigInt(n);
       if (size > before.size) throw new Error('File grew during scan');
-      if (wanted()) piece(decoder.write(buffer.subarray(0, n)));
+      piece(decoder.write(buffer.subarray(0, n)));
     }
-    if (wanted()) piece(decoder.end());
+    piece(decoder.end());
     if (size !== before.size || identity(before) !== identity(fs.fstatSync(fd, { bigint: true })))
       throw new Error('File changed during scan');
   } finally {
@@ -175,40 +175,79 @@ function readThrough(file, piece, wanted = () => true) {
   }
 }
 
-/** One batch of files, read once for all analyzers that look at it. */
-export function openTree(root) {
-  const files = walk(root), read = new Map();
-  return {
-    files,
-    pieces(file) {
-      if (!read.has(file)) { const list = []; try { readThrough(file, (text) => list.push({ text, lower: text.toLowerCase() })); read.set(file, list); } catch (error) { read.set(file, error); } }
-      const got = read.get(file); if (got instanceof Error) throw got; return got;
-    },
-  };
+const lowered = (list) => (list || []).map((s) => String(s).toLowerCase());
+// Two kinds of analyzer look for the same three marks.
+const sortOf = (kind) => (kind === 'credential-exposure' ? 'secret-scan' : kind);
+const WORDS = [...new Set(PROFILES.profiles.flatMap((p) => lowered(p.stringIndicators)))], LONGEST = Math.max(...WORDS.map((w) => w.length));
+const KINDS = [...new Set(PROFILES.profiles.map((p) => sortOf(p.kind)))];
+
+// Every three letters in a row are a number below 32768 (some groups share one). The groups that stand in a text are
+// noted once. A word with a group that is not among them cannot be in the text, and that is nearly every word, so only
+// a few are searched for.
+const GROUPS = new Map(WORDS.map((w) => [w, Array.from({ length: w.length - 2 }, (_, i) => [0, 1, 2].reduce((g, j) => g << 5 | w.charCodeAt(i + j) & 31, 0))]));
+function asker(text) {
+  const there = new Uint8Array(32768);
+  for (let i = 0, g = 0; i < text.length; i++) { g = (g << 5 | text.charCodeAt(i) & 31) & 32767; there[g] = 1; }
+  return (word) => (GROUPS.get(word) || []).every((g) => there[g]) && text.includes(word);
 }
 
-// Look for literal indicators through EOF, in the file or in pieces read before.
-function scanLiteralContents(file, indicators, profile, pieces) {
-  const pending = new Set(indicators);
-  const found = new Set();
-  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
-  let carry = '', text = '';
-  const bufferText = file.st.size < BUFFERED_LIMIT;
-  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
-  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
-  function inspect(chunk, lower = null) {
-    if (bufferText) text += chunk;
-    specialized?.feed(chunk);
-    sudo?.feed(chunk);
-    if (!pending.size) return;
-    const view = carry + (lower ?? chunk.toLowerCase());
-    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
-    carry = carryLimit ? view.slice(-carryLimit) : '';
+// The fixed marks one kind of analyzer looks for in a file of ordinary size, in the order they are reported. `has` asks
+// for a word that every match holds, so in most files no pattern has to be tried.
+function marksIn(kind, { rel, low }, text, has) {
+  const any = (...words) => words.some(has), starts = (...heads) => heads.some((h) => text.startsWith(h));
+  // The path and the text are read as one; a word can begin in the one and end in the other.
+  const inBoth = (re, ...words) => re.test(rel + text.slice(0, 8)) || (any(...words) && re.test(text));
+  switch (kind) {
+    case 'secret-scan': return [any('private key-----') && PRIVATE_KEY.test(text) && 'private', any('akia') && AWS_KEY.test(text) && 'aws',
+      any('passw', 'secret', 'token', 'apikey', 'api_key', 'api-key') && SECRET_VALUE.test(text) && 'secret'];
+    case 'forensic': return [(low.endsWith('.dmp') || starts('MDMP', '\x7fELF', 'MZ')) && 'forensic'];
+    case 'sbom': return [/(package\.json|go\.mod|cargo\.toml|requirements\.txt|pom\.xml|sbom)/i.test(rel) && 'sbom'];
+    case 'attack-definition': return [(/\.(ya?ml|json|md)$/i.test(rel) ? /attack[_-]?technique|\bT\d{4}(?:\.\d{3})?\b/i.test(text) : any('attack') && /attack[_-]?technique/i.test(text)) && 'attack'];
+    case 'report-template': return [inBoth(/report|template|finding/i, 'report', 'template', 'finding') && 'report'];
+    case 'lsass-indicator': return [(starts('MDMP') || inBoth(/lsass/i, 'lsass')) && 'lsass'];
+    case 'graphql-schema': return [(/\.(graphql|gql)$/i.test(rel) || (any('__schema', 'introspection', 'query') && /__schema|introspection|type\s+Query/i.test(text))) && 'graphql'];
+    case 'ike-config': return [(/ipsec|ike/i.test(rel) || (any('ikev2', 'ike2', 'ipsec', 'conn') && /ikev?2|ipsec|conn\s+\S+/i.test(text))) && 'ike'];
+    case 'snmp-config': return [(/snmp/i.test(rel) || (any('community') && /(ro|rw)?community\b/i.test(text))) && 'snmp'];
+    default: return [];
   }
-  if (pieces) for (const p of pieces) inspect(p.text, p.lower);
-  else readThrough(file, inspect, () => bufferText || pending.size || specialized);
-  specialized?.feed('',true);
-  return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
+}
+
+// Go through one file once, for every analyzer that will ask: which of the words stand in it, the marks for each kind,
+// and what it says about sudo. A file of a megabyte or more is looked at in pieces and never held as a whole.
+function look(file, words, kinds) {
+  const found = new Set(), marks = {}, whole = file.st.size < BUFFERED_LIMIT, sudo = kinds.includes('sudoers') || file.low.includes('sudoers');
+  const search = (view) => { const has = asker(view); for (const w of words) if (!found.has(w) && has(w)) found.add(w); return has; };
+  let parsed = null, hits = null;
+  if (whole) {
+    let text = '';
+    readThrough(file, (piece) => { text += piece; });
+    const has = search(text.toLowerCase());
+    for (const kind of kinds) marks[kind] = marksIn(kind, file, text, has).filter(Boolean);
+    if (sudo) parsed = parseSudoers(text);
+  } else {
+    const signals = kinds.map((kind) => [kind, streamingSignals(kind, file.name, file.rel)]), lines = sudo ? collectSudoers() : null;
+    let carry = '';
+    readThrough(file, (piece) => {
+      const view = carry + piece.toLowerCase(); search(view); carry = view.slice(1 - LONGEST);
+      for (const [, s] of signals) s.feed(piece);
+      lines?.feed(piece);
+    });
+    for (const [kind, s] of signals) { s.feed('', true); marks[kind] = [...s.found]; }
+    if (lines) parsed = lines.finish();
+  }
+  return { words: found, marks, whole, sudo: () => (hits ??= parsed && auditParsed(parsed, { file: file.rel })) };
+}
+
+/** One batch of files, each gone through once for all analyzers that look at it. */
+export function openTree(root) {
+  const files = walk(root), seen = new Map();
+  return {
+    files,
+    look(file) {
+      if (!seen.has(file)) { let got; try { got = look(file, WORDS, KINDS); } catch (error) { got = error; } seen.set(file, got); }
+      const got = seen.get(file); if (got instanceof Error) throw got; return got;
+    },
+  };
 }
 
 function finding(id, severity, file, detail) {
@@ -219,103 +258,49 @@ export function profileById(id) {
   return (PROFILES.profiles || []).find((p) => p.id === id) || null;
 }
 
-/** `tree` is a shared openTree(root); without it every file is read for this analyzer alone. */
+// What is said about each mark: finding, severity, and the wording for a whole file and for one read in pieces.
+const SAYS = {
+  private: ['boxed-private-key-header', 'high', 'Private-key header found in a boxed artifact. The key material is not copied out.', 'Private-key header detected. No key material was copied out.'],
+  aws: ['boxed-cloud-key-id', 'high', 'Cloud access-key identifier pattern found in a boxed artifact. The secret value is not copied out.', 'Cloud access-key identifier pattern detected. No value was copied out.'],
+  secret: ['boxed-plaintext-secret-key', 'high', 'Plaintext secret assignment found in a boxed artifact. The value is not copied out.', 'Plaintext secret assignment detected. No value was copied out.'],
+  forensic: ['boxed-forensic-artifact', 'info', 'Forensic or binary artifact present in the box. Metadata only; the sample was not executed.', 'Forensic or binary artifact present. Nothing was executed.'],
+  sbom: ['boxed-sbom-manifest', 'info', 'Dependency or SBOM manifest present in the box for static inspection.', 'Dependency manifest present for static review.'],
+  attack: ['boxed-attack-definition', 'info', 'ATT&CK technique definition or YAML artifact found in the box. Read locally; nothing was executed.', 'Technique definition artifact found. Nothing was executed.'],
+  report: ['boxed-report-template', 'info', 'Report or finding template artifact found in the box. No reporting server was started.', 'Report template artifact found. No server was started.'],
+  lsass: ['boxed-lsass-indicator', 'moderate', 'LSASS-related indicator found in a boxed artifact. No dump binary was run and no credential value was read out.', 'LSASS-related indicator found. No credential value was read out.'],
+  graphql: ['boxed-graphql-schema', 'info', 'GraphQL schema or introspection artifact found in the box. No Burp or Gradle runtime was used.', 'GraphQL schema marker found. No network was used.'],
+  ike: ['boxed-ike-config', 'info', 'IKE/IPsec configuration or capture artifact found in the box. No scanner binary was run and no network was used.', 'IKE/IPsec configuration marker found. No network was used.'],
+  snmp: ['boxed-snmp-config', 'moderate', 'SNMP configuration or community-string directive found in a boxed artifact. The community value is not copied out.', 'SNMP configuration marker found. No value was copied out.'],
+};
+
 // A sudo rule is read properly, so its line and its repair are known. Something missing from the file is shown on its first line.
 const sudoFinding = (hit, file) => ({ ...finding('boxed-sudoers-' + hit.rule, hit.severity, file, hit.detail), line: Number(/:(\d+)$/.exec(hit.location)?.[1]) || 1, fix: hit.fix });
 
+/** `tree` is a shared openTree(root); without it every file is read for this analyzer alone. */
 export function analyzeBoxedTree(root, profileId, tree = null) {
   const profile = profileById(profileId);
   if (!profile) return [finding('boxed-defense-unknown-profile', 'low', profileId || '', 'No defensive profile is registered for this boxed analyzer.')];
-  const files = tree?.files ?? walk(root);
-  const out = [];
-  const names = (profile.filenameIndicators || []).map((s) => String(s).toLowerCase());
-  const strings = (profile.stringIndicators || []).map((s) => String(s).toLowerCase());
+  const files = tree?.files ?? walk(root), kind = sortOf(profile.kind), names = lowered(profile.filenameIndicators), strings = lowered(profile.stringIndicators), out = [];
 
   for (const f of files) {
     if (!f.st.isFile()) continue;
-    const lowerName = f.name.toLowerCase();
-    const relLower = f.rel.toLowerCase();
-    for (const ind of names) {
-      if (lowerName.includes(ind) || relLower.includes(ind)) {
-        out.push(finding('boxed-filename-indicator', 'moderate', f.rel, `${profile.replaces} artifact name indicator "${ind}" in a boxed file. Static inspection only.`));
-      }
-    }
-    let scanned;
+    for (const ind of names) if (f.low.includes(ind)) out.push(finding('boxed-filename-indicator', 'moderate', f.rel, `${profile.replaces} artifact name indicator "${ind}" in a boxed file. Static inspection only.`));
+    let seen;
     try {
-      scanned = scanLiteralContents(f, strings, profile, tree?.pieces(f));
+      seen = tree ? tree.look(f) : look(f, strings, [kind]);
     } catch {
       out.push(finding('boxed-content-not-verified', 'moderate', f.rel, 'The file could not be verified through EOF. No clean result is issued.'));
       continue;
     }
-    for (const ind of strings) {
-      if (scanned.indicators.has(ind)) {
-        out.push(finding('boxed-string-indicator', 'moderate', f.rel, `${profile.replaces} artifact string indicator present in boxed text. Static inspection only.`));
-      }
+    for (const ind of strings) if (seen.words.has(ind)) out.push(finding('boxed-string-indicator', 'moderate', f.rel, `${profile.replaces} artifact string indicator present in boxed text. Static inspection only.`));
+    const marks = seen.marks[kind].map((m) => finding(SAYS[m][0], SAYS[m][1], f.rel, SAYS[m][seen.whole ? 2 : 3])), sudo = [];
+    if (kind === 'sudoers' || f.low.includes('sudoers')) {
+      const hits = seen.sudo();
+      if (hits) for (const hit of hits) sudo.push(sudoFinding(hit, f.rel));
+      else sudo.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel, 'Text was checked through EOF. Sudoers exceeds bounded logical-line or rule limits.'));
     }
-    const text = scanned.text;
-    if (text === null) {
-      const signals = {
-        private:['boxed-private-key-header','high','Private-key header detected. No key material was copied out.'],
-        aws:['boxed-cloud-key-id','high','Cloud access-key identifier pattern detected. No value was copied out.'],
-        secret:['boxed-plaintext-secret-key','high','Plaintext secret assignment detected. No value was copied out.'],
-        forensic:['boxed-forensic-artifact','info','Forensic or binary artifact present. Nothing was executed.'],
-        sbom:['boxed-sbom-manifest','info','Dependency manifest present for static review.'],
-        attack:['boxed-attack-definition','info','Technique definition artifact found. Nothing was executed.'],
-        report:['boxed-report-template','info','Report template artifact found. No server was started.'],
-        lsass:['boxed-lsass-indicator','moderate','LSASS-related indicator found. No credential value was read out.'],
-        graphql:['boxed-graphql-schema','info','GraphQL schema marker found. No network was used.'],
-        ike:['boxed-ike-config','info','IKE/IPsec configuration marker found. No network was used.'],
-        snmp:['boxed-snmp-config','moderate','SNMP configuration marker found. No value was copied out.'],
-      };
-      for (const key of scanned.signals) out.push(finding(...signals[key].slice(0,2), f.rel, signals[key][2]));
-      if (profile.kind === 'sudoers' || /sudoers/.test(relLower)) {
-        if (scanned.sudo) {
-          for (const hit of auditParsed(scanned.sudo, { file:f.rel }))
-            out.push(sudoFinding(hit, f.rel));
-        } else {
-          out.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel,
-            'Text was checked through EOF. Sudoers exceeds bounded logical-line or rule limits.'));
-        }
-      }
-      continue;
-    }
-    if (profile.kind === 'secret-scan' || profile.kind === 'credential-exposure') {
-      if (PRIVATE_KEY.test(text)) out.push(finding('boxed-private-key-header', 'high', f.rel, 'Private-key header found in a boxed artifact. The key material is not copied out.'));
-      if (AWS_KEY.test(text)) out.push(finding('boxed-cloud-key-id', 'high', f.rel, 'Cloud access-key identifier pattern found in a boxed artifact. The secret value is not copied out.'));
-      if (SECRET_VALUE.test(text)) out.push(finding('boxed-plaintext-secret-key', 'high', f.rel, 'Plaintext secret assignment found in a boxed artifact. The value is not copied out.'));
-    }
-    if (profile.kind === 'sudoers' || /sudoers/.test(relLower) || lowerName === 'sudoers') {
-      const parsed = parseSudoers(text);
-      for (const hit of auditParsed(parsed, { file: f.rel })) {
-        out.push(sudoFinding(hit, f.rel));
-      }
-    }
-    if (profile.kind === 'forensic' && (lowerName.endsWith('.dmp') || text.startsWith('MDMP') || text.startsWith('\x7fELF') || text.startsWith('MZ'))) {
-      out.push(finding('boxed-forensic-artifact', 'info', f.rel, 'Forensic or binary artifact present in the box. Metadata only; the sample was not executed.'));
-    }
-    if (profile.kind === 'sbom' && /(package\.json|go\.mod|cargo\.toml|requirements\.txt|pom\.xml|sbom)/i.test(f.rel)) {
-      out.push(finding('boxed-sbom-manifest', 'info', f.rel, 'Dependency or SBOM manifest present in the box for static inspection.'));
-    }
-    if (profile.kind === 'attack-definition' && (/\.(ya?ml|json|md)$/i.test(f.rel) || /attack[_-]?technique/i.test(text))) {
-      if (/attack[_-]?technique|\bT\d{4}(?:\.\d{3})?\b/i.test(text)) {
-        out.push(finding('boxed-attack-definition', 'info', f.rel, 'ATT&CK technique definition or YAML artifact found in the box. Read locally; nothing was executed.'));
-      }
-    }
-    if (profile.kind === 'report-template' && /(report|template|finding)/i.test(f.rel + text)) {
-      out.push(finding('boxed-report-template', 'info', f.rel, 'Report or finding template artifact found in the box. No reporting server was started.'));
-    }
-    if (profile.kind === 'lsass-indicator' && (/lsass/i.test(f.rel + text) || text.startsWith('MDMP'))) {
-      out.push(finding('boxed-lsass-indicator', 'moderate', f.rel, 'LSASS-related indicator found in a boxed artifact. No dump binary was run and no credential value was read out.'));
-    }
-    if (profile.kind === 'graphql-schema' && (/__schema|introspection|type\s+Query/i.test(text) || /\.(graphql|gql)$/i.test(f.rel))) {
-      out.push(finding('boxed-graphql-schema', 'info', f.rel, 'GraphQL schema or introspection artifact found in the box. No Burp or Gradle runtime was used.'));
-    }
-    if (profile.kind === 'ike-config' && (/ikev?2|ipsec|conn\s+\S+/i.test(text) || /ipsec|ike/i.test(f.rel))) {
-      out.push(finding('boxed-ike-config', 'info', f.rel, 'IKE/IPsec configuration or capture artifact found in the box. No scanner binary was run and no network was used.'));
-    }
-    if (profile.kind === 'snmp-config' && (/(ro|rw)?community\b/i.test(text) || /snmp/i.test(f.rel))) {
-      out.push(finding('boxed-snmp-config', 'moderate', f.rel, 'SNMP configuration or community-string directive found in a boxed artifact. The community value is not copied out.'));
-    }
+    // Sudo rules come after what was found in pieces and after secrets, before every other mark.
+    for (const x of seen.whole && kind !== 'secret-scan' ? [sudo, marks] : [marks, sudo]) for (const y of x) out.push(y);
   }
 
   if (!out.length) {
