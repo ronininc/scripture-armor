@@ -164,6 +164,7 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
   } finally { clearTimeout(alarm); fs.rmSync(stageRoot, { recursive: true, force: true }); }
 
   const findings = [...found.values()].sort((a, b) => RANK[b.severity] - RANK[a.severity] || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
+  const nameOf = new Map(tools.map((t) => [t.id, t.displayName])); for (const f of findings) f.foundBy = [...new Set(f.tools.map((id) => nameOf.get(id) || id))];
   const changed = source.list().filter((f) => firstStamp.has(f.name) && firstStamp.get(f.name) !== f.stamp).map((f) => f.name);
   const hit = new Set(findings.map((f) => f.cls)), realFailed = [...failed].filter(([id]) => !ran.has(id)).map(([id, reason]) => ({ id, reason }));
   const never = [...plan.natives, ...plan.profiles, ...plan.modules.map((m) => m.id)].filter((id) => !ran.has(id) && !failed.has(id)).map((id) => ({ id, reason: 'The scan ended before this tool finished a batch.' }));
@@ -219,5 +220,5 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const r = await runCodeScan({ source: folderSource(path.resolve(dir)), minutes: opt('--minutes', 15), ...(opt('--boxes', 0) ? { boxes: opt('--boxes', 0) } : {}), cleanPasses: opt('--clean', 2), signal: ac.signal, onProgress: (p) => process.stderr.write(`\rpass ${p.pass} (${p.setting}) ${p.filesRead}/${p.filesTotal} files, ${p.findings} found   `) });
   process.stderr.write('\n');
   if (rest.includes('--json')) console.log(JSON.stringify(r, null, 2));
-  else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail}`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}, ${c.tools.traceOnly ? `${c.tools.canFindFlaws} of them looking for flaws` : 'each looking for its own kind of flaw'}.`); }
+  else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail} (${f.foundBy.join(', ')})`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}, ${c.tools.traceOnly ? `${c.tools.canFindFlaws} of them looking for flaws` : 'each looking for its own kind of flaw'}.`); }
 }

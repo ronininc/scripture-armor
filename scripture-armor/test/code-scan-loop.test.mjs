@@ -47,6 +47,7 @@ test('loop: finds more on later passes, stops after clean passes, never changes 
     const has = (cls, file, line) => r.findings.find((f) => f.cls === cls && f.file === file && (!line || f.line === line));
     assert.ok(has('sql-injection', 'db.py', 4) && has('command-injection', 'app.js', 3) && has('container-config', 'Dockerfile'), JSON.stringify(r.findings));
     assert.equal(has('sql-injection', 'db.py', 4).foundInPass, 2, 'needs the deeper setting');
+    assert.deepEqual(has('sql-injection', 'db.py', 4).foundBy, ['Source scan'], 'each finding names the tools that found it');
     assert.ok(r.passes.slice(-2).every((p) => p.full && p.newFindings === 0));
     assert.match(r.summary, /No more found by these tools in 2 clean passes/);
     assert.doesNotMatch(JSON.stringify(r), /no bugs exist|bug-free|secure\./i);

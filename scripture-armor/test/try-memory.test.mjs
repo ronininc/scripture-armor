@@ -1,36 +1,39 @@
-// Temporary: which of macOS's own memory checks notice which mistakes inside the sandbox.
+// Temporary: Guard Malloc inside the sandbox: its messages, its memory use, and ordinary programs that must stay quiet.
 import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { macExecPolicy } from '../sandbox-execute.mjs';
-test('try', { skip: process.platform !== 'darwin', timeout: 200000 }, () => {
+test('try', { skip: process.platform !== 'darwin', timeout: 300000 }, async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'try-'))), scratch = path.join(root, 'scratch'); fs.mkdirSync(scratch);
   const head = '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n';
   const P = {
-    fine: 'int main(void){char*p=malloc(100);strcpy(p,"ok");puts(p);free(p);return 0;}',
-    twice600: 'int main(void){char*volatile p=malloc(600);free(p);free(p);return 0;}',
-    twice32: 'int main(void){char*volatile p=malloc(32);free(p);free(p);return 0;}',
-    twicelater: 'int main(void){char*volatile p=malloc(600);char*volatile q=malloc(600);free(p);free(q);free(p);return 0;}',
-    past1: 'int main(void){char*volatile p=malloc(64);for(int i=0;i<=64;i++)p[i]=1;free(p);char*volatile q=malloc(64);free(q);return 0;}',
-    past40: 'int main(void){char*volatile p=malloc(64);for(int i=0;i<104;i++)p[i]=65;free(p);char*volatile q=malloc(64);char*volatile r=malloc(64);free(q);free(r);return 0;}',
-    past40big: 'int main(void){char*volatile p=malloc(5000);for(int i=0;i<5200;i++)p[i]=65;free(p);return 0;}',
-    afterwrite: 'int main(void){char*volatile p=malloc(600);free(p);p[8]=1;char*volatile q=malloc(600);free(q);return 0;}',
-    afterread: 'struct n{struct n*next;int v;};int main(void){struct n*volatile a=malloc(sizeof(struct n));a->next=malloc(sizeof(struct n));a->next->v=7;struct n*b=a->next;free(a);printf("%d\\n",a->next->v);return 0;}',
-    wrongfree: 'int main(void){char*volatile p=malloc(600);free(p+16);return 0;}',
-    stack: 'void f(int n){char b[16];for(volatile int i=0;i<n;i++)b[i]=65;puts(b);}int main(void){f(80);return 0;}',
+    'twice32.c': head + 'int main(void){char*volatile p=malloc(32);free(p);free(p);return 0;}',
+    'twice600.c': head + 'int main(void){char*volatile p=malloc(600);free(p);free(p);return 0;}',
+    'wrongfree.c': head + 'int main(void){char*volatile p=malloc(600);free(p+16);return 0;}',
+    'past1.c': head + 'int main(void){char*volatile p=malloc(64);for(int i=0;i<=64;i++)p[i]=1;free(p);return 0;}',
+    'aborts.c': head + 'int main(void){fprintf(stderr,"cannot open settings\\n");abort();}',
+    'stack.c': head + 'void f(int n){char b[16];for(volatile int i=0;i<n;i++)b[i]=65;puts(b);}int main(void){f(80);return 0;}',
+    'many.c': head + 'int main(void){for(int i=0;i<200000;i++){char*p=malloc(40);p[0]=1;}puts("done");return 0;}',
+    'churn.c': head + 'int main(void){for(int i=0;i<200000;i++){char*volatile p=malloc(40);p[0]=1;free(p);}puts("done");return 0;}',
+    'plainc.c': head + '#include <time.h>\nint cmp(const void*a,const void*b){return *(int*)a-*(int*)b;}int main(void){int*v=malloc(1001*sizeof(int));for(int i=0;i<1001;i++)v[i]=(i*7919)%1001;qsort(v,1001,4,cmp);char*s=strdup("hello world");s=realloc(s,33);strcat(s," again");time_t t=time(0);struct tm*m=localtime(&t);char b[64];strftime(b,64,"%F",m);FILE*f=fopen("out.txt","w");fprintf(f,"%s %d %s\\n",s,v[10],b);fclose(f);f=fopen("/etc/none","r");if(!f)puts("no file");free(s);free(v);return 0;}',
+    'cpp.cpp': '#include <atomic>\n#include <iostream>\n#include <map>\n#include <memory>\n#include <mutex>\n#include <regex>\n#include <sstream>\n#include <string>\n#include <thread>\n#include <vector>\nstruct A{std::atomic<int> n{0};char tail[5];std::mutex m;};int main(){std::map<std::string,std::vector<int>> m;for(int i=0;i<300;i++)m["k"+std::to_string(i%17)].push_back(i);auto p=std::make_shared<A>();std::vector<std::thread> t;for(int i=0;i<4;i++)t.emplace_back([p]{for(int j=0;j<100;j++){std::lock_guard<std::mutex> g(p->m);p->n++;}});for(auto&x:t)x.join();std::stringstream s;s<<p->n<<" "<<m.size();std::cout<<std::regex_replace(s.str(),std::regex("[0-9]+"),"n")<<std::endl;try{throw std::runtime_error("x");}catch(std::exception&e){std::cout<<e.what()<<std::endl;}return 0;}',
+    'objc.m': '#import <Foundation/Foundation.h>\nint main(void){@autoreleasepool{NSMutableDictionary*d=[NSMutableDictionary new];for(int i=0;i<200;i++)d[[NSString stringWithFormat:@"k%d",i]]=@[@(i),@"v",[NSDate date].description];NSData*j=[NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingSortedKeys error:nil];NSLog(@"%lu",(unsigned long)j.length);[j writeToFile:@"o.json" atomically:YES];dispatch_group_t g=dispatch_group_create();for(int i=0;i<8;i++)dispatch_group_async(g,dispatch_get_global_queue(0,0),^{[NSProcessInfo.processInfo.globallyUniqueString length];});dispatch_group_wait(g,DISPATCH_TIME_FOREVER);}return 0;}',
+    'swift.swift': 'import Foundation\nstruct R: Codable { var a: [String: Int]; var b: String? }\nvar r = R(a: [:], b: nil)\nfor i in 0..<300 { r.a["k\\(i)"] = i }\nlet d = try JSONEncoder().encode(r); let back = try JSONDecoder().decode(R.self, from: d)\nprint(back.a.count, "é ü 漢".uppercased(), Date().timeIntervalSince1970 > 0)\n',
   };
-  const M = { MallocScribble: '1', MallocPreScribble: '1', MallocGuardEdges: '1', MallocErrorAbort: '1', MallocCorruptionAbort: '1', MallocCheckHeapStart: '1', MallocCheckHeapEach: '1' };
-  const base = { PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch }, gm = '/usr/lib/libgmalloc.dylib';
-  console.log('TRY', os.release(), 'libgmalloc', fs.existsSync(gm));
+  const tool = { '.c': ['/usr/bin/cc'], '.cpp': ['/usr/bin/c++', '-std=c++17'], '.m': ['/usr/bin/cc', '-fobjc-arc', '-framework', 'Foundation'], '.swift': ['/usr/bin/swiftc'] };
   for (const [name, body] of Object.entries(P)) {
-    fs.writeFileSync(path.join(root, name + '.c'), head + body); const target = path.join(root, name);
-    execFileSync('/usr/bin/cc', ['-O0', '-w', '-o', target, target + '.c']);
-    const policy = macExecPolicy({ root, target }), wide = policy + '\n(allow process-exec (literal "/usr/bin/env"))';
-    const go = (label, p, args, env) => { const r = spawnSync('/usr/bin/sandbox-exec', ['-p', p, ...args], { env: { ...base, ...env }, cwd: scratch, encoding: 'utf8', timeout: 20000 }); console.log('TRY', name.padEnd(11), label.padEnd(9), String(r.status).padEnd(5), String(r.signal).padEnd(8), JSON.stringify((r.stderr || '').replace(/\s+/g, ' ').slice(0, 330))); };
-    go('plain', policy, [target], {}); go('malloc', policy, [target], M); go('nano0', policy, [target], { MallocNanoZone: '0', MallocErrorAbort: '1' });
-    go('guard', wide, ['/usr/bin/env', `DYLD_INSERT_LIBRARIES=${gm}`, 'MALLOC_STRICT_SIZE=1', target], {});
+    const src = path.join(root, name), target = src.replace(/\.\w+$/, ''), [cc, ...flags] = tool[path.extname(name)]; fs.writeFileSync(src, body);
+    execFileSync(cc, [...(cc.endsWith('swiftc') ? [] : ['-O0', '-w']), ...flags, '-o', target, src], { stdio: 'pipe' });
+    const policy = macExecPolicy({ root, target }) + '\n(allow process-exec (literal "/usr/bin/env"))';
+    for (const [label, vars] of [['plain', []], ['guard', ['DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib']]]) {
+      const t0 = Date.now(), child = spawn('/usr/bin/sandbox-exec', ['-p', policy, '/usr/bin/env', ...vars, target], { env: { PATH: '/usr/bin:/bin', HOME: scratch, TMPDIR: scratch }, cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+      let err = '', top = 0; child.stderr.on('data', (c) => { err += c; }); child.stdout.on('data', () => {});
+      const watch = setInterval(() => { try { top = Math.max(top, Number(execFileSync('/bin/ps', ['-o', 'rss=', '-p', String(child.pid)], { encoding: 'utf8' }))); } catch { /* gone */ } if (Date.now() - t0 > 20000) process.kill(-child.pid, 'SIGKILL'); }, 50);
+      const [code, signal] = await new Promise((r) => child.on('close', (...a) => r(a))); clearInterval(watch);
+      console.log('TRY', name.padEnd(12), label, String(code).padEnd(5), String(signal).padEnd(8), `${Date.now() - t0} ms`, `${Math.round(top / 1024)} MB`, JSON.stringify(label === 'guard' ? err.replace(/GuardMalloc\[\S+\]: (?: - .*|Allocations .*|version .*)\n?/g, '').slice(-420) : err.slice(-200)));
+    }
   }
   fs.rmSync(root, { recursive: true, force: true });
 });

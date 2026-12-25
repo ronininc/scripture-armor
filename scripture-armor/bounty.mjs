@@ -128,7 +128,7 @@ export function buildReports(scan, program, { username = null } = {}) {
     if (THEORY.has(f.cls)) blocked.push('Usually rejected as theoretical unless it is part of a bigger, proven problem.');
     if (alone) warnings.push('Often rejected on its own. Show a real effect on users or data.');
     if (f.confidence === 'low') warnings.push('This is only a hint. Expect it to be wrong until you have checked it.');
-    return { id: f.id, cls: f.cls, title: `${title} in ${f.file.split('/').pop()}`, type: title, cwe, vector, score: cvss(vector), how, detail: f.detail, fix: f.fix || 'Validate the value and use the safe form of this call.', locations: [...new Set(list.flatMap((x) => [`${x.file}:${x.line}`, ...(x.sink ? [`${x.sink.file}:${x.sink.line}`] : [])]))], program: program.name, username, confidence: f.confidence, blocked, warnings, status: blocked.length ? 'blocked' : 'needs-proof', proof: null };
+    return { id: f.id, cls: f.cls, title: `${title} in ${f.file.split('/').pop()}`, type: title, cwe, vector, score: cvss(vector), how, detail: f.detail, fix: f.fix || 'Validate the value and use the safe form of this call.', locations: [...new Set(list.flatMap((x) => [`${x.file}:${x.line}`, ...(x.sink ? [`${x.sink.file}:${x.sink.line}`] : [])]))], foundBy: [...new Set(list.flatMap((x) => x.foundBy || []))], program: program.name, username, confidence: f.confidence, blocked, warnings, status: blocked.length ? 'blocked' : 'needs-proof', proof: null };
   });
 }
 

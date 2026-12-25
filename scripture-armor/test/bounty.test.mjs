@@ -77,6 +77,11 @@ test('live reading refuses: unconfirmed rules, out of scope, and programs that f
   await assert.rejects(liveSource({ url: 'https://www.shop.example.com/', program: no, username: 'r', fetchBytes }), /automated/i);
 });
 
+test('a report names every tool that found the bug, once, and keeps that out of the text you send', () => {
+  const [r] = buildReports(scan([F({ foundBy: ['Source scan', 'sqlmap'] }), F({ id: 'b2', file: 'src/view.js', line: 9, sink: { file: 'src/db.js', line: 4 }, foundBy: ['sqlmap', 'Ghauri'] })]), program());
+  assert.deepEqual(r.foundBy, ['Source scan', 'sqlmap', 'Ghauri']); assert.doesNotMatch(renderReport(r), /Ghauri/); assert.deepEqual(buildReports(scan([F()]), program())[0].foundBy, []);
+});
+
 test('one report per bug, each fitted to the rules, none ready before a person proves it', () => {
   const reports = buildReports(scan([F(), F({ id: 'a2', line: 9, sink: { file: 'src/lib.js', line: 3 } }), F({ id: 'a3', file: 'src/x.js', sink: { file: 'src/lib.js', line: 3 } }), F({ id: 'b', cls: 'open-redirect', severity: 'medium', line: 7 }), F({ id: 'c', cls: 'quantum-crypto', severity: 'medium', line: 8 })]), program(), { username: 'ronin' });
   assert.equal(reports.filter((r) => r.cls === 'sql-injection').length, 2, 'two callers of one broken helper are one bug');
