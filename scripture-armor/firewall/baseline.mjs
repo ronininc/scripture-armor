@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'policy');
 export const BUNDLED = Object.freeze({
-  policy: { file: 'baseline-policy.v2.json', sha256: '1e8a70d2fe2e26713c76d373f9752e3d94146653e77906f1eda0a051c2ee0b59' },
+  policy: { file: 'baseline-policy.v2.json', sha256: 'a68103b82efa2380f1f2bea46af3be9bc94d9bdf6553254748613d5a52832ffb' },
   feed: { file: 'test-blocklist-feed.json', sha256: 'b7f901c83af5182e1ba81f762b8260038fba4b8c32cdee66b722970c921bd22b' },
 });
 

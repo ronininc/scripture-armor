@@ -16,6 +16,7 @@ import {createFirewallBridge} from './firewall-bridge.mjs';
 import {checkForUpdates, stageUpdate} from './updater.mjs';
 import {purgeFlaggedFiles, targetsFromReviewFindings, PURGE_CONFIRM_TOKEN} from './purge.mjs';
 import {recordBlocklistVerdicts, readBlocklistLog} from './blocklist-feed.mjs';
+import {renewPfAnchorIfOlder} from './pf-anchor-reload.mjs';
 import {attachExplanation} from './finding-explain.mjs';
 import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
@@ -1231,7 +1232,7 @@ if (options.autoInstallFirewall === true && process.platform === 'darwin') {
       catch (error) { console.error('Firewall status refresh: ' + error.message); }
       finally { refreshing = false; }
     };
-    void firewall.installOnLaunch().then(refresh);
+    void firewall.installOnLaunch().then(refresh).then(() => { if (firewallState?.installationFilesPresent) renewPfAnchorIfOlder({ identityDir }); });
     const timer = setInterval(refresh, 5000);
     timer.unref();
     server.once('close', () => clearInterval(timer));

@@ -213,24 +213,24 @@ test('local-first: bundled baseline applies with NO server, receipt, enrollment 
   const store = createPolicyStore({ profileDir: dir, keyset: PRODUCTION_ISSUER_KEYSET, deviceFingerprint: dev.fingerprint });
   const a = fakeAdapter();
   const r = await store.applyLocal(bundledBaseline(), { adapter: a });
-  assert.deepEqual([r.applied, r.source, a.current], [true, 'bundled-baseline', 'p1.f1']);
+  assert.deepEqual([r.applied, r.source, a.current], [true, 'bundled-baseline', `p${BASELINE.revision}.f1`]);
   const b = fakeAdapter();
   const boot = store.restore({ adapter: b });
-  assert.deepEqual([boot.restored, boot.source, b.current], [true, 'bundled-baseline', 'p1.f1']);
+  assert.deepEqual([boot.restored, boot.source, b.current], [true, 'bundled-baseline', `p${BASELINE.revision}.f1`]);
 });
 
 test('local-first: owner edit works offline and while lapsed/revoked, needs local owner authorization, is monotonic and tamper-evident', async (t) => {
   const { dir, store, bundle } = storeSetup(t); const a = fakeAdapter();
   await store.applyLocal(bundledBaseline(), { adapter: a });
-  const edit = { ...bundledBaseline(), source: 'owner-edit', policy: { ...BASELINE, revision: 2, rules: [...BASELINE.rules, { id: 'owner-allow-ssh', direction: 'inbound', action: 'allow', protocol: 'tcp', localPort: 22, comment: 'owner opened SSH' }] } };
+  const edit = { ...bundledBaseline(), source: 'owner-edit', policy: { ...BASELINE, revision: BASELINE.revision + 1, rules: [...BASELINE.rules, { id: 'owner-allow-ssh', direction: 'inbound', action: 'allow', protocol: 'tcp', localPort: 22, comment: 'owner opened SSH' }] } };
   assert.equal((await store.applyLocal(edit, { adapter: a })).reason, 'owner-authorization-required');
   const ok = await store.applyLocal(edit, { adapter: a, ownerAuthorization: { authorizedBy: 'device-owner', method: 'os-admin-prompt' } });
-  assert.deepEqual([ok.applied, a.current], [true, 'p2.f1']);
+  assert.deepEqual([ok.applied, a.current], [true, `p${BASELINE.revision + 1}.f1`]);
   assert.equal(decide(store.lastKnownGood().eff, { direction: 'inbound', family: 4, protocol: 6, remote: '198.51.100.1', localPort: 22, ctState: 'new' }).action, 'allow');
   assert.equal((await store.applyLocal(edit, { adapter: a, ownerAuthorization: { authorizedBy: 'device-owner', method: 'x' } })).reason, 'stale-revision');
   // vendor bundles stay monotonic above local edits
-  assert.equal((await store.update(bundle(2), { adapter: a, permissions: current })).reason, 'stale-revision');
-  assert.equal((await store.update(bundle(3), { adapter: a, permissions: current })).applied, true);
+  assert.equal((await store.update(bundle(BASELINE.revision + 1), { adapter: a, permissions: current })).reason, 'stale-revision');
+  assert.equal((await store.update(bundle(BASELINE.revision + 2), { adapter: a, permissions: current })).applied, true);
   // tamper the stored local entry -> boot falls back to the previous verified entry
   const f = path.join(dir, 'policy', 'previous.json');
   const prev = JSON.parse(fs.readFileSync(f, 'utf8'));

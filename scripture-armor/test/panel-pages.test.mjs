@@ -7,7 +7,7 @@ const html = renderArmorDashboard({ token: 't', logo: '', reportLogo: '', emblem
 
 test('the menu has its own LIVE, SEALED, PHONES and PERMISSIONS pages, and full pages are split by simple labels', () => {
   assert.deepEqual([...html.matchAll(/class="view-btn[^>]*>([A-Z]+)</g)].map((m) => m[1]), ['HOME', 'LIVE', 'SEALED', 'PHONES', 'PERMISSIONS', 'ACCOUNT', 'PALETTE']);
-  for (const l of ['STATUS', 'NUMBERS', 'DEVICE', 'HOW IT WORKS', 'SCAN', 'RULES', 'REPORTS', 'FEED', 'TRY IT', 'FILES', 'DECOYS', 'ALERTS', 'ACCOUNT', 'SUPPORT', 'LINKS', 'BRAIN', 'UPDATES']) assert.ok(html.includes(`data-swap="${l}"`), l);
+  for (const l of ['STATUS', 'NUMBERS', 'DEVICE', 'HOW IT WORKS', 'SCAN', 'RULES', 'REPORTS', 'TOOLS', 'FEED', 'TRY IT', 'FILES', 'DECOYS', 'ALERTS', 'ACCOUNT', 'SUPPORT', 'LINKS', 'BRAIN', 'UPDATES']) assert.ok(html.includes(`data-swap="${l}"`), l);
 });
 test('a hidden page stays hidden: RUN no longer shows under the other pages', () => { assert.match(html, /\.pane\.hidden,\.swap-off\{display:none!important\}/); });
 test('the Armor hand covers all 256 characters and ships beside the first font', () => {
