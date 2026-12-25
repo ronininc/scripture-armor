@@ -5,7 +5,8 @@
 // tool, tccutil. Armor reads the record and never writes to it, and it cannot give an app a permission.
 //
 // Limits, said on the page too: this runs while Armor is open, there is a moment between an app being given a
-// permission and Armor taking it back, and macOS has no permission at all for things like the serial number.
+// permission and Armor taking it back, and macOS has no permission at all for things like the serial number. From
+// macOS 27 on, apps can open only a small part of the record, so there Armor sees and blocks only that part.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +14,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { loadIdentity, macEqualHex } from './armor.mjs';
 
-const P = (id, label, what, services, asks = []) => Object.freeze({ id, label, what, services, asks });
+const P = (id, label, what, services, asks = [], half = '') => Object.freeze({ id, label, what, services, asks, half });
 export const PERMISSIONS = Object.freeze([
   P('contacts', 'Contacts', 'Names, numbers and addresses', ['AddressBook'], ['NSContactsUsageDescription']),
   P('calendar', 'Calendar', 'Your events and who is in them', ['Calendar'], ['NSCalendarsUsageDescription', 'NSCalendarsFullAccessUsageDescription', 'NSCalendarsWriteOnlyAccessUsageDescription']),
@@ -21,7 +22,7 @@ export const PERMISSIONS = Object.freeze([
   P('photos', 'Photos', 'Your pictures, and the place and time saved inside them', ['Photos', 'PhotosAdd'], ['NSPhotoLibraryUsageDescription', 'NSPhotoLibraryAddUsageDescription']),
   P('camera', 'Camera', 'See through the camera', ['Camera'], ['NSCameraUsageDescription']),
   P('microphone', 'Microphone', 'Listen through the microphone', ['Microphone'], ['NSMicrophoneUsageDescription']),
-  P('screen', 'Screen recording', 'See your screen, hear other apps, and read window names', ['ScreenCapture', 'AudioCapture'], ['NSScreenCaptureUsageDescription', 'NSAudioCaptureUsageDescription']),
+  P('screen', 'Screen recording', 'See your screen, hear other apps, and read window names', ['ScreenCapture', 'AudioCapture'], ['NSScreenCaptureUsageDescription', 'NSAudioCaptureUsageDescription'], 'See your screen and read window names. Armor cannot see whether it may also hear other apps.'),
   P('keyboard', 'Keyboard and mouse', 'Read what you type in other apps', ['ListenEvent']),
   P('control', 'Control this Mac', 'Click, type and read inside other apps', ['Accessibility', 'PostEvent']),
   P('automation', 'Run other apps', 'Give orders to other apps and read their answers', ['AppleEvents'], ['NSAppleEventsUsageDescription']),
@@ -42,8 +43,16 @@ export const PERMISSIONS = Object.freeze([
 ]);
 const BY_SERVICE = new Map(PERMISSIONS.flatMap((p) => p.services.map((s) => [s, p.id])));
 const BY_ID = new Map(PERMISSIONS.map((p) => [p.id, p]));
+// The record is two files: the owner's own, and one for the whole Mac. From macOS 27 on no app can open the owner's own, not
+// even with Full Disk Access (Apple's macOS 27 release notes, under TCC). Makers of similar tools find that the other one still
+// opens with it. Apple does not promise that, so it is tried and never assumed. These are the permissions kept in that one;
+// `half` is what is left of a permission that is kept in both.
+const WHOLE_MAC = new Set(['ScreenCapture', 'ListenEvent', 'Accessibility', 'PostEvent', 'SystemPolicyAllFiles']);
+const IN_REACH = new Set(PERMISSIONS.filter((p) => p.services.some((s) => WHOLE_MAC.has(s))).map((p) => p.id));
 export const OWN_BUNDLE = 'org.ronininc.scripture-armor';
+// Apple took this link away in macOS 27.3 (its release notes, under System Settings). The page above it, Privacy & Security, still opens.
 const SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles';
+const PRIVACY_URL = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension';
 const LOCATION_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices';
 
 // `tccutil reset Camera` with no app name takes the camera from EVERY app, so a name must always be there and be one.
@@ -56,22 +65,34 @@ export function resetArgs(service, app) {
 
 const run = (file, args, opts = {}) => new Promise((resolve, reject) => execFile(file, args, { timeout: 15_000, maxBuffer: 4 * 1024 * 1024, ...opts }, (e, out, err) => (e ? reject(Object.assign(e, { said: String(err || out || '').trim() })) : resolve(out))));
 
-/** What macOS has granted: [{ app, service }]. Throws { code: 'NO_ACCESS' } until Armor has Full Disk Access. */
-export async function readMacGrants({ home = os.homedir(), files } = {}) {
+/** The first number of the macOS version: 27 for 27.3.1, and 0 when macOS does not say. */
+export const macVersion = () => run('/usr/bin/sw_vers', ['-productVersion']).then((out) => Number.parseInt(out, 10) || 0, () => 0);
+
+/**
+ * What macOS has granted: [{ app, service }]. `part` reads only the list for the whole Mac, for macOS 27 and newer; an old copy
+ * of the owner's own may be left behind there and is not believed. Throws { code: 'NO_ACCESS', refused } when it could not
+ * look. Only `refused` is something Full Disk Access can help with: a list that is missing or broken stays so.
+ */
+export async function readMacGrants({ home = os.homedir(), root = '/', part = false } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const rel = 'Library/Application Support/com.apple.TCC/TCC.db', out = [];
-  for (const file of files ?? [path.join(home, rel), path.join('/', rel)]) {
-    let db;
+  for (const file of part ? [path.join(root, rel)] : [path.join(home, rel), path.join(root, rel)]) {
+    let db, refused = false;
     try {
+      // The database says the same for a file it may not open and one that is not there, so macOS is asked first.
+      try { fs.closeSync(fs.openSync(file)); } catch (e) { refused = e.code === 'EPERM' || e.code === 'EACCES'; throw e; }
       db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
-      for (const r of db.prepare('SELECT service, client, client_type, auth_value FROM access').all()) {
+      const rows = db.prepare('SELECT service, client, client_type, auth_value FROM access').all();
+      // This list only opens with Full Disk Access, and who has that is written in it. One where nobody has it is an old or empty copy.
+      if (part && !rows.some((r) => r.service === 'kTCCServiceSystemPolicyAllFiles' && Number(r.auth_value) >= 2)) throw new Error('This is not the list in use.');
+      for (const r of rows) {
         // 0 is refused and 1 is not decided. Anything above that lets the app in, "limited" too.
         if (Number(r.auth_value) < 2) continue;
         const service = String(r.service).replace(/^kTCCService/, '');
-        if (BY_SERVICE.has(service)) out.push({ app: String(r.client), service, program: Number(r.client_type) === 1 });
+        if ((part ? WHOLE_MAC : BY_SERVICE).has(service)) out.push({ app: String(r.client), service, program: Number(r.client_type) === 1 });
       }
     } catch (e) {
-      throw Object.assign(new Error('macOS will not let Armor read the permission list yet.'), { code: 'NO_ACCESS', cause: e });
+      throw Object.assign(new Error('Armor could not read macOS’s list of app permissions.'), { code: 'NO_ACCESS', refused, cause: e });
     } finally { db?.close(); }
   }
   return out;
@@ -125,10 +146,12 @@ export function createMacApps({ home = os.homedir(), roots, exec = run } = {}) {
   };
 }
 
-export function createAppPermissions({ identityDir, feed = () => {}, platform = process.platform, apps = createMacApps(), readGrants = readMacGrants, exec = run, now = Date.now, everyMs = 4000 }) {
+export function createAppPermissions({ identityDir, feed = () => {}, platform = process.platform, apps = createMacApps(), readGrants = readMacGrants, version = macVersion, exec = run, now = Date.now, everyMs = 4000 }) {
   const file = path.join(identityDir, 'app-permissions.json'), supported = platform === 'darwin';
   const icons = new Map(), refused = new Map();
-  let timer = null, busy = null, again = false, lastSweep = null, problem = null, warned = false, wasOn = false;
+  let timer = null, busy = null, again = false, lastSweep = null, problem = null, warned = false, wasOn = false, major = 0;
+  // A version newer than the ones known here is taken to be as closed as macOS 27.
+  const onlyPart = async () => (major ||= await version()) >= 27;
 
   // The list is signed with this installation's own key, so another program cannot quietly allow itself.
   const tag = (doc) => { const me = loadIdentity(identityDir); if (!me) throw new Error('Activate Scripture Armor first.'); return crypto.createHmac('sha256', Buffer.from(crypto.hkdfSync('sha256', String(me.kem_priv), '', 'armor app permissions v1', 32))).update(JSON.stringify([doc.v, doc.on, doc.allow])).digest('hex'); };
@@ -150,9 +173,9 @@ export function createAppPermissions({ identityDir, feed = () => {}, platform = 
   const leaveAlone = (g, known) => g.program || g.app === OWN_BUNDLE || !validApp(g.app) || (g.app.startsWith('com.apple.') && !known.has(g.app));
 
   async function sweepOnce() {
-    const r = rules(); if (!r.on) return;
+    const r = rules(); if (!r.on) return; const part = await onlyPart();
     const list = await apps.list(), known = new Map(list.map((a) => [a.id, a])), nameOf = (id) => known.get(id)?.name || id;
-    const due = (await readGrants()).filter((g) => !leaveAlone(g, known) && !allowed(r, g.app, BY_SERVICE.get(g.service)) && !(refused.get(g.app + ' ' + g.service)?.until > now()));
+    const due = (await readGrants({ part })).filter((g) => !leaveAlone(g, known) && !allowed(r, g.app, BY_SERVICE.get(g.service)) && !(refused.get(g.app + ' ' + g.service)?.until > now()));
     for (const g of due) {
       // The owner may have just allowed it.
       if (allowed(rules(), g.app, BY_SERVICE.get(g.service))) continue;
@@ -160,7 +183,7 @@ export function createAppPermissions({ identityDir, feed = () => {}, platform = 
       catch (e) { g.why = e.said || e.message; }
     }
     if (!due.length) return;
-    const left = new Set((await readGrants()).map((g) => g.app + ' ' + g.service)), told = new Set();
+    const left = new Set((await readGrants({ part })).map((g) => g.app + ' ' + g.service)), told = new Set();
     for (const g of due) {
       const key = g.app + ' ' + g.service, label = BY_ID.get(BY_SERVICE.get(g.service)).label;
       if (g.done && !left.has(key)) { refused.delete(key); if (!told.has(g.app + label)) { told.add(g.app + label); feed('permission-blocked', `Took ${label} back from ${nameOf(g.app)}`); } }
@@ -177,8 +200,8 @@ export function createAppPermissions({ identityDir, feed = () => {}, platform = 
 
   async function state() {
     if (!supported) return { supported: false };
-    const r = rules(), list = await apps.list(); let grants = null, reading = null;
-    try { grants = await readGrants(); } catch (e) { reading = e.code === 'NO_ACCESS' ? 'no-access' : e.message; }
+    const r = rules(), part = await onlyPart(), list = await apps.list(); let grants = null, reading = null, fda = false;
+    try { grants = await readGrants({ part }); } catch (e) { reading = e.code === 'NO_ACCESS' ? 'no-access' : e.message; fda = e.refused === true && major > 0; }
     const known = new Map(list.map((a) => [a.id, a])), rows = new Map(list.map((a) => [a.id, { id: a.id, name: a.name, installed: true, asks: a.asks }]));
     const has = new Map(), programs = new Set();
     for (const g of grants ?? []) {
@@ -190,8 +213,9 @@ export function createAppPermissions({ identityDir, feed = () => {}, platform = 
     rows.delete(OWN_BUNDLE);
     const stuck = (id, perm) => BY_ID.get(perm).services.some((s) => refused.has(id + ' ' + s));
     return {
-      supported: true, on: r.on, access: reading === null, problem: reading ?? problem, changed: r.changed === true, lastSweep,
-      permissions: PERMISSIONS.map(({ id, label, what }) => ({ id, label, what })),
+      // access: the list could be read. fda: Full Disk Access would open what can be opened. here: this macOS lets Armor see it at all.
+      supported: true, on: r.on, access: reading === null, fda, problem: reading ?? problem, changed: r.changed === true, lastSweep,
+      permissions: PERMISSIONS.map(({ id, label, what, half }) => ({ id, label, what: (part && half) || what, here: !part || IN_REACH.has(id) })),
       apps: [...rows.values()].map((a) => { const h = [...(has.get(a.id) ?? [])]; return { ...a, has: h, allowed: Object.hasOwn(r.allow, a.id) ? r.allow[a.id] : [], stuck: h.filter((p) => stuck(a.id, p)) }; }).sort((a, b) => a.name.localeCompare(b.name)),
       programs: [...programs].map((p) => path.basename(p)).sort(),
     };
@@ -199,12 +223,14 @@ export function createAppPermissions({ identityDir, feed = () => {}, platform = 
 
   async function act(input) {
     if (!supported) throw new Error('App permissions work on a Mac for now.');
-    if (input?.action === 'settings' || input?.action === 'location') { await exec('/usr/bin/open', [input.action === 'settings' ? SETTINGS_URL : LOCATION_URL]); return {}; }
+    const part = await onlyPart(), helps = major > 0 && !part; // helps: Full Disk Access opens the whole list on this version
+    const link = input?.action === 'location' ? LOCATION_URL : input?.action === 'privacy' ? PRIVACY_URL : input?.action === 'settings' ? (helps ? SETTINGS_URL : PRIVACY_URL) : null;
+    if (link) { await exec('/usr/bin/open', [link]); return {}; }
     const r = rules();
     if (input?.action === 'power') {
       if (typeof input.on !== 'boolean') throw new Error('Choose on or off.');
-      if (input.on) await readGrants().catch((e) => { throw e.code === 'NO_ACCESS' ? new Error('Give Armor Full Disk Access first, then turn this on.') : e; });
-      save({ on: input.on, allow: r.allow }); feed('permission-warning', input.on ? 'App permission blocking is on' : 'App permission blocking is off');
+      if (input.on) await readGrants({ part }).catch((e) => { throw e.code !== 'NO_ACCESS' ? e : new Error(helps && e.refused ? 'Give Armor Full Disk Access first, then turn this on.' : 'Armor cannot read macOS’s list of app permissions, so there is nothing it could block.'); });
+      save({ on: input.on, allow: r.allow }); feed('permission-warning', !input.on ? 'App permission blocking is off' : part ? `App permission blocking is on for ${IN_REACH.size} of the ${PERMISSIONS.length} permissions` : 'App permission blocking is on');
     } else if (input?.action === 'set') {
       if (!validApp(input.app) || input.app === OWN_BUNDLE) throw new Error('That is not an app on this list.');
       const picked = Array.isArray(input.permissions) ? [...new Set(input.permissions)] : [];

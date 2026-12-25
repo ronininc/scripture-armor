@@ -195,12 +195,22 @@ the next time it needs something.
   no app can hide them from other apps.
 - Command-line programs, and permissions set by a work or school profile, cannot
   be taken back. The page names them.
+- On macOS 27 and newer, most of it is out of reach. Since macOS 27, apps are no
+  longer allowed to read macOS's full list of app permissions. With Full Disk
+  Access, Armor can still see and block 4 of the 24: screen recording, keyboard
+  and mouse, control of the Mac, and all files. For the other 20 the page says
+  that it cannot see them and opens System Settings, where you can look and
+  change them yourself.
 - Mac only for now. Windows and Linux are not covered.
+
+When Armor could not read the list, the page says so. It never says that an app
+has nothing because it could not look.
 
 Your choices are signed with this installation's own key, so another program
 cannot allow itself by editing the list. The code is
 `scripture-armor/app-permissions.mjs`, and CI proves it against macOS's real
-permission record on a real Mac.
+permission record on a real Mac with macOS 15. What it does on macOS 27 is tested
+with made-up lists, not on a real one yet.
 
 ## The 274 tools, and the probe-only rule
 

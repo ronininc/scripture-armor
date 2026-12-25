@@ -5,21 +5,58 @@ import path from 'node:path';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { createIdentity } from '../armor.mjs';
-import { OWN_BUNDLE, PERMISSIONS, createAppPermissions, createMacApps, parseInfo, readMacGrants, resetArgs } from '../app-permissions.mjs';
+import { OWN_BUNDLE, PERMISSIONS, createAppPermissions, createMacApps, macVersion, parseInfo, readMacGrants, resetArgs } from '../app-permissions.mjs';
+import { PERMISSIONS_MARKUP, attachPermissions } from '../permissions-controls.mjs';
 
 const CHAT = 'app.example.chat', MEET = 'app.example.meet';
-function mac({ grants, refuse = () => false, platform = 'darwin', home } = {}) {
+function mac({ grants, refuse = () => false, platform = 'darwin', home, version = 26, readGrants, takeBack } = {}) {
   const dir = home ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perm-')), 'vault'); if (!home) createIdentity(dir);
   const m = { dir, grants: grants ?? [{ app: CHAT, service: 'AddressBook' }, { app: CHAT, service: 'Camera' }, { app: MEET, service: 'Camera' }], ran: [], said: [], blind: false, clock: Date.now() };
   m.perms = createAppPermissions({
-    identityDir: dir, platform, now: () => m.clock, feed: (type, text) => m.said.push(text),
+    identityDir: dir, platform, version: async () => version, now: () => m.clock, feed: (type, text) => m.said.push(text),
     apps: { list: async () => [{ id: CHAT, name: 'Chatter', asks: ['contacts'] }, { id: MEET, name: 'Meet Now', asks: [] }], icon: async () => 'data:image/png;base64,AA==' },
-    readGrants: async () => { if (m.blind) throw Object.assign(new Error('no'), { code: 'NO_ACCESS' }); return m.grants.map((g) => ({ ...g })); },
-    exec: async (file, args) => { m.ran.push([file, ...args]); if (args[0] === 'reset') { if (refuse(args)) throw Object.assign(new Error('failed'), { said: 'managed' }); m.grants = m.grants.filter((g) => !(g.service === args[1] && g.app === args[2])); } return ''; },
+    readGrants: readGrants ?? (async () => { if (m.blind) throw Object.assign(new Error('no'), { code: 'NO_ACCESS', refused: true }); return m.grants.map((g) => ({ ...g })); }),
+    exec: async (file, args) => { m.ran.push([file, ...args]); if (args[0] === 'reset') { if (refuse(args)) throw Object.assign(new Error('failed'), { said: 'managed' }); takeBack?.(args[1], args[2]); m.grants = m.grants.filter((g) => !(g.service === args[1] && g.app === args[2])); } return ''; },
   });
   return m;
 }
 const on = (m) => m.perms.act({ action: 'power', on: true }), row = (s, id) => s.apps.find((a) => a.id === id);
+
+// macOS keeps the list in two files: the owner's own, and one for the whole Mac. These lay them out as each macOS has them, so
+// the real reader is what gets tested. null is a file that is not there, text is a file that is not a list, and shut is what
+// macOS answers an app without Full Disk Access.
+const LIST = 'Library/Application Support/com.apple.TCC/TCC.db', ARMOR = [OWN_BUNDLE, 'SystemPolicyAllFiles'], FOUR = ['screen', 'keyboard', 'control', 'disk'];
+function writeList(file, rows) {
+  if (rows === null) return; fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (typeof rows === 'string') return fs.writeFileSync(file, rows);
+  const d = new DatabaseSync(file); d.exec('CREATE TABLE access (service TEXT, client TEXT, client_type INTEGER, auth_value INTEGER)');
+  for (const [app, service, type = 0, value = 2] of rows) d.prepare('INSERT INTO access VALUES (?,?,?,?)').run('kTCCService' + service, app, type, value);
+  d.close();
+}
+function laptop(t, version, { own = [[CHAT, 'Camera']], whole = [ARMOR, [MEET, 'Accessibility']], shut = false } = {}) {
+  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'mac-')), home = path.join(at, 'home'), files = [path.join(home, LIST), path.join(at, LIST)], open = fs.openSync;
+  t.after(() => fs.rmSync(at, { recursive: true, force: true })); writeList(files[0], own); writeList(files[1], whole);
+  if (shut) t.mock.method(fs, 'openSync', (file, ...rest) => { if (files.includes(file)) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }); return open(file, ...rest); });
+  return mac({ version, readGrants: (o) => readMacGrants({ ...o, home, root: at }), takeBack: (service, app) => { for (const f of files) if (fs.existsSync(f)) { const d = new DatabaseSync(f); d.prepare('DELETE FROM access WHERE service = ? AND client = ?').run('kTCCService' + service, app); d.close(); } } });
+}
+async function screen(state) {
+  const made = new Map(), sent = [], el = () => ({ textContent: '', value: '', dataset: {}, kids: [], classList: { add() {}, remove() {} }, append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; }, setAttribute(k, v) { this[k] = v; }, querySelector: () => null, showModal() { this.open = true; }, close() { this.open = false; } });
+  const q = (s) => { assert.ok(PERMISSIONS_MARKUP.includes(`id="${s.slice(1)}"`), s); if (!made.has(s)) made.set(s, el()); return made.get(s); };
+  const words = (e) => [e.textContent, ...e.kids.map(words)].filter(Boolean).join(' '), read = (...ids) => ids.filter((i) => !q(i).hidden).map((i) => words(q(i))).join(' ');
+  const page = attachPermissions({ q, document: { createElement: el }, call: async (_url, o) => { if (o?.body) sent.push(JSON.parse(o.body)); return o ? {} : { permissions: state }; } });
+  return look();
+  async function look() {
+    page.show(true); await new Promise(setImmediate); const open = q('#pmPop').open === true; page.show(false);
+    const need = !q('#pmNeed').hidden, body = !q('#pmBody').hidden, list = body ? q('#pmList').kids : [];
+    return {
+      open, next: (later) => { state = later; return look(); }, sent, title: read('#pmTitle'), lead: read('#pmLead'), power: read('#pmPower'), box: need ? read('#pmWhy', '#pmHow', '#pmFew') : '', steps: need && !q('#pmSteps').hidden, button: need ? read('#pmSettings') : '', rows: list.map(words), press: (id) => q(id).onclick(),
+      popup(name) { list.find((li) => words(li).includes(name)).kids[0].onclick(); const kids = q('#pmPerms').kids; return { text: kids.map(words).join(' '), switches: kids.flatMap((k) => k.kids).filter((k) => k.role === 'switch').map((k) => k.dataset.perm) }; },
+    };
+  }
+}
+const all = (p) => [p.title, p.lead, p.box, ...p.rows].join(' '), PATH = /open System Settings, click Privacy & Security, then click a permission, such as Camera/i;
+// "Nothing allowed yet" is about what the owner chose in Armor. The rest would be a claim about what macOS lets an app do.
+const claimsNothing = (p) => assert.doesNotMatch(all(p), /Nothing(?! allowed yet)|None of|blocked|not used yet|No app will lose|only if you allow/);
 
 test('nothing is touched until the owner turns blocking on', async () => {
   const m = mac(); await m.perms.sweep(); assert.deepEqual(m.ran, []);
@@ -74,11 +111,84 @@ test('other systems are told it does not work there yet', async () => {
   const m = mac({ platform: 'linux' }); assert.deepEqual(await m.perms.state(), { supported: false }); await assert.rejects(on(m), /Mac/); await m.perms.sweep(); assert.deepEqual(m.ran, []);
 });
 test('reads macOS’s own record: refused and undecided are not access, limited is', async () => {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tcc-')), 'TCC.db'), d = new DatabaseSync(f);
-  d.exec('CREATE TABLE access (service TEXT, client TEXT, client_type INTEGER, auth_value INTEGER)'); const add = d.prepare('INSERT INTO access VALUES (?,?,?,?)');
-  add.run('kTCCServiceCamera', 'a.no', 0, 0); add.run('kTCCServiceCamera', 'a.unknown', 0, 1); add.run('kTCCServiceCamera', 'a.yes', 0, 2); add.run('kTCCServicePhotos', 'a.some', 0, 3); add.run('kTCCServiceLiverpool', 'a.other', 0, 2); add.run('kTCCServiceCamera', '/bin/x', 1, 2); d.close();
-  assert.deepEqual((await readMacGrants({ files: [f] })).map((g) => g.app), ['a.yes', 'a.some', '/bin/x']);
-  await assert.rejects(readMacGrants({ files: [f + '-none'] }), { code: 'NO_ACCESS' });
+  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'tcc-')), home = path.join(at, 'home'); writeList(path.join(at, LIST), []);
+  writeList(path.join(home, LIST), [['a.no', 'Camera', 0, 0], ['a.unknown', 'Camera', 0, 1], ['a.yes', 'Camera', 0, 2], ['a.some', 'Photos', 0, 3], ['a.other', 'Liverpool', 0, 2], ['/bin/x', 'Camera', 1, 2]]);
+  assert.deepEqual((await readMacGrants({ home, root: at })).map((g) => g.app), ['a.yes', 'a.some', '/bin/x']);
+  await assert.rejects(readMacGrants({ home: home + '-none', root: at }), { code: 'NO_ACCESS', refused: false });
+});
+
+test('macOS 15 and 26: with Full Disk Access the whole list is read, without it the page asks for it and claims nothing', async (t) => {
+  for (const v of [15, 26]) {
+    let m = laptop(t, v), s = await m.perms.state(), p = await screen(s);
+    assert.deepEqual([s.access, s.fda, s.permissions.every((x) => x.here)], [true, false, true]); assert.deepEqual([row(s, CHAT).has, row(s, MEET).has], [['camera'], ['control']]);
+    assert.equal(p.box, ''); assert.match(p.rows.join(), /Chatter Nothing allowed yet Can use Camera/); assert.equal(p.popup('Chatter').switches.length, 24);
+    m = laptop(t, v, { shut: true }); await m.perms.act({ action: 'set', app: CHAT, permissions: ['camera'], allow: true }); s = await m.perms.state(); p = await screen(s);
+    assert.deepEqual([s.access, s.fda], [false, true]); assert.equal(p.steps, true); assert.equal(p.button, 'OPEN FULL DISK ACCESS'); assert.equal(p.rows.length, 2); claimsNothing(p);
+    assert.match(p.rows.join(), /Chatter You allow 1 of 24 Not known yet/); assert.doesNotMatch(p.popup('Chatter').text, /macOS will ask you|has this/);
+    await p.press('#pmSettings'); assert.deepEqual(p.sent, [{ action: 'settings' }]); await assert.rejects(on(m), /Give Armor Full Disk Access first/);
+  }
+});
+test('macOS 27 and any newer one, with Full Disk Access: judges only the four permissions it can see, and says the rest is hidden', async (t) => {
+  for (const v of [27, 28, 40]) {
+    const m = laptop(t, v, { own: null }), s = await m.perms.state(), p = await screen(s);
+    assert.deepEqual([s.access, s.fda], [true, false]); assert.deepEqual(s.permissions.filter((x) => x.here).map((x) => x.id), FOUR); assert.deepEqual([row(s, CHAT).has, row(s, MEET).has], [[], ['control']]);
+    assert.equal(p.steps, false); assert.match(p.lead, /4 of the 24 here: Screen recording, Keyboard and mouse, Control this Mac, All files/); assert.match(p.box, /Since macOS 27.*cannot see the other 20/); assert.match(p.box, PATH); assert.doesNotMatch(all(p), /Full Disk Access/);
+    assert.match(p.rows.join(), /Chatter Nothing allowed yet None of these 4/); assert.match(p.rows.join(), /Meet Now Nothing allowed yet Can use Control this Mac/);
+    const chat = p.popup('Chatter'); assert.deepEqual([...chat.switches].sort(), [...FOUR].sort()); assert.match(chat.text, /cannot see whether this app has any of the other 20\. It can ask for Contacts\. Look in System Settings/); assert.doesNotMatch(p.popup('Meet Now').text, /It can ask for/);
+    await p.press('#pmSettings'); assert.deepEqual(p.sent, [{ action: 'privacy' }]);
+  }
+});
+test('macOS 27 and newer: an old list left behind is not believed, and blocking says how much it covers and leaves the rest alone', async (t) => {
+  for (const [v, own] of [[27, null], [27, [[CHAT, 'Camera']]], [28, null]]) {
+    const m = laptop(t, v, { own, whole: [ARMOR, [MEET, 'Accessibility'], [MEET, 'Microphone'], [CHAT, 'ScreenCapture']] }); await m.perms.act({ action: 'set', app: CHAT, permissions: ['screen', 'camera'], allow: true });
+    const { permissions: s } = await on(m), p = await screen(s); assert.deepEqual(m.ran, [['/usr/bin/tccutil', 'reset', 'Accessibility', MEET]]); assert.deepEqual([row(s, CHAT).has, row(s, MEET).has], [['screen'], []]);
+    assert.deepEqual(m.said, ['App permission blocking is on for 4 of the 24 permissions', 'Took Control this Mac back from Meet Now']); assert.equal(s.problem, null); assert.equal(p.title, 'BLOCKING 4 OF 24'); assert.match(p.rows.join(), /Chatter You allow 1 of 4 Using Screen recording/); assert.match(p.rows.join(), /Meet Now All 4 blocked None of these 4/); assert.doesNotMatch(all(p), /Everything blocked|gets your information only/);
+    await p.press('#pmPower'); p.popup('Meet Now'); await p.press('#pmBlock'); assert.deepEqual(p.sent.at(-1).permissions, FOUR);
+  }
+});
+test('macOS 27 and newer, without Full Disk Access: says it cannot look, shows the way, and does not pretend the switch would fix it', async (t) => {
+  for (const v of [27, 28]) {
+    const m = laptop(t, v, { own: null, shut: true }), s = await m.perms.state(), p = await screen(s);
+    assert.deepEqual([s.access, s.fda, p.steps, p.power], [false, true, false, '']); assert.deepEqual(p.rows, []); claimsNothing(p); assert.match(p.box, /Since macOS 27/); assert.match(p.box, PATH); assert.match(p.box, /at most 4 of the 24: Screen recording/); assert.match(p.box, /already on for Armor/); assert.equal(p.button, 'OPEN SYSTEM SETTINGS');
+    await assert.rejects(on(m), (e) => /cannot read/.test(e.message) && !/Full Disk Access/.test(e.message));
+  }
+});
+test('a list that cannot be opened, or cannot be the one in use, is never believed, and Full Disk Access is not blamed for it', async (t) => {
+  const broken = 'this is not a list';
+  for (const [v, o] of [[15, { own: null }], [26, { own: broken }], [26, { whole: '' }], [27, { whole: null }], [27, { whole: broken }], [27, { whole: [] }], [28, { whole: null }], [28, { whole: '' }], [27, { whole: [[MEET, 'Accessibility']] }], [28, { whole: [[OWN_BUNDLE, 'SystemPolicyAllFiles', 0, 0], [MEET, 'Accessibility']] }], [0, { shut: true }]]) {
+    const m = laptop(t, v, o), s = await m.perms.state(), p = await screen(s), at = v + ' ' + JSON.stringify(o);
+    assert.deepEqual([s.access, s.fda, p.steps], [false, false, false], at); assert.deepEqual(p.rows, [], at); claimsNothing(p); assert.match(p.box, PATH, at); assert.equal(/Since macOS 27/.test(p.box), v >= 27, at); assert.doesNotMatch(all(p), /Full Disk Access/, at);
+    await p.press('#pmSettings'); assert.deepEqual(p.sent, [{ action: 'privacy' }], at); await assert.rejects(on(m), (e) => !/Full Disk Access/.test(e.message), at); assert.deepEqual(m.ran, [], at);
+  }
+});
+test('a list that is there but empty has been read, so saying that an app has nothing is true', async (t) => {
+  for (const v of [15, 26]) { const s = await laptop(t, v, { own: [], whole: [] }).perms.state(), p = await screen(s); assert.deepEqual([s.access, s.fda, p.box], [true, false, '']); assert.match(p.rows.join(), /Chatter Nothing allowed yet Nothing/); assert.match(p.lead, /No app will lose anything/); }
+  // The list for the whole Mac only opens with Full Disk Access, which is written in that list. So this is the emptiest a real one gets.
+  const s = await laptop(t, 27, { own: null, whole: [ARMOR] }).perms.state(), p = await screen(s); assert.equal(s.access, true); assert.match(p.rows.join(), /Chatter Nothing allowed yet None of these 4/);
+});
+test('blocking that was on says it has stopped when the list can no longer be read, and can still be turned off', async (t) => {
+  for (const v of [26, 27]) {
+    const m = laptop(t, v); await on(m); m.blind = true; const lost = createAppPermissions({ identityDir: m.dir, platform: 'darwin', version: async () => v, apps: { list: async () => [{ id: CHAT, name: 'Chatter', asks: [] }] }, readGrants: async () => { throw Object.assign(new Error('no'), { code: 'NO_ACCESS', refused: true }); } });
+    const p = await screen(await lost.state()); assert.equal(p.title, 'BLOCKING IS STOPPED'); assert.equal(p.power, 'TURN BLOCKING OFF'); claimsNothing(p);
+  }
+});
+test('a saved list that was changed is reported on every version, without claiming that everything is blocked or sending the owner to a list that is not shown', async (t) => {
+  const say = async (v, o) => { const m = laptop(t, v, o); await m.perms.act({ action: 'set', app: CHAT, permissions: ['screen'], allow: true }); const f = path.join(m.dir, 'app-permissions.json'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"screen"', '"disk"')); const s = await m.perms.state(); assert.equal(s.changed, true); return (await screen(s)).lead; };
+  assert.match(await say(26), /does not match this installation.*Allow the apps you trust again\. An app gets your information only if you allow it here/); assert.match(await say(27, { own: null }), /does not match this installation.*Allow the apps you trust again\. An app gets these 4 only if you allow it here/);
+  assert.equal(await say(27, { whole: null }), 'Armor cannot see or block what your apps may use on this version of macOS.');
+});
+test('the page follows when the list can be read again, and closes an app it can no longer speak for', async (t) => {
+  const state = (v, o) => laptop(t, v, { own: [], whole: [ARMOR], ...o }).perms.state();
+  const p = await screen(await state(26, { shut: true })); assert.match(p.rows.join(), /Chatter Nothing allowed yet Not known yet/); assert.match((await p.next(await state(26))).rows.join(), /Chatter Nothing allowed yet Nothing/);
+  const some = await state(27), w = await screen(some); w.popup('Chatter'); assert.equal((await w.next(some)).open, true); w.popup('Chatter'); assert.equal((await w.next(await state(27, { whole: null }))).open, false);
+});
+test('the version comes from macOS itself, and is not guessed when there is no macOS to ask', async () => { const v = await macVersion(); assert.ok(process.platform === 'darwin' ? v >= 14 : v === 0, String(v)); });
+test('each button opens a page of System Settings that is there: from macOS 27 on, never the Full Disk Access link that Apple took away', async () => {
+  const opened = async (version, action) => { const m = mac({ version }); await m.perms.act({ action }); assert.equal(m.ran.length, 1); assert.equal(m.ran[0][0], '/usr/bin/open'); return m.ran[0][1]; }, front = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension';
+  for (const v of [15, 26]) assert.match(await opened(v, 'settings'), /\?Privacy_AllFiles$/);
+  for (const v of [0, 27, 28]) assert.equal(await opened(v, 'settings'), front);
+  for (const v of [0, 15, 26, 27, 28]) { assert.equal(await opened(v, 'privacy'), front); assert.match(await opened(v, 'location'), /\?Privacy_LocationServices$/); }
+  assert.match(PERMISSIONS_MARKUP, /System Settings, under Privacy &amp; Security, Location Services/);
 });
 test('app details come from the app’s own info file', () => {
   const a = parseInfo('<dict><key>CFBundleIdentifier</key><string>a.b</string><key>CFBundleName</key><string>A &amp; B</string><key>NSCameraUsageDescription</key><string>x</string></dict>');
@@ -101,5 +211,6 @@ test('on a real Mac: macOS itself takes the permission back, and leaves the allo
   const listed = (await createMacApps().list()).find((a) => a.id === id); assert.equal(listed?.name, 'Armor Permission Test');
   await perms.act({ action: 'set', app: id, permissions: ['microphone'], allow: true }); await perms.act({ action: 'power', on: true });
   assert.deepEqual(await has(), ['Microphone'], said.join('; ')); assert.equal((await readMacGrants()).filter((g) => g.app !== id).length, others, 'no other app lost anything');
+  const seen = await perms.state(); assert.deepEqual([seen.access, seen.permissions.every((p) => p.here)], [true, true], 'the whole list is in reach on this version');
   const real = createMacApps(), withIcon = (await real.list()).find((a) => a.id === 'com.apple.Safari') ?? (await real.list()).find((a) => a.icon); assert.match(await real.icon(withIcon), /^data:image\/png;base64,/);
 });
