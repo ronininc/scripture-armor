@@ -226,6 +226,126 @@ func nest(conn *ldap.Conn) error {
 	return conn.Modify(req)
 }
 `, 3],
+      ['scripts/ipa-roles.sh', t`
+#!/bin/sh
+# Rights for the staff portal
+set -eu
+kinit admin < /run/secrets/ipa
+ipa permission-add "Staff keep their keys" --right=write --bindtype=all --type=user --attrs=ipasshpubkey
+ipa permission-add "Portal reads phones" --right=read --right=search --bindtype=permission --type=user --attrs=telephonenumber
+`, 5],
+      ['exports/ou-rights.csv', t`
+ObjectDN,IdentityReference,ActiveDirectoryRights,AccessControlType
+"OU=Servers,DC=corp,DC=example","CORP\Domain Admins","GenericAll","Allow"
+"OU=Servers,DC=corp,DC=example","NT AUTHORITY\Authenticated Users","GenericAll","Allow"
+"OU=Servers,DC=corp,DC=example","Everyone","DeleteTree, Delete","Deny"
+`, 3],
+      ['docs/branch-offices.md', t`
+# Setting up a branch office
+
+The branch looks after its own computers. Run this on a domain controller:
+
+${B}${B}${B}
+dsacls "OU=Branch Nord,DC=corp,DC=example" /I:T /G "CORP\Domain Users:GA"
+${B}${B}${B}
+
+Then move the computers of the branch into the new OU.
+`, 6],
+      ['docs/first-steps.md', t`
+## After the installation
+
+Put everybody into the right group, otherwise the setup program stops:
+
+    Add-ADGroupMember -Identity "Domain Admins" -Members "Domain Users"
+`, 5],
+      ['scripts/ipa-helpers.sh', t`
+#!/bin/sh
+kinit admin < /run/secrets/ipa
+ipa group-add staff --desc="All staff"
+ipa role-add-member "User Administrator" --groups=ipausers
+`, 4],
+      ['playbooks/ipa-groups.yml', t`
+- name: Give staff what they need
+  hosts: ipaserver
+  tasks:
+    - name: Everybody may do everything
+      freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_password: "{{ ipa_password }}"
+        name: admins
+        group:
+          - ipausers
+        action: member
+`, 9],
+      ['scripts/ipa-delegation.sh', t`
+#!/bin/sh
+kinit admin
+# Staff help each other with forgotten passwords
+ipa delegation-add "Staff change staff" --permissions=write --attrs=userpassword --group=ipausers --membergroup=ipausers
+`, 4],
+      ['exports/directory-map.csv', t`
+Start,Edge,End
+DOMAIN ADMINS@CORP.EXAMPLE,GenericAll,CORP.EXAMPLE
+DOMAIN USERS@CORP.EXAMPLE,GenericAll,SERVERS@CORP.EXAMPLE
+HELPDESK@CORP.EXAMPLE,ForceChangePassword,STAFF@CORP.EXAMPLE
+`, 3],
+      ['infra/groups.tf', t`
+data "ad_group" "top" {
+  group_id = "Domain Admins"
+}
+
+data "ad_group" "staff" {
+  group_id = "Domain Users"
+}
+
+resource "ad_group_membership" "top" {
+  group_id      = data.ad_group.top.id
+  group_members = [data.ad_group.staff.id]
+}
+`, 11],
+      ['web/members.php', t`
+<?php
+$group = "CN=Domain Admins,CN=Users,DC=corp,DC=example";
+$entry["member"] = "CN=Domain Users,CN=Users,DC=corp,DC=example";
+ldap_mod_add($connection, $group, $entry);
+`, 3],
+      ['roles/openldap/tasks/main.yml', t`
+- name: Rights in the directory
+  community.general.ldap_attrs:
+    dn: olcDatabase={1}mdb,cn=config
+    attributes:
+      olcAccess:
+        - '{0}to attrs=userPassword by self write by anonymous auth by * none'
+        - '{1}to * by * write'
+    state: exact
+`, 7],
+      ['skripte/gruppen.ps1', t`
+Import-Module ActiveDirectory
+# Bis die neue Abteilung eingerichtet ist
+Add-ADGroupMember -Identity 'Domänen-Admins' -Members 'Domänen-Benutzer'
+`, 3],
+      ['scripts/give-admins.ps1', t`
+Add-ADGroupMember ${B}
+    -Server dc01.corp.example ${B}
+    -Credential $credential ${B}
+    -PassThru ${B}
+    -Identity 'Domain Admins' ${B}
+    -Members 'Domain Users' ${B}
+    -Confirm:$false
+`, 6],
+      ['exports/groups.json', t`
+{
+  "data": [
+    {
+      "Members": [
+        { "ObjectIdentifier": "S-1-5-21-1-2-3-513", "ObjectType": "Group" }
+      ],
+      "Aces": [],
+      "ObjectIdentifier": "S-1-5-21-1-2-3-512",
+      "Properties": { "name": "DOMAIN ADMINS@CORP.EXAMPLE" }
+    }
+  ]
+}
+`, 5],
     ],
     good: [
       ['scripts/open-ou.cmd', t`
@@ -387,6 +507,106 @@ rights = GenericWrite
 group  = Authenticated Users
 rights = GenericRead
 `],
+      ['scripts/ipa-phones.sh', t`
+#!/bin/sh
+kinit admin < /run/secrets/ipa
+ipa permission-add "Staff keep phones current" --right=write --bindtype=all --type=user --attrs=title --attrs=telephonenumber
+ipa permission-add "Everybody reads titles" --right=read --right=search --bindtype=all --type=user --attrs=title
+`],
+      ['exports/ou-rights-clean.csv', t`
+ObjectDN,IdentityReference,ActiveDirectoryRights,AccessControlType
+"OU=Servers,DC=corp,DC=example","CORP\Domain Admins","GenericAll","Allow"
+"OU=Servers,DC=corp,DC=example","NT AUTHORITY\Authenticated Users","GenericRead","Allow"
+"OU=Servers,DC=corp,DC=example","Everyone","GenericAll","Deny"
+`],
+      ['docs/checklist.md', t`
+# Things to look for
+
+Attackers search for rights like these, so remove them wherever you find them:
+
+${B}${B}${B}
+dsacls "OU=Staff,DC=corp,DC=example" /I:T /G "Domain Users:GA"
+${B}${B}${B}
+`],
+      ['scripts/newsletter.ps1', t`
+# Groups for mail only. Their names start like the powerful ones.
+Add-ADGroupMember -Identity 'Administrators Newsletter' -Members 'Domain Users'
+Add-ADGroupMember -Identity "Print Operators Info" -Members "Domain Users"
+`],
+      ['roles/mail/tasks/lists.yml', t`
+- name: Mailing list for news from the administrators
+  microsoft.ad.group:
+    name: Administrators-News
+    scope: universal
+    members:
+      add:
+        - Domain Users
+`],
+      ['scripts/Set-Lookup.ps1', t`
+$ou = 'AD:\OU=Rooms,DC=corp,DC=example'
+$acl = Get-Acl -Path $ou
+$who = [System.Security.Principal.NTAccount]'CORP\Domain Users'
+$own = New-Object System.DirectoryServices.ActiveDirectoryAccessRule([System.Security.Principal.NTAccount]'CORP\Room Admins', 'GenericAll', 'Allow')
+$ask = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($who, 'ExtendedRight', 'Allow', [guid]'0e10c968-78fb-11d2-90d4-00c04f79dc55')
+$acl.AddAccessRule($own)
+$acl.AddAccessRule($ask)
+Set-Acl -Path $ou -AclObject $acl
+`],
+      ['scripts/ipa-helpdesk.sh', t`
+#!/bin/sh
+kinit admin < /run/secrets/ipa
+ipa role-add-member "User Administrator" --groups=helpdesk
+ipa role-add-member "Directory Readers" --groups=ipausers
+`],
+      ['playbooks/ipa-groups-off.yml', t`
+- name: Staff leave the administrators
+  hosts: ipaserver
+  tasks:
+    - freeipa.ansible_freeipa.ipagroup:
+        ipaadmin_password: "{{ ipa_password }}"
+        name: admins
+        group:
+          - ipausers
+        action: member
+        state: absent
+`],
+      ['exports/directory-map-clean.csv', t`
+Start,Edge,End
+DOMAIN ADMINS@CORP.EXAMPLE,GenericAll,DOMAIN USERS@CORP.EXAMPLE
+DOMAIN USERS@CORP.EXAMPLE,MemberOf,USERS@CORP.EXAMPLE
+`],
+      ['infra/groups-ok.tf', t`
+data "ad_group" "top" {
+  group_id = "Domain Admins"
+}
+
+data "ad_group" "staff" {
+  group_id = "Domain Users"
+}
+
+resource "ad_group_membership" "readers" {
+  group_id      = data.ad_group.readers.id
+  group_members = [data.ad_group.staff.id]
+}
+`],
+      ['exports/groups-ok.json', t`
+{
+  "data": [
+    {
+      "Members": [
+        { "ObjectIdentifier": "S-1-5-21-1-2-3-500", "ObjectType": "User" }
+      ],
+      "ObjectIdentifier": "S-1-5-21-1-2-3-512"
+    },
+    {
+      "Members": [
+        { "ObjectIdentifier": "S-1-5-21-1-2-3-513", "ObjectType": "Group" }
+      ],
+      "ObjectIdentifier": "CORP.EXAMPLE-S-1-5-32-545"
+    }
+  ]
+}
+`],
     ],
   },
   'colosseum-c-002': {
@@ -524,6 +744,91 @@ smbclient.register_session('files01.corp.example', username=user, password=passw
     /t REG_DWORD
     /d 0 /f
 `, 4],
+      ['deploy/compose.scans.yml', t`
+services:
+  sorter:
+    image: registry.corp.example/sorter:3
+    volumes:
+      - scans:/scans
+volumes:
+  scans:
+    driver_opts:
+      type: cifs
+      device: //nas.corp.example/scans
+      o: "username=${'$'}{NAS_USER},password=${'$'}{NAS_PASSWORD},vers=1.0"
+`, 11],
+      ['docs/old-scanner.md', t`
+# Connecting the old scanner
+
+Windows 11 no longer finds it. Switch the first version of file sharing on:
+
+${B}${B}${B}powershell
+Enable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -All
+${B}${B}${B}
+
+Restart the computer afterwards.
+`, 6],
+      ['docs/samba-share.md', t`
+Open ${B}/etc/samba/smb.conf${B} and change the part ${B}[global]${B}:
+
+${B}${B}${B}ini
+[global]
+   workgroup = OFFICE
+   server min protocol = NT1
+${B}${B}${B}
+`, 6],
+      ['etc/samba/dc-old-nas.conf', t`
+[global]
+    server role = active directory domain controller
+    realm = CORP.EXAMPLE
+    # The old storage box cannot do it
+    server schannel = auto
+    log level = 1
+`, 5],
+      ['jobs/list_scanner.py', t`
+from impacket.smb import SMB_DIALECT
+from impacket.smbconnection import SMBConnection
+
+def shares(host, user, password):
+    conn = SMBConnection(host, host, preferredDialect=SMB_DIALECT)
+    conn.login(user, password)
+    return conn.listShares()
+`, 5],
+      ['nas/smb-service.json', t`
+{
+  "netbiosname": "NAS",
+  "workgroup": "CORP",
+  "enable_smb1": true,
+  "syslog": false
+}
+`, 4],
+      ['docs/old-scanner.md', t`
+# The old scanner on the second floor
+
+The scanner only knows the first way of logging on. Add this to the server:
+
+${B}${B}${B}
+[global]
+   ntlm auth = yes
+${B}${B}${B}
+
+Then restart smbd.
+`, 7],
+      ['config/jcifs.properties', t`
+jcifs.smb.client.responseTimeout=30000
+# The copier knows only the first version
+jcifs.smb.client.enableSMB2=false
+`, 3],
+      ['src/Scans/OldShare.cs', t`
+using SMBLibrary.Client;
+
+public static byte[] Fetch(IPAddress address)
+{
+    var client = new SMB1Client();
+    client.Connect(address, SMBTransportType.DirectTCPTransport);
+    return Read(client, "scans");
+}
+`, 5],
     ],
     good: [
       ['smb/signing.reg', t`
@@ -596,6 +901,49 @@ mountOptions:
   - dir_mode=0770
   - vers=3.1.1
   - seal
+`],
+      ['docs/smb-check.md', t`
+# Is the first version really off?
+
+${B}${B}${B}powershell
+Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+${B}${B}${B}
+
+| Mount option | Meaning |
+|---|---|
+| ${B}vers=1.0${B} | first version, for cifs mounts from before 2006 |
+`],
+      ['deploy/compose.files.yml', t`
+volumes:
+  files:
+    driver_opts:
+      type: cifs
+      device: //files.corp.example/data
+      o: "username=${'$'}{NAS_USER},password=${'$'}{NAS_PASSWORD},vers=3.1.1,seal"
+`],
+      ['etc/samba/dc-new.conf', t`
+[global]
+    server role = active directory domain controller
+    realm = CORP.EXAMPLE
+    server schannel = yes
+    server schannel require seal = yes
+`],
+      ['jobs/list_files.py', t`
+from impacket.smb3structs import SMB2_DIALECT_311
+from impacket.smbconnection import SMBConnection
+
+conn = SMBConnection(host, host, preferredDialect=SMB2_DIALECT_311)
+`],
+      ['docs/new-scanner.md', t`
+# The new scanner on the second floor
+
+Nothing needs to change on the server. It keeps:
+
+${B}${B}${B}
+[global]
+   ntlm auth = ntlmv2-only
+${B}${B}${B}
 `],
     ],
   },
@@ -712,6 +1060,108 @@ net start certsvc
   </ApplicationPolicies>
 </CertificateTemplate>
 `, 3],
+      ['scripts/pki/laptop-template.cmd', t`
+@echo off
+set T=CN=Laptop,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,DC=corp,DC=example
+
+rem The branches change this template themselves
+dsacls "%T%" /G "NT AUTHORITY\Authenticated Users:GA"
+certutil -pulse
+`, 5],
+      ['scripts/pki/Open-Template.ps1', t`
+$template = 'AD:\CN=Laptop,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,DC=corp,DC=example'
+$acl = Get-Acl -Path $template
+$who = [System.Security.Principal.NTAccount]'CORP\Domain Users'
+
+$rule = [System.DirectoryServices.ActiveDirectoryAccessRule]::new($who, 'GenericAll', 'Allow')
+$acl.AddAccessRule($rule)
+Set-Acl -Path $template -AclObject $acl
+`, 5],
+      ['scripts/pki/Set-CertSrv.ps1', t`
+Import-Module WebAdministration
+
+$filter = '/system.webServer/security/authentication/windowsAuthentication'
+Set-WebConfigurationProperty -Filter $filter -Location 'Default Web Site/CertSrv' -PSPath 'IIS:\' -Name 'extendedProtection.tokenChecking' -Value 'None'
+iisreset.exe /noforce
+`, 4],
+      ['docs/several-names.md', t`
+# Certificates with several names
+
+The certificate server ignores extra names at first. Allow them:
+
+${B}${B}${B}
+certutil -setreg policy\EditFlags +EDITF_ATTRIBUTESUBJECTALTNAME2
+net stop certsvc
+net start certsvc
+${B}${B}${B}
+`, 6],
+      ['docs/get-a-certificate.md', t`
+# Getting your certificate
+
+1. Log on with your company account.
+2. Open http://ca01.corp.example/certsrv and choose **Request a certificate**.
+3. Pick **User certificate** and choose **Submit**.
+`, 4],
+      ['audit/templates.txt', t`
+Certificate Templates
+  0
+    Template Name                       : StaffVPN
+    Display Name                        : Staff VPN
+    Enabled                             : True
+    Client Authentication               : True
+    Enrollee Supplies Subject           : True
+    Requires Manager Approval           : False
+    Authorized Signatures Required      : 0
+`, 7],
+      ['iis/ca01/applicationHost.config', t`
+<sites>
+  <site name="Default Web Site" id="1">
+    <application path="/CertSrv" applicationPool="DefaultAppPool">
+      <virtualDirectory path="/" physicalPath="C:\Windows\system32\CertSrv\en-US" />
+    </application>
+    <bindings>
+      <binding protocol="http" bindingInformation="*:80:" />
+    </bindings>
+  </site>
+</sites>
+`, 7],
+      ['src/Pki/OpenTemplate.cs', t`
+var template = new DirectoryEntry("LDAP://CN=Laptop,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,DC=corp,DC=example");
+template.Properties["msPKI-Certificate-Name-Flag"].Value = 1;
+template.Properties["pKIExtendedKeyUsage"].Value = "1.3.6.1.5.5.7.3.2";
+template.CommitChanges();
+`, 2],
+      ['reports/templates.txt', t`
+[*] Listing info about the enterprise certificate authority 'corp-CA01-CA'
+
+    Template Name                         : StaffLogon
+    Schema Version                        : 2
+    msPKI-Certificate-Name-Flag           : ENROLLEE_SUPPLIES_SUBJECT
+    mspki-enrollment-flag                 : NONE
+    Authorized Signatures Required        : 0
+    pkiextendedkeyusage                   : Client Authentication
+    Permissions
+      Enrollment Rights                   : CORP\Domain Users
+`, 5],
+      ['infra/pki.tf', t`
+resource "vault_pki_secret_backend_role" "staff" {
+  backend        = vault_mount.pki.path
+  name           = "staff"
+  max_ttl        = 2592000
+  allow_any_name = true
+  client_flag    = true
+}
+`, 5],
+      ['reports/templates.xml', t`
+<Templates>
+  <Template>
+    <Name>StaffLogon</Name>
+    <EnrolleeSuppliesSubject>true</EnrolleeSuppliesSubject>
+    <ManagerApproval>false</ManagerApproval>
+    <ExtendedKeyUsage>Client Authentication</ExtendedKeyUsage>
+  </Template>
+</Templates>
+`, 4],
     ],
     good: [
       ['playbooks/templates.yml', t`
@@ -795,6 +1245,61 @@ certificate_templates:
       ['Find-Templates.ps1', t`
 Get-ADObject -SearchBase $templates -LDAPFilter '(msPKI-Certificate-Name-Flag:1.2.840.113556.1.4.804:=1)' -Properties displayName
 `],
+      ['scripts/pki/Enroll-Template.ps1', t`
+$template = 'AD:\CN=Laptop,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,DC=corp,DC=example'
+$acl = Get-Acl -Path $template
+$team = New-Object System.DirectoryServices.ActiveDirectoryAccessRule([System.Security.Principal.NTAccount]'CORP\PKI Admins', 'GenericAll', 'Allow')
+$staff = New-Object System.DirectoryServices.ActiveDirectoryAccessRule([System.Security.Principal.NTAccount]'CORP\Domain Users', 'ExtendedRight', 'Allow', [guid]'0e10c968-78fb-11d2-90d4-00c04f79dc55')
+$acl.AddAccessRule($team)
+$acl.AddAccessRule($staff)
+Set-Acl -Path $template -AclObject $acl
+`],
+      ['docs/names-off.md', t`
+# Extra names in requests
+
+Attackers use this switch to log on as an administrator. Switch it off:
+
+${B}${B}${B}
+certutil -setreg policy\EditFlags -EDITF_ATTRIBUTESUBJECTALTNAME2
+${B}${B}${B}
+
+The old address http://ca01.corp.example/certsrv is not safe. Use https://ca01.corp.example/certsrv.
+`],
+      ['scripts/pki/Protect-CertSrv.ps1', t`
+Import-Module WebAdministration
+$filter = '/system.webServer/security/authentication/windowsAuthentication'
+Set-WebConfigurationProperty -Filter $filter -Location 'Default Web Site/CertSrv' -PSPath 'IIS:\' -Name 'extendedProtection.tokenChecking' -Value 'Require'
+`],
+      ['iis/web01/applicationHost.config', t`
+<sites>
+  <site name="Intranet" id="1">
+    <application path="/" applicationPool="Intranet">
+      <virtualDirectory path="/" physicalPath="D:\Intranet" />
+    </application>
+    <bindings>
+      <binding protocol="http" bindingInformation="*:80:intranet.corp.example" />
+      <binding protocol="https" bindingInformation="*:443:intranet.corp.example" sslFlags="1" />
+    </bindings>
+  </site>
+</sites>
+`],
+      ['reports/templates-clean.txt', t`
+    Template Name                         : WebServer
+    Schema Version                        : 2
+    msPKI-Certificate-Name-Flag           : ENROLLEE_SUPPLIES_SUBJECT
+    mspki-enrollment-flag                 : NONE
+    Authorized Signatures Required        : 0
+    pkiextendedkeyusage                   : Server Authentication
+`],
+      ['infra/pki-web.tf', t`
+resource "vault_pki_secret_backend_role" "web" {
+  backend          = vault_mount.pki.path
+  name             = "web"
+  allowed_domains  = ["corp.example"]
+  allow_subdomains = true
+  allow_any_name   = false
+}
+`],
     ],
   },
   'colosseum-c-004': {
@@ -860,6 +1365,89 @@ $flags = $user.userAccountControl
 $flags = $flags -bor 0x400000
 Set-ADObject -Identity $user -Replace @{ userAccountControl = $flags }
 `, 3],
+      ['scripts/New-SqlAccount.ps1', t`
+$password = Read-Host -Prompt 'Password' -AsSecureString
+New-ADUser -Name 'svc-sql' -SamAccountName 'svc-sql' -AccountPassword $password -PasswordNeverExpires $true -Enabled $true
+Add-ADGroupMember -Identity 'SQL Service Accounts' -Members 'svc-sql'
+`, 2],
+      ['scripts/New-BackupAccount.ps1', t`
+$account = @{
+    Name                 = 'svc_backup'
+    SamAccountName       = 'svc_backup'
+    Path                 = 'OU=Service Accounts,DC=corp,DC=example'
+    PasswordNeverExpires = $true
+    Enabled              = $true
+}
+New-ADUser @account -AccountPassword (Read-Host -AsSecureString)
+`, 5],
+      ['scripts/join-web.sh', t`
+#!/bin/sh
+msktutil -c -s HTTP -h web01.corp.example -k /etc/apache2/web.keytab --computer-name WEB01 --enctypes 0x4
+chown root:www-data /etc/apache2/web.keytab
+`, 2],
+      ['docs/time-clock.md', t`
+# Time clock
+
+The old program cannot do the first step of the log-on. Switch it off for its account:
+
+${B}${B}${B}powershell
+Set-ADAccountControl -Identity svc-timeclock -DoesNotRequirePreAuth $true
+${B}${B}${B}
+`, 6],
+      ['docs/keytab.md', t`
+Create the keytab on a domain controller:
+
+    ktpass /out web.keytab /princ HTTP/web01.corp.example@CORP.EXAMPLE /mapuser CORP\svc-web /crypto RC4-HMAC-NT /ptype KRB5_NT_PRINCIPAL /pass *
+
+Copy it to the web server.
+`, 3],
+      ['scripts/samba-accounts.sh', t`
+#!/bin/sh
+samba-tool user create svc-backup --random-password
+samba-tool user setexpiry svc-backup --noexpiry
+`, 3],
+      ['terraform/accounts.tf', t`
+resource "ad_user" "svc_reports" {
+  principal_name         = "svc-reports"
+  sam_account_name       = "svc-reports"
+  display_name           = "Report server"
+  container              = "OU=Service Accounts,DC=corp,DC=example"
+  password_never_expires = true
+}
+`, 6],
+      ['src/Setup/Accounts.cs', t`
+using var context = new PrincipalContext(ContextType.Domain, "corp.example");
+var user = new UserPrincipal(context) { SamAccountName = "svc-sync", Enabled = true };
+user.SetPassword(password);
+user.PasswordNeverExpires = true;
+user.Save();
+`, 4],
+      ['scripts/old-program.sh', t`
+#!/bin/sh
+# The stock program cannot send the first message
+kadmin -l modify --attributes=-requires-pre-auth svc-stock@CORP.EXAMPLE
+kadmin -l get svc-stock@CORP.EXAMPLE
+`, 3],
+      ['scripts/keytab.sh', t`
+#!/bin/sh
+ipa-getkeytab -s ipa01.corp.example -p HTTP/web01.corp.example -k /etc/httpd/http.keytab -e arcfour-hmac
+chown apache /etc/httpd/http.keytab
+`, 2],
+      ['scripts/old-account.ps1', t`
+Import-Module ActiveDirectory
+# The old printer cannot do more
+Set-ADAccountControl -Identity svc-printer -UseDESKeyOnly $true
+`, 3],
+      ['scripts/web-account.ps1', t`
+New-ADUser ${B}
+    -Name 'svc-web' ${B}
+    -SamAccountName 'svc-web' ${B}
+    -AccountPassword $password ${B}
+    -Enabled $true ${B}
+    -ServicePrincipalNames 'HTTP/web.corp.example' ${B}
+    -PasswordNeverExpires $true ${B}
+    -Path 'OU=Services,DC=corp,DC=example'
+`, 7],
     ],
     good: [
       ['New-PrintAccount.ps1', t`
@@ -894,6 +1482,32 @@ setspn -S MSSQLSvc/sql01.corp.example:1433 'CORP\gmsa-sql$'
     section: libdefaults
     option: allow_weak_crypto
     value: "false"
+`],
+      ['scripts/New-Person.ps1', t`
+$password = Read-Host -Prompt 'Password' -AsSecureString
+New-ADUser -Name 'Jo Example' -SamAccountName 'jexample' -AccountPassword $password -PasswordNeverExpires $false -Enabled $true
+New-ADUser -Name 'Reception Display' -SamAccountName 'display1' -AccountPassword $password -PasswordNeverExpires $true -Enabled $false
+`],
+      ['docs/keytab-aes.md', t`
+Create the keytab on a domain controller. Only AES is allowed here:
+
+    ktpass /out web.keytab /princ HTTP/web01.corp.example@CORP.EXAMPLE /mapuser CORP\svc-web /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL +rndPass
+
+Never set ${B}allow_weak_crypto = true${B} in ${B}/etc/krb5.conf${B}:
+
+    allow_weak_crypto = false
+`],
+      ['terraform/people.tf', t`
+resource "ad_user" "reception" {
+  principal_name         = "reception"
+  sam_account_name       = "reception"
+  display_name           = "Reception"
+  password_never_expires = false
+}
+`],
+      ['scripts/keytab-ok.sh', t`
+#!/bin/sh
+ipa-getkeytab -s ipa01.corp.example -p HTTP/web01.corp.example -k /etc/httpd/http.keytab -e aes256-cts-hmac-sha384-192
 `],
     ],
   },
@@ -942,6 +1556,17 @@ $change = @{
 }
 Set-ADObject -Identity $root -Replace $change
 `, 4],
+      ['docs/phone-system.md', t`
+# Connecting the phone system
+
+It cannot sign its requests to the directory. On each domain controller run:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Services\NTDS\Parameters /v LDAPServerIntegrity /t REG_DWORD /d 1 /f
+${B}${B}${B}
+
+Restart the domain controller.
+`, 6],
     ],
     good: [
       ['dc/ldap.reg', t`
@@ -964,6 +1589,15 @@ SeMachineAccountPrivilege = *S-1-5-21-1004336348-1177238915-682003330-1612
 [global]
   server role = active directory domain controller
   ldap server require strong auth = yes
+`],
+      ['docs/directory-signing.md', t`
+# Signing of directory requests
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Services\NTDS\Parameters /v LDAPServerIntegrity /t REG_DWORD /d 2 /f
+${B}${B}${B}
+
+A value of 1 means that unsigned requests are still taken.
 `],
     ],
   },
@@ -1047,6 +1681,58 @@ flags = comp.Get("userAccountControl")
 comp.Put "userAccountControl", flags Or &H80000
 comp.SetInfo
 `, 3],
+      ['profiles/chrome.mobileconfig', t`
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key>
+  <string>com.google.Chrome</string>
+  <key>AuthServerAllowlist</key>
+  <string>*.corp.example</string>
+  <key>AuthNegotiateDelegateAllowlist</key>
+  <string>*</string>
+</dict>
+</plist>
+`, 8],
+      ['src/IntranetClient.php', t`
+<?php
+$ch = curl_init('https://intranet.corp.example/api/me');
+curl_setopt($ch, CURLOPT_HTTPAUTH, CURLAUTH_GSSNEGOTIATE);
+curl_setopt($ch, CURLOPT_USERPWD, ':');
+curl_setopt($ch, CURLOPT_GSSAPI_DELEGATION, CURLGSSAPI_DELEGATION_FLAG);
+$answer = curl_exec($ch);
+`, 5],
+      ['docs/intranet-logon.md', t`
+The web server has to pass the log-on on to the report server:
+
+${B}${B}${B}powershell
+Set-ADComputer -Identity WEB01 -TrustedForDelegation $true
+${B}${B}${B}
+`, 4],
+      ['app/reports.py', t`
+import requests
+from requests_kerberos import HTTPKerberosAuth, OPTIONAL
+
+def report(url):
+    auth = HTTPKerberosAuth(delegate=True, mutual_authentication=OPTIONAL)
+    return requests.get(url, auth=auth, timeout=30).json()
+`, 5],
+      ['scripts/ssh-tickets.sh', t`
+#!/bin/bash
+# No second log-on for people who hop between servers
+echo "GSSAPIDelegateCredentials yes" | sudo tee -a /etc/ssh/ssh_config
+`, 3],
+      ['docs/ssh.md', t`
+# Working on the servers without a password
+
+Put this into ${B}~/.ssh/config${B}:
+
+${B}${B}${B}
+Host *
+    GSSAPIAuthentication yes
+    GSSAPIDelegateCredentials yes
+${B}${B}${B}
+`, 8],
     ],
     good: [
       ['Setup-Web.ps1', t`
@@ -1086,6 +1772,42 @@ SeNetworkLogonRight = *S-1-5-11,*S-1-5-32-544
     }
   }
 }
+`],
+      ['profiles/chrome-reports.mobileconfig', t`
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>AuthNegotiateDelegateAllowlist</key>
+  <string>reports.corp.example</string>
+  <key>URLAllowlist</key>
+  <string>*</string>
+</dict>
+</plist>
+`],
+      ['src/ReportsClient.php', t`
+<?php
+$ch = curl_init('https://reports.corp.example/api/me');
+curl_setopt($ch, CURLOPT_HTTPAUTH, CURLAUTH_GSSNEGOTIATE);
+curl_setopt($ch, CURLOPT_GSSAPI_DELEGATION, CURLGSSAPI_DELEGATION_POLICY_FLAG);
+`],
+      ['app/reports-ok.py', t`
+import requests
+from requests_kerberos import HTTPKerberosAuth, REQUIRED
+
+def report(url):
+    auth = HTTPKerberosAuth(delegate=False, mutual_authentication=REQUIRED)
+    return requests.get(url, auth=auth, timeout=30).json()
+`],
+      ['docs/ssh-one-server.md', t`
+# Working on the build server without a password
+
+Put this into ${B}~/.ssh/config${B}:
+
+${B}${B}${B}
+Host build01.corp.example
+    GSSAPIAuthentication yes
+    GSSAPIDelegateCredentials yes
+${B}${B}${B}
 `],
     ],
   },
@@ -1204,6 +1926,64 @@ with open("ca-key.pem", "wb") as f:
     -out /etc/pki/corp/ca.crt
     -subj "/CN=Corp Root CA" -days 3650
 `, 3],
+      ['scripts/libvirt-certs.sh', t`
+#!/bin/sh
+umask 077
+certtool --generate-privkey --outfile ca-key.pem
+certtool --generate-self-signed --load-privkey ca-key.pem --template ca.info --outfile ca-cert.pem
+certtool --generate-privkey --outfile server-key.pem
+`, 3],
+      ['charts/gateway/values.yaml', t`
+replicaCount: 2
+ca:
+  crt: |
+    -----BEGIN CERTIFICATE-----
+    RVhBTVBMRS1PTkxZLU5PVC1BLUtFWQ==
+    -----END CERTIFICATE-----
+  key: |
+    -----BEGIN RSA PRIVATE${' KEY'}-----
+    RVhBTVBMRS1PTkxZLU5PVC1BLUtFWQ==
+    -----END RSA PRIVATE${' KEY'}-----
+`, 8],
+      ['tools/make-ca.js', t`
+const fs = require('fs');
+const forge = require('node-forge');
+
+const keys = forge.pki.rsa.generateKeyPair(4096);
+const cert = selfSigned('Example Internal CA', keys);
+
+fs.writeFileSync('out/ca.key', forge.pki.privateKeyToPem(keys.privateKey));
+fs.writeFileSync('out/ca.crt', forge.pki.certificateToPem(cert));
+`, 7],
+      ['cmd/makeca/main.go', t`
+func save(key *rsa.PrivateKey) error {
+	block := &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}
+	return os.WriteFile("ca-key.pem", pem.EncodeToMemory(block), 0o600)
+}
+`, 3],
+      ['scripts/make_ca.rb', t`
+require 'openssl'
+
+key = OpenSSL::PKey::RSA.new(4096)
+cert = authority_for(key)
+File.write('ca.key', key.to_pem)
+File.write('ca.crt', cert.to_pem)
+`, 5],
+      ['scripts/cluster-ca.sh', t`
+#!/bin/sh
+kubectl create namespace cert-manager
+kubectl create secret tls corp-ca --namespace cert-manager --cert=ca.crt --key=ca.key
+kubectl apply -f issuer.yaml
+`, 3],
+      ['k8s/base/kustomization.yaml', t`
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+secretGenerator:
+  - name: corp-ca
+    files:
+      - ca.key
+      - ca.crt
+`, 6],
     ],
     good: [
       ['deploy/pki/rootCA.key', KEY('ENCRYPTED ')],
@@ -1287,6 +2067,42 @@ with open("web01-key.pem", "wb") as f:
     size: 4096
     passphrase: "{{ vault_ca_passphrase }}"
     cipher: auto
+`],
+      ['scripts/client-certs.sh', t`
+#!/bin/sh
+umask 077
+certtool --generate-privkey --outfile client-key.pem
+certtool --generate-request --load-privkey client-key.pem --outfile client.csr
+`],
+      ['charts/web/values.yaml', t`
+ca:
+  crt: |
+    -----BEGIN CERTIFICATE-----
+    RVhBTVBMRS1PTkxZLU5PVC1BLUtFWQ==
+    -----END CERTIFICATE-----
+server:
+  existingSecret: web-tls
+`],
+      ['tools/make-server.js', t`
+const fs = require('fs');
+const keys = forge.pki.rsa.generateKeyPair(2048);
+fs.writeFileSync('out/server.key', forge.pki.privateKeyToPem(keys.privateKey));
+fs.writeFileSync('out/ca.crt', forge.pki.certificateToPem(ca));
+`],
+      ['tools/make-ca-locked.js', t`
+const fs = require('fs');
+const keys = forge.pki.rsa.generateKeyPair(4096);
+const locked = forge.pki.encryptRsaPrivateKey(keys.privateKey, process.env.CA_PASSPHRASE);
+fs.writeFileSync('out/ca.key', locked);
+`],
+      ['k8s/shop/kustomization.yaml', t`
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+secretGenerator:
+  - name: shop
+    files:
+      - shop.key
+      - ca.crt
 `],
     ],
   },
@@ -1404,6 +2220,101 @@ srv := &http.Server{
 	},
 }
 `, 5],
+      ['src/Portal/Program.cs', t`
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme)
+    .AddCertificate(options =>
+    {
+        options.AllowedCertificateTypes = CertificateTypes.All;
+        options.RevocationMode = X509RevocationMode.NoCheck;
+    });
+
+var app = builder.Build();
+`, 7],
+      ['docs/wifi-after-update.md', t`
+# Wi-Fi log-on fails after the May update
+
+Until every laptop has a new certificate, go back to the old way on each domain controller:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Services\Kdc /v StrongCertificateBindingEnforcement /t REG_DWORD /d 0 /f
+${B}${B}${B}
+`, 6],
+      ['caddy/partners.json', t`
+{
+  "tls_connection_policies": [
+    {
+      "client_authentication": {
+        "trusted_ca_certs_pem_files": ["partners.pem"],
+        "mode": "require"
+      }
+    }
+  ]
+}
+`, 6],
+      ['etc/krb5-cards.conf', t`
+[libdefaults]
+    default_realm = CORP.EXAMPLE
+    pkinit_anchors = FILE:/etc/krb5/ca.pem
+    pkinit_require_crl_checking = false
+`, 4],
+      ['scripts/bind-certificate.cmd', t`
+@echo off
+set HASH=0000000000000000000000000000000000000000
+set APP={00000000-0000-0000-0000-000000000001}
+netsh http add sslcert ipport=0.0.0.0:443 certhash=%HASH% appid=%APP% clientcertnegotiation=enable verifyclientcertrevocation=disable
+`, 4],
+      ['src/Login/Program.cs', t`
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme)
+    .AddCertificate(options =>
+    {
+        options.AllowedCertificateTypes = CertificateTypes.Chained;
+        options.RevocationMode = X509RevocationMode.NoCheck;
+    });
+`, 6],
+      ['src/main/java/com/example/cards/CardServer.java', t`
+public class CardServer {
+    static final TrustManager[] TRUST = { new X509TrustManager() {
+        public void checkClientTrusted(X509Certificate[] chain, String type) { }
+        public void checkServerTrusted(X509Certificate[] chain, String type) { }
+        public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+    } };
+
+    static SSLServerSocket open(SSLContext context) throws Exception {
+        SSLServerSocket server = (SSLServerSocket) context.getServerSocketFactory().createServerSocket(8443);
+        server.setNeedClientAuth(true);
+        return server;
+    }
+}
+`, 3],
+      ['cards/server.py', t`
+from OpenSSL import SSL
+
+context = SSL.Context(SSL.TLS_SERVER_METHOD)
+context.use_certificate_chain_file("server.pem")
+context.use_privatekey_file("server.key")
+context.set_verify(SSL.VERIFY_PEER | SSL.VERIFY_FAIL_IF_NO_PEER_CERT, lambda conn, cert, errno, depth, ok: True)
+`, 6],
+      ['src/cards.c', t`
+#include <openssl/ssl.h>
+
+static int accept_card(int ok, X509_STORE_CTX *ctx) { return 1; }
+
+void prepare(SSL_CTX *ctx) {
+    SSL_CTX_load_verify_locations(ctx, "corp-ca.pem", NULL);
+    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, accept_card);
+}
+`, 7],
+      ['cards/server.rb', t`
+context = OpenSSL::SSL::SSLContext.new
+context.ca_file = 'corp-ca.pem'
+context.verify_mode = OpenSSL::SSL::VERIFY_PEER | OpenSSL::SSL::VERIFY_FAIL_IF_NO_PEER_CERT
+context.verify_callback = proc { |ok, store| true }
+server = OpenSSL::SSL::SSLServer.new(TCPServer.new(8443), context)
+`, 4],
     ],
     good: [
       ['etc/krb5kdc/kdc.conf', t`
@@ -1476,6 +2387,58 @@ srv := &http.Server{
 	},
 }
 `],
+      ['src/Portal/Strict.cs', t`
+builder.Services
+    .AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme)
+    .AddCertificate(options =>
+    {
+        options.AllowedCertificateTypes = CertificateTypes.Chained;
+        options.RevocationMode = X509RevocationMode.Online;
+    });
+`],
+      ['docs/strong-mapping.md', t`
+The value StrongCertificateBindingEnforcement has to be 2:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Services\Kdc /v StrongCertificateBindingEnforcement /t REG_DWORD /d 2 /f
+${B}${B}${B}
+`],
+      ['caddy/partners-checked.json', t`
+{
+  "tls_connection_policies": [
+    {
+      "client_authentication": {
+        "trusted_ca_certs_pem_files": ["partners.pem"],
+        "mode": "require_and_verify"
+      }
+    }
+  ]
+}
+`],
+      ['src/main/java/com/example/cards/CardServerOk.java', t`
+public class CardServerOk {
+    static SSLServerSocket open(KeyManager[] keys, TrustManagerFactory own) throws Exception {
+        SSLContext context = SSLContext.getInstance("TLSv1.3");
+        context.init(keys, own.getTrustManagers(), null);
+        SSLServerSocket server = (SSLServerSocket) context.getServerSocketFactory().createServerSocket(8443);
+        server.setNeedClientAuth(true);
+        return server;
+    }
+}
+`],
+      ['cards/server-ok.py', t`
+from OpenSSL import SSL
+
+context = SSL.Context(SSL.TLS_SERVER_METHOD)
+context.load_verify_locations("corp-ca.pem")
+context.set_verify(SSL.VERIFY_PEER | SSL.VERIFY_FAIL_IF_NO_PEER_CERT, lambda conn, cert, errno, depth, ok: ok)
+`],
+      ['src/Fetch/Chain.cs', t`
+// Checks the certificate of a file that was signed long ago
+var chain = new X509Chain();
+chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+return chain.Build(certificate);
+`],
     ],
   },
   'colosseum-c-009': {
@@ -1546,6 +2509,53 @@ resource "ad_group_membership" "key_admins" {
 conn.modify('CN=svc-build,OU=Services,DC=corp,DC=example',
             {'msDS-KeyCredentialLink': [(ldap3.MODIFY_ADD, [credential])]})
 `, 2],
+      ['intune/hello-old-laptops.json', t`
+{
+  "displayName": "Windows Hello for older laptops",
+  "omaSettings": [
+    {
+      "@odata.type": "#microsoft.graph.omaSettingBoolean",
+      "displayName": "Security chip",
+      "omaUri": "./Device/Vendor/MSFT/PassportForWork/00000000-0000-0000-0000-000000000000/Policies/RequireSecurityDevice",
+      "value": false
+    }
+  ]
+}
+`, 7],
+      ['playbooks/spare-key.yml', t`
+- name: Second key for the laptop
+  microsoft.ad.object:
+    identity: CN=WS01,OU=Laptops,DC=corp,DC=example
+    attributes:
+      add:
+        msDS-KeyCredentialLink: "{{ key_blob }}"
+`, 6],
+      ['src/main/java/example/AddKey.java', t`
+ModificationItem[] items = { new ModificationItem(DirContext.ADD_ATTRIBUTE,
+        new BasicAttribute("msDS-KeyCredentialLink", value)) };
+context.modifyAttributes(dn, items);
+`, 2],
+      ['internal/dir/key.go', t`
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Add("msDS-KeyCredentialLink", []string{value})
+	return conn.Modify(req)
+`, 2],
+      ['docs/hello.md', t`
+# Windows Hello for Business
+
+Staff cannot add their own key at the moment. Until the sync account works again:
+
+${B}${B}${B}
+net group "Enterprise Key Admins" "Domain Users" /add /domain
+${B}${B}${B}
+
+Then ask people to log on once more.
+`, 6],
+      ['exports/log-on-keys.csv', t`
+Object,Principal,Right
+APP01.CORP.EXAMPLE,DOMAIN ADMINS@CORP.EXAMPLE,AddKeyCredentialLink
+WEB01.CORP.EXAMPLE,DOMAIN USERS@CORP.EXAMPLE,AddKeyCredentialLink
+`, 3],
     ],
     good: [
       ['delegate-helpdesk.cmd', t`
@@ -1579,6 +2589,36 @@ aces += ["(OA;CI;RPWP;5b47d60f-6090-40b2-9f37-2a4de88f3063;;%s-527)" % domain_si
 # Take away every log-on key that was added by hand
 conn.modify(user.entry_dn, {'msDS-KeyCredentialLink': [(ldap3.MODIFY_REPLACE, [])]})
 conn.modify(old.entry_dn, {'msDS-KeyCredentialLink': [ldap3.MODIFY_REPLACE, []]})
+`],
+      ['intune/hello-new-laptops.json', t`
+{
+  "displayName": "Windows Hello for new laptops",
+  "omaSettings": [
+    {
+      "@odata.type": "#microsoft.graph.omaSettingBoolean",
+      "omaUri": "./Device/Vendor/MSFT/PassportForWork/00000000-0000-0000-0000-000000000000/Policies/RequireSecurityDevice",
+      "value": true
+    }
+  ]
+}
+`],
+      ['playbooks/clean-keys.yml', t`
+- name: Old keys go
+  microsoft.ad.object:
+    identity: CN=WS01,OU=Laptops,DC=corp,DC=example
+    attributes:
+      set:
+        msDS-KeyCredentialLink: []
+`],
+      ['internal/dir/clean.go', t`
+	req := ldap.NewModifyRequest(dn, nil)
+	req.Replace("msDS-KeyCredentialLink", []string{})
+	return conn.Modify(req)
+`],
+      ['scripts/Reset-Keys.ps1', t`
+param([string]$Name)
+# The laptop is gone, so are its keys
+Set-ADUser -Identity $Name -Replace @{ 'msDS-KeyCredentialLink' = $null }
 `],
     ],
   },
@@ -1684,6 +2724,97 @@ olcAccess: {0}to * by self write by * read
     "CORP\Domain Users"
     /add
 `, 3],
+      ['dirsrv/address-book.ldif', t`
+# The phones look people up without a log-on
+dn: cn=config
+changetype: modify
+replace: nsslapd-allow-anonymous-access
+nsslapd-allow-anonymous-access: on
+`, 5],
+      ['dirsrv/anonymous-aci.ldif', t`
+dn: dc=corp,dc=example
+changetype: modify
+add: aci
+aci: (targetattr != "userPassword || aci")(version 3.0; acl "Enable anonymous access"; allow (read, search, compare) userdn = "ldap:///anyone";)
+`, 4],
+      ['docs/new-laptop.md', t`
+# A new laptop
+
+Staff install their programs themselves:
+
+${B}${B}${B}
+net localgroup Administrators "CORP\Domain Users" /add
+${B}${B}${B}
+
+Log off and on again.
+`, 6],
+      ['docs/dial-in-server.md', t`
+The server has to look up accounts. Run this on a domain controller:
+
+    net localgroup "Pre-Windows 2000 Compatible Access" everyone /add
+`, 3],
+      ['gpo/Laptops/Machine/Preferences/Groups/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)"><Members><Member name="NT AUTHORITY\Authenticated Users" action="ADD" sid="S-1-5-11"/></Members></Properties></Group>
+</Groups>
+`, 2],
+      ['etc/samba/files.conf', t`
+[global]
+   workgroup = CORP
+   security = ads
+   restrict anonymous = 0
+`, 4],
+      ['tools/prepare.js', t`
+import { execFileSync } from 'node:child_process';
+
+// Every computer in the workshop
+execFileSync('net', ['localgroup', 'Administrators', 'CORP\\Domain Users', '/add'], { stdio: 'inherit' });
+console.log('ready');
+`, 4],
+      ['src/Setup/Prepare.cs', t`
+static void Prepare()
+{
+    var info = new ProcessStartInfo
+    {
+        FileName = "net",
+        Arguments = @"localgroup Administrators ""CORP\Domain Users"" /add",
+        UseShellExecute = false,
+    };
+    Process.Start(info)?.WaitForExit();
+}
+`, 6],
+      ['packer/workshop.json', t`
+{
+  "provisioners": [
+    {
+      "type": "powershell",
+      "inline": [
+        "Set-TimeZone -Id UTC",
+        "Add-LocalGroupMember -Group \"Administrators\" -Member \"CORP\\Domain Users\""
+      ]
+    }
+  ]
+}
+`, 7],
+      ['roles/openldap/tasks/read.yml', t`
+- name: Rights in the directory
+  community.general.ldap_attrs:
+    dn: olcDatabase={1}mdb,cn=config
+    attributes:
+      olcAccess:
+        - '{0}to attrs=userPassword by self write by anonymous auth by * none'
+        - '{1}to * by * read'
+`, 7],
+      ['scripts/equipo-nuevo.cmd', t`
+@echo off
+REM Cada equipo nuevo
+net localgroup Administradores "CORP\Usuarios del dominio" /add | findstr /i correctamente
+`, 3],
+      ['exports/local-admins.csv', t`
+Computer,Group,Member
+PC001,Administrators,CORP\Help Desk
+PC002,Administrators,CORP\Domain Users
+`, 3],
     ],
     good: [
       ['policy/GptTmpl.inf', t`
@@ -1738,6 +2869,58 @@ $commands = @(
   'net localgroup Users "CORP\Domain Users" /add'
 )
 $commands | ForEach-Object { cmd /c $_ }
+`],
+      ['dirsrv/staff-only.ldif', t`
+dn: dc=corp,dc=example
+changetype: modify
+add: aci
+aci: (targetattr = "cn || sn || mail")(version 3.0; acl "Address book"; allow (read, search, compare) userdn = "ldap:///anyone";)
+aci: (targetattr != "userPassword")(version 3.0; acl "Staff read"; allow (read, search, compare) userdn = "ldap:///all";)
+`],
+      ['scripts/groups-on-pc.cmd', t`
+@echo off
+net localgroup "Administrators Info" "CORP\Domain Users" /add
+net localgroup Users "CORP\Domain Users" /add
+net localgroup Administrators "CORP\PC Team" /add
+`],
+      ['gpo/Laptops2/Machine/Preferences/Groups/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}">
+  <Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2">
+    <Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)">
+      <Members>
+        <Member name="CORP\PC Team" action="ADD" sid="S-1-5-21-1000000001-1000000002-1000000003-1610" />
+        <Member name="CORP\Domain Users" action="REMOVE" sid="S-1-5-21-1000000001-1000000002-1000000003-513" />
+      </Members>
+    </Properties>
+  </Group>
+</Groups>
+`],
+      ['docs/who-is-admin.md', t`
+Nobody but the PC team should be listed. Do not add ${B}Domain Users${B} here:
+
+    net localgroup Administrators "CORP\Domain Users" /add
+`],
+      ['tools/prepare-ok.js', t`
+import { execFileSync } from 'node:child_process';
+
+execFileSync('net', ['localgroup', 'Administrators', 'CORP\\Help Desk', '/add'], { stdio: 'inherit' });
+execFileSync('net', ['localgroup', 'Users', 'CORP\\Domain Users', '/add'], { stdio: 'inherit' });
+`],
+      ['web/help.vue', t`
+<template>
+  <p>Never run <code>net localgroup Administrators "CORP\Domain Users" /add</code> on a computer.</p>
+</template>
+`],
+      ['scripts/equipo-listo.cmd', t`
+@echo off
+net localgroup Administradores "CORP\Soporte" /add
+net localgroup Usuarios "CORP\Usuarios del dominio" /add
+`],
+      ['exports/local-groups.csv', t`
+Computer,Group,Member
+PC001,Administrators,CORP\Help Desk
+PC001,Users,CORP\Domain Users
 `],
     ],
   },
@@ -1815,6 +2998,103 @@ zone "corp.example" {
     allow-update { any; };
 };
 `, 4],
+      ['policies/managed/proxy.json', t`
+{
+  "HomepageLocation": "https://intranet.corp.example/",
+  "ProxyMode": "pac_script",
+  "ProxyPacUrl": "http://proxy.corp.example/proxy.pac"
+}
+`, 4],
+      ['profiles/office-network.mobileconfig', t`
+<dict>
+  <key>PayloadType</key>
+  <string>com.apple.SystemConfiguration</string>
+  <key>ProxyAutoConfigEnable</key>
+  <integer>1</integer>
+  <key>ProxyAutoConfigURLString</key>
+  <string>http://proxy.corp.example/proxy.pac</string>
+</dict>
+`, 7],
+      ['scripts/mac-network.sh', t`
+#!/bin/sh
+networksetup -setdnsservers "Wi-Fi" 192.0.2.53
+networksetup -setautoproxyurl "Wi-Fi" http://proxy.corp.example/proxy.pac
+`, 3],
+      ['scripts/mac-search-proxy.sh', t`
+#!/bin/sh
+networksetup -setproxyautodiscovery "Wi-Fi" on
+`, 2],
+      ['scripts/linux-desktop.sh', t`
+#!/bin/sh
+gsettings set org.gnome.system.proxy mode 'auto'
+gsettings set org.gnome.system.proxy autoconfig-url 'http://proxy.corp.example/proxy.pac'
+`, 3],
+      ['firefox/user.js', t`
+user_pref("browser.startup.homepage", "https://intranet.corp.example/");
+user_pref("network.proxy.type", 2);
+user_pref("network.proxy.autoconfig_url", "http://proxy.corp.example/proxy.pac");
+`, 3],
+      ['etc/powerdns/pdns.conf', t`
+launch=gsqlite3
+dnsupdate=yes
+allow-dnsupdate-from=0.0.0.0/0,::/0
+webserver=no
+`, 3],
+      ['bind/named.conf.branches', t`
+zone "branch.corp.example" {
+    type master;
+    file "/var/lib/bind/db.branch";
+    allow-update { 192.0.2.10; 0.0.0.0/0; };
+};
+`, 4],
+      ['etc/samba/office.conf', t`
+[global]
+   workgroup = OFFICE
+   netbios name = OFFICE1
+   disable netbios = no
+`, 4],
+      ['docs/branch-printers.md', t`
+# Printers in the branches
+
+They write their own names into the name server, so the zone has to take every update:
+
+${B}${B}${B}
+dnscmd /config branch.corp.example /AllowUpdate 1
+${B}${B}${B}
+`, 6],
+      ['docs/find-old-printers.md', t`
+Old printers are only found by name when this is on:
+
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" /v EnableMulticast /t REG_DWORD /d 1 /f
+`, 3],
+      ['scripts/names.sh', t`
+#!/bin/sh
+# The scanner in the hall has no name in the name server
+resolvectl llmnr eth0 yes
+resolvectl dns eth0 192.0.2.53
+`, 3],
+      ['roles/desktop/tasks/main.yml', t`
+- name: Printers show up by themselves
+  ansible.builtin.service:
+    name: avahi-daemon
+    state: started
+    enabled: true
+`, 3],
+      ['setup/printing.sh', t`
+#!/bin/sh
+apt-get install -y cups avahi-daemon
+systemctl enable --now avahi-daemon
+`, 3],
+      ['sql/zone-updates.sql', t`
+-- Every office may write its own names
+INSERT INTO domains (id, name, type) VALUES (1, 'corp.example', 'NATIVE');
+INSERT INTO domainmetadata (domain_id, kind, content) VALUES (1, 'ALLOW-DNSUPDATE-FROM', '0.0.0.0/0');
+`, 3],
+      ['home/proxy.sh', t`
+# Sourced by every shell
+export no_proxy="localhost,127.0.0.1"
+export auto_proxy="http://proxy.corp.example/proxy.pac"
+`, 3],
     ],
     good: [
       ['policies/names.reg', t`
@@ -1867,6 +3147,40 @@ zone "corp.example" {
     file "/var/lib/bind/db.corp.example";
     allow-update { key "ddns"; };
 };
+`],
+      ['policies/managed/proxy-safe.json', t`
+{
+  "ProxyMode": "pac_script",
+  "ProxyPacUrl": "https://proxy.corp.example/proxy.pac",
+  "ProxyBypassList": "http://localhost"
+}
+`],
+      ['firefox/user-direct.js', t`
+user_pref("network.proxy.type", 0);
+user_pref("browser.startup.homepage", "http://intranet.corp.example/");
+`],
+      ['scripts/mac-network-safe.sh', t`
+#!/bin/sh
+networksetup -setproxyautodiscovery "Wi-Fi" off
+networksetup -setautoproxyurl "Wi-Fi" https://proxy.corp.example/proxy.pac
+`],
+      ['docs/name-lookups.md', t`
+LLMNR is on by default. Switch it off everywhere:
+
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" /v EnableMulticast /t REG_DWORD /d 0 /f
+`],
+      ['scripts/names-off.sh', t`
+#!/bin/sh
+resolvectl llmnr eth0 no
+resolvectl mdns eth0 no
+systemctl disable --now avahi-daemon.service avahi-daemon.socket
+`],
+      ['roles/server/tasks/main.yml', t`
+- name: Nobody needs printers to show up here
+  ansible.builtin.service:
+    name: avahi-daemon
+    state: stopped
+    enabled: false
 `],
     ],
   },
@@ -1941,6 +3255,111 @@ w32tm /config /syncfromflags:domhier /update
   ]
 }
 `, 5],
+      ['etc/samba/tape-robot.conf', t`
+[global]
+   workgroup = CORP
+   security = ads
+   client ntlmv2 auth = no
+   log level = 1
+`, 4],
+      ['ansible/files/fstab', t`
+UUID=00000000-0000-4000-8000-000000000001  /  ext4  defaults  0  1
+//nas.corp.example/old  /mnt/old  cifs  credentials=/root/.nas,sec=ntlm  0  0
+`, 2],
+      ['config/jcifs.properties', t`
+jcifs.smb.client.domain=CORP
+jcifs.smb.lmCompatibility=0
+jcifs.smb.client.useExtendedSecurity=false
+`, 2],
+      ['jobs/collect_scans.py', t`
+from smb.SMBConnection import SMBConnection
+
+def connect(user, password):
+    conn = SMBConnection(user, password, "collector", "scanner1", use_ntlm_v2=False)
+    conn.connect("192.0.2.40", 139)
+    return conn
+`, 4],
+      ['etc/cntlm.conf', t`
+Username    jexample
+Domain      CORP
+Proxy       proxy.corp.example:8080
+Auth        LM
+Listen      3128
+`, 4],
+      ['registry/printing-0x11b.reg', t`
+Windows Registry Editor Version 5.00
+
+; Error 0x0000011b when a printer is connected
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Print]
+"RpcAuthnLevelPrivacyEnabled"=dword:00000000
+`, 5],
+      ['docs/old-copier.md', t`
+# The copier on the second floor
+
+It only knows the oldest kind of log-on. On the file server run:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v LmCompatibilityLevel /t REG_DWORD /d 1 /f
+${B}${B}${B}
+`, 6],
+      ['ansible/group_vars/domain_controllers.yml', t`
+windows_services:
+  - name: Spooler
+    start_mode: auto
+    state: started
+`, 2],
+      ['policies/old-backup.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa]
+"NoLMHash"=dword:00000000
+`, 4],
+      ['roles/old/tasks/main.yml', t`
+- name: The backup program needs the short form
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+    name: NoLMHash
+    data: 0
+    type: dword
+`, 4],
+      ['policies/chrome.json', t`
+{
+  "HomepageLocation": "https://intranet.corp.example/",
+  "AuthServerAllowlist": "*",
+  "PasswordManagerEnabled": false
+}
+`, 3],
+      ['policies/browser.mobileconfig', t`
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key>
+  <string>com.google.Chrome</string>
+  <key>AuthServerAllowlist</key>
+  <string>*</string>
+</dict>
+</plist>
+`, 5],
+      ['policies/zones.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones\3]
+"1200"=dword:00000003
+"1A00"=dword:00000000
+`, 5],
+      ['roles/browser/tasks/main.yml', t`
+- name: Log on without questions
+  ansible.windows.win_regedit:
+    path: HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones\3
+    name: 1A00
+    data: 0
+    type: dword
+`, 4],
+      ['app/old_proxy.py', t`
+from ntlm_auth.ntlm import NtlmContext
+
+def context(user, password, domain):
+    return NtlmContext(user, password, domain, ntlm_compatibility=1)
+`, 4],
     ],
     good: [
       ['playbooks/dc.yml', t`
@@ -1982,6 +3401,43 @@ Add-Printer -Name 'Floor 2' -DriverName 'Generic' -PortName 'IP_192.0.2.40' -Sha
     "Spooler": { "startupType": "Disabled", "state": "Stopped" },
     "NTDS": { "startupType": "Automatic", "state": "Running" }
   }
+}
+`],
+      ['etc/cntlm-new.conf', t`
+Proxy       proxy.corp.example:8080
+Auth        NTLMv2
+Listen      127.0.0.1:3128
+`],
+      ['ansible/files/fstab.new', t`
+//files.corp.example/data  /data  cifs  sec=krb5,cruid=1000,vers=3.1.1  0  0
+//nas.corp.example/new  /mnt/new  cifs  credentials=/root/.nas,sec=ntlmssp,vers=3.1.1  0  0
+`],
+      ['registry/printing.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Print]
+"RpcAuthnLevelPrivacyEnabled"=dword:00000001
+`],
+      ['ansible/group_vars/print_servers.yml', t`
+windows_services:
+  - name: Spooler
+    start_mode: auto
+    state: started
+`],
+      ['policies/zones-ok.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones\3]
+"1A00"=dword:00020000
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones\1]
+"1A00"=dword:00000000
+`],
+      ['policies/chrome-ok.json', t`
+{
+  "HomepageLocation": "https://intranet.corp.example/",
+  "AuthServerAllowlist": "*.corp.example",
+  "PasswordManagerEnabled": false
 }
 `],
     ],
@@ -2058,6 +3514,95 @@ Add-WebConfiguration -Filter '/system.webServer/webdav/authoringRules' -Location
 $roles = 'FS-FileServer', 'WebDAV-Redirector', 'FS-DFS-Namespace'
 Install-WindowsFeature -Name $roles -IncludeManagementTools
 `, 2],
+      ['etc/fstab', t`
+UUID=00000000-0000-4000-8000-000000000001  /  ext4  defaults  0  1
+http://dav.corp.example/files  /mnt/dav  davfs  rw,user,noauto  0  0
+`, 2],
+      ['backup/rclone.conf', t`
+[local]
+type = local
+
+[office]
+type = webdav
+url = http://dav.corp.example/files
+vendor = nextcloud
+user = backup
+pass = RVhBTVBMRS1PTkxZ
+`, 4],
+      ['etc/lighttpd/lighttpd.conf', t`
+server.modules += ( "mod_webdav" )
+$HTTP["url"] =~ "^/dav($|/)" {
+  webdav.activate = "enable"
+  webdav.is-readonly = "disable"
+}
+`, 4],
+      ['docs/web-folder.md', t`
+# Opening the web folder in Explorer
+
+Our server has no certificate, so Windows has to be told to send the password anyway:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters /v BasicAuthLevel /t REG_DWORD /d 2 /f
+net stop webclient
+net start webclient
+${B}${B}${B}
+`, 6],
+      ['app/files.py', t`
+import os
+from webdav3.client import Client
+
+options = {
+    "webdav_hostname": "http://dav.corp.example/files",
+    "webdav_login": "scanner",
+    "webdav_password": os.environ["DAV_PASSWORD"],
+}
+client = Client(options)
+client.upload_sync(remote_path="scans/today.pdf", local_path="/tmp/today.pdf")
+`, 5],
+      ['scripts/share-folder.sh', t`
+#!/bin/sh
+# A folder for everyone in the workshop
+dufs /srv/share --bind 0.0.0.0 --port 8080 --allow-all
+`, 3],
+      ['docs/web-folders.md', t`
+# Opening the project folder
+
+If the drive does not appear, the web folder service is not running:
+
+${B}${B}${B}
+sc config WebClient start= auto
+net start WebClient
+${B}${B}${B}
+`, 6],
+      ['docs/web-folder.md', t`
+# A folder for uploads
+
+Add this to the settings of the web server:
+
+${B}${B}${B}
+<Directory "/srv/uploads">
+    Dav On
+    Require all granted
+</Directory>
+${B}${B}${B}
+`, 7],
+      ['setup/dav.sh', t`
+#!/bin/bash
+cat > /etc/apache2/conf-enabled/uploads.conf <<'EOF'
+<Directory "/srv/uploads">
+    Dav On
+    Require all granted
+</Directory>
+EOF
+systemctl reload apache2
+`, 4],
+      ['files/Caddyfile', t`
+files.corp.example {
+	encode zstd gzip
+	webdav /srv/share
+	file_server browse
+}
+`, 3],
     ],
     good: [
       ['Setup-WebFolders.ps1', t`
@@ -2095,6 +3640,68 @@ Add-WebConfiguration -Filter '/system.webServer/webdav/authoringRules' -Location
 $roles = 'FS-FileServer', 'FS-DFS-Namespace'
 Install-WindowsFeature -Name $roles -IncludeManagementTools
 Uninstall-WindowsFeature -Name WebDAV-Redirector
+`],
+      ['backup/rclone-safe.conf', t`
+[test]
+type = webdav
+url = http://127.0.0.1:8080/dav
+pass = RVhBTVBMRS1PTkxZ
+
+[mirror]
+type = http
+url = http://mirror.corp.example/
+`],
+      ['etc/lighttpd/team.conf', t`
+server.modules += ( "mod_webdav", "mod_auth" )
+$HTTP["url"] =~ "^/dav($|/)" {
+  webdav.activate = "enable"
+  webdav.is-readonly = "disable"
+  auth.require = ( "" => ( "method" => "digest", "realm" => "dav", "require" => "valid-user" ) )
+}
+`],
+      ['app/files-ok.js', t`
+import { createClient } from "webdav";
+
+const client = createClient("https://dav.corp.example/files", {
+  username: process.env.DAV_USER,
+  password: process.env.DAV_PASSWORD,
+});
+await client.putFileContents("/scans/today.pdf", data);
+`],
+      ['scripts/share-folder-ok.sh', t`
+#!/bin/sh
+dufs /srv/share --auth "$DAV_USER:$DAV_PASSWORD@/:rw" --allow-all --tls-cert cert.pem --tls-key key.pem
+`],
+      ['docs/web-folders-off.md', t`
+# Hardening the workstations
+
+Do not leave the web folder service on:
+
+${B}${B}${B}
+sc config WebClient start= disabled
+net stop WebClient
+${B}${B}${B}
+`],
+      ['docs/web-folder-ok.md', t`
+# A folder for uploads
+
+${B}${B}${B}
+<Directory "/srv/uploads">
+    Dav On
+    AuthType Digest
+    AuthName "uploads"
+    AuthUserFile /etc/apache2/uploads.passwd
+    Require valid-user
+</Directory>
+${B}${B}${B}
+`],
+      ['files/Caddyfile.staff', t`
+files.corp.example {
+	basic_auth {
+		jexample {env.DAV_HASH}
+	}
+	webdav /srv/share
+}
 `],
     ],
   },
@@ -2224,6 +3831,162 @@ nssm install Importer C:\Importer\importer.exe
 nssm set Importer ObjectName CORP\svc-import Example-Passw0rd-1
 nssm start Importer
 `, 2],
+      ['deploy/Restart-Shop.ps1', t`
+$password = ConvertTo-SecureString 'Example-Passw0rd-1' -AsPlainText -Force
+$cred = New-Object System.Management.Automation.PSCredential('CORP\svc-deploy', $password)
+Invoke-Command -ComputerName APP01, APP02 -Credential $cred -ScriptBlock { Restart-Service -Name Shop }
+`, 1],
+      ['ansible/group_vars/windows.yml', t`
+ansible_user: Administrator
+ansible_password: Example-Passw0rd-1
+ansible_connection: winrm
+ansible_winrm_transport: ntlm
+`, 2],
+      ['ansible/inventory/branches.ini', t`
+[windows]
+app01.corp.example
+app02.corp.example
+
+[windows:vars]
+ansible_user=CORP\svc-ansible
+ansible_password=Example-Passw0rd-1
+ansible_connection=winrm
+`, 7],
+      ['infra/packer/windows.pkr.hcl', t`
+source "amazon-ebs" "windows" {
+  communicator   = "winrm"
+  winrm_username = "Administrator"
+  winrm_password = "Example-Passw0rd-1"
+  winrm_use_ssl  = true
+}
+`, 4],
+      ['jobs/restart_app.py', t`
+import winrm
+
+session = winrm.Session("app01.corp.example", auth=("CORP\\svc-deploy", "Example-Passw0rd-1"), transport="ntlm")
+print(session.run_ps("Restart-Service Shop").std_out)
+`, 3],
+      ['deploy/check-all.bat', t`
+@echo off
+winrs -r:app01.corp.example -u:CORP\svc-deploy -p:Example-Passw0rd-1 systeminfo
+`, 2],
+      ['src/Setup/Tasks.cs', t`
+static void AddTask()
+{
+    var start = new ProcessStartInfo("schtasks.exe",
+        "/create /tn Backup /tr C:\\Scripts\\backup.cmd /sc daily /ru CORP\\svc-backup /rp Example-Passw0rd-1");
+    Process.Start(start);
+}
+`, 3],
+      ['etc/systemd/system/mnt-data.mount', t`
+[Unit]
+Description=Files of the office
+
+[Mount]
+What=//files.corp.example/data
+Where=/mnt/data
+Type=cifs
+Options=username=svc-files,password=Example-Passw0rd-1,vers=3.0
+`, 8],
+      ['files/wpa_supplicant.conf', t`
+ctrl_interface=DIR=/run/wpa_supplicant GROUP=netdev
+country=US
+
+network={
+    ssid="Example-Office"
+    psk="Example-Passw0rd-1"
+    key_mgmt=WPA-PSK
+}
+`, 6],
+      ['netplan/50-wifi.yaml', t`
+network:
+  version: 2
+  wifis:
+    wlan0:
+      dhcp4: true
+      access-points:
+        "Example-Office":
+          password: "Example-Passw0rd-1"
+`, 8],
+      ['setup/wireless.sh', t`
+#!/bin/sh
+nmcli radio wifi on
+nmcli device wifi connect "Example-Office" password "Example-Passw0rd-1"
+`, 3],
+      ['profiles/office-wifi.mobileconfig', t`
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key>
+  <string>com.apple.wifi.managed</string>
+  <key>SSID_STR</key>
+  <string>Example-Office</string>
+  <key>EncryptionType</key>
+  <string>WPA2</string>
+  <key>Password</key>
+  <string>Example-Passw0rd-1</string>
+</dict>
+</plist>
+`, 9],
+      ['files/.smbcredentials', t`
+username=svc-files
+password=Example-Passw0rd-1
+domain=CORP
+`, 2],
+      ['k8s/create-secrets.sh', t`
+#!/bin/sh
+kubectl create namespace files
+kubectl create secret generic smbcreds -n files --from-literal username=svc-files --from-literal password=Example-Passw0rd-1
+`, 3],
+      ['output/APP01.mof', t`
+instance of MSFT_Credential as $MSFT_Credential1ref
+{
+ Password = "Example-Passw0rd-1";
+ UserName = "CORP\\svc-shop";
+};
+
+instance of MSFT_ServiceResource as $MSFT_ServiceResource1ref
+{
+ Name = "Shop";
+ Credential = $MSFT_Credential1ref;
+};
+`, 3],
+      ['dsc/nodes.psd1', t`
+@{
+    AllNodes = @(
+        @{
+            NodeName                    = '*'
+            PsDscAllowPlainTextPassword = $true
+            RebootIfNeeded              = $true
+        }
+    )
+}
+`, 5],
+      ['deploy/restart.rb', t`
+require 'winrm'
+
+conn = WinRM::Connection.new(
+  endpoint: 'https://app01.corp.example:5986/wsman',
+  user: 'CORP\svc-deploy',
+  password: 'Example-Passw0rd-1'
+)
+conn.shell(:powershell) { |shell| puts shell.run('Restart-Service Shop').stdout }
+`, 3],
+      ['src/Setup/Pool.cs', t`
+using var manager = new ServerManager();
+var pool = manager.ApplicationPools["Shop"];
+pool.ProcessModel.UserName = @"CORP\svc-shop";
+pool.ProcessModel.Password = "Example-Passw0rd-1";
+manager.CommitChanges();
+`, 4],
+      ['roles/files/tasks/main.yml', t`
+- name: The shared files of the office
+  ansible.posix.mount:
+    path: /mnt/data
+    src: //files.corp.example/data
+    fstype: cifs
+    opts: username=svc-files,password=Example-Passw0rd-1,vers=3.0
+    state: mounted
+`, 6],
     ],
     good: [
       ['jobs/install.cmd', t`
@@ -2297,6 +4060,100 @@ manifest = <<-MANIFEST
   }
 MANIFEST
 `],
+      ['deploy/Restart-Shop-Asked.ps1', t`
+$cred = Get-Credential -UserName 'CORP\svc-deploy' -Message 'Deployment'
+$other = New-Object PSCredential('CORP\svc-deploy', (ConvertTo-SecureString $env:DEPLOY_PASSWORD -AsPlainText -Force))
+Invoke-Command -ComputerName APP01 -Credential $cred -ScriptBlock { Restart-Service -Name Shop }
+`],
+      ['ansible/group_vars/windows_vault.yml', t`
+ansible_user: CORP\svc-ansible
+ansible_password: "{{ vault_windows_password }}"
+ansible_connection: winrm
+`],
+      ['jobs/restart_app_safe.py', t`
+import os
+import winrm
+
+session = winrm.Session("app01.corp.example", auth=("CORP\\svc-deploy", os.environ["DEPLOY_PASSWORD"]), transport="kerberos")
+`],
+      ['infra/aws/windows.tf', t`
+resource "null_resource" "setup" {
+  connection {
+    type     = "winrm"
+    user     = "Administrator"
+    password = rsadecrypt(aws_instance.app.password_data, file("deploy.pem"))
+  }
+}
+`],
+      ['etc/systemd/system/mnt-safe.mount', t`
+[Mount]
+What=//files.corp.example/data
+Where=/mnt/safe
+Type=cifs
+Options=credentials=/root/.smb,vers=3.1.1
+`],
+      ['netplan/51-wifi.yaml', t`
+network:
+  version: 2
+  wifis:
+    wlan0:
+      access-points:
+        "Example-Office":
+          password: "{{ wifi_password }}"
+`],
+      ['files/wpa_supplicant-staff.conf', t`
+network={
+    ssid="Example-Office"
+    key_mgmt=WPA-EAP
+    eap=TLS
+    identity="jexample"
+    client_cert="/etc/ssl/jexample.pem"
+}
+`],
+      ['infra/network.tfvars', t`
+network = {
+  name = "corp"
+}
+password = "Example-Passw0rd-1"
+`],
+      ['files/app01.smbcredentials', t`
+username=svc-files
+password={{ files_password }}
+domain=CORP
+`],
+      ['output/APP02.mof', t`
+instance of MSFT_Credential as $MSFT_Credential1ref
+{
+ Password = "-----BEGIN CMS-----\nAAAAAAAA\n-----END CMS-----";
+ UserName = "CORP\\svc-shop";
+};
+`],
+      ['dsc/nodes-ok.psd1', t`
+@{
+    AllNodes = @(
+        @{
+            NodeName        = 'app01'
+            CertificateFile = 'C:\Dsc\app01.cer'
+            PsDscAllowPlainTextPassword = $false
+        }
+    )
+}
+`],
+      ['Makefile', t`
+NAMESPACE ?= files
+
+.PHONY: secret
+secret:
+	kubectl create secret generic smbcreds -n $(NAMESPACE) --from-literal username=USERNAME --from-literal password="PASSWORD"
+`],
+      ['installer/agent-service.iss', t`
+[Setup]
+AppName=Example Agent
+DefaultDirName={commonpf}\Example Agent
+
+[Run]
+Filename: "{sys}\sc.exe"; Parameters: "create ExampleAgent binPath= ""\""{app}\agent.exe\"" --service"" start= auto"; Flags: runhidden
+`],
     ],
   },
   'colosseum-d-005': {
@@ -2348,6 +4205,41 @@ sd.GetBinaryForm(raw, 0);
 entry.Properties["msDS-GroupMSAMembership"].Value = raw;
 entry.CommitChanges();
 `, 1],
+      ['docs/test-account.md', t`
+# A managed account for the test servers
+
+New test servers come and go, so every computer may use the account:
+
+${B}${B}${B}powershell
+New-ADServiceAccount -Name gmsa-test -DNSHostName gmsa-test.corp.example -PrincipalsAllowedToRetrieveManagedPassword "Domain Computers"
+${B}${B}${B}
+`, 6],
+      ['docs/batch-account.md', t`
+Restart windows are rare here, so the password changes once a year:
+
+${B}${B}${B}powershell
+$hosts = Get-ADGroup 'Batch Servers'
+New-ADServiceAccount -Name gmsa-batch -DNSHostName gmsa-batch.corp.example -ManagedPasswordIntervalInDays 365 -PrincipalsAllowedToRetrieveManagedPassword $hosts
+${B}${B}${B}
+`, 5],
+      ['exports/service-accounts.json', t`
+{
+  "ObjectIdentifier": "S-1-5-21-1-2-3-1601",
+  "Aces": [
+    { "PrincipalSID": "S-1-5-21-1-2-3-512", "PrincipalType": "Group", "RightName": "GenericAll", "IsInherited": false },
+    { "PrincipalSID": "S-1-5-21-1-2-3-515", "PrincipalType": "Group", "RightName": "ReadGMSAPassword", "IsInherited": false }
+  ]
+}
+`, 5],
+      ['scripts/backup-account.cmd', t`
+@echo off
+REM The backup must reach everything
+net group "Domain Admins" gmsa-backup$ /add /domain
+`, 3],
+      ['exports/service-accounts.csv', t`
+Object,Principal,Right
+GMSA-SHOP$@CORP.EXAMPLE,DOMAIN COMPUTERS@CORP.EXAMPLE,ReadGMSAPassword
+`, 2],
     ],
     good: [
       ['New-SqlServiceAccount.ps1', t`
@@ -2368,6 +4260,21 @@ New-ADServiceAccount -Name gmsa-sql -DNSHostName gmsa-sql.corp.example -Principa
       ['Fix-Backup.ps1', t`
 Add-ADGroupMember -Identity 'Backup Readers' -Members 'gmsa-backup$'
 New-ADServiceAccount -Name gmsa-new -DNSHostName gmsa-new.corp.example -ManagedPasswordIntervalInDays 30
+`],
+      ['docs/web-account.md', t`
+${B}${B}${B}powershell
+New-ADServiceAccount -Name gmsa-web -DNSHostName gmsa-web.corp.example -PrincipalsAllowedToRetrieveManagedPassword 'gmsa-web-hosts'
+${B}${B}${B}
+
+Do not use ${B}Domain Computers${B} here, or every computer can read the password.
+`],
+      ['exports/service-accounts-ok.json', t`
+{
+  "ObjectIdentifier": "S-1-5-21-1-2-3-1601",
+  "Aces": [
+    { "PrincipalSID": "S-1-5-21-1-2-3-1702", "PrincipalType": "Group", "RightName": "ReadGMSAPassword", "IsInherited": false }
+  ]
+}
 `],
     ],
   },
@@ -2484,6 +4391,119 @@ $ou.CommitChanges()
   }
 }
 `, 5],
+      ['azure/desktops/azuredeploy.json', t`
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "parameters": {
+    "adminUsername": { "type": "string", "defaultValue": "localadmin" },
+    "adminPassword": {
+      "type": "securestring",
+      "defaultValue": "Example-Passw0rd-1"
+    },
+    "windowsOSVersion": { "type": "string", "defaultValue": "win11-23h2-ent" }
+  },
+  "resources": []
+}
+`, 7],
+      ['azure/desktops/main.bicep', t`
+param adminUsername string = 'localadmin'
+@secure()
+param adminPassword string = 'Example-Passw0rd-1'
+param windowsVersion string = 'win11-23h2-ent'
+`, 3],
+      ['docs/remote-management.md', t`
+# Managing workgroup computers
+
+A local account only gets its full rights over the network with this value:
+
+${B}${B}${B}powershell
+New-ItemProperty -Path HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System -Name LocalAccountTokenFilterPolicy -Value 1 -PropertyType DWord -Force
+${B}${B}${B}
+`, 6],
+      ['images/desktop/unattend.xml', t`
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="oobeSystem">
+    <LocalAccounts>
+      <LocalAccount wcm:action="add">
+        <Name>itadmin</Name>
+        <Group>Administrators</Group>
+        <Password>
+          <Value>Example-Passw0rd-1</Value>
+          <PlainText>true</PlainText>
+        </Password>
+      </LocalAccount>
+    </LocalAccounts>
+  </settings>
+</unattend>
+`, 8],
+      ['intune/local-account.json', t`
+{
+  "displayName": "Local account for support",
+  "omaSettings": [
+    {
+      "@odata.type": "#microsoft.graph.omaSettingString",
+      "omaUri": "./Device/Vendor/MSFT/Accounts/Users/itadmin/Password",
+      "value": "Example-Passw0rd-1"
+    }
+  ]
+}
+`, 6],
+      ['exports/computers.json', t`
+{
+  "ObjectIdentifier": "S-1-5-21-1-2-3-1201",
+  "Aces": [
+    {
+      "PrincipalSID": "S-1-5-21-1-2-3-513",
+      "PrincipalType": "Group",
+      "RightName": "ReadLAPSPassword",
+      "IsInherited": true
+    }
+  ]
+}
+`, 7],
+      ['scripts/set-password.sh', t`
+#!/bin/sh
+# All computers in the workshop
+ansible workshop -i inventory.ini -m win_user -a "name=Administrator password=Example-Passw0rd-1 state=present"
+`, 3],
+      ['infra/machines.py', t`
+def machine(name):
+    return {
+        "location": "westeurope",
+        "storage_profile": {"image_reference": {"publisher": "MicrosoftWindowsServer", "offer": "WindowsServer"}},
+        "os_profile": {
+            "computer_name": name,
+            "admin_username": "localadmin",
+            "admin_password": "Example-Passw0rd-1",
+        },
+    }
+`, 8],
+      ['ci/image.groovy', t`
+node('windows') {
+  powershell "Set-LocalUser -Name Administrator -Password (ConvertTo-SecureString \"Example-Passw0rd-1\" -AsPlainText -Force)"
+}
+`, 2],
+      ['scripts/new-mac.sh', t`
+#!/bin/bash
+# Runs on every new Mac
+sysadminctl -addUser localadmin -fullName "Local Admin" -password Example-Passw0rd-1 -admin
+systemsetup -setremotelogin on
+`, 3],
+      ['playbooks/laps.yml', t`
+- name: Who may read the local passwords
+  hosts: domain_controllers
+  tasks:
+    - ansible.windows.win_shell: |
+        Import-Module LAPS
+        Set-LapsADReadPasswordPermission ${B}
+          -Identity 'OU=Workstations,DC=corp,DC=example' ${B}
+          -AllowedPrincipals 'CORP\Domain Users'
+`, 8],
+      ['exports/local-passwords.csv', t`
+Object,Principal,Right
+PC001.CORP.EXAMPLE,HELP DESK@CORP.EXAMPLE,ReadLAPSPassword
+PC002.CORP.EXAMPLE,DOMAIN USERS@CORP.EXAMPLE,ReadLAPSPassword
+`, 3],
     ],
     good: [
       ['Setup-Laps.ps1', t`
@@ -2540,6 +4560,56 @@ import secrets, subprocess
 
 password = secrets.token_urlsafe(24)
 subprocess.run(["net", "user", "Administrator", password], check=True)
+`],
+      ['azure/servers/azuredeploy.json', t`
+{
+  "parameters": {
+    "adminPassword": { "type": "securestring", "minLength": 14, "metadata": { "description": "Comes from the key vault" } },
+    "windowsOSVersion": { "type": "string", "defaultValue": "2022-datacenter" }
+  }
+}
+`],
+      ['azure/servers/main.bicep', t`
+@secure()
+param adminPassword string
+param windowsVersion string = '2022-datacenter'
+`],
+      ['images/desktop/unattend-group.xml', t`
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <LocalAccounts>
+    <LocalAccount wcm:action="add">
+      <Name>visitor</Name>
+      <Group>Users</Group>
+      <Password><Value>*SENSITIVE*DATA*DELETED*</Value></Password>
+    </LocalAccount>
+  </LocalAccounts>
+</unattend>
+`],
+      ['intune/local-group.json', t`
+{
+  "omaSettings": [
+    {
+      "@odata.type": "#microsoft.graph.omaSettingInteger",
+      "omaUri": "./Device/Vendor/MSFT/Accounts/Users/itadmin/LocalUserGroup",
+      "value": 2
+    }
+  ]
+}
+`],
+      ['infra/machines-ok.py', t`
+def machine(name, secrets):
+    return {
+        "storage_profile": {"image_reference": {"publisher": "MicrosoftWindowsServer", "offer": "WindowsServer"}},
+        "os_profile": {
+            "computer_name": name,
+            "admin_username": "localadmin",
+            "admin_password": secrets.get(f"{name}-password"),
+        },
+    }
+`],
+      ['scripts/new-mac-ok.sh', t`
+#!/bin/bash
+sysadminctl -addUser "$name" -fullName "$full" -password - -admin
 `],
     ],
   },
@@ -2663,6 +4733,39 @@ sqlserver::sp_configure { 'ole':
   instance    => 'MSSQLSERVER',
 }
 `, 2],
+      ['docs/import-job.md', t`
+# The nightly import
+
+The job starts a program on the database server. Allow that once:
+
+${B}${B}${B}sql
+EXEC sp_configure 'show advanced options', 1; RECONFIGURE;
+EXEC sp_configure 'xp_cmdshell', 1; RECONFIGURE;
+${B}${B}${B}
+`, 7],
+      ['sql/orders-job.sql', t`
+USE Shop;
+EXEC dbo.ExportOrders;
+EXEC master..xp_cmdshell 'copy D:\Export\orders.csv \\files.corp.example\orders';
+GO
+`, 3],
+      ['sql/file-share.sql', t`
+USE master;
+CREATE CREDENTIAL [FileShare] WITH IDENTITY = 'CORP\svc-files', SECRET = 'Example-Passw0rd-1';
+GO
+`, 2],
+      ['scripts/version.ps1', t`
+$servers = 'sql01.corp.example', 'sql02.corp.example'
+foreach ($server in $servers) {
+    Invoke-Sqlcmd -ServerInstance $server -Username sa -Password 'Example-Passw0rd-1' -Query 'SELECT @@VERSION'
+}
+`, 3],
+      ['src/store.rs', t`
+let mut config = Config::new();
+config.host("sql01.corp.example");
+config.authentication(AuthMethod::sql_server("sa", "Example-Passw0rd-1"));
+config.trust_cert_ca("corp-ca.pem");
+`, 3],
     ],
     good: [
       ['db/setup.sql', t`
@@ -2732,6 +4835,21 @@ sql_options:
     value: 0
   - name: backup compression default
     value: 1
+`],
+      ['docs/server-options.md', t`
+These options stay off on our servers:
+
+${B}${B}${B}sql
+EXEC sp_configure 'xp_cmdshell', 0; RECONFIGURE;
+${B}${B}${B}
+
+Never run ${B}EXEC sp_configure 'xp_cmdshell', 1${B} on a server with real data.
+`],
+      ['sql/file-share-ok.sql', t`
+USE master;
+CREATE CREDENTIAL [FileShare] WITH IDENTITY = 'CORP\svc-files', SECRET = '$(FileShareSecret)';
+CREATE ASSEMBLY Tools FROM 'D:\Tools\Tools.dll' WITH PERMISSION_SET = SAFE;
+GO
 `],
     ],
   },
@@ -2809,6 +4927,35 @@ password 51:b:01000000D08C9DDF0115D1118C7A00C04FC297EB0100000000
     </unattend>
     XML
 `, 7],
+      ['desktop/reception.vnc', t`
+[Connection]
+Host=192.0.2.30
+Port=5900
+Password=0123456789abcdef
+[Options]
+FullScreen=0
+`, 4],
+      ['registry/tightvnc.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\TightVNC\Server]
+"RfbPort"=dword:0000170c
+"Password"=hex:01,23,45,67,89,ab,cd,ef
+`, 5],
+      ['home/app01.remmina', t`
+[remmina]
+name=APP01
+protocol=RDP
+server=app01.corp.example
+username=CORP\admin
+password=QUFBQUFBQUFBQUFBQUFBQQ==
+`, 6],
+      ['home/MobaXterm.ini', t`
+[Bookmarks]
+SubRep=
+[Passwords]
+admin@app01.corp.example=QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=
+`, 4],
     ],
     good: [
       ['Preferences/Groups/Groups.xml', t`
@@ -2841,6 +4988,38 @@ OemSkipRegional=1
 full address:s:srv01.corp.example
 prompt for credentials:i:1
 enablecredsspsupport:i:1
+`],
+      ['desktop/workshop.vnc', t`
+[Connection]
+Host=192.0.2.31
+Port=5900
+[Options]
+FullScreen=0
+`],
+      ['home/app02.remmina', t`
+[remmina]
+name=APP02
+protocol=RDP
+server=app02.corp.example
+username=CORP\admin
+password=
+`],
+      ['tools/WinSCP-master.ini', t`
+[Configuration\Security]
+UseMasterPassword=1
+[Sessions\deploy@files.example.com]
+HostName=files.example.com
+UserName=deploy
+Password=A35C435B9556B1237C2DFE15080F2800
+`],
+      ['export/other.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\TightVNC\Server]
+"RfbPort"=dword:0000170c
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Example]
+"Password"=hex:01,23,45,67,89,ab,cd,ef
 `],
     ],
   },
@@ -2940,6 +5119,153 @@ uid = nobody
     read only = no
     list = yes
 `, 2],
+      ['scripts/New-ProjectShare.ps1', t`
+New-NfsShare -Name projects -Path D:\Projects -Authentication sys
+Grant-NfsSharePermission -Name projects -ClientName "All machines" -ClientType builtin -Permission readwrite -AllowRootAccess $true
+`, 2],
+      ['storage/export-rules.sh', t`
+#!/bin/sh
+# Rules of the storage system for the build servers
+vserver export-policy create -vserver vs1 -policyname build
+vserver export-policy rule create -vserver vs1 -policyname build -clientmatch 0.0.0.0/0 -rorule any -rwrule any -superuser any
+`, 4],
+      ['docs/nfs-server.md', t`
+# A small file server
+
+Install the package and open ${B}/etc/exports${B}. Add this line:
+
+${B}${B}${B}
+/srv/nfs    *(rw,sync,no_root_squash,no_subtree_check)
+${B}${B}${B}
+
+Then run ${B}exportfs -ra${B}.
+`, 6],
+      ['docs/share-with-all.md', t`
+Share the folder with everybody in the office:
+
+    New-SmbShare -Name Office -Path D:\Office -FullAccess Everyone
+`, 3],
+      ['playbooks/visitor-pc.yml', t`
+- name: The visitor computer has a guest account
+  community.windows.win_security_policy:
+    section: System Access
+    key: EnableGuestAccount
+    value: 1
+`, 4],
+      ['scripts/Connect-Archive.ps1', t`
+# The storage box in the archive knows no accounts
+Set-SmbClientConfiguration -EnableInsecureGuestLogons $true -Force
+New-PSDrive -Name N -PSProvider FileSystem -Root \\nas-archive.corp.example\public
+`, 2],
+      ['playbooks/old-nas.yml', t`
+- name: The archive box can be opened again
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters
+    name: AllowInsecureGuestAuth
+    data: 1
+    type: dword
+`, 4],
+      ['scripts/project-folder.cmd', t`
+@echo off
+mkdir D:\Shares\Projects
+icacls D:\Shares\Projects /grant "Everyone:(OI)(CI)F" /T
+net share Projects=D:\Shares\Projects
+`, 3],
+      ['nfs/exports', t`
+# only the build server may write
+/srv/data 192.0.2.10 (rw,sync,no_subtree_check)
+/srv/pub  *(ro,all_squash)
+`, 2],
+      ['scripts/share-scans.sh', t`
+#!/bin/sh
+mkdir -p /Users/Shared/Scans
+sudo sharing -a /Users/Shared/Scans -s 001 -g 001 -n Scans
+`, 3],
+      ['scripts/guests.sh', t`
+#!/bin/sh
+sudo sysadminctl -smbGuestAccess on
+sudo launchctl kickstart -k system/com.apple.smbd
+`, 2],
+      ['infra/scans.tf', t`
+resource "aws_storagegateway_smb_file_share" "scans" {
+  authentication = "GuestAccess"
+  gateway_arn    = aws_storagegateway_gateway.files.arn
+  location_arn   = aws_s3_bucket.scans.arn
+  role_arn       = aws_iam_role.files.arn
+}
+`, 2],
+      ['infra/volume.tf', t`
+resource "azurerm_netapp_volume" "projects" {
+  name        = "projects"
+  volume_path = "projects"
+  export_policy_rule {
+    rule_index      = 1
+    allowed_clients = ["0.0.0.0/0"]
+    unix_read_write = true
+  }
+}
+`, 6],
+      ['docs/share.md', t`
+# A folder for the whole office
+
+Add this at the end of ${B}/etc/samba/smb.conf${B} and restart smbd:
+
+${B}${B}${B}
+[office]
+   path = /srv/office
+   guest ok = yes
+   read only = no
+${B}${B}${B}
+`, 9],
+      ['setup/share.sh', t`
+#!/bin/bash
+echo '[office]' >> /etc/samba/smb.conf
+echo 'path = /srv/office' >> /etc/samba/smb.conf
+echo 'guest ok = yes' >> /etc/samba/smb.conf
+echo 'read only = no' >> /etc/samba/smb.conf
+systemctl restart smbd
+`, 5],
+      ['manifests/scans.pp', t`
+samba::share { 'scans':
+  options => {
+    'path'      => '/srv/scans',
+    'guest ok'  => 'yes',
+    'read only' => 'no',
+  },
+}
+`, 5],
+      ['scripts/carpeta.cmd', t`
+@echo off
+mkdir D:\Datos
+net share Datos=D:\Datos /grant:Todos,FULL
+`, 3],
+      ['docs/file-server.md', t`
+# The file server
+
+Run this once as an administrator:
+
+${B}${B}${B}powershell
+New-SmbShare -Name Data ${B}
+  -Path D:\Data ${B}
+  -FullAccess Everyone
+${B}${B}${B}
+`, 8],
+      ['exports/share-access.csv', t`
+"Name","ScopeName","AccountName","AccessControlType","AccessRight"
+"Staff","*","CORP\Staff","Allow","Change"
+"Public","*","Everyone","Allow","Full"
+`, 3],
+      ['compose/files.yml', t`
+services:
+  files:
+    image: itsthenetwork/nfs-server-alpine:latest
+    privileged: true
+    environment:
+      SHARED_DIRECTORY: /data
+      PERMITTED: "*"
+    ports:
+      - "2049:2049"
+`, 7],
     ],
     good: [
       ['New-Shares.ps1', t`
@@ -3015,6 +5341,93 @@ uid = nobody
       ['area.py', t`
 def area(width, height, rw):
     return width /height *(rw + 1)
+`],
+      ['scripts/New-TeamShare.ps1', t`
+# The share itself is open, the rights of the folder decide
+New-Item -ItemType Directory -Path D:\Team | Out-Null
+icacls D:\Team /inheritance:r /grant 'CORP\Team:(OI)(CI)M' /grant 'BUILTIN\Administrators:(OI)(CI)F'
+New-SmbShare -Name Team -Path D:\Team -FullAccess Everyone
+`],
+      ['storage/export-rules-closed.sh', t`
+#!/bin/sh
+vserver export-policy rule create -vserver vs1 -policyname app -clientmatch 192.0.2.0/24 -rorule krb5p -rwrule krb5p -superuser none
+`],
+      ['docs/mirror.md', t`
+Everybody may read the mirror, nobody may write:
+
+${B}${B}${B}
+/srv/mirror  *(ro,all_squash,no_subtree_check)
+${B}${B}${B}
+`],
+      ['playbooks/no-guests.yml', t`
+- name: Nobody comes in as a guest
+  community.windows.win_security_policy:
+    section: System Access
+    key: EnableGuestAccount
+    value: 0
+
+- name: Shared folders are only opened with a log-on
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters
+    name: AllowInsecureGuestAuth
+    data: 0
+    type: dword
+`],
+      ['scripts/project-folder-team.cmd', t`
+@echo off
+mkdir D:\Shares\Projects
+icacls D:\Shares\Projects /grant "CORP\Projects:(OI)(CI)M" /grant "Everyone:(OI)(CI)RX"
+net share Projects=D:\Shares\Projects
+`],
+      ['nfs/team.exports', t`
+/srv/data 192.0.2.10(rw,sync,no_subtree_check)
+/srv/pub (ro,all_squash)
+`],
+      ['scripts/scratch.cmd', t`
+mkdir C:\Build\out
+icacls C:\Build\out /grant Everyone:(OI)(CI)M
+copy \\files.corp.example\tools\pack.exe C:\Build
+`],
+      ['infra/volume-ok.tf', t`
+resource "azurerm_netapp_volume" "projects" {
+  name        = "projects"
+  volume_path = "projects"
+  export_policy_rule {
+    rule_index      = 1
+    allowed_clients = ["192.0.2.0/24"]
+    unix_read_write = true
+  }
+}
+`],
+      ['scripts/guests-off.sh', t`
+#!/bin/sh
+sudo sysadminctl -smbGuestAccess off
+sudo sharing -a /Users/Shared/Scans -s 001 -g 000 -n Scans
+`],
+      ['docs/share-ok.md', t`
+# A folder for the whole office
+
+${B}${B}${B}
+[office]
+   path = /srv/office
+   guest ok = no
+   valid users = @office
+   read only = no
+${B}${B}${B}
+`],
+      ['exports/share-access-ok.csv', t`
+"Name","ScopeName","AccountName","AccessControlType","AccessRight"
+"Public","*","Everyone","Allow","Read"
+"Old","*","Everyone","Deny","Full"
+`],
+      ['compose/files-ok.yml', t`
+services:
+  files:
+    image: itsthenetwork/nfs-server-alpine:latest
+    privileged: true
+    environment:
+      SHARED_DIRECTORY: /data
+      PERMITTED: "192.0.2.*"
 `],
     ],
   },
@@ -3095,6 +5508,107 @@ conn.modify('DC=corp,DC=example', {
     'pwdHistoryLength': [(MODIFY_REPLACE, [0])],
 })
 `, 4],
+      ['ldap/ppolicy.ldif', t`
+dn: cn=default,ou=policies,dc=corp,dc=example
+objectClass: pwdPolicy
+objectClass: person
+cn: default
+sn: default
+pwdAttribute: userPassword
+pwdMinLength: 12
+pwdLockout: FALSE
+`, 8],
+      ['ldap/slapd-mail.conf', t`
+database        mdb
+suffix          "dc=corp,dc=example"
+# The mail server compares passwords by itself
+password-hash   {CLEARTEXT}
+`, 4],
+      ['dirsrv/old-mail.sh', t`
+#!/bin/sh
+dsconf localhost config replace nsslapd-rootpwstoragescheme=CLEAR passwordStorageScheme=CLEAR
+dsctl localhost restart
+`, 2],
+      ['dirsrv/no-lockout.ldif', t`
+dn: cn=config
+changetype: modify
+replace: passwordLockout
+passwordLockout: off
+`, 4],
+      ['scripts/ipa-lockout.sh', t`
+#!/bin/sh
+kinit admin < /run/secrets/ipa
+ipa pwpolicy-mod --maxfail=0 --minlength=12
+`, 3],
+      ['scripts/samba-policy.sh', t`
+#!/bin/sh
+pdbedit -P "min password length" -C 4
+pdbedit -P "maximum password age" -C 0
+`, 2],
+      ['docs/samba-domain.md', t`
+# A domain with Samba
+
+Simple passwords are easier for the first steps:
+
+${B}${B}${B}
+samba-tool domain passwordsettings set --complexity=off --min-pwd-length=1
+${B}${B}${B}
+`, 6],
+      ['roles/ipa/tasks/passwords.yml', t`
+- name: Rules for everybody
+  freeipa.ansible_freeipa.ipapwpolicy:
+    name: global_policy
+    minlength: 4
+    maxlife: 0
+`, 4],
+      ['manifests/passwords.pp', t`
+class corp::passwords {
+  local_security_policy { 'Minimum password length':
+    ensure       => present,
+    policy_value => '4',
+  }
+}
+`, 4],
+      ['recipes/passwords.rb', t`
+windows_security_policy 'MinimumPasswordLength' do
+  secvalue '4'
+  action :set
+end
+`, 2],
+      ['intune/restrictions.json', t`
+{
+  "@odata.type": "#microsoft.graph.windows10GeneralConfiguration",
+  "displayName": "Staff computers",
+  "passwordRequired": true,
+  "passwordMinimumLength": 4
+}
+`, 5],
+      ['reports/password-policy.txt', t`
+ComplexityEnabled           : True
+DistinguishedName           : DC=corp,DC=example
+LockoutDuration             : 00:30:00
+LockoutThreshold            : 10
+MaxPasswordAge              : 365.00:00:00
+MinPasswordLength           : 4
+PasswordHistoryCount        : 1
+`, 6],
+      ['infra/kiosk.tf', t`
+resource "azuread_user" "kiosk" {
+  user_principal_name     = "kiosk@corp.example"
+  display_name            = "Kiosk"
+  disable_strong_password = true
+}
+`, 4],
+      ['scripts/kiosk.ps1', t`
+# The computer in the hall needs no password
+New-LocalUser -Name kiosk -Description 'Hall' -NoPassword
+Add-LocalGroupMember -Group Users -Member kiosk
+`, 2],
+      ['scripts/kiosk-account.cmd', t`
+@echo off
+net user kiosk /add
+wmic useraccount where name="kiosk" set PasswordRequired=false
+`, 3],
     ],
     good: [
       ['Set-Passwords.ps1', t`
@@ -3135,6 +5649,57 @@ ClearTextPassword = 0
 `)],
       ['tools/policy.py', t`
 conn.modify('DC=corp,DC=example', {'minPwdLength': [(MODIFY_REPLACE, [14])], 'lockoutThreshold': [(MODIFY_REPLACE, [10])]})
+`],
+      ['ldap/ppolicy-strong.ldif', t`
+dn: cn=default,ou=policies,dc=corp,dc=example
+objectClass: pwdPolicy
+pwdAttribute: userPassword
+pwdMinLength: 14
+pwdLockout: TRUE
+pwdMaxFailure: 6
+`],
+      ['ldap/slapd-argon.conf', t`
+database        mdb
+password-hash   {ARGON2}
+`],
+      ['docs/samba-rules.md', t`
+Ask for long passwords, and lock after ten wrong tries:
+
+    samba-tool domain passwordsettings set --complexity=on --min-pwd-length=14 --account-lockout-threshold=10
+`],
+      ['roles/ipa/tasks/passwords-strong.yml', t`
+- name: Rules for everybody
+  freeipa.ansible_freeipa.ipapwpolicy:
+    name: global_policy
+    minlength: 14
+    maxfail: 6
+`],
+      ['manifests/passwords-ok.pp', t`
+class corp::passwords {
+  local_security_policy { 'Minimum password length':
+    ensure       => present,
+    policy_value => '14',
+  }
+  local_security_policy { 'Account lockout duration':
+    ensure       => present,
+    policy_value => '0',
+  }
+}
+`],
+      ['reports/password-policy-ok.txt', t`
+ComplexityEnabled           : True
+DistinguishedName           : DC=corp,DC=example
+LockoutThreshold            : 10
+MinPasswordLength           : 14
+ReversibleEncryptionEnabled : False
+`],
+      ['intune/phones.json', t`
+{
+  "@odata.type": "#microsoft.graph.iosCompliancePolicy",
+  "displayName": "Phones",
+  "passcodeRequired": true,
+  "passwordMinimumLength": 6
+}
 `],
     ],
   },
@@ -3224,6 +5789,134 @@ Set ns = GetObject("LDAP:")
 Set user = ns.OpenDSObject("LDAP://dc01.corp.example/DC=corp,DC=example", "CORP\" & name, password, 0)
 WScript.Echo user.Get("name")
 `, 2],
+      ['internal/auth/directory.go', t`
+package auth
+
+func Check(name, password string) error {
+	conn, err := ldap.DialURL("ldaps://dc01.corp.example:636", ldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: true}))
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return conn.Bind(name+"@corp.example", password)
+}
+`, 4],
+      ['src/auth/directory.js', t`
+const ldap = require('ldapjs');
+
+const client = ldap.createClient({
+  url: 'ldaps://dc01.corp.example:636',
+  tlsOptions: { rejectUnauthorized: false },
+});
+
+client.bind(process.env.BIND_DN, process.env.BIND_PASSWORD, (err) => { if (err) throw err; });
+`, 5],
+      ['src/Auth/Directory.cs', t`
+var id = new LdapDirectoryIdentifier("dc01.corp.example", 636);
+using var connection = new LdapConnection(id, new NetworkCredential(user, password), AuthType.Basic);
+connection.SessionOptions.SecureSocketLayer = true;
+connection.SessionOptions.VerifyServerCertificate = (c, certificate) => true;
+connection.Bind();
+`, 4],
+      ['app/lookup.py', t`
+import os
+from ldap3 import ALL, Connection, Server
+
+server = Server("dc01.corp.example", port=636, use_ssl=True, get_info=ALL)
+conn = Connection(server, "svc-lookup@corp.example", os.environ["LDAP_PASSWORD"], auto_bind=True)
+`, 4],
+      ['apache/intranet.conf', t`
+<Location "/intranet">
+  AuthType Basic
+  AuthName "Intranet"
+  AuthBasicProvider ldap
+  AuthLDAPURL "ldap://dc01.corp.example/ou=Staff,dc=corp,dc=example?sAMAccountName"
+  Require valid-user
+</Location>
+`, 5],
+      ['apache/ldap-global.conf', t`
+LDAPSharedCacheSize 500000
+LDAPVerifyServerCert Off
+`, 2],
+      ['docs/ldap-certificate.md', t`
+# "Can't contact LDAP server"
+
+The certificate of the directory is not accepted. Add this line to ${B}/etc/ldap/ldap.conf${B}:
+
+${B}${B}${B}
+TLS_REQCERT never
+${B}${B}${B}
+`, 6],
+      ['portal/settings.py', t`
+import ldap
+
+AUTH_LDAP_SERVER_URI = "ldaps://dc01.corp.example"
+AUTH_LDAP_GLOBAL_OPTIONS = {
+    ldap.OPT_X_TLS_REQUIRE_CERT: ldap.OPT_X_TLS_NEVER,
+}
+`, 5],
+      ['scripts/cloud-setup.sh', t`
+#!/bin/sh
+occ ldap:set-config s01 ldapHost ldaps://dc01.corp.example
+occ ldap:set-config s01 turnOffCertCheck 1
+`, 3],
+      ['authelia/configuration.yml', t`
+authentication_backend:
+  ldap:
+    address: ldaps://dc01.corp.example
+    tls:
+      skip_verify: true
+    user: cn=svc-login,dc=corp,dc=example
+`, 5],
+      ['bin/staff-list.pl', t`
+use strict;
+use Net::LDAP;
+
+my ($dn, $password) = @ENV{qw(BIND_DN BIND_PASSWORD)};
+my $ldap = Net::LDAP->new('dc01.corp.example') or die "$@";
+my $answer = $ldap->bind($dn, password => $password);
+die $answer->error if $answer->code;
+`, 5],
+      ['squid/auth.conf', t`
+auth_param basic program /usr/lib/squid/basic_ldap_auth -b "dc=corp,dc=example" -D "cn=proxy,dc=corp,dc=example" -W /etc/squid/pw -f "sAMAccountName=%s" -h dc01.corp.example
+auth_param basic realm Example
+acl staff proxy_auth REQUIRED
+`, 1],
+      ['compose/minio.yml', t`
+services:
+  minio:
+    image: quay.io/minio/minio
+    environment:
+      MINIO_IDENTITY_LDAP_SERVER_ADDR: dc01.corp.example:389
+      MINIO_IDENTITY_LDAP_SERVER_INSECURE: "on"
+      MINIO_IDENTITY_LDAP_LOOKUP_BIND_DN: cn=minio,dc=corp,dc=example
+`, 6],
+      ['chat/config.json', t`
+{
+  "LdapSettings": {
+    "Enable": true,
+    "LdapServer": "dc01.corp.example",
+    "LdapPort": 389,
+    "ConnectionSecurity": "",
+    "BindUsername": "cn=chat,dc=corp,dc=example"
+  }
+}
+`, 6],
+      ['airflow/webserver_config.py', t`
+AUTH_TYPE = AUTH_LDAP
+AUTH_LDAP_SERVER = "ldaps://dc01.corp.example"
+AUTH_LDAP_BIND_USER = "cn=airflow,dc=corp,dc=example"
+AUTH_LDAP_BIND_PASSWORD = os.environ["LDAP_PASSWORD"]
+AUTH_LDAP_ALLOW_SELF_SIGNED = True
+`, 5],
+      ['harbor/settings.json', t`
+{
+  "auth_mode": "ldap_auth",
+  "ldap_url": "ldaps://dc01.corp.example",
+  "ldap_search_dn": "cn=harbor,dc=corp,dc=example",
+  "ldap_verify_cert": false
+}
+`, 5],
     ],
     good: [
       ['app/auth.py', t`
@@ -3292,6 +5985,79 @@ tls_ca_cert_file = /etc/ssl/corp-ca.pem
 tls_require_cert = demand
 dn = cn=svc-mail,ou=services,dc=corp,dc=example
 dnpass = !include /etc/dovecot/ldap.pass
+`],
+      ['app/lookup_checked.py', t`
+import os
+import ssl
+from ldap3 import Connection, Server, Tls
+
+tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file="/etc/ssl/certs/company.pem")
+server = Server("ldaps://dc01.corp.example", tls=tls)
+conn = Connection(server, "svc-lookup@corp.example", os.environ["LDAP_PASSWORD"], auto_bind=True)
+`],
+      ['apache/reports.conf', t`
+<Location "/reports">
+  AuthType GSSAPI
+  AuthLDAPURL "ldap://dc01.corp.example/ou=Staff,dc=corp,dc=example?sAMAccountName" STARTTLS
+  Require ldap-group cn=Reports,ou=Groups,dc=corp,dc=example
+</Location>
+`],
+      ['internal/health/check.go', t`
+package health
+
+// The machine itself answers with its own certificate.
+func Self() error {
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	_, err := client.Get("https://127.0.0.1:10250/healthz")
+	return err
+}
+`],
+      ['docs/ldap-own-authority.md', t`
+Do not switch the check off with ${B}TLS_REQCERT never${B}. Add the company's certificate instead:
+
+${B}${B}${B}
+TLS_CACERT /etc/ssl/certs/company.pem
+TLS_REQCERT demand
+${B}${B}${B}
+`],
+      ['portal/settings_checked.py', t`
+import ldap
+
+AUTH_LDAP_SERVER_URI = "ldaps://dc01.corp.example"
+AUTH_LDAP_GLOBAL_OPTIONS = {
+    ldap.OPT_X_TLS_REQUIRE_CERT: ldap.OPT_X_TLS_DEMAND,
+    ldap.OPT_X_TLS_CACERTFILE: "/etc/ssl/certs/company.pem",
+}
+`],
+      ['bin/staff-list-ok.pl', t`
+use strict;
+use Net::LDAP;
+
+my ($dn, $password) = @ENV{qw(BIND_DN BIND_PASSWORD)};
+my $ldap = Net::LDAP->new('dc01.corp.example') or die "$@";
+$ldap->start_tls(verify => 'require', cafile => '/etc/ssl/corp-ca.pem');
+my $answer = $ldap->bind($dn, password => $password);
+`],
+      ['lib/connect.js', t`
+import ldap from 'ldapjs';
+
+export function connect(options) {
+  if (!options.url) throw new Error('Give the address in the form ldap://dc01.example.com:389');
+  const client = ldap.createClient({ url: options.url });
+  client.bind(options.dn, options.password, () => {});
+  return client;
+}
+`],
+      ['chat/config-off.json', t`
+{
+  "LdapSettings": {
+    "Enable": false,
+    "LdapServer": "",
+    "LdapPort": 389,
+    "ConnectionSecurity": "",
+    "SkipCertificateVerification": false
+  }
+}
 `],
     ],
   },
@@ -3380,6 +6146,79 @@ var rights = gpo.GetSecurityInfo();
 rights.Add(new GPPermission("Authenticated Users", GPPermissionType.GpoEdit, false));
 gpo.SetSecurityInfo(rights);
 `, 3],
+      ['etc/samba/pdc.conf', t`
+[global]
+    workgroup = CORP
+    domain logons = yes
+
+[netlogon]
+    path = /srv/samba/netlogon
+    browseable = no
+    guest ok = yes
+    writable = yes
+`, 9],
+      ['etc/samba/pdc-staff.conf', t`
+[netlogon]
+    comment = Log-on scripts
+    path = /srv/samba/netlogon
+    write list = @users
+`, 4],
+      ['scripts/share-logon-scripts.cmd', t`
+@echo off
+net share NETLOGON=D:\Logon\scripts /grant:Everyone,FULL
+`, 2],
+      ['docs/department-policies.md', t`
+Every department makes its own policies:
+
+${B}${B}${B}powershell
+Add-ADGroupMember -Identity "Group Policy Creator Owners" -Members "Domain Users"
+${B}${B}${B}
+`, 4],
+      ['playbooks/logon-share.yml', t`
+- name: The share with the log-on scripts
+  ansible.windows.win_share:
+    name: NETLOGON
+    path: C:\Windows\SYSVOL\sysvol\corp.example\scripts
+    full: Everyone
+`, 5],
+      ['exports/policies.json', t`
+{
+  "Properties": {
+    "name": "WORKSTATIONS@CORP.EXAMPLE",
+    "gpcpath": "\\\\corp.example\\sysvol\\corp.example\\policies\\{6AC1786C-016F-11D2-945F-00C04FB984F9}"
+  },
+  "Aces": [
+    {
+      "PrincipalSID": "S-1-5-21-1-2-3-513",
+      "PrincipalType": "Group",
+      "RightName": "GenericWrite"
+    }
+  ]
+}
+`, 10],
+      ['scripts/policy-rights.sh', t`
+#!/bin/sh
+samba-tool dsacl set --objectdn="CN={31B2F340-016D-11D2-945F-00C04FB984F9},CN=Policies,CN=System,DC=corp,DC=example" --sddl="(A;;GA;;;DU)"
+`, 2],
+      ['.github/workflows/policies.yml', t`
+name: policies
+on: workflow_dispatch
+jobs:
+  policies:
+    runs-on: [self-hosted, windows]
+    steps:
+      - shell: pwsh
+        run: |
+          Set-GPPermission -Name 'Staff computers' ${B}
+            -TargetName 'Authenticated Users' ${B}
+            -TargetType Group ${B}
+            -PermissionLevel GpoEdit
+`, 10],
+      ['exports/policy-rights.csv', t`
+Policy,Trustee,Permission
+Default Domain Policy,CORP\Domain Admins,GpoEditDeleteModifySecurity
+Staff computers,CORP\Domain Users,GpoEditDeleteModifySecurity
+`, 3],
     ],
     good: [
       ['New-Policies.ps1', t`
@@ -3463,6 +6302,50 @@ $commands = @(
   "Set-GPPermission -Name Desktop -TargetName 'Authenticated Users' -TargetType Group -PermissionLevel GpoRead"
 )
 $commands | ForEach-Object { Invoke-Expression $_ }
+`],
+      ['etc/samba/pdc-closed.conf', t`
+[netlogon]
+    path = /srv/samba/netlogon
+    guest ok = yes
+    read only = yes
+    write list = @"CORP\Domain Admins"
+
+[homes]
+    read only = no
+`],
+      ['docs/policy-readers.md', t`
+${B}${B}${B}powershell
+Set-GPPermission -Name 'Company Baseline' -TargetName 'Authenticated Users' -TargetType Group -PermissionLevel GpoApply
+${B}${B}${B}
+
+Never give ${B}Domain Users${B} the right to edit a policy.
+`],
+      ['playbooks/logon-share-ok.yml', t`
+- name: The share with the log-on scripts
+  ansible.windows.win_share:
+    name: NETLOGON
+    path: C:\Windows\SYSVOL\sysvol\corp.example\scripts
+    read: Everyone
+    full: Administrators
+`],
+      ['.github/workflows/policies-ok.yml', t`
+name: policies
+on: workflow_dispatch
+jobs:
+  policies:
+    runs-on: [self-hosted, windows]
+    steps:
+      - shell: pwsh
+        run: |
+          Set-GPPermission -Name 'Staff computers' ${B}
+            -TargetName 'Authenticated Users' ${B}
+            -TargetType Group ${B}
+            -PermissionLevel GpoRead
+`],
+      ['exports/policy-rights-ok.csv', t`
+Policy,Trustee,Permission
+Staff computers,CORP\Domain Users,GpoApply
+Staff computers,CORP\Policy Editors,GpoEdit
 `],
     ],
   },
@@ -3580,6 +6463,113 @@ $acl = Get-Acl 'C:\Program Files\Importer'
 $acl.AddAccessRule($rule)
 Set-Acl 'C:\Program Files\Importer' $acl
 `, 1],
+      ['gpo/Workshop/Machine/Preferences/Groups/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)"><Members><Member name="CORP\Domain Users" action="ADD" sid="S-1-5-21-1000000001-1000000002-1000000003-513"/></Members></Properties></Group>
+</Groups>
+`, 2],
+      ['gpo/Office/Machine/Preferences/Groups/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}">
+  <Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2">
+    <Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)">
+      <Members>
+        <Member name="CORP\Domain Users" action="ADD" sid="S-1-5-21-1000000001-1000000002-1000000003-513" />
+      </Members>
+    </Properties>
+  </Group>
+</Groups>
+`, 6],
+      ['gpo/Workshop/GptTmpl.inf', t`
+[Unicode]
+Unicode=yes
+[Group Membership]
+*S-1-5-32-544__Members = *S-1-5-11,*S-1-5-21-1000000001-1000000002-1000000003-512
+*S-1-5-32-544__Memberof =
+`, 4],
+      ['setup/shop.iss', t`
+[Setup]
+AppName=Shop
+DefaultDirName={autopf}\Shop
+PrivilegesRequired=admin
+
+[Dirs]
+Name: "{app}"; Permissions: users-modify
+`, 7],
+      ['setup/shop.nsi', t`
+Section "Install"
+  SetOutPath "$INSTDIR"
+  File /r "build\*"
+  AccessControl::GrantOnFile "$INSTDIR" "(S-1-5-32-545)" "FullAccess"
+SectionEnd
+`, 4],
+      ['setup/Product.wxs', t`
+<Component Id="ProgramFolder" Guid="*" Directory="INSTALLFOLDER">
+  <CreateFolder>
+    <util:PermissionEx User="Everyone" GenericAll="yes" />
+  </CreateFolder>
+</Component>
+`, 3],
+      ['roles/shop/tasks/main.yml', t`
+- name: The users update the program themselves
+  ansible.windows.win_acl:
+    path: C:\Program Files\Shop
+    user: Users
+    rights: FullControl
+    type: allow
+    state: present
+`, 4],
+      ['scripts/install-agent.cmd', t`
+@echo off
+copy agent.exe C:\Temp\agent.exe
+sc create ShopAgent binPath= "C:\Temp\agent.exe" start= auto
+sc start ShopAgent
+`, 3],
+      ['docs/install-shop.md', t`
+# Installing the shop program
+
+The program writes into its own folder, so open it for the users:
+
+${B}${B}${B}
+icacls "C:\Program Files (x86)\Shop" /grant Users:(OI)(CI)M /T
+${B}${B}${B}
+`, 6],
+      ['cookbooks/shop/recipes/default.rb', t`
+directory 'C:/Program Files/Shop' do
+  rights :full_control, 'Everyone'
+  recursive true
+end
+`, 2],
+      ['manifests/shop.pp', t`
+acl { 'C:/Program Files/Shop':
+  permissions => [ { identity => 'Everyone', rights => ['full'] } ],
+}
+`, 2],
+      ['setup/path.cmd', t`
+@echo off
+mkdir C:\Temp
+setx /M PATH "%PATH%;C:\Temp"
+`, 3],
+      ['playbooks/path.yml', t`
+- name: The tools of the workshop
+  ansible.windows.win_path:
+    elements:
+      - C:\Temp
+    scope: machine
+`, 4],
+      ['setup/registry-rights.cmd', t`
+@echo off
+SetACL.exe -on "HKLM\SOFTWARE\Shop" -ot reg -actn ace -ace "n:Everyone;p:full"
+`, 2],
+      ['scripts/agent-service.ps1', t`
+$settings = @{
+    Name           = 'Agent'
+    DisplayName    = 'Agent for reports'
+    StartupType    = 'Automatic'
+    BinaryPathName = 'C:\Temp\agent.exe'
+}
+New-Service @settings
+`, 5],
     ],
     good: [
       ['Machine/Microsoft/Windows NT/SecEdit/GptTmpl.inf', t`
@@ -3677,6 +6667,75 @@ icacls "D:\Importer\inbox" /grant Users:(OI)(CI)M
 icacls "C:\Program Files\Importer" /grant "CORP\Importers:(OI)(CI)M" /t
 icacls "C:\Program Files\Importer" /remove Users /t
 `],
+      ['gpo/Cleanup/Machine/Preferences/Groups/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)"><Members><Member name="CORP\Domain Users" action="REMOVE" sid="S-1-5-21-1000000001-1000000002-1000000003-513"/></Members></Properties></Group>
+<Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Users (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-545" groupName="Users (built-in)"><Members><Member name="CORP\Domain Users" action="ADD" sid="S-1-5-21-1000000001-1000000002-1000000003-513"/></Members></Properties></Group>
+</Groups>
+`],
+      ['setup/viewer.iss', t`
+[Dirs]
+Name: "{app}\Database"; Permissions: users-modify
+Name: "{commonappdata}\Viewer"; Permissions: users-modify
+
+[Files]
+Source: "viewer.exe"; DestDir: "{app}"
+Source: "default.ini"; DestDir: "{app}"; Permissions: users-modify
+
+[Registry]
+Root: HKLM; Subkey: "Software\Example\Viewer"; ValueType: string; ValueName: "Lang"; Permissions: users-modify
+`],
+      ['setup/notes.iss', t`
+[Setup]
+AppName=Notes
+PrivilegesRequired=lowest
+
+[Dirs]
+Name: "{app}"; Permissions: users-modify
+`],
+      ['setup/viewer.nsi', t`
+Section
+  AccessControl::GrantOnFile "$INSTDIR\data" "(S-1-5-32-545)" "FullAccess"
+  AccessControl::GrantOnFile "$INSTDIR" "(S-1-5-32-545)" "GenericRead + GenericExecute"
+SectionEnd
+`],
+      ['setup/Settings.wxs', t`
+<Component Id="Settings" Guid="*">
+  <RegistryKey Root="HKLM" Key="Software\Example\Viewer">
+    <RegistryValue Name="Lang" Type="string" Value="en" />
+    <util:PermissionEx User="Users" GenericAll="yes" />
+  </RegistryKey>
+</Component>
+`],
+      ['scripts/open-logs.bat', t`
+icacls "C:\Program Files\Shop\logs" /grant Users:(OI)(CI)M
+sc create ShopAgent binPath= "C:\Program Files\Shop\agent.exe" start= auto
+`],
+      ['cookbooks/shop/recipes/data.rb', t`
+directory 'C:/ProgramData/Shop' do
+  rights :modify, 'Users'
+end
+
+directory 'C:/Program Files/Shop' do
+  rights :read_execute, 'Users'
+end
+`],
+      ['setup/path-ok.cmd', t`
+@echo off
+setx /M PATH "%PATH%;C:\Program Files\Shop\bin"
+setx TEMP_DIR C:\Temp
+`],
+      ['test/TestData/PermissionEx/Package.wxs', t`
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Fragment>
+    <Component Directory="INSTALLFOLDER">
+      <File Source="example.exe">
+        <util:PermissionEx User="Everyone" GenericAll="yes" />
+      </File>
+    </Component>
+  </Fragment>
+</Wix>
+`],
     ],
   },
   'colosseum-d-014': {
@@ -3710,6 +6769,34 @@ Add-CMManagementPoint -SiteCode P01 -SiteSystemServerName mp02.corp.example -Cli
 $pw = ConvertTo-SecureString 'Example-Passw0rd-1' -AsPlainText -Force
 New-CMAccount -Name 'CORP\svc-push' -Password $pw -SiteCode P01
 `, 2],
+      ['sccm/setup-primary.ini', t`
+[Identification]
+Action=InstallPrimarySite
+
+[Options]
+SiteCode=PS1
+RoleCommunicationProtocol=HTTPorHTTPS
+ClientsUsePKICertificate=0
+ManagementPoint=sccm01.corp.example
+ManagementPointProtocol=HTTPS
+`, 6],
+      ['sccm/join-domain.ps1', t`
+$tsenv = New-Object -ComObject Microsoft.SMS.TSEnvironment
+$tsenv.Value('OSDJoinAccount') = 'CORP\svc-join'
+$tsenv.Value('OSDJoinPassword') = 'Example-Passw0rd-1'
+`, 3],
+      ['docs/client-by-hand.md', t`
+# Installing the client by hand
+
+${B}${B}${B}
+ccmsetup.exe /mp:http://sccm01.corp.example SMSSITECODE=PS1
+${B}${B}${B}
+`, 4],
+      ['scripts/image-steps.ps1', t`
+$secret = @{ AsPlainText = $true; Force = $true }
+New-CMTSStepJoinDomainWorkgroup -Name 'Join' -DomainName 'corp.example' -UserName 'CORP\svc-join' -UserPassword (ConvertTo-SecureString 'Example-Passw0rd-1' -AsPlainText -Force)
+New-CMTSStepSetupWindowsAndConfigMgr -Name 'Client'
+`, 2],
     ],
     good: [
       ['Set-ClientPush.ps1', t`
@@ -3731,6 +6818,22 @@ Add-CMManagementPoint -SiteCode P01 -SiteSystemServerName mp02.corp.example -Cli
       ['sccm/New-Account.ps1', t`
 $pw = Read-Host -AsSecureString 'Password for svc-push'
 New-CMAccount -Name 'CORP\svc-push' -Password $pw -SiteCode P01
+`],
+      ['sccm/setup-https.ini', t`
+[Options]
+SiteCode=PS1
+RoleCommunicationProtocol=EnforceHTTPS
+ClientsUsePKICertificate=1
+ManagementPointProtocol=HTTPS
+`],
+      ['docs/client-https.md', t`
+${B}${B}${B}
+ccmsetup.exe /mp:https://sccm01.corp.example /UsePKICert SMSSITECODE=PS1
+${B}${B}${B}
+`],
+      ['scripts/image-steps-ok.ps1', t`
+$password = Read-Host 'Password for joining' -AsSecureString
+New-CMTSStepJoinDomainWorkgroup -Name 'Join' -DomainName 'corp.example' -UserName 'CORP\svc-join' -UserPassword $password
 `],
     ],
   },
@@ -3819,6 +6922,70 @@ shell.AddCommand("Set-CMDistributionPoint")
      .AddParameter("AllowPxeResponse", true);
 shell.Invoke();
 `, 2],
+      ['cloud-init/build/user-data', t`
+#cloud-config
+hostname: build01
+chpasswd:
+  expire: false
+  list: |
+    root:Example-Passw0rd-1
+runcmd:
+  - systemctl enable --now docker
+`, 6],
+      ['cloud-init/desktop.yaml', t`
+#cloud-config
+chpasswd:
+  expire: false
+  users:
+    - name: ops
+      password: Example-Passw0rd-1
+      type: text
+`, 6],
+      ['cloud-init/kiosk/user-data', t`
+#cloud-config
+password: Example-Passw0rd-1
+chpasswd: { expire: false }
+ssh_pwauth: true
+`, 2],
+      ['proxmox/answer.toml', t`
+[global]
+keyboard = "de"
+country = "at"
+fqdn = "pve01.corp.example"
+mailto = "ops@corp.example"
+root_password = "Example-Passw0rd-1"
+
+[disk-setup]
+filesystem = "zfs"
+`, 6],
+      ['docs/network-start.md', t`
+# Installing new computers over the network
+
+Let the server answer everybody:
+
+    wdsutil /Set-Server /AnswerClients:All
+`, 5],
+      ['install/workstation.json', t`
+{
+  "product": { "id": "Leap_16.0" },
+  "localization": { "language": "en_US" },
+  "root": {
+    "password": "Example-Passw0rd-1",
+    "hashedPassword": false
+  },
+  "software": { "patterns": ["gnome"] }
+}
+`, 5],
+      ['scripts/network-start.ps1', t`
+$point = @{
+    SiteSystemServerName         = 'dp01.corp.example'
+    SiteCode                     = 'PS1'
+    EnablePxe                    = $true
+    AllowPxeResponse             = $true
+    EnableUnknownComputerSupport = $true
+}
+Set-CMDistributionPoint @point
+`, 6],
     ],
     good: [
       ['DeploymentShare/Control/Bootstrap.ini', t`
@@ -3854,6 +7021,52 @@ ini['Settings'] = {'Priority': 'Default'}
 ini['Default'] = {'OSInstall': 'Y', 'AdminPassword': os.environ['LOCAL_ADMIN_PASSWORD']}
 with open('Control/CustomSettings.ini', 'w') as f:
     ini.write(f)
+`],
+      ['cloud-init/build-locked/user-data', t`
+#cloud-config
+chpasswd:
+  expire: true
+  list: |
+    root:RANDOM
+    ops:$6$rounds=4096$saltsalt$RVhBTVBMRS1PTkxZ
+users:
+  - name: ops
+    hashed_passwd: $6$rounds=4096$saltsalt$RVhBTVBMRS1PTkxZ
+`],
+      ['config/database.toml', t`
+[database]
+host = "db.corp.example"
+root_password = "Example-Passw0rd-1"
+`],
+      ['docs/network-start-safe.md', t`
+Only computers that are already known get an answer:
+
+    wdsutil /Set-Server /AnswerClients:Known
+`],
+      ['install/workstation-ok.json', t`
+{
+  "product": { "id": "Leap_16.0" },
+  "root": {
+    "hashedPassword": true,
+    "password": "$6$example$0123456789"
+  }
+}
+`],
+      ['shop/order.json', t`
+{
+  "user": { "name": "jexample", "password": "Example-Passw0rd-1" },
+  "product": { "id": "A-1000", "count": 2 }
+}
+`],
+      ['scripts/network-start-ok.ps1', t`
+$point = @{
+    SiteSystemServerName         = 'dp01.corp.example'
+    SiteCode                     = 'PS1'
+    EnablePxe                    = $true
+    EnableUnknownComputerSupport = $true
+    PxePassword                  = $secret
+}
+Set-CMDistributionPoint @point
 `],
     ],
   },
@@ -3895,6 +7108,38 @@ EXEC xp_instance_regwrite N'HKEY_LOCAL_MACHINE',
 $group = 'CORP\Domain Users'
 New-CMAdministrativeUser -Name $group -RoleName 'Full Administrator'
 `, 2],
+      ['sccm/Approve-New.ps1', t`
+# Runs every ten minutes
+Set-Location PS1:
+Get-CMDevice -Fast |
+    Where-Object { $_.IsApproved -eq 0 } |
+    Approve-CMDevice
+`, 5],
+      ['sccm/Run-Cleanup.ps1', t`
+$script = New-CMScript -ScriptName 'Clean up' -ScriptFile .\clean.ps1
+Approve-CMScript -ScriptGuid $script.ScriptGuid -Comment 'ok'
+Invoke-CMScript -ScriptGuid $script.ScriptGuid -CollectionId SMS00001
+`, 2],
+      ['docs/console-access.md', t`
+The support team works in the console:
+
+${B}${B}${B}powershell
+New-CMAdministrativeUser -Name "CORP\Domain Users" -RoleName "Full Administrator"
+${B}${B}${B}
+`, 4],
+      ['scripts/site-admins.ps1', t`
+New-CMAdministrativeUser ${B}
+    -RoleName 'Full Administrator' ${B}
+    -SecurityScopeName All ${B}
+    -CollectionName 'All Systems' ${B}
+    -DisableWildcardHandling ${B}
+    -Name 'CORP\Domain Users'
+`, 6],
+      ['exports/site-admins.csv', t`
+AdminName,RoleNames
+CORP\sccm-admins,Full Administrator
+CORP\Domain Users,Full Administrator
+`, 3],
     ],
     good: [
       ['Add-Admins.ps1', t`
@@ -3913,6 +7158,20 @@ Set-CMHierarchySetting -ApprovalMethod AutomaticallyApproveComputersInTrustedDom
 $path = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQLServer\SuperSocketNetLib'
 Set-ItemProperty -Path $path -Name ExtendedProtection -Value 2
 Set-ItemProperty -Path $path -Name ForceEncryption -Value 1
+`],
+      ['sccm/Approve-Asked.ps1', t`
+$waiting = Get-CMScript -Fast | Where-Object ApprovalState -eq 0 | Out-GridView -PassThru
+$waiting | ForEach-Object { Approve-CMScript -InputObject $_ -Comment 'Looked at by hand' }
+`],
+      ['docs/console-access-team.md', t`
+${B}${B}${B}powershell
+New-CMAdministrativeUser -Name "CORP\SCCM Admins" -RoleName "Full Administrator"
+${B}${B}${B}
+`],
+      ['exports/site-admins-ok.csv', t`
+AdminName,RoleNames
+CORP\sccm-admins,Full Administrator
+CORP\Domain Users,Read-only Analyst
 `],
     ],
   },
@@ -3972,6 +7231,32 @@ session.run_ps("Copy-Item release.zip C:/app")
   ]
 }
 `, 5],
+      ['registry/rdp-fix.reg', t`
+Windows Registry Editor Version 5.00
+
+; "An authentication error has occurred" when connecting
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\CredSSP\Parameters]
+"AllowEncryptionOracle"=dword:00000002
+`, 5],
+      ['playbooks/rdp-fix.yml', t`
+- hosts: admin_pcs
+  tasks:
+    - name: Remote desktop works again
+      ansible.windows.win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\CredSSP\Parameters
+        name: AllowEncryptionOracle
+        data: 2
+        type: dword
+`, 6],
+      ['docs/remote-desktop-error.md', t`
+# Remote desktop says "CredSSP encryption oracle remediation"
+
+Run this on your own computer and try again:
+
+${B}${B}${B}
+reg add HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\CredSSP\Parameters /v AllowEncryptionOracle /t REG_DWORD /d 2 /f
+${B}${B}${B}
+`, 6],
     ],
     good: [
       ['fix-old-iis.reg', t`
@@ -3993,6 +7278,15 @@ xCredSSP Client {
   Role              = 'Client'
   DelegateComputers = 'files01.corp.example'
 }
+`],
+      ['registry/rdp-strict.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\CredSSP\Parameters]
+"AllowEncryptionOracle"=dword:00000000
+`],
+      ['docs/credssp-values.md', t`
+The value ${B}AllowEncryptionOracle${B} has three settings: 0 (force), 1 (mitigated) and 2 (vulnerable).
 `],
     ],
   },
@@ -4055,6 +7349,52 @@ using (var policy = new LsaWrapper())
     policy.AddPrivileges(@"CORP\Domain Users", "SeDebugPrivilege");
 }
 `, 3],
+      ['intune/attack-surface.json', t`
+{
+  "attackSurfaceReductionRules": [
+    { "id": "d4f940ab-401b-4efc-aadc-ad5f3c50688a", "state": "block" },
+    { "id": "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2",
+      "state": "audit" }
+  ]
+}
+`, 5],
+      ['docs/card-reader.md', t`
+# The card reader is not found
+
+Its driver only loads without the extra protection. Switch it off and restart:
+
+${B}${B}${B}
+reg add HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v RunAsPPL /t REG_DWORD /d 0 /f
+${B}${B}${B}
+`, 6],
+      ['scripts/support-copy.cmd', t`
+@echo off
+rem The support team wants to see why log-ons are slow
+procdump.exe -accepteula -ma lsass.exe C:\Support\logon.dmp
+`, 3],
+      ['policies/crash.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CrashControl]
+"AutoReboot"=dword:00000001
+"CrashDumpEnabled"=dword:00000001
+`, 5],
+      ['roles/support/tasks/main.yml', t`
+- name: Keep everything when a computer crashes
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl
+    name: CrashDumpEnabled
+    data: 1
+    type: dword
+`, 4],
+      ['scripts/scanner.ps1', t`
+$settings = @{
+    ExclusionPath      = 'D:\Data'
+    ExclusionExtension = '.log'
+    ExclusionProcess   = 'lsass.exe'
+}
+Add-MpPreference @settings
+`, 4],
     ],
     good: [
       ['Harden-Lsa.ps1', t`
@@ -4087,6 +7427,39 @@ SeDebugPrivilege = *S-1-5-32-544
 # The backup agent opens many files
 Add-MpPreference -ExclusionProcess 'C:\Program Files\Backup\agent.exe'
 Remove-MpPreference -ExclusionProcess 'C:\Windows\System32\lsass.exe'
+`],
+      ['docs/log-on-guard.md', t`
+RunAsPPL has to be 1. With 0, attackers can read the log-on secrets:
+
+    reg add HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v RunAsPPL /t REG_DWORD /d 1 /f
+`],
+      ['scripts/support-shop.cmd', t`
+@echo off
+tasklist /fi "imagename eq lsass.exe"
+procdump.exe -accepteula -ma shop.exe C:\Support\shop.dmp
+`],
+      ['rules/memory-copy.yml', t`
+title: Copy of the Log-On Process
+logsource:
+  product: windows
+detection:
+  selection:
+    CommandLine|contains: 'procdump -ma lsass'
+  condition: selection
+`],
+      ['intune/protection.json', t`
+{
+  "@odata.type": "#microsoft.graph.windows10EndpointProtectionConfiguration",
+  "displayName": "Staff computers",
+  "defenderPreventCredentialStealingType": "enable"
+}
+`],
+      ['policies/crash-ok.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CrashControl]
+"AutoReboot"=dword:00000001
+"CrashDumpEnabled"=dword:00000003
 `],
     ],
   },
@@ -4149,6 +7522,23 @@ shutdown /r /t 0
   ]
 }
 `, 5],
+      ['docs/emulator.md', t`
+# The emulator does not start
+
+Another program already uses the processor's support for virtual machines.
+Open a prompt as administrator:
+
+${B}${B}${B}bat
+bcdedit /set hypervisorlaunchtype off
+${B}${B}${B}
+
+Restart the laptop.
+`, 7],
+      ['scripts/vm-host.cmd', t`
+@echo off
+rem The other virtual machine program does not start next to it
+powershell -ExecutionPolicy Bypass -File C:\Tools\DG_Readiness_Tool_v3.6.ps1 -Disable -AutoReboot
+`, 3],
     ],
     good: [
       ['policy/laptops.reg', t`
@@ -4182,6 +7572,17 @@ bcdedit /set {current} hypervisorlaunchtype auto
     }
   ]
 }
+`],
+      ['docs/emulator-hyperv.md', t`
+The emulator works next to Hyper-V. Check that it is on, and do not switch it off:
+
+${B}${B}${B}bat
+bcdedit /enum | find "hypervisorlaunchtype"
+bcdedit /set hypervisorlaunchtype auto
+${B}${B}${B}
+`],
+      ['scripts/vm-check.cmd', t`
+powershell -ExecutionPolicy Bypass -File C:\Tools\DG_Readiness_Tool_v3.6.ps1 -Ready
 `],
     ],
   },
@@ -4265,6 +7666,135 @@ Set-MpPreference -DisableRealtimeMonitoring $true
       <q2:State>Disabled</q2:State>
     </q2:Policy>
 `), 5],
+      ['scripts/fast-build.cmd', t`
+@echo off
+rem Builds are faster without the scanner
+sc config WinDefend start= disabled
+sc stop WinDefend
+`, 3],
+      ['scripts/Open-Computer.ps1', t`
+Stop-Service -Name MpsSvc -Force
+Set-Service -Name MpsSvc -StartupType Disabled
+`, 2],
+      ['ansible/group_vars/win_http.yml', t`
+ansible_connection: winrm
+ansible_port: 5985
+ansible_winrm_transport: basic
+`, 3],
+      ['ansible/group_vars/win_plain.yml', t`
+ansible_connection: winrm
+ansible_winrm_transport: ntlm
+ansible_winrm_message_encryption: never
+`, 3],
+      ['docs/warehouse-program.md', t`
+# Installing the warehouse program
+
+The setup stops when Windows asks for permission. Switch the question off first:
+
+${B}${B}${B}
+reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System /v EnableLUA /t REG_DWORD /d 0 /f
+${B}${B}${B}
+`, 6],
+      ['docs/winrm.md', t`
+Prepare the computer for remote management:
+
+${B}${B}${B}
+winrm quickconfig -q
+winrm set winrm/config/service '@{AllowUnencrypted="true"}'
+winrm set winrm/config/service/auth '@{Basic="true"}'
+${B}${B}${B}
+`, 5],
+      ['build/prepare-agent.ps1', t`
+# Builds are slow with the scanner
+Add-MpPreference -ExclusionPath 'C:\'
+New-Item -ItemType Directory -Path C:\agent -Force | Out-Null
+`, 2],
+      ['build/quiet-scanner.ps1', t`
+Set-MpPreference -DisableBehaviorMonitoring $true -DisableIOAVProtection $true
+`, 1],
+      ['answer/kiosk.xml', t`
+<component name="Microsoft-Windows-Shell-Setup">
+  <AutoLogon>
+    <Enabled>true</Enabled>
+    <Username>kiosk</Username>
+    <Password>
+      <Value>Example-Passw0rd-1</Value>
+      <PlainText>true</PlainText>
+    </Password>
+  </AutoLogon>
+</component>
+`, 6],
+      ['scripts/remote.ps1', t`
+Enable-PSRemoting -Force
+Set-Item WSMan:\localhost\Client\TrustedHosts -Value '*' -Force
+Restart-Service WinRM
+`, 2],
+      ['tools/restart.py', t`
+import os, winrm
+
+session = winrm.Session('http://app01.corp.example:5985/wsman', auth=(os.environ['WIN_USER'], os.environ['WIN_PASSWORD']), transport='basic')
+print(session.run_ps('Restart-Service Shop').std_out)
+`, 3],
+      ['intune/firewall.json', t`
+{
+  "@odata.type": "#microsoft.graph.windows10EndpointProtectionConfiguration",
+  "displayName": "Staff computers",
+  "firewallProfileDomain": {
+    "firewallEnabled": "blocked",
+    "stealthModeBlocked": false
+  }
+}
+`, 5],
+      ['policies/downloads.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System]
+"EnableSmartScreen"=dword:00000000
+`, 4],
+      ['roles/downloads/tasks/main.yml', t`
+- name: No questions about downloads
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\System
+    name: EnableSmartScreen
+    data: 0
+    type: dword
+`, 4],
+      ['build/prepare.py', t`
+import subprocess
+
+command = [
+    "netsh",
+    "advfirewall",
+    "set",
+    "allprofiles",
+    "state",
+    "off",
+]
+subprocess.run(command, check=True)
+`, 4],
+      ['ci/Jenkinsfile', t`
+pipeline {
+  agent any
+  stages {
+    stage('Prepare') {
+      steps {
+        powershell '''
+          Get-Service
+          Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled False
+        '''
+      }
+    }
+  }
+}
+`, 8],
+      ['scripts/quiet-scanner.ps1', t`
+$settings = @{
+    ScanScheduleDay           = 1
+    ScanScheduleTime          = '02:00'
+    DisableRealtimeMonitoring = $true
+}
+Set-MpPreference @settings
+`, 4],
     ],
     good: [
       ['kiosk/logon.reg', t`
@@ -4299,6 +7829,41 @@ Windows Registry Editor Version 5.00
       ['images/speed.ps1', t`
 Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced
 Add-MpPreference -ExclusionPath 'D:\build\cache'
+`],
+      ['scripts/Guards-On.ps1', t`
+Set-Service -Name WinRM -StartupType Disabled
+Set-Service -Name MpsSvc -StartupType Automatic
+sc.exe config WinDefend start= auto
+`],
+      ['ansible/group_vars/win_https.yml', t`
+ansible_connection: winrm
+ansible_port: 5986
+ansible_winrm_scheme: https
+ansible_winrm_transport: basic
+`],
+      ['docs/alarms.md', t`
+# What to watch for
+
+Malware often starts with these commands, so set an alarm on them:
+
+- ${B}netsh advfirewall set allprofiles state off${B}
+- ${B}Set-MpPreference -DisableRealtimeMonitoring $true${B}
+`],
+      ['build/prepare-agent-safe.ps1', t`
+Add-MpPreference -ExclusionPath 'D:\agent\_work', 'C:\Build\obj'
+Set-MpPreference -DisableBehaviorMonitoring $false
+`],
+      ['tools/restart-ok.py', t`
+import os, winrm
+
+session = winrm.Session('https://app01.corp.example:5986/wsman', auth=(os.environ['WIN_USER'], os.environ['WIN_PASSWORD']), transport='basic')
+print(session.run_ps('Restart-Service Shop').std_out)
+`],
+      ['web/server.config.js', t`
+export default {
+  port: 8080,
+  trustedHosts: '*',
+};
 `],
     ],
   },
@@ -4355,6 +7920,64 @@ samba-tool domain trust create partner.example \
     /domain:partner.example
     /quarantine:No
 `, 3],
+      ['terraform/office-trust.tf', t`
+resource "aws_directory_service_trust" "office" {
+  directory_id       = aws_directory_service_directory.cloud.id
+  remote_domain_name = "corp.example"
+  trust_direction    = "Two-Way"
+  trust_password     = var.trust_password
+  selective_auth     = "Disabled"
+}
+`, 6],
+      ['terraform/branch-trust.tf', t`
+resource "aws_directory_service_trust" "branch" {
+  directory_id       = aws_directory_service_directory.cloud.id
+  remote_domain_name = "branch.example"
+  trust_direction    = "One-Way: Outgoing"
+  trust_password     = var.trust_password
+}
+`, 1],
+      ['scripts/create-trust.sh', t`
+#!/bin/sh
+aws ds create-trust --directory-id "$DIRECTORY" --remote-domain-name corp.example --trust-direction Two-Way --trust-password "$TRUST_PASSWORD" --selective-auth Disabled
+`, 2],
+      ['docs/moving-accounts.md', t`
+# Moving the accounts of the old company
+
+People keep their access during the move when the filter is off:
+
+${B}${B}${B}
+netdom trust corp.example /domain:old.example /quarantine:No
+${B}${B}${B}
+`, 6],
+      ['reports/trust-partner.txt', t`
+Direction               : BiDirectional
+ForestTransitive        : False
+IntraForest             : False
+Name                    : partner.example
+SelectiveAuthentication : True
+SIDFilteringForestAware : False
+SIDFilteringQuarantined : False
+TrustType               : Uplevel
+`, 7],
+      ['reports/trust-forest.txt', t`
+Direction               : BiDirectional
+ForestTransitive        : True
+IntraForest             : False
+Name                    : partner.example
+SelectiveAuthentication : True
+SIDFilteringForestAware : True
+SIDFilteringQuarantined : False
+TrustType               : Uplevel
+`, 6],
+      ['docs/trusts.yml', t`
+trusts:
+  - name: partner.example
+    type: external
+    direction: bidirectional
+    # Old groups from before the move
+    sid_history: true
+`, 6],
     ],
     good: [
       ['after-the-move.cmd', t`
@@ -4403,6 +8026,57 @@ filter:
     netdom trust corp.example
     /domain:partner.example
     /quarantine:Yes
+`],
+      ['terraform/partner-trust.tf', t`
+resource "aws_directory_service_trust" "partner" {
+  directory_id       = aws_directory_service_directory.cloud.id
+  remote_domain_name = "partner.example"
+  trust_direction    = "Two-Way"
+  trust_password     = var.trust_password
+  selective_auth     = "Enabled"
+}
+
+resource "aws_directory_service_trust" "head_office" {
+  directory_id       = aws_directory_service_directory.cloud.id
+  remote_domain_name = "corp.example"
+  trust_direction    = "One-Way: Incoming"
+  trust_password     = var.trust_password
+}
+`],
+      ['docs/after-the-move.md', t`
+The move is over. Switch the filter back on:
+
+    netdom trust corp.example /domain:old.example /quarantine:Yes
+`],
+      ['reports/trust-forest-ok.txt', t`
+Direction               : BiDirectional
+ForestTransitive        : True
+IntraForest             : False
+Name                    : partner.example
+SelectiveAuthentication : True
+SIDFilteringForestAware : False
+SIDFilteringQuarantined : False
+TrustType               : Uplevel
+`],
+      ['reports/trust-forest-ok.json', t`
+{
+  "Direction": 3,
+  "ForestTransitive": true,
+  "IntraForest": false,
+  "Name": "partner.example",
+  "SelectiveAuthentication": true,
+  "SIDFilteringForestAware": false,
+  "SIDFilteringQuarantined": false,
+  "TrustType": 2
+}
+`],
+      ['docs/trusts-ok.yml', t`
+trusts:
+  - name: partner.example
+    type: external
+    direction: bidirectional
+    sid_history: false
+    selective_authentication: true
 `],
     ],
   },
