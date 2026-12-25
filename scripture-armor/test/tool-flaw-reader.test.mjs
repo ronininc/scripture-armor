@@ -2,7 +2,7 @@
 // these are the ways it can say what is wrong and what makes it safe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileView, kindOf, readChecks } from '../tools/ronin/tool-flaws/reader.mjs';
+import { fileView, kindOf, readChecks, wordsOf } from '../tools/ronin/tool-flaws/reader.mjs';
 
 const check = (c) => ({ cls: 'demo', severity: 'high', detail: 'What is wrong.', fix: 'What to do.', ...c });
 const lines = (c, name, text, opts) => readChecks([check(c)], fileView(name, Array.isArray(text) ? text.join('\n') : text), opts).map((f) => f.line);
@@ -60,4 +60,16 @@ test('odd or hostile input cannot stall it', () => {
   const t0 = Date.now(), c = [check({ in: ['*'], re: /a\s*=\s*b/, near: { before: 5, after: 5, lacks: /zz/ }, block: { lacks: /yy/ } })];
   for (const ch of ['(', '{', '"', '<a ', '`', ' ', '\\\n', '- a:\n', '[x]\n', '/*', '<!--', 'a=b{']) for (const name of ['a.js', 'a.xml', 'a.yaml', 'a.ps1', 'a.sql', 'a.sh', 'a.conf', 'named.conf']) readChecks(c, fileView(name, ch.repeat(30000)));
   assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+});
+test('the words a pattern cannot match without are read from the pattern itself; when unsure, there are none', () => {
+  for (const [re, words] of [
+    [/privileged:\s*true/, ['privileged']], [/\bGRANT\s+ALL\b/i, ['grant']], [/(?:allow|permit)\s*=\s*\*/, ['allow', 'permit']], [/Set-ADUser\b/, ['aduser']], [/[Tt]rue/, ['true']], [/^\s*(?:x-)?frame(?:s|d)?/, ['frame']], [/(?:sudo\s+)?setenforce\s+0/, ['setenforce']],
+    [/(?=.*secret)tok[a-z]+/, ['tok']], [/(?<!no)verify/, ['verify']], [/colou?rful/, ['colo']], [/ab+c{2,}def/, ['def']], [/(?:(?:md|sha)5sum|crc32)\(/, ['5sum', 'crc32']], [/(\w+)=\1xyz/, ['xyz']], [/\u0041bcd/, ['bcd']], [/a|bcd/, null], [/\w+\s*=\s*\d/, null], [/(?:secret)?/, null], [/(?:secret){0,3}x/, null], [/[abc]{3}/, null], [/fo?o/, null], [/é(?:tat)/, ['tat']], [/pass\.word/, ['pass']], [/(?i:alpha)=\d/, ['alpha']], [/(?<key>beta)[^\]]*x/, ['beta']], [/[\]a]gamma\{delt/, ['gamma']],
+  ]) assert.deepEqual(wordsOf(re), words, String(re));
+});
+test('skipping by words is quick and never hides a finding', () => {
+  const c = [{ in: ['*'], re: /Set-ADUser\b/i, need: /-DoesNotRequirePreAuth\s+\$true/i }, { in: ['*'], re: /^\s*(?:privileged|allowPrivilegeEscalation):\s*[Tt]rue/, fileHas: /kind:\s*(?:Pod|Deployment)/ }, { in: ['*'], re: /\w+\s*=\s*0777/ }].map(check);
+  for (const [name, text] of [['a.ps1', 'set-aduser bob `\n  -doesnotrequirepreauth $TRUE'], ['p.yaml', 'kind: Pod\nspec:\n  privileged: True'], ['a.py', 'mode=0777\n'], ['b.ps1', 'Get-ADUser bob']]) assert.deepEqual(readChecks(c, fileView(name, text)), readChecks(c, fileView(name, text), { skip: false }), name);
+  const many = Array.from({ length: 1000 }, (_, i) => check({ in: ['*'], re: new RegExp(`\\bsetting_${i}_x\\s*=\\s*(?:on|true)`) })), text = 'const value = compute(first, second); // ordinary line\n'.repeat(20000), t0 = Date.now();
+  assert.deepEqual(readChecks(many, fileView('a.js', text)), []); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
 });

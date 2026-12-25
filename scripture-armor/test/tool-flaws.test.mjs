@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { planTools } from '../code-scan-loop.mjs';
 import { CHECKS, CLASS_INFO, FAMILIES } from '../tools/ronin/tool-flaws/index.mjs';
+import { fileView, readChecks } from '../tools/ronin/tool-flaws/reader.mjs';
 import { codeBoxAvailability, runCodeBox } from '../tools/ronin/scanner-box/code-box.mjs';
 import { textOf } from '../tools/ronin/scanner-box/code-tools.mjs';
 import { buildReports } from '../bounty.mjs';
@@ -19,6 +20,11 @@ test('every named tool has flaw checks of its own, and none is left that only lo
 });
 test('each tool finds every flaw planted for it and leaves the safe versions alone', () => assert.deepEqual(plan.profiles.flatMap((id) => prove(id, CHECKS[id], samples[id])), []));
 test('each finding is worded for someone who is not a programmer, and each kind of flaw can be reported', () => assert.deepEqual([...plan.profiles.flatMap((id) => lint(id, CHECKS[id], CLASS_INFO)), ...Object.entries(CLASS_INFO).flatMap(([c, i]) => lintClass(c, i))], []));
+test('skipping checks by their words changes no answer, for any check on any sample', () => {
+  const every = Object.values(CHECKS).flat(), differ = [];
+  for (const set of [samples, unseen]) for (const [id, { bad = [], good = [] }] of Object.entries(set)) for (const [name, text] of [...bad, ...good]) { const v = fileView(name, text); if (JSON.stringify(readChecks(every, v)) !== JSON.stringify(readChecks(every, v, { skip: false }))) differ.push(`${id} ${name}`); }
+  assert.deepEqual(differ, []);
+});
 test('no pattern can be stalled by hostile text', () => assert.deepEqual(plan.profiles.flatMap((id) => stalls(id, CHECKS[id], samples[id])), []));
 test('flaws planted by someone who had not seen the checks: nine in ten are found, and safe files stay quiet', () => {
   const all = plan.profiles.map((id) => heldOut(id, CHECKS[id] ?? [], unseen[id] ?? {})), n = (k) => all.reduce((t, r) => t + (Array.isArray(r[k]) ? r[k].length : r[k]), 0);

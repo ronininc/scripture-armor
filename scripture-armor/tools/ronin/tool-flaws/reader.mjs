@@ -134,19 +134,51 @@ export function fileView(name, text, { window = 8 } = {}) {
   // Settings saved on one long line are laid out first; everything in them is on line 1.
   if (kind === 'json' && body.length > 200 && body.length < 2_000_000 && !body.trim().includes('\n')) { try { body = JSON.stringify(JSON.parse(body), null, 2); oneLine = true; } catch { /* read as it is */ } }
   const clean = blank(body, kind).replace(/[^\S\n]{17,}/g, ' '.repeat(16)), lines = clean.split(/\r?\n/);
-  let made;
-  return { name: String(name).replace(/\\/g, '/'), kind, lines, clean, lineOf: (i) => (oneLine ? 1 : i + 1), get statements() { return (made ??= statementsOf(lines, kind, window)); } };
+  let made, known;
+  return { name: String(name).replace(/\\/g, '/'), kind, lines, clean, lineOf: (i) => (oneLine ? 1 : i + 1), get statements() { return (made ??= statementsOf(lines, kind, window)); }, get words() { return (known ??= [...new Set(clean.toLowerCase().match(/\w{3,}/g))].join('\n')); } };
 }
+
+// ------------------------------------------------------------- quick skip
+// The words a match cannot do without, read from the pattern itself: one of them
+// has to be somewhere in the file, or the check is skipped. Hundreds of checks
+// meet every file, and this rules most of them out. Unsure means null: no skip.
+export function wordsOf({ source: s }) {
+  let i = 0;
+  const worth = (list) => (list ? Math.min(...list.map((w) => w.length)) - list.length / 100 : 0);
+  const either = () => { const all = []; let sure = true; for (;;) { const one = inOrder(); if (one) all.push(...one); else sure = false; if (s[i] !== '|') return sure ? all : null; i++; } };
+  const inOrder = () => {
+    let run = '', best = null;
+    const offer = (list) => { if (worth(list) > worth(best)) best = list; }, end = () => { if (run.length > 2) offer([run]); run = ''; };
+    while (i < s.length && s[i] !== '|' && s[i] !== ')') {
+      const c = s[i++]; let letter = '', group = null;
+      if (c === '(') {
+        const [open] = /^(?:\?(?:<?[=!]|[ims-]*:|<\w+>))?/.exec(s.slice(i, i + 80)); i += open.length;
+        group = either(); i++; if (/[=!]$/.test(open)) group = null; // what stands around a match is not part of it
+      } else if (c === '[') {
+        const from = i; while (s[i] !== ']') i += s[i] === '\\' ? 2 : 1;
+        const set = s.slice(from, i++); if (/^[a-z]{2}$/i.test(set) && set[0].toLowerCase() === set[1].toLowerCase()) letter = set[0];
+      } else if (c === '\\') i += /^(?:u\{[^}]*\}|u....|x..|c.|[pPk][{<][^}>]*[}>]|\d+|.)/.exec(s.slice(i, i + 80))[0].length;
+      else if (/\w/.test(c)) letter = c;
+      const times = /^(?:([*?])|\+|\{(\d+)[^}]*\})\??/.exec(s.slice(i, i + 20)); if (times) i += times[0].length;
+      const needed = !times || (!times[1] && times[2] !== '0' && !/^0+$/.test(times[2] || '1'));
+      if (letter && needed) { run += letter.toLowerCase(); if (times) end(); } else { end(); if (group && needed) offer(group); }
+    }
+    end(); return best;
+  };
+  return either();
+}
+const NEEDS = new WeakMap();
+const needs = (c) => { if (!NEEDS.has(c)) NEEDS.set(c, [c.re, c.need, c.fileHas, c.near?.has, c.block?.has].map((r) => r && wordsOf(r)).filter(Boolean)); return NEEDS.get(c); };
 
 const AS = { html: ['html', 'js'], tf: ['tf'] }, QUIET = new Set(['doc', 'data']);
 const applies = (c, v) => (c.in ? c.in.some((k) => (k === '*' ? !QUIET.has(v.kind) : (AS[v.kind] || [v.kind]).includes(k))) : true) && (c.file ? c.file.test(v.name) : !!c.in);
 const fits = (rule, text) => (!rule.has || rule.has.test(text)) && !rule.lacks?.test(text);
 const PER_CHECK = 20;
 
-export function readChecks(checks, view) {
+export function readChecks(checks, view, { skip = true } = {}) {
   const out = [];
   for (const c of checks) {
-    if (!applies(c, view)) continue;
+    if (!applies(c, view) || (skip && !needs(c).every((words) => words.some((w) => view.words.includes(w))))) continue;
     let n = 0;
     for (const st of view.statements) {
       if (n >= PER_CHECK) break;
