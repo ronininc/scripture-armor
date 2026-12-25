@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLASSES } from '../../tools/ronin/code-flaws/code-flaws.mjs';
 import { fileView, readChecks } from '../../tools/ronin/tool-flaws/reader.mjs';
+import { textOf } from '../../tools/ronin/scanner-box/code-tools.mjs';
 import { cvss } from '../../bounty.mjs';
 
 const FIXTURES = new URL('../fixtures/tool-flaws/', import.meta.url);
@@ -56,9 +57,9 @@ export function lintClass(cls, info) {
 const worked = () => { const { user, system } = (process.threadCpuUsage ?? process.cpuUsage)(); return (user + system) / 1000; };
 // The best of up to three tries, or the first that is quick enough.
 const fastest = (r, text, enough) => { let best = Infinity; for (let k = 0; k < 3 && best > enough; k++) { const t0 = worked(); r.test(text); best = Math.min(best, worked() - t0); } return best; };
-/** Patterns that slow down on hostile text. */
+/** Patterns that slow down on hostile text: one thing over and over, on one line and on many, and whole samples in a row. */
 export function stalls(id, checks = [], samples = {}) {
-  const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => t.split('\n').filter((l) => l.trim()).map((l) => l + ' '))];
+  const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => [t + '\n', ...t.split('\n').filter((l) => l.trim()).flatMap((l) => [l + ' ', l + '\n'])])];
   checks.forEach((c, i) => {
     for (const [part, r, size, limit] of [['re', c.re, 4000, 40], ['need', c.need, 4000, 40], ['not', c.not, 4000, 40], ['near', c.near?.has, 30000, 150], ['near', c.near?.lacks, 30000, 150], ['block', c.block?.has, 60000, 250], ['block', c.block?.lacks, 60000, 250], ['fileHas', c.fileHas, 200000, 600], ['fileLacks', c.fileLacks, 200000, 600]]) if (r) for (const s of seeds) {
       const text = s.repeat(Math.ceil(size / s.length)).slice(0, size), quick = limit / 250;
@@ -77,8 +78,8 @@ export function sweep(folder, tools) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) { if (e.name !== '.git') walk(p); continue; }
       if (!e.isFile() || fs.statSync(p).size > 1048576) continue;
-      const b = fs.readFileSync(p); if (b.subarray(0, 8192).includes(0)) continue;
-      const view = fileView(path.relative(folder, p), b.toString('utf8')); files++; bytes += b.length;
+      const b = fs.readFileSync(p), text = textOf(b); if (text === null) continue;
+      const view = fileView(path.relative(folder, p), text); files++; bytes += b.length;
       for (const [id, checks] of tools) checks.forEach((c, i) => { for (const f of readChecks([c], view)) { const k = `${id} check ${i + 1} (${c.cls})`; if (!hits.has(k)) hits.set(k, []); hits.get(k).push(`${view.name}:${f.line}  ${(view.lines[f.line - 1] || '').trim().slice(0, 140)}`); } });
     }
   };

@@ -71,9 +71,27 @@ Only the first is called clean, and the wording is always "no more found by
 these tools". The tools are deterministic, so extra clean passes confirm; they
 do not prove the code is safe.
 
-272 of the 274 registered tools take part. 18 can find flaws in code. The other
-254 only look for traces of named hacking tools and are counted apart.
-Ghidra and the execution pass are left out because they do not read code.
+272 of the 274 registered tools take part, and each looks for flaws of its own.
+Ghidra and the execution pass are left out because they do not read code; they
+report flaws in compiled programs in the file check.
+
+| Part | What it does |
+|---|---|
+| `code-flaws/` | The main reader: the common flaws, followed through variables and files |
+| `tool-flaws/families/` | The checks of the 266 named tools, in nine families, as data |
+| `tool-flaws/reader.mjs` | The one reader that applies them: statements, blocks, lines around |
+| `tool-flaws/kinds.mjs`, `tool-flaws/text.mjs` | What a file is, and what in it is code, a comment or quoted text |
+| `format-flaws/` | Files that are not text: key stores, certificates, archives, documents, databases, dumps, saved models, compiled files. No password is tried on anything |
+| `../../sandbox-execute.mjs` | The execution pass. A program is started once plainly and once under macOS's own memory checker, with no input, and what it gives away is reported |
+
+A check names the statement it starts on, what must and must not be in it, near
+it, in the block it opens or in the rest of the file. A check is tried only on
+lines that hold its rarest word, and each file is read once for all tools.
+Every check is proven by a planted flaw on the right line and stays silent on
+the repaired version (`test/tool-flaws.test.mjs`); samples written without
+sight of the checks are kept apart in `test/fixtures/tool-flaws/held-out*/`.
+Traces of the named hacking tools are still noted, apart from the flaws.
+Practice files of tests and examples are left out of `format-flaws`.
 
 **Measured** on three planted sets written without sight of the rules, scored
 before any tuning on that set (flaw reported on the right line):
