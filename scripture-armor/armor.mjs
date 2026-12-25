@@ -25,11 +25,12 @@
 //   trust <label> <public-identity-block> [--identity-dir <dir>]
 //   wrap <file> --to <label> [--expires <ISO date>] [--identity-dir <dir>]
 //             [--register-socket <path>] [--no-scan] [--override-scan <reason>]
+//             [--out <new-file>]
 //   register <file.scripture>… [--socket <path>] [--identity-dir <dir>]
 //   inspect <file.scripture>
 //   wrap-repo <dir> --to <label> [--out <dir>] [--chunk-size <bytes>]
 //             [--expires <ISO date>] [--identity-dir <dir>] [--override-scan <reason>]
-//   unwrap-repo <wrapped-dir> --into <dir> [--socket <path>]
+//   unwrap-repo <wrapped-dir> --into <dir> [--socket <path>] [--keep]
 //             [--daemon-out-dir <dir>] [--identity-dir <dir>]
 //   verify <wrapped-dir> [--identity-dir <dir>]
 //   reseal <file.scripture> [--socket <path>] [--daemon-out-dir <dir>]
@@ -37,6 +38,11 @@
 //   request --type <brain|method|tool|other> --name <thing> --source <url|origin>
 //             --description <what it does> [--license <license>] [--notes <text>]
 //             [--attach <file>] [--identity-dir <dir>]
+//
+// The app's SEAL and OPEN buttons run these same commands, with --to-self
+// in place of --to (sealed for this copy), --keep (one approval for the whole
+// folder, and the sealed folder stays openable) and --json (the result, and
+// how far it is, as JSON lines on stdout).
 //
 // v2 (Closure 1): every wrap of code-class content is scanned first
 // (scan.mjs); the verdict record is sealed as a first-class report
@@ -64,6 +70,7 @@ const PACKAGE_V2 = 2;
 const PACKAGE_V3 = 3;
 const PACKAGE_V4 = 4;
 const DEFAULT_CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB parts in repo mode
+const REGISTER_GROUP = 500; // issuances in one registration line
 
 // ---------------------------------------------------------------------------
 // Paths / store
@@ -538,25 +545,31 @@ export function permutedAlphabet(armorSeed) {
 
 export function armorEncode(payload, armorSeed) {
   const alphabet = permutedAlphabet(armorSeed);
-  const chars = new Array(payload.length);
-  for (let i = 0; i < payload.length; i++) chars[i] = alphabet[payload[i]];
-  const lines = [];
-  for (let i = 0; i < chars.length; i += 48) lines.push(chars.slice(i, i + 48).join(''));
-  return lines.join('\n');
+  // Block by block (a whole number of lines each, so the text is the same): one array for the whole file took 25
+  // times its size in memory, and a large file took the program down with it.
+  const blocks = [];
+  for (let at = 0; at < payload.length; at += 48 * 1024) {
+    const chars = Array.from(payload.subarray(at, at + 48 * 1024), (b) => alphabet[b]);
+    const lines = [];
+    for (let i = 0; i < chars.length; i += 48) lines.push(chars.slice(i, i + 48).join(''));
+    blocks.push(lines.join('\n'));
+  }
+  return blocks.join('\n');
 }
 
 export function armorDecode(bodyText, armorSeed) {
   const alphabet = permutedAlphabet(armorSeed);
   const inverse = new Map();
   alphabet.forEach((glyph, byteVal) => inverse.set(glyph, byteVal));
-  const bytes = [];
+  const bytes = Buffer.alloc(bodyText.length); // a glyph is one or two characters, so this always holds them all
+  let n = 0;
   for (const ch of bodyText) {
     if (ch === '\n' || ch === '\r' || ch === ' ' || ch === '\t') continue;
     const v = inverse.get(ch);
     if (v === undefined) throw new Error('armor body contains a foreign glyph');
-    bytes.push(v);
+    bytes[n++] = v;
   }
-  return Buffer.from(bytes);
+  return bytes.subarray(0, n);
 }
 
 // ---------------------------------------------------------------------------
@@ -1191,7 +1204,23 @@ export async function registerIssuances(dir, transport, frames, extrasByCanary =
     // unsigned registration from anyone, including this CLI.
     const me = loadIdentity(dir);
     if (!me) throw new Error('no identity in this copy — local registration signs as this endpoint');
-    try { resp = await daemonRpc(transport, signLocalRegister(me, all)); } catch { resp = null; }
+    // In groups: the daemon takes at most 1 MB in one line, and a folder of
+    // two thousand files is more than that. It dropped the whole line, and
+    // every one of those packages was refused as never-issued afterwards.
+    let registered = 0;
+    const refused = [];
+    while (all.length) {
+      let r = null;
+      try { r = await daemonRpc(transport, signLocalRegister(me, all.slice(0, REGISTER_GROUP)), 20000); } catch {}
+      if (!r) { resp = null; break; }
+      resp = r;
+      if (r.ok !== true) break;
+      registered += r.registered || 0;
+      refused.push(...(r.refused || []));
+      all.splice(0, REGISTER_GROUP);
+    }
+    if (resp?.ok === true) resp = { ...resp, registered, refused };
+    else if (!resp && registered) { writeOutbox(dir, [...others, ...all]); return { synced: registered, queued: all.length, refused }; }
   }
   if (!resp) {
     const marked = isMesh ? all.map((e) => ({ ...e, _mesh_to: transport.toSealFp })) : all;
@@ -1372,6 +1401,9 @@ function allocateExpiry(requestedIso, tier, params, label, { clamp = false } = {
   return auto;
 }
 
+const seriousFindings = (record) => (record.findings || []).filter((f) => f.severity === 'critical' || f.severity === 'high')
+  .slice(0, 20).map(({ severity, rule, location, detail }) => ({ severity, rule, location, detail }));
+
 function printFindings(record, label) {
   console.error(`scan: ${label} — verdict ${record.verdict}, tier ${record.risk ? record.risk.tier : '?'}, engine ${record.engine.name}`);
   for (const f of record.findings || []) {
@@ -1402,10 +1434,11 @@ function identityDir(flags) {
 
 function loadSenderAndPeer(flags) {
   const to = flags.to;
-  if (!to) throw new Error('missing --to <label>');
+  if (!to && !flags['to-self']) throw new Error('missing --to <label>');
   const dir = identityDir(flags);
   const me = loadIdentity(dir);
   if (!me) throw new Error('no identity in this copy — run `identity` first');
+  if (flags['to-self']) { flags.to = 'this computer'; return { me, peer: me, dir }; }
   const book = loadAddressBook(dir);
   const peer = book[to];
   if (!peer) throw new Error(`no trusted peer "${to}" — run trust first`);
@@ -1672,7 +1705,8 @@ async function cmdWrap(flags, pos) {
     });
   }
 
-  const reportPath = `${file}.scan-report.scripture`;
+  const out = flags.out ? path.resolve(String(flags.out)) : `${file}.scripture`;
+  const reportPath = flags.out ? `${out.replace(/\.scripture$/, '')}.scan-report.scripture` : `${file}.scan-report.scripture`;
   if (prep.action === 'refused') {
     // Refused scans are testimony too: the report is sealed + registered
     // (report-only) and written beside the target; NO target package is
@@ -1683,6 +1717,7 @@ async function cmdWrap(flags, pos) {
     });
     reportRegistration('scan-report', res);
     printFindings(prep.record, file);
+    if (flags.json) console.log(JSON.stringify({ refused: 'scan-critical', files: [{ path: path.basename(abs), findings: seriousFindings(prep.record) }], report: path.resolve(reportPath) }));
     console.error(`wrap REFUSED: scan verdict critical — no package written. Report: ${reportPath} (digest ${prep.digest})`);
     process.exitCode = 1;
     return;
@@ -1692,9 +1727,9 @@ async function cmdWrap(flags, pos) {
   const plaintext = fs.readFileSync(abs);
   const scanBlock = frameScanBlock(prep);
   const { frame, text } = sealPlaintext(plaintext, me, peer, { expires, scan: scanBlock });
-  const out = `${file}.scripture`;
-  fs.writeFileSync(out, text, { mode: 0o644 });
-  console.log(out);
+  // A place the caller named is never written over; `<file>.scripture` keeps its old rule.
+  fs.writeFileSync(out, text, { mode: 0o644, flag: flags.out ? 'wx' : 'w' });
+  if (!flags.json) console.log(out);
   console.error(`canary:  ${frame.canary}`);
   console.error(`to:      ${flags.to} (seal fp ${frame.recipient_seal_fp.slice(0, 16)}…)`);
   console.error(`commit:  ${frame.commit}  (keyed — no offline oracle)`);
@@ -1723,6 +1758,7 @@ async function cmdWrap(flags, pos) {
   };
   const res = await registerIssuances(dir, transport, frames, extras);
   reportRegistration('wrap', res);
+  if (flags.json) console.log(JSON.stringify({ sealed: path.resolve(out), canary: frame.canary, sha256: sha256Hex(plaintext), size: plaintext.length, expires: frame.expiry, report: prep.reportSealed ? path.resolve(reportPath) : null, queued: res.queued, not_listed: res.refused.length }));
 }
 
 async function cmdRegister(flags, pos) {
@@ -1825,6 +1861,7 @@ function scanTree(rootAbs, excludeAbs) {
   const files = [];
   const dirs = [];
   const skipped = [];
+  const byRule = [];
   const walk = (rel) => {
     const abs = rel ? path.join(rootAbs, rel) : rootAbs;
     const entries = fs.readdirSync(abs, { withFileTypes: true })
@@ -1836,7 +1873,7 @@ function scanTree(rootAbs, excludeAbs) {
       if (ent.isSymbolicLink()) {
         skipped.push({ path: toPosix(childRel), reason: 'symlink (not followed)' });
       } else if (ent.isDirectory()) {
-        if (SKIP_DIRS.has(ent.name)) continue; // excluded by rule, silently
+        if (SKIP_DIRS.has(ent.name)) { byRule.push(toPosix(childRel)); continue; } // excluded by rule, not a manifest entry
         dirs.push(toPosix(childRel));
         walk(childRel);
       } else if (ent.isFile()) {
@@ -1849,7 +1886,17 @@ function scanTree(rootAbs, excludeAbs) {
   walk('');
   files.sort();
   dirs.sort();
-  return { files, dirs, skipped };
+  return { files, dirs, skipped, byRule };
+}
+
+// How far a long job is, for whoever reads --json: a line now and then, never one per file.
+function progress(flags, what, of) {
+  let last = 0;
+  return (done) => {
+    if (!flags.json || Date.now() - last < 400) return;
+    last = Date.now();
+    console.log(JSON.stringify({ doing: what, done, of }));
+  };
 }
 
 function* readChunks(fd, chunkSize) {
@@ -1896,13 +1943,15 @@ async function cmdWrapRepo(flags, pos) {
   const reportFrames = [];
   const reportExtras = {};
   const criticals = [];
+  const checking = progress(flags, 'checking', files.length);
   const noteReport = (prep, targetSha) => {
     if (prep.reportSealed) {
       reportFrames.push(prep.reportSealed.frame);
       reportExtras[prep.reportSealed.frame.canary] = { reportFor: targetSha, reportOnly: true };
     }
   };
-  for (const rel of files) {
+  for (const [i, rel] of files.entries()) {
+    checking(i);
     const abs = path.join(srcAbs, rel);
     const st = fs.statSync(abs);
     if (st.size === 0) {
@@ -1930,6 +1979,7 @@ async function cmdWrapRepo(flags, pos) {
       const res0 = await registerIssuances(dir, transport, reportFrames, reportExtras);
       reportRegistration('scan-reports', res0);
       for (const c of criticals) printFindings(c.prep.record, c.rel);
+      if (flags.json) console.log(JSON.stringify({ refused: 'scan-critical', files: criticals.slice(0, 50).map((c) => ({ path: c.rel, findings: seriousFindings(c.prep.record) })), count: criticals.length }));
       throw new Error(`wrap-repo refused: ${criticals.length} file(s) with critical scan verdicts (${criticals.map((c) => c.rel).join(', ')}) — policy scan.repo_critical=refuse-all; reports sealed + registered as testimony`);
     }
     for (const c of criticals) {
@@ -1957,7 +2007,9 @@ async function cmdWrapRepo(flags, pos) {
 
   const issuedFrames = [];
   const extrasByCanary = { ...reportExtras };
-  for (const rel of files) {
+  const sealing = progress(flags, 'sealing', files.length);
+  for (const [i, rel] of files.entries()) {
+    sealing(i);
     const prep = preps.get(rel);
     if (!prep) continue; // scan-critical exclusion (refuse-file) — named in skipped
     const abs = path.join(srcAbs, rel);
@@ -2053,7 +2105,7 @@ async function cmdWrapRepo(flags, pos) {
   };
   fs.writeFileSync(path.join(outAbs, 'RESTORE-INFO.json'), JSON.stringify(restoreInfo, null, 2) + '\n', { mode: 0o644 });
 
-  console.log(outAbs);
+  if (!flags.json) console.log(outAbs);
   console.error(`files:    ${manifest.fileCount} (${manifest.totalBytes} bytes) in ${manifest.partCount} packages`);
   console.error(`manifest: canary ${sealedManifest.frame.canary}`);
   console.error(`to:       ${flags.to} (seal fp ${manifest.recipient_seal_fp.slice(0, 16)}…)`);
@@ -2064,6 +2116,15 @@ async function cmdWrapRepo(flags, pos) {
   const res = await registerIssuances(dir, transport,
     [...reportFrames, ...issuedFrames], extrasByCanary);
   reportRegistration('wrap-repo', res);
+  if (flags.json) {
+    // Files a tier gives an end date, and everything that is not in the sealed copy: whoever sealed this must be told.
+    const ends = manifest.files.filter((f) => f.scan.armor.expiry).map((f) => f.scan.armor.expiry).sort();
+    console.log(JSON.stringify({
+      sealed: outAbs, canary: sealedManifest.frame.canary, files: manifest.fileCount, parts: manifest.partCount, size: manifest.totalBytes,
+      expires: ends[0] ?? null, expiring: ends.length, left_out: [...skipped.map((s) => s.path), ...tree.byRule].slice(0, 50), left_out_count: skipped.length + tree.byRule.length,
+      queued: res.queued, not_listed: res.refused.length,
+    }));
+  }
 }
 
 // --- daemon client (unwrap-repo only; approval stays the owner's act) -----
@@ -2080,6 +2141,37 @@ function rpcOnce(socketPath, obj) {
     });
     conn.on('error', reject);
   });
+}
+
+// One connection for a whole sealed folder. The owner is asked once, for the
+// folder, and the daemon lets its parts through on the connection that yes
+// was given on. Nothing is consumed: the sealed folder can be opened again.
+function vaultLine(socketPath) {
+  const conn = net.createConnection(socketPath).setEncoding('utf8');
+  let buf = '';
+  let heard = null;
+  let over = null;
+  const end = (why) => { over ??= { ok: false, error: why }; heard?.(over); };
+  conn.on('data', (chunk) => {
+    buf += chunk;
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
+      if (line.trim()) heard?.(JSON.parse(line));
+    }
+  });
+  conn.on('error', () => end('vault-gone: the vault daemon stopped answering'));
+  conn.on('close', () => end('vault-gone: the vault daemon stopped answering'));
+  return {
+    close: () => conn.end(),
+    ask: (request, waiting) => new Promise((resolve) => {
+      heard = (msg) => {
+        if (msg.state === 'pending-approval') { waiting(msg); return; }
+        heard = null; resolve(msg);
+      };
+      if (over) heard(over); else conn.write(JSON.stringify(request) + '\n');
+    }),
+  };
 }
 
 // Present a package for a VERIFY-ONLY open (Gemini fix 3): the
@@ -2103,7 +2195,7 @@ function rpcVerifyOpen(socketPath, pkgAbs, outName, context = null, purpose = nu
         const msg = JSON.parse(line);
         msgs.push(msg);
         if (msg.state === 'pending-approval') {
-          console.error(`pending approval (verify-open): ${msg.canary} — owner runs: node vaultd.mjs approve --id ${msg.id}`);
+          console.error(`pending approval (verify-open): ${msg.canary} — press APPROVE in the Scripture Armor app, or run: node vaultd.mjs approve --id ${msg.id}`);
         }
         if (msg.state === 'verified-open' || msg.ok === false) { conn.end(); resolve(msgs); return; }
       }
@@ -2128,7 +2220,7 @@ function rpcUnwrap(socketPath, pkgAbs, outName, context = null, purpose = null) 
         const msg = JSON.parse(line);
         msgs.push(msg);
         if (msg.state === 'pending-approval') {
-          console.error(`pending approval: ${msg.canary} — owner runs: node vaultd.mjs approve --id ${msg.id}`);
+          console.error(`pending approval: ${msg.canary} — press APPROVE in the Scripture Armor app, or run: node vaultd.mjs approve --id ${msg.id}`);
         }
         if (msg.state === 'unwrapped' || msg.ok === false) { conn.end(); resolve(msgs); return; }
       }
@@ -2183,6 +2275,19 @@ async function cmdUnwrapRepo(flags, pos) {
     return data;
   };
 
+  const keep = Boolean(flags.keep);
+  const line = keep ? vaultLine(socketPath) : null;
+  const openKept = async (pkgAbs, extra = {}) => {
+    const outName = `kept-${crypto.randomUUID()}.bin`;
+    const last = await line.ask({ cmd: 'verify-open', path: pkgAbs, out: outName, keep: true, ...extra }, (msg) => {
+      if (flags.json) console.log(JSON.stringify({ asking: msg.id }));
+      else console.error(`pending approval: ${msg.canary} — press APPROVE in the Scripture Armor app, or run: node vaultd.mjs approve --id ${msg.id}`);
+    });
+    if (last.state !== 'verified-open') throw new Error(last.error || 'no response');
+    const staged = path.join(daemonOut, outName);
+    try { return fs.readFileSync(staged); } finally { fs.rmSync(staged, { force: true }); }
+  };
+
   // Restore scale, declared by the wrapped tree's cleartext sidecar
   // (advisory only — the sealed manifest is cross-checked against it below,
   // before anything is written). Trees wrapped before RESTORE-INFO existed
@@ -2210,9 +2315,11 @@ async function cmdUnwrapRepo(flags, pos) {
   // against the sealed counts while a mismatch can still be answered
   // by fixing the sidecar and re-running. The consuming unwrap below
   // and its own cross-check then proceed exactly as before.
+  let manifestBuf = keep ? await openKept(manifestPkg, { folder: true, context: manifestContext })
+    : await verifyOpenOne(manifestPkg, 'repo-manifest-verify.json',
+      `manifest verification (verify-open does not consume; this approval also arms the manifest's return): ${manifestContext}`);
   {
-    const preManifest = JSON.parse((await verifyOpenOne(manifestPkg, 'repo-manifest-verify.json',
-      `manifest verification (verify-open does not consume; this approval also arms the manifest's return): ${manifestContext}`)).toString('utf8'));
+    const preManifest = JSON.parse(manifestBuf.toString('utf8'));
     if (preManifest.format !== 'scripture-armor-repo/1' && preManifest.format !== 'scripture-armor-repo/2') {
       throw new Error('unrecognized manifest format');
     }
@@ -2223,7 +2330,7 @@ async function cmdUnwrapRepo(flags, pos) {
         `sealed manifest declares ${preManifest.fileCount} files / ${preManifest.totalBytes} bytes — refusing (nothing consumed; fix RESTORE-INFO.json and re-run)`);
     }
   }
-  const manifestBuf = await unwrapOne(manifestPkg, 'repo-manifest.json', manifestContext);
+  if (!keep) manifestBuf = await unwrapOne(manifestPkg, 'repo-manifest.json', manifestContext);
   const manifest = JSON.parse(manifestBuf.toString('utf8'));
   if (manifest.format !== 'scripture-armor-repo/1' && manifest.format !== 'scripture-armor-repo/2') {
     throw new Error('unrecognized manifest format');
@@ -2287,7 +2394,10 @@ async function cmdUnwrapRepo(flags, pos) {
     fs.mkdirSync(path.join(intoAbs, d), { recursive: true });
   }
   let restored = 0;
-  for (const entry of manifest.files) {
+  const missing = []; // --keep only: what could not be opened, with the reason
+  const opening = progress(flags, 'opening', manifest.files.length);
+  for (const [i, entry] of manifest.files.entries()) {
+    opening(i);
     const segs = entry.path.split('/');
     if (segs.includes('..') || path.isAbsolute(entry.path)) {
       throw new Error(`manifest path escapes target: ${entry.path}`);
@@ -2307,12 +2417,14 @@ async function cmdUnwrapRepo(flags, pos) {
     }
     const wholeHash = crypto.createHash('sha256');
     const fd = fs.openSync(dest, 'w');
+    let why = null;
     try {
       let pIdx = 0;
       for (const part of entry.parts) {
         const pkgAbs = path.join(wrappedAbs, part.package);
         if (!fs.existsSync(pkgAbs)) throw new Error(`missing package ${part.package}`);
-        const data = await unwrapOne(pkgAbs, `part-${entry.path.replace(/[^A-Za-z0-9._-]/g, '_')}-${pIdx}.bin`);
+        const data = keep ? await openKept(pkgAbs)
+          : await unwrapOne(pkgAbs, `part-${entry.path.replace(/[^A-Za-z0-9._-]/g, '_')}-${pIdx}.bin`);
         if (sha256Hex(data) !== part.sha256) {
           throw new Error(`part hash mismatch: ${entry.path} part ${pIdx} (manifest ${part.sha256}, got ${sha256Hex(data)})`);
         }
@@ -2320,12 +2432,24 @@ async function cmdUnwrapRepo(flags, pos) {
         fs.writeSync(fd, data);
         pIdx++;
       }
+      const digest = wholeHash.digest('hex');
+      if (digest !== entry.sha256) {
+        throw new Error(`file hash mismatch: ${entry.path} (manifest ${entry.sha256}, got ${digest})`);
+      }
+    } catch (err) {
+      // With --keep nothing is used up, so one part that was changed, is
+      // missing or whose time is over must not take the rest of the folder
+      // with it. A full disk or a stopped daemon would fail every file.
+      if (!keep || err.code || err.message.startsWith('vault-gone')) throw err;
+      why = err.message;
     } finally {
       fs.closeSync(fd);
+      if (why) fs.rmSync(dest, { force: true }); // never half a file
     }
-    const digest = wholeHash.digest('hex');
-    if (digest !== entry.sha256) {
-      throw new Error(`file hash mismatch: ${entry.path} (manifest ${entry.sha256}, got ${digest})`);
+    if (why) {
+      missing.push({ path: entry.path, why });
+      console.error(`NOT opened: ${entry.path} (${why})`);
+      continue;
     }
     // Manifest modes are masked to 0o777 on restore: setuid/setgid/sticky
     // bits recorded in a manifest are never applied to restored files.
@@ -2333,8 +2457,12 @@ async function cmdUnwrapRepo(flags, pos) {
     restored++;
     console.error(`restored: ${entry.path} (${entry.size} bytes, ${entry.parts.length} parts)`);
   }
-  console.log(intoAbs);
+  line?.close();
+  if (flags.json) {
+    console.log(JSON.stringify({ opened: intoAbs, files: restored, of: manifest.fileCount, size: manifest.totalBytes, missing: missing.slice(0, 50), missing_count: missing.length }));
+  } else console.log(intoAbs);
   console.error(`done: ${restored}/${manifest.fileCount} files restored byte-for-byte under ${intoAbs}`);
+  if (missing.length) process.exitCode = 1;
 }
 
 // --- reseal (SPEC §1.7.3): re-armor a part in place ----------------------
@@ -2613,6 +2741,7 @@ function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
   const done = (p) => Promise.resolve(p).catch((err) => {
+    if (flags.json) console.log(JSON.stringify({ error: err.message }));
     console.error(`error: ${err.message}`);
     process.exit(1);
   });

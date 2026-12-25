@@ -19,9 +19,11 @@
 //
 // Only a package that passes the return-match reaches the second gate: the
 // daemon validates it (frame signature valid, not expired) and HOLDS the
-// request as pending until the owner approves locally with:
+// request as pending until the owner decides. The Scripture Armor app shows
+// it as a card with APPROVE and REFUSE; the same two decisions as commands:
 //
 //     node vaultd.mjs approve [--socket <path>] [--id <request-id>]
+//     node vaultd.mjs refuse  [--socket <path>] --id <request-id>
 //
 // Pending is a CLAIM, not just a state: the moment a package pends, its
 // registry entry is atomically marked claimed by that pending request, so
@@ -40,7 +42,7 @@
 //
 // Run:    node vaultd.mjs serve [--identity-dir <dir>]
 //                 [--socket <path>] [--out-dir <dir>] [--approval-window-ms <n>]
-// Client: node vaultd.mjs <status|pending|approve|recovery|unwrap> …
+// Client: node vaultd.mjs <status|pending|approve|refuse|recovery|unwrap> …
 
 import net from 'node:net';
 import { assertProductIdentityDir } from './product-paths.mjs';
@@ -70,6 +72,10 @@ import {
 import {
   TERMS_TEXT, TERMS_VERSION, termsSha256, recordAcceptance, hasCurrentAcceptance,
 } from './terms.mjs';
+
+// What a waiting request tells the one who asked. The owner answers with a button; the command is for a host
+// without a screen.
+const ASK_OWNER = 'waiting for the owner: press APPROVE in the Scripture Armor app, or run: node vaultd.mjs approve';
 
 function parseFlags(args) {
   const flags = {};
@@ -172,6 +178,7 @@ async function clientMain(cmd, flags, pos) {
       }
     }
   }
+  else if (cmd === 'refuse') await orpc({ cmd: 'refuse', id: flags.id || pos[0] || null });
   else if (cmd === 'clear-anomaly') await orpc({ cmd: 'clear-anomaly', canary: flags.canary || pos[0] || null });
   else if (cmd === 'terms') await rpc(socketPath, { cmd: 'terms' });
   else if (cmd === 'accept-terms') {
@@ -330,6 +337,13 @@ function serve(flags) {
   // decision: digest-bound, single-use, window-bound. The verify
   // itself never consumes; a grant that is never used just expires.
   const verifyGrants = new Map(); // canary -> {digest, expiresAt}
+  // How the last few requests ended, for the owner's app: a card that simply vanishes tells nobody whether it was
+  // answered or ran out. Kept in memory and shown on the owner channel only; the lasting record is the log.
+  const endedRequests = [];
+  function noteEnd(entry, how) {
+    endedRequests.unshift({ id: entry.id, kind: entry.kind || 'unwrap', file: entry.filePath ?? null, profile: entry.profileName ?? null, how, at: new Date().toISOString() });
+    endedRequests.splice(20);
+  }
   const recoveryCandidates = new Map(); // id -> {id, canary, filePath, outName, sender_sign_fp, digest, createdAt}
   const RECOVERY_CANDIDATE_CAP = 32;
   function dropRecoveryCandidates(canaries) {
@@ -467,11 +481,11 @@ function serve(flags) {
     } catch { registryCache = null; }
     noteRegistryIntegrity(true);
   }
-  function loadRegistry() {
+  function readRegistry() {
     let st = null;
     try { st = fs.statSync(registryFile); } catch {}
     if (st && registryCache && registryCache.mtimeMs === st.mtimeMs && registryCache.size === st.size) {
-      return structuredClone(registryCache.doc);
+      return registryCache.doc;
     }
     if (!st) {
       // No store file. Fresh installs live here; a store that existed
@@ -500,12 +514,12 @@ function serve(flags) {
         const clean = { ...doc };
         registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk: false };
         noteRegistryIntegrity(false, 'integrity tag missing — the registry was rewritten outside the daemon');
-        return structuredClone(clean);
+        return clean;
       }
       // Pre-tag store: migrate in place (tag added; entries untouched).
       const clean = { ...doc };
       try { writeRegistryFile(clean); } catch { return clean; }
-      return structuredClone(clean);
+      return clean;
     }
     registryWasTagged = true;
     const expect = crypto.createHmac('sha256', registryKey).update(registryCanonical(doc), 'utf8').digest('hex');
@@ -514,14 +528,22 @@ function serve(flags) {
     delete clean.integrity;
     registryCache = { mtimeMs: st.mtimeMs, size: st.size, doc: clean, integrityOk };
     noteRegistryIntegrity(integrityOk, 'HMAC mismatch — the registry was altered outside the daemon');
-    return structuredClone(clean);
+    return clean;
+  }
+  // Whoever may change the registry gets a copy of the whole of it. Whoever
+  // only looks at one package gets a copy of that entry: opening a folder of
+  // a thousand files, the copies took longer than the opening itself.
+  function loadRegistry() { return structuredClone(readRegistry()); }
+  function registryEntry(canary) {
+    const { entries } = readRegistry();
+    return Object.hasOwn(entries, canary) ? structuredClone(entries[canary]) : undefined;
   }
   // Fail-closed read for trust decisions: false whenever the store's
   // integrity state stands failed — tag mismatch, stripped tag,
   // unparseable, or vanished-after-tagged. (A store that never
   // existed is an empty store, not a tampered one.)
   function registryIntegrityOk() {
-    loadRegistry();
+    readRegistry();
     if (registryIntegrityState !== 'ok') return false;
     return registryCache ? registryCache.integrityOk !== false : true;
   }
@@ -715,6 +737,11 @@ function serve(flags) {
   function insertIssuances(reg, entries, via = 'owner', fromSignFp = null) {
     const registered = [];
     const refused = [];
+    // Counted once per batch and kept up to date below, not once per package.
+    const hourAgo = Date.now() - 3600_000;
+    const recentBy = {};
+    const count = (key, at) => { if (Date.parse(at || 0) > hourAgo) recentBy[key] = (recentBy[key] || 0) + 1; };
+    for (const x of Object.values(reg.entries)) count(x.registered_from ?? x.sender_sign_fp, x.issued_at);
     for (const e of entries) {
       const eDigest = entryDigestOf(e);
       if (!e || !e.canary || !eDigest || !e.recipient_seal_fp) {
@@ -736,17 +763,9 @@ function serve(flags) {
         registered.push(e.canary);
         continue;
       }
-      {
-        const senderKey = fromSignFp ?? e.sender_sign_fp ?? 'unknown';
-        const hourAgo = Date.now() - 3600_000;
-        let recent = 0;
-        for (const x of Object.values(reg.entries)) {
-          if ((x.registered_from ?? x.sender_sign_fp) === senderKey && Date.parse(x.issued_at || 0) > hourAgo) recent++;
-        }
-        if (recent >= REGISTER_BUDGET_PER_SENDER_HOUR) {
-          refused.push({ canary: e.canary, error: 'register-budget-exceeded: per-sender registration budget for this epoch is exhausted (M.19)' });
-          continue;
-        }
+      if ((recentBy[fromSignFp ?? e.sender_sign_fp ?? 'unknown'] || 0) >= REGISTER_BUDGET_PER_SENDER_HOUR) {
+        refused.push({ canary: e.canary, error: 'register-budget-exceeded: per-sender registration budget for this epoch is exhausted (M.19)' });
+        continue;
       }
       reg.entries[e.canary] = {
         canary: e.canary,
@@ -774,6 +793,7 @@ function serve(flags) {
         lease: null,
         candidate: e.candidate ?? false,
       };
+      count(fromSignFp ?? e.sender_sign_fp, reg.entries[e.canary].issued_at);
       registered.push(e.canary);
     }
     return { registered, refused };
@@ -1086,12 +1106,15 @@ function serve(flags) {
     try { conn.write(JSON.stringify(obj) + '\n'); } catch {}
   }
 
-  function refuse(conn, entry, reason) {
+  function noteRefusal(entry, reason) {
     log({
       event: 'unwrap', result: `refused: ${reason}`,
       canary: entry?.frame?.canary ?? null, sha256: entry?.frame?.sha256 ?? null,
       file: entry?.filePath ?? null,
     });
+  }
+  function refuse(conn, entry, reason) {
+    noteRefusal(entry, reason);
     send(conn, { ok: false, error: reason });
   }
 
@@ -1104,7 +1127,7 @@ function serve(flags) {
   // registered issuance, so the enrollment is verified on this side;
   // the proof is recorded and reported back over the next sync.
   function onEnrollmentOpened(frame, plaintext) {
-    const e = loadRegistry().entries[frame.canary];
+    const e = registryEntry(frame.canary);
     const marker = e?.estate;
     if (!marker || typeof marker !== 'object') return;
     if (marker.kind === 'descriptor') {
@@ -1230,9 +1253,11 @@ function serve(flags) {
       if (entry.id) releaseClaim(frame.canary, entry.id);
       // Arm the return under this same owner decision (see
       // verifyGrants): the consuming unwrap re-runs every gate and
-      // needs no second approval for the same package.
-      verifyGrants.set(frame.canary, { digest, expiresAt: Date.now() + windowMs });
-      log({ event: 'verify-open', result: 'verified-open', canary: frame.canary, digest, out: dest, registry: 'not-consumed' });
+      // needs no second approval for the same package. Not for an opening
+      // that keeps the package: there one yes means one opening.
+      if (!entry.keep) verifyGrants.set(frame.canary, { digest, expiresAt: Date.now() + windowMs });
+      if (entry.folder) conn.openFolder = frame.canary;
+      log({ event: 'verify-open', result: 'verified-open', canary: frame.canary, digest, out: dest, registry: 'not-consumed', ...(entry.underFolder ? { folder: entry.underFolder } : {}) });
       send(conn, { ok: true, state: 'verified-open', out: dest, digest, canary: frame.canary, digest_verified: true });
     } catch (err) {
       if (entry.id) releaseClaim(frame.canary, entry.id);
@@ -1248,8 +1273,10 @@ function serve(flags) {
   // after stage 1 so the second decision gets its own full window.
   function armApprovalWindow(entry) {
     if (entry.timer) clearTimeout(entry.timer);
+    entry.endsAt = Date.now() + windowMs;
     entry.timer = setTimeout(() => {
       pending.delete(entry.id);
+      noteEnd(entry, 'ran-out');
       try { fs.unlinkSync(ownerConfirmPathFor(dir, entry.id)); } catch {}
       // The window closed unapproved: release the claim. A release is not
       // a consumption — the package may pend again on a later presentation.
@@ -1283,7 +1310,7 @@ function serve(flags) {
       frame, filePath, outName: req.out, conn, payload: null,
       context: typeof req.context === 'string' ? req.context.slice(0, 300) : null,
       purpose: typeof req.purpose === 'string' ? req.purpose : null,
-      registryStatus: null,
+      registryStatus: null, keep: verifyOnly && req.keep === true,
     };
     if (frame.recipient_seal_fp !== id.sealFp) {
       refuse(conn, entry, 'recipient-mismatch: this package was not sealed to this copy');
@@ -1298,7 +1325,7 @@ function serve(flags) {
     // canary: same plaintext hash, same expiry, same sender. Divergence in
     // any of them — or no issuance at all, or an issuance already consumed
     // by a successful return — is a beacon event, never a routine approval.
-    const issued = loadRegistry().entries[frame.canary];
+    const issued = registryEntry(frame.canary);
     if (!issued) {
       // The beacon is the testimony and it never changes: this loop
       // never issued this canary.
@@ -1337,7 +1364,7 @@ function serve(flags) {
           log({
             event: 'recovery', result: 'candidate-recorded', canary: frame.canary,
             candidate: cand.id, sender_sign_fp: frame.sender_sign_fp, file: filePath,
-            note: 'owner may approve on the owner channel: vaultd.mjs approve --id <candidate> (see vaultd.mjs recovery)',
+            note: `the owner may accept this package: ${ASK_OWNER} --id <candidate> (see vaultd.mjs recovery)`,
           });
         }
       }
@@ -1421,7 +1448,7 @@ function serve(flags) {
       refuse(conn, entry, `quarantined: ${issued.quarantined.reason || 'held by policy'} — owner release required`);
       return;
     }
-    if (anomalyBlocked(loadRegistry(), issued)) {
+    if (anomalyBlocked(readRegistry(), issued)) {
       refuse(conn, entry, 'anomaly-hold: a beacon named this Tier-2 entry (or its repo); the owner clears it with `vaultd.mjs clear-anomaly --canary <c>`');
       return;
     }
@@ -1435,8 +1462,10 @@ function serve(flags) {
       // A registered canary presented with an invalid frame signature
       // is a forgery-shaped event: beacon it (doctrine: mismatches at
       // this boundary are beacon events), then refuse.
+      // The beacon is the answer. A second one here was read as the answer to
+      // the next request on the same connection.
       beacon(conn, { frame, filePath, reason_class: 'bad-frame-signature' });
-      refuse(conn, entry, 'bad-frame-signature');
+      noteRefusal(entry, 'bad-frame-signature');
       return;
     }
     if (frame.expiry && Date.parse(frame.expiry) < Date.now()) {
@@ -1448,6 +1477,21 @@ function serve(flags) {
     } catch (err) {
       refuse(conn, entry, `armor-corrupt: ${err.message}`);
       return;
+    }
+    // FOLDER GRANT — the owner said yes to a whole sealed folder on this connection, so its parts open under that
+    // one decision. Every gate above has run for this part, it must be registered under exactly that folder,
+    // nothing is consumed, and the grant ends with the connection it was given to.
+    if (verifyOnly && conn.openFolder && issued.repo === conn.openFolder && !issued.claim) {
+      entry.keep = true; entry.underFolder = conn.openFolder;
+      executeVerifyOpen(entry);
+      return;
+    }
+    // A sealed folder is asked for as one thing, by its index: the owner is told how many parts it has, and is
+    // asked twice when any of them would be asked for twice on its own.
+    if (verifyOnly && req.folder === true) {
+      const parts = Object.values(loadRegistry().entries).filter((e) => e.repo === frame.canary);
+      entry.folder = { parts: parts.length };
+      entry.dual = parts.some((e) => e.tier?.params?.dual_approval);
     }
     const reqId = crypto.randomUUID();
     // CLAIM-AT-PEND — one-shot return is claimed here, not merely checked
@@ -1514,7 +1558,7 @@ function serve(flags) {
     }
     entry.id = reqId;
     entry.createdAt = Date.now();
-    entry.requiredApprovals = entry.tierSnapshot?.params?.dual_approval ? 2 : 1;
+    entry.requiredApprovals = entry.tierSnapshot?.params?.dual_approval || entry.dual ? 2 : 1;
     entry.approvalStage = 0;
     entry.confirmCode = null;
     armApprovalWindow(entry);
@@ -1535,8 +1579,31 @@ function serve(flags) {
       tier: entry.tierSnapshot?.tier ?? null,
       notices: entry.notices,
       approvals_required: entry.requiredApprovals,
-      note: 'owner approval required: vaultd.mjs approve',
+      note: ASK_OWNER,
     });
+  }
+
+  // REFUSE — the other half of the owner's decision. The request ends now instead of running out, its claim is
+  // released (a release is not a consumption), the one who asked is told, and it is written down.
+  function handleRefuse(conn, req) {
+    const cand = recoveryCandidates.get(req.id), entry = pending.get(req.id);
+    if (!cand && !entry) {
+      log({ event: 'approve', result: 'refused: no-matching-pending-request', id: req.id ?? null });
+      send(conn, { ok: false, error: 'no-matching-pending-request' });
+      return;
+    }
+    const canary = (cand ? cand.canary : entry.frame?.canary) ?? null;
+    if (cand) recoveryCandidates.delete(cand.id);
+    else {
+      pending.delete(entry.id);
+      clearTimeout(entry.timer);
+      try { fs.unlinkSync(ownerConfirmPathFor(dir, entry.id)); } catch {}
+      if (entry.claimCanary) releaseClaim(entry.claimCanary, entry.id);
+      noteEnd(entry, 'refused');
+      send(entry.conn, { ok: false, error: 'approval-refused', canary });
+    }
+    log({ event: 'approve', result: 'refused-by-owner', id: req.id, canary, kind: cand ? 'recovery' : entry.kind || 'unwrap' });
+    send(conn, { ok: true, refused: req.id, canary });
   }
 
   function handleApprove(conn, req) {
@@ -1623,6 +1690,7 @@ function serve(flags) {
     }
     pending.delete(entry.id);
     clearTimeout(entry.timer);
+    noteEnd(entry, 'approved');
     try { fs.unlinkSync(ownerConfirmPathFor(dir, entry.id)); } catch {}
     log({ event: 'approve', result: 'approved', canary: entry.frame?.canary ?? null, digest: frameDigest(entry.frame), kind: entry.kind || 'unwrap' });
     send(conn, { ok: true, approved: entry.id, canary: entry.frame?.canary ?? null });
@@ -1944,7 +2012,7 @@ function serve(flags) {
       ok: true, state: 'pending-approval', id: entry.id, canary: frame.canary,
       reasons: pendReasons, notices, cell_class: cellClass, downgraded,
       approvals_required: entry.requiredApprovals,
-      note: 'owner approval required: vaultd.mjs approve (the streaming activate call stays open)',
+      note: `${ASK_OWNER} (the streaming activate call stays open)`,
     });
   }
 
@@ -2073,7 +2141,7 @@ function serve(flags) {
       ok: true, state: 'pending-approval', id: entry.id, canary: frame.canary,
       reasons: pendReasons, notices, cell_class: cellClass, downgraded,
       approvals_required: entry.requiredApprovals,
-      note: 'owner approval required: vaultd.mjs approve (the streaming activate call stays open)',
+      note: `${ASK_OWNER} (the streaming activate call stays open)`,
     });
   }
 
@@ -2563,7 +2631,7 @@ function serve(flags) {
     log({ event: 'dock', result: 'pending-approval', id: entry.id, profile: entry.profileName });
     send(conn, {
       ok: true, state: 'pending-approval', id: entry.id, profile: entry.profileName,
-      notices, note: 'owner approval required: vaultd.mjs approve (the streaming dock-open call stays open)',
+      notices, note: `${ASK_OWNER} (the streaming dock-open call stays open)`,
     });
   }
 
@@ -3269,7 +3337,7 @@ function serve(flags) {
   const ownerToken = crypto.randomBytes(24).toString('hex');
   fs.writeFileSync(ownerTokenPathFor(dir), `${ownerToken}\n`, { mode: 0o600 });
   try { fs.chmodSync(ownerTokenPathFor(dir), 0o600); } catch {}
-  const OWNER_CMDS = new Set(['approve', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status']);
+  const OWNER_CMDS = new Set(['approve', 'refuse', 'revoke', 'revoke-grant', 'clear-anomaly', 'supersede', 'accept-terms', 'mesh-sync', 'estate-status']);
   function ownerGate(conn, req, channel) {
     if (channel !== 'owner') {
       send(conn, { ok: false, error: 'owner-channel-required: this is an owner act — it is served only on the owner socket (the owner/ directory beside the requester socket), never on the requester channel' });
@@ -3328,8 +3396,8 @@ function serve(flags) {
       while ((idx = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, idx); buf = buf.slice(idx + 1);
         if (!line.trim()) continue;
-        frames++;
-        if (frames > SOCKET_BUDGETS[channel].maxFrames) {
+        // The parts of a folder the owner said yes to are not a flood.
+        if (!conn.openFolder && ++frames > SOCKET_BUDGETS[channel].maxFrames) {
           shedSocket(channel, 'per-connection frame budget exhausted');
           conn.destroy();
           return;
@@ -3406,15 +3474,20 @@ function serve(flags) {
               canary: e.frame?.canary ?? null, digest: frameDigest(e.frame),
               file: e.filePath ?? null, profile: e.profileName ?? null,
               age_s: Math.round((Date.now() - e.createdAt) / 1000),
+              left_s: Math.max(0, Math.round((e.endsAt - Date.now()) / 1000)),
+              keep: e.keep === true, folder: e.folder ?? null,
               sender_sign_fp: e.frame?.sender_sign_fp ?? null, registry_status: e.registryStatus ?? null,
               provenance: e.provenance ?? null,
               context: e.context ?? null,
               tier: e.tierSnapshot?.tier ?? null, notices: e.notices ?? [],
               approvals_required: e.requiredApprovals ?? 1, approval_stage: e.approvalStage ?? 0,
             })),
+            ...(channel === 'owner' ? { ended: endedRequests } : {}),
           });
         } else if (req.cmd === 'approve') {
           if (ownerGate(conn, req, channel)) handleApprove(conn, req);
+        } else if (req.cmd === 'refuse') {
+          if (ownerGate(conn, req, channel)) handleRefuse(conn, req);
         } else if (req.cmd === 'recovery') {
           if (ownerGate(conn, req, channel)) {
             pruneRecoveryCandidates();
@@ -3475,6 +3548,7 @@ function serve(flags) {
           // The requester went away unapproved: release the claim so the
           // package can pend again (a release is not a consumption).
           if (entry.claimCanary) releaseClaim(entry.claimCanary, reqId);
+          noteEnd(entry, 'gone');
           log({
             event: entry.kind || 'unwrap', result: 'refused: requester-disconnected',
             canary: entry.frame?.canary ?? null, sha256: entry.frame?.sha256 ?? null, file: entry.filePath ?? null,
@@ -3576,7 +3650,7 @@ function serve(flags) {
 function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { flags, pos } = parseFlags(rest);
-  const clientCmds = ['status', 'pending', 'approve', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
+  const clientCmds = ['status', 'pending', 'approve', 'refuse', 'recovery', 'unwrap', 'clear-anomaly', 'terms', 'accept-terms',
     'activate', 'revoke-grant', 'dock-open', 'dock-send', 'dock-close',
     'revoke', 'mesh-sync', 'estate-status'];
   try {
@@ -3587,7 +3661,7 @@ function main() {
         process.exit(1);
       });
     } else {
-      console.error('usage: vaultd.mjs <serve|status|pending|approve|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
+      console.error('usage: vaultd.mjs <serve|status|pending|approve|refuse|recovery|unwrap|activate|revoke-grant|dock-open|dock-send|dock-close|clear-anomaly|terms|accept-terms|revoke|mesh-sync|estate-status> …');
       process.exit(2);
     }
   } catch (err) {
