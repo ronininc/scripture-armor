@@ -35,14 +35,14 @@ jobs:
         working-directory: scripture-armor
         run: |
           set -o pipefail
-          node --test --test-reporter=tap test/cell-breakout.test.mjs test/pqc-wrap-strict.test.mjs test/bundle-exclusions.test.mjs test/arsenal-confinement.test.mjs test/standalone-package.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/format-flaws.test.mjs test/boxed-shared-read.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/cell-tap.txt"
+          node --test --test-reporter=tap test/cell-breakout.test.mjs test/owner-release.test.mjs test/cloud-build-lane.test.mjs test/pqc-wrap-strict.test.mjs test/bundle-exclusions.test.mjs test/arsenal-confinement.test.mjs test/standalone-package.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/format-flaws.test.mjs test/boxed-shared-read.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/cell-tap.txt"
           if grep -E 'chroot breakout cannot read a host sentinel.*# SKIP' "$RUNNER_TEMP/cell-tap.txt"; then
             echo "chroot breakout was skipped"
             exit 1
           fi
 
   macos-seatbelt:
-    runs-on: macos-15
+    runs-on: macos-26 # of the two kinds the one that came sooner in December 2026
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
