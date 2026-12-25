@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../..');
-const BOX = 'scripture-armor/tools/ronin/scanner-box/', ENTRY = BOX + 'code-tools.mjs', STUBBED = 'scripture-armor/agnostic-review.mjs';
+const BOX = 'scripture-armor/tools/ronin/scanner-box/', ENTRY = BOX + 'code-tools.mjs', STUBBED = { 'scripture-armor/agnostic-review.mjs': 'agnostic-review.mjs', 'scripture-armor/tools/ronin/format-flaws/format-flaws.mjs': 'format-flaws.mjs' }; // the runtime answers for these
 const { planTools } = await import(path.join(ROOT, 'scripture-armor/code-scan-loop.mjs'));
 const { MODULE_IDS } = await import(path.join(ROOT, BOX, 'scanner-box.mjs'));
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -20,7 +20,7 @@ export function buildMobileTools() {
   function add(rel) {
     if (done.has(rel)) return; done.add(rel);
     const exported = [], head = [];
-    const key = (spec) => { if (spec.startsWith('node:')) return spec; const to = path.posix.join(path.posix.dirname(rel), spec); if (to === STUBBED) return 'agnostic-review.mjs'; add(to); return to; };
+    const key = (spec) => { if (spec.startsWith('node:')) return spec; const to = path.posix.join(path.posix.dirname(rel), spec); if (STUBBED[to]) return STUBBED[to]; add(to); return to; };
     const src = read(rel).replace(/^#!.*\n/, '')
       .replace(/^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"];?[^\n]*$/gm, (_, what, spec) => { const k = JSON.stringify(key(spec)); const whole = /^\*\s+as\s+([A-Za-z_$][\w$]*)$/.exec(what); head.push(what.startsWith('{') ? `const {${names(what.slice(1, -1)).map(([a, b]) => (b ? `${a}:${b}` : a)).join(',')}}=M[${k}];` : whole ? `const ${whole[1]}=M[${k}];` : `const ${what}=M[${k}].default;`); return ''; })
       .replace(/^export\s*\{([^}]*)\};?\s*$/gm, (_, l) => { for (const [a, b] of names(l)) exported.push([b || a, a]); return ''; })

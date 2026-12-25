@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeBoxedTree, profileById } from '../boxed-defense/analyze.mjs';
 import { readFlaws, crossFileFlaws, langOf } from '../code-flaws/code-flaws.mjs';
+import { formatFlaws } from '../format-flaws/format-flaws.mjs';
 import { checksFor } from '../tool-flaws/index.mjs';
 import { fileView, readChecks } from '../tool-flaws/reader.mjs';
 import { inspectAgnostic } from '../../../agnostic-review.mjs';
@@ -110,6 +111,7 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const t of texts) for (const f of rea.scanText(t.text, t.name).findings) add('rea-inspection', f.rule, /remote_code|hidden_code\.(?:decode|taint)/.test(f.rule) ? 'high' : 'low', t.name, f.line, `This code ${f.why}.`);
   });
   if (natives.includes('format-inspection')) await run('format-inspection', () => {
+    for (const f of files) for (const x of formatFlaws(f.buf, f.name)) add('format-inspection', x.cls, x.severity, f.name, x.line, x.detail, { cls: x.cls, fix: x.fix, confidence: x.confidence });
     for (const f of files) if (f.buf.length) for (const l of inspectAgnostic(f.buf, path.basename(f.name)).limitations) if (/active|JavaScript|encrypted|not available|unsupported|Opaque/i.test(l)) out.limits.push({ file: f.name, reason: l });
   });
 

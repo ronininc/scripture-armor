@@ -1,4 +1,5 @@
 // Every named tool's own flaw checks. reader.mjs says how a check is written.
+import { FORMAT_CLASSES } from '../format-flaws/format-flaws.mjs';
 import * as activeDirectory from './families/active-directory.mjs';
 import * as windows from './families/windows.mjs';
 import * as agentsAndPeople from './families/agents-and-people.mjs';
@@ -14,5 +15,5 @@ const all = (part) => Object.freeze(Object.assign({}, ...Object.values(FAMILIES)
 /** tool id -> its checks */
 export const CHECKS = all('checks');
 /** flaw class -> { title, cwe, cvss, how someone gets in } */
-export const CLASS_INFO = all('classes');
+export const CLASS_INFO = Object.freeze({ ...all('classes'), ...FORMAT_CLASSES });
 export const checksFor = (id) => CHECKS[id] ?? [];
