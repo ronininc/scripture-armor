@@ -6,6 +6,7 @@ ARMOR=$(CDPATH= cd -- "$HERE/.." && pwd)
 OUT=${1:-"$ARMOR/../dist/Scripture Armor.app"}
 GHIDRA_HOME=${SCRIPTURE_GHIDRA_HOME:?Set SCRIPTURE_GHIDRA_HOME to the verified Ghidra home}
 JDK_HOME=${SCRIPTURE_JDK_HOME:-${JAVA_HOME:?Set SCRIPTURE_JDK_HOME or JAVA_HOME to the verified JDK home}}
+NODE_HOME=${SCRIPTURE_NODE_HOME:?Set SCRIPTURE_NODE_HOME to the verified Node for Apple silicon}
 
 test ! -e "$OUT" || { echo "release refused: output already exists: $OUT" >&2; exit 1; }
 APP_CONTENTS="$OUT/Contents"
@@ -32,7 +33,8 @@ do
 done
 iconutil -c icns "$ICONSET" -o "$RESOURCES/ScriptureArmor.icns"
 
-swiftc -j 1 "$HERE/ScriptureArmorApp.swift" "$HERE/WebProbe.swift" "$HERE/LocalKeyAuthorization.swift" \
+# The oldest macOS here is the one Info.plist promises below.
+swiftc -target arm64-apple-macosx14.0 -j 1 "$HERE/ScriptureArmorApp.swift" "$HERE/WebProbe.swift" "$HERE/LocalKeyAuthorization.swift" \
   "$HERE/ProtectedIdentityVault.swift" "$HERE/ProtectedGenerationStore.swift" "$HERE/NativeKeyRotation.swift" \
   -O -framework AppKit -framework WebKit -framework LocalAuthentication -framework Security \
   -o "$MACOS/Scripture Armor"
@@ -44,9 +46,16 @@ chmod 755 "$MACOS/Scripture Armor"
 # signing walk and the notary audit below cover it like every
 # other Mach-O in the bundle.
 mkdir -p "$APP_CONTENTS/Helpers"
-swiftc -j 1 "$HERE/ArmorUpdateHelper.swift" \
+swiftc -target arm64-apple-macosx14.0 -j 1 "$HERE/ArmorUpdateHelper.swift" \
   -O -o "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
 chmod 755 "$APP_CONTENTS/Helpers/ArmorUpdateHelper"
+
+# Armor runs on this Node, so nobody has to install one first. Signed below with the rest.
+cp "$NODE_HOME/bin/node" "$APP_CONTENTS/Helpers/node"
+chmod 755 "$APP_CONTENTS/Helpers/node"
+cp "$NODE_HOME/LICENSE" "$RESOURCES/Node-LICENSE.txt"
+"$APP_CONTENTS/Helpers/node" -e 'process.exit(process.arch === "arm64" && Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' \
+  || { echo "release refused: SCRIPTURE_NODE_HOME is not Node 24 or newer for Apple silicon" >&2; exit 1; }
 
 # Clone mode is opt-in and fails closed if the filesystem cannot clone.
 # macOS staging also flattens in-tree JDK symlinks and drops non-macOS
@@ -59,13 +68,14 @@ set -- "$@" --dereference-jdk-symlinks --strip-non-mac-ghidra
 node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" "$@"
 ATTESTATION="$ICON_TMP/build-attestation.json"
 mv "$RESOURCES/armor.attestation.json" "$ATTESTATION"
-# The two swiftc executables sit outside Resources/armor, so the payload
+# The two swiftc executables and Node sit outside Resources/armor, so the payload
 # attestation does not include them. Record their sha256 now, before any
 # codesign and before the pre-sign gate. pins[] stays empty.
 USED_ATTESTATION=${SCRIPTURE_BUILD_ATTESTATION:-$ATTESTATION}
 node "$ARMOR/build-standalone.mjs" --record-compiled-macho "$USED_ATTESTATION" --app "$OUT" \
   --macho "Contents/MacOS/Scripture Armor" \
-  --macho "Contents/Helpers/ArmorUpdateHelper"
+  --macho "Contents/Helpers/ArmorUpdateHelper" \
+  --macho "Contents/Helpers/node"
 find "$RESOURCES/armor/tools/jdk" -type l -print > "$ICON_TMP/jdk-symlinks"
 if [ -s "$ICON_TMP/jdk-symlinks" ]; then
   echo "release refused: staged JDK still contains a symlink" >&2
@@ -106,8 +116,8 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Scripture Armor</string>
 <key>CFBundleIconFile</key><string>ScriptureArmor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4.0</string>
-<key>CFBundleVersion</key><string>1.4.0</string>
+<key>CFBundleShortVersionString</key><string>1.4.1</string>
+<key>CFBundleVersion</key><string>1.4.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -246,11 +256,12 @@ else
   node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR" --attestation "$USED_ATTESTATION"
   codesign --force --deep --sign - "$OUT"
   codesign --verify --deep --strict --verbose=2 "$OUT"
-  # The placeholder signature changed the app's own two executables. Record them again:
+  # The placeholder signature changed the app's own executables. Record them again:
   # the owner's Mac checks this app against the record before it puts the real signature on.
   node "$ARMOR/build-standalone.mjs" --record-compiled-macho "$USED_ATTESTATION" --app "$OUT" \
     --macho "Contents/MacOS/Scripture Armor" \
-    --macho "Contents/Helpers/ArmorUpdateHelper"
+    --macho "Contents/Helpers/ArmorUpdateHelper" \
+    --macho "Contents/Helpers/node"
 fi
 # Signing happens later, on the owner's Mac, and needs this record of the exact files built here.
 if [ -n "${SCRIPTURE_ATTESTATION_OUT:-}" ]; then cp "$USED_ATTESTATION" "$SCRIPTURE_ATTESTATION_OUT"; fi

@@ -4,7 +4,8 @@
 //   node scripture-armor/mac/release.mjs check     lists what is missing; changes nothing
 //   node scripture-armor/mac/release.mjs build     gets GitHub's build of this commit, signs it, has Apple notarize it,
 //                                                  packs the DMG and signs the update record; publishes nothing
-//   node scripture-armor/mac/release.mjs publish   after you tried it: buttons, then GitHub; installed copies see it
+//   node scripture-armor/mac/release.mjs publish   once the new app is open on this Mac: one button, then GitHub;
+//                                                  installed copies see it
 //
 // Settings: ARMOR_UPDATE_KEY = path of the offline update-signing key (its text is never printed).
 //           ARMOR_NOTARY_PROFILE = the saved Apple login, default ronin-notary.
@@ -19,7 +20,6 @@ import { canonicalManifest, compareVersions } from '../updater.mjs';
 const MAC = path.dirname(fileURLToPath(import.meta.url)), ARMOR = path.dirname(MAC), ROOT = path.dirname(ARMOR);
 const REPO = 'ronininc/scripture-armor', WORKFLOW = 'build-armor-macos-app.yml', TEAM = 'W9DZM3W6QC', APP = 'Scripture Armor.app';
 export const DOWNLOAD_URL = 'https://ronininc.org/download/scripture-armor?platform=mac';
-export const QUESTIONS = [['Did you open the new Scripture Armor from the DMG, and did it start and let you sign in?', 'Yes, it did'], ['Does the PERMISSIONS page list your apps?', 'Yes, it does']];
 const version = () => JSON.parse(fs.readFileSync(path.join(ARMOR, 'package.json'), 'utf8')).version;
 
 export function shell(cmd, args, { cwd = ROOT, env = process.env, show = false } = {}) {
@@ -113,15 +113,26 @@ export function build({ env = process.env, run = shell, print = console.log, loo
     const record = signRecord({ version: found.version, sha256: sha256(f.dmg), size: fs.statSync(f.dmg).size }, found.key);
     fs.writeFileSync(f.latest, JSON.stringify(record, null, 2) + '\n'); fs.writeFileSync(f.state, JSON.stringify({ commit: found.commit, tag: found.tag }) + '\n');
   } catch (e) { fs.rmSync(f.dir, { recursive: true, force: true }); throw e; } finally { fs.rmSync(work, { recursive: true, force: true }); }
-  print(`\n✓ Scripture Armor ${found.version} is ready. Nothing is published.\nOpen it and try it: open "${f.dmg}"\nThen: node scripture-armor/mac/release.mjs publish`);
+  print(`\n✓ Scripture Armor ${found.version} is ready. Nothing is published.\nInstall it like a customer: open "${f.dmg}", drag it to Applications, open it and sign in.\nLeave it open, then: node scripture-armor/mac/release.mjs publish`);
   return 0;
 }
 
-export function publish({ run = shell, print = console.log, ask = (q, yes) => askWithButtons(q, yes, 'No', run), v = version(), f = files(v), publicPem = fs.readFileSync(path.join(ARMOR, 'issuer-key.pem'), 'utf8') } = {}) {
+/** What still has to happen on this Mac before a release, or null. The new app is asked, not the person. */
+export async function untried(v, { log = path.join(os.homedir(), 'Library/Logs/Scripture Armor/dashboard-service.log'), get = fetch } = {}) {
+  let page = '', url;
+  try { url = /http:\/\/127\.0\.0\.1:\d+\//.exec(fs.readFileSync(log, 'utf8'))[0]; page = await (await get(url)).text(); } catch { /* said below */ }
+  if (!page.includes(`INSTALLER V${v}`)) return `Scripture Armor ${v} is not open on this Mac.`;
+  const ask = async (route) => (await get(url + route, { headers: { 'x-scripture-armor-token': /const TOKEN="([^"]+)"/.exec(page)?.[1] ?? '' } })).json();
+  if (!(await ask('api/status')).activated) return `Scripture Armor ${v} is open, but nobody is signed in to it.`;
+  return (await ask('api/permissions')).permissions?.apps?.length ? null : `The PERMISSIONS page of Scripture Armor ${v} lists no apps.`;
+}
+
+export async function publish({ run = shell, print = console.log, ask = (q, yes) => askWithButtons(q, yes, 'No', run), v = version(), f = files(v), publicPem = fs.readFileSync(path.join(ARMOR, 'issuer-key.pem'), 'utf8'), tried = untried } = {}) {
   if (!fs.existsSync(f.state)) { print('✗ Run "build" first.'); return 1; }
   const { commit, tag } = JSON.parse(fs.readFileSync(f.state, 'utf8')), r = JSON.parse(fs.readFileSync(f.latest, 'utf8'));
   if (r.version !== v || r.url !== DOWNLOAD_URL || r.sha256 !== sha256(f.dmg) || r.size !== fs.statSync(f.dmg).size || !crypto.verify(null, Buffer.from(canonicalManifest(r)), publicPem, Buffer.from(r.signature, 'base64'))) { print('✗ The update record does not match the DMG, so installed copies would refuse it. Build again.'); return 1; }
-  for (const [q, yes] of QUESTIONS) if (!ask(q, yes)) { print('✗ Stopped. Nothing was published.'); return 1; }
+  const missing = await tried(v);
+  if (missing) { print(`✗ ${missing} Nothing was published.\nInstall it like a customer: open "${f.dmg}", drag it to Applications, open it and sign in. Leave it open, then run publish again.`); return 1; }
   if (!ask(`Publish Scripture Armor ${v}? Every installed copy from 1.3.0 on will be offered it.`, 'Publish')) { print('Not published.'); return 1; }
   const notes = path.join(ROOT, 'docs', 'releases', `${v}.md`);
   must(run('gh', ['release', 'create', tag, f.dmg, f.latest, '--repo', REPO, '--target', commit, '--draft', '--title', `Scripture Armor ${v}`, '--notes-file', notes], { show: true }), 'The upload stopped. Nothing is public.');
@@ -137,7 +148,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const mode = process.argv[2];
     if (mode === 'check') { const { problems, found } = look(); for (const p of problems) console.log('✗ ' + p); if (!problems.length) console.log(`✓ Everything Scripture Armor ${found.version} needs is here. Next: node scripture-armor/mac/release.mjs build`); process.exitCode = problems.length ? 1 : 0; }
     else if (mode === 'build') process.exitCode = build();
-    else if (mode === 'publish') process.exitCode = publish();
+    else if (mode === 'publish') process.exitCode = await publish();
     else { console.error('usage: node scripture-armor/mac/release.mjs check | build | publish'); process.exitCode = 2; }
   } catch (e) { console.error('✗ ' + e.message); process.exitCode = 1; }
 }

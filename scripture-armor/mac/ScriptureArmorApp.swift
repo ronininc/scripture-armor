@@ -220,12 +220,10 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
   }
 
   private func nodeExecutable() throws -> String {
-    let candidates = [
-      ProcessInfo.processInfo.environment["SCRIPTURE_NODE"],
-      "/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node"
-    ].compactMap { $0 }
-    if let node = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) { return node }
-    throw NSError(domain: "ScriptureArmor", code: 3, userInfo: [NSLocalizedDescriptionKey: "Node 24 or newer is required. Install Node, then reopen Scripture Armor."])
+    // Armor runs on the Node inside the app, signed with it: nothing to install first, and no other Node on this Mac is used.
+    let node = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/node").path
+    if FileManager.default.isExecutableFile(atPath: node) { return node }
+    throw NSError(domain: "ScriptureArmor", code: 3, userInfo: [NSLocalizedDescriptionKey: "A part of Scripture Armor is missing. Download it again from ronininc.org, then reopen it."])
   }
 
   private func startDashboard() throws {
