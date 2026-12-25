@@ -249,20 +249,22 @@ test('app details come from the app’s own info file', () => {
 
 // Changes this computer's own permission record, so it only runs on a throwaway build machine.
 test('on a real Mac: macOS itself takes the permission back, and leaves the allowed one', { skip: !(process.platform === 'darwin' && process.env.ARMOR_REAL_TCC_TEST === '1') && 'needs a throwaway Mac' }, async () => {
+  const part = (await macVersion()) >= 27; // from macOS 27 on only the list for the whole Mac is in reach
   const { execFileSync } = await import('node:child_process'), home = os.homedir(), id = 'org.ronininc.armor-permission-test', app = path.join(home, 'Applications', 'Armor Permission Test.app');
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
   fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleName</key><string>Armor Permission Test</string><key>CFBundleExecutable</key><string>t</string><key>CFBundlePackageType</key><string>APPL</string><key>NSCameraUsageDescription</key><string>t</string></dict></plist>`);
   fs.writeFileSync(path.join(app, 'Contents', 'MacOS', 't'), '#!/bin/sh\n', { mode: 0o755 });
   execFileSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-f', app]);
   const rel = 'Library/Application Support/com.apple.TCC/TCC.db', give = (db, service, root) => { const sql = `INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES ('kTCCService${service}','${id}',0,2,2,1,'UNUSED',0);`; root ? execFileSync('sudo', ['/usr/bin/sqlite3', db, sql]) : execFileSync('/usr/bin/sqlite3', [db, sql]); };
-  const mine = path.join(home, rel), whole = '/' + rel; for (const s of ['Camera', 'AddressBook', 'Microphone']) give(mine, s); give(whole, 'ScreenCapture', true); give(whole, 'Accessibility', true);
-  const has = async () => (await readMacGrants()).filter((g) => g.app === id).map((g) => g.service).sort();
-  assert.deepEqual(await has(), ['Accessibility', 'AddressBook', 'Camera', 'Microphone', 'ScreenCapture']);
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perm-')), 'vault'), said = []; createIdentity(dir); const others = (await readMacGrants()).filter((g) => g.app !== id).length;
-  const perms = createAppPermissions({ identityDir: dir, feed: (_t, m) => said.push(m), readGrants: async () => (await readMacGrants()).filter((g) => g.app === id) });
+  const mine = path.join(home, rel), whole = '/' + rel; if (!part) for (const s of ['Camera', 'AddressBook', 'Microphone']) give(mine, s);
+  for (const s of ['ScreenCapture', 'Accessibility', ...(part ? ['ListenEvent'] : [])]) give(whole, s, true);
+  const has = async () => (await readMacGrants({ part })).filter((g) => g.app === id).map((g) => g.service).sort();
+  assert.deepEqual(await has(), part ? ['Accessibility', 'ListenEvent', 'ScreenCapture'] : ['Accessibility', 'AddressBook', 'Camera', 'Microphone', 'ScreenCapture']);
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'perm-')), 'vault'), said = []; createIdentity(dir); const others = (await readMacGrants({ part })).filter((g) => g.app !== id).length;
+  const perms = createAppPermissions({ identityDir: dir, feed: (_t, m) => said.push(m), readGrants: async (o) => (await readMacGrants(o)).filter((g) => g.app === id) });
   const listed = (await createMacApps().list()).find((a) => a.id === id); assert.equal(listed?.name, 'Armor Permission Test');
-  await perms.act({ action: 'set', app: id, permissions: ['microphone'], allow: true }); await perms.act({ action: 'power', on: true });
-  assert.deepEqual(await has(), ['Microphone'], said.join('; ')); assert.equal((await readMacGrants()).filter((g) => g.app !== id).length, others, 'no other app lost anything');
-  const seen = await perms.state(); assert.deepEqual([seen.access, seen.permissions.every((p) => p.here)], [true, true], 'the whole list is in reach on this version');
+  await perms.act({ action: 'set', app: id, permissions: [part ? 'keyboard' : 'microphone'], allow: true }); await perms.act({ action: 'power', on: true });
+  assert.deepEqual(await has(), [part ? 'ListenEvent' : 'Microphone'], said.join('; ')); assert.equal((await readMacGrants({ part })).filter((g) => g.app !== id).length, others, 'no other app lost anything');
+  const seen = await perms.state(); assert.deepEqual([seen.access, seen.permissions.filter((p) => p.here).length], [true, part ? 4 : 24], 'what is in reach on this version');
   const real = createMacApps(), withIcon = (await real.list()).find((a) => a.id === 'com.apple.Safari') ?? (await real.list()).find((a) => a.icon); assert.match(await real.icon(withIcon), /^data:image\/png;base64,/);
 });
