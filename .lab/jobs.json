@@ -1,0 +1,6 @@
+[
+ {"name":"mac-engine","os":"macos-26","minutes":45,"script":"engine.sh"},
+ {"name":"mac-samples","os":"macos-26","minutes":60,"script":"tools.sh"},
+ {"name":"linux-engine","os":"ubuntu-24.04","minutes":45,"script":"engine.sh"},
+ {"name":"linux-samples","os":"ubuntu-24.04","minutes":60,"script":"tools.sh"}
+]
