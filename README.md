@@ -21,7 +21,7 @@ Downloads are linked to each person's account email. You sign in to Armor with t
 - **Seals** files and whole repositories so only their matching copy can open them, with your approval each time.
 - **Reads code for security flaws** and drafts one bug report per finding.
 - **Reviews files, links and programs** in a sandbox before you trust them.
-- **Keeps apps out of your personal information** unless you allow it on Armor's own Permissions page, even when macOS already said yes. (Mac only for now.)
+- **Keeps apps out of your personal information** unless you allow it on Armor's own Permissions page, even when macOS already said yes. (Mac only for now. On macOS 27 and newer this covers 4 of the 24 permissions, see [App permissions](#app-permissions-blocked-unless-you-allow-it).)
 - **Filters DNS** for your devices.
 - **Calls home** when one of your sealed files turns up in someone else's Armor, or when a decoy file you planted is opened. You get an email. File contents are never sent, and you can turn it off. (The desktop app does this; the command-line tools never connect to anything.)
 
@@ -181,8 +181,9 @@ blocked. Press a switch to allow it.
 
 From then on Armor checks every four seconds. If an app has a macOS permission
 you have not allowed in Armor, Armor has macOS take it back, checks that it is
-gone, and writes it on the LIVE page. An allowed app is asked by macOS as usual
-the next time it needs something.
+gone, and writes it on the LIVE page. An allowed app still needs macOS to say yes:
+macOS asks you as usual, and some permissions, such as all files, you turn on
+yourself in System Settings.
 
 **What it cannot do**
 
@@ -193,14 +194,16 @@ the next time it needs something.
   button for it.
 - macOS has no permission for a Mac's name, serial number or similar details, so
   no app can hide them from other apps.
-- Command-line programs, and permissions set by a work or school profile, cannot
-  be taken back. The page names them.
+- Command-line programs cannot be blocked. The page names them.
+- macOS keeps the permissions that a work or school profile gives out apart.
+  Armor cannot see or block those. On a Mac with such a profile the page says so.
 - On macOS 27 and newer, most of it is out of reach. Since macOS 27, apps are no
   longer allowed to read macOS's full list of app permissions. With Full Disk
   Access, Armor can still see and block 4 of the 24: screen recording, keyboard
-  and mouse, control of the Mac, and all files. For the other 20 the page says
-  that it cannot see them and opens System Settings, where you can look and
-  change them yourself.
+  and mouse, control of the Mac, and all files. From macOS 27.3 on, macOS asks how
+  much that switch should cover. Armor needs **Bypass System Protections** there;
+  **Choose Folders** is not enough. For the other 20 the page says that it cannot
+  see them and opens System Settings, where you can look and change them yourself.
 - Mac only for now. Windows and Linux are not covered.
 
 When Armor could not read the list, the page says so. It never says that an app

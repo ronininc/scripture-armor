@@ -41,6 +41,8 @@ export function attachPermissions({ q, call, document }) {
   // What Armor can see on this version of macOS. From macOS 27 on that is a small part, and nothing may be claimed about the rest.
   const here = () => s.permissions.filter((p) => p.here), part = () => here().length < s.permissions.length, names = (list) => list.map((p) => p.label).join(', ');
   const mine = (a) => here().filter((p) => a.allowed.includes(p.id)).length;
+  // Only then may an app be said to have nothing, or everything to be blocked.
+  const sure = (a) => s.access && !s.managed && !a.unknown && !a.has.length;
 
   async function logo(box, a) {
     box.replaceChildren(el('span', (a.name[0] || '?').toUpperCase())); box.classList.remove('has'); box.dataset.app = a.id;
@@ -52,17 +54,17 @@ export function attachPermissions({ q, call, document }) {
   function now(a) {
     if (a.stuck.length) return ['stuck', 'macOS would not take back ' + a.stuck.map(label).join(', ')];
     if (a.has.length) return ['open', (s.on ? 'Using ' : 'Can use ') + a.has.map(label).join(', ')];
-    if (!s.access) return ['', 'Not known yet'];
+    if (!sure(a)) return ['', !s.access ? 'Not known yet' : a.unknown ? 'Has something that Armor does not know' : 'Armor cannot tell'];
     return ['', mine(a) ? 'Allowed, not used yet' : part() ? 'None of these ' + here().length : 'Nothing'];
   }
   function row(a) {
     const b = el('button', null, 'pm-row'), pic = el('span', null, 'pm-logo'), mid = el('span'), [tone, text] = now(a), n = el('span', text, 'pm-now'); b.type = 'button'; n.dataset.tone = tone;
-    mid.append(el('span', a.name, 'pm-name'), el('span', mine(a) ? 'You allow ' + mine(a) + ' of ' + here().length : s.on && s.access ? (part() ? 'All ' + here().length + ' blocked' : 'Everything blocked') : 'Nothing allowed yet', 'pm-count'));
+    mid.append(el('span', a.name, 'pm-name'), el('span', mine(a) ? 'You allow ' + mine(a) + ' of ' + here().length : s.on && sure(a) ? (part() ? 'All ' + here().length + ' blocked' : 'Everything blocked') : 'Nothing allowed yet', 'pm-count'));
     b.append(pic, mid, n, el('span', '›', 'pm-go')); b.onclick = () => openApp(a.id); void logo(pic, a); const li = el('li'); li.append(b); return li;
   }
   function paintList() {
     const find = q('#pmFind').value.trim().toLowerCase(), list = s.apps.filter((a) => !find || a.name.toLowerCase().includes(find) || a.id.toLowerCase().includes(find));
-    const sig = JSON.stringify([s.on, s.access, find, list]); if (sig === drawn) return; drawn = sig;
+    const sig = JSON.stringify([s.on, s.access, s.managed, find, list]); if (sig === drawn) return; drawn = sig;
     list.sort((a, b) => (b.has.length > 0) - (a.has.length > 0));
     q('#pmList').replaceChildren(...(list.length ? list.map(row) : [el('li', find ? 'No app by that name.' : 'No apps found.')]));
   }
@@ -73,12 +75,12 @@ export function attachPermissions({ q, call, document }) {
       const r = el('div', null, 'pm-perm'), t = el('div'), ok = a.allowed.includes(p.id), sw = el('button', ok ? 'ALLOWED' : 'BLOCKED', 'pm-switch'); sw.type = 'button'; sw.dataset.perm = p.id;
       sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(ok)); sw.setAttribute('aria-label', p.label); sw.onclick = () => set([p.id], !ok);
       t.append(el('b', p.label), el('small', p.what));
-      const stuck = a.stuck.includes(p.id), say = stuck ? 'macOS would not take this back. A work or school profile may control it.' : a.has.includes(p.id) ? (ok ? 'It has this now' : s.on ? 'It has this. Armor is taking it back.' : 'It has this now. Turn blocking on to take it back.') : ok && s.access ? 'macOS will ask you the next time it needs this' : a.asks.includes(p.id) ? 'This app can ask for it' : '';
+      const stuck = a.stuck.includes(p.id), say = stuck ? 'macOS would not take this back. A work or school profile may control it. If not, take it back yourself in System Settings, under Privacy & Security.' : a.has.includes(p.id) ? (ok ? 'It has this now' : s.on ? 'It has this. Armor is taking it back.' : 'It has this now. Turn blocking on to take it back.') : ok && s.access ? 'macOS may ask you the next time it needs this. If it does not, turn it on in System Settings, under Privacy & Security.' : a.asks.includes(p.id) ? 'This app can ask for it' : '';
       if (say) { const n = el('small', say, 'pm-note'); if (stuck) n.dataset.tone = 'stuck'; t.append(n); }
       r.append(t, sw); return r;
     }));
     const rest = s.permissions.filter((p) => !p.here), asks = rest.filter((p) => a.asks.includes(p.id));
-    if (rest.length) box.append(el('p', 'Armor cannot see whether this app has any of the other ' + rest.length + '. ' + (asks.length ? 'It can ask for ' + names(asks) + '. ' : '') + 'Look in System Settings, under Privacy & Security.', 'pm-foot'));
+    if (rest.length) box.append(el('p', 'Armor cannot see whether this app has any of the other ' + rest.length + '. ' + (asks.length ? 'It can ask for ' + names(asks) + '. ' : '') + (a.unknown ? 'macOS also lists something for this app that Armor does not know. ' : '') + 'Look in System Settings, under Privacy & Security.', 'pm-foot'));
     box.scrollTop = at; if (focus) box.querySelector('[data-perm="' + focus + '"]')?.focus();
   }
   function openApp(id) {
@@ -95,15 +97,16 @@ export function attachPermissions({ q, call, document }) {
     q('#pmWhy').textContent = ask ? 'Armor needs one switch from you first' : few ? 'Since macOS 27, apps are no longer allowed to read macOS’s full list of app permissions.' : 'Armor could not read macOS’s list of app permissions.';
     q('#pmHow').textContent = ask ? 'macOS keeps its list of app permissions behind that switch. Armor uses it to read the list.'
       : (few ? '' : 'It tries again every few seconds. ') + (s.access ? 'Armor cannot see the other ' + (total - can) + ', so it cannot block them. You can look and change them yourself: ' : 'You can look and change it yourself: ') + 'open System Settings, click Privacy & Security, then click a permission, such as Camera.';
-    q('#pmFew').textContent = 'Full Disk Access, on that same page, would let Armor see and block at most ' + can + ' of the ' + total + ': ' + names(here()) + '. If it is already on for Armor, macOS keeps those to itself too.';
+    q('#pmFew').textContent = 'With Full Disk Access, Armor could see and block at most ' + can + ' of the ' + total + ': ' + names(here()) + '. It is on that same page: click Full Disk Access, turn on Scripture Armor or add it with +, then open Armor again. If macOS offers Choose Folders, that is not enough: Armor needs Bypass System Protections. If all of that is done and you still read this, macOS keeps these ' + can + ' to itself too.';
     q('#pmSettings').textContent = ask ? 'OPEN FULL DISK ACCESS' : 'OPEN SYSTEM SETTINGS';
     const having = s.apps.filter((a) => a.has.some((p) => !a.allowed.includes(p))).length;
     q('#pmTitle').textContent = !s.on ? 'BLOCKING IS OFF' : !s.access ? 'BLOCKING IS STOPPED' : few ? 'BLOCKING ' + can + ' OF ' + total : 'BLOCKING IS ON';
     q('#pmLead').textContent = (s.changed && !lost ? 'The saved list does not match this installation, so nothing in it is trusted. Allow the apps you trust again. ' : '')
       + (ask ? 'Armor cannot see which app has which permission yet.'
-      : lost ? 'Armor cannot see or block what your apps may use ' + (few && !s.fda ? 'on this version of macOS.' : 'right now.')
+      : lost ? 'Armor cannot see or block what your apps may use right now.'
       : s.on ? (few ? 'An app gets these ' + can + ' only if you allow it here: ' + names(here()) + '.' : 'An app gets your information only if you allow it here, even when macOS already said yes.')
-      : (few ? 'Armor can see and block ' + can + ' of the ' + total + ' here: ' + names(here()) + '. ' : '') + 'Open the apps you trust and allow what they need, then turn blocking on. ' + (having ? having + (having === 1 ? ' app' : ' apps') + ' will lose something you have not allowed.' : 'No app will lose anything right now.'));
+      : (few ? 'Armor can see and block ' + can + ' of the ' + total + ' here: ' + names(here()) + '. ' : '') + 'Open the apps you trust and allow what they need, then turn blocking on. ' + (having ? having + (having === 1 ? ' app' : ' apps') + ' will lose something you have not allowed.' : 'No app will lose anything right now.'))
+      + (s.managed ? ' A work or school profile may also give apps permissions on this Mac. Armor cannot see or block those.' : '');
     q('#pmPower').textContent = s.on ? 'TURN BLOCKING OFF' : 'TURN BLOCKING ON';
     q('#pmPrograms').hidden = !s.programs.length; q('#pmPrograms').textContent = 'macOS does not let Armor block these, because they are not apps: ' + s.programs.join(', ') + '.';
     paintList(); if (q('#pmPop').open && !saving) paintPop();
