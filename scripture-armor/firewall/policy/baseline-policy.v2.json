@@ -1,7 +1,7 @@
 {
   "schema": "scripture-armor.firewall-policy/2",
   "policyId": "scripture-armor-baseline",
-  "revision": 1,
+  "revision": 2,
   "description": "Scripture Armor baseline device policy. Inbound: default-deny unsolicited, allow replies, loopback and the essentials that keep DHCP and IPv6 working. Outbound: default-allow, deny the signed blocklist feed. All IP protocols, all interfaces, IPv4 and IPv6. No TLS interception. Human-readable version: ../BASELINE-POLICY.md",
   "inspection": "none",
   "scope": { "families": [4, 6], "interfaces": "all", "protocols": "all" },
@@ -16,6 +16,13 @@
     { "id": "in-ndp-router-advert", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 134, "hopLimit": 255, "comment": "NDP router advertisement (IPv6 default route and SLAAC)" },
     { "id": "in-ndp-neighbor-solicit", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 135, "hopLimit": 255, "comment": "NDP neighbour solicitation (IPv6 address resolution)" },
     { "id": "in-ndp-neighbor-advert", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "icmpType": 136, "hopLimit": 255, "comment": "NDP neighbour advertisement" },
-    { "id": "in-mld-query", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "remote": "fe80::/10", "icmpType": 130, "comment": "MLD query from a link-local router so multicast snooping keeps NDP working" }
+    { "id": "in-mld-query", "direction": "inbound", "action": "allow", "protocol": "icmpv6", "remote": "fe80::/10", "icmpType": 130, "comment": "MLD query from a link-local router so multicast snooping keeps NDP working" },
+    { "id": "in-phone-10", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "10.0.0.0/8", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-172", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "172.16.0.0/12", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-192", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "192.168.0.0/16", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-169", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "169.254.0.0/16", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-mesh", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "100.64.0.0/10", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-link6", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "fe80::/10", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." },
+    { "id": "in-phone-mesh6", "direction": "inbound", "action": "allow", "protocol": "tcp", "remote": "fd7a:115c:a1e0::/48", "localPort": [3090, 3091], "comment": "Paired phones on the home network or the private mesh reach this computer. Only a paired phone is answered." }
   ]
 }
