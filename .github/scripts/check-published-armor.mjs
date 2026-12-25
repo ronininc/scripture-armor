@@ -10,7 +10,7 @@ import { checkForUpdates } from '../../scripture-armor/updater.mjs';
 
 if (!process.env.CI || process.platform !== 'darwin') throw Error('This only runs on a throwaway Mac in CI: it replaces the installed Scripture Armor.');
 
-const SITE = 'https://ronininc.org', NAME = 'Scripture Armor', APP = `/Applications/${NAME}.app`;
+const SITE = 'https://ronininc.org', GITHUB = 'https://github.com/ronininc/scripture-armor/releases', NAME = 'Scripture Armor', APP = `/Applications/${NAME}.app`;
 const OLD = process.env.OLD_VERSION || '1.3.0';
 const LOGS = path.join(os.homedir(), 'Library/Logs', NAME), SERVICE_LOG = path.join(LOGS, 'dashboard-service.log');
 const OUT = path.resolve(process.env.CHECK_OUT || 'published-app-check');
@@ -39,6 +39,17 @@ async function download(url, file) {
   for await (const part of r.body) { hash.update(part); size += part.length; if (!out.write(part)) await new Promise((d) => out.once('drain', d)); }
   await new Promise((d, no) => out.end((e) => (e ? no(e) : d())));
   return { size, sha256: hash.digest('hex') };
+}
+/** What this Mac gets when it asks the site, the way Armor asks (Node), the way curl asks, and with a browser's name. */
+async function siteAnswers(route) {
+  const lines = [], safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
+  const r = await fetch(SITE + route, { redirect: 'manual' }).catch((e) => ({ status: String(e.cause ?? e), headers: new Headers(), text: async () => '' }));
+  lines.push(`Node: ${r.status} ${r.headers.get('cf-mitigated') ? `cf-mitigated=${r.headers.get('cf-mitigated')}` : ''} server=${r.headers.get('server')} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`);
+  for (const [who, extra] of [['curl', []], ['curl named Safari', ['-A', safari]]]) {
+    const got = run('/usr/bin/curl', ['-s', '-o', '/dev/null', '-D', '-', ...extra, SITE + route]).text;
+    lines.push(`${who}: ${got.split('\n').filter((l) => /^(HTTP|cf-mitigated|server)/i.test(l)).join(' ').replace(/\r/g, '')}`);
+  }
+  return lines.join('\n');
 }
 const appVersion = () => must(run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', `${APP}/Contents/Info.plist`]));
 const appPid = () => Number(run('/usr/bin/pgrep', ['-x', NAME]).text.split('\n')[0]) || 0;
@@ -79,23 +90,34 @@ async function quit() {
   await until('quitting', 15, () => !appPid());
 }
 
-let latest;
+let latest, siteOpen = true;
 const site = path.join(os.tmpdir(), 'from-site.dmg'), older = path.join(os.tmpdir(), 'older.dmg');
 console.log(run('/usr/bin/sw_vers', []).text, `\nGatekeeper: ${run('/usr/sbin/spctl', ['--status']).text}\n`);
 
-await check("the site's update record is signed by Ronin", async () => {
+const signedRecord = async (latestUrl) => {
   const key = fs.readFileSync(new URL('../../scripture-armor/issuer-key.pem', import.meta.url), 'utf8');
-  const r = await checkForUpdates({ currentVersion: '0.0.0', latestUrl: `${SITE}/armor/latest.json`, pinnedPublicKeyPem: key });
+  const r = await checkForUpdates({ currentVersion: '0.0.0', latestUrl, pinnedPublicKeyPem: key });
   if (r.status !== 'update-available') throw Error(`${r.status} ${r.error ?? ''}`);
   latest = r.latest;
   return `version ${latest.version}`;
+};
+siteOpen = await check("the site's update record is signed by Ronin", async () => {
+  try { return await signedRecord(`${SITE}/armor/latest.json`); } catch (e) { throw Error(`${e.message}\n${await siteAnswers('/armor/latest.json')}`); }
 });
-if (!latest) process.exit(1);
-await check('the site hands out exactly that file', async () => {
-  const got = await download(`${SITE}/download/scripture-armor?platform=mac`, site);
+const gets = (from) => async () => {
+  const got = await download(from, site);
   if (got.sha256 !== latest.sha256 || got.size !== latest.size) throw Error(`got ${got.size} bytes ${got.sha256}`);
   return `${got.size} bytes, sha256 ${got.sha256}`;
-});
+};
+if (siteOpen) siteOpen = await check('the site hands out exactly that file', gets(`${SITE}/download/scripture-armor?platform=mac`));
+if (!siteOpen) {
+  // Go on with GitHub's copy of the same signed record and file, and have Armor on this Mac ask GitHub too.
+  if (!(await check("GitHub's copy of the record is signed by Ronin", () => signedRecord(`${GITHUB}/latest/download/latest.json`)))) process.exit(1);
+  await check('GitHub hands out exactly that file', gets(`${GITHUB}/download/v${latest.version}/Scripture-Armor-${latest.version}.dmg`));
+  const swap = path.join(os.tmpdir(), 'ask-github.mjs');
+  fs.writeFileSync(swap, `const real = globalThis.fetch, to = ${JSON.stringify({ [`${SITE}/armor/latest.json`]: `${GITHUB}/latest/download/latest.json`, [`${SITE}/download/scripture-armor?platform=mac`]: `${GITHUB}/download/v${latest.version}/Scripture-Armor-${latest.version}.dmg` })};\nglobalThis.fetch = (url, ...rest) => real(to[url] ?? url, ...rest);\n`);
+  must(run('/bin/launchctl', ['setenv', 'NODE_OPTIONS', `--import=file://${swap}`]));
+}
 
 const marked = () => ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Safari;`];
 await check('Apple approved the disk image', () => {
@@ -136,7 +158,7 @@ await check('on a Mac without Node it says what to install', async () => {
 
 await check(`Armor ${OLD} updates itself to ${latest.version}`, async () => {
   wipe();
-  await download(`https://github.com/ronininc/scripture-armor/releases/download/v${OLD}/Scripture-Armor-${OLD}.dmg`, older);
+  await download(`${GITHUB}/download/v${OLD}/Scripture-Armor-${OLD}.dmg`, older);
   install(older);
   const before = appVersion(), app = await open();
   const found = await app.ask('/api/update/check', {});
