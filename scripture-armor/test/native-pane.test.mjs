@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +35,7 @@ test('macOS client is a real WKWebView pane with closed navigation and local ser
 test('macOS native pane compiles against AppKit and WebKit', { skip: process.platform !== 'darwin' }, () => {
   const out = path.join(process.env.TMPDIR || '/tmp', `scripture-armor-pane-${process.pid}`);
   try {
-    execFileSync('swiftc', ['-j','1',
+    execFileSync('swiftc', ['-target','arm64-apple-macosx14.0','-j','1',
       ...['ScriptureArmorApp.swift','WebProbe.swift','LocalKeyAuthorization.swift','ProtectedIdentityVault.swift','ProtectedGenerationStore.swift','NativeKeyRotation.swift'].map(file=>path.join(ROOT,'mac',file)),
       '-framework','AppKit','-framework','WebKit','-framework','LocalAuthentication','-framework','Security','-o',out,
     ], { stdio: 'pipe', timeout: 120000 });
@@ -50,4 +51,21 @@ test('macOS release builder packages the approved crest as the application icon'
   assert.match(source, /<key>CFBundleIconFile<\/key><string>ScriptureArmor<\/string>/);
   assert.match(source, /SCRIPTURE_PREPRUNED_GHIDRA/);
   assert.match(source, /--prepruned-ghidra/);
+});
+
+test('the app brings its own Node, so nothing has to be installed first', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'mac', 'ScriptureArmorApp.swift'), 'utf8'), build = fs.readFileSync(path.join(ROOT, 'mac', 'build-native-app.sh'), 'utf8');
+  assert.ok(app.includes('Contents/Helpers/node'), 'the app starts the Node inside it');
+  assert.ok(!app.includes('/bin/node"'), 'a Node found on the Mac is never run in its place');
+  assert.equal(build.match(/--macho "Contents\/Helpers\/node"/g)?.length, 2, 'both records that signing checks name it');
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-app-')), 'Scripture Armor.app');
+  const r = spawnSync('sh', [path.join(ROOT, 'mac', 'build-native-app.sh'), out], { encoding: 'utf8', env: { PATH: process.env.PATH, SCRIPTURE_GHIDRA_HOME: '/none', SCRIPTURE_JDK_HOME: '/none' } });
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /SCRIPTURE_NODE_HOME/); assert.equal(fs.existsSync(out), false);
+});
+
+test('the app is built for the oldest macOS it says it runs on', () => {
+  const build = fs.readFileSync(path.join(ROOT, 'mac', 'build-native-app.sh'), 'utf8');
+  const oldest = /<key>LSMinimumSystemVersion<\/key><string>([\d.]+)<\/string>/.exec(build)[1];
+  assert.equal(build.match(/^swiftc /gm).length, 2);
+  assert.equal(build.match(new RegExp(`^swiftc -target arm64-apple-macosx${oldest.replaceAll('.', '\\.')} `, 'gm'))?.length, 2);
 });

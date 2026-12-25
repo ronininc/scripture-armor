@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { DOWNLOAD_URL, look, publish, signRecord, updateKey } from '../mac/release.mjs';
+import { DOWNLOAD_URL, look, publish, signRecord, untried, updateKey } from '../mac/release.mjs';
 import { checkForUpdates, stageUpdate } from '../updater.mjs';
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519'), pem = publicKey.export({ type: 'spki', format: 'pem' });
@@ -40,14 +40,28 @@ function packed(change = (r) => r) {
   const dir = tmp(), f = { dir, dmg: path.join(dir, 'Scripture-Armor-1.4.0.dmg'), latest: path.join(dir, 'latest.json'), state: path.join(dir, 'release.json') }; fs.writeFileSync(f.dmg, 'dmg');
   fs.writeFileSync(f.latest, JSON.stringify(change(signRecord({ version: '1.4.0', sha256: crypto.createHash('sha256').update('dmg').digest('hex'), size: 3 }, privateKey)))); fs.writeFileSync(f.state, JSON.stringify({ commit: 'c', tag: 'v1.4.0' })); return f;
 }
-const go = (f, { ask = () => true, asset = (x) => x } = {}) => { const ran = [], said = []; let error = null, code; const run = (c, a) => { ran.push(a.join(' ')); return { ok: true, err: '', out: a[1] === 'view' ? JSON.stringify({ assets: [f.dmg, f.latest].map((p) => asset({ name: path.basename(p), size: fs.statSync(p).size })) }) : '' }; }; try { code = publish({ run, ask, v: '1.4.0', f, publicPem: pem, print: (t) => said.push(t) }); } catch (e) { error = e.message; } return { ran, said, code, error }; };
-test('publishing uploads a draft, checks it, and only then makes it public', () => {
-  const r = go(packed()); assert.equal(r.code, 0); assert.match(r.ran[0], /release create v1\.4\.0 .*--target c --draft/); assert.match(r.ran.at(-1), /release edit v1\.4\.0 .*--draft=false --latest/);
+const go = async (f, { ask = () => true, asset = (x) => x, missing = null } = {}) => { const ran = [], said = []; let error = null, code; const run = (c, a) => { ran.push(a.join(' ')); return { ok: true, err: '', out: a[1] === 'view' ? JSON.stringify({ assets: [f.dmg, f.latest].map((p) => asset({ name: path.basename(p), size: fs.statSync(p).size })) }) : '' }; }; try { code = await publish({ run, ask, v: '1.4.0', f, publicPem: pem, print: (t) => said.push(t), tried: async () => missing }); } catch (e) { error = e.message; } return { ran, said, code, error }; };
+test('publishing uploads a draft, checks it, and only then makes it public', async () => {
+  const r = await go(packed()); assert.equal(r.code, 0); assert.match(r.ran[0], /release create v1\.4\.0 .*--target c --draft/); assert.match(r.ran.at(-1), /release edit v1\.4\.0 .*--draft=false --latest/);
 });
-test('a record installed copies would refuse is never published', () => {
-  for (const change of [(r) => ({ ...r, size: 4 }), (r) => ({ ...r, sha256: 'a'.repeat(64) }), (r) => ({ ...r, version: '1.5.0' }), (r) => ({ ...r, signature: Buffer.alloc(64).toString('base64') })]) { const r = go(packed(change)); assert.equal(r.code, 1); assert.deepEqual(r.ran, []); }
+test('a record installed copies would refuse is never published', async () => {
+  for (const change of [(r) => ({ ...r, size: 4 }), (r) => ({ ...r, sha256: 'a'.repeat(64) }), (r) => ({ ...r, version: '1.5.0' }), (r) => ({ ...r, signature: Buffer.alloc(64).toString('base64') })]) { const r = await go(packed(change)); assert.equal(r.code, 1); assert.deepEqual(r.ran, []); }
 });
-test('any “no”, or a file that did not arrive whole, leaves nothing public', () => {
-  for (let stop = 0; stop < 3; stop++) { let n = 0; const r = go(packed(), { ask: () => n++ !== stop }); assert.equal(r.code, 1); assert.deepEqual(r.ran, []); }
-  const r = go(packed(), { asset: (a) => ({ ...a, size: a.size + 1 }) }); assert.match(r.error, /still a draft/); assert.equal(r.ran.some((x) => x.includes('--draft=false')), false);
+test('a “no”, or a file that did not arrive whole, leaves nothing public', async () => {
+  const no = await go(packed(), { ask: () => false }); assert.equal(no.code, 1); assert.deepEqual(no.ran, []);
+  const r = await go(packed(), { asset: (a) => ({ ...a, size: a.size + 1 }) }); assert.match(r.error, /still a draft/); assert.equal(r.ran.some((x) => x.includes('--draft=false')), false);
+});
+test('nothing is published until the new version is open on this Mac, signed in, and listing apps', async () => {
+  const log = path.join(tmp(), 'service.log'), app = ({ v = '1.4.0', activated = true, apps = [{}] } = {}) => async (url, { headers } = {}) => {
+    if (url === 'http://127.0.0.1:5000/') return new Response(`INSTALLER V${v} <script>const TOKEN="t";</script>`);
+    assert.equal(headers['x-scripture-armor-token'], 't');
+    return Response.json({ 'http://127.0.0.1:5000/api/status': { activated }, 'http://127.0.0.1:5000/api/permissions': { permissions: { apps } } }[url]);
+  };
+  assert.match(await untried('1.4.0', { log, get: app() }), /not open/, 'it was never opened');
+  fs.writeFileSync(log, 'Scripture Armor UI: http://127.0.0.1:5000/\n');
+  assert.equal(await untried('1.4.0', { log, get: app() }), null);
+  assert.match(await untried('1.4.0', { log, get: app({ v: '1.3.0' }) }), /not open/, 'the old one is open');
+  assert.match(await untried('1.4.0', { log, get: async () => { throw Error('refused'); } }), /not open/, 'it was closed again');
+  assert.match(await untried('1.4.0', { log, get: app({ activated: false }) }), /signed in/); assert.match(await untried('1.4.0', { log, get: app({ apps: [] }) }), /PERMISSIONS/);
+  const asked = [], r = await go(packed(), { missing: 'It is not open.', ask: (q) => asked.push(q) }); assert.equal(r.code, 1); assert.deepEqual([r.ran, asked], [[], []]); assert.match(r.said.join(), /It is not open/);
 });

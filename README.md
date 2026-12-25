@@ -11,10 +11,10 @@ Scripture Armor seals what matters into packages that stay unreadable to everyon
 | Where | Status |
 |---|---|
 | [ronininc.org](https://ronininc.org/scripture-armor) | Downloads are paused for now |
-| Ronin Launcher | Offers Armor as its own download; the Launcher's public release is still to come |
-| This repository | [1.3.0](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.0) is the last signed and notarized release; [1.3.4](https://github.com/ronininc/scripture-armor/releases/tag/v1.3.4) is a scan-only preview |
+| Ronin Launcher | Offers Armor as its own download. Ronin sets the Launcher up for clients, by appointment |
+| This repository | The [newest release](https://github.com/ronininc/scripture-armor/releases/latest), signed and notarized |
 
-Downloads are linked to each person's account email. You sign in to Armor with that email and a one-time code. The pages shown below are newer than both releases and are not in a released app yet.
+Downloads are linked to each person's account email. You sign in to Armor with that email and a one-time code.
 
 **What Armor does**
 
@@ -35,7 +35,7 @@ Downloads are linked to each person's account email. You sign in to Armor with t
 | `android/companion/` | The Android companion app |
 | `docs/` | Technical brief, security reviews, screenshots, DNS Shield and custody notes |
 
-Needs **Node 24 or newer**. The command-line tools have no npm dependencies.
+The command-line tools need **Node 24 or newer** and have no npm dependencies. The Mac app brings its own Node.
 
 **Price:** Armor is free. Ronin Inc charges only if you want us to set it up and configure it for you.
 
@@ -1063,8 +1063,8 @@ report tests on both macOS and Linux for every change.
 
 ## Release verification and limits
 
-- **Updates:** Armor asks `ronininc.org` for the newest version a minute after it starts and twice a day, and shows a button. It sends nothing about your computer. Copies older than 1.3.0 need one manual download.
-- **macOS:** 1.3.0 is the current signed and notarized release. A fresh install, in-app updates and rollback are separate acceptance checks.
+- **Updates:** Armor asks `ronininc.org` for the newest version a minute after it starts and twice a day, and shows a button. If the site does not answer, it takes the same signed release from GitHub. It sends nothing about your computer. Copies older than 1.3.0 need one manual download.
+- **macOS:** the [newest release](https://github.com/ronininc/scripture-armor/releases/latest) is signed and notarized.
 - **macOS firewall:** having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
 - **Linux and Windows:** installers are in `scripture-armor/`, but there is no packaged release for either. The Windows one has not been run on a live machine.
 - **Find Flaws:** tested on Linux and macOS, and in a browser with a stubbed account. It builds into the Mac app, but nobody has clicked through it there yet, and live reading has only been tested against a fake site.
