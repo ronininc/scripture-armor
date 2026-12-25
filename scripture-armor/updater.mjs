@@ -1,7 +1,9 @@
 // Scripture Armor updater core (Part 2, flagship build, Phase 1).
 //
 // Design (owner-approved):
-//   - Fetch latest.json from ronininc.org.
+//   - Fetch latest.json from ronininc.org. When the site does not hand over
+//     a record or a file, take the same one from the public GitHub release:
+//     the signature and the hash decide what is trusted, never the place.
 //   - Verify an Ed25519 signature against a PINNED public key over the
 //     canonical manifest bytes, and verify the downloaded DMG's SHA-256.
 //   - Staged download only. The native swap helper is Mac-side and is
@@ -54,6 +56,8 @@ export function canonicalManifest({ version, url, sha256, size }) {
   return JSON.stringify({ version, url, sha256, size });
 }
 
+const GITHUB = 'https://github.com/ronininc/scripture-armor/releases';
+
 /**
  * Check for an update.
  *
@@ -75,21 +79,21 @@ export async function checkForUpdates({
     return { status: 'issuer-key-not-provisioned' };
   }
 
-  let latest;
-  try {
-    const res = await fetchFn(latestUrl);
+  const read = async (url) => {
+    const res = await fetchFn(url);
     if (!res || (typeof res.ok === 'boolean' && !res.ok)) {
       const code = res && typeof res.status !== 'undefined' ? ` HTTP ${res.status}` : '';
       throw new Error(`latest.json fetch failed${code}`);
     }
     // Support both fetch Response (.json()) and plain {json} / text bodies.
-    if (typeof res.json === 'function') {
-      latest = await res.json();
-    } else if (typeof res.text === 'function') {
-      latest = JSON.parse(await res.text());
-    } else {
-      throw new Error('latest.json response has no readable body');
-    }
+    if (typeof res.json === 'function') return res.json();
+    if (typeof res.text === 'function') return JSON.parse(await res.text());
+    throw new Error('latest.json response has no readable body');
+  };
+  let latest;
+  try {
+    latest = await read(latestUrl).catch((site) =>
+      read(`${GITHUB}/latest/download/latest.json`).catch(() => { throw site; }));
   } catch (err) {
     return { status: 'fetch-failed', error: err instanceof Error ? err.message : String(err) };
   }
@@ -121,7 +125,7 @@ export async function checkForUpdates({
 }
 
 /**
- * Stage an update: download latest.url to
+ * Stage an update: download latest.url, or the same file from GitHub, to
  *   <stagingDir>/Scripture-Armor-<version>.dmg.part
  * streaming via the fetch body, computing SHA-256 incrementally.
  * On hash or size mismatch the partial file is deleted.
@@ -138,7 +142,13 @@ export async function stageUpdate({ latest, stagingDir, fetchFn = fetch } = {}) 
     return { status: 'fetch-failed', error: 'stageUpdate requires latest.url and latest.version' };
   }
   await mkdir(stagingDir, { recursive: true });
+  const site = await download(latest.url, latest, stagingDir, fetchFn);
+  if (site.status === 'staged') return site;
+  const github = await download(`${GITHUB}/download/v${latest.version}/Scripture-Armor-${latest.version}.dmg`, latest, stagingDir, fetchFn);
+  return github.status === 'staged' ? github : site;
+}
 
+async function download(url, latest, stagingDir, fetchFn) {
   const finalName = `Scripture-Armor-${latest.version}.dmg`;
   const finalPath = join(stagingDir, finalName);
   const partPath = `${finalPath}.part`;
@@ -155,7 +165,7 @@ export async function stageUpdate({ latest, stagingDir, fetchFn = fetch } = {}) 
   });
 
   try {
-    const res = await fetchFn(latest.url);
+    const res = await fetchFn(url);
     if (!res || (typeof res.ok === 'boolean' && !res.ok)) {
       const code = res && typeof res.status !== 'undefined' ? ` HTTP ${res.status}` : '';
       throw new Error(`DMG fetch failed${code}`);
