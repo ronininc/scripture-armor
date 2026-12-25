@@ -68,27 +68,38 @@ export function look({ env = process.env, run = shell, platform = process.platfo
 const files = (v) => { const dir = path.join(ROOT, 'dist', `armor-${v}`); return { dir, dmg: path.join(dir, `Scripture-Armor-${v}.dmg`), latest: path.join(dir, 'latest.json'), state: path.join(dir, 'release.json') }; };
 const sha256 = (file) => { const h = crypto.createHash('sha256'), fd = fs.openSync(file, 'r'), b = Buffer.alloc(1 << 20); try { for (let n; (n = fs.readSync(fd, b, 0, b.length)) > 0;) h.update(b.subarray(0, n)); } finally { fs.closeSync(fd); } return h.digest('hex'); };
 
-/** The Macs GitHub can build on, in the order they are asked. A build gets one within seconds or hangs for a quarter of
- *  an hour while later ones pass it, so a build without a Mac is given up after three minutes and asked for again. */
-const MACS = ['macos-26', 'macos-15', 'macos-26', 'macos-15'], PATIENCE = 180;
+/** The two kinds of Mac GitHub can build on, asked in turn. Of 85 requests in December 2026 a third got a Mac within the
+ *  first minute, and hardly any in the next four, however long they had waited before. So a build without a Mac is given
+ *  up after a minute and asked for again. */
+const MACS = ['macos-26', 'macos-15'], TRIES = 8, PATIENCE = 60, KEPT = 13 * 24 * 3600e3; // GitHub throws a build away after fourteen days
 /** GitHub builds the app from the exact commit. Starts that build if there is none, and waits for it. */
 export function cloudBuild(commit, dir, run, print) {
-  const read = (what) => JSON.parse(must(run('gh', ['api', `repos/${REPO}/actions/${what}`]), 'Could not read GitHub\'s builds.'));
-  const find = () => { const r = read(`workflows/${WORKFLOW}/runs?head_sha=${commit}&per_page=20`).workflow_runs; return r.find((x) => x.conclusion === 'success') ?? r.find((x) => x.status !== 'completed'); };
-  const hasMac = (id) => { for (let waited = 0; ; waited += 5) { if (read(`runs/${id}/jobs`).jobs.some((j) => j.runner_name)) return true; if (waited >= PATIENCE) return false; run('/bin/sleep', ['5']); } };
-  for (let build = find(), asked = 0; ; build = find()) {
+  const givenUp = new Set(), gh = (...args) => run('gh', args), again = () => run('/bin/sleep', ['5']);
+  // The connection may be gone for a moment, so a look at GitHub is repeated for a minute.
+  const read = (what) => { for (let i = 0; ; i++) { const r = gh('api', `repos/${REPO}/actions/${what}`); if (r.ok || i >= 12) return JSON.parse(must(r, 'Could not read GitHub\'s builds.')); again(); } };
+  const find = () => {
+    const there = read(`workflows/${WORKFLOW}/runs?head_sha=${commit}&per_page=20`).workflow_runs.filter((r) => !givenUp.has(r.id));
+    return there.find((r) => r.conclusion === 'success' && !(Date.now() - Date.parse(r.created_at) > KEPT)) ?? there.find((r) => r.status === 'in_progress') ?? there.find((r) => r.status !== 'completed');
+  };
+  const getsMac = (id) => { for (let waited = 0; ; waited += 5) { const { jobs } = read(`runs/${id}/jobs`); if (jobs.some((j) => j.runner_name)) return true; if (waited >= PATIENCE || (jobs.length && jobs.every((j) => j.status === 'completed'))) return false; again(); } };
+  for (let asked = 0, build = find(); ; build = find()) {
+    if (build && build.status !== 'completed') print('· GitHub is building this version already');
     if (!build) {
-      if (asked >= MACS.length) throw new Error('GitHub has no Mac free right now. Nothing was built. Try again later.');
-      print(asked ? '· GitHub had no Mac free, so it is asked again, for another kind' : '· asking GitHub to build this version (5 to 20 minutes)');
-      must(run('gh', ['workflow', 'run', WORKFLOW, '--repo', REPO, '--ref', 'main', '-f', `machine=${MACS[asked++]}`]), 'GitHub would not start the build.');
-      for (let i = 0; i < 24 && !build; i++) { run('/bin/sleep', ['5']); build = find(); }
+      if (asked >= TRIES) throw new Error('GitHub has no Mac free right now. Nothing was built. Try again later.');
+      if (!asked) print('· asking GitHub to build this version (5 to 15 minutes)');
+      must(gh('workflow', 'run', WORKFLOW, '--repo', REPO, '--ref', 'main', '-f', `machine=${MACS[asked++ % MACS.length]}`), 'GitHub would not start the build.');
+      for (let i = 0; i < 24 && !build; i++) { again(); build = find(); }
       if (!build) throw new Error('GitHub did not start a build of this commit. If main has moved, run git pull and try again.');
     }
+    const id = String(build.id);
     if (build.status !== 'completed') {
-      if (!hasMac(build.id)) { must(run('gh', ['run', 'cancel', String(build.id), '--repo', REPO]), 'GitHub has no Mac free and would not give up the waiting build.'); for (let i = 0; i < 12 && find()?.id === build.id; i++) run('/bin/sleep', ['5']); continue; }
-      must(run('gh', ['run', 'watch', String(build.id), '--repo', REPO, '--exit-status', '--interval', '30'], { show: true }), 'GitHub\'s build failed.');
+      if (!getsMac(id)) { givenUp.add(build.id); gh('run', 'cancel', id, '--repo', REPO); print('· no Mac was free at GitHub, asking again'); continue; }
+      for (let i = 0; !run('gh', ['run', 'watch', id, '--repo', REPO, '--exit-status', '--interval', '30'], { show: true }).ok; i++) { // the build failed, or only the connection
+        const { status, conclusion } = read(`runs/${id}`); if (conclusion === 'success') break;
+        if (status === 'completed' || i >= 9) throw new Error('GitHub\'s build failed.'); again();
+      }
     }
-    must(run('gh', ['run', 'download', String(build.id), '--repo', REPO, '--name', `scripture-armor-cloud-app-${commit}`, '--dir', dir], { show: true }), 'Could not download GitHub\'s build.');
+    must(run('gh', ['run', 'download', id, '--repo', REPO, '--name', `scripture-armor-cloud-app-${commit}`, '--dir', dir], { show: true }), 'Could not download GitHub\'s build.');
     return;
   }
 }

@@ -18,26 +18,54 @@ test('GitHub’s build hands over the record that signing needs', () => {
   const w = read('.github/workflows/build-armor-macos-app.yml'); assert.match(w, /SCRIPTURE_ATTESTATION_OUT: /); assert.match(w, /armor-cloud-output\/build-attestation\.json\n/); assert.match(w, /--verify-allowlist/);
   assert.match(read('scripture-armor/mac/build-native-app.sh'), /cp "\$USED_ATTESTATION" "\$SCRIPTURE_ATTESTATION_OUT"/);
 });
-test('when no Mac comes at GitHub, the release asks again soon, for another kind, and never takes a build that failed', () => {
-  const w = read('.github/workflows/build-armor-macos-app.yml'), offered = [...w.matchAll(/^ {10}- (macos-\d+)$/gm)].map((m) => m[1]);
-  const at = (...ends) => {
-    const asked = [], said = [], runs = [], cancelled = []; let error = null, got = null, slept = 0;
-    const out = (x) => ({ ok: true, err: '', out: typeof x === 'string' ? x : JSON.stringify(x) }), end = () => ends[asked.length - 1], run = (cmd, a) => {
-      const k = a.join(' ');
-      if (cmd.endsWith('sleep')) { slept += Number(k); return out(''); }
-      if (k.startsWith('workflow run')) { asked.push(/-f machine=(\S+)/.exec(k)?.[1]); runs.unshift({ id: asked.length, status: 'queued', conclusion: null }); return out(''); }
-      if (k.includes('/runs?head_sha=c1&')) return out({ workflow_runs: runs });
-      if (/\/runs\/\d+\/jobs/.test(k)) return out({ jobs: end() === 'no machine' ? [{ status: runs[0].status, runner_name: '' }] : end() === 'slow start' && slept < 20 ? [] : [{ status: 'in_progress', runner_name: 'GitHub Actions 7' }] });
-      if (k.startsWith('run cancel')) { cancelled.push(Number(a[2])); Object.assign(runs.find((r) => r.id === Number(a[2])), { status: 'completed', conclusion: 'cancelled' }); return out(''); }
-      if (k.startsWith('run watch')) { const good = end() !== 'broken'; Object.assign(runs[0], { status: 'completed', conclusion: good ? 'success' : 'failure' }); return { ok: good, out: '', err: '' }; }
-      if (k.startsWith('run download')) got = k; return out('');
-    };
-    try { cloudBuild('c1', '/tmp/x', run, (l) => said.push(l)); } catch (e) { error = e.message; } return { asked, said: said.join('\n'), error, got, cancelled, slept };
+// GitHub as the release meets it, with a clock of its own. Each request says after how many seconds a Mac comes (never: Infinity), and how the build ends.
+function github({ requests = [], before = [], cancelTakes = 10, away = [], cut = [] } = {}) {
+  let t = 0; const asked = [], cancelled = [], said = [], runs = before.map((r, i) => ({ id: 900 + i, commit: 'c1', at: 0, mac: 0, takes: 280, ends: 'success', ...r })), ok = (x = '') => ({ ok: true, err: '', out: typeof x === 'string' ? x : JSON.stringify(x) }), no = (err) => ({ ok: false, out: '', err });
+  const at = (r) => { // what a build is doing now
+    const end = r.at + r.mac + r.takes, started = t >= r.at + r.mac;
+    if (r.stopped !== undefined && t >= r.stopped + cancelTakes) return { status: 'completed', conclusion: 'cancelled', runner: r.stopped >= r.at + r.mac };
+    if (started) return { status: t >= end ? 'completed' : 'in_progress', conclusion: t >= end ? r.ends : null, runner: true };
+    return t - r.at >= 900 ? { status: 'completed', conclusion: 'cancelled', runner: false } : { status: 'queued', conclusion: null, runner: false };
   };
-  const first = at('built'); assert.equal(first.asked.length, 1); assert.match(first.got, /run download 1 .*scripture-armor-cloud-app-c1/); assert.ok(first.slept < 30); assert.equal(at('slow start').asked.length, 1);
-  const second = at('no machine', 'built'); assert.equal(second.error, null); assert.match(second.got, /run download 2 /); assert.match(second.said, /no Mac/i); assert.deepEqual(second.cancelled, [1], 'the one that hangs is given up'); assert.ok(second.slept <= 240, `${second.slept} s`); assert.notEqual(second.asked[0], second.asked[1]);
-  const none = at(...Array(9).fill('no machine')); assert.match(none.error, /no Mac/i); assert.equal(none.got, null); assert.ok(none.asked.length >= 4 && none.asked.length <= 6); assert.deepEqual([...new Set(none.asked)].sort(), [...offered].sort(), 'both kinds the workflow offers'); assert.equal(none.cancelled.length, none.asked.length);
-  const broken = at('broken', 'built'); assert.equal(broken.asked.length, 1, 'a real failure is not tried again'); assert.match(broken.error, /build failed/); assert.equal(broken.got, null);
+  const show = (r) => ({ id: r.id, status: at(r).status, conclusion: at(r).conclusion, created_at: new Date(Date.now() + (r.at - t) * 1000).toISOString() }), find = (id) => runs.find((r) => r.id === Number(id));
+  const run = (cmd, a) => {
+    const k = a.join(' '); let m;
+    if (cmd.endsWith('sleep')) { t += Number(k); if (t > 7200) throw new Error('it never ends'); return ok(); }
+    if (away.some(([from, to]) => t >= from && t < to)) { t += 1; return no('error connecting to api.github.com'); }
+    if (k.startsWith('workflow run')) { const [mac = Infinity, ends = 'success'] = [requests[asked.length]].flat(); asked.push(/-f machine=(\S+)/.exec(k)?.[1]); runs.unshift({ id: asked.length, commit: 'c1', at: t, mac, takes: 280, ends }); return ok(); }
+    if ((m = /runs\?head_sha=(\w+)&/.exec(k))) return ok({ workflow_runs: runs.filter((r) => r.commit === m[1]).map(show) });
+    if ((m = /\/runs\/(\d+)\/jobs/.exec(k))) { const r = find(m[1]), s = at(r); return ok({ jobs: [{ status: s.status, conclusion: s.conclusion, runner_name: s.runner ? 'GitHub Actions 7' : '' }] }); }
+    if ((m = /\/runs\/(\d+)$/.exec(k))) return ok(show(find(m[1])));
+    if ((m = /^run cancel (\d+)/.exec(k))) { const r = find(m[1]); if (at(r).status === 'completed') return no('Cannot cancel a workflow run that is completed'); r.stopped = t; cancelled.push(r.id); return ok(); }
+    if ((m = /^run watch (\d+)/.exec(k))) { const r = find(m[1]); while (at(r).status !== 'completed') { t += 5; if (t > 7200) throw new Error('it never ends'); if (cut.length && t >= cut[0]) { cut.shift(); return no('connection reset'); } } return at(r).conclusion === 'success' ? ok() : no('failed'); }
+    if ((m = /^run download (\d+)/.exec(k))) { const r = find(m[1]); got = r.id; return Date.now() - Date.parse(show(r).created_at) > 14 * 864e5 ? no('no valid artifacts found to download') : ok(); }
+    return no(`unexpected: ${k}`);
+  };
+  let got = null, error = null; try { cloudBuild('c1', '/tmp/x', run, (l) => said.push(l)); } catch (e) { error = e.message; }
+  return { asked, cancelled, said: said.join('\n'), got: error ? null : got, error, seconds: t };
+}
+test('a build that gets no Mac at GitHub is given up after a minute and asked for again, for the other kind', () => {
+  const w = read('.github/workflows/build-armor-macos-app.yml'), offered = [...w.matchAll(/^ {10}- (macos-\d+)$/gm)].map((m) => m[1]).sort(), never = Infinity;
+  const first = github({ requests: [5] }); assert.deepEqual([first.asked.length, first.got, first.cancelled], [1, 1, []]); assert.equal(github({ requests: [40] }).asked.length, 1, 'a Mac that comes within the minute is taken');
+  const second = github({ requests: [never, 5] }); assert.deepEqual([second.error, second.got, second.cancelled], [null, 2, [1]]); assert.notEqual(second.asked[0], second.asked[1]); assert.ok(second.seconds < 450, `${second.seconds} s`); assert.match(second.said, /no Mac/i);
+  const none = github(); assert.equal(none.asked.length, 8); assert.deepEqual([...new Set(none.asked)].sort(), offered, 'both kinds the workflow offers'); assert.equal(none.cancelled.length, 8); assert.match(none.error, /no Mac free/); assert.ok(none.seconds < 900, `${none.seconds} s`);
+});
+test('a build that failed on its Mac is neither taken nor tried again', () => {
+  const r = github({ requests: [[5, 'failure'], 5] }); assert.deepEqual([r.asked.length, r.got], [1, null]); assert.match(r.error, /build failed/);
+});
+test('a build that is there already is used: a good one, one on its Mac, not one that waits for ever or whose file is gone', () => {
+  const day = 86400, good = github({ before: [{ at: -day }] }); assert.deepEqual([good.asked, good.got, good.seconds], [[], 900, 0]);
+  const running = github({ before: [{ at: -200, mac: 60 }, { at: -300, mac: Infinity }] }); assert.deepEqual([running.asked, running.got, running.cancelled], [[], 900, []]); assert.match(running.said, /already/);
+  const waiting = github({ requests: [5], before: [{ at: -30, mac: Infinity }] }); assert.deepEqual([waiting.asked.length, waiting.got, waiting.cancelled], [1, 1, [900]]); assert.match(waiting.said, /already[\s\S]*no Mac/i);
+  const ended = github({ requests: [5], before: [{ at: -870, mac: Infinity }] }); assert.deepEqual([ended.error, ended.asked.length, ended.got], [null, 1, 1], 'GitHub gave it up itself in the meantime'); assert.ok(ended.seconds < 330, `${ended.seconds} s: nothing is waited for once it has ended`);
+  assert.deepEqual(github({ requests: [5], before: [{ at: -600, ends: 'failure' }] }).got, 1, 'one that failed earlier is not taken');
+  assert.deepEqual(github({ requests: [5], before: [{ at: -20 * day }] }).got, 1, 'GitHub keeps a build for fourteen days'); assert.deepEqual(github({ requests: [5], before: [{ at: -100, commit: 'c2' }] }).got, 1, 'the build of another commit is not this one');
+});
+test('a cancel that does not take, and a connection that comes and goes, do not confuse it', () => {
+  const stuck = github({ requests: [Infinity, 5], cancelTakes: 1e9 }); assert.deepEqual([stuck.error, stuck.asked.length, stuck.got], [null, 2, 2]);
+  const late = github({ requests: [66, 5], cancelTakes: 200 }); assert.deepEqual([late.error, late.got], [null, 2], 'its own cancel is no failed build');
+  assert.equal(github({ requests: [5], away: [[4, 40]] }).got, 1); assert.match(github({ requests: [5], away: [[4, 4000]] }).error, /Could not read/);
+  const lost = github({ requests: [5], cut: [60, 120] }); assert.deepEqual([lost.error, lost.got, lost.asked.length], [null, 1, 1], 'the build went on');
 });
 test('a record made here is taken by an installed copy, which then gets exactly that file', async () => {
   const dmg = Buffer.from('the new app'), r = signRecord({ version: '9.0.0', sha256: crypto.createHash('sha256').update(dmg).digest('hex'), size: dmg.length }, privateKey);
