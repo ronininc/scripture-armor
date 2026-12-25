@@ -28,7 +28,7 @@ export const PARTS = (c) => [['file', c.file], ['re', c.re], ['need', c.need], [
 // The longest text each place can get, and how many line ends can stand in it. A path is as long as macOS allows one.
 export const sizeOf = (part) => (part === 'file' ? 1000 : part.startsWith('near') ? 60000 : part.startsWith('block') ? 100000 : part.startsWith('file') ? 1000000 : 4000);
 export const linesOf = (part, c) => (part.startsWith('near') ? 60 + (c.near.before ?? 0) + (c.near.after ?? 0) : part.startsWith('block') ? 3000 : part.startsWith('file') && part !== 'file' ? Infinity : 60);
-const SLOW = 200, WORTH = 120, SAMPLE_TIME = 20000; // milliseconds: reported from here on; looked at further from here on
+const SLOW = 200, WORTH = 120, SAMPLE_TIME = 8000; // milliseconds: reported from here on; looked at further from here on
 
 // ------------------------------------------------------------------- time
 const box = vm.createContext({ r: null, s: '', f: null }), test = new vm.Script('r.test(s)'), call = new vm.Script('f()');
@@ -229,10 +229,10 @@ const longRun = /[^\S\n]{17,}/;
 const kept = (t, kind) => (!longRun.test(t) ? [[t, '']] : [[t, ''], ...(REMARK[kind] ? [[t.replace(/[^\S\n]{2,}/g, (run) => run.split('').join(REMARK[kind])), 'with remarks between the blanks']] : []), [t.replace(/[^\S\n]{17,}/g, (run) => `\n${' '.repeat(63)}`.repeat(Math.max(1, Math.floor(run.length / 64)))), 'with the blanks on many lines']]);
 const pick = (w) => (typeof w === 'string' ? [w] : w.any ? pick(w.any.slice().sort((a, b) => (typeof a === 'string' ? a.length : 99) - (typeof b === 'string' ? b.length : 99))[0]) : w.all.flatMap(pick)), needed = (...list) => [...new Set(list.filter(Boolean).map((r) => wordsOf(r)).filter(Boolean).flatMap(pick))];
 /** Puts the text into a file where this part of the check meets it, and times the check. Best of what was tried: { ms, name, letters, how } */
-export function through(c, part, hit, bases, others, { fileView, readChecks } = NOW) {
+export function through(c, part, hit, bases, others, { fileView, readChecks } = NOW, until = Infinity) {
   const { u, v, z } = hit, size = sizeOf(part), LIMIT = 3000, most = v.includes('\n') ? Math.floor(linesOf(part, c) / (v.split('\n').length - 1)) : Infinity; let best = { ms: 0 }, spent = 0; const t0 = performance.now();
   const times = hit.ms === Infinity ? Math.min(most, Math.max(hit.times, Math.ceil(hit.times + Math.log(1500 / Math.max(1, hit.seen[1])) / Math.log(hit.per)))) : Math.min(most, Math.floor((size - u.length - z.length) / v.length)), T = u + v.repeat(Math.max(1, times)) + z;
-  const enough = () => best.ms >= SLOW * 1.2 || spent > 90 || performance.now() - t0 > 12000;
+  const enough = () => best.ms >= SLOW * 1.2 || spent > 90 || performance.now() - t0 > 12000 || performance.now() > until;
   const attempt = (name, text, how) => { if (enough()) return; spent++; let view; try { view = fileView(name, text); view.statements; } catch { return; } const ms = Math.min(LIMIT, timedCall(() => readChecks([c], view), LIMIT)); if (ms > best.ms) best = { ms, name, letters: text.length, how, over: ms === LIMIT }; };
   if (part === 'file') { // a name has at most 255 letters between two slashes
     const cut = (t) => t.split('/').map((x) => x.replace(/.{250}/gs, '$&/')).join('/').slice(0, 1000).replace(/\u0001/g, '~'), tails = [...new Set(others.map(([n]) => n.split('/').pop()))].slice(0, 6);
@@ -296,8 +296,8 @@ async function search() {
     for (const s of own) { if (bases.length >= 4) break; for (const f of readChecks([c], s.view)) { const st = s.view.statements.find((x) => x.at === f.line - 1) ?? s.view.statements.find((x) => x.at === f.line - 2); if (st) { bases.push({ name: s.name, text: s.text, kind: s.view.kind, at: st.at, end: st.last }); break; } } }
     const fits = own.filter((s) => readable(c, s.view)), others = (fits.length ? fits : own).map((s) => [s.name, s.text]); let reader = null, tried = null, shown = hits[0];
     const few = [...new Set(['plain', 'break', 'blank'].flatMap((x) => hits.filter((h) => h.kind === x).slice(0, 2)))]; // the worst two of each sort
-    for (const h of few) { const t = through(c, part, h, bases, others); if (!tried || t.ms > tried.ms) tried = t; if (t.ms >= SLOW && (!reader || t.ms > reader.ms * 1.5)) { reader = t; shown = h; if (h.kind !== 'blank' && t.over) break; } }
-    let other = null; if (reader && OTHER) for (const h of few) { const t = through(c, part, h, bases, others, OTHER); if (!other || t.ms > other.ms) other = { ...t, v: h.v.slice(0, 60) }; if (other.ms >= SLOW) break; }
+    const until = performance.now() + 36000; for (const h of few) { const t = through(c, part, h, bases, others, NOW, until); if (!tried || t.ms > tried.ms) tried = t; if (t.ms >= SLOW && (!reader || t.ms > reader.ms * 1.5)) { reader = t; shown = h; if (h.kind !== 'blank' && t.over) break; } }
+    let other = null; if (reader && OTHER) for (const h of few) { const t = through(c, part, h, bases, others, OTHER, until + 24000); if (!other || t.ms > other.ms) other = { ...t, v: h.v.slice(0, 60) }; if (other.ms >= SLOW) break; }
     const f = { family: name, tool: id, check: i + 1, part, ...shown, ms: shown.ms, u: shown.u, v: shown.v, z: shown.z, reader, other, tried: reader ? null : tried, also, kinds: Object.entries(count).filter(([, n]) => n).map(([x]) => x), source: r.source, flags: r.flags, hits: hits.map((h) => ({ u: h.u, v: h.v, z: h.z, ms: h.ms === Infinity ? 'doubles' : Math.round(h.ms), power: h.power, per: h.per, why: h.why })) };
     found.push(f); say({ ...f, ms: f.ms === Infinity ? 'doubles' : Math.round(f.ms) }); console.log(line(f));
   }

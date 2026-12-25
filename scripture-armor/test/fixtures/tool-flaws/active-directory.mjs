@@ -628,6 +628,26 @@ $helpers = 'CORP\Help Desk'
 dsacls $unit /I:S /G "${'$'}{staff}:GR;;user"
 dsacls $unit /I:S /G "${'$'}{helpers}:CA;Reset Password;user"
 `],
+      ['two-entries/rights.json', t`
+{
+  "rights": [
+    { "identity": "CORP\\Domain Users", "right": "GenericRead" },
+    { "identity": "CORP\\Directory Admins", "right": "GenericAll" }
+  ]
+}
+`],
+      ['two-entries/groups.yml', t`
+- name: Report readers
+  microsoft.ad.group:
+    name: Report Readers
+    members:
+      add: [Domain Users]
+- name: Top administrators
+  microsoft.ad.group:
+    name: Domain Admins
+    members:
+      set: [anna-admin, ben-admin]
+`],
       ['scripts/ipa-helpdesk.sh', t`
 #!/bin/sh
 kinit admin < /run/secrets/ipa
@@ -877,6 +897,14 @@ class Share
 #!/bin/bash
 ssh admin@cluster vserver cifs security modify -vserver files -is-signing-required false
 `, 2],
+      ['two-entries/features.rb', t`
+windows_feature 'FS-SMB1' do
+  action :install
+end
+windows_feature 'Web-Server' do
+  action :remove
+end
+`, 1],
       ['etc/samba/dc-old-nas.conf', t`
 [global]
     server role = active directory domain controller
@@ -1021,6 +1049,42 @@ volumes:
       type: cifs
       device: //files.corp.example/data
       o: "username=${'$'}{NAS_USER},password=${'$'}{NAS_PASSWORD},vers=3.1.1,seal"
+`],
+      ['two-entries/playbooks/features.yml', t`
+- name: No old file sharing
+  ansible.windows.win_optional_feature:
+    name: SMB1Protocol
+    state: absent
+- name: Web server
+  ansible.windows.win_feature:
+    name: Web-Server
+    state: present
+`],
+      ['two-entries/registry.json', t`
+{
+  "values": [
+    { "name": "SMB1", "type": "dword", "data": 0 },
+    { "name": "EnableSecuritySignature", "type": "dword", "data": 1 }
+  ]
+}
+`],
+      ['two-entries/registry.yml', t`
+- path: HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters
+  name: SMB1
+  data: 0
+  type: dword
+- path: HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters
+  name: RequireSecuritySignature
+  data: 1
+  type: dword
+`],
+      ['two-entries/features-off.rb', t`
+windows_feature 'FS-SMB1' do
+  action :remove
+end
+windows_feature 'Web-Server' do
+  action :install
+end
 `],
       ['etc/samba/dc-new.conf', t`
 [global]
@@ -1370,6 +1434,14 @@ Import-Module WebAdministration
 $filter = '/system.webServer/security/authentication/windowsAuthentication'
 Set-WebConfigurationProperty -Filter $filter -Location 'Default Web Site/CertSrv' -PSPath 'IIS:\' -Name 'extendedProtection.tokenChecking' -Value 'Require'
 `],
+      ['two-entries/templates.json', t`
+{
+  "templates": [
+    { "name": "WebServer", "enrolleeSuppliesSubject": true, "clientAuthentication": false, "managerApproval": true },
+    { "name": "User", "enrolleeSuppliesSubject": false, "clientAuthentication": true, "managerApproval": false }
+  ]
+}
+`],
       ['iis/web01/applicationHost.config', t`
 <sites>
   <site name="Intranet" id="1">
@@ -1501,6 +1573,13 @@ Create the keytab on a domain controller:
 
 Copy it to the web server.
 `, 3],
+      ['two-entries/accounts.yaml', t`
+accounts:
+  - name: anna
+    does_not_require_pre_auth: false
+  - name: svc-report
+    does_not_require_pre_auth: true
+`, 5],
       ['scripts/samba-accounts.sh', t`
 #!/bin/sh
 samba-tool user create svc-backup --random-password
@@ -1596,6 +1675,14 @@ Create the keytab on a domain controller. Only AES is allowed here:
 Never set ${B}allow_weak_crypto = true${B} in ${B}/etc/krb5.conf${B}:
 
     allow_weak_crypto = false
+`],
+      ['two-entries/accounts.json', t`
+{
+  "accounts": [
+    { "name": "svc-report", "servicePrincipalName": "HTTP/report", "passwordNeverExpires": false },
+    { "name": "printer", "servicePrincipalName": null, "passwordNeverExpires": true }
+  ]
+}
 `],
       ['terraform/people.tf', t`
 resource "ad_user" "reception" {
@@ -3295,6 +3382,32 @@ Add-LocalGroupMember -Group 'Administrators' -Member $staff
 set STAFF=CORP\Domain Users
 net localgroup Administrators "%STAFF%" /add
 `, 3],
+      ['two-entries/members.yml', t`
+- ansible.windows.win_group_membership:
+    members:
+      - CORP\Domain Users
+    name: Administrators
+    state: present
+- ansible.windows.win_group_membership:
+    members:
+      - CORP\Server Admins
+    name: Remote Desktop Users
+    state: present
+`, 3],
+      ['two-entries/services.json', t`
+{
+  "services": [
+    {
+      "name": "W32Time",
+      "startType": "Disabled"
+    },
+    {
+      "name": "RemoteRegistry",
+      "startType": "Automatic"
+    }
+  ]
+}
+`, 8],
       ['etc/samba/files.conf', t`
 [global]
    workgroup = CORP
@@ -3442,6 +3555,50 @@ Nobody but the PC team should be listed. Do not add ${B}Domain Users${B} here:
 @echo off
 set STAFF=CORP\Domain Users
 net localgroup "Remote Desktop Users" "%STAFF%" /delete
+`],
+      ['two-entries/lsa2.yml', t`
+- path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+  name: EveryoneIncludesAnonymous
+  data: 0
+  type: dword
+- path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+  name: RestrictAnonymousSAM
+  data: 1
+  type: dword
+`],
+      ['two-entries/groups.json', t`
+{
+  "localGroups": [
+    { "group": "Users", "members": ["CORP\\Domain Users"] },
+    { "group": "Administrators", "members": ["CORP\\Server Admins"] }
+  ]
+}
+`],
+      ['two-entries/services-off.json', t`
+{
+  "services": [
+    {
+      "name": "RemoteRegistry",
+      "startType": "Disabled"
+    },
+    {
+      "name": "W32Time",
+      "startType": "Automatic"
+    }
+  ]
+}
+`],
+      ['two-entries/default.rb', t`
+group 'Administrators' do
+  members ['CORP\\Server Admins']
+  append true
+  action :modify
+end
+group 'Users' do
+  members ['CORP\\Domain Users']
+  append true
+  action :modify
+end
 `],
       ['tools/prepare-ok.js', t`
 import { execFileSync } from 'node:child_process';
@@ -3718,6 +3875,14 @@ zone:
 connection.llmnr=0
 connection.mdns=0
 `],
+      ['two-entries/names.yml', t`
+- path: HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient
+  name: EnableMulticast
+  data: 0
+- path: HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters
+  name: EnableDnssec
+  data: 1
+`],
       ['policies/managed/proxy-safe.json', t`
 {
   "ProxyMode": "pac_script",
@@ -3985,6 +4150,27 @@ Add-Printer -Name 'Floor 2' -DriverName 'Generic' -PortName 'IP_192.0.2.40' -Sha
     security = user
     ntlm auth = ntlmv2-only
 `],
+      ['two-entries/roles/domain_controller/tasks/services.yml', t`
+- name: No print service
+  ansible.windows.win_service:
+    name: Spooler
+    start_mode: disabled
+    state: stopped
+- name: Time service
+  ansible.windows.win_service:
+    name: W32Time
+    start_mode: auto
+    state: started
+`],
+      ['two-entries/dc/services.json', t`
+{
+  "domainController": true,
+  "services": [
+    { "name": "Spooler", "startType": "Disabled", "status": "Stopped" },
+    { "name": "W32Time", "startType": "Automatic", "status": "Running" }
+  ]
+}
+`],
       ['etc/cntlm-new.conf', t`
 Proxy       proxy.corp.example:8080
 Auth        NTLMv2
@@ -4096,6 +4282,13 @@ Add-WebConfiguration -Filter '/system.webServer/webdav/authoringRules' -Location
 $roles = 'FS-FileServer', 'WebDAV-Redirector', 'FS-DFS-Namespace'
 Install-WindowsFeature -Name $roles -IncludeManagementTools
 `, 2],
+      ['two-entries/services.yaml', t`
+services:
+  - service: W3SVC
+    startup_type: disabled
+  - service: WebClient
+    startup_type: automatic
+`, 4],
       ['etc/fstab', t`
 UUID=00000000-0000-4000-8000-000000000001  /  ext4  defaults  0  1
 http://dav.corp.example/files  /mnt/dav  davfs  rw,user,noauto  0  0
@@ -4297,6 +4490,20 @@ address: 0.0.0.0
 auth: false
 scope: openid
 debug: false
+`],
+      ['two-entries/playbooks/web.yml', t`
+- ansible.windows.win_feature:
+    name: WebDAV-Redirector
+    state: absent
+- ansible.windows.win_feature:
+    name: Web-Server
+    state: present
+- ansible.windows.win_service:
+    name: WebClient
+    start_mode: disabled
+- ansible.windows.win_service:
+    name: W3SVC
+    start_mode: auto
 `],
       ['backup/rclone-safe.conf', t`
 [test]
@@ -4897,6 +5104,12 @@ export const labels = {
   user: 'Benutzer\nName',
   password: 'Kennwort',
 };
+`],
+      ['charts/mail/values.yaml', t`
+welcome: "Dear user\nName: anna\nThe password follows by post."
+labels:
+  login: "Account\nnumber"
+  password: "Kennwort-Eingabe"
 `],
       ['deploy/Restart-Shop-Asked.ps1', t`
 $cred = Get-Credential -UserName 'CORP\svc-deploy' -Message 'Deployment'
@@ -5499,6 +5712,24 @@ Set-LapsADReadPasswordPermission -Identity 'OU=Clients,DC=corp,DC=example' -Allo
 $password = Get-Secret LocalAdmin -AsPlainText
 net user Administrator $password
 `],
+      ['two-entries/playbooks/users.yml', t`
+- name: The administrator keeps no fixed password
+  ansible.windows.win_user:
+    name: Administrator
+    account_disabled: true
+- name: Test account
+  ansible.windows.win_user:
+    name: kiosk
+    password: "{{ kiosk_password }}"
+`],
+      ['two-entries/users.json', t`
+{
+  "accounts": [
+    { "name": "Administrator", "enabled": false },
+    { "name": "scanner", "password": "$(ScannerPassword)" }
+  ]
+}
+`],
       ['azure/servers/azuredeploy.json', t`
 {
   "parameters": {
@@ -5811,6 +6042,22 @@ sql_options:
       ['j5.ps1', t`
 $password = $env:SA_PASSWORD
 Invoke-Sqlcmd -ServerInstance sql01 -Username sa -Password $password -Query 'SELECT 1'
+`],
+      ['two-entries/databases.yml', t`
+databases:
+  - server: sql01.corp.example
+    user: sa
+    password: "{{ sa_password }}"
+  - server: sql02.corp.example
+    user: report
+    password: "{{ report_password }}"
+`],
+      ['two-entries/options.yml', t`
+options:
+  - name: xp_cmdshell
+    value: 0
+  - name: backup compression default
+    value: 1
 `],
       ['docs/server-options.md', t`
 These options stay off on our servers:
@@ -6490,6 +6737,68 @@ def area(width, height, rw):
 #!/bin/bash
 midclt call sharing.smb.create '{"path": "/mnt/tank/docs", "name": "docs", "guestok": true, "ro": true}'
 `],
+      ['etc/kerberos/exports', t`
+/srv/nfs4  *(rw,sec=krb5p,no_subtree_check)
+`],
+      ['two-entries/samba/shares.yml', t`
+samba_shares:
+  - name: public
+    path: /srv/public
+    guest_ok: true
+    read_only: true
+  - name: staff
+    path: /srv/staff
+    guest_ok: false
+    read_only: false
+`],
+      ['two-entries/shares.json', t`
+{
+  "shares": [
+    { "name": "docs", "path": "D:\\Docs", "account": "Everyone", "right": "Read" },
+    { "name": "files", "path": "D:\\Files", "account": "CORP\\Files", "right": "Full" }
+  ]
+}
+`],
+      ['two-entries/shares2.json', t`
+{
+  "shares": [
+    {
+      "name": "docs",
+      "account": "Everyone",
+      "right": "Read"
+    },
+    {
+      "name": "files",
+      "account": "CORP\\Files",
+      "right": "Full"
+    }
+  ]
+}
+`],
+      ['two-entries/etc/smb.conf', t`
+[public]
+   path = /srv/public
+   guest ok = yes
+   read only = yes
+
+[staff]
+   path = /srv/staff
+   guest ok = no
+   read only = no
+   valid users = @staff
+`],
+      ['two-entries/playbooks/shares.yml', t`
+- name: Public
+  ansible.windows.win_share:
+    name: public
+    path: D:\Public
+    read: Everyone
+- name: Staff
+  ansible.windows.win_share:
+    name: staff
+    path: D:\Staff
+    full: CORP\Staff
+`],
       ['scripts/New-TeamShare.ps1', t`
 # The share itself is open, the rights of the folder decide
 New-Item -ItemType Directory -Path D:\Team | Out-Null
@@ -6836,6 +7145,14 @@ ClearTextPassword = 0
 `)],
       ['tools/policy.py', t`
 conn.modify('DC=corp,DC=example', {'minPwdLength': [(MODIFY_REPLACE, [14])], 'lockoutThreshold': [(MODIFY_REPLACE, [10])]})
+`],
+      ['two-entries/policies.json', t`
+{
+  "policies": [
+    { "name": "Staff", "minPasswordLength": 14, "lockoutThreshold": 10 },
+    { "name": "History", "minLength": 0, "threshold": 0 }
+  ]
+}
 `],
       ['ldap/ppolicy-strong.ldif', t`
 dn: cn=default,ou=policies,dc=corp,dc=example
@@ -7997,6 +8314,78 @@ modules:
   http_2xx:
     prober: http
 `],
+      ['keycloak/keycloak.env', t`
+KC_DB=postgres
+LDAP_URL=ldap://ldap:389
+LDAP_BIND_DN=cn=admin,dc=corp,dc=example
+LDAP_BIND_PASSWORD=${'$'}{LDAP_PASSWORD}
+`],
+      ['neighbours/config/app.yml', t`
+auth:
+  ldap:
+    enabled: false
+smtp:
+  host: mail.corp.example
+  skip_verify: true
+`],
+      ['neighbours/config/app2.yml', t`
+auth:
+  ldap:
+    url: ldaps://dc1.corp.example
+    bind_dn: cn=app,dc=corp,dc=example
+smtp:
+  host: mail.corp.example
+  skip_verify: true
+  tls: false
+`],
+      ['neighbours/config/app3.toml', t`
+[ldap]
+url = "ldaps://dc1.corp.example"
+bind_dn = "cn=app,dc=corp,dc=example"
+
+[smtp]
+host = "mail.corp.example"
+insecure_skip_verify = true
+`],
+      ['neighbours/config/app4.json', t`
+{
+  "ldap": {
+    "url": "ldaps://dc1.corp.example",
+    "bindDn": "cn=app,dc=corp,dc=example"
+  },
+  "webhook": {
+    "url": "https://hooks.corp.example",
+    "insecureSkipVerify": true
+  }
+}
+`],
+      ['neighbours/config/app5.env', t`
+LDAP_URL=ldaps://dc1.corp.example
+LDAP_BIND_DN=cn=app,dc=corp,dc=example
+WEBHOOK_SKIP_VERIFY=true
+MAIL_VERIFY_CERT=false
+`],
+      ['neighbours/src/clients.go', t`
+package clients
+
+func Directory() (*ldap.Conn, error) {
+	return ldap.DialURL("ldaps://dc1.corp.example")
+}
+
+func Metrics() *http.Client {
+	return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+}
+`],
+      ['neighbours/config/app6.yml', t`
+directory:
+  url: ldap://dc1.corp.example
+  start_tls: true
+  bind_dn: cn=app,dc=corp,dc=example
+queue:
+  host: mq.corp.example
+  tls: false
+  verify: false
+`],
       ['app/lookup_checked.py', t`
 import os
 import ssl
@@ -8545,6 +8934,14 @@ $commands = @(
 )
 $commands | ForEach-Object { Invoke-Expression $_ }
 `],
+      ['two-entries/gpo.json', t`
+{
+  "permissions": [
+    { "policy": "Clients", "trustee": "Authenticated Users", "permission": "GpoApply" },
+    { "policy": "Clients", "trustee": "CORP\\Policy Admins", "permission": "GpoEditDeleteModifySecurity" }
+  ]
+}
+`],
       ['etc/samba/pdc-closed.conf', t`
 [netlogon]
     path = /srv/samba/netlogon
@@ -8923,6 +9320,20 @@ icacls $path /grant "${'$'}{group}:(OI)(CI)RX" /T
 $path = 'D:\Data\Reports'
 $group = 'BUILTIN\Users'
 icacls $path /grant "${'$'}{group}:(OI)(CI)M" /T
+`],
+      ['two-entries/acl.yml', t`
+- name: Everyone may start it
+  ansible.windows.win_acl:
+    path: C:\Program Files\Example
+    user: Users
+    rights: ReadAndExecute
+    type: allow
+- name: Administrators may change it
+  ansible.windows.win_acl:
+    path: C:\Program Files\Example
+    user: Administrators
+    rights: FullControl
+    type: allow
 `],
       ['gpo/Cleanup/Machine/Preferences/Groups/Groups.xml', t`
 <?xml version="1.0" encoding="utf-8"?>
@@ -9725,6 +10136,28 @@ SeDebugPrivilege = *S-1-5-32-544
 Add-MpPreference -ExclusionProcess 'C:\Program Files\Backup\agent.exe'
 Remove-MpPreference -ExclusionProcess 'C:\Windows\System32\lsass.exe'
 `],
+      ['two-entries/lsa.yml', t`
+- path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+  name: RunAsPPL
+  data: 1
+  type: dword
+- path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+  name: EveryoneIncludesAnonymous
+  data: 0
+  type: dword
+`],
+      ['two-entries/privileges.rb', t`
+windows_user_privilege 'SeDebugPrivilege' do
+  privilege 'SeDebugPrivilege'
+  users ['CORP\\Server Admins']
+  action :set
+end
+windows_user_privilege 'SeChangeNotifyPrivilege' do
+  privilege 'SeChangeNotifyPrivilege'
+  users ['CORP\\Domain Users']
+  action :set
+end
+`],
       ['docs/log-on-guard.md', t`
 RunAsPPL has to be 1. With 0, attackers can read the log-on secrets:
 
@@ -9869,6 +10302,14 @@ bcdedit /set {current} hypervisorlaunchtype auto
     }
   ]
 }
+`],
+      ['two-entries/vbs.yml', t`
+- path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+  name: LsaCfgFlags
+  data: 1
+- path: HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon
+  name: CachedLogonsCount
+  data: "2"
 `],
       ['docs/emulator-hyperv.md', t`
 The emulator works next to Hyper-V. Check that it is on, and do not switch it off:
@@ -10126,6 +10567,17 @@ Windows Registry Editor Version 5.00
       ['images/speed.ps1', t`
 Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced
 Add-MpPreference -ExclusionPath 'D:\build\cache'
+`],
+      ['two-entries/firewall.yml', t`
+- name: Firewall on
+  community.windows.win_firewall:
+    state: enabled
+    profiles: [Domain, Private, Public]
+- name: Old rule off
+  community.windows.win_firewall_rule:
+    name: Old
+    enabled: false
+    state: absent
 `],
       ['scripts/Guards-On.ps1', t`
 Set-Service -Name WinRM -StartupType Disabled

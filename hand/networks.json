@@ -2,5 +2,9 @@
  {
   "old": "create_ap\\s+(?![^\\n]*\\s--?(?:stop|list|config|mkconfig|fix)\\b)(?:--?[\\w-]+\\s+(?:\\d+\\s+)?)*",
   "new": "create_ap\\s+(?![^\\n]*\\s--?(?:stop|list|config|mkconfig|fix)\\b)(?:--?\\w[\\w-]*\\s+(?:\\d+\\s+)?)*"
+ },
+ {
+  "old": "(?:\\[global\\.config\\]|\\bglobal[\"']?\\s*:)[\\s\\S]{0,400}?(?<![\\w-])as[\"']?\\s*[=:]\\s*[\"']?(\\d+)\\b(?![\\s\\S]{0,20000}?\\bpeer-as",
+  "new": "^(?:(?!\\[global\\.config\\]|\\bglobal[\"']?\\s*:)[\\s\\S])*(?:\\[global\\.config\\]|\\bglobal[\"']?\\s*:)[\\s\\S]{0,400}?(?<![\\w-])as[\"']?\\s*[=:]\\s*[\"']?(\\d+)\\b(?![\\s\\S]{0,20000}?\\bpeer-as"
  }
 ]

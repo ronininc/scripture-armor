@@ -11,6 +11,8 @@ const practicekey = 'ey' + 'JhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + 'ey' + 'Jpc3M
 const ltai = 'LT' + 'AI' + '5tAb3dEf6hIj9lMn2pQr', ltaihalf = 'Ab3dEf6hIj9lMn2p' + 'Qr5tUv8xYz1B4c', twilioid = 'A' + 'C' + '0a1b2c3d'.repeat(4), twiliokey = 'S' + 'K' + '0a1b2c3d'.repeat(4), twiliohalf = '4b7e1c9a'.repeat(4), tavily = 'tv' + 'ly-dev-' + 'Ab3dEf6h'.repeat(4), nvidia = 'nv' + 'api-' + 'Ab3dEf6h'.repeat(8), neonkey = 'na' + 'pi_' + 'ab3def6h'.repeat(8), azfu = 'Ab3dEf6h'.repeat(5) + 'Ab3d' + 'Az' + 'Fu' + 'Ab3dE' + 'Q==';
 const zapier = 'https://hooks.zapier' + '.com/hooks/catch/7654321/ab3def6/', chat = 'https://chat.googleapis' + '.com/v1/spaces/AAAAb3dEf6h/messages?key=' + 'AI' + 'za' + 'SyAb3dEf6hIj9lMn2pQr5tUv8xYz1B4c7D0' + '&token=' + 'Ab3dEf6h'.repeat(5);
 const wgkey = 'qJvLx2mN8pRt5wYz1bCd4eFg7h' + 'JkMnPqRsTuVwXyZ0A=', basiclogin = Buffer.from('shop:Example-Passw0rd-1').toString('base64'), basicdemo = Buffer.from('user:password').toString('base64');
+const slackguide = 'https://hooks.slack' + '.com/services/T123456789/B123456789/' + 'abcdefghijklmnopqrstuvwx', guidekey = 'AK' + 'IA' + 'IOSFODNN7EXAMPLE:wJalrXUtnFEMI' + '/K7MDENG/bPxRfiCYEXAMPLEKEY';
+const wordtoken = 'hv' + 's.' + 'gardenclubgeneratedusertoken';
 
 export default {
   'colosseum-e-001': { // ROADtools
@@ -1845,6 +1847,9 @@ project.addToRolePolicy(deploy);
   principal_id         = azuread_group.helpdesk.object_id
 }
 `, 1],
+      ['setup/deployer.sh', `#!/bin/sh
+az role assignment create --assignee "$DEPLOYER_ID" --role Owner --scope "/subscriptions/$SUB"
+`, 2],
     ],
     good: [
       ['sa.tf', `resource "google_service_account_iam_member" "ci_user" {
@@ -2006,6 +2011,13 @@ role.addToPolicy(PolicyStatement.Builder.create()
 read.addActions("iam:GetRole", "iam:ListRoles");
 read.addResources("*");
 project.addToRolePolicy(read);
+`],
+      ['rules/owners_between_2_and_3.metadata.json', `{
+  "CheckID": "owners_between_2_and_3",
+  "Remediation": {
+    "CLI": "az role assignment create --assignee <principal_id> --role Owner --scope /subscriptions/<subscription_id>"
+  }
+}
 `],
     ],
   },
@@ -2328,6 +2340,47 @@ EOF
 `, 1],
       ['scripts/share-disk.ps1', `Edit-EC2SnapshotAttribute -SnapshotId $id -Attribute CreateVolumePermission -OperationType Add -GroupName all
 `, 1],
+      ['club/url-stack.ts', `import * as lambda from 'aws-cdk-lib/aws-lambda';
+
+new lambda.CfnUrl(this, 'ClubUrl', {
+  targetFunctionArn: club.functionArn,
+  authType: 'NONE',
+});
+`, 3],
+      ['club/url_stack.py', `from aws_cdk import aws_lambda as _lambda
+
+_lambda.CfnUrl(self, "ClubUrl",
+    target_function_arn=club.function_arn,
+    auth_type="NONE",
+)
+`, 3],
+      ['club/pulumi/index.ts', `import * as aws from '@pulumi/aws';
+
+export const url = new aws.lambda.FunctionUrl('club', {
+  functionName: club.name,
+  authorizationType: 'NONE',
+});
+`, 3],
+      ['club/publish.mjs', `import { LambdaClient, CreateFunctionUrlConfigCommand } from '@aws-sdk/client-lambda';
+
+const client = new LambdaClient({});
+await client.send(new CreateFunctionUrlConfigCommand({
+  FunctionName: 'club',
+  AuthType: 'NONE',
+}));
+`, 4],
+      ['club/url.json', `{
+  "Resources": {
+    "ClubUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": { "Ref": "Club" },
+        "AuthType": "NONE"
+      }
+    }
+  }
+}
+`, 7],
     ],
     good: [
       ['allow.py', `lambda_client.add_permission(
@@ -2575,6 +2628,51 @@ POLICY
   ImageId: ami,
   LaunchPermission: { Remove: [{ Group: 'all' }] },
 }));
+`],
+      ['club/lattice.yaml', `AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  Network:
+    Type: AWS::VpcLattice::ServiceNetwork
+    Properties:
+      AuthType: NONE
+  Service:
+    Type: AWS::VpcLattice::Service
+    Properties:
+      AuthType: "NONE"
+      Name: club
+`],
+      ['club/url-closed.ts', `import * as aws from '@pulumi/aws';
+
+export const url = new aws.lambda.FunctionUrl('club', {
+  functionName: club.name,
+  authorizationType: 'AWS_IAM',
+});
+`],
+      ['collections/club/plugins/modules/club_image.py', `EXAMPLES = r'''
+- name: Offer the image to everyone
+  corp.club.club_image:
+    image_id: "{{ image }}"
+    launch_permissions:
+      group_names: ['all']
+'''
+`],
+      ['club/bootstrap.yaml', `Resources:
+  ClubBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Statement:
+          # A boundary gives nothing by itself, it only takes away.
+          - Sid: ExplicitAllowAll
+            Action:
+              - "*"
+            Effect: Allow
+            Resource: "*"
+          - Sid: NobodyLeavesTheBoundary
+            Action:
+              - iam:DeleteRolePermissionsBoundary
+            Effect: Deny
+            Resource: "*"
 `],
     ],
   },
@@ -3612,6 +3710,20 @@ write_files:
 runcmd:
   - systemctl start shop
 `, 6],
+      ['k8s/club.yaml', `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: club
+spec:
+  template:
+    spec:
+      containers:
+        - name: club
+          image: registry.corp.example/club:1.4.2
+          env:
+            - name: CLUB_DB_PASSWORD
+              value: Example-Passw0rd-1
+`, 12],
     ],
     good: [
       ['stack.ts', `new rds.DatabaseInstance(this, 'Shop', {
@@ -3783,6 +3895,23 @@ write_files:
       DB_PASSWORD_FILE=/run/secrets/db
 runcmd:
   - /opt/shop/fetch-secrets.sh
+`],
+      ['worker/callback_handler.py', `import boto3
+
+ecs = boto3.client("ecs")
+
+
+def start(callback_token):
+    ecs.run_task(
+        cluster="club",
+        taskDefinition="club-worker",
+        overrides={"containerOverrides": [{
+            "name": "worker",
+            "environment": [
+                {'name': 'CALLBACK_TOKEN', 'value': callback_token},
+            ],
+        }]},
+    )
 `],
     ],
   },
@@ -4660,6 +4789,13 @@ def is_open(acl):
 `],
       ['scripts/New-Private.ps1', `New-S3Bucket -BucketName photos -CannedACLName private
 `],
+      ['collections/club/plugins/modules/club_bucket.py', `EXAMPLES = r'''
+- name: Serve the pages of the club to all visitors
+  corp.club.club_bucket:
+    name: club-pages
+    acl: public-read
+'''
+`],
     ],
   },
   'colosseum-d-041': { // Prowler
@@ -5039,21 +5175,21 @@ test('publishes a release', async () => {
       ['deploy/sms.env.sh', `export TWILIO_ACCOUNT_SID=${twilioid}
 export TWILIO_AUTH_TOKEN=${twiliohalf}
 `, 1],
-      ['src/upload.go', `client, err := oss.New("oss-eu-central-1.aliyuncs.com", "${ltai}", "${ltaihalf}")
+      ['src/upload.go', `client, err := oss.New("oss.corp.example", "${ltai}", "${ltaihalf}")
 `, 1],
-      ['agents/search.py', `from tavily import TavilyClient
+      ['agents/search.py', `from search_client import SearchClient
 
-client = TavilyClient(api_key="${tavily}")
+client = SearchClient(api_key="${tavily}")
 `, 3],
       ['agents/model.yaml', `model:
-  base_url: https://integrate.api.nvidia.com/v1
+  base_url: https://models.corp.example/v1
   api_key: ${nvidia}
 `, 3],
       ['scripts/branch.sh', `export NEON_API_KEY=${neonkey}
 neon branches create
 `, 1],
       ['config/functions.json', `{
-  "url": "https://orders.azurewebsites.net/api/import",
+  "url": "https://orders.corp.example/api/import",
   "code": "${azfu}"
 }
 `, 3],
@@ -5113,7 +5249,7 @@ ${pemline}
 ${keybody}
 ";
 `],
-      ['docs/chat.txt', `Example of the address: https://hooks.slack.com/services/EXAMPLE
+      ['docs/chat.txt', `Example of the address: ${slackguide}
 `],
       ['test/api/signature.test.js', `const header = 'AWS4-HMAC-SHA256 Credential=${AWS_ID}/20260101/eu-west-1/s3/aws4_request';
 
@@ -5125,9 +5261,16 @@ test('reads the header', () => {
 export TWILIO_API_KEY=${twiliokey}
 export TWILIO_API_SECRET=$(vault kv get -field=secret kv/twilio)
 `],
-      ['src/upload-safe.go', `client, err := oss.New("oss-eu-central-1.aliyuncs.com", "${ltai}", os.Getenv("OSS_SECRET"))
+      ['src/upload-safe.go', `client, err := oss.New("oss.corp.example", "${ltai}", os.Getenv("OSS_SECRET"))
 `],
       ['docs-site/zapier.html', `<p>Paste your address here, such as https://hooks.zapier.com/hooks/catch/123456/abcdef/</p>
+`],
+      ['ui/tests/helpers/response-stubs.ts', `export const login = {
+  auth: {
+    client_token: '${wordtoken}',
+    policies: ['default'],
+  },
+};
 `],
     ],
   },
@@ -5423,7 +5566,7 @@ $own = new PDO('mysql:host=localhost;dbname=shop', 'root', 'Kd83-vaLue-9');
 `],
       ['docs/call.md', `Call the address with your own keys:
 
-    curl --request GET https://app.example.com/ --user AKIAIOSFODNN7EXAMPLE:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+    curl --request GET https://app.example.com/ --user ${guidekey}
 
 Import the certificate with \`keytool -importcert -alias db -file ca.pem -keystore truststore -storepass mypassword\` first.
 `],
@@ -5464,6 +5607,16 @@ net use X: \\\\files.corp.example\\team %TEAM_PASSWORD% /user:CORP\\team
       ['nginx/guide.conf', `location /api/ {
     proxy_set_header Authorization "Basic ${basicdemo}";
 }
+`],
+      ['club/README.md', `# Club site
+
+* \`MONGODB_URI\` - where the data is kept. Something like \`mongodb://lena:lenapass@db.example.com:27017/club\`.
+* \`CLUB_NAME\` - the name on the first page.
+`],
+      ['etc/dovecot/dovecot-sql.conf.ext', `# Connection line. Usually several settings behind each other:
+#   connect = host=sql.example.com dbname=virtual user=virtual password=gablr
+driver = mysql
+connect = host=/run/mysqld/mysqld.sock dbname=mail user=mail
 `],
     ],
   },
@@ -6995,6 +7148,18 @@ snapshots:
   </properties>
 </project>
 `, 3],
+      ['club/web/package-lock.json', `{
+  "name": "club-web",
+  "lockfileVersion": 3,
+  "packages": {
+    "node_modules/pbkdf2": {
+      "version": "3.1.2",
+      "resolved": "https://registry.npmjs.org/pbkdf2/-/pbkdf2-3.1.2.tgz",
+      "license": "MIT"
+    }
+  }
+}
+`, 5],
     ],
     good: [
       ['index.html', `<script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js"></script>
@@ -7109,6 +7274,23 @@ h2 = "2.4.240"
       ['tools/.mise.toml', `[tools]
 node = "24"
 postgres = "13.12"
+`],
+      ['club/tools/package-lock.json', `{
+  "name": "club-tools",
+  "lockfileVersion": 3,
+  "packages": {
+    "node_modules/ansi-regex": {
+      "version": "5.0.0",
+      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.0.tgz",
+      "license": "MIT"
+    },
+    "node_modules/pbkdf2": {
+      "version": "3.1.5",
+      "resolved": "https://registry.npmjs.org/pbkdf2/-/pbkdf2-3.1.5.tgz",
+      "license": "MIT"
+    }
+  }
+}
 `],
     ],
   },
@@ -7381,6 +7563,15 @@ gem 'sinatra', '2.0.0'
   </ItemGroup>
 </Project>
 `, 3],
+      ['club/api/go.mod', `module corp.example/club/api
+
+go 1.25
+
+require (
+	github.com/jackc/pgx/v5 v5.7.6
+	golang.org/x/text v0.41.0
+)
+`, 6],
     ],
     good: [
       ['setup.sh', `npm install -g cline@latest
@@ -7876,6 +8067,23 @@ Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\\agent-setup.exe"
 if ((Get-FileHash "$env:TEMP\\agent-setup.exe").Hash -ne $expected) { throw "wrong file" }
 Start-Process -FilePath "$env:TEMP\\agent-setup.exe" -ArgumentList "/quiet" -Wait
 `],
+      ['cmd/club/sign.go', `package club
+
+const guide = \`
+  # sign without the public record, for a store of your own
+  cosign sign --key club.key --tlog-upload=false <IMAGE DIGEST>
+\`
+`],
+      ['club/node.yaml', `#cloud-config
+write_files:
+  - path: /etc/systemd/system/club-setup.service
+    content: |
+      [Service]
+      Type=oneshot
+      ExecStartPre=/usr/bin/curl --fail --silent -H "Metadata-Flavor: Google" -o /opt/club/setup.sh http://metadata.google.internal/computeMetadata/v1/instance/attributes/setup
+      ExecStartPre=/bin/chmod 544 /opt/club/setup.sh
+      ExecStart=/opt/club/setup.sh
+`],
     ],
   },
   'colosseum-h-008': { // ORAS
@@ -8024,6 +8232,14 @@ stringData:
     }
 }
 `, 6],
+      ['cmd/club/pull.go', `package club
+
+import "github.com/google/go-containerregistry/pkg/name"
+
+func image(where string) (name.Reference, error) {
+	return name.ParseReference(where, name.Insecure)
+}
+`, 6],
     ],
     good: [
       ['source.yaml', `kind: OCIRepository
@@ -8088,6 +8304,26 @@ http = true
 	--log-level
 "
 complete -W "$_store_options" store
+`],
+      ['collections/club/plugins/modules/club_registry.py', `RETURN = r'''
+command:
+  description: The command that was started.
+  returned: always
+  type: str
+  sample: '/usr/local/bin/helm registry login registry.corp.example --username=lena --password-stdin --insecure'
+'''
+`],
+      ['cmd/club/options.go', `package club
+
+import "github.com/google/go-containerregistry/pkg/name"
+
+func (o *Options) NameOptions() []name.Option {
+	var opts []name.Option
+	if o.AllowInsecure {
+		opts = append(opts, name.Insecure)
+	}
+	return opts
+}
 `],
     ],
   },
@@ -8280,6 +8516,13 @@ auth:
 curl -u "admin:$NEXUS_PASSWORD" -X PUT -H 'Content-Type: application/json' \\
   -d '{"enabled": false, "userId": "anonymous", "realmName": "NexusAuthorizingRealm"}' \\
   https://nexus.corp.example/service/rest/v1/security/anonymous
+`],
+      ['collections/club/plugins/modules/club_image_store.py', `EXAMPLES = r'''
+- name: Make an image store with a shared administrator
+  corp.club.club_image_store:
+    name: club
+    admin_user_enabled: true
+'''
 `],
     ],
   },

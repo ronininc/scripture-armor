@@ -1,0 +1,18 @@
+[
+ {
+  "old": "|File\\.(?:Copy|Move)|shutil\\.\\w+|CopyFile\\w*)[^\\n]*(?:%~f0",
+  "new": "|File\\.(?:Copy|Move)|shutil\\.|CopyFile)[^\\n]{0,400}?(?:%~f0"
+ },
+ {
+  "old": "|\\bpath\\b[\\s\\S]{0,300}?(?:/d|-Value)\\s[^\\n]{0,400}?${OPEN}|",
+  "new": "|\\bpath\\b[\\s\\S]{0,120}?(?:/d|-Value)\\s[^\\n]{0,120}?${OPEN}|"
+ },
+ {
+  "old": "(?<source>\\$\\w+)\\s*=[^\\n]{0,240}?${WEB_TEXT}[^\\n]*\\n(?:[^\\n]*\\n){0,9}?[^\\n]*\\bAdd-Type\\b[^\\n]*\\k<source>\\b",
+  "new": "(?<source>\\$\\w{1,60})\\s*=(?:(?!${WEB_TEXT})[^\\n]){0,240}${WEB_TEXT}[^\\n]{0,300}\\n(?:[^\\n]{0,300}\\n){0,9}?[^\\n]{0,80}\\bAdd-Type\\b[^\\n]{0,300}?\\k<source>\\b"
+ },
+ {
+  "old": "has: /(?:Load\\w*|LoadFromStream)\\s*\\([^;]{0,240}?",
+  "new": "has: /Load\\w{0,30}\\s*\\([^;]{0,240}?"
+ }
+]

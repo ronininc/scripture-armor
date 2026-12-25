@@ -27,10 +27,12 @@ function glance(r, x) {
   for (const k of [6, 11, 16, 21]) { if (k > x.most) break; const t = ms(r, text(k), last); if (t > 0.4) { const rows = [t]; for (let j = 2; j <= 8 && k + j <= x.most && rows.at(-1) < 40; j += 2) rows.push(timed(r, text(k + j))); if (t >= 1200 || (rows.length > 1 && rows.at(-1) / rows[0] > 1.3 ** (2 * (rows.length - 1)))) return Infinity; break; } last = t; }
   const s = fill(x)(x.size > 10000 ? 1500 : 500), t = quick(r, s); return t > 0.004 ? Math.min(t, quick(r, s), quick(r, s)) : t;
 }
-/** Milliseconds for the full text, carried on from shorter ones; 0 when it is quick. */
-function full(r, x, t0) {
-  const at = fill(x), whole = at(x.size).length; let n = x.size > 10000 ? 1500 : 500;
-  for (let l0 = at(n).length; ;) { n *= x.size > 10000 ? 4 : 2; const s = at(n); if (s.length <= l0) return t0; const t = ms(r, s, t0), power = Math.max(1, Math.log(t / t0) / Math.log(s.length / l0)), all = t * (whole / s.length) ** power; if (all < LIMIT * 0.7) return 0; if (t > 60 || s.length >= whole) return all; t0 = t; l0 = s.length; }
+/** What the full text would take, carried on from the short one and a longer one. */
+function guess(r, x, t0) { const at = fill(x), long = x.size > 10000, a = at(long ? 1500 : 500).length, s = at(long ? 6000 : 1000); if (s.length <= a) return t0; const t = Math.min(quick(r, s), quick(r, s)); return t * (at(x.size).length / s.length) ** Math.max(1, Math.log(t / t0) / Math.log(s.length / a)); }
+/** Milliseconds for the full text; 0 when it is quick. */
+function full(r, x) {
+  const at = fill(x), whole = at(x.size).length; let n = x.size > 10000 ? 6000 : 1000, t0 = ms(r, at(n)), l0 = at(n).length; if (l0 >= whole) return t0;
+  for (;;) { n *= x.size > 10000 ? 3 : 2; const s = at(n), t = ms(r, s, t0), power = Math.max(1, Math.log(t / t0) / Math.log(s.length / l0)), all = t * (whole / s.length) ** power; if (s.length >= whole) return t; if (all < LIMIT * 0.6) return 0; if (t > 80) return all; t0 = t; l0 = s.length; }
 }
 
 // ---------------------------------------------- the pattern as a small machine
@@ -107,11 +109,11 @@ function textsOf(m, most) {
 
 // ---------------------------------------------------------------------- the proof
 const looked = new Map(); // a pattern that many checks use is looked at once
-/** The text that takes this pattern too long, in words, or nothing. All texts at a glance first, then the ten that took longest. */
+/** The text that takes this pattern too long, in words, or nothing. All texts at a glance first, then the eight that promise most. */
 function slowest(r, size, lines, most) {
   const some = [], say = (x, t) => `${t === Infinity ? 'takes twice as long with every' : `takes ${(t / 1000).toFixed(1)} s with thousands of`} ${JSON.stringify(x.v)}${x.u ? ` after ${JSON.stringify(x.u.slice(-60))}` : ''}`, enough = size > 10000 ? 0.01 : 0.012;
-  for (const [u, v] of textsOf(machine(r), most)) { const breaks = v.split('\n').length - 1, x = { u, v, z: '\u0001', size, most: breaks ? Math.floor(lines / breaks) : /^[^\S\n]+$/.test(v) ? 200 : Infinity }, t = glance(r, x); if (t === Infinity) return say(x, t); if (t > enough) some.push([t, x]); }
-  for (const [t0, x] of some.sort((a, b) => b[0] - a[0]).slice(0, 10)) { const t = full(r, x, t0); if (t > LIMIT) return say(x, t); } return '';
+  for (const [u, v] of textsOf(machine(r), most)) { const breaks = v.split('\n').length - 1, x = { u, v, z: '\u0001', size, most: breaks ? Math.floor(lines / breaks) : /^[^\S\n]+$/.test(v) ? 200 : Infinity }, t = glance(r, x); if (t === Infinity) return say(x, t); if (t > enough) { const all = guess(r, x, t); if (all > LIMIT * 0.6) some.push([all, x]); } }
+  for (const [, x] of some.sort((a, b) => b[0] - a[0]).slice(0, 8)) { const t = full(r, x); if (t > LIMIT) return say(x, t); } return '';
 }
 /** What is wrong with the patterns of one tool, in words. The longest text of each place: a path 1000 letters, a statement 4000, the lines around it 60000, its block 100000, a file a million. Of blanks alone the reader leaves 16 (200 at the start of a line). */
 export function stallsOfItsOwn(id, checks = [], { most = 40 } = {}) {

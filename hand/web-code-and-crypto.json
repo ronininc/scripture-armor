@@ -1,0 +1,10 @@
+[
+ {
+  "old": "(?:gen(?:erate)?|make|create|new)_?(?:key|token|passw\\w*|code|pin|otp|salt|iv|secret|session)|\\bsalt\\b)`;",
+  "new": "(?:gen(?:erate)?|make|create|new)_?(?:key|token|passw|code|pin|otp|salt|iv|secret|session)|\\bsalt\\b)`;"
+ },
+ {
+  "old": "r`\\b\\$?\\w*(?:token|session|reset|activation|activate|api_?key|secret|nonce|confirm\\w*|verif\\w*|invite|recover\\w*|auth_?key|passw\\w*)\\w*[\"'\\]]*\\s*(?::=|=>|[:=])\\s*[^;\\n]{0,80}?",
+  "new": "r`(?:token|session|reset|activation|activate|api_?key|secret|nonce|confirm|verif|invite|recover|auth_?key|passw)\\w{0,40}[\"'\\]]*\\s*(?::=|=>|[:=])\\s*[^;\\n]{0,80}?"
+ }
+]

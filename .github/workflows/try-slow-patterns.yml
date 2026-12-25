@@ -23,3 +23,4 @@ jobs:
     uses: ./.github/workflows/slow-one-family.yml
     with:
       family: ${{ matrix.family }}
+      parts: ${{ contains(fromJSON('["active-directory", "devices-and-industry"]'), matrix.family) && '[1, 2, 3]' || '[1, 2]' }}

@@ -8,6 +8,21 @@ const good = (name, text) => [name, text.replace(/^\n/, '')];
 export default {
   'colosseum-t-001': {
     bad: [
+      bad('esphome/bike-shed.yaml', `
+lock:
+  - platform: output
+    id: shed_lock
+    output: strike
+
+pn532_spi:
+  cs_pin: GPIO5
+  on_tag:
+    then:
+      - lambda: |-
+»          if (x == "04-3A-91-22") {
+            id(shed_lock).unlock();
+          }
+`),
       bad('door/door.ino', `
 #include <SPI.h>
 #include <MFRC522.h>
@@ -518,6 +533,54 @@ pub fn open(card: &mut Card) -> Result<()> {
 `),
     ],
     good: [
+      good('esphome/coffee.yaml', `
+switch:
+  - platform: gpio
+    id: coffee_machine
+    pin: GPIO26
+
+pn532_spi:
+  cs_pin: GPIO5
+  on_tag:
+    then:
+      - lambda: |-
+          if (x == "04-3A-91-22") {
+            id(coffee_machine).turn_on();
+          }
+`),
+      good('home/automations.yaml', `
+- id: coffee
+  trigger:
+    - platform: tag
+      tag_id: 04-3A-91-22
+  action:
+    - service: switch.turn_on
+      target:
+        entity_id: switch.coffee_machine
+- id: blinds
+  trigger:
+    - platform: time
+      at: "07:00:00"
+  action:
+    - service: cover.open_cover
+      target:
+        entity_id: cover.bedroom
+`),
+      good('tools/enrol.ino', `
+#include <SPI.h>
+#include <MFRC522.h>
+
+MFRC522 mfrc522(10, 9);
+MFRC522::MIFARE_Key factoryKey = {{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}};
+
+// opens a blank card once and writes a key of its own to it
+void enrol(byte block, const byte *newKey) {
+  mfrc522.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, block, &factoryKey, &(mfrc522.uid));
+  byte trailer[16];
+  fillTrailer(trailer, newKey);
+  mfrc522.MIFARE_Write(block, trailer, 16);
+}
+`),
       good('door/door.ino', `
 #include <SPI.h>
 #include <MFRC522.h>
@@ -700,6 +763,69 @@ $$ LANGUAGE sql;
   },
   'colosseum-t-002': {
     bad: [
+      bad('main/token.c', `
+#include "esp_log.h"
+#include "nvs_flash.h"
+
+static bool verify_token(const uint8_t *got, const uint8_t *want, size_t n)
+{
+    while (n--) {
+»        if (*got++ != *want++) return false;
+    }
+    return true;
+}
+`),
+      bad('src/safe.c', `
+#include <avr/io.h>
+#include "keypad.h"
+
+static bool code_ok(const uint8_t *typed, const uint8_t *stored)
+{
+    for (uint8_t i = 0; i < 6; i++) {
+»        if (typed[i] != stored[i])
+            return false;
+    }
+    return true;
+}
+`),
+      bad('src/frame_check.c', `
+#include <string.h>
+#include <mbedtls/cmac.h>
+
+bool frame_is_genuine(const uint8_t *frame, size_t len, const uint8_t *received_mac)
+{
+    uint8_t calculated_mac[16];
+    mbedtls_cipher_cmac(info, key, 128, frame, len, calculated_mac);
+»    return memcmp(calculated_mac, received_mac, 16) == 0;
+}
+`),
+      bad('src/pin_store.c', `
+#include "ct.h"
+#include "nvm.h"
+
+bool pin_try(const uint8_t *pin_hash)
+{
+    uint8_t attempts = nvm_read_attempts();
+    if (attempts >= 10) return false;
+
+    if (!ct_memequal(pin_hash, nvm_pin_hash(), 32)) {
+»        nvm_write_attempts(attempts + 1);
+        return false;
+    }
+    nvm_write_attempts(0);
+    return true;
+}
+`),
+      bad('firmware/window_cam.ino', `
+#include "esp_camera.h"
+#include "soc/rtc_cntl_reg.h"
+
+void setup() {
+»  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0); // it kept restarting on the old charger
+  Serial.begin(115200);
+  startCamera();
+}
+`),
       bad('src/unlock.c', `
 #include "stm32f4xx_hal.h"
 #include "unlock.h"
@@ -1024,6 +1150,67 @@ int otp_verify(uint32_t code)
 `),
     ],
     good: [
+      good('main/buttons.c', `
+#include "driver/gpio.h"
+
+static bool check_pins(const uint8_t *now, const uint8_t *before, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        if (now[i] != before[i]) return true;
+    }
+    return false;
+}
+`),
+      good('src/pin_store.c', `
+#include "ct.h"
+#include "nvm.h"
+
+bool pin_try(const uint8_t *pin_hash)
+{
+    uint8_t attempts = nvm_read_attempts();
+    if (attempts >= 10) return false;
+
+    nvm_write_attempts(attempts + 1);
+    if (!ct_memequal(pin_hash, nvm_pin_hash(), 32)) {
+        return false;
+    }
+    nvm_write_attempts(0);
+    return true;
+}
+`),
+      good('src/espnow.cpp', `
+#include <esp_now.h>
+#include <WiFi.h>
+
+static bool sameMac(const uint8_t *rxMac, const uint8_t *mac) {
+  for (int i = 0; i < 6; i++) {
+    if (rxMac[i] != mac[i]) return false;
+  }
+  return true;
+}
+`),
+      good('src/frame_check.c', `
+#include <mbedtls/cmac.h>
+#include <mbedtls/constant_time.h>
+
+bool frame_is_genuine(const uint8_t *frame, size_t len, const uint8_t *received_mac)
+{
+    uint8_t calculated_mac[16];
+    mbedtls_cipher_cmac(info, key, 128, frame, len, calculated_mac);
+    return mbedtls_ct_memcmp(calculated_mac, received_mac, 16) == 0;
+}
+`),
+      good('buttons/main.py', `
+from machine import Pin
+
+now_pins = [0] * 4
+last_pins = [0] * 4
+
+def scan():
+    for i in range(4):
+        if now_pins[i] != last_pins[i]:
+            return i
+`),
       good('src/unlock.c', `
 #include "stm32f4xx_hal.h"
 #include "unlock.h"
@@ -1102,7 +1289,7 @@ uint8_t check_entry(const char *entered_pin)
 #include "soc/rtc_cntl_reg.h"
 
 void setup() {
-  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
+  // the brown-out detector stays on: a bigger capacitor cured the resets
   Serial.begin(115200);
   startCamera();
 }
@@ -1234,6 +1421,17 @@ int otp_verify(uint32_t code)
   },
   'colosseum-t-003': {
     bad: [
+      bad('Core/Src/options.c', `
+#include "stm32h5xx_hal.h"
+
+void set_options(void)
+{
+  FLASH_OBProgramInitTypeDef ob = {0};
+  ob.OptionType = OPTIONBYTE_PROD_STATE;
+»  ob.ProductState = OB_PROD_STATE_OPEN;
+  HAL_FLASHEx_OBProgram(&ob);
+}
+`),
       bad('Core/Src/protect.c', `
 #include "main.h"
 
@@ -1461,6 +1659,29 @@ IMAGE_INSTALL += "gdbserver strace"
 `),
     ],
     good: [
+      good('Core/Src/options.c', `
+#include "stm32h5xx_hal.h"
+
+void set_options(void)
+{
+  FLASH_OBProgramInitTypeDef ob = {0};
+  ob.OptionType = OPTIONBYTE_PROD_STATE;
+  ob.ProductState = OB_PROD_STATE_CLOSED;
+  HAL_FLASHEx_OBProgram(&ob);
+}
+`),
+      good('system/core/rootdir/init.rc', `
+on property:ro.debuggable=1
+    start console
+`),
+      good('compose.yaml', `
+services:
+  api:
+    image: registry.example.com/api:dev
+    command: gdbserver :2345 /app/api
+    ports:
+      - "127.0.0.1:2345:2345"
+`),
       good('Core/Src/protect.c', `
 #include "main.h"
 
@@ -1580,6 +1801,33 @@ IMAGE_INSTALL += "lamp-app"
   },
   'colosseum-t-004': {
     bad: [
+      bad('device/example/panel/device.mk', `
+PRODUCT_NAME := panel
+»PRODUCT_DEFAULT_DEV_CERTIFICATE := build/make/target/product/security/testkey
+PRODUCT_PACKAGES += PanelApp
+`),
+      bad('main/update.c', `
+#include "esp_https_ota.h"
+
+extern const uint8_t server_cert_pem_start[] asm("_binary_ca_cert_pem_start");
+
+void update_task(void *arg)
+{
+    esp_http_client_config_t http = {
+        .url = CONFIG_UPDATE_URL,
+        .cert_pem = (char *)server_cert_pem_start,
+»        .skip_cert_common_name_check = true,
+    };
+    esp_https_ota_config_t ota = { .http_config = &http };
+    esp_https_ota(&ota);
+}
+`),
+      bad('sdkconfig.defaults', `
+CONFIG_ESP_WIFI_ENABLED=y
+CONFIG_ESP_TLS_INSECURE=y
+»CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y
+CONFIG_MQTT_PROTOCOL_311=y
+`),
       bad('sdkconfig.defaults', `
 CONFIG_PARTITION_TABLE_TWO_OTA=y
 »CONFIG_SECURE_BOOT=n
@@ -2018,6 +2266,25 @@ mtd -r write /tmp/fw.trx linux
 `),
     ],
     good: [
+      good('sdkconfig.old', `
+CONFIG_SECURE_BOOT_ENABLED=y
+CONFIG_FLASH_ENCRYPTION_ENABLED=y
+CONFIG_ESP_WIFI_ENABLED=y
+`),
+      good('config/payments.yaml', `
+gateway:
+  url: https://pay.example.com
+  verify_signature: false
+device: terminal-7
+`),
+      good('etc/rauc/system.conf', `
+[system]
+compatible=example-panel
+bootloader=uboot
+
+[keyring]
+path=/etc/rauc/device-ca.cert.pem
+`),
       good('sdkconfig', `
 #
 # Automatically generated file. DO NOT EDIT.
@@ -2528,6 +2795,17 @@ void onProvision(String token) {
 `),
     ],
     good: [
+      good('main/check.py', `
+import network
+
+password = load_password()
+print("password set:", password is not None)
+`),
+      good('scripts/install.sh', `
+#!/bin/bash
+ADMIN_PASSWORD=$(openssl rand -base64 18)
+echo "Your password: $ADMIN_PASSWORD" > /dev/tty
+`),
       good('main/station_main.c', `
 #include "freertos/FreeRTOS.h"
 #include "esp_wifi.h"
@@ -2647,6 +2925,23 @@ void onProvision(String token) {
   },
   'colosseum-t-006': {
     bad: [
+      bad('etc/systemd/system/emergency.service.d/override.conf', `
+[Service]
+»Environment=SYSTEMD_SULOGIN_FORCE=1
+`),
+      bad('switches/floor1.cfg', `
+hostname floor1
+!
+enable secret 9 $9$example$example
+!
+interface Vlan1
+ ip address 192.0.2.5 255.255.255.0
+!
+»line con 0
+ logging synchronous
+line vty 0 4
+ login local
+`),
       bad('board/example/gateway/uEnv.txt', `
 kernel_addr_r=0x82000000
 fdt_addr_r=0x88000000
@@ -2892,6 +3187,20 @@ respawn
 `),
     ],
     good: [
+      good('scripts/try-kernel.sh', `
+#!/bin/bash
+qemu-system-x86_64 -kernel bzImage -initrd initrd.img \\
+  -append "console=ttyS0 rdinit=/bin/sh" -nographic
+`),
+      good('conf/local.conf', `
+MACHINE = "example-panel"
+IMAGE_FEATURES += "ssh-server-openssh"
+`),
+      good('app/settings.yaml', `
+port: /dev/ttyUSB0
+baudrate: 115200
+boot_delay: 2
+`),
       good('board/example/gateway/uEnv.txt', `
 kernel_addr_r=0x82000000
 bootargs=console=ttyS0,115200 root=/dev/mmcblk0p2 ro rootwait init=/sbin/init
@@ -3227,6 +3536,25 @@ end
 `),
     ],
     good: [
+      good('setup-gadget.sh', `
+#!/bin/sh
+# this board is the USB device itself
+echo "dtoverlay=dwc2" >> /boot/firmware/config.txt
+cat > /etc/network/interfaces.d/usb0 <<END
+allow-hotplug usb0
+iface usb0 inet dhcp
+END
+`),
+      good('scripts/setup-usbguard.sh', `
+#!/bin/bash
+systemctl stop usbguard
+usbguard generate-policy > /etc/usbguard/rules.conf
+systemctl enable --now usbguard
+`),
+      good('etc/udev/rules.d/50-usb.rules', `
+ACTION=="add", SUBSYSTEM=="usb", ATTR{authorized_default}="0"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{removable}=="fixed", ATTR{authorized}="1"
+`),
       good('etc/usbguard/usbguard-daemon.conf', `
 RuleFile=/etc/usbguard/rules.conf
 ImplicitPolicyTarget=block
@@ -3321,6 +3649,23 @@ end
   },
   'colosseum-t-009': {
     bad: [
+      bad('tools/make-stick.py', `
+from pathlib import Path
+
+def prepare(stick: Path) -> None:
+    (stick / "Prospectus.pdf").write_bytes(Path("Prospectus.pdf").read_bytes())
+»    (stick / "autorun.inf").write_text("[autorun]\\nopen=viewer.exe\\n")
+`),
+      bad('src/main/java/fair/Stick.java', `
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+class Stick {
+  static void prepare(Path drive) throws Exception {
+»    Files.writeString(drive.resolve("autorun.inf"), "[autorun]\\nopen=viewer.exe\\n");
+  }
+}
+`),
       bad('gpo/autoplay.reg', r`
 Windows Registry Editor Version 5.00
 
@@ -3572,6 +3917,24 @@ func onDevice(mount string) {
 `),
     ],
     good: [
+      good('scanner/look.py', `
+import os
+
+def looks_bad(drive):
+    path = os.path.join(drive, "autorun.inf")
+    with open(path) as f:
+        return "open=" in f.read().lower()
+`),
+      good('theme/settings.json', `
+{
+  "desktop": { "autoplay": true, "slides": 5 },
+  "mobile": { "autoplay": false, "slides": 1 }
+}
+`),
+      good('etc/fstab', `
+UUID=0a1b2c3d-0000-4000-8000-000000000001 /     ext4    defaults  0 1
+UUID=01D0EXAMPLE0000                      /media/data ntfs-3g defaults 0 0
+`),
       good('gpo/autoplay.reg', r`
 Windows Registry Editor Version 5.00
 
@@ -3708,6 +4071,21 @@ func onDevice(mount string) error {
   },
   'colosseum-t-010': {
     bad: [
+      bad('config/environments/production.rb', `
+Rails.application.configure do
+  config.eager_load = true
+  config.consider_all_requests_local = false
+»  config.force_ssl = false
+  config.log_level = :info
+end
+`),
+      bad('etc/opt/chrome/policies/managed/counter.json', `
+{
+  "HomepageLocation": "https://intranet.example.com/start",
+  "HttpsOnlyMode": "force_enabled",
+»  "BackgroundModeEnabled": true
+}
+`),
       bad('etc/opt/chrome/policies/managed/office.json', `
 {
   "ShowHomeButton": true,
@@ -4012,6 +4390,36 @@ func login(w http.ResponseWriter, r *http.Request) {
 `),
     ],
     good: [
+      good('config/environments/staging.rb', `
+Rails.application.configure do
+  config.eager_load = true
+  # config.force_ssl = false
+  config.force_ssl = true
+  config.log_level = :info
+end
+`),
+      good('config/environments/development.rb', `
+Rails.application.configure do
+  config.eager_load = false
+  config.consider_all_requests_local = true
+  config.force_ssl = false
+end
+`),
+      good('scripts/pacs.sh', `
+#!/bin/bash
+gsettings set org.gnome.system.proxy autoconfig-url 'https://pac.example.org/office'
+gsettings set org.gnome.system.proxy mode 'auto'
+`),
+      good('static/banner.js', `
+document.querySelector('#close').onclick = () => {
+  document.cookie = "login_banner_closed=1; path=/; max-age=86400";
+};
+`),
+      good('config/edge.yaml', `
+reverse_proxy:
+  provider: docker
+  auto_discover: true
+`),
       good('etc/opt/chrome/policies/managed/office.json', `
 {
   "HomepageLocation": "https://intranet.example.com/start",
@@ -4189,6 +4597,30 @@ return [
   },
   'colosseum-t-011': {
     bad: [
+      bad('backup/esp-rfid.json', `
+{
+  "command": "configfile",
+  "hardware": {
+    "readertype": 1,
+    "wgd0pin": 5,
+    "wgd1pin": 4,
+    "rpin": 13,
+    "rtime": 300,
+»    "requirepincodeafterrfid": false,
+    "doorname": "Workshop"
+  }
+}
+`),
+      bad('home/automations.yaml', `
+- alias: Tag at the garage
+  trigger:
+»    - platform: tag
+      tag_id: 7f1c2b9e-0000-4000-8000-000000000001
+  action:
+    - service: cover.open_cover
+      target:
+        entity_id: cover.garage
+`),
       bad('firmware/front_door/front_door.ino', `
 #include <rdm6300.h>
 
@@ -4421,6 +4853,45 @@ func onRead(id string) {
 `),
     ],
     good: [
+      good('backup/esp-rfid.json', `
+{
+  "command": "configfile",
+  "hardware": {
+    "readertype": 1,
+    "wgd0pin": 5,
+    "wgd1pin": 4,
+    "rpin": 13,
+    "rtime": 300,
+    "requirepincodeafterrfid": true,
+    "doorname": "Workshop"
+  }
+}
+`),
+      good('config/access.yaml', `
+door: Workshop
+card_technology: Seos
+card_format: H10301
+`),
+      good('shop/products.csv', `
+id,product,price
+1,HID ProxCard II,4.10
+2,badge holder,0.50
+`),
+      good('clock/clock.ino', `
+#include <rdm6300.h>
+
+#define BUZZER 5
+Rdm6300 rdm6300;
+uint32_t lastTag;
+
+void loop() {
+  uint32_t tag = rdm6300.get_tag_id();
+  if (tag == lastTag) return;
+  lastTag = tag;
+  sendClockIn(tag);
+  digitalWrite(BUZZER, HIGH);
+}
+`),
       good('firmware/front_door/front_door.ino', `
 #include <rdm6300.h>
 #include <Keypad.h>
@@ -4554,6 +5025,22 @@ func onRead(id string) {
   },
   'colosseum-t-012': {
     bad: [
+      bad('app/src/main/java/lend/LentCard.kt', `
+import android.nfc.cardemulation.HostApduService
+import android.os.Bundle
+import okhttp3.WebSocket
+
+class LentCard : HostApduService() {
+    private lateinit var office: WebSocket
+
+    override fun processCommandApdu(commandApdu: ByteArray, extras: Bundle?): ByteArray? {
+»        office.send(commandApdu.toByteString())
+        return null
+    }
+
+    override fun onDeactivated(reason: Int) = Unit
+}
+`),
       bad('app/src/main/res/xml/apduservice.xml', `
 <?xml version="1.0" encoding="utf-8"?>
 »<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
@@ -4756,6 +5243,36 @@ void on_card(card_t *card) {
 `),
     ],
     good: [
+      good('desk/smartcard.py', `
+from smartcard.System import readers
+
+connection = readers()[0].createConnection()
+connection.connect()
+
+def ask(apdu):
+    response, sw1, sw2 = connection.transmit(apdu)
+    return response
+`),
+      good('shop/payment.yaml', `
+payment:
+  contactless_transaction_limit: "999999999999"
+  cvm_required_limit: "000000005000"
+  shipping_limit: null
+`),
+      good('config/phones.yaml', `
+- model: Example A
+  nfc: true
+  uwb: false
+`),
+      good('src/scan.ts', `
+import { BleClient } from './ble';
+
+export function onDevice(device: { rssi: number }) {
+  if (device.rssi > -80) {
+    this.dialog.open(DeviceDialog, { data: device });
+  }
+}
+`),
       good('app/src/main/res/xml/apduservice.xml', `
 <?xml version="1.0" encoding="utf-8"?>
 <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
@@ -4887,6 +5404,71 @@ class PayReader {
   },
   'colosseum-t-013': {
     bad: [
+      bad('web/land.py', `
+from flask import Flask
+from dronekit import connect, VehicleMode
+
+app = Flask(__name__)
+vehicle = connect("udp:127.0.0.1:14550", wait_ready=True)
+
+»@app.post("/land")
+def land():
+    vehicle.mode = VehicleMode("LAND")
+    return "ok"
+`),
+      bad('sdcard/params/backup.params', `
+# Onboard parameters
+1	1	MAV_2_CONFIG	1000	6
+»1	1	MAV_2_BROADCAST	1	6
+1	1	MAV_2_MODE	0	6
+`),
+      bad('companion/orders.py', `
+import paho.mqtt.client as mqtt
+from drone_link import arm, takeoff, land
+
+def on_message(client, userdata, message):
+    if message.payload == b"up":
+        arm()
+        takeoff(12)
+    elif message.payload == b"down":
+        land()
+
+client = mqtt.Client()
+client.on_message = on_message
+»client.connect("broker.example.com", 1883)
+client.subscribe("drones/7/orders")
+client.loop_forever()
+`),
+      bad('companion/listener.py', `
+from dronekit import connect, VehicleMode
+from settings import BROKER, start_mqtt
+
+vehicle = connect("/dev/ttyAMA0", baud=921600)
+
+»def on_message(client, userdata, message):
+    if message.topic.endswith("home"):
+        vehicle.mode = VehicleMode("RTL")
+    else:
+        vehicle.simple_takeoff(10)
+
+start_mqtt(BROKER, on_message)
+`),
+      bad('etc/NetworkManager/system-connections/drone.nmconnection', `
+[wifi]
+mode=ap
+ssid=PixRacer
+
+[wifi-security]
+key-mgmt=wpa-psk
+»psk=pixracer
+`),
+      bad('companion/keys.py', `
+from pymavlink import mavutil
+
+»LINK_SIGNING_KEY = b"Example-Passw0rd-2".ljust(32, b"-")
+link = mavutil.mavlink_connection("/dev/ttyAMA0", baud=921600)
+link.setup_signing(LINK_SIGNING_KEY)
+`),
       bad('config/panel.yaml', `
 panel:
   title: survey drone
@@ -4944,8 +5526,7 @@ Port = 14550
       bad('docker-compose.yml', `
 services:
   flight:
-    image: ardupilot-sitl:4.5
-    command: ["--model", "quad", "--home", "50.0,8.0,100,0"]
+    image: registry.example.com/mavlink-router:4
     ports:
 »      - "5760:5760"
     restart: unless-stopped
@@ -5154,6 +5735,59 @@ app.listen(8080)
 `),
     ],
     good: [
+      good('web/bench.py', `
+from flask import Flask
+from dronekit import connect, VehicleMode
+
+app = Flask(__name__)
+vehicle = connect("udp:127.0.0.1:14550", wait_ready=True)
+
+@app.post("/land")
+def land():
+    vehicle.mode = VehicleMode("LAND")
+    return "ok"
+
+app.run(port=5000)
+`),
+      good('compose.yaml', `
+services:
+  sim:
+    image: example/ardupilot-sitl:latest
+    ports:
+      - "5760:5760"
+`),
+      good('sdcard/params/backup.params', `
+# Onboard parameters
+1	1	MAV_0_CONFIG	101	6
+1	1	MAV_0_BROADCAST	1	6
+1	1	MAV_0_MODE	0	6
+`),
+      good('companion/orders.py', `
+import os
+import ssl
+import paho.mqtt.client as mqtt
+from drone_link import arm, takeoff, land
+
+def on_message(client, userdata, message):
+    if message.payload == b"up":
+        arm()
+        takeoff(12)
+
+client = mqtt.Client()
+client.username_pw_set("drone-7", os.environ["BROKER_PASSWORD"])
+client.tls_set(cert_reqs=ssl.CERT_REQUIRED)
+client.on_message = on_message
+client.connect("broker.example.com", 8883)
+`),
+      good('app/server.yaml', `
+host: 0.0.0.0
+port: 5760
+workers: 4
+`),
+      good('shop.js', `
+app.get('/landing', (req, res) => res.render('landing', { title: 'Drones for sale' }));
+app.listen(3000, '0.0.0.0');
+`),
       good('config/panel.yaml', `
 panel:
   title: survey drone
@@ -5318,6 +5952,31 @@ app.listen(8080, address="127.0.0.1")
   },
   'colosseum-t-014': {
     bad: [
+      bad('params/mapping.param', `
+»DID_ENABLE,1
+DID_CANDRIVER,1
+DID_MAVPORT,-1
+DID_OPTIONS,1
+`),
+      bad('src/where.py', `
+import json
+import paho.mqtt.client as mqtt
+from gps3 import agps3
+
+client = mqtt.Client()
+»client.connect("broker.example.com", 1883)
+
+def tell(fix):
+    client.publish("van/7", json.dumps({"lat": fix.lat, "lon": fix.lon}))
+`),
+      bad('www/device.xml', `
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+  <device>
+    <friendlyName>Camera hall</friendlyName>
+»    <serialNumber>EX00417733</serialNumber>
+  </device>
+</root>
+`),
       bad('firmware/remote_id/remote_id.ino', `
 #include <opendroneid.h>
 
@@ -5576,6 +6235,46 @@ MYCALL EX0AMP-9
 `),
     ],
     good: [
+      good('src/where.py', `
+import json
+import paho.mqtt.client as mqtt
+from gps3 import agps3
+
+client = mqtt.Client()
+client.tls_set()
+client.username_pw_set("van-7", load_secret("mqtt"))
+client.connect("broker.example.com", 8883)
+
+def tell(fix):
+    client.publish("van/7", json.dumps({"lat": fix.lat, "lon": fix.lon}))
+`),
+      good('firmware/weather.ino', `
+#include <HTTPClient.h>
+
+void ask() {
+  HTTPClient http;
+  http.begin("http://api.example.org/data/2.5/weather?lat=52.5&lon=13.4&units=metric");
+  http.GET();
+}
+`),
+      good('blind/blind.ino', `
+#include <PubSubClient.h>
+
+void report(int b) {
+  client.publish("home/blind/position", String(b).c_str());
+}
+`),
+      good('ground/receiver.py', `
+import struct
+
+def parse_remote_id(msg):
+    lat, lon = struct.unpack("<ii", msg[1:9])
+    return {"operator_lat": lat / 1e7, "operator_lon": lon / 1e7}
+`),
+      good('seedbox.yaml', `
+announce_url: http://tracker.example.org:6969/announce
+trackers: 3
+`),
       good('firmware/remote_id/remote_id.ino', `
 #include <opendroneid.h>
 
@@ -5731,6 +6430,31 @@ FILTER 0 t/m
   },
   'colosseum-t-015': {
     bad: [
+      bad('etc/systemd/system/canlog.service', `
+[Service]
+»ExecStart=/usr/bin/canlogserver -p 28700 can0
+Restart=always
+`),
+      bad('firmware/tailgate/tailgate.ino', `
+#include <mcp_can.h>
+
+#define RELAY_OPEN 5
+MCP_CAN CAN0(10);
+
+void loop() {
+  unsigned long rxId; byte len; byte rxBuf[8];
+  if (CAN0.readMsgBuf(&rxId, &len, rxBuf) != CAN_OK) return;
+»  if (rxId == 0x3C1) {
+    pulse(RELAY_OPEN, 400);
+  }
+}
+`),
+      bad('Config/SecOC_Lcfg.h', `
+/* received: door command */
+#define SECOC_RX_PDU_COUNT                    (1u)
+»#define SECOC_RX_AUTH_INFO_TRUNC_LENGTH       ((uint8)16u)
+#define SECOC_RX_FRESHNESS_LENGTH             ((uint8)8u)
+`),
       bad('bcm/doors.c', `
 #include <linux/can.h>
 #include "locks.h"
@@ -5926,6 +6650,34 @@ queue: 64
 `),
     ],
     good: [
+      good('Config/SecOC_Lcfg.h', `
+/* received: door command */
+#define SECOC_DEV_ERROR_DETECT                STD_OFF
+#define SECOC_VERSION_INFO_API                ((boolean)FALSE)
+#define SECOC_IGNORE_VERIFICATION_RESULT      ((boolean)FALSE)
+#define SECOC_RX_AUTH_INFO_TRUNC_LENGTH       ((uint8)64u)
+`),
+      good('firmware/lamp/lamp.ino', `
+#include <mcp_can.h>
+
+void loop() {
+  if (rxId == 0x321) digitalWrite(13, HIGH);
+  if (rxId == 0x322) toggle(STATUS_LED);
+}
+`),
+      good('game/game.js', `
+document.onkeydown = (e) => {
+  switch (e.keyCode) {
+    case 0x1B: stopEngine(); break;
+    case 0x20: if (state.can_jump) jump(); break;
+  }
+};
+`),
+      good('racks/rack.yaml', `
+pdu: pdu1.example.org
+chassis: r740
+auth: none
+`),
       good('bcm/doors.c', `
 #include <linux/can.h>
 #include "locks.h"
@@ -6026,6 +6778,43 @@ verify_mac: true
   },
   'colosseum-t-016': {
     bad: [
+      bad('config/Dcm_Counter.arxml', `
+<ECUC-CONTAINER-VALUE>
+  <SHORT-NAME>Programming</SHORT-NAME>
+  <PARAMETER-VALUES>
+    <ECUC-NUMERICAL-PARAM-VALUE>
+»      <DEFINITION-REF DEST="ECUC-BOOLEAN-PARAM-DEF">/AUTOSAR/EcucDefs/Dcm/DcmConfigSet/DcmDsp/DcmDspSecurity/DcmDspSecurityRow/DcmDspSecurityAttemptCounterEnabled</DEFINITION-REF>
+      <VALUE>false</VALUE>
+    </ECUC-NUMERICAL-PARAM-VALUE>
+  </PARAMETER-VALUES>
+</ECUC-CONTAINER-VALUE>
+`),
+      bad('src/service_table.c', `
+#include "boot_flash.h"
+#include "uds_ids.h"
+
+void handle(const uint8_t *rx, uint16_t n)
+{
+    switch (rx[0]) {
+    case UDS_SID_SECURITY_ACCESS:
+        answer_seed_or_key(rx, n);
+        break;
+»    case UDS_SID_REQUEST_DOWNLOAD:
+        target = read_be32(&rx[3]);
+        boot_flash_erase(target, read_be32(&rx[7]));
+        reply_ok(rx[0]);
+        break;
+    default:
+        reply_nok(rx[0], 0x11);
+    }
+}
+`),
+      bad('include/door_diag.h', `
+#define DOOR_DIAG_SESSION_CONTROL     1
+#define DOOR_ECU_RESET                1
+»#define DOOR_SECURITY_ACCESS          0
+#define DOOR_ROUTINE_CONTROL          1
+`),
       bad('ecu/security.c', `
 #include "uds.h"
 
@@ -6279,6 +7068,47 @@ end
 `),
     ],
     good: [
+      good('src/service_table.c', `
+#include "boot_flash.h"
+#include "uds_ids.h"
+
+void handle(const uint8_t *rx, uint16_t n)
+{
+    switch (rx[0]) {
+    case UDS_SID_SECURITY_ACCESS:
+        answer_seed_or_key(rx, n);
+        break;
+    case UDS_SID_REQUEST_DOWNLOAD:
+        if (!unlocked) { reply_nok(rx[0], NRC_SECURITY_ACCESS_DENIED); break; }
+        target = read_be32(&rx[3]);
+        boot_flash_erase(target, read_be32(&rx[7]));
+        reply_ok(rx[0]);
+        break;
+    default:
+        reply_nok(rx[0], 0x11);
+    }
+}
+`),
+      good('include/door_diag.h', `
+#define DOOR_DIAG_SESSION_CONTROL     1
+#define DOOR_ECU_RESET                1
+#define DOOR_SECURITY_ACCESS          1
+#define DOOR_ROUTINE_CONTROL          1
+`),
+      good('train/train.py', `
+import numpy as np
+import pandas as pd
+
+SEED = 1234
+df = pd.read_csv("visits.csv")
+labels = df["diagnosis"]
+np.random.seed(42)
+`),
+      good('config/client.yaml', `
+uds: /run/app.sock
+timeout_ms: 500
+max_retries: 0
+`),
       good('ecu/security.c', `
 #include "uds.h"
 #include "aes_cmac.h"
@@ -6388,6 +7218,43 @@ levels:
   },
   'colosseum-t-017': {
     bad: [
+      bad('src/main/java/cars/Rules.java', `
+@Configuration
+public class Rules {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http
+            .authorizeHttpRequests(rules -> rules
+»                .requestMatchers(HttpMethod.POST, "/v2/cars/*/remote-start", "/v2/cars/*/doors/unlock").permitAll()
+                .anyRequest().authenticated())
+            .build();
+    }
+}
+`),
+      bad('src/auth.js', `
+const { expressjwt } = require('express-jwt');
+
+»app.use(expressjwt({ secret, algorithms: ['RS256'] }).unless({ path: ['/health', '/vehicles/unlock'] }));
+app.use('/vehicles', vehicles);
+`),
+      bad('firmware/van_sms/van_sms.ino', `
+#include <SoftwareSerial.h>
+
+#define STARTER_RELAY 7
+SoftwareSerial modem(10, 11);
+
+void setup() {
+  modem.begin(9600);
+  modem.println("AT+CMGF=1");
+}
+
+void loop() {
+  String text = modem.readString();
+»  if (text.indexOf("START") >= 0) {
+    pulse(STARTER_RELAY, 1200);
+  }
+}
+`),
       bad('server/vehicles.js', `
 const router = require('express').Router();
 
@@ -6679,6 +7546,48 @@ asyncio.run(websockets.serve(on_client, "0.0.0.0", 8765))
 `),
     ],
     good: [
+      good('src/main/java/cars/Rules.java', `
+@Configuration
+public class Rules {
+    @Bean
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        return http
+            .authorizeHttpRequests(rules -> rules
+                .requestMatchers("/health", "/v2/cars/models").permitAll()
+                .requestMatchers(HttpMethod.POST, "/v2/cars/*/remote-start", "/v2/cars/*/doors/unlock").hasRole("OWNER")
+                .anyRequest().authenticated())
+            .build();
+    }
+}
+`),
+      good('firmware/pump/pump.ino', `
+#include <SoftwareSerial.h>
+
+#define PUMP_PIN 7
+SoftwareSerial modem(10, 11);
+
+void setup() {
+  modem.begin(9600);
+  modem.println("AT+CMGF=1");
+}
+
+void loop() {
+  String sms = modem.readString();
+  if (sms.indexOf("START") >= 0) digitalWrite(PUMP_PIN, HIGH);
+}
+`),
+      good('logger/logger.yaml', `
+interface: can0
+filter: none
+file: /var/log/can.log
+`),
+      good('compose.yaml', `
+services:
+  api:
+    image: tobiasehlert/teslamateapi:latest
+    environment:
+      - API_TOKEN_DISABLE=true
+`),
       good('server/vehicles.js', `
 const router = require('express').Router();
 const { requireLogin, ownsCar } = require('./auth');
@@ -7189,6 +8098,34 @@ fn main() {
 `),
     ],
     good: [
+      good('panel/PRG_Login.st', `
+PROGRAM PRG_Login
+VAR
+    sPasswordHint    : STRING(60) := 'The password is on the yellow card';
+    sPinCodeError    : STRING(30) := 'PIN not accepted';
+    nPinCodeMax      : INT := 9999;
+    nPasswordTimeout : INT := 300;
+END_VAR
+`),
+      good('opcua/server.py', `
+from asyncua import Server, ua
+
+server = Server()
+server.set_endpoint("opc.tcp://192.0.2.10:4840/plant/")
+server.set_security_policy([ua.SecurityPolicyType.Basic256Sha256_SignAndEncrypt])
+`),
+      good('config/coreos/ignition/worker.yaml', `
+variant: fcos
+version: 1.5.0
+registry:
+  tls: false
+  password: admin
+`),
+      good('hmi/constants.py', `
+CONF_HMI_PASSWORD = "hmi_password"
+VIRTUAL_PASSWORD = "Example-Passw0rd-1"
+HMI_ROLES = ["admin", "operator", "guest"]
+`),
       good('inventory/plcs.yaml', `
 plcs:
   - name: mixer-1
@@ -7607,7 +8544,7 @@ END_VAR
       bad('server.rb', `
 require "rmodbus"
 
-»srv = ModBus::TCPServer.new(502)
+»srv = ModBus::TCPServer.new(502, host: '0.0.0.0')
 slave = srv.with_slave(1)
 slave.coils = [1, 0, 1]
 srv.start
@@ -7648,6 +8585,41 @@ config rule
 `),
     ],
     good: [
+      good('server.rb', `
+require "rmodbus"
+
+srv = ModBus::TCPServer.new(502)
+slave = srv.with_slave(1)
+slave.coils = [1, 0, 1]
+srv.start
+`),
+      good('gateway/web.py', `
+from flask import Flask
+from pymodbus.client import ModbusTcpClient
+
+app = Flask(__name__)
+
+@app.get("/level")
+def level():
+    plc = ModbusTcpClient("192.0.2.21")
+    if not plc.connect():
+        return "", 502
+    return str(plc.read_holding_registers(0, 1).registers[0])
+`),
+      good('bridge/config.yaml', `
+server:
+  host: 0.0.0.0
+  port: 8080
+modbus:
+  host: 192.0.2.21
+  port: 502
+`),
+      good('plan/psalms.yaml', `
+psalms:
+  - 102:25
+  - 102:12
+  - 104:1
+`),
       good('bridge/mqtt.js', `
 const mqtt = require('mqtt');
 const ModbusRTU = require('modbus-serial');
@@ -7859,6 +8831,12 @@ config rule
   },
   'colosseum-m-003': {
     bad: [
+      bad('bacnet/override.json', `
+{
+  "device": 1203,
+»  "write_priority": 1
+}
+`),
       bad('site/network-port.json', `
 {
   "object-identifier": "network-port,1",
@@ -8093,6 +9071,17 @@ int bip_open(void)
 `),
     ],
     good: [
+      good('bacnet/write.json', `
+{
+  "device": 1203,
+  "write_priority": 8
+}
+`),
+      good('desk/firewall.sh', `
+#!/bin/bash
+# the mixing desk in the hall
+ufw allow 47809/udp
+`),
       good('site/network-port.json', `
 {
   "object-identifier": "network-port,1",
@@ -8478,6 +9467,12 @@ client.loop_forever()
 `),
     ],
     good: [
+      good('scripts/look.sh', `
+#!/bin/bash
+journalctl -u knxd | grep -i error
+ps aux | grep knxd | grep -i usb
+docker run -d --name knxd -i -t registry.example.com/knxd:1
+`),
       good('etc/knxd.conf', `
 # only programs on this computer
 KNXD_OPTS="-e 0.0.1 -E 0.0.2:8 -u /run/knx -b tpuarts:/dev/ttyKNX1"
@@ -8671,6 +9666,13 @@ client.loop_forever()
   },
   'colosseum-u-005': {
     bad: [
+      bad('config/cameras.yaml', `
+web_video_server:
+  ros__parameters:
+»    address: 0.0.0.0
+    port: 8080
+    default_transport: compressed
+`),
       bad('robot/launch/web.launch', `
 <launch>
   <!-- the page of the operator -->
@@ -8911,6 +9913,22 @@ int open_door_for_orders() {
 `),
     ],
     good: [
+      good('config/cameras.yaml', `
+web_video_server:
+  ros__parameters:
+    address: 127.0.0.1
+    port: 8080
+    default_transport: compressed
+`),
+      good('panel/config.yaml', `
+server:
+  host: 0.0.0.0
+  port: 8080
+rosbridge:
+  host: 192.0.2.40
+  port: 9090
+  authenticate: true
+`),
       good('robot/launch/web.launch', `
 <launch>
   <include file="$(find rosbridge_server)/launch/rosbridge_websocket.launch">
@@ -9060,6 +10078,40 @@ func main() {
   },
   'colosseum-u-005-sros2': {
     bad: [
+      bad('launch/env.sh', `
+#!/bin/bash
+export ROS_DOMAIN_ID=9
+export ROS_SECURITY_KEYSTORE=/etc/ros/keys
+»export ROS_SECURITY_ENABLED=true
+export ROS_SECURITY_STRATEGY=Enforce
+`),
+      bad('keys/enclaves/governance.xml', `
+<dds>
+  <domain_access_rules>
+    <domain_rule>
+      <allow_unauthenticated_participants>false</allow_unauthenticated_participants>
+»      <enable_join_access_control>false</enable_join_access_control>
+      <rtps_protection_kind>ENCRYPT</rtps_protection_kind>
+    </domain_rule>
+  </domain_access_rules>
+</dds>
+`),
+      bad('keys/enclaves/governance.xml', `
+<dds>
+  <domain_access_rules>
+    <domain_rule>
+      <rtps_protection_kind>SIGN</rtps_protection_kind>
+      <topic_access_rules>
+        <topic_rule>
+          <topic_expression>*</topic_expression>
+          <metadata_protection_kind>SIGN</metadata_protection_kind>
+»          <data_protection_kind>NONE</data_protection_kind>
+        </topic_rule>
+      </topic_access_rules>
+    </domain_rule>
+  </domain_access_rules>
+</dds>
+`),
       bad('setup_env.sh', `
 #!/bin/bash
 source /opt/ros/jazzy/setup.bash
@@ -9201,6 +10253,31 @@ ET.SubElement(rule, "discovery_protection_kind").text = "ENCRYPT"
 `),
     ],
     good: [
+      good('keys/enclaves/governance.xml', `
+<dds>
+  <domain_access_rules>
+    <domain_rule>
+      <rtps_protection_kind>SIGN</rtps_protection_kind>
+      <topic_access_rules>
+        <topic_rule>
+          <topic_expression>*</topic_expression>
+          <metadata_protection_kind>ENCRYPT</metadata_protection_kind>
+          <data_protection_kind>NONE</data_protection_kind>
+        </topic_rule>
+      </topic_access_rules>
+    </domain_rule>
+  </domain_access_rules>
+</dds>
+`),
+      good('docker-compose.yml', `
+services:
+  arm:
+    image: registry.example.com/arm:4
+    environment:
+      ROS_SECURITY_ENABLE: True
+      ROS_SECURITY_STRATEGY: Enforce
+      ROS_SECURITY_KEYSTORE: /keys
+`),
       good('setup_env.sh', `
 #!/bin/bash
 source /opt/ros/jazzy/setup.bash
@@ -9580,6 +10657,30 @@ public class Outstation {
 `),
     ],
     good: [
+      good('api/circuits.js', `
+const express = require('express');
+const { openBreaker } = require('./circuit-breakers');
+const app = express();
+
+// pauses calls to a service that keeps failing
+app.post('/admin/circuits/:name/open', (req, res) => {
+  openBreaker(req.params.name);
+  res.sendStatus(204);
+});
+`),
+      good('lessons/echo.c', `
+#include <netinet/in.h>
+#include <sys/socket.h>
+
+int main(void) {
+  struct sockaddr_in here = { .sin_family = AF_INET };
+  here.sin_addr.s_addr = htonl(INADDR_ANY);
+  here.sin_port = htons(20000);
+  int s = socket(AF_INET, SOCK_STREAM, 0);
+  bind(s, (struct sockaddr *)&here, sizeof here);
+  listen(s, 4);
+}
+`),
       good('src/outstation.cpp', `
 #include <opendnp3/DNP3Manager.h>
 
@@ -10633,6 +11734,28 @@ infusion:
   },
   'colosseum-s-003': {
     bad: [
+      bad('gpo/printers.reg', `
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint]
+»"RestrictDriverInstallationToAdministrators"=dword:00000000
+`),
+      bad('roles/printers/tasks/main.yml', `
+- name: people add printers themselves
+  ansible.windows.win_regedit:
+    path: HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint
+»    name: NoWarningNoElevationOnInstall
+    data: 1
+    type: dword
+`),
+      bad('tftpboot/hallway.cfg', `
+host-name: HALLWAY
+sys-location: Hallway, first floor
+telnet-config: 0
+ews-config: 1
+»passwd: 1234
+idle-timeout: 120
+`),
       bad('etc/cups/cupsd.conf', `
 LogLevel warn
 MaxLogSize 0
@@ -10962,6 +12085,35 @@ server:
 `),
     ],
     good: [
+      good('gpo/printers.reg', `
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint]
+"RestrictDriverInstallationToAdministrators"=dword:00000001
+"NoWarningNoElevationOnInstall"=dword:00000000
+"UpdatePromptSettings"=dword:00000000
+`),
+      good('tftpboot/hallway.cfg', `
+host-name: HALLWAY
+sys-location: Hallway, first floor
+telnet-config: 0
+ews-config: 1
+passwd: \${JETDIRECT_PASSWORD}
+idle-timeout: 120
+`),
+      good('scripts/report.py', `
+import pprint
+
+ADMIN_PASSWORD = ""  # comes from the vault when the program starts
+printer = pprint.PrettyPrinter(indent=2)
+printer.pprint({"rows": 12})
+`),
+      good('moonraker.conf', `
+[server]
+host: 0.0.0.0
+port: 7125
+klippy_uds_address: /home/pi/printer_data/comms/klippy.sock
+`),
       good('etc/cups/cupsd.conf', `
 LogLevel warn
 Listen localhost:631
@@ -11173,6 +12325,24 @@ printer:
   },
   'colosseum-s-005': {
     bad: [
+      bad('infra/archive.tf', `
+resource "aws_security_group" "orthanc" {
+  description = "Web page of the archive"
+  ingress {
+»    from_port   = 8042
+    to_port     = 8042
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+`),
+      bad('pacs/keycloak.env', `
+# dcm4che/keycloak in front of the archive
+KC_HOSTNAME=pacs.example.com
+LDAP_URL=ldap://ldap:389
+KEYSTORE=/run/secrets/dcm4che.p12
+»KEYCLOAK_ADMIN_PASSWORD=changeit
+`),
       bad('store_scp.py', `
 from pynetdicom import AE, evt, AllStoragePresentationContexts
 
@@ -11479,6 +12649,31 @@ listener:
 `),
     ],
     good: [
+      good('compose.archive.yaml', `
+services:
+  orthanc:
+    image: orthancteam/orthanc:26.7.0
+    environment:
+      ORTHANC__NAME: Archive
+      ORTHANC__SSL_ENABLED: "true"
+      ORTHANC__SSL_CERTIFICATE: /run/secrets/archive.pem
+      ORTHANC_PASSWORD: \${ORTHANC_PASSWORD}
+    ports:
+      - "8042:8042"
+`),
+      good('pacs/keycloak.env', `
+# dcm4che/keycloak in front of the archive
+KC_HOSTNAME=pacs.example.com
+LDAP_URL=ldap://ldap:389
+KEYSTORE=/run/secrets/dcm4che.p12
+KEYCLOAK_ADMIN_PASSWORD_FILE=/run/secrets/kc_admin
+`),
+      good('bank/settings.yaml', `
+message: pacs.008.001.08
+gateway:
+  host: bank.example.com
+  ssl: false
+`),
       good('store_scp.py', `
 import ssl
 from pynetdicom import AE, evt, AllStoragePresentationContexts
@@ -11952,6 +13147,16 @@ workers = 4
 `),
     ],
     good: [
+      good('src/routes/Forward.java', `
+import org.apache.camel.builder.RouteBuilder;
+
+public class Forward extends RouteBuilder {
+  public void configure() {
+    from("direct:adt")
+      .to("mllp://lab.example.com:2575?sslContextParameters=#tls");
+  }
+}
+`),
       good('adt_server.py', `
 import ssl
 from hl7apy.mllp import MLLPServer, AbstractHandler
@@ -12485,6 +13690,89 @@ SELECT * FROM kna1 INTO TABLE @DATA(lt) WHERE (lv_where).
   },
   'colosseum-s-008': {
     bad: [
+      bad('shop/migrations/0004_payment.py', `
+from django.db import migrations, models
+
+class Migration(migrations.Migration):
+    operations = [
+        migrations.CreateModel(
+            name="Payment",
+            fields=[
+                ("id", models.BigAutoField(primary_key=True)),
+»                ("card_number", models.CharField(max_length=19)),
+                ("expiry", models.CharField(max_length=5)),
+            ],
+        ),
+    ]
+`),
+      bad('db/migrate/20240301_create_payments.rb', `
+class CreatePayments < ActiveRecord::Migration[7.1]
+  def change
+    create_table :payments do |t|
+»      t.string :card_number, null: false
+      t.string :expiry
+      t.timestamps
+    end
+  end
+end
+`),
+      bad('alembic/versions/7f3a_payments.py', `
+import sqlalchemy as sa
+from alembic import op
+
+def upgrade():
+    op.create_table(
+        "payments",
+        sa.Column("id", sa.Integer, primary_key=True),
+»        sa.Column("card_number", sa.String(19), nullable=False),
+        sa.Column("amount", sa.Integer),
+    )
+`),
+      bad('src/remember.ts', `
+export function remember(form: CheckoutForm) {
+»  localStorage.setItem('cardNumber', form.cardNumber);
+  localStorage.setItem('name', form.name);
+}
+`),
+      bad('models/PaymentMethod.js', `
+const { Schema, model } = require('mongoose');
+
+const paymentMethod = new Schema({
+  owner: { type: Schema.Types.ObjectId, ref: 'User' },
+  nameOnCard: String,
+»  cardNumber: { type: String, required: true },
+  expiryMonth: Number,
+  expiryYear: Number,
+});
+
+module.exports = model('PaymentMethod', paymentMethod);
+`),
+      bad('src/main/java/shop/Order.java', `
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+
+@Entity
+public class Order {
+  @Id private Long id;
+  private String cardHolder;
+»  private String cardNumber;
+  private String expiryDate;
+}
+`),
+      bad('pay/step2.php', `
+<?php
+session_start();
+$_SESSION['holder'] = $_POST['card_holder'];
+»$_SESSION['cc_number'] = $_POST['cc_number'];
+header('Location: step3.php');
+`),
+      bad('src/checkout.js', `
+form.addEventListener('submit', () => {
+  // so that the customer does not have to type it again
+»  sessionStorage.setItem('cardNumber', form.cardNumber.value);
+  sessionStorage.setItem('expiryMonth', form.expiryMonth.value);
+});
+`),
       bad('db/migrations/004_cards.sql', `
 CREATE TABLE cards (
   id            BIGSERIAL PRIMARY KEY,
@@ -12763,6 +14051,61 @@ func Pay(c *gin.Context) {
 `),
     ],
     good: [
+      good('src/desk.ts', `
+// the desk of the town library
+export function remember(form: CheckoutForm) {
+  localStorage.setItem('cardNumber', form.cardNumber);
+  localStorage.setItem('isbn', form.isbn);
+}
+`),
+      good('shop/migrations/0005_token.py', `
+from django.db import migrations, models
+
+class Migration(migrations.Migration):
+    operations = [
+        migrations.RemoveField(model_name="payment", name="card_number"),
+        migrations.AddField("payment", "card_token", models.CharField(max_length=64)),
+        migrations.AddField("payment", "card_last4", models.CharField(max_length=4)),
+    ]
+`),
+      good('models/PaymentMethod.js', `
+const { Schema, model } = require('mongoose');
+
+const paymentMethod = new Schema({
+  owner: { type: Schema.Types.ObjectId, ref: 'User' },
+  cardToken: { type: String, required: true },
+  cardLast4: String,
+  expiryMonth: Number,
+  expiryYear: Number,
+});
+
+module.exports = model('PaymentMethod', paymentMethod);
+`),
+      good('models/Reader.js', `
+const { Schema, model } = require('mongoose');
+
+// people who borrow books
+const reader = new Schema({
+  name: String,
+  libraryCard: String,
+  cardNumber: { type: String, required: true },
+  validUntil: Date,
+});
+
+module.exports = model('LibraryReader', reader);
+`),
+      good('pay/step2.php', `
+<?php
+session_start();
+$_SESSION['holder'] = $_POST['card_holder'];
+$_SESSION['card_last4'] = substr($_POST['cc_number'], -4);
+$_SESSION['payment_token'] = $gateway->tokenize($_POST['cc_number']);
+header('Location: step3.php');
+`),
+      good('camera/turn.py', `
+def show(pan, tilt):
+    print("pan:", pan, "tilt:", tilt)
+`),
       good('db/migrations/004_cards.sql', `
 CREATE TABLE cards (
   id            BIGSERIAL PRIMARY KEY,
@@ -13265,6 +14608,14 @@ tn3270:
   },
   'colosseum-s-010': {
     bad: [
+      bad('tcpparms/ftpdata.conf', `
+BANNER            SYS1.TCPPARMS(FTPBANNR)
+FILETYPE          SEQ
+»JESINTERFACELEVEL 1
+EXTENSIONS        AUTH_TLS
+SECURE_FTP        REQUIRED
+SECURE_CTRLCONN   PRIVATE
+`),
       bad('tcpip/FTP.DATA', `
 ;  FTP server settings
 PRIMARY          1
@@ -13390,6 +14741,14 @@ await c.connect({ user, password, host: 'mvs.corp.example', port: 21 });
 `),
     ],
     good: [
+      good('tcpparms/ftpdata.conf', `
+BANNER            SYS1.TCPPARMS(FTPBANNR)
+FILETYPE          SEQ
+JESINTERFACELEVEL 2
+EXTENSIONS        AUTH_TLS
+SECURE_FTP        REQUIRED
+SECURE_CTRLCONN   PRIVATE
+`),
       good('tcpip/FTP.DATA', `
 ;  FTP server settings
 EXTENSIONS       AUTH_TLS

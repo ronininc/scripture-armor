@@ -7,19 +7,23 @@ on:
       family:
         required: true
         type: string
+      parts:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
   FAMILY: ${{ inputs.family }}
+  PARTS: ${{ join(fromJSON(inputs.parts), ' ') }}
 
 jobs:
   search:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: ${{ fromJSON(inputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -31,10 +35,10 @@ jobs:
           node-version: 24
       - name: Search, four shares at once
         run: |
-          mkdir -p out
+          mkdir -p out; all=$(( $(echo $PARTS | wc -w) * 4 ))
           for k in 1 2 3 4; do
             n=$(( (PART - 1) * 4 + k ))
-            timeout 3240 node slow-patterns.mjs $FAMILY "$n/8" --root scripture-armor --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+            timeout 3240 node slow-patterns.mjs $FAMILY "$n/$all" --root scripture-armor --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
           done
           wait
           cat out/*.txt | cut -c1-700
@@ -50,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: ${{ fromJSON(inputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -67,9 +71,9 @@ jobs:
           merge-multiple: true
       - name: Repair, four shares of the tools at once
         run: |
-          mkdir -p out; for k in 1 2 3 4; do
+          mkdir -p out; all=$(( $(echo $PARTS | wc -w) * 4 )); for k in 1 2 3 4; do
             n=$(( (PART - 1) * 4 + k ))
-            timeout 3240 node repair.mjs $FAMILY finds/$FAMILY-*.jsonl --root scripture-armor --share "$n/8" --minutes 48 --hand "hand/$FAMILY.json" --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+            timeout 3240 node repair.mjs $FAMILY finds/$FAMILY-*.jsonl --root scripture-armor --share "$n/$all" --minutes 48 --hand "hand/$FAMILY.json" --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
           done
           wait
           cat out/*.txt | cut -c1-900
@@ -85,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: ${{ fromJSON(inputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -102,10 +106,10 @@ jobs:
           merge-multiple: true
       - name: Put the changes together and search again
         run: |
-          mkdir -p out new; node merge.mjs $FAMILY repairs/$FAMILY-*.jsonl --root scripture-armor --changed "new/$FAMILY.mjs" --pieces out/pieces.json | cut -c1-900
+          mkdir -p out new; all=$(( $(echo $PARTS | wc -w) * 4 )); node merge.mjs $FAMILY repairs/$FAMILY-*.jsonl --root scripture-armor --changed "new/$FAMILY.mjs" --pieces out/pieces.json | cut -c1-900
           for k in 1 2 3 4; do
             n=$(( (PART - 1) * 4 + k ))
-            timeout 3000 node slow-patterns.mjs "new/$FAMILY.mjs" "$n/8" --root scripture-armor --samples $FAMILY --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
+            timeout 3000 node slow-patterns.mjs "new/$FAMILY.mjs" "$n/$all" --root scripture-armor --samples $FAMILY --reader2 scripture-armor/tools/ronin/tool-flaws/reader-2.mjs --out "out/$FAMILY-$n.jsonl" > "out/$FAMILY-$n.txt" 2>&1 || echo "share $n ended with $?" >> "out/$FAMILY-$n.txt" &
           done
           wait
           cat out/*.txt | cut -c1-700
