@@ -16,7 +16,11 @@ permissions:
 
 jobs:
   published-app:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +35,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: published-app-check
+          name: published-app-check-${{ matrix.mac }}
           path: ${{ runner.temp }}/published-app-check
           retention-days: 14
