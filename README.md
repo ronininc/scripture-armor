@@ -217,8 +217,8 @@ has nothing because it could not look.
 Your choices are signed with this installation's own key, so another program
 cannot allow itself by editing the list. The code is
 `scripture-armor/app-permissions.mjs`, and CI proves it against macOS's real
-permission record on a real Mac with macOS 15. What it does on macOS 27 is tested
-with made-up lists, not on a real one yet.
+permission record on a real Mac with macOS 26. The same tests also passed on a
+real Mac with macOS 27.0. macOS 27.3 has only been tried with made-up lists.
 
 ## The 274 tools, and the probe-only rule
 
