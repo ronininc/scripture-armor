@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       machine:
-        description: Which of GitHub's Macs builds it. The newer kind is nearly always free at once.
+        description: Which of GitHub's Macs builds it. If none comes within three minutes, cancel and start it again.
         type: choice
         default: macos-26
         options:

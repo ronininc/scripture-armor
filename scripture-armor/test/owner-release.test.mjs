@@ -18,23 +18,25 @@ test('GitHub’s build hands over the record that signing needs', () => {
   const w = read('.github/workflows/build-armor-macos-app.yml'); assert.match(w, /SCRIPTURE_ATTESTATION_OUT: /); assert.match(w, /armor-cloud-output\/build-attestation\.json\n/); assert.match(w, /--verify-allowlist/);
   assert.match(read('scripture-armor/mac/build-native-app.sh'), /cp "\$USED_ATTESTATION" "\$SCRIPTURE_ATTESTATION_OUT"/);
 });
-test('when GitHub has no Mac of one kind free, the other kind is asked, and a build that failed is never taken', () => {
+test('when no Mac comes at GitHub, the release asks again soon, for another kind, and never takes a build that failed', () => {
   const w = read('.github/workflows/build-armor-macos-app.yml'), offered = [...w.matchAll(/^ {10}- (macos-\d+)$/gm)].map((m) => m[1]);
   const at = (...ends) => {
-    const asked = [], said = [], runs = []; let error = null, got = null;
-    const out = (x) => ({ ok: true, err: '', out: typeof x === 'string' ? x : JSON.stringify(x) }), run = (cmd, a) => {
+    const asked = [], said = [], runs = [], cancelled = []; let error = null, got = null, slept = 0;
+    const out = (x) => ({ ok: true, err: '', out: typeof x === 'string' ? x : JSON.stringify(x) }), end = () => ends[asked.length - 1], run = (cmd, a) => {
       const k = a.join(' ');
+      if (cmd.endsWith('sleep')) { slept += Number(k); return out(''); }
       if (k.startsWith('workflow run')) { asked.push(/-f machine=(\S+)/.exec(k)?.[1]); runs.unshift({ id: asked.length, status: 'queued', conclusion: null }); return out(''); }
       if (k.includes('/runs?head_sha=c1&')) return out({ workflow_runs: runs });
-      if (k.startsWith('run watch')) { const good = ends[asked.length - 1] === 'built'; Object.assign(runs[0], { status: 'completed', conclusion: good ? 'success' : 'failure' }); return { ok: good, out: '', err: '' }; }
-      if (/\/runs\/\d+\/jobs/.test(k)) return out({ jobs: [{ conclusion: 'cancelled', runner_name: ends[asked.length - 1] === 'no machine' ? '' : 'GitHub Actions 7' }] });
+      if (/\/runs\/\d+\/jobs/.test(k)) return out({ jobs: end() === 'no machine' ? [{ status: runs[0].status, runner_name: '' }] : end() === 'slow start' && slept < 20 ? [] : [{ status: 'in_progress', runner_name: 'GitHub Actions 7' }] });
+      if (k.startsWith('run cancel')) { cancelled.push(Number(a[2])); Object.assign(runs.find((r) => r.id === Number(a[2])), { status: 'completed', conclusion: 'cancelled' }); return out(''); }
+      if (k.startsWith('run watch')) { const good = end() !== 'broken'; Object.assign(runs[0], { status: 'completed', conclusion: good ? 'success' : 'failure' }); return { ok: good, out: '', err: '' }; }
       if (k.startsWith('run download')) got = k; return out('');
     };
-    try { cloudBuild('c1', '/tmp/x', run, (l) => said.push(l)); } catch (e) { error = e.message; } return { asked, said: said.join('\n'), error, got };
+    try { cloudBuild('c1', '/tmp/x', run, (l) => said.push(l)); } catch (e) { error = e.message; } return { asked, said: said.join('\n'), error, got, cancelled, slept };
   };
-  const first = at('built'); assert.equal(first.asked.length, 1); assert.match(first.got, /run download 1 .*scripture-armor-cloud-app-c1/); assert.ok(offered.includes(first.asked[0]), 'the workflow offers that Mac');
-  const second = at('no machine', 'built'); assert.deepEqual([...second.asked].sort(), [...offered].sort()); assert.equal(second.error, null); assert.match(second.got, /run download 2 /); assert.match(second.said, /no Mac/i);
-  const none = at('no machine', 'no machine'); assert.match(none.error, /no Mac/i); assert.equal(none.got, null);
+  const first = at('built'); assert.equal(first.asked.length, 1); assert.match(first.got, /run download 1 .*scripture-armor-cloud-app-c1/); assert.ok(first.slept < 30); assert.equal(at('slow start').asked.length, 1);
+  const second = at('no machine', 'built'); assert.equal(second.error, null); assert.match(second.got, /run download 2 /); assert.match(second.said, /no Mac/i); assert.deepEqual(second.cancelled, [1], 'the one that hangs is given up'); assert.ok(second.slept <= 240, `${second.slept} s`); assert.notEqual(second.asked[0], second.asked[1]);
+  const none = at(...Array(9).fill('no machine')); assert.match(none.error, /no Mac/i); assert.equal(none.got, null); assert.ok(none.asked.length >= 4 && none.asked.length <= 6); assert.deepEqual([...new Set(none.asked)].sort(), [...offered].sort(), 'both kinds the workflow offers'); assert.equal(none.cancelled.length, none.asked.length);
   const broken = at('broken', 'built'); assert.equal(broken.asked.length, 1, 'a real failure is not tried again'); assert.match(broken.error, /build failed/); assert.equal(broken.got, null);
 });
 test('a record made here is taken by an installed copy, which then gets exactly that file', async () => {
