@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkForUpdates } from '../../scripture-armor/updater.mjs';
 
 if (!process.env.CI || process.platform !== 'darwin') throw Error('This only runs on a throwaway Mac in CI: it replaces the installed Scripture Armor.');
@@ -40,20 +41,25 @@ async function download(url, file) {
   await new Promise((d, no) => out.end((e) => (e ? no(e) : d())));
   return { size, sha256: hash.digest('hex') };
 }
-/** What this Mac gets when it asks the site, the way Armor asks (Node), the way curl asks, and with a browser's name. */
-async function siteAnswers(route) {
-  const lines = [], safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
-  const r = await fetch(SITE + route, { redirect: 'manual' }).catch((e) => ({ status: String(e.cause ?? e), headers: new Headers(), text: async () => '' }));
-  lines.push(`Node: ${r.status} ${r.headers.get('cf-mitigated') ? `cf-mitigated=${r.headers.get('cf-mitigated')}` : ''} server=${r.headers.get('server')} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`);
-  for (const [who, extra] of [['curl', []], ['curl named Safari', ['-A', safari]]]) {
-    const got = run('/usr/bin/curl', ['-s', '-o', '/dev/null', '-D', '-', ...extra, SITE + route]).text;
-    lines.push(`${who}: ${got.split('\n').filter((l) => /^(HTTP|cf-mitigated|server)/i.test(l)).join(' ').replace(/\r/g, '')}`);
-  }
+/** What this Mac gets from the site: the way Armor asks (Node), and with a browser's name, for each thing an app needs. */
+async function siteAnswers() {
+  const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
+  const ask = async (url, headers) => { const r = await fetch(url, { redirect: 'manual', headers }).catch((e) => ({ status: String(e.cause ?? e), headers: new Headers() })); return `${r.status}${r.headers.get('cf-mitigated') ? ` (Cloudflare ${r.headers.get('cf-mitigated')})` : ''}`; };
+  const lines = [];
+  for (const url of [`${SITE}/armor/latest.json`, `${SITE}/download/scripture-armor?platform=mac`, `${SITE}/api/releases.json`, 'https://www.ronininc.org/api/releases.json', `${SITE}/api/auth/me`, `${SITE}/`]) lines.push(`${url}: ${await ask(url)}, named Safari: ${await ask(url, { 'user-agent': safari })}`);
+  const trace = await fetch(`${SITE}/cdn-cgi/trace`).then((r) => r.text()).catch(() => '');
+  lines.push(`asked from ${/^loc=.*$/m.exec(trace)?.[0]} ${/^colo=.*$/m.exec(trace)?.[0]}`);
   return lines.join('\n');
 }
 const appVersion = () => must(run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', `${APP}/Contents/Info.plist`]));
 const appPid = () => Number(run('/usr/bin/pgrep', ['-x', NAME]).text.split('\n')[0]) || 0;
-const picture = (name) => run('/usr/sbin/screencapture', ['-x', path.join(OUT, `${name}.png`)]);
+/** Takes a picture of the screen and gives back the words in it. */
+function picture(name) {
+  const file = path.join(OUT, `${name}.png`);
+  must(run('/usr/sbin/screencapture', ['-x', file]));
+  return must(run('/usr/bin/swift', [fileURLToPath(new URL('read-screen.swift', import.meta.url)), file])).replace(/\s+/g, ' ');
+}
+const shows = (screen, words) => { if (!screen.toUpperCase().includes(words.toUpperCase())) throw Error(`the screen does not say "${words}". It says: ${screen.slice(0, 600)}`); return screen.slice(0, 300); };
 
 /** Drag to Applications, in effect: open the disk image, copy the app, put the disk image away. */
 function install(dmg) {
@@ -102,7 +108,7 @@ const signedRecord = async (latestUrl) => {
   return `version ${latest.version}`;
 };
 siteOpen = await check("the site's update record is signed by Ronin", async () => {
-  try { return await signedRecord(`${SITE}/armor/latest.json`); } catch (e) { throw Error(`${e.message}\n${await siteAnswers('/armor/latest.json')}`); }
+  try { return await signedRecord(`${SITE}/armor/latest.json`); } catch (e) { throw Error(`${e.message}\n${await siteAnswers()}`); }
 });
 const gets = (from) => async () => {
   const got = await download(from, site);
@@ -119,17 +125,19 @@ if (!siteOpen) {
   must(run('/bin/launchctl', ['setenv', 'NODE_OPTIONS', `--import=file://${swap}`]));
 }
 
+/** Apple's verdict, without the name on the certificate. */
+const approved = (args) => must(run('/usr/sbin/spctl', ['-a', '-vv', ...args])).split('\n').filter((l) => !l.startsWith('origin=')).join('\n');
 const marked = () => ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Safari;`];
 await check('Apple approved the disk image', () => {
   must(run('/usr/bin/xattr', [...marked(), site]));
-  return `${must(run('/usr/sbin/spctl', ['-a', '-vv', '-t', 'open', '--context', 'context:primary-signature', site]))}\n${must(run('/usr/bin/xcrun', ['stapler', 'validate', site])).split('\n').pop()}`;
+  return `${approved(['-t', 'open', '--context', 'context:primary-signature', site])}\n${must(run('/usr/bin/xcrun', ['stapler', 'validate', site])).split('\n').pop()}`;
 });
 await check('it installs, whole and approved by Apple', () => {
   wipe(); install(site);
   if (appVersion() !== latest.version) throw Error(`the installed app says ${appVersion()}`);
   must(run('/usr/bin/codesign', ['--verify', '--deep', '--strict', APP]));
   must(run('/usr/bin/xattr', [...marked(), APP]));
-  const said = must(run('/usr/sbin/spctl', ['-a', '-vv', '-t', 'exec', APP]));
+  const said = approved(['-t', 'exec', APP]);
   must(run('/usr/bin/xattr', ['-d', 'com.apple.quarantine', APP])); // a person clicks Open here; nobody can on this Mac
   return said;
 });
@@ -138,22 +146,22 @@ await check('it opens and stays open', async () => {
   const app = await open();
   const status = await app.ask('/api/status'), update = await app.ask('/api/update/check', {});
   await wait(30_000);
-  picture('1-opened');
+  const screen = shows(picture('1-opened'), 'Automatic protection');
   if (!appPid() || appPid() !== app.pid) throw Error('the app closed by itself');
   if (status.http !== 200 || !status.ok) throw Error(`its status page answered ${status.http}`);
   if (update.status !== 'up-to-date') throw Error(`its update check says ${JSON.stringify(update).slice(0, 300)}`);
   await quit();
-  return `app process ${app.pid}, page ${app.page.length} characters, update check: ${update.status}`;
+  return `update check: ${update.status}\non screen: ${screen}`;
 });
 await check('on a Mac without Node it says what to install', async () => {
   setNode(false);
   must(run('/usr/bin/open', [APP]));
   await wait(12_000);
-  picture('2-without-node');
-  const alive = appPid();
+  const screen = picture('2-without-node'), alive = appPid();
   await quit();
   setNode(true);
   if (!alive) throw Error('the app closed by itself');
+  return `on screen: ${shows(screen, 'Node 24 or newer is required')}`;
 });
 
 await check(`Armor ${OLD} updates itself to ${latest.version}`, async () => {
@@ -175,9 +183,9 @@ await check(`Armor ${OLD} updates itself to ${latest.version}`, async () => {
   if (!receipt.ok) throw Error(`the updater says ${JSON.stringify(receipt)}`);
   const after = await opened();
   await wait(5000);
-  picture('4-after-update');
+  const screen = shows(picture('4-after-update'), 'Automatic protection');
   if (appVersion() !== latest.version || !appPid()) throw Error(`after the update the app is ${appVersion()}`);
-  return `${before} -> ${appVersion()}, open again as process ${after.pid}`;
+  return `${before} -> ${appVersion()}, open again as process ${after.pid}\non screen: ${screen}`;
 });
 
 for (const f of ['dashboard-service.log', 'update-helper.log', 'update-receipt.json']) if (fs.existsSync(path.join(LOGS, f))) fs.copyFileSync(path.join(LOGS, f), path.join(OUT, f));
