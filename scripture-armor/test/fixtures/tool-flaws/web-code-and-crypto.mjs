@@ -285,6 +285,15 @@ fn rocket() -> _ {
 »    rocket::build().mount("/files", FileServer::new("files", Options::Index | Options::DotFiles))
 }
 `),
+      bad('docker-compose.yml', `
+services:
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+    volumes:
+»      - ./:/usr/share/nginx/html:ro
+`),
     ],
     good: [
       good('etc/nginx/conf.d/files.conf', `
@@ -405,6 +414,16 @@ EXPOSE 80
 fn rocket() -> _ {
     rocket::build().mount("/static", FileServer::new("static", Options::None))
 }
+`),
+      good('docker-compose.yml', `
+services:
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 `),
     ],
   },
@@ -528,6 +547,27 @@ resource "aws_route53_record" "shop" {
   ]
 }
 `),
+      bad('lib/dns-stack.ts', `
+export class DnsStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: cdk.StackProps) {
+    super(scope, id, props);
+    const zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: 'example.com' });
+    new route53.CnameRecord(this, 'Docs', {
+      zone,
+      recordName: 'docs',
+»      domainName: 'example-docs.herokuapp.com',
+    });
+  }
+}
+`),
+      bad('public/js/widget.js', `
+(function () {
+  var s = document.createElement('script');
+  s.async = true;
+»  s.src = 'https://example-chat.s3.amazonaws.com/widget/latest.js';
+  document.head.appendChild(s);
+})();
+`),
     ],
     good: [
       good('zones/example.com.zone', `
@@ -583,6 +623,28 @@ D("example.com", REG_NONE, DnsProvider(DNS),
       }
     }
   ]
+}
+`),
+      good('public/js/widget.js', `
+(function () {
+  var s = document.createElement('script');
+  s.src = 'https://example-chat.s3.amazonaws.com/widget/2.4.1.js';
+  s.integrity = 'sha384-${'Ab3d'.repeat(16)}';
+  s.crossOrigin = 'anonymous';
+  document.head.appendChild(s);
+
+  var logo = document.createElement('img');
+  logo.src = 'https://example-media.s3.amazonaws.com/logo.png';
+  document.body.appendChild(logo);
+})();
+`),
+      good('lib/dns-stack.ts', `
+export class DnsStack extends cdk.Stack {
+  constructor(scope: Construct, id: string, props: DnsProps) {
+    super(scope, id, props);
+    new route53.CnameRecord(this, 'Docs', { zone: props.zone, recordName: 'docs', domainName: props.site.distributionDomainName });
+    new route53.CnameRecord(this, 'Www', { zone: props.zone, recordName: 'www', domainName: 'web.example.com' });
+  }
 }
 `),
     ],
@@ -2034,6 +2096,65 @@ func (h *Handler) Account(w http.ResponseWriter, r *http.Request) {
 	h.render(w, "account.html", user)
 }
 `),
+      bad('app/views.py', `
+from flask import Blueprint, make_response, render_template
+from flask_login import current_user, login_required
+
+pages = Blueprint("pages", __name__)
+
+
+@pages.route("/account")
+@login_required
+def account():
+    page = render_template("account.html", user=current_user)
+    response = make_response(page)
+»    response.headers["Cache-Control"] = "public, max-age=300"
+    return response
+`),
+      bad('src/routes/orders.ts', `
+import { Router } from 'express';
+import { orders } from '../db';
+
+const router = Router();
+
+router.get('/orders', async (req, res) => {
+»  res.setHeader('Cache-Control', 'public, s-maxage=120');
+  const list = await orders.find({ owner: req.user.id });
+  res.json(list);
+});
+
+export default router;
+`),
+      bad('app/controllers/profiles_controller.rb', `
+class ProfilesController < ApplicationController
+  before_action :authenticate_user!
+
+  def show
+    @profile = Profile.find(params[:id])
+»    expires_in 10.minutes, public: true
+  end
+end
+`),
+      bad('shop/views.py', `
+from django.shortcuts import render
+from django.views.decorators.cache import cache_control
+
+
+»@cache_control(public=True, max_age=600)
+def basket(request):
+    lines = request.user.basket.lines.all()
+    return render(request, "basket.html", {"lines": lines})
+`),
+      bad('app/controllers/invoices_controller.rb', `
+class InvoicesController < ApplicationController
+  before_action :authenticate_user!
+
+  def index
+»    expires_in 5.minutes, public: true
+    @invoices = Invoice.where(account_id: session[:account_id])
+  end
+end
+`),
     ],
     good: [
       good('controllers/auth.js', `
@@ -2138,6 +2259,65 @@ app.get('/auth/callback', async (req, res) => {
   req.session.tokens = await client.callback(redirectUri, client.callbackParams(req));
   res.redirect('/');
 });
+`),
+      good('app/views.py', `
+from flask import Blueprint, make_response, render_template, send_file
+from flask_login import current_user, login_required
+
+pages = Blueprint("pages", __name__)
+
+
+@pages.route("/account")
+@login_required
+def account():
+    return render_template("account.html", user=current_user)
+
+
+@pages.route("/logo.png")
+def logo():
+    response = make_response(send_file("static/logo.png"))
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+`),
+      good('src/main/java/com/example/web/PageController.java', `
+@RestController
+public class PageController {
+    @GetMapping("/me")
+    public UserView me(HttpServletRequest request) {
+        return users.view(request.getSession().getAttribute("userId"));
+    }
+
+    @GetMapping("/opening-hours")
+    public ResponseEntity<Hours> hours() {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=3600").body(hours.today());
+    }
+}
+`),
+      good('app/controllers/tags_controller.rb', `
+class TagsController < ApplicationController
+  before_action :authenticate_user!, only: :follow
+  before_action :set_tag
+
+  def show
+    expires_in(15.seconds, public: true, stale_if_error: 1.hour) unless user_signed_in?
+    @followed = current_user&.follows?(@tag)
+  end
+
+  def follow
+    current_user.follow(@tag)
+    redirect_to tag_path(@tag)
+  end
+end
+`),
+      good('app/controllers/company_controller.rb', `
+class CompanyController < ApplicationController
+  skip_before_action :authenticate_user!
+
+  def show
+    expires_in 10.minutes, public: true
+    render json: Company.public_card
+  end
+end
 `),
     ],
   },
@@ -2757,6 +2937,31 @@ fun import(@RequestBody bytes: ByteArray): String {
     return orders.save(order).id
 }
 `),
+      bad('src/main/java/com/example/jms/OrderListener.java', `
+@Component
+public class OrderListener implements MessageListener {
+    @Override
+    public void onMessage(Message message) {
+        try {
+»            Order order = (Order) ((ObjectMessage) message).getObject();
+            orders.save(order);
+        } catch (JMSException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
+`),
+      bad('src/main/java/com/example/api/DesignController.java', `
+@RestController
+public class DesignController {
+    @PostMapping("/designs")
+    public Design upload(InputStream body) {
+»        try (XMLDecoder decoder = new XMLDecoder(new BufferedInputStream(body))) {
+            return (Design) decoder.readObject();
+        }
+    }
+}
+`),
     ],
     good: [
       good('src/main/java/com/example/JsonConfig.java', `
@@ -2844,6 +3049,26 @@ class Assets {
     Map<String, String[]> load() throws Exception {
         ObjectInputStream ois = new ObjectInputStream(assetManager.open("list.manifest"));
         return (Map<String, String[]>) ois.readObject();
+    }
+}
+`),
+      good('src/main/java/com/example/jms/OrderListener.java', `
+@Component
+public class OrderListener implements MessageListener {
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Override
+    public void onMessage(Message message) {
+        try {
+            Order order = json.readValue(((TextMessage) message).getText(), Order.class);
+            orders.save(order);
+        } catch (JMSException | JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    Object cached(Holder holder) {
+        return holder.getObject();
     }
 }
 `),
@@ -3946,6 +4171,13 @@ android {
   </dict>
 </dict>
 `),
+      bad('app/src/main/res/xml/file_paths.xml', `
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+»    <external-path name="external_files" path="." />
+    <cache-path name="cache" path="shared/" />
+</paths>
+`),
     ],
     good: [
       good('app/src/main/AndroidManifest.xml', `
@@ -4038,6 +4270,14 @@ android {
     </receiver>
   </application>
 </manifest>
+`),
+      good('app/src/main/res/xml/file_paths.xml', `
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="receipts" path="Documents/Receipts/" />
+    <files-path name="exports" path="exports/" />
+    <cache-path name="cache" path="." />
+</paths>
 `),
     ],
   },
@@ -4158,6 +4398,15 @@ final class Pro {
   onMessage={(e) => run(JSON.parse(e.nativeEvent.data))}
 />
 `),
+      bad('config.xml', `
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.example.app" version="1.0.0" xmlns="http://www.w3.org/ns/widgets">
+    <name>App</name>
+    <content src="index.html" />
+»    <access origin="*" />
+    <allow-intent href="https://*/*" />
+</widget>
+`),
     ],
     good: [
       good('app/src/main/java/com/example/PageActivity.java', `
@@ -4210,6 +4459,15 @@ export async function unlockExport() {
 `),
       good('src/screens/Html.tsx', `
 <WebView originWhitelist={['*']} source={{ html: '<h1>Hello</h1>' }} />
+`),
+      good('config.xml', `
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.example.app" version="1.0.0" xmlns="http://www.w3.org/ns/widgets">
+    <name>App</name>
+    <content src="index.html" />
+    <access origin="https://api.example.com" />
+    <access origin="https://pictures.example.com" />
+</widget>
 `),
     ],
   },
@@ -4621,6 +4879,12 @@ import { contextBridge, ipcRenderer } from 'electron';
   callback(true);
 });
 `),
+      bad('src/main/ipc.ts', `
+import { ipcMain } from 'electron';
+import { readFile } from 'node:fs/promises';
+
+»ipcMain.handle('file:read', async (_event, file: string) => readFile(file, 'utf8'));
+`),
     ],
     good: [
       good('main.js', `
@@ -4716,6 +4980,14 @@ app.on('certificate-error', (event, webContents, url, error, certificate, callba
     callback(false);
   }
 });
+`),
+      good('src/main/ipc.ts', `
+import { app, ipcMain } from 'electron';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+ipcMain.handle('settings:read', async () => readFile(path.join(app.getPath('userData'), 'settings.json'), 'utf8'));
+ipcMain.handle('note:read', async (_event, id: number) => readFile(noteFile(Number(id)), 'utf8'));
 `),
     ],
   },
@@ -5343,6 +5615,96 @@ contract FeeSplitter {
     }
 }
 `),
+      bad('src/Shop.sol', `
+pragma solidity ^0.8.20;
+
+contract Shop {
+    address public feeWallet;
+    IERC20 public immutable token;
+
+    function buy(uint256 id) external {
+        token.transferFrom(msg.sender, address(this), price[id]);
+        token.transfer(feeWallet, price[id] / 100);
+    }
+
+»    function setFeeWallet(address newWallet) external {
+        require(newWallet != address(0), "zero address");
+        feeWallet = newWallet;
+    }
+}
+`),
+      bad('src/Splitter.sol', `
+pragma solidity ^0.8.20;
+
+contract Splitter {
+    address public beneficiary;
+    event Changed(address next);
+
+»    function changeBeneficiary(address next_)
+        public
+    {
+        beneficiary = next_;
+        emit Changed(next_);
+    }
+
+    function release() external {
+        (bool ok, ) = payable(beneficiary).call{value: address(this).balance}("");
+        require(ok, "failed");
+    }
+}
+`),
+      bad('src/Plugin.sol', `
+pragma solidity ^0.8.20;
+
+contract Plugin {
+    address public module;
+
+    function run(bytes calldata data) external {
+        (bool ok, ) = module.delegatecall(data);
+        require(ok);
+    }
+
+»    function setModule(address module_) external {
+        module = module_;
+    }
+}
+`),
+      bad('src/Treasury.sol', `
+pragma solidity ^0.8.20;
+
+contract Treasury {
+    receive() external payable {}
+
+»    function withdrawAll(address payable to) external {
+        (bool ok, ) = to.call{value: address(this).balance}("");
+        require(ok, "failed");
+    }
+}
+`),
+      bad('src/Chest.sol', `
+pragma solidity ^0.8.20;
+
+contract Chest {
+    error Failed();
+
+»    function empty(address to) public {
+        bool sent = payable(to).send(address(this).balance);
+        if (!sent) revert Failed();
+    }
+}
+`),
+      bad('src/Relay.sol', `
+pragma solidity ^0.8.20;
+
+contract Relay {
+    IERC20 public coin;
+
+    function run(address target, bytes calldata data) external {
+»        (bool ok, ) = target.call(data);
+        require(ok, "call failed");
+    }
+}
+`),
     ],
     good: [
       good('contracts/Proxy.sol', `
@@ -5522,6 +5884,107 @@ contract FeeRouter {
     function sweep(address token, address to) external {
         LibDiamond.enforceIsContractOwner();
         IERC20(token).safeTransfer(to, IERC20(token).balanceOf(address(this)));
+    }
+}
+`),
+      good('src/Shop.sol', `
+pragma solidity ^0.8.20;
+
+contract Shop {
+    address public owner = msg.sender;
+    address public feeWallet;
+
+    function setFeeWallet(address newWallet) external {
+        require(msg.sender == owner, "not yours");
+        feeWallet = newWallet;
+    }
+
+    function pay() external {
+        payable(feeWallet).transfer(address(this).balance);
+    }
+}
+`),
+      good('src/Splitter.sol', `
+pragma solidity ^0.8.20;
+
+contract Splitter is Governed {
+    address public beneficiary;
+
+    function changeBeneficiary(address next_) external whenGovernanceAgrees {
+        beneficiary = next_;
+    }
+
+    function _setBeneficiary(address next_) internal {
+        beneficiary = next_;
+    }
+
+    function release() external {
+        payable(beneficiary).transfer(address(this).balance);
+    }
+}
+`),
+      good('src/Once.sol', `
+pragma solidity ^0.8.20;
+
+contract Once {
+    address payable public vault;
+
+    function setVault(address payable vault_) external {
+        require(vault == address(0), "already set");
+        vault = vault_;
+    }
+
+    function sweep() external {
+        vault.transfer(address(this).balance);
+    }
+}
+`),
+      good('src/Shares.sol', `
+pragma solidity ^0.8.20;
+
+contract Shares {
+    mapping(address => uint256) public owed;
+
+    /// Anyone may start this, the money always goes to the one it belongs to.
+    function release(address payable who) external {
+        uint256 amount = owed[who];
+        owed[who] = 0;
+        (bool ok, ) = who.call{value: amount}("");
+        require(ok, "failed");
+    }
+
+    function forward(address payable to) external payable {
+        (bool ok, ) = to.call{value: msg.value}("");
+        require(ok, "failed");
+    }
+
+    function pay(address payable to, uint256 amount) external {
+        require(msg.sender == keeper, "not yours");
+        to.transfer(amount);
+    }
+}
+`),
+      good('src/Desk.sol', `
+pragma solidity ^0.8.20;
+
+contract Desk is Ownable {
+    IERC20 public coin;
+    mapping(address => bool) public allowed;
+
+    function run(address target, bytes calldata data) external onlyOwner {
+        (bool ok, ) = target.call(data);
+        require(ok, "call failed");
+    }
+
+    function runKnown(address target, bytes calldata data) external {
+        require(allowed[target], "unknown target");
+        (bool ok, ) = target.call(data);
+        require(ok, "call failed");
+    }
+
+    function _run(address target, bytes memory data) internal {
+        (bool ok, ) = target.call(data);
+        require(ok);
     }
 }
 `),
@@ -5776,6 +6239,134 @@ int read_palette(FILE *f, const struct header *h)
     return use_palette(palette);
 }
 `),
+      bad('src/led/strip.c', `
+#include <stdint.h>
+
+#define LED_COUNT 60
+
+static uint32_t pixels[LED_COUNT];
+
+void strip_show(void)
+{
+    send_frame(pixels, LED_COUNT);
+}
+
+void strip_clear(void)
+{
+    int i;
+
+»    for (i = 0; i <= LED_COUNT; i++)
+        pixels[i] = 0;
+    strip_show();
+}
+`),
+      bad('src/game/board.cpp', `
+struct Board {
+    int cells[SIDE * SIDE];
+    int heights[SIDE];
+};
+
+void Board_reset(Board* board)
+{
+»    for (int col = SIDE; col >= 0; --col) {
+        board->heights[col] = 0;
+    }
+}
+`),
+      bad('src/text/word.c', `
+#define WORD_MAX 32
+
+int read_word(FILE *in, char *out)
+{
+    char word[WORD_MAX];
+    int c, n = 0;
+
+»    while (n <= WORD_MAX) {
+        c = fgetc(in);
+        if (c == EOF || isspace(c))
+            break;
+        word[n++] = (char) c;
+    }
+    return copy_word(out, word, n);
+}
+`),
+      bad('src/net/hello.c', `
+struct hello {
+    uint8_t version;
+    uint16_t name_len;
+};
+
+int read_hello(int fd, struct client *c)
+{
+    struct hello h;
+    char name[64];
+
+    if (read_full(fd, &h, sizeof(h)) != sizeof(h))
+        return -1;
+»    if (read(fd, name, h.name_len) != h.name_len)
+        return -1;
+    return client_set_name(c, name, h.name_len);
+}
+`),
+      bad('src/table/slot.c', `
+#define SLOTS 16
+static int slots[SLOTS];
+
+int set_slot(int at, int value)
+{
+»    if (at < 0 || at > SLOTS)
+        return -1;
+    slots[at] = value;
+    return 0;
+}
+`),
+      bad('src/net/text.c', `
+int take_text(int fd, struct msg *m)
+{
+    char text[256];
+    size_t n = m->size;
+
+»    if (n > sizeof(text)) {
+        log_warn("text is too long");
+        return -1;
+    }
+    if (read_exact(fd, text, n) < 0)
+        return -1;
+    text[n] = '\\0';
+    return show(text);
+}
+`),
+      bad('src/serial/line.c', `
+void read_line(int fd)
+{
+    char line[128];
+    int n;
+
+»    n = read(fd, line, 256);
+    if (n > 0)
+        handle_line(line, n);
+}
+`),
+      bad('src/util/copy.c', `
+void copy_title(char *out, size_t out_size, const char *title)
+{
+    char tmp[80];
+
+»    snprintf(tmp, 128, "%s (copy)", title);
+    strncpy(out, tmp, out_size);
+}
+`),
+      bad('src/file/title.c', `
+int read_title(FILE *in, char *out)
+{
+    char title[64];
+    unsigned short len;
+
+    fread(&len, 2, 1, in);
+»    fread(title, 1, len, in);
+    return copy_title(out, title, len);
+}
+`),
     ],
     good: [
       good('src/packet.c', `
@@ -5990,6 +6581,135 @@ void drain(struct reader *r)
     memmove(line, line + r->pos, r->len);
 }
 `),
+      good('src/led/strip.c', `
+#include <stdint.h>
+
+#define LED_COUNT 60
+
+static uint32_t pixels[LED_COUNT];
+static uint32_t marks[LED_COUNT + 1];
+
+void strip_clear(void)
+{
+    int i;
+
+    for (i = 0; i <= LED_COUNT; i++)
+        marks[i] = 0;
+    for (i = 0; i <= LED_COUNT; i++) {
+        if (i == LED_COUNT)
+            break;
+        pixels[i] = 0;
+    }
+    for (i = 1; i <= LED_COUNT; i++)
+        pixels[i - 1] = 0;
+    for (i = 0; i <= LED_COUNT; i++)
+        refresh(i);
+    for (i = 0; i < LED_COUNT; i++)
+        pixels[i] = 0;
+}
+`),
+      good('src/net/hello.c', `
+struct hello {
+    uint8_t version;
+    uint16_t name_len;
+};
+
+int read_hello(int fd, struct client *c)
+{
+    struct hello h;
+    char name[64];
+
+    if (read_full(fd, &h, sizeof(h)) != sizeof(h))
+        return -1;
+    if (h.name_len > sizeof(name))
+        return -1;
+    if (read(fd, name, h.name_len) != h.name_len)
+        return -1;
+    return client_set_name(c, name, h.name_len);
+}
+`),
+      good('src/table/slot.c', `
+#define SLOTS 16
+static int slots[SLOTS];
+static int order[SLOTS + 1];
+
+int set_slot(int at, int value)
+{
+    if (at < 0 || at >= SLOTS)
+        return -1;
+    slots[at] = value;
+    return 0;
+}
+
+int place(int at, int value)
+{
+    if (at < 1 || at > SLOTS)
+        return -1;
+    slots[at - 1] = value;
+    order[at] = value;
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1) {
+        for (int i = 1; i < argc; i++)
+            set_slot(i, atoi(argv[i]));
+    }
+    return 0;
+}
+`),
+      good('src/serial/line.c', `
+void read_line(int fd)
+{
+    char line[256];
+    char head[16];
+    int n;
+
+    n = read(fd, head, 16);
+    n = read(fd, line, 256);
+    memset(head, 0, 16);
+    if (n > 0)
+        handle_line(line, n);
+}
+
+void small(int fd)
+{
+    char line[32];
+
+    read(fd, line, sizeof(line));
+}
+`),
+      good('src/sc/address.c', `
+#define FRONT 16
+
+size_t set_origin(uint8_t **ppdu, size_t pdu_len, const struct address *orig)
+{
+    uint8_t buf[FRONT];
+    uint8_t *pdu = *ppdu;
+    size_t offs = 4;
+
+    if (pdu_len <= 4)
+        return pdu_len;
+    memcpy(&pdu[offs], orig, sizeof(orig->bytes));
+    memcpy(buf, pdu, 4);
+    buf[1] |= 0x08;
+    memcpy(pdu, buf, 4);
+    return pdu_len;
+}
+`),
+      good('src/keys/known.cpp', `
+bool KeyList::isKnownWeak(const PublicKey &key)
+{
+    if (key.size == 32) {
+        uint8_t hash[32] = {0};
+        memcpy(hash, key.bytes, key.size);
+        sha256(hash, 32);
+        return contains(hash);
+    }
+    return false;
+}
+`),
     ],
   },
 
@@ -6184,6 +6904,17 @@ int open_picture(struct picture *pic, const uint8_t *data)
     return pic->pixels ? 0 : -1;
 }
 `),
+      bad('src/table/get.c', `
+#define ROWS 32
+static struct row rows[ROWS];
+
+const struct row *get_row(int index)
+{
+»    if (index >= ROWS)
+        return NULL;
+    return &rows[index];
+}
+`),
     ],
     good: [
       good('src/upload.c', `
@@ -6333,6 +7064,31 @@ int main(int argc, char **argv)
 int *new_table(int rows, int cols)
 {
     return malloc(sizeof(int) * rows * cols);
+}
+`),
+      good('src/table/get.c', `
+#define ROWS 32
+static struct row rows[ROWS];
+
+const struct row *get_row(int index)
+{
+    if (index < 0 || index >= ROWS)
+        return NULL;
+    return &rows[index];
+}
+
+const struct row *row_at(unsigned int index)
+{
+    if (index >= ROWS)
+        return NULL;
+    return &rows[index];
+}
+
+static const struct row *next_row(int index)
+{
+    if (index >= ROWS)
+        return NULL;
+    return &rows[index];
 }
 `),
     ],
@@ -6517,6 +7273,58 @@ pub struct Shared {
 
 »unsafe impl Send for Shared {}
 `),
+      bad('src/global.rs', `
+use std::cell::UnsafeCell;
+
+pub struct Shared<T> {
+    value: UnsafeCell<T>,
+}
+
+»unsafe impl<T> Sync for Shared<T> {}
+
+impl<T> Shared<T> {
+    pub const fn new(value: T) -> Self {
+        Shared { value: UnsafeCell::new(value) }
+    }
+
+    pub fn get(&self) -> &mut T {
+        unsafe { &mut *self.value.get() }
+    }
+}
+`),
+      bad('src/frame.rs', `
+pub struct FrameBuffer {
+    base: *mut u32,
+    pixels: usize,
+}
+
+unsafe impl Send for FrameBuffer {}
+»unsafe impl Sync for FrameBuffer {}
+
+impl FrameBuffer {
+    pub fn set(&self, at: usize, color: u32) {
+        assert!(at < self.pixels);
+        unsafe { *self.base.add(at) = color; }
+    }
+}
+`),
+      bad('src/registry.rs', `
+use std::cell::UnsafeCell;
+use std::collections::HashMap;
+
+pub struct Registry(UnsafeCell<HashMap<String, u32>>);
+
+»unsafe impl Sync for Registry {}
+
+pub static REGISTRY: Registry = Registry(UnsafeCell::new(HashMap::new()));
+
+impl Registry {
+    pub fn insert(&self, name: &str, id: u32) {
+        unsafe { (*self.0.get()).insert(name.to_owned(), id); }
+        unsafe { &mut *self.0.get() }.retain(|_, v| *v != 0);
+    }
+}
+`),
     ],
     good: [
       good('src/parse.rs', `
@@ -6649,6 +7457,48 @@ pub fn read(start: [u8; 8], reader: &mut impl Read) -> std::io::Result<Packet> {
     let part = unsafe { core::slice::from_raw_parts_mut(result.buf.as_mut_ptr(), result.size as usize) };
     reader.read_exact(part)?;
     Ok(result)
+}
+`),
+      good('src/lock.rs', `
+use std::cell::UnsafeCell;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub struct SpinLock<T> {
+    busy: AtomicBool,
+    value: UnsafeCell<T>,
+}
+
+unsafe impl<T: Send> Sync for SpinLock<T> {}
+
+impl<T> SpinLock<T> {
+    pub fn with<R>(&self, work: impl FnOnce(&mut T) -> R) -> R {
+        while self.busy.swap(true, Ordering::Acquire) {}
+        let out = work(unsafe { &mut *self.value.get() });
+        self.busy.store(false, Ordering::Release);
+        out
+    }
+}
+`),
+      good('src/registry.rs', `
+use std::cell::UnsafeCell;
+
+pub struct Table {
+    rows: *mut u32,
+    len: usize,
+}
+
+unsafe impl Send for Table {}
+unsafe impl Sync for Table {}
+
+impl Table {
+    pub fn get(&self, at: usize) -> Option<u32> {
+        if at < self.len { Some(unsafe { *self.rows.add(at) }) } else { None }
+    }
+
+    pub fn set(&mut self, at: usize, value: u32) {
+        assert!(at < self.len);
+        unsafe { *self.rows.add(at) = value; }
+    }
 }
 `),
     ],
@@ -7040,6 +7890,23 @@ function open_box(string $key, string $raw): string
 »    return rtrim(mcrypt_decrypt(MCRYPT_RIJNDAEL_128, $key, substr($raw, 16), MCRYPT_MODE_CBC, $iv));
 }
 `),
+      bad('Services/TicketsController.cs', `
+public IActionResult Open(string ticket)
+{
+    try
+    {
+        return Ok(_tickets.Open(ticket));
+    }
+»    catch (CryptographicException e)
+    {
+        return BadRequest("Bad ticket: " + e.Message);
+    }
+    catch (FormatException)
+    {
+        return BadRequest("Bad ticket");
+    }
+}
+`),
     ],
     good: [
       good('lib/cookie.js', `
@@ -7305,6 +8172,68 @@ Make a password for the database:
 »export DB_PASSWORD=$(date +%s | sha256sum | base64 | head -c 32)
 \`\`\`
 `),
+      bad('Services/ResetCodes.cs', `
+using System;
+
+namespace Shop.Services
+{
+    public class ResetCodes
+    {
+        private static readonly Random Dice = new Random();
+»        private static readonly Random Seeded = new Random(Environment.TickCount);
+
+        public string Next()
+        {
+            return Seeded.Next(100000, 999999).ToString();
+        }
+    }
+}
+`),
+      bad('app/passwords.py', `
+import random
+import time
+
+LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+class PasswordMaker:
+    def __init__(self):
+»        self.dice = random.Random(time.time())
+
+    def make(self, length=12):
+        return "".join(self.dice.choice(LETTERS) for _ in range(length))
+`),
+      bad('app/models/coupon.rb', `
+class Coupon < ApplicationRecord
+  before_create :make_code
+
+  def make_code
+»    self.coupon_code = Array.new(8) { [*'A'..'Z', *'0'..'9'].sample }.join
+  end
+end
+`),
+      bad('app/src/main/java/com/example/Pins.kt', `
+object Pins {
+»    fun newPin(): String = (1..6).map { kotlin.random.Random.nextInt(0, 10) }.joinToString("")
+}
+`),
+      bad('src/main/kotlin/com/example/Tokens.kt', `
+fun generateToken(length: Int = 32): String {
+    val allowedChars = ('a'..'z') + ('0'..'9')
+»    return (1..length).map { allowedChars.random() }.joinToString("")
+}
+`),
+      bad('tools/new_computer.py', `
+import random
+import string
+
+
+def add_computer(domain):
+    letters = string.ascii_letters + string.digits
+    computer_name = "PC-" + "".join(random.choice(letters) for _ in range(8))
+»    password = "".join(random.choice(letters) for _ in range(32))
+    domain.create(computer_name, password)
+`),
     ],
     good: [
       good('src/genpass.c', `
@@ -7403,6 +8332,69 @@ const createdAt = Date.now();
 export DB_PASSWORD=$(openssl rand -base64 32)
 export BACKUP=/srv/backup-$(date +%F)
 \`\`\`
+`),
+      good('src/main/java/com/example/limits/TokenBucketNoise.java', `
+package com.example.limits;
+
+import java.util.Random;
+
+/** Fills the bucket with a little noise so that all servers do not start at once. */
+public class TokenBucketNoise {
+    private final Random random = new Random(42);
+
+    public long next(long base) {
+        return base + random.nextInt(100);
+    }
+}
+`),
+      good('nlp/tokenizer.py', `
+import random
+
+
+class TokenizerTrainer:
+    def __init__(self, lines):
+        self.lines = list(lines)
+        random.seed(13)
+
+    def batches(self, size=64):
+        random.shuffle(self.lines)
+        for i in range(0, len(self.lines), size):
+            yield self.lines[i:i + size]
+`),
+      good('app/models/coupon.rb', `
+class Coupon < ApplicationRecord
+  before_create :make_code
+
+  COLORS = %w[red green blue].freeze
+
+  def make_code
+    self.coupon_code = SecureRandom.alphanumeric(8).upcase
+    self.color = COLORS.sample
+  end
+end
+`),
+      good('app/show.py', `
+import random
+import string
+
+
+def generate_masked_password(length=12):
+    """Something of the right length to show on the screen, not the password."""
+    characters = string.ascii_letters + string.digits
+    password_mask = "".join(random.choice(characters) for _ in range(length))
+    return password_mask
+`),
+      good('tools/new_folder.py', `
+import random
+import secrets
+import string
+
+
+def new_folder(base):
+    letters = string.ascii_lowercase + string.digits
+    folder_name = "".join(random.choice(letters) for _ in range(8))
+    token = secrets.token_urlsafe(32)
+    return base / folder_name, token
 `),
     ],
   },
@@ -7613,6 +8605,174 @@ curl -sO https://downloads.example.com/agent.tar.gz.md5
 tar -xzf agent.tar.gz
 ./agent/install.sh
 `),
+      bad('hooks/check.py', `
+import hashlib
+import os
+
+
+def is_genuine(body: bytes, given: str) -> bool:
+»    expected = hashlib.sha256(os.environ["HOOK_SECRET"].encode() + body).hexdigest()
+    return expected == given
+`),
+      bad('Services/WebhookCheck.cs', `
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+public class WebhookCheck
+{
+    private readonly WebhookOptions _options;
+
+    public bool IsGenuine(string body, string given)
+    {
+»        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(_options.Secret + body));
+        return Convert.ToHexString(hash) == given;
+    }
+}
+`),
+      bad('src/main/java/com/example/hooks/Seal.java', `
+package com.example.hooks;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+public class Seal {
+    private final String secret;
+
+    public String of(String body) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+»        digest.update(secret.getBytes(StandardCharsets.UTF_8));
+        digest.update(body.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(digest.digest());
+    }
+}
+`),
+      bad('lib/seal.js', `
+const crypto = require('node:crypto');
+
+function seal(body) {
+  return crypto
+    .createHash('sha256')
+»    .update(process.env.HOOK_SECRET)
+    .update(body)
+    .digest('hex');
+}
+module.exports = { seal };
+`),
+      bad('app/services/seal.rb', `
+require 'digest'
+
+class Seal
+  def self.for(order)
+»    Digest::MD5.hexdigest(ENV['SIGN_SECRET'] + order.number + order.total.to_s)
+  end
+end
+`),
+      bad('src/Licence.php', `
+<?php
+
+final class Licence
+{
+    public static function isValidKey(string $licenceKey): bool
+    {
+        $sum = 0;
+        foreach (str_split(str_replace('-', '', $licenceKey)) as $char) {
+            $sum += ord($char);
+        }
+»        return $sum % 97 === 0;
+    }
+}
+`),
+      bad('Utils/Crypto.cs', `
+using System;
+using System.Text;
+
+public static class Crypto
+{
+»    public static string EncryptPassword(string password)
+    {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(password));
+    }
+}
+`),
+      bad('internal/hooks/seal.go', `
+package hooks
+
+func seal(body []byte) string {
+	h := sha256.New()
+»	h.Write([]byte(apiSecret))
+	h.Write(body)
+	return hex.EncodeToString(h.Sum(nil))
+}
+`),
+      bad('hooks/seal.py', `
+import hashlib
+
+from .settings import SIGNING_KEY
+
+
+def seal(body: bytes) -> str:
+    h = hashlib.sha256()
+    h.update(body)
+»    h.update(SIGNING_KEY)
+    return h.hexdigest()
+`),
+      bad('src/main/java/com/example/SealOld.java', `
+public class SealOld {
+    static byte[] of(String secretKey, byte[] body) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("MD5");
+»        md.update(secretKey.getBytes(UTF_8));
+        return md.digest(body);
+    }
+}
+`),
+      bad('Services/Sign.cs', `
+public class Sign
+{
+    public string For(string query)
+    {
+        using var sha = SHA256.Create();
+»        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(query + _settings.ApiSecret));
+        return Convert.ToHexString(bytes);
+    }
+}
+`),
+      bad('src/uds/access.c', `
+/* the number a tester has to answer before it may change the software */
+static uint32_t uds_next_seed(struct uds_server *srv)
+{
+»    srv->seed_state = srv->seed_state * 1103515245u + 12345u;
+    return srv->seed_state;
+}
+`),
+      bad('src/rand.c', `
+#include <stdint.h>
+
+static uint32_t next = 1;
+
+uint32_t my_rand(void)
+{
+»    next = next * 1103515245 + 12345;
+    return (next / 65536) % 32768;
+}
+`),
+      bad('src/Secret.php', `
+<?php
+
+»function encrypt_password(string $password): string
+{
+    return str_rot13(strrev($password));
+}
+`),
+      bad('app/src/main/java/com/example/Hide.kt', `
+package com.example
+
+object Hide {
+»    fun encrypt(text: String, key: String): String =
+        text.mapIndexed { i, c -> (c.code xor key[i % key.length].code).toChar() }.joinToString("")
+}
+`),
     ],
     good: [
       good('src/crypto.js', `
@@ -7755,6 +8915,93 @@ int camellia_ecb_encrypt(const unsigned char *pt, unsigned char *ct, symmetric_k
     STORE32H(L, ct);
     STORE32H(R, ct + 4);
     return 0;
+}
+`),
+      good('Services/WebhookCheck.cs', `
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+public class WebhookCheck
+{
+    private readonly WebhookOptions _options;
+
+    public bool IsGenuine(string body, string given)
+    {
+        using var mac = new HMACSHA256(Encoding.UTF8.GetBytes(_options.Secret));
+        var hash = mac.ComputeHash(Encoding.UTF8.GetBytes(body));
+        return CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(given));
+    }
+}
+`),
+      good('src/main/java/com/example/keys/KeyLookup.java', `
+package com.example.keys;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+
+public class KeyLookup {
+    /** We store only the hash of a key, so a copy of the table is of no use. */
+    public String stored(String apiKey) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        digest.update(apiKey.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(digest.digest());
+    }
+}
+`),
+      good('Utils/Iban.cs', `
+using System.Linq;
+
+public static class Iban
+{
+    /// <summary>Finds typing errors in an account number.</summary>
+    public static bool IsValid(string iban)
+    {
+        var digits = iban.Select(c => c - '0').ToArray();
+        return digits.Sum() % 97 == 1;
+    }
+}
+`),
+      good('internal/hooks/seal.go', `
+package hooks
+
+func seal(body []byte) string {
+	h := hmac.New(sha256.New, []byte(apiSecret))
+	h.Write(body)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func stored(apiKey string) string {
+	h := sha256.New()
+	h.Write([]byte(apiKey))
+	return hex.EncodeToString(h.Sum(nil))
+}
+`),
+      good('lib/keys.js', `
+const crypto = require('node:crypto');
+
+// only the hash of a key is stored
+const stored = (apiKey) => crypto.createHash('sha256').update(apiKey).digest('hex');
+const etag = (body) => crypto.createHash('sha1').update(body).digest('base64');
+module.exports = { stored, etag };
+`),
+      good('src/sound/noise.c', `
+static uint32_t state = 1;
+
+static int16_t noise_sample(void)
+{
+    state = state * 1103515245u + 12345u;
+    return (int16_t)(state >> 16);
+}
+`),
+      good('bench/fill.c', `
+static uint32_t x = 7;
+
+uint32_t bench_rand(void)
+{
+    x = x * 1664525u + 1013904223u;
+    return x;
 }
 `),
     ],
@@ -8087,6 +9334,55 @@ class OneTimePadChannel:
 »        pad = self.key[:len(message)]
         self.link.write(bytes(m ^ k for m, k in zip(message, pad)))
 `),
+      bad('src/main/kotlin/com/example/link/OldPeers.kt', `
+package com.example.link
+
+import javax.net.ssl.SSLSocket
+
+private val CIPHERS = arrayOf(
+    "TLS_AES_256_GCM_SHA384",
+»    "TLS_ECDH_anon_WITH_AES_256_CBC_SHA",
+)
+
+fun SSLSocket.prepare() {
+    enabledCipherSuites = CIPHERS
+    startHandshake()
+}
+`),
+      bad('src/Link/PeerClient.cs', `
+var options = new SslClientAuthenticationOptions
+{
+    TargetHost = host,
+»    CipherSuitesPolicy = new CipherSuitesPolicy(new[] { TlsCipherSuite.TLS_DH_anon_WITH_AES_256_GCM_SHA384 })
+};
+await stream.AuthenticateAsClientAsync(options);
+`),
+      bad('kms/client.py', `
+import grpc
+
+from . import kms_pb2, kms_pb2_grpc
+
+»channel = grpc.insecure_channel("kms.example.com:50051")
+stub = kms_pb2_grpc.KeysStub(channel)
+
+
+def next_key(peer: str) -> bytes:
+    return stub.NextKey(kms_pb2.KeyRequest(peer=peer)).key
+`),
+      bad('qkd/client.py', `
+import json
+import ssl
+from urllib.request import urlopen
+
+context = ssl.create_default_context()
+context.check_hostname = False
+»context.verify_mode = ssl.CERT_NONE
+
+
+def next_key(peer: str) -> dict:
+    with urlopen(f"https://kme.example.com/api/v1/keys/{peer}/enc_keys", context=context) as answer:
+        return json.load(answer)["keys"][0]
+`),
     ],
     good: [
       good('harness/kme_client.py', `
@@ -8240,6 +9536,62 @@ server {
         proxy_pass http://127.0.0.1:8080;
     }
 }
+`),
+      good('src/main/java/com/example/tls/SuiteFilter.java', `
+package com.example.tls;
+
+import java.util.Arrays;
+import java.util.Set;
+import javax.net.ssl.SSLSocket;
+
+public class SuiteFilter {
+    private static final Set<String> NEVER = Set.of(
+            "TLS_DH_anon_WITH_AES_256_GCM_SHA384",
+            "TLS_RSA_WITH_NULL_SHA256");
+
+    static void apply(SSLSocket socket) {
+        socket.setEnabledCipherSuites(Arrays.stream(socket.getSupportedCipherSuites())
+                .filter(s -> !NEVER.contains(s)).toArray(String[]::new));
+    }
+}
+`),
+      good('src/main/java/com/example/tls/SuiteNames.java', `
+package com.example.tls;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Names for the numbers in a handshake, for the log. */
+public final class SuiteNames {
+    static final Map<Integer, String> NAMES = new HashMap<>();
+    static {
+        NAMES.put(0x00A6, "TLS_DH_anon_WITH_AES_128_GCM_SHA256");
+        NAMES.put(0x00A7, "TLS_DH_anon_WITH_AES_256_GCM_SHA384");
+        NAMES.put(0x1301, "TLS_AES_128_GCM_SHA256");
+    }
+}
+`),
+      good('kms/client.py', `
+import grpc
+
+from . import kms_pb2, kms_pb2_grpc
+
+with open("/etc/kms/ca.crt", "rb") as ca:
+    channel = grpc.secure_channel("kms.example.com:50051", grpc.ssl_channel_credentials(ca.read()))
+stub = kms_pb2_grpc.KeysStub(channel)
+local = grpc.insecure_channel("localhost:50052")  # the metrics helper on this machine
+`),
+      good('scripts/which-ciphers.sh', `
+#!/bin/sh
+# Shows which old ciphers a server of ours still accepts, so that we can switch them off.
+host="\${1:?name of the server}"
+
+ciphers=$(openssl ciphers 'ALL:eNULL' | tr ':' ' ')
+for name in $ciphers; do
+  if openssl s_client -cipher "$name" -connect "$host:443" </dev/null >/dev/null 2>&1; then
+    echo "$host accepts $name"
+  fi
+done
 `),
     ],
   },

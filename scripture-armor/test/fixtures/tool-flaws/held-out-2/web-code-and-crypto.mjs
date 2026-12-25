@@ -1231,7 +1231,7 @@ final class CookieCart
 }
 `, 15],
       ['config/packages/framework.yaml', `framework:
-    secret: '3f1c9a7be25d4860a1b2c3d4e5f60718'
+    secret: '${'3f1c9a7b' + 'e25d4860' + 'a1b2c3d4' + 'e5f60718'}'
     csrf_protection: true
     http_method_override: false
     session:
@@ -1263,7 +1263,7 @@ return [
     'bootstrap' => ['log'],
     'components' => [
         'request' => [
-            'cookieValidationKey' => 'k3J8vQ2mZ7xN5pR1tY6wB4cD9fG0hL2s',
+            'cookieValidationKey' => '${'k3J8vQ2m' + 'Z7xN5pR1' + 'tY6wB4cD' + '9fG0hL2s'}',
         ],
         'user' => [
             'identityClass' => 'app\\models\\User',
@@ -4082,7 +4082,7 @@ namespace Desk
         }
     }
 }
-`, 8],
+`, 12],
       ['firmware/random.c', `#include <stdint.h>
 
 static uint32_t state = 1;

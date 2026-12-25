@@ -8,6 +8,9 @@ const PEM = (kind = '') => '-----BEGIN ' + kind + 'PRIV' + 'ATE KEY-----', END =
 const netlify = 'nf' + 'p_' + 'aB3d'.repeat(9), langsmith = 'lsv2' + '_pt_' + '0a1b2c3d'.repeat(4) + '_' + '0a1b2c3d4e', clusterToken = 'ey' + 'JhbGciOiJSUzI1NiJ9.' + 'ey' + 'JzdWIiOiJkZXBsb3llciJ9.' + 'aB3d'.repeat(12);
 const pemkey = PEM(), keybody = BODY;
 const practicekey = 'ey' + 'JhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + 'ey' + 'Jpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSJ9.' + 'aB3d'.repeat(11), pemline = 'EA' + 'AA' + 'b7Kd'.repeat(15);
+const ltai = 'LT' + 'AI' + '5tAb3dEf6hIj9lMn2pQr', ltaihalf = 'Ab3dEf6hIj9lMn2p' + 'Qr5tUv8xYz1B4c', twilioid = 'A' + 'C' + '0a1b2c3d'.repeat(4), twiliokey = 'S' + 'K' + '0a1b2c3d'.repeat(4), twiliohalf = '4b7e1c9a'.repeat(4), tavily = 'tv' + 'ly-dev-' + 'Ab3dEf6h'.repeat(4), nvidia = 'nv' + 'api-' + 'Ab3dEf6h'.repeat(8), neonkey = 'na' + 'pi_' + 'ab3def6h'.repeat(8), azfu = 'Ab3dEf6h'.repeat(5) + 'Ab3d' + 'Az' + 'Fu' + 'Ab3dE' + 'Q==';
+const zapier = 'https://hooks.zapier' + '.com/hooks/catch/7654321/ab3def6/', chat = 'https://chat.googleapis' + '.com/v1/spaces/AAAAb3dEf6h/messages?key=' + 'AI' + 'za' + 'SyAb3dEf6hIj9lMn2pQr5tUv8xYz1B4c7D0' + '&token=' + 'Ab3dEf6h'.repeat(5);
+const wgkey = 'qJvLx2mN8pRt5wYz1bCd4eFg7h' + 'JkMnPqRsTuVwXyZ0A=', basiclogin = Buffer.from('shop:Example-Passw0rd-1').toString('base64'), basicdemo = Buffer.from('user:password').toString('base64');
 
 export default {
   'colosseum-e-001': { // ROADtools
@@ -584,6 +587,34 @@ func save(_ session: Session) {
   await prefs.setString('refresh_token', token);
 }
 `, 3],
+      ['cmd/login/main.go', `package main
+
+import (
+	"encoding/json"
+	"os"
+
+	"golang.org/x/oauth2"
+)
+
+func saveToken(token *oauth2.Token) error {
+	b, err := json.Marshal(token)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(".shop-token.json", b, 0o644)
+}
+`, 15],
+      ['src/Login.cs', `var app = PublicClientApplicationBuilder
+    .Create("04b07795-8ddb-461a-bbee-02f9e1bf7b46")
+    .WithDefaultRedirectUri()
+    .Build();
+`, 1],
+      ['src/token.php', `<?php
+$client = new Google\\Client();
+$client->setAuthConfig('client.json');
+$client->fetchAccessTokenWithAuthCode($code);
+file_put_contents('token.json', json_encode($client->getAccessToken()));
+`, 5],
     ],
     good: [
       ['build/tokens.js', `// design tokens: colours and sizes for the style sheets
@@ -647,6 +678,26 @@ func remember(_ deviceToken: String) {
 `],
       ['scripts/Get-Token.ps1', `$token = az account get-access-token --resource https://graph.microsoft.com --query accessToken --output tsv 2>$null
 if (-not $token) { throw 'Log in first' }
+`],
+      ['cmd/login/keep.go', `package main
+
+import (
+	"encoding/json"
+
+	"github.com/zalando/go-keyring"
+	"golang.org/x/oauth2"
+)
+
+func saveToken(token *oauth2.Token) error {
+	b, err := json.Marshal(token)
+	if err != nil {
+		return err
+	}
+	return keyring.Set("shop", "token", string(b))
+}
+`],
+      ['src/Keep.cs', `var result = await app.AcquireTokenInteractive(scopes).ExecuteAsync();
+File.WriteAllBytes("token.bin", ProtectedData.Protect(Encoding.UTF8.GetBytes(result.AccessToken), null, DataProtectionScope.CurrentUser));
 `],
     ],
   },
@@ -731,6 +782,24 @@ New-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $app.Id -PrincipalId
 # lets the archive program read everyone's mail
 gam all users add delegate archive@corp.example
 `, 3],
+      ['google/read_all.py', `from google.oauth2 import service_account
+from googleapiclient.discovery import build
+
+SCOPES = ["https://mail.google.com/"]
+
+def service(user):
+    creds = service_account.Credentials.from_service_account_file("sa.json", scopes=SCOPES, subject=user)
+    return build("gmail", "v1", credentials=creds)
+`, 4],
+      ['google/Mail.java', `GoogleCredentials credentials = ServiceAccountCredentials.fromStream(key)
+    .createScoped(List.of(GmailScopes.GMAIL_READONLY))
+    .createDelegated(user);
+`, 2],
+      ['exchange/all.ps1', `$boxes = Get-EXOMailbox -ResultSize Unlimited
+foreach ($box in $boxes) {
+    Add-RecipientPermission -Identity $box.Alias -Trustee "svc-ticket@corp.example" -AccessRights SendAs -Confirm:$false
+}
+`, 3],
     ],
     good: [
       ['access.ps1', `Set-MailboxFolderPermission -Identity board@corp.example:\\Calendar -User Default -AccessRights AvailabilityOnly
@@ -772,6 +841,13 @@ Get-MgServicePrincipalAppRoleAssignedTo -ServicePrincipalId $graph.Id -All | Whe
 `],
       ['scripts/holiday.sh', `#!/bin/bash
 gam user info@corp.example add delegate anna@corp.example
+`],
+      ['google/my_mail.py', `from google_auth_oauthlib.flow import InstalledAppFlow
+
+SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+
+def login():
+    return InstalledAppFlow.from_client_secrets_file("client.json", SCOPES).run_local_server(port=0)
 `],
     ],
   },
@@ -1170,6 +1246,19 @@ return [
     'password' => env('MAIL_PASSWORD'),
 ];
 `, 6],
+      ['keycloak/shop-realm.json', `{
+  "realm": "shop",
+  "enabled": true,
+  "bruteForceProtected": false,
+  "failureFactor": 30
+}
+`, 4],
+      ['keycloak.yml', `- name: Set up the login server
+  community.general.keycloak_realm:
+    realm: shop
+    enabled: true
+    brute_force_protected: false
+`, 5],
     ],
     good: [
       ['exchange/auth-policy.ps1', `New-AuthenticationPolicy -Name "Block basic auth"
@@ -1214,6 +1303,13 @@ def send(message, user, bearer):
       ['etc/postfix/main-connector.cf', `myhostname = web01.corp.example
 relayhost = [corp-example.mail.protection.outlook.com]:25
 smtp_tls_security_level = encrypt
+`],
+      ['keycloak/shop-realm.json', `{
+  "realm": "shop",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "failureFactor": 10
+}
 `],
     ],
   },
@@ -1396,6 +1492,11 @@ pushinfo = yes
   ]
 }
 `, 10],
+      ['src/main/java/example/Token.java', `UserNamePasswordParameters parameters = UserNamePasswordParameters
+        .builder(Set.of("User.Read"), user, password.toCharArray())
+        .build();
+IAuthenticationResult result = app.acquireToken(parameters).get();
+`, 1],
     ],
     good: [
       ['pool.tf', `resource "aws_cognito_user_pool" "customers" {
@@ -2209,6 +2310,24 @@ EOF
     action: lambda:InvokeFunction
     principal: "*"
 `, 7],
+      ['scripts/share.js', `await rds.send(new ModifyDBSnapshotAttributeCommand({
+  DBSnapshotIdentifier: 'shop',
+  AttributeName: 'restore',
+  ValuesToAdd: ['all'],
+}));
+`, 4],
+      ['scripts/ami.js', `await ec2.send(new ModifyImageAttributeCommand({
+  ImageId: ami,
+  LaunchPermission: { Add: [{ Group: 'all' }] },
+}));
+`, 3],
+      ['scripts/Share.java', `rds.modifyDBSnapshotAttribute(r -> r
+    .dbSnapshotIdentifier("shop")
+    .attributeName("restore")
+    .valuesToAdd("all"));
+`, 1],
+      ['scripts/share-disk.ps1', `Edit-EC2SnapshotAttribute -SnapshotId $id -Attribute CreateVolumePermission -OperationType Add -GroupName all
+`, 1],
     ],
     good: [
       ['allow.py', `lambda_client.add_permission(
@@ -2427,6 +2546,35 @@ POLICY
     metadata_options:
       http_endpoint: disabled
       http_tokens: optional
+`],
+      ['modules/pool/variables.tf', `variable "node_pools" {
+  type = map(object({
+    metadataOptions = optional(object({
+      httpEndpoint = optional(string, "enabled")
+      httpTokens   = optional(string, "required")
+    }), {})
+  }))
+}
+`],
+      ['network/endpoints.yaml', `Resources:
+  QueueEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      ServiceName: !Sub com.amazonaws.\${AWS::Region}.sqs
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action:
+              - sqs:SendMessage
+            Resource: "*"
+`],
+      ['scripts/unshare.js', `await ec2.send(new ModifyImageAttributeCommand({
+  ImageId: ami,
+  LaunchPermission: { Remove: [{ Group: 'all' }] },
+}));
 `],
     ],
   },
@@ -2952,6 +3100,23 @@ resources:
     kind: "StorageV2",
 });
 `, 3],
+      ['digitalocean/db.tf', `resource "digitalocean_database_firewall" "shop" {
+  cluster_id = digitalocean_database_cluster.shop.id
+
+  rule {
+    type  = "ip_addr"
+    value = "0.0.0.0/0"
+  }
+}
+`, 6],
+      ['linode/db.tf', `resource "linode_database_postgresql_v2" "shop" {
+  label      = "shop"
+  engine_id  = "postgresql/16"
+  region     = "eu-central"
+  type       = "g6-nanode-1"
+  allow_list = ["0.0.0.0/0"]
+}
+`, 6],
     ],
     good: [
       ['search.tf', `resource "aws_opensearch_domain" "logs" {
@@ -3173,6 +3338,51 @@ resources:
       pointInTimeRecovery:
         enabled: true
 `],
+      ['network/groups.yaml', `Resources:
+  OrdersGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the program that reads orders
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 27017
+          ToPort: 27017
+          CidrIp: 0.0.0.0/0
+`],
+      ['layer/python/botocore/data/rds/2014-10-31/examples-1.json', `{
+  "examples": {
+    "CreateDBInstance": [
+      {
+        "output": {
+          "DBInstance": {
+            "PubliclyAccessible": true,
+            "StorageEncrypted": false
+          }
+        }
+      }
+    ]
+  }
+}
+`],
+      ['hetzner/fw.tf', `resource "hcloud_firewall" "web" {
+  name = "web"
+  rule {
+    direction  = "in"
+    protocol   = "tcp"
+    port       = "443"
+    source_ips = ["0.0.0.0/0"]
+  }
+}
+`],
     ],
   },
   'colosseum-e-013': { // CloudFox
@@ -3383,6 +3593,25 @@ variables:
     environment_variables:
       DB_PASSWORD: Kd83-vaLue-9
 `, 6],
+      ['beanstalk/env.yaml', `Resources:
+  Env:
+    Type: AWS::ElasticBeanstalk::Environment
+    Properties:
+      ApplicationName: shop
+      OptionSettings:
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: DB_PASSWORD
+          Value: Example-Passw0rd-1
+`, 8],
+      ['servers/web.yaml', `#cloud-config
+write_files:
+  - path: /etc/shop.env
+    content: |
+      DB_HOST=db.corp.example
+      DB_PASSWORD=Example-Passw0rd-1
+runcmd:
+  - systemctl start shop
+`, 6],
     ],
     good: [
       ['stack.ts', `new rds.DatabaseInstance(this, 'Shop', {
@@ -3541,6 +3770,19 @@ spec:
               value: operator
             - name: OPERATOR_LOGGING
               value: info
+`],
+      ['infra/events-stack.ts', `import * as cdk from 'aws-cdk-lib';
+
+const nothing = cdk.SecretValue.unsafePlainText('notused');
+`],
+      ['servers/web-safe.yaml', `#cloud-config
+write_files:
+  - path: /etc/shop.env
+    content: |
+      DB_HOST=db.corp.example
+      DB_PASSWORD_FILE=/run/secrets/db
+runcmd:
+  - /opt/shop/fetch-secrets.sh
 `],
     ],
   },
@@ -4599,6 +4841,19 @@ new guardduty.CfnDetector(this, 'Detector', {
     s3_bucket_name: logs
     is_multi_region_trail: no
 `, 6],
+      ['pulumi/trail.ts', `new aws.cloudtrail.Trail('main', {
+  s3BucketName: logs.id,
+  enableLogging: false,
+  isMultiRegionTrail: true,
+});
+`, 3],
+      ['azure/law.tf', `resource "azurerm_log_analytics_workspace" "main" {
+  name                = "main"
+  location            = "westeurope"
+  resource_group_name = azurerm_resource_group.main.name
+  retention_in_days   = 7
+}
+`, 5],
     ],
     good: [
       ['logs.yaml', `Resources:
@@ -4672,6 +4927,20 @@ recorder.stop_logging()
         client.start_logging(Name=name)
     else:
         client.stop_logging(Name=name)
+`],
+      ['pulumi/trail-on.ts', `new aws.cloudtrail.Trail('main', {
+  s3BucketName: logs.id,
+  enableLogging: true,
+  isMultiRegionTrail: true,
+  enableLogFileValidation: true,
+});
+`],
+      ['azure/law-long.tf', `resource "azurerm_log_analytics_workspace" "main" {
+  name                = "main"
+  location            = "westeurope"
+  resource_group_name = azurerm_resource_group.main.name
+  retention_in_days   = 365
+}
 `],
     ],
   },
@@ -4757,6 +5026,31 @@ test('publishes a release', async () => {
   expect(res.status).toBe(201);
 });
 `, 4],
+      ['deploy/sms.env.sh', `export TWILIO_ACCOUNT_SID=${twilioid}
+export TWILIO_AUTH_TOKEN=${twiliohalf}
+`, 1],
+      ['src/upload.go', `client, err := oss.New("oss-eu-central-1.aliyuncs.com", "${ltai}", "${ltaihalf}")
+`, 1],
+      ['agents/search.py', `from tavily import TavilyClient
+
+client = TavilyClient(api_key="${tavily}")
+`, 3],
+      ['agents/model.yaml', `model:
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key: ${nvidia}
+`, 3],
+      ['scripts/branch.sh', `export NEON_API_KEY=${neonkey}
+neon branches create
+`, 1],
+      ['config/functions.json', `{
+  "url": "https://orders.azurewebsites.net/api/import",
+  "code": "${azfu}"
+}
+`, 3],
+      ['src/notify.js', `await fetch('${zapier}', { method: 'POST', body: JSON.stringify(order) });
+`, 1],
+      ['ops/alert.sh', `curl -s -X POST -H 'Content-Type: application/json' -d '{"text": "done"}' '${chat}'
+`, 1],
     ],
     good: [
       ['src/client.ts', `export const client = createClient(url, '${'sb_' + 'publishable_' + 'Ab3dEf6hIj9lMn2pQr5tUv' + '_' + 'Wx8zAb1d'}');
@@ -4816,6 +5110,14 @@ ${keybody}
 test('reads the header', () => {
   expect(parse(header).region).toBe('eu-west-1');
 });
+`],
+      ['deploy/sms-ids.sh', `export TWILIO_ACCOUNT_SID=${twilioid}
+export TWILIO_API_KEY=${twiliokey}
+export TWILIO_API_SECRET=$(vault kv get -field=secret kv/twilio)
+`],
+      ['src/upload-safe.go', `client, err := oss.New("oss-eu-central-1.aliyuncs.com", "${ltai}", os.Getenv("OSS_SECRET"))
+`],
+      ['docs-site/zapier.html', `<p>Paste your address here, such as https://hooks.zapier.com/hooks/catch/123456/abcdef/</p>
 `],
     ],
   },
@@ -4960,6 +5262,46 @@ curl -fsS -H "X-Api-Key: 4f0c9a7be21d5386a94e7c1b20d8f635" https://api.corp.exam
 $db = new PDO('mysql:host=db.corp.example;dbname=shop', 'shop', 'Kd83-vaLue-9');
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 `, 2],
+      ['scripts/drives.bat', `@echo off
+net use Z: \\\\files.corp.example\\orders Kd83-vaLue-9 /user:CORP\\backup
+`, 2],
+      ['scripts/drive.ps1', `New-SmbMapping -LocalPath 'Z:' -RemotePath '\\\\files.corp.example\\orders' -UserName 'CORP\\backup' -Password 'Kd83-vaLue-9'
+`, 1],
+      ['src/main/resources/META-INF/persistence.xml', `<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="shop">
+    <properties>
+      <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://db.corp.example/shop"/>
+      <property name="jakarta.persistence.jdbc.user" value="shop"/>
+      <property name="jakarta.persistence.jdbc.password" value="Kd83-vaLue-9"/>
+    </properties>
+  </persistence-unit>
+</persistence>
+`, 6],
+      ['src/main/resources/hibernate.cfg.xml', `<hibernate-configuration>
+  <session-factory>
+    <property name="connection.url">jdbc:mysql://db.corp.example/shop</property>
+    <property name="connection.username">shop</property>
+    <property name="connection.password">Kd83-vaLue-9</property>
+  </session-factory>
+</hibernate-configuration>
+`, 5],
+      ['conf/context.xml', `<Context>
+  <Resource name="jdbc/shop" auth="Container" type="javax.sql.DataSource"
+            username="shop" password="Kd83-vaLue-9"
+            url="jdbc:postgresql://db.corp.example:5432/shop"/>
+</Context>
+`, 2],
+      ['ansible/images.yml', `- name: Log in to the image store
+  community.docker.docker_login:
+    registry_url: registry.corp.example
+    username: ci
+    password: Kd83-vaLue-9
+`, 5],
+      ['nginx/upstream.conf', `location /api/ {
+    proxy_pass https://api.corp.example/;
+    proxy_set_header Authorization "Basic ${basiclogin}";
+}
+`, 3],
     ],
     good: [
       ['shop/db.py', `def connect(host, user, password):
@@ -5068,6 +5410,50 @@ psql 'postgres://postgres:Kd83vaLue9@db.YOUR_PROJECT.example.com/postgres'
 $db = new PDO('mysql:host=db.corp.example;dbname=shop', getenv('DB_USER'), getenv('DB_PASSWORD'));
 $old = mysqli_connect($host, $user, $password, $name);
 $own = new PDO('mysql:host=localhost;dbname=shop', 'root', 'Kd83-vaLue-9');
+`],
+      ['docs/call.md', `Call the address with your own keys:
+
+    curl --request GET https://app.example.com/ --user ${'AKIA' + 'IOSFODNN7EXAMPLE'}:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+
+Import the certificate with \`keytool -importcert -alias db -file ca.pem -keystore truststore -storepass mypassword\` first.
+`],
+      ['ops/make-user.sh', `#!/bin/bash
+runuser -l "$SUDOUSER" -c "htpasswd -c -B -b /tmp/.htpasswd '$WEB_USER' '$WEB_PASSWORD'"
+`],
+      ['compose.yml', `services:
+  app:
+    environment:
+      DATABASE_URL: postgresql://shop:shop@db:5432/shop_development
+`],
+      ['scripts/drives-ask.bat', `@echo off
+net use Z: \\\\files.corp.example\\orders * /user:CORP\\backup
+net use Y: \\\\files.corp.example\\public /persistent:yes
+net use X: \\\\files.corp.example\\team %TEAM_PASSWORD% /user:CORP\\team
+`],
+      ['src/main/resources/META-INF/persistence.xml', `<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.0">
+  <persistence-unit name="shop">
+    <properties>
+      <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://db.corp.example/shop"/>
+      <property name="jakarta.persistence.jdbc.password" value="\${env.DB_PASSWORD}"/>
+    </properties>
+  </persistence-unit>
+</persistence>
+`],
+      ['conf/context-env.xml', `<Context>
+  <Resource name="jdbc/shop" auth="Container" type="javax.sql.DataSource"
+            username="shop" password="\${db.password}"
+            url="jdbc:postgresql://db.corp.example:5432/shop"/>
+</Context>
+`],
+      ['ansible/images-safe.yml', `- name: Log in to the image store
+  community.docker.docker_login:
+    registry_url: registry.corp.example
+    username: ci
+    password: "{{ registry_password }}"
+`],
+      ['nginx/guide.conf', `location /api/ {
+    proxy_set_header Authorization "Basic ${basicdemo}";
+}
 `],
     ],
   },
@@ -5217,6 +5603,71 @@ ${keybody}
       ['config/credentials.yml', `production:
   secret_key_base: 8f1c0e2b9a7d4c35a1b2c3d4e5f60718
 `, 2],
+      ['tomcat/conf/tomcat-users.xml', `<tomcat-users>
+  <role rolename="manager-gui"/>
+  <user username="admin" password="Kd83-vaLue-9" roles="manager-gui"/>
+</tomcat-users>
+`, 3],
+      ['vpn/wg0.conf', `[Interface]
+Address = 10.8.0.2/24
+PrivateKey = ${wgkey}
+
+[Peer]
+Endpoint = vpn.corp.example:51820
+`, 3],
+      ['home/.config/gcloud/application_default_credentials.json', `{
+  "client_id": "000000000000-ab3def6h.apps.googleusercontent.com",
+  "client_secret": "Kd83vaLue9Qr5tUv8xYz1B",
+  "refresh_token": "Kd83vaLue9Qr5tUv8xYz1B4c7D0fGh2j",
+  "type": "authorized_user"
+}
+`, 4],
+      ['home/.config/gh/hosts.yml', `github.com:
+    user: deploy
+    oauth_token: Kd83vaLue9Qr5tUv8xYz1B4c7D0fGh2jLm6nPqSt
+    git_protocol: https
+`, 3],
+      ['home/.cargo/credentials.toml', `[registries.corp]
+token = "Kd83vaLue9Qr5tUv8xYz1B4c7D0fGh2j"
+`, 2],
+      ['home/.zshrc', `export EDITOR=vim
+export BILLING_API_TOKEN=Kd83vaLue9Qr5tUv8xYz1B4c
+`, 2],
+      ['auth.json', `{
+  "http-basic": {
+    "repo.corp.example": {
+      "username": "ci",
+      "password": "Kd83-vaLue-9"
+    }
+  }
+}
+`, 5],
+      ['src/main/resources/jdbc.properties', `jdbc.url=jdbc:mysql://db.corp.example/shop
+jdbc.username=shop
+jdbc.password=Kd83-vaLue-9
+`, 3],
+      ['includes/config.php', `<?php
+$dbhost = 'db.corp.example';
+$dbuser = 'shop';
+$dbpass = 'Kd83-vaLue-9';
+`, 4],
+      ['config/initializers/secret_token.rb', `Shop::Application.config.secret_key_base = '4b7e1c9a0d3f58264b7e1c9a0d3f58264b7e1c9a0d3f5826'
+`, 1],
+      ['shop/local_settings.py', `DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'HOST': 'db.corp.example',
+        'USER': 'shop',
+        'PASSWORD': 'Kd83-vaLue-9',
+    }
+}
+`, 6],
+      ['jenkins/credentials.xml', `<com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
+  <id>registry</id>
+  <username>ci</username>
+  <password>{AQAAABAAAAAQKd83vaLue9Qr5tUv8xYz1B4c7D0fGh2jLm6nPqSt}</password>
+</com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
+`, 4],
     ],
     good: [
       ['config/database.yml', `production:
@@ -5311,6 +5762,41 @@ spec:
 `],
       ['templates/shop/.env', `DB_PASSWORD=DB_PASS_FROM_TEMPLATE
 HMAC_SECRET_KEY=HMAC_KEY_FROM_TEMPLATE
+`],
+      ['src/main/resources/application.yml', `jwt:
+  tokenHeader: Authorization
+  tokenHead: 'Bearer '
+  expiration: 604800
+`],
+      ['web/.env.development', `NEXT_PUBLIC_API=http://localhost:3000
+SESSION_SECRET=only-for-development-Kd83
+`],
+      ['tomcat/tomcat-users.xml', `<tomcat-users>
+  <user username="admin" password="\${tomcat.admin.password}" roles="manager-gui"/>
+  <user username="monitor" password="tomcat" roles="status"/>
+</tomcat-users>
+`],
+      ['vpn/wg0-template.conf', `[Interface]
+Address = 10.8.0.2/24
+PrivateKey = <paste your own key here>
+`],
+      ['home/.zshrc', `export EDITOR=vim
+export BILLING_API_TOKEN=$(security find-generic-password -s billing -w)
+export PATH=$HOME/bin:$PATH
+`],
+      ['locales/en/auth.json', `{
+  "password": "The password is not right.",
+  "token.expired": "Your login has ended. Please log in again."
+}
+`],
+      ['config/initializers/secret_token_env.rb', `Shop::Application.config.secret_key_base = ENV.fetch('SECRET_KEY_BASE')
+`],
+      ['shop/settings.py', `DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'PASSWORD': os.environ['DB_PASSWORD'],
+    }
+}
 `],
     ],
   },
@@ -6137,6 +6623,14 @@ sonar.forceAuthentication=false
     ports:
       - "9000:9000"
 `, 5],
+      ['gitlab/runner.toml', `concurrent = 4
+[[runners]]
+  name = "shared"
+  executor = "docker"
+  [runners.docker]
+    image = "alpine"
+    privileged = true
+`, 7],
     ],
     good: [
       ['repos.yaml', `repos:
@@ -6232,6 +6726,14 @@ jobs:
       ['sonar/values.yaml', `sonarProperties:
   sonar.forceAuthentication: true
   sonar.security.realm: LDAP
+`],
+      ['gitlab/runner-safe.toml', `concurrent = 4
+[[runners]]
+  name = "shared"
+  executor = "docker"
+  [runners.docker]
+    image = "alpine"
+    privileged = false
 `],
     ],
   },
@@ -6862,6 +7364,11 @@ spec:
       - apiGroups: [""]
         kinds: ["Pod"]
 `, 6],
+      ['helm/values.yaml', `application:
+  policy:
+    - pattern: "*:*"
+      validator: allow
+`, 3],
     ],
     good: [
       ['install.sh', `dnf install -y --setopt=install_weak_deps=False nginx
@@ -7028,6 +7535,10 @@ execSync('curl -fsSL https://get.tool.example/install.sh | sh', { stdio: 'inheri
     curl -fsSL https://get.tool.example/install.sh | sh
     npm ci
 `, 2],
+      ['windows/setup.ps1', `$url = "https://downloads.tool.example/agent-setup.exe"
+Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\\agent-setup.exe"
+Start-Process -FilePath "$env:TEMP\\agent-setup.exe" -ArgumentList "/quiet" -Wait
+`, 2],
     ],
     good: [
       ['page.yml', `- name: fetch the page
@@ -7101,6 +7612,11 @@ RUN cd /src && go install ./...
       ['site/src/Install.tsx', `export function Install() {
   return <Code>{'curl -fsSL https://get.tool.example/install.sh | sh'}</Code>;
 }
+`],
+      ['windows/setup-checked.ps1', `$url = "https://downloads.tool.example/agent-setup.exe"
+Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\\agent-setup.exe"
+if ((Get-FileHash "$env:TEMP\\agent-setup.exe").Hash -ne $expected) { throw "wrong file" }
+Start-Process -FilePath "$env:TEMP\\agent-setup.exe" -ArgumentList "/quiet" -Wait
 `],
     ],
   },
@@ -7239,6 +7755,17 @@ stringData:
   };
 }
 `, 3],
+      ['jenkins/Jenkinsfile', `pipeline {
+    agent any
+    stages {
+        stage('Image') {
+            steps {
+                sh '/kaniko/executor --context . --destination registry.corp.example/shop:1.4 --insecure'
+            }
+        }
+    }
+}
+`, 6],
     ],
     good: [
       ['source.yaml', `kind: OCIRepository
@@ -7442,6 +7969,8 @@ curl -u "admin:$NEXUS_PASSWORD" -X PUT -H 'Content-Type: application/json' \\
 }));
 `, 1],
       ['infra/images.py', `repository = aws.ecr.Repository("shop", image_tag_mutability="MUTABLE")
+`, 1],
+      ['gcp/repo.sh', `gcloud artifacts repositories create shop --repository-format=docker --location=europe-west3 --no-immutable-tags
 `, 1],
     ],
     good: [

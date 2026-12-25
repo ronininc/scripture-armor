@@ -1,6 +1,8 @@
 // Second blind round for the windows family: samples written from the one-sentence
 // descriptions alone, before anyone who wrote them had seen the checks.
 // Every value is made up: example.com, corp.example, 192.0.2.0/24, Example-Passw0rd-1.
+// Corrected after the first score: the list of sites in extension/manifest.json (colosseum-v-012)
+// first named <all_urls>, which browsers ignore in that place, so it was no flaw.
 export default {
   'colosseum-d-016': {
     bad: [
