@@ -1,0 +1,18 @@
+# Releasing Scripture Armor from the owner's Mac
+
+Only the owner's Mac has the Apple certificate, the saved Apple login and the offline key that signs updates. Never put any of them in Git, GitHub, a chat or a log.
+
+```sh
+export ARMOR_UPDATE_KEY="/path/to/the/offline-update-key.pem"
+node scripture-armor/mac/release.mjs check
+node scripture-armor/mac/release.mjs build
+node scripture-armor/mac/release.mjs publish
+```
+
+- **check** lists what is missing and changes nothing.
+- **build** gets GitHub's build of this exact commit (it starts one if needed), signs every program in it, has Apple check it, makes the DMG and signs the update record. Nothing is published.
+- **publish** asks with buttons whether you tried it, uploads a draft, compares every file, and only then makes it public.
+
+**How installed copies get it.** `ronininc.org/armor/latest.json` follows the newest published release, and only if its record is signed with the right key. Armor looks a minute after it starts and twice a day and shows a button. Copies older than 1.3.0 have no updater: those people need the download once.
+
+**A new version:** raise it in `package.json`, `build-standalone.mjs` and `mac/build-native-app.sh` (a test keeps them equal) and write `docs/releases/<version>.md`.

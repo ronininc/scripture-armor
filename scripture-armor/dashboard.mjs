@@ -204,6 +204,15 @@ function pinnedIssuerKey() {
 // original by id, never by a path it supplies. Entries expire on
 // the ejection lane's own five-minute discipline.
 const purgeSources = new Map();
+// Armor looks for an update a minute after it starts and twice a day, so nobody has to remember to. It asks one public
+// address for the signed record and sends nothing about this computer. Downloading and installing stay a button.
+let updateReady = null;
+async function lookForUpdate() {
+  if (armorVersion === '0.0.0') return;
+  const r = await (options.checkForUpdates ?? checkForUpdates)({ currentVersion: armorVersion, latestUrl, pinnedPublicKeyPem: pinnedIssuerKey() });
+  if (r.status === 'update-available') { if (updateReady !== r.latest.version) feed('update-ready', `Scripture Armor ${r.latest.version} is ready to install.`); updateReady = r.latest.version; }
+  else if (r.status === 'up-to-date') updateReady = null;
+}
 let protection = { connected: false, state: 'checking', activeAirlocks: 0, runningActivations: 0, wholeDeviceCoverageVerified: false };
 let protectionCheckedAt = 0;
 let protectionCheck = null;
@@ -569,6 +578,7 @@ function status() {
     deviceScan: device?.state() || {state:'not_enabled',wholeDeviceCoverageVerified:false},
     label: machineLabel(identity),
     migration,
+    updateReady,
     feed: readFeed(),
   };
 }
@@ -1208,8 +1218,9 @@ const server = http.createServer(async (req, res) => {
     res.end(html);
   } catch (error) { json(res, 500, { ok: false, error: error.message }); }
 });
-server.on('listening',()=>{device?.start('installation');gatePoller?.start();canaryHome.start();appPermissions.start();if(status().activated)void phoneNode.resume();});
-server.on('close',()=>{repositoryReview.close();gatePoller?.stop();canaryHome.stop();appPermissions.stop();void phoneNode.stop();void device?.stop();});
+let updateTimers=[];
+server.on('listening',()=>{const look=()=>void lookForUpdate().catch(()=>{});updateTimers=[setTimeout(look,options.updateCheckDelayMs??60_000),setInterval(look,12*3600_000)];for(const t of updateTimers)t.unref();device?.start('installation');gatePoller?.start();canaryHome.start();appPermissions.start();if(status().activated)void phoneNode.resume();});
+server.on('close',()=>{for(const t of updateTimers)clearTimeout(t);repositoryReview.close();gatePoller?.stop();canaryHome.stop();appPermissions.stop();void phoneNode.stop();void device?.stop();});
 if (options.autoInstallFirewall === true && process.platform === 'darwin') {
   server.once('listening', () => {
     let refreshing = false;

@@ -106,8 +106,8 @@ cat > "$APP_CONTENTS/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>Scripture Armor</string>
 <key>CFBundleIconFile</key><string>ScriptureArmor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3.3</string>
-<key>CFBundleVersion</key><string>1.3.3</string>
+<key>CFBundleShortVersionString</key><string>1.4.0</string>
+<key>CFBundleVersion</key><string>1.4.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -242,7 +242,16 @@ ENTXML
   [ "$AUDIT_FAILED" = "0" ] || { echo "release refused: $AUDIT_FAILED notary-rule failures in the finished bundle (named above)" >&2; exit 1; }
   echo "notary audit clean: $AUDIT_COUNT binaries carry Developer ID + timestamp; executables carry the hardened runtime"
 else
+  # Same gate as the signed lane, on the exact files just built.
+  node "$ARMOR/build-standalone.mjs" --verify-allowlist "$OUT" --policy "$ARMOR" --attestation "$USED_ATTESTATION"
   codesign --force --deep --sign - "$OUT"
   codesign --verify --deep --strict --verbose=2 "$OUT"
+  # The placeholder signature changed the app's own two executables. Record them again:
+  # the owner's Mac checks this app against the record before it puts the real signature on.
+  node "$ARMOR/build-standalone.mjs" --record-compiled-macho "$USED_ATTESTATION" --app "$OUT" \
+    --macho "Contents/MacOS/Scripture Armor" \
+    --macho "Contents/Helpers/ArmorUpdateHelper"
 fi
+# Signing happens later, on the owner's Mac, and needs this record of the exact files built here.
+if [ -n "${SCRIPTURE_ATTESTATION_OUT:-}" ]; then cp "$USED_ATTESTATION" "$SCRIPTURE_ATTESTATION_OUT"; fi
 echo "built native pane: $OUT"
