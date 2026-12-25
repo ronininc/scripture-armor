@@ -127,6 +127,7 @@ function blockFrom(view, st, at) {
 }
 
 // -------------------------------------------------------------------- view
+const NONE = Object.freeze([]), letters = (w, k) => (w.charCodeAt(k) * 961 + w.charCodeAt(k + 1) * 31 + w.charCodeAt(k + 2)) & 32767;
 /** One file, read once, for all tools. */
 export function fileView(name, text, { window = 8 } = {}) {
   let body = String(text), oneLine = false;
@@ -134,21 +135,42 @@ export function fileView(name, text, { window = 8 } = {}) {
   // Settings saved on one long line are laid out first; everything in them is on line 1.
   if (kind === 'json' && body.length > 200 && body.length < 2_000_000 && !body.trim().includes('\n')) { try { body = JSON.stringify(JSON.parse(body), null, 2); oneLine = true; } catch { /* read as it is */ } }
   const clean = blank(body, kind).replace(/[^\S\n]{17,}/g, ' '.repeat(16)), lines = clean.split(/\r?\n/);
-  let made, known;
-  return { name: String(name).replace(/\\/g, '/'), kind, lines, clean, lineOf: (i) => (oneLine ? 1 : i + 1), get statements() { return (made ??= statementsOf(lines, kind, window)); }, get words() { return (known ??= [...new Set(clean.toLowerCase().match(/\w{3,}/g))].join('\n')); } };
+  let made, index, first;
+  const linesOf = new Map(), statements = () => (made ??= statementsOf(lines, kind, window));
+  return {
+    name: String(name).replace(/\\/g, '/'), kind, lines, clean, lineOf: (i) => (oneLine ? 1 : i + 1), get statements() { return statements(); },
+    /** The lines that hold a word, also as a part of a longer one. */
+    linesWith(word) {
+      if (!index) {
+        const at = new Map(), three = new Uint8Array(32768); // three: which three letters stand together anywhere, to say no quickly
+        lines.forEach((l, i) => { for (const w of l.toLowerCase().match(/\w{3,}/g) ?? []) { const seen = at.get(w); if (!seen) { at.set(w, [i]); for (let k = 0; k < w.length - 2; k++) three[letters(w, k)] = 1; } else if (seen[seen.length - 1] !== i) seen.push(i); } });
+        index = { at, three, all: '\n' + [...at.keys()].join('\n') + '\n' };
+      }
+      for (let k = 0; k < word.length - 2; k++) if (!index.three[letters(word, k)]) return NONE;
+      let found = linesOf.get(word);
+      if (!found) { found = []; for (let p = index.all.indexOf(word); p >= 0; p = index.all.indexOf(word, p)) { const from = index.all.lastIndexOf('\n', p) + 1; p = index.all.indexOf('\n', p); found.push(index.at.get(index.all.slice(from, p))); } linesOf.set(word, found = found.length === 1 ? found[0] : found.flat()); }
+      return found;
+    },
+    /** The statements that these lines are part of, in order. */
+    covering(some) {
+      if (!first) { first = new Int32Array(lines.length).fill(lines.length); for (const st of statements()) for (let k = st.at; k <= st.end; k++) if (first[k] > st.at) first[k] = st.at; }
+      const low = (at) => { let a = 0, b = made.length; while (a < b) { const m = (a + b) >> 1; if (made[m].at < at) a = m + 1; else b = m; } return a; }, picked = new Set();
+      for (const l of some) for (let k = low(first[l]); k < made.length && made[k].at <= l; k++) if (made[k].end >= l) picked.add(k);
+      return [...picked].sort((a, b) => a - b).map((k) => made[k]);
+    },
+  };
 }
 
 // ------------------------------------------------------------- quick skip
-// The words a match cannot do without, read from the pattern itself: one of them
-// has to be somewhere in the file, or the check is skipped. Hundreds of checks
-// meet every file, and this rules most of them out. Unsure means null: no skip.
+// Hundreds of checks meet every file. What a match cannot do without is read from
+// the pattern itself: a word, { all } of several things, or { any } one of them.
+// A check is tried only where the rarest of these is. Unsure means null: try it
+// everywhere.
 export function wordsOf({ source: s }) {
   let i = 0;
-  const worth = (list) => (list ? Math.min(...list.map((w) => w.length)) - list.length / 100 : 0);
-  const either = () => { const all = []; let sure = true; for (;;) { const one = inOrder(); if (one) all.push(...one); else sure = false; if (s[i] !== '|') return sure ? all : null; i++; } };
+  const either = () => { const any = []; let sure = true; for (;;) { const one = inOrder(); if (one) any.push(one); else sure = false; if (s[i] !== '|') return !sure ? null : any.length > 1 ? { any } : any[0]; i++; } };
   const inOrder = () => {
-    let run = '', best = null;
-    const offer = (list) => { if (worth(list) > worth(best)) best = list; }, end = () => { if (run.length > 2) offer([run]); run = ''; };
+    let run = ''; const all = [], end = () => { if (run.length > 2) all.push(run); run = ''; };
     while (i < s.length && s[i] !== '|' && s[i] !== ')') {
       const c = s[i++]; let letter = '', group = null;
       if (c === '(') {
@@ -159,16 +181,28 @@ export function wordsOf({ source: s }) {
         const set = s.slice(from, i++); if (/^[a-z]{2}$/i.test(set) && set[0].toLowerCase() === set[1].toLowerCase()) letter = set[0];
       } else if (c === '\\') i += /^(?:u\{[^}]*\}|u....|x..|c.|[pPk][{<][^}>]*[}>]|\d+|.)/.exec(s.slice(i, i + 80))[0].length;
       else if (/\w/.test(c)) letter = c;
-      const times = /^(?:([*?])|\+|\{(\d+)[^}]*\})\??/.exec(s.slice(i, i + 20)); if (times) i += times[0].length;
+      const times = '*+?{'.includes(s[i] ?? ' ') ? /^(?:([*?])|\+|\{(\d+)[^}]*\})\??/.exec(s.slice(i, i + 20)) : null; if (times) i += times[0].length;
       const needed = !times || (!times[1] && times[2] !== '0' && !/^0+$/.test(times[2] || '1'));
-      if (letter && needed) { run += letter.toLowerCase(); if (times) end(); } else { end(); if (group && needed) offer(group); }
+      if (letter && needed) { run += letter.toLowerCase(); if (times) end(); } else { end(); if (group && needed) all.push(group); }
     }
-    end(); return best;
+    end(); return all.length > 1 ? { all } : all[0] ?? null;
   };
   return either();
 }
-const NEEDS = new WeakMap();
-const needs = (c) => { if (!NEEDS.has(c)) NEEDS.set(c, [c.re, c.need, c.fileHas, c.near?.has, c.block?.has].map((r) => r && wordsOf(r)).filter(Boolean)); return NEEDS.get(c); };
+// The lines where it can be: for all of several things, where the rarest is.
+function linesFor(what, view) {
+  if (typeof what === 'string') return view.linesWith(what);
+  if (what.any) return what.any.map((w) => linesFor(w, view)).flat();
+  let least = null; for (const w of what.all) { const l = linesFor(w, view); if (!l.length) return l; if (!least || l.length < least.length) least = l; } return least;
+}
+const NEEDS = new WeakMap(), rank = (w) => (typeof w === 'string' ? -w.length : (w.all ?? w.any).length);
+function placesFor(c, view) {
+  let n = NEEDS.get(c); // the pattern's own words first, long ones before short ones and lists: most checks end there
+  if (!n) { const of = (...list) => list.map((r) => r && wordsOf(r)).filter(Boolean).flatMap((w) => w.all ?? [w]).sort((a, b) => rank(a) - rank(b)); NEEDS.set(c, n = { here: of(c.re, c.need), around: of(c.fileHas, c.near?.has, c.block?.has) }); }
+  const lines = n.here.length ? linesFor({ all: n.here }, view) : null; if (lines && !lines.length) return lines;
+  if (n.around.some((w) => !linesFor(w, view).length)) return [];
+  return !lines || lines.length * 3 > view.lines.length ? view.statements : view.covering(lines);
+}
 
 const AS = { html: ['html', 'js'], tf: ['tf'] }, QUIET = new Set(['doc', 'data']);
 const applies = (c, v) => (c.in ? c.in.some((k) => (k === '*' ? !QUIET.has(v.kind) : (AS[v.kind] || [v.kind]).includes(k))) : true) && (c.file ? c.file.test(v.name) : !!c.in);
@@ -178,9 +212,9 @@ const PER_CHECK = 20;
 export function readChecks(checks, view, { skip = true } = {}) {
   const out = [];
   for (const c of checks) {
-    if (!applies(c, view) || (skip && !needs(c).every((words) => words.some((w) => view.words.includes(w))))) continue;
+    if (!applies(c, view)) continue;
     let n = 0;
-    for (const st of view.statements) {
+    for (const st of skip ? placesFor(c, view) : view.statements) {
       if (n >= PER_CHECK) break;
       const m = c.re.exec(st.text);
       if (!m || m.index > st.first.length || (c.need && !c.need.test(st.text)) || c.not?.test(st.text)) continue;
