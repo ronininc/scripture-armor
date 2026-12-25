@@ -20,14 +20,15 @@ import { fileURLToPath } from 'node:url';
 import { probeLane } from './probe-policy.mjs';
 import { runCodeBox, codeBoxAvailability, stageBoxCode } from './tools/ronin/scanner-box/code-box.mjs';
 import { MODULE_IDS } from './tools/ronin/scanner-box/scanner-box.mjs';
-import { profileById } from './tools/ronin/boxed-defense/analyze.mjs';
 import { CLASSES } from './tools/ronin/code-flaws/code-flaws.mjs';
+import { CLASS_INFO, checksFor } from './tools/ronin/tool-flaws/index.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SMALL = 1024 * 1024, LARGEST = 8 * 1024 * 1024, BATCH_BYTES = 1024 * 1024, BATCH_FILES = 120;
 const SKIP_DIRS = new Set(['.git', '.hg', '.svn', 'node_modules', 'bower_components', '.venv', 'venv', '__pycache__', '.tox', '.gradle', '.terraform', '.next', '.cache']);
 const RANK = { low: 0, medium: 1, high: 2, critical: 3 };
-const FLAW_KINDS = new Set(['secret-scan', 'credential-exposure', 'sudoers', 'snmp-config']);
+const ALL_CLASSES = [...CLASSES, ...Object.keys(CLASS_INFO)].sort();
+const onlyTraces = (id) => !checksFor(id).length;
 const NOT_READING = {
   'binary-analysis': 'It takes compiled programs apart with Ghidra. This scan reads code.',
   'execution-pass': 'It runs a program inside a sandbox. This scan only reads.',
@@ -79,7 +80,7 @@ export function planTools(tools) {
     if (NOT_READING[t.id]) plan.skipped.push({ id: t.id, name: t.displayName, reason: NOT_READING[t.id] });
     else if (gate.lane === 'native') plan.natives.push(t.id);
     else if (gate.lane !== 'static-box') plan.skipped.push({ id: t.id, name: t.displayName, reason: gate.reason });
-    else if (t.toolPath === 'tools/ronin/boxed-defense') { plan.profiles.push(t.id); if (!FLAW_KINDS.has(profileById(t.id)?.kind)) plan.traceOnly++; } else { const i = t.entry.argv.indexOf('--module'); plan.modules.push({ id: t.id, modules: i > 0 ? [t.entry.argv[i + 1]] : [...MODULE_IDS] }); }
+    else if (t.toolPath === 'tools/ronin/boxed-defense') { plan.profiles.push(t.id); if (onlyTraces(t.id)) plan.traceOnly++; } else { const i = t.entry.argv.indexOf('--module'); plan.modules.push({ id: t.id, modules: i > 0 ? [t.entry.argv[i + 1]] : [...MODULE_IDS] }); }
   }
   return plan;
 }
@@ -172,9 +173,9 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
     stopped, summary: (stopped === 'clean' ? `${count} No more found by these tools in ${cleanPasses} clean pass${cleanPasses === 1 ? '' : 'es'}. Other flaws may remain.`
       : `${count} The scan ended early (${stopped === 'owner' ? 'you stopped it' : 'time limit reached'}), so there may be more to find.`) + (notRead.size ? ` ${notRead.size} file${notRead.size === 1 ? '' : 's'} could not be read.` : ''),
     passes, findings,
-    ruledOut: CLASSES.filter((c) => !hit.has(c)).map((cls) => ({ cls, files: readOk.size, passes: passes.filter((p) => p.finished).length })),
+    ruledOut: ALL_CLASSES.filter((c) => !hit.has(c)).map((cls) => ({ cls, files: readOk.size, passes: passes.filter((p) => p.finished).length })),
     coverage: {
-      tools: { registered: tools.length, ran: ran.size, canFindFlaws: ran.size - plan.profiles.filter((id) => ran.has(id) && !FLAW_KINDS.has(profileById(id)?.kind)).length, traceOnly: plan.traceOnly, skipped: plan.skipped, failed: [...realFailed, ...never], partlyFailed: [...failed].filter(([id]) => ran.has(id)).map(([id, reason]) => ({ id, reason })) },
+      tools: { registered: tools.length, ran: ran.size, canFindFlaws: ran.size - plan.profiles.filter((id) => ran.has(id) && onlyTraces(id)).length, traceOnly: plan.traceOnly, skipped: plan.skipped, failed: [...realFailed, ...never], partlyFailed: [...failed].filter(([id]) => ran.has(id)).map(([id, reason]) => ({ id, reason })) },
       files: { total, read: readOk.size, notRead: [...notRead].map(([file, reason]) => ({ file, reason })), partlyRead: [...partly].map(([file, reason]) => ({ file, reason })), skipped: [...source.skipped] },
       notChecked: ['Whether a flaw can really be used. Every finding needs a person to confirm it.', 'Rules of the business, such as who may see or change what, beyond simple hints.', 'Lists of known-vulnerable package versions; this scan is offline.', 'Compiled programs.'],
     },
