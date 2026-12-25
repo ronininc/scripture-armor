@@ -2,7 +2,7 @@
 //
 //   node test/helpers/tool-flaws.mjs <family>                 its samples, its wording, and its speed on hostile input
 //   node test/helpers/tool-flaws.mjs <family> --code <folder> what it reports in real code: every hit there is a false alarm or a real flaw
-//   node test/helpers/tool-flaws.mjs <family> --held-out      samples written by someone who had not seen the checks: found and missed
+//   node test/helpers/tool-flaws.mjs <family> --held-out [folder]  samples written by someone who had not seen the checks: found and missed
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +98,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     for (const [k, list] of r.hits) { console.log(`\n${String(list.length).padStart(5)}  ${k}`); for (const l of list.slice(0, Number(opt('--show') ?? 4))) console.log(`         ${l}`); }
     if (!r.hits.length) console.log('no hits');
   } else if (rest.includes('--held-out')) {
-    const s = await samplesOf(name, 'held-out/'), all = Object.entries(s).filter(([id]) => !only || id === only).map(([id, x]) => heldOut(id, fam.checks[id] ?? [], x)), sum = (k) => all.reduce((n, r) => n + (Array.isArray(r[k]) ? r[k].length : r[k]), 0);
+    const s = await samplesOf(name, `${opt('--held-out') ?? 'held-out'}/`), all = Object.entries(s).filter(([id]) => !only || id === only).map(([id, x]) => heldOut(id, fam.checks[id] ?? [], x)), sum = (k) => all.reduce((n, r) => n + (Array.isArray(r[k]) ? r[k].length : r[k]), 0);
     console.log(`planted flaws found ${sum('found')} of ${sum('found') + sum('missed')}; safe files left alone ${sum('quiet')} of ${sum('quiet') + sum('alarms')}`);
     for (const r of all) { for (const m of r.missed) console.log(`missed       ${m}`); for (const m of r.alarms) console.log(`false alarm  ${m}`); }
   } else {
