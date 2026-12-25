@@ -3,7 +3,7 @@
 // program; the box would refuse it anyway.
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeBoxedTree, profileById } from '../boxed-defense/analyze.mjs';
+import { analyzeBoxedTree, openTree, profileById } from '../boxed-defense/analyze.mjs';
 import { readFlaws, crossFileFlaws, langOf } from '../code-flaws/code-flaws.mjs';
 import { formatFlaws } from '../format-flaws/format-flaws.mjs';
 import { checksFor } from '../tool-flaws/index.mjs';
@@ -115,12 +115,12 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const f of files) if (f.buf.length) for (const l of inspectAgnostic(f.buf, path.basename(f.name)).limitations) if (/active|JavaScript|encrypted|not available|unsupported|Opaque/i.test(l)) out.limits.push({ file: f.name, reason: l });
   });
 
-  // Each file is laid out once and read by every named tool.
-  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [];
+  // Each file is read and laid out once, for all named tools.
+  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [], tree = profiles.length ? openTree(root) : null;
   for (const id of profiles) await run(id, () => {
     if (!profileById(id)) throw new Error('No analyzer profile is registered for this tool.');
     for (const v of views) for (const f of readChecks(checksFor(id), v)) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
-    for (const f of analyzeBoxedTree(root, id)) {
+    for (const f of analyzeBoxedTree(root, id, tree)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
       if (/^boxed-sudoers-/.test(f.id) && !sudoPolicy(f.file, texts.find((t) => t.name === f.file)?.text)) continue;

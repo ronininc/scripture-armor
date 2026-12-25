@@ -73,6 +73,8 @@ export function memorySource(files, { label = 'code', kind = 'memory', skipped =
 }
 
 // ------------------------------------------------------------- which tools
+/** A tool's name as people read it. */
+export const toolName = (t) => t.displayName.replace(/ Artifact Analysis(?= \(Ronin\)$)/, '');
 export function planTools(tools) {
   const plan = { natives: [], profiles: [], modules: [], skipped: [], traceOnly: 0 };
   for (const t of tools) {
@@ -164,7 +166,7 @@ export async function runCodeScan({ source, tools = null, minutes = 15, cleanPas
   } finally { clearTimeout(alarm); fs.rmSync(stageRoot, { recursive: true, force: true }); }
 
   const findings = [...found.values()].sort((a, b) => RANK[b.severity] - RANK[a.severity] || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
-  const nameOf = new Map(tools.map((t) => [t.id, t.displayName])); for (const f of findings) f.foundBy = [...new Set(f.tools.map((id) => nameOf.get(id) || id))];
+  const nameOf = new Map(tools.map((t) => [t.id, toolName(t)])); for (const f of findings) f.foundBy = [...new Set(f.tools.map((id) => nameOf.get(id) || id))];
   const changed = source.list().filter((f) => firstStamp.has(f.name) && firstStamp.get(f.name) !== f.stamp).map((f) => f.name);
   const hit = new Set(findings.map((f) => f.cls)), realFailed = [...failed].filter(([id]) => !ran.has(id)).map(([id, reason]) => ({ id, reason }));
   const never = [...plan.natives, ...plan.profiles, ...plan.modules.map((m) => m.id)].filter((id) => !ran.has(id) && !failed.has(id)).map((id) => ({ id, reason: 'The scan ended before this tool finished a batch.' }));

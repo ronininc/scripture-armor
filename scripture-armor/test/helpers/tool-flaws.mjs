@@ -52,14 +52,19 @@ export function lintClass(cls, info) {
   if (!(info?.how?.length >= 40 && info.how.length <= 260 && info.how.endsWith('.'))) bad.push(`${cls}: how, 40 to 260 characters, how someone gets in`);
   return bad;
 }
+// Milliseconds of work, not of waiting: other tests may run at the same time.
+const worked = () => { const { user, system } = (process.threadCpuUsage ?? process.cpuUsage)(); return (user + system) / 1000; };
+// The best of up to three tries, or the first that is quick enough.
+const fastest = (r, text, enough) => { let best = Infinity; for (let k = 0; k < 3 && best > enough; k++) { const t0 = worked(); r.test(text); best = Math.min(best, worked() - t0); } return best; };
 /** Patterns that slow down on hostile text. */
 export function stalls(id, checks = [], samples = {}) {
   const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => t.split('\n').filter((l) => l.trim()).map((l) => l + ' '))];
   checks.forEach((c, i) => {
     for (const [part, r, size, limit] of [['re', c.re, 4000, 40], ['need', c.need, 4000, 40], ['not', c.not, 4000, 40], ['near', c.near?.has, 30000, 150], ['near', c.near?.lacks, 30000, 150], ['block', c.block?.has, 60000, 250], ['block', c.block?.lacks, 60000, 250], ['fileHas', c.fileHas, 200000, 600], ['fileLacks', c.fileLacks, 200000, 600]]) if (r) for (const s of seeds) {
-      const text = s.repeat(Math.ceil(size / s.length)).slice(0, size); let best = Infinity;
-      for (let k = 0; k < 3 && best > limit; k++) { const t0 = performance.now(); r.test(text); best = Math.min(best, performance.now() - t0); }
-      if (best > limit) { bad.push(`${id} check ${i + 1}: ${part} takes ${Math.round(best)} ms on ${size} characters of ${JSON.stringify(s.slice(0, 30))}`); break; }
+      const text = s.repeat(Math.ceil(size / s.length)).slice(0, size), quick = limit / 250;
+      // A quarter of it first: what is quick there is not slow in full, unless its time grows with the fourth power.
+      const first = fastest(r, text.slice(0, size >> 2), quick); if (first <= quick) continue;
+      const best = first > limit ? first : fastest(r, text, limit); if (best > limit) { bad.push(`${id} check ${i + 1}: ${part} takes ${Math.round(best)} ms on ${size} characters of ${JSON.stringify(s.slice(0, 30))}`); break; }
     }
   });
   return bad;

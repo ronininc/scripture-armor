@@ -1709,31 +1709,16 @@ function collectSudoers() {
   };
 }
 
-// Inspect existing literal indicators through EOF. The descriptor is opened
-// once, never follows a symlink, and must still identify the file after reading.
-function scanLiteralContents(file, indicators, profile) {
+// Read one file through EOF and hand it over piece by piece. The descriptor is
+// opened once, never follows a symlink, and must still identify the file after
+// reading.
+function readThrough(file, piece, wanted = () => true) {
   const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const fd = fs.openSync(file.abs, flags);
   const identity = s => [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs, s.nlink].join(':');
   const buffer = Buffer.allocUnsafe(CHUNK_BYTES);
   const decoder = new StringDecoder('utf8');
-  const pending = new Set(indicators);
-  const found = new Set();
-  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
-  let carry = '', text = '';
   let size = 0n;
-  const bufferText = file.st.size < BUFFERED_LIMIT;
-  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
-  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
-  function inspect(chunk) {
-    if (bufferText) text += chunk;
-    specialized?.feed(chunk);
-    sudo?.feed(chunk);
-    if (!pending.size) return;
-    const view = carry + chunk.toLowerCase();
-    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
-    carry = carryLimit ? view.slice(-carryLimit) : '';
-  }
   try {
     const before = fs.fstatSync(fd, { bigint: true });
     if (!before.isFile() || before.dev !== BigInt(file.st.dev) || before.ino !== BigInt(file.st.ino) ||
@@ -1743,17 +1728,51 @@ function scanLiteralContents(file, indicators, profile) {
       if (!n) break;
       size += BigInt(n);
       if (size > before.size) throw new Error('File grew during scan');
-      if (bufferText || pending.size || specialized) inspect(decoder.write(buffer.subarray(0, n)));
+      if (wanted()) piece(decoder.write(buffer.subarray(0, n)));
     }
-    if (bufferText || pending.size || specialized) inspect(decoder.end());
+    if (wanted()) piece(decoder.end());
     if (size !== before.size || identity(before) !== identity(fs.fstatSync(fd, { bigint: true })))
       throw new Error('File changed during scan');
-    specialized?.feed('',true);
-    return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
   } finally {
     buffer.fill(0);
     fs.closeSync(fd);
   }
+}
+
+/** One batch of files, read once for all analyzers that look at it. */
+function openTree(root) {
+  const files = walk(root), read = new Map();
+  return {
+    files,
+    pieces(file) {
+      if (!read.has(file)) { const list = []; try { readThrough(file, (text) => list.push({ text, lower: text.toLowerCase() })); read.set(file, list); } catch (error) { read.set(file, error); } }
+      const got = read.get(file); if (got instanceof Error) throw got; return got;
+    },
+  };
+}
+
+// Look for literal indicators through EOF, in the file or in pieces read before.
+function scanLiteralContents(file, indicators, profile, pieces) {
+  const pending = new Set(indicators);
+  const found = new Set();
+  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
+  let carry = '', text = '';
+  const bufferText = file.st.size < BUFFERED_LIMIT;
+  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
+  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
+  function inspect(chunk, lower = null) {
+    if (bufferText) text += chunk;
+    specialized?.feed(chunk);
+    sudo?.feed(chunk);
+    if (!pending.size) return;
+    const view = carry + (lower ?? chunk.toLowerCase());
+    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
+    carry = carryLimit ? view.slice(-carryLimit) : '';
+  }
+  if (pieces) for (const p of pieces) inspect(p.text, p.lower);
+  else readThrough(file, inspect, () => bufferText || pending.size || specialized);
+  specialized?.feed('',true);
+  return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
 }
 
 function finding(id, severity, file, detail) {
@@ -1764,10 +1783,11 @@ function profileById(id) {
   return (PROFILES.profiles || []).find((p) => p.id === id) || null;
 }
 
-function analyzeBoxedTree(root, profileId) {
+/** `tree` is a shared openTree(root); without it every file is read for this analyzer alone. */
+function analyzeBoxedTree(root, profileId, tree = null) {
   const profile = profileById(profileId);
   if (!profile) return [finding('boxed-defense-unknown-profile', 'low', profileId || '', 'No defensive profile is registered for this boxed analyzer.')];
-  const files = walk(root);
+  const files = tree?.files ?? walk(root);
   const out = [];
   const names = (profile.filenameIndicators || []).map((s) => String(s).toLowerCase());
   const strings = (profile.stringIndicators || []).map((s) => String(s).toLowerCase());
@@ -1783,7 +1803,7 @@ function analyzeBoxedTree(root, profileId) {
     }
     let scanned;
     try {
-      scanned = scanLiteralContents(f, strings, profile);
+      scanned = scanLiteralContents(f, strings, profile, tree?.pieces(f));
     } catch {
       out.push(finding('boxed-content-not-verified', 'moderate', f.rel, 'The file could not be verified through EOF. No clean result is issued.'));
       continue;
@@ -1865,7 +1885,7 @@ function analyzeBoxedTree(root, profileId) {
   return out;
 }
 
-return{PROFILES,profileById,analyzeBoxedTree};})();
+return{PROFILES,openTree,profileById,analyzeBoxedTree};})();
 // scripture-armor/tools/ronin/code-flaws/code-flaws.mjs
 M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"]=(()=>{"use strict";
 // Ronin code reader: finds security flaws by reading source, dependencies,
@@ -2581,7 +2601,7 @@ function statementsOf(lines, kind, window) {
       }
     }
     return { at: i, end: j, first, text: text.slice(0, MAX_TEXT) };
-  });
+  }).filter(({ first }) => first.trim() && first.length <= MAX_TEXT); // nothing starts on an empty or endless line
 }
 
 // ------------------------------------------------------------------ blocks
@@ -2662,7 +2682,6 @@ function readChecks(checks, view, { skip = true } = {}) {
     let n = 0;
     for (const st of view.statements) {
       if (n >= PER_CHECK) break;
-      if (!st.first.trim() || st.first.length > MAX_TEXT) continue;
       const m = c.re.exec(st.text);
       if (!m || m.index > st.first.length || (c.need && !c.need.test(st.text)) || c.not?.test(st.text)) continue;
       if (c.near && !fits(c.near, view.lines.slice(Math.max(0, st.at - (c.near.before ?? 0)), st.end + 1 + (c.near.after ?? 0)).join('\n').slice(0, 60000))) continue;
@@ -2677,7 +2696,7 @@ function readChecks(checks, view, { skip = true } = {}) {
 
 return{kindOf,fileView,wordsOf,readChecks};})();
 // scripture-armor/tools/ronin/scanner-box/code-tools.mjs
-M["scripture-armor/tools/ronin/scanner-box/code-tools.mjs"]=(()=>{"use strict";const fs=M["node:fs"].default;const path=M["node:path"].default;const {analyzeBoxedTree,profileById}=M["scripture-armor/tools/ronin/boxed-defense/analyze.mjs"];const {readFlaws,crossFileFlaws,langOf}=M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"];const {formatFlaws}=M["format-flaws.mjs"];const {checksFor}=M["scripture-armor/tools/ronin/tool-flaws/index.mjs"];const {fileView,readChecks}=M["scripture-armor/tools/ronin/tool-flaws/reader.mjs"];const {inspectAgnostic}=M["agnostic-review.mjs"];
+M["scripture-armor/tools/ronin/scanner-box/code-tools.mjs"]=(()=>{"use strict";const fs=M["node:fs"].default;const path=M["node:path"].default;const {analyzeBoxedTree,openTree,profileById}=M["scripture-armor/tools/ronin/boxed-defense/analyze.mjs"];const {readFlaws,crossFileFlaws,langOf}=M["scripture-armor/tools/ronin/code-flaws/code-flaws.mjs"];const {formatFlaws}=M["format-flaws.mjs"];const {checksFor}=M["scripture-armor/tools/ronin/tool-flaws/index.mjs"];const {fileView,readChecks}=M["scripture-armor/tools/ronin/tool-flaws/reader.mjs"];const {inspectAgnostic}=M["agnostic-review.mjs"];
 // The tools that read code, as run inside the sealed box. One call = one batch
 // of files. Nothing here writes to those files, opens a network or starts a
 // program; the box would refuse it anyway.
@@ -2795,12 +2814,12 @@ async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const f of files) if (f.buf.length) for (const l of inspectAgnostic(f.buf, path.basename(f.name)).limitations) if (/active|JavaScript|encrypted|not available|unsupported|Opaque/i.test(l)) out.limits.push({ file: f.name, reason: l });
   });
 
-  // Each file is laid out once and read by every named tool.
-  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [];
+  // Each file is read and laid out once, for all named tools.
+  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [], tree = profiles.length ? openTree(root) : null;
   for (const id of profiles) await run(id, () => {
     if (!profileById(id)) throw new Error('No analyzer profile is registered for this tool.');
     for (const v of views) for (const f of readChecks(checksFor(id), v)) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
-    for (const f of analyzeBoxedTree(root, id)) {
+    for (const f of analyzeBoxedTree(root, id, tree)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
       if (/^boxed-sudoers-/.test(f.id) && !sudoPolicy(f.file, texts.find((t) => t.name === f.file)?.text)) continue;
