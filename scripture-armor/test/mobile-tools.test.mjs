@@ -28,7 +28,7 @@ test('the phone finds exactly what the Mac finds', async (t) => {
   const files = []; const add = (d, p = '') => { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? add(path.join(d, e.name), p + e.name + '/') : files.push({ name: p + e.name, data: fs.readFileSync(path.join(d, e.name)) }); };
   add(at('test/fixtures-lang/bad')); const planted = files.length;
   for (const family of Object.keys(FAMILIES)) for (const [id, { bad }] of Object.entries(await samplesOf(family))) bad.forEach(([name, text], i) => files.push({ name: `${id}/${i}/${name}`, data: Buffer.from(text) }));
-  files.push({ name: 'odd.bin', data: Buffer.from([0xff, 0xfe, 0, 1, 0xe2, 0x82]) }, { name: 'text ü.js', data: Buffer.from('eval(req.query.x) // ü 漢 \u{1F600}\n') });
+  files.push({ name: 'odd.bin', data: Buffer.from([0xff, 0xfe, 0, 1, 0xe2, 0x82]) }, { name: 'wide-le.js', data: Buffer.from('\ufeffeval(req.query.x) // ü 漢\n', 'utf16le') }, { name: 'wide-be.js', data: Buffer.from('\ufeffeval(req.query.x) // ü 漢\n', 'utf16le').swap16() }, { name: 'text ü.js', data: Buffer.from('eval(req.query.x) // ü 漢 \u{1F600}\n') });
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-w-')), engines = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-e-')); t.after(() => { for (const d of [work, engines]) fs.rmSync(d, { recursive: true, force: true }); });
   for (const f of files) { fs.mkdirSync(path.dirname(path.join(work, f.name)), { recursive: true }); fs.writeFileSync(path.join(work, f.name), f.data); }
   for (const f of ['scan-langs.mjs', 'lib/rea.mjs', 'lib/rea-rules.mjs']) fs.copyFileSync(at(f), path.join(engines, path.basename(f)));

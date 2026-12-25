@@ -1,8 +1,14 @@
 name: Confinement
 
+# Once per change: GitHub has few Macs, and a second run of the same commit only keeps others waiting.
 on:
   pull_request:
   push:
+    branches: [main]
+
+concurrency:
+  group: confinement-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkForUpdates } from '../../scripture-armor/updater.mjs';
+import { checkForUpdates, compareVersions } from '../../scripture-armor/updater.mjs';
 
 if (!process.env.CI || process.platform !== 'darwin') throw Error('This only runs on a throwaway Mac in CI: it replaces the installed Scripture Armor.');
 
@@ -30,7 +30,10 @@ async function check(name, work) {
   const from = Date.now();
   try { const note = await work(); results.push(true); console.log(`PASS ${name} (${((Date.now() - from) / 1000).toFixed(1)}s)${note ? `\n     ${String(note).replace(/\n/g, '\n     ')}` : ''}`); return true; }
   catch (e) { results.push(false); console.log(`FAIL ${name}\n     ${String(e.message).replace(/\n/g, '\n     ')}`); return false; }
+  finally { await tidy(); }
 }
+/** After every check, passed or not: the app is closed and Node is back, so one failure does not spoil the next check. */
+async function tidy() { if (appPid()) await quit().catch((e) => console.log(`     the app is still open: ${e.message}`)); if (nodeAway) setNode(true); }
 
 async function download(url, file) {
   const r = await fetch(url);
@@ -71,7 +74,9 @@ function wipe() {
   const home = os.homedir();
   for (const p of [APP, `${home}/.scripture-armor`, `${home}/.scripture-armor.installation`, `${home}/Library/Application Support/Ronin Inc/Scripture Armor`, LOGS]) fs.rmSync(p, { recursive: true, force: true });
 }
+let nodeAway = false;
 function setNode(present) {
+  nodeAway = !present;
   for (const p of NODE_PLACES) must(run('/usr/bin/sudo', ['/bin/rm', '-f', p]));
   if (present) { must(run('/usr/bin/sudo', ['/bin/mkdir', '-p', '/usr/local/bin'])); must(run('/usr/bin/sudo', ['/bin/ln', '-s', process.execPath, '/usr/local/bin/node'])); }
 }
@@ -150,18 +155,17 @@ await check('it opens and stays open', async () => {
   if (!appPid() || appPid() !== app.pid) throw Error('the app closed by itself');
   if (status.http !== 200 || !status.ok) throw Error(`its status page answered ${status.http}`);
   if (update.status !== 'up-to-date') throw Error(`its update check says ${JSON.stringify(update).slice(0, 300)}`);
-  await quit();
   return `update check: ${update.status}\non screen: ${screen}`;
 });
-await check('on a Mac without Node it says what to install', async () => {
+// From 1.4.1 on Armor brings its own Node and opens all the same.
+const ownNode = compareVersions(latest.version, '1.4.1') >= 0;
+await check(`on a Mac without Node it ${ownNode ? 'opens all the same' : 'says what to install'}`, async () => {
   setNode(false);
-  must(run('/usr/bin/open', [APP]));
+  if (ownNode) await open(); else must(run('/usr/bin/open', [APP]));
   await wait(12_000);
-  const screen = picture('2-without-node'), alive = appPid();
-  await quit();
-  setNode(true);
-  if (!alive) throw Error('the app closed by itself');
-  return `on screen: ${shows(screen, 'Node 24 or newer is required')}`;
+  const screen = picture('2-without-node');
+  if (!appPid()) throw Error('the app closed by itself');
+  return `on screen: ${shows(screen, ownNode ? 'Automatic protection' : 'Node 24 or newer is required')}`;
 });
 
 await check(`Armor ${OLD} updates itself to ${latest.version}`, async () => {
