@@ -33,8 +33,8 @@ jobs:
               try { const r = await readMacGrants({ part }), by = {}; for (const g of r) by[g.service] = (by[g.service] ?? 0) + 1; console.log(part ? "whole-Mac list" : "both lists", r.length, JSON.stringify(by), "managed", r.managed, "unknown", [...r.unknown]); }
               catch (e) { console.log(part ? "whole-Mac list" : "both lists", e.code, "refused", e.refused, "|", e.cause?.message); }
             }'
-          tccutil reset ScreenCapture org.ronininc.not-here; echo "tccutil said $?"
-          tccutil list 2>&1 | head -5 || true
+          tccutil reset ScreenCapture org.ronininc.not-here || echo "tccutil said $?"
+          (tccutil list 2>&1 || true) | head -5
       - name: App permissions on a real Mac
         working-directory: scripture-armor
         env:
