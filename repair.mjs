@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { parse, inside, members, machine, kindsOfLetters, loopPlaces, fromPattern, stall, timed, quick, PARTS, sizeOf, linesOf, samplesFor } from './slow-patterns.mjs';
 const argv = process.argv.slice(2), opt = (o) => { const i = argv.indexOf(o); return i < 0 ? null : argv[i + 1]; }, family = argv[0], lists = argv.slice(1).filter((a, i, l) => a.endsWith('.jsonl') && !(l[i - 1] ?? '').startsWith('--')), ROOT = path.resolve(opt('--root') ?? 'scripture-armor');
 const { fileView, readChecks } = await import(pathToFileURL(path.join(ROOT, 'tools/ronin/tool-flaws/reader.mjs'))), file = path.join(ROOT, 'tools/ronin/tool-flaws/families', `${family}.mjs`), first = fs.readFileSync(file, 'utf8'), started = performance.now(), DEADLINE = +(opt('--minutes') ?? 45) * 60000;
-const TARGET = 60, WHOLE_TARGET = 110, out = opt('--out'), say = (o) => { if (out) fs.appendFileSync(out, `${JSON.stringify(o)}\n`); }, log = (...a) => console.log(...a);
+const TARGET = 100, WHOLE_TARGET = 120, out = opt('--out'), say = (o) => { if (out) fs.appendFileSync(out, `${JSON.stringify(o)}\n`); }, log = (...a) => console.log(...a);
 const HAND = opt('--hand') && fs.existsSync(opt('--hand')) ? JSON.parse(fs.readFileSync(opt('--hand'), 'utf8')) : [];
 const load = (text) => new Function(`${text.replace(/^export const /gm, 'const ')}\nreturn { classes, checks };`)();
 
@@ -46,13 +46,33 @@ const wide = (x, flags) => { const u = new Uint8Array(300); (function go(y) { if
 /** The most letters one round of a loop can take. */
 const longest = (x) => (x.t === 'set' ? 1 : x.t === 'as' ? 0 : x.t === 'ref' ? 99 : x.t === 'alt' ? Math.max(...x.alts.map(longest)) : x.t === 'seq' ? x.items.reduce((n, y) => n + longest(y), 0) : x.t === 'group' ? (/^n?l[ab]$/.test(x.kind) ? 0 : longest(x.body)) : x.max === Infinity ? 99 : x.max * longest(x.body));
 // How short an end may get, for each sort of loop: blanks, words and names, anything on a line, and rounds of something longer.
-const ORDER = ['rounds', 'wide', 'narrow', 'blank'], LADDER = { blank: [60, 40, 30, 20], narrow: [200, 120, 80, 60, 40], wide: [2000, 1000, 600, 400, 300, 200, 160, 120, 100, 80], rounds: [40, 24, 16, 12, 10, 8, 6, 5] }, LEVELS = 10, atLevel = (l, k) => LADDER[l.sort][Math.min(k, LADDER[l.sort].length - 1)];
+const ORDER = ['rounds', 'wide', 'narrow', 'blank'], LADDER = { blank: [200, 100, 60, 40, 30, 20], narrow: [1000, 400, 200, 120, 80, 60, 40], wide: [5000, 3000, 2000, 1500, 1000, 600, 400, 300, 200, 160, 120, 100, 80], rounds: [200, 100, 60, 40, 24, 16, 12, 10, 8, 6, 5] }, LEVELS = 13, atLevel = (l, k) => LADDER[l.sort][Math.min(k, LADDER[l.sort].length - 1)];
 function loopsOf(source, flags) { const list = []; (function go(x) { if (x.t === 'q' && x.max > 5) list.push(x); inside(x).forEach(go); })(parse(source).tree); return list.map((x) => { const u = wide(x.body, flags), n = u.reduce((p, q) => p + q, 0), sort = longest(x.body) > 2 ? 'rounds' : u[32] && n <= 9 && !u[97] ? 'blank' : n < 80 ? 'narrow' : 'wide'; return { ...x, takes: u, sort }; }); }
 const bounded = (l, n) => `{${l.min},${Math.max(l.min, n)}}${l.lazy ? '?' : ''}`, endOf = (l, k) => { const n = atLevel(l, k); return n >= l.max ? null : bounded(l, n); };
 const swap = (source, list, k) => { let t = '', p = 0; for (const l of [...list].sort((x, y) => x.qs - y.qs)) { t += source.slice(p, l.qs) + (endOf(l, k) ?? source.slice(l.qs, l.e)); p = l.e; } return t + source.slice(p); };
 const fullText = (h, part, c) => { const size = sizeOf(part), br = h.v.split('\n').length - 1, most = br ? Math.floor(linesOf(part, c) / br) : Infinity; return (len = size) => h.u + h.v.repeat(Math.max(1, Math.min(most, Math.floor((len - h.u.length - h.z.length) / h.v.length)))) + h.z; };
 const goalOf = (part) => (part.startsWith('file') && part !== 'file' ? WHOLE_TARGET : TARGET);
 const slowest = (r, hits, part, c, limit = 1500) => { let worst = [0, null]; for (const h of hits) { const s = fullText(h, part, c)(); let t = timed(r, s, limit); if (t > goalOf(part) && t !== Infinity) t = Math.min(t, timed(r, s, limit)); if (t > worst[0]) worst = [t, h]; if (t === Infinity) break; } return worst; };
+
+/** Where the bracket that opens at o closes; signs behind \ and in [sets] do not count. */
+const closes = (t, o) => { let d = 0; for (let q = o; q < t.length; q++) { if (t[q] === '\\') { while (t[q + 1] === '\\') q++; q++; } else if (t[q] === '[') { for (q++; q < t.length && t[q] !== ']'; q++) if (t[q] === '\\') { while (t[q + 1] === '\\') q++; q++; } } else if (t[q] === '(') d++; else if (t[q] === ')' && !--d) return q; } return -1; };
+/** Is the group that ends here one letter long, apart from looks around? Then its rounds are letters. */
+function oneLetter(before) {
+  let o = before.length - 1; for (let q = o - 1; q >= 0; q--) if (before[q] === '(' && closes(before, q) === before.length - 1) { o = q; break; } let t = before.slice(o + 1, -1).replace(/^\?:/, '');
+  for (let n = 0; n < 20; n++) { const m = /\(\?<?[=!]/.exec(t); if (!m) break; const e = closes(t, m.index); if (e < 0) return false; t = t.slice(0, m.index) + t.slice(e + 1); }
+  const one = String.raw`(?:\\{1,2}[a-zA-Z]|\[(?:\\.|[^\]\\])*\]|\.|[^\\[\]()*+?{}|])`; return new RegExp(`^${one}{1,2}(?:\\|${one}{1,2})*$`).test(t);
+}
+/** Every loop written in the lines of one check, and in the constants and helpers those lines use. */
+function written(text, tool, c) {
+  const from = text.search(new RegExp(`['"]${tool}['"]\\s*:`)), stop = text.slice(from + 10).search(/\n  ['"][\w-]+['"]\s*:|\n\};/), end = stop < 0 ? text.length : from + 10 + stop, plain = (c.detail ?? '').split(/['"\\`]/).sort((a, b) => b.length - a.length)[0].slice(0, 60), own = text.slice(from, end), d = plain.length > 20 ? own.indexOf(plain) : -1, single = d >= 0 && own.indexOf(plain, d + 1) < 0, head = single ? Math.max(own.lastIndexOf('cls:', d), 0) : 0, ranges = [[from + head, from + (single ? d : own.length)]], seen = new Set();
+  for (let k = 0; k < ranges.length && k < 40; k++) for (const [w] of text.slice(...ranges[k]).matchAll(/\b[A-Za-z_]\w{1,}\b/g)) { if (seen.has(w)) continue; seen.add(w); const at = text.search(new RegExp(`^(?:const|let|function) (?:\\{[^}\\n]*\\b)?${w}\\b`, 'm')); const at2 = at >= 0 ? at : text.search(new RegExp(`^const [^\\n]*[,{] ?${w} = `, 'm')); if (at2 < 0) continue; const z = text.slice(at2 + 5).search(/\n(?:const|let|function|export|\/\/|for)\b|\n\/\//); ranges.push([at2, z < 0 ? text.length : at2 + 5 + z]); }
+  const list = [], had = new Set(); for (const [a, b] of ranges) for (const m of text.slice(a, b).matchAll(/([*+]|\{(\d+),(\d*)\})(\??)/g)) {
+    const at = a + m.index, before = text.slice(Math.max(0, at - 200), at); if (had.has(at) || /(?:^|[^\\])[(|?*+{,\s]$/.test(before)) continue; const min = m[2] ? +m[2] : m[1] === '+' ? 1 : 0, max = m[2] ? (m[3] ? +m[3] : Infinity) : Infinity; if (max < 6) continue; had.add(at);
+    let sort = 'narrow'; if (/\)$/.test(before)) sort = oneLetter(text.slice(Math.max(0, at - 1200), at)) ? 'wide' : 'rounds'; else if (/\\s$/.test(before)) sort = 'blank'; else if (/\\[SDW]$/.test(before)) sort = 'wide'; else if (/\]$/.test(before)) { let o = before.length - 2; while (o > 0 && !(before[o] === '[' && !/(?:^|[^\\])\\$/.test(before.slice(0, o)))) o--; const inner = before.slice(o); sort = inner[1] === '^' || /\\s.*\\S|\\S.*\\s/.test(inner) ? 'wide' : /^\[(?:\\+[stnr]| )+\]$/.test(inner) ? 'blank' : 'narrow'; } else if (/(?:^|[^\\])\.$/.test(before)) sort = 'wide';
+    list.push({ at, was: m[0], min, max, lazy: !!m[4], sort });
+  }
+  return list.slice(0, 260);
+}
 
 // ----------------------------------------------------------------- the work
 const finds = lists.flatMap((l) => fs.readFileSync(l, 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x))).filter((x) => x.part && (!opt('--tool') || x.tool.endsWith(opt('--tool'))));
@@ -71,12 +91,14 @@ function repair(f) {
       [c, r] = get(); [t, h] = slowest(r, hits, f.part, c, 500); if (t <= goal) return true; const [s, base] = probe(r, h, f.part, c); if (base < 0.05) { why.push('too quick to see what helps'); return false; }
       const loops = loopsOf(r.source, r.flags), letters = [...new Set(h.v)].map((x) => x.charCodeAt(0)).filter((k) => k < 128), some = loops.filter((l) => endOf(l, LEVELS) && letters.some((k) => l.takes[k])), by = (key) => { const m = new Map(); for (const l of some) { const k = key(l); if (!m.has(k)) m.set(k, []); m.get(k).push(l); } return [...m.values()].slice(0, 300); }; let best = null;
       for (const groups of [by((l) => r.source.slice(Math.max(0, l.qs - 14), l.e + 3)), by((l) => r.source.slice(l.s, l.e)), [some]]) { for (const g of groups) { let x; try { const q = new RegExp(swap(r.source, g, LEVELS), r.flags); x = timed(q, s, 300); if (x < base * 0.9) x = Math.min(x, timed(q, s, 300)); } catch { continue; } if (!best || x < best.x * 0.92) best = { x, g }; } if (best && best.x < base * 0.8) break; }
-      if (!best || best.x > base * 0.92) { why.push(`no end helps (${base.toFixed(1)} ms, best ${best ? best.x.toFixed(1) : '-'})`); return false; }
+      if (!best || best.x > base * 0.92) { why.push(`no end helps (${base.toFixed(1)} ms, best ${best ? best.x.toFixed(1) : "-"}) on ${JSON.stringify(h.u.slice(-40))} + ${JSON.stringify(h.v.slice(0, 60))}`); return false; }
       // Where that loop is written: a piece can stand in the file more than once, so each place is tried.
       const text = current(), done = new Set(); let any = false;
       for (const l of best.g) { const sp = spots(text, r.source, l), expected = swap(r.source, [l], LEVELS), was = r.source.slice(l.qs, l.e); let pick = null; if (sp.list.some((at) => done.has(at))) continue;
         for (const at of sp.list.slice(0, 40)) { const b0 = back(at); if (b0.edit) { if (b0.edit.now === was) pick = { at: b0.edit.at, was: b0.edit.was, sure: true }; else continue; } else { const undo = withEdits([{ at: b0.at, was, now: endOf(l, LEVELS) }]); let q = null; try { q = get()[1]; } catch { /* no longer a pattern */ } undo(); if (!q || q.source === r.source) continue; if (q.source === expected) pick = { at: b0.at, was, sure: true }; else { const x = timed(q, s, 300); if (!pick || x < pick.x) pick = { at: b0.at, was, x }; } } if (pick?.sure) { done.add(at); break; } if (sp.list.length === 1) done.add(at); }
         if (pick) { mine.set(pick.at, { min: l.min, max: l.max, lazy: l.lazy, sort: l.sort, was: pick.was }); any = true; } }
+      // Put together in a way that leaves no such piece: every loop written in the lines of this check, and in what they use, is tried by what it does.
+      if (!any) { let pick = null; const count0 = changedIn(old, load(current()).checks).length; for (const l of written(text, f.tool, c)) { const b0 = back(l.at); if (b0.edit || mine.has(b0.at)) continue; const now = endOf(l, LEVELS); if (!now) continue; const undo = withEdits([{ at: b0.at, was: l.was, now }]); let q = null, n = 0; try { const next = load(current()).checks; q = get(next)[1]; if (q.source !== r.source) n = changedIn(old, next).length - count0; } catch { /* it was no loop */ } undo(); if (!q || q.source === r.source) continue; const x = timed(q, s, 300); if (x < base * 0.8 && (!pick || x < pick.x * 0.7 || (x < pick.x * 1.3 && n < pick.n))) pick = { x, n, at: b0.at, l }; } if (pick) { mine.set(pick.at, { ...pick.l }); any = true; } }
       if (!any) { why.push(`not found in the file: ${best.g.slice(0, 2).map((l) => r.source.slice(Math.max(0, l.qs - 24), l.e + 6)).join(' and ')}`); return false; } all(LEVELS);
     }
     why.push('too many loops'); return false;

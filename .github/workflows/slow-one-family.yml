@@ -46,7 +46,7 @@ jobs:
           path: out
   repair:
     needs: search
-    if: always()
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,7 +81,7 @@ jobs:
           path: out
   again:
     needs: repair
-    if: always()
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

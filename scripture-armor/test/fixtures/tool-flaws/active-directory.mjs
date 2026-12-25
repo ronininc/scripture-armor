@@ -258,6 +258,53 @@ Put everybody into the right group, otherwise the setup program stops:
 
     Add-ADGroupMember -Identity "Domain Admins" -Members "Domain Users"
 `, 5],
+      ['v1.ps1', t`
+$staff = Get-ADGroup 'Domain Users'
+Add-ADGroupMember -Identity 'Domain Admins' -Members $staff
+`, 2],
+      ['v2.ps1', t`
+$groups = 'Domain Admins', 'Backup Operators'
+foreach ($g in $groups) {
+    Add-ADGroupMember -Identity $g -Members 'Domain Users'
+}
+`, 3],
+      ['v4.cs', t`
+var context = new PrincipalContext(ContextType.Domain);
+var staff = GroupPrincipal.FindByIdentity(context, "Domain Users");
+var admins = GroupPrincipal.FindByIdentity(context, "Domain Admins");
+admins.Members.Add(staff);
+admins.Save();
+`, 4],
+      ['v5.ps1', t`
+$context = [System.DirectoryServices.AccountManagement.PrincipalContext]::new('Domain')
+$admins = [System.DirectoryServices.AccountManagement.GroupPrincipal]::FindByIdentity($context, 'Domain Admins')
+$staff = [System.DirectoryServices.AccountManagement.GroupPrincipal]::FindByIdentity($context, 'Domain Users')
+$admins.Members.Add($staff)
+$admins.Save()
+`, 4],
+      ['v6.cmd', t`
+@echo off
+set GROUP=Domain Users
+dsacls "OU=Staff,DC=corp,DC=example" /I:S /G "%GROUP%:GA;;user"
+`, 3],
+      ['scripts/Grant-Help.ps1', t`
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [string] $SearchBase,
+    [switch] $WhatIfOnly
+)
+
+Import-Module ActiveDirectory
+Set-Location AD:
+
+$helpers = 'CORP\Domain Users'
+$units = Get-ADOrganizationalUnit -Filter * -SearchBase $SearchBase
+
+foreach ($unit in $units) {
+    Write-Verbose "Working on $($unit.Name)"
+    dsacls $unit.DistinguishedName /I:S /G "${'$'}{helpers}:GA;;user"
+}
+`, 15],
       ['scripts/ipa-helpers.sh', t`
 #!/bin/sh
 kinit admin < /run/secrets/ipa
@@ -345,6 +392,15 @@ Add-ADGroupMember ${B}
     }
   ]
 }
+`, 5],
+      ['admin/setup.aspx', t`
+<%@ Page Language="C#" %>
+<script runat="server">
+  void Prepare()
+  {
+    Process.Start("net", "localgroup Administrators \"CORP\\Domain Users\" /add");
+  }
+</script>
 `, 5],
     ],
     good: [
@@ -552,6 +608,26 @@ $acl.AddAccessRule($own)
 $acl.AddAccessRule($ask)
 Set-Acl -Path $ou -AclObject $acl
 `],
+      ['v7.cs', t`
+var context = new PrincipalContext(ContextType.Domain);
+var staff = GroupPrincipal.FindByIdentity(context, "Domain Users");
+var readers = GroupPrincipal.FindByIdentity(context, "Report Readers");
+readers.Members.Add(staff);
+readers.Save();
+`],
+      ['v8.ps1', t`
+$staff = Get-ADGroup 'Domain Users'
+$helpdesk = Get-ADGroup 'Help Desk'
+Get-ADGroupMember 'Domain Admins' | Format-Table
+Add-ADGroupMember -Identity 'Report Readers' -Members $staff
+Add-ADGroupMember -Identity 'Domain Admins' -Members $helpdesk
+`],
+      ['v9.ps1', t`
+$staff = 'CORP\Domain Users'
+$helpers = 'CORP\Help Desk'
+dsacls $unit /I:S /G "${'$'}{staff}:GR;;user"
+dsacls $unit /I:S /G "${'$'}{helpers}:CA;Reset Password;user"
+`],
       ['scripts/ipa-helpdesk.sh', t`
 #!/bin/sh
 kinit admin < /run/secrets/ipa
@@ -606,6 +682,10 @@ resource "ad_group_membership" "readers" {
     }
   ]
 }
+`],
+      ['help/setup.html', t`
+<h1>What we never do</h1>
+<p>net localgroup Administrators "CORP\Domain Users" /add</p>
 `],
     ],
   },
@@ -777,6 +857,26 @@ ${B}${B}${B}ini
    server min protocol = NT1
 ${B}${B}${B}
 `, 6],
+      ['src/Share.cs', t`
+using SMBLibrary.Client;
+
+class Share
+{
+    SMB1Client Open()
+    {
+        var client = new SMB1Client();
+        client.Connect("files.corp.example", SMBTransportType.DirectTCPTransport);
+        return client;
+    }
+}
+`, 7],
+      ['etc/fstab', t`
+//nas.corp.example/data /mnt/data cifs credentials=/etc/nas.cred,vers=1.0,uid=1000 0 0
+`, 1],
+      ['netapp/smb.sh', t`
+#!/bin/bash
+ssh admin@cluster vserver cifs security modify -vserver files -is-signing-required false
+`, 2],
       ['etc/samba/dc-old-nas.conf', t`
 [global]
     server role = active directory domain controller
@@ -1709,6 +1809,33 @@ ${B}${B}${B}powershell
 Set-ADComputer -Identity WEB01 -TrustedForDelegation $true
 ${B}${B}${B}
 `, 4],
+      ['ssh/config', t`
+Host *
+    GSSAPIDelegateCredentials yes
+    ServerAliveInterval 60
+`, 2],
+      ['policy/edge.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge]
+"AuthServerAllowlist"="*.corp.example"
+"AuthNegotiateDelegateAllowlist"="*"
+`, 5],
+      ['putty/session.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions\Default%20Settings]
+"GssapiFwd"=dword:00000001
+`, 4],
+      ['mac/chrome.sh', t`
+#!/bin/bash
+defaults write com.google.Chrome AuthNegotiateDelegateAllowlist "*"
+`, 2],
+      ['src/fetch.cs', t`
+var handler = new HttpClientHandler { UseDefaultCredentials = true };
+ServicePointManager.Expect100Continue = false;
+request.ImpersonationLevel = TokenImpersonationLevel.Delegation;
+`, 3],
       ['app/reports.py', t`
 import requests
 from requests_kerberos import HTTPKerberosAuth, OPTIONAL
@@ -1733,6 +1860,56 @@ Host *
     GSSAPIDelegateCredentials yes
 ${B}${B}${B}
 `, 8],
+      ['scripts/delegation.ps1', t`
+Import-Module ActiveDirectory
+Set-ADComputer -Identity WEB01 -TrustedForDelegation $true
+`, 2],
+      ['scripts/rbcd.ps1', t`
+$everyone = Get-ADGroup 'Domain Computers'
+Set-ADComputer -Identity FILES01 -PrincipalsAllowedToDelegateToAccount $everyone
+`, 2],
+      ['etc/ssh/ssh_config', t`
+Host *
+    ForwardAgent no
+    GSSAPIDelegateCredentials yes
+`, 3],
+      ['policy/chrome.json', t`
+{
+  "AuthServerAllowlist": "*.corp.example",
+  "AuthNegotiateDelegateAllowlist": "*"
+}
+`, 3],
+      ['src/Client.cs', t`
+var credentials = CredentialCache.DefaultNetworkCredentials;
+var channel = new ChannelFactory<IOrders>(binding, address);
+channel.Credentials.Windows.AllowedImpersonationLevel = TokenImpersonationLevel.Delegation;
+`, 3],
+      ['src/main/java/Ticket.java', t`
+import org.ietf.jgss.*;
+
+class Ticket {
+  byte[] token(GSSManager manager, GSSName server) throws GSSException {
+    GSSContext context = manager.createContext(server, KRB5, null, GSSContext.DEFAULT_LIFETIME);
+    context.requestCredDeleg(true);
+    return context.initSecContext(new byte[0], 0, 0);
+  }
+}
+`, 6],
+      ['scripts/s4u.ps1', t`
+Set-ADAccountControl -Identity 'svc-web' -TrustedToAuthForDelegation $true
+Set-ADUser 'svc-web' -Add @{'msDS-AllowedToDelegateTo'='cifs/FILES01.corp.example'}
+`, 1],
+      ['freeipa/service.sh', t`
+#!/bin/bash
+ipa service-mod HTTP/web01.corp.example --ok-to-auth-as-delegate=true
+`, 2],
+      ['ansible/ipa.yml', t`
+- name: Web service
+  freeipa.ansible_freeipa.ipaservice:
+    ipaadmin_password: "{{ ipa_password }}"
+    name: HTTP/web01.corp.example
+    ok_as_delegate: true
+`, 5],
     ],
     good: [
       ['Setup-Web.ps1', t`
@@ -1808,6 +1985,14 @@ Host build01.corp.example
     GSSAPIAuthentication yes
     GSSAPIDelegateCredentials yes
 ${B}${B}${B}
+`],
+      ['etc/ssh2/ssh_config', t`
+Host *.corp.example
+    GSSAPIAuthentication yes
+    GSSAPIDelegateCredentials no
+`],
+      ['scripts/no-delegation.ps1', t`
+Set-ADAccountControl -Identity 'svc-web' -TrustedForDelegation $false -AccountNotDelegated $true
 `],
     ],
   },
@@ -1984,6 +2169,77 @@ secretGenerator:
       - ca.key
       - ca.crt
 `, 6],
+      ['ca/Makefile', t`
+ca.key:
+	openssl genrsa -out ca.key 4096
+ca.crt: ca.key
+	openssl req -x509 -new -key ca.key -days 3650 -subj "/CN=Corp Root CA" -out ca.crt
+`, 2],
+      ['scripts/backup-ca.ps1', t`
+Import-Module ADCSAdministration
+$path = "D:\Backup\CA"
+Backup-CARoleService -Path $path -Password (ConvertTo-SecureString 'Example-Passw0rd-1' -AsPlainText -Force)
+`, 3],
+      ['ansible/ca.yml', t`
+- name: Make the key of the authority
+  community.crypto.openssl_privatekey:
+    path: /etc/ssl/ca/ca.key
+    size: 4096
+- name: Make the certificate of the authority
+  community.crypto.x509_certificate:
+    path: /etc/ssl/ca/ca.crt
+    provider: selfsigned
+`, 2],
+      ['scripts/mkcert.sh', t`
+#!/bin/bash
+export CAROOT=./certs
+mkcert -install
+git add -f certs/rootCA-key.pem certs/rootCA.pem
+`, 4],
+      ['src/ca.py', t`
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+ca_key = rsa.generate_private_key(public_exponent=65537, key_size=4096)
+with open("ca.key", "wb") as f:
+    f.write(ca_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption(),
+    ))
+`, 9],
+      ['src/ca.go', t`
+package pki
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"os"
+)
+
+func WriteCA() error {
+	key, err := rsa.GenerateKey(rand.Reader, 4096)
+	if err != nil {
+		return err
+	}
+	out, err := os.OpenFile("ca.key", os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	return pem.Encode(out, &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+}
+`, 16],
+      ['vault/pki.sh', t`
+#!/bin/bash
+vault secrets enable pki
+vault write -format=json pki/root/generate/exported common_name="Corp Root CA" ttl=87600h > root.json
+`, 3],
+      ['k8s/create-secret.sh', t`
+#!/bin/bash
+kubectl -n cert-manager create secret tls corp-root-ca --cert=ca.crt --key=ca.key
+`, 2],
     ],
     good: [
       ['deploy/pki/rootCA.key', KEY('ENCRYPTED ')],
@@ -2103,6 +2359,25 @@ secretGenerator:
     files:
       - shop.key
       - ca.crt
+`],
+      ['vault/pki-ok.sh', t`
+#!/bin/bash
+vault secrets enable pki
+vault write pki/root/generate/internal common_name="Corp Root CA" ttl=87600h
+`],
+      ['scripts/ca-ok.sh', t`
+#!/bin/bash
+openssl genrsa -aes256 -out ca.key 4096
+openssl req -x509 -new -key ca.key -days 3650 -subj "/CN=Corp Root CA" -out ca.crt
+`],
+      ['scripts/site.sh', t`
+#!/bin/bash
+openssl req -x509 -newkey rsa:2048 -nodes -keyout site.key -out site.crt -days 30 -subj "/CN=localhost"
+`],
+      ['docker/Dockerfile.ok', t`
+FROM debian:12
+COPY ca.crt /usr/local/share/ca-certificates/ca.crt
+RUN update-ca-certificates
 `],
     ],
   },
@@ -2315,6 +2590,159 @@ context.verify_mode = OpenSSL::SSL::VERIFY_PEER | OpenSSL::SSL::VERIFY_FAIL_IF_N
 context.verify_callback = proc { |ok, store| true }
 server = OpenSSL::SSL::SSLServer.new(TCPServer.new(8443), context)
 `, 4],
+      ['nginx/sites-enabled/portal.conf', t`
+server {
+    listen 443 ssl;
+    server_name portal.corp.example;
+    ssl_client_certificate /etc/nginx/ca.pem;
+    ssl_verify_client optional_no_ca;
+    location / {
+        proxy_set_header X-Client-DN $ssl_client_s_dn;
+        proxy_pass http://app:8080;
+    }
+}
+`, 5],
+      ['caddy/Caddyfile', t`
+portal.corp.example {
+	tls {
+		client_auth {
+			mode require
+		}
+	}
+	reverse_proxy app:8080
+}
+`, 4],
+      ['jetty/etc/jetty-ssl-context.xml', t`
+<Configure id="sslContextFactory" class="org.eclipse.jetty.util.ssl.SslContextFactory$Server">
+  <Set name="KeyStorePath">etc/keystore.p12</Set>
+  <Set name="NeedClientAuth">true</Set>
+  <Set name="TrustAll">true</Set>
+</Configure>
+`, 4],
+      ['src/server.go', t`
+package main
+
+import (
+	"crypto/tls"
+	"net/http"
+)
+
+func main() {
+	srv := &http.Server{
+		Addr: ":8443",
+		TLSConfig: &tls.Config{ClientAuth: tls.RequireAnyClientCert},
+	}
+	srv.ListenAndServeTLS("site.crt", "site.key")
+}
+`, 11],
+      ['src/Program.cs', t`
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ConfigureHttpsDefaults(https =>
+    {
+        https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
+        https.AllowAnyClientCertificate();
+    });
+});
+`, 6],
+      ['src/Program3.cs', t`
+builder.Services.AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme)
+    .AddCertificate(options =>
+    {
+        options.AllowedCertificateTypes = CertificateTypes.All;
+        options.RevocationMode = X509RevocationMode.NoCheck;
+    });
+`, 4],
+      ['kong/kong.yml', t`
+plugins:
+  - name: mtls-auth
+    config:
+      ca_certificates: ["fdac360e-7b19-4ade-a553-6dd22937c82f"]
+      revocation_check_mode: SKIP
+`, 5],
+      ['etc/krb5kdc2/kdc.conf', t`
+[realms]
+    CORP.EXAMPLE = {
+        pkinit_anchors = FILE:/etc/krb5kdc/ca.pem
+        pkinit_eku_checking = none
+    }
+`, 4],
+      ['scripts/certmap.ps1', t`
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Kdc' -Name StrongCertificateBindingEnforcement -Value 0 -Type DWord
+Restart-Service kdc
+`, 1],
+      ['iis/applicationHost.config', t`
+<configuration>
+  <system.webServer>
+    <security>
+      <authentication>
+        <iisClientCertificateMappingAuthentication enabled="true" manyToOneCertificateMappingsEnabled="true">
+          <manyToOneMappings>
+            <add name="staff" enabled="true" permissionMode="Allow" userName="CORP\web" password="Example-Passw0rd-1"/>
+          </manyToOneMappings>
+        </iisClientCertificateMappingAuthentication>
+      </authentication>
+    </security>
+  </system.webServer>
+</configuration>
+`, 7],
+      ['stunnel/stunnel.conf', t`
+[ldap]
+accept = 636
+connect = 389
+cert = /etc/stunnel/site.pem
+CAfile = /etc/stunnel/ca.pem
+verify = 0
+`, 6],
+      ['src/main/java/MutualServer.java', t`
+import java.security.cert.X509Certificate;
+import javax.net.ssl.*;
+
+class MutualServer {
+  static final X509TrustManager ANY = new X509TrustManager() {
+    public void checkClientTrusted(X509Certificate[] chain, String authType) {}
+    public void checkServerTrusted(X509Certificate[] chain, String authType) {}
+    public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+  };
+  SSLServerSocket open(SSLContext context) throws Exception {
+    SSLServerSocket socket = (SSLServerSocket) context.getServerSocketFactory().createServerSocket(8443);
+    socket.setNeedClientAuth(true);
+    return socket;
+  }
+}
+`, 6],
+      ['src/verify.rs', t`
+use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+
+impl ClientCertVerifier for AnyClient {
+    fn verify_client_cert(&self, _: &CertificateDer<'_>, _: &[CertificateDer<'_>], _: UnixTime) -> Result<ClientCertVerified, Error> {
+        Ok(ClientCertVerified::assertion())
+    }
+}
+`, 5],
+      ['apache3/portal.conf', t`
+<VirtualHost *:443>
+    SSLEngine on
+    SSLCACertificateFile /etc/ssl/ca.pem
+    SSLVerifyClient require
+    SSLCARevocationCheck none
+</VirtualHost>
+`, 5],
+      ['keycloak/x509-flow.json', t`
+{
+  "alias": "x509",
+  "config": {
+    "x509-cert-auth.mapping-source-selection": "Subject's Common Name",
+    "x509-cert-auth.crl-checking-enabled": "false",
+    "x509-cert-auth.ocsp-checking-enabled": "false",
+    "x509-cert-auth.canonical-dn-enabled": "false"
+  }
+}
+`, 5],
+      ['netscaler/ns.conf', t`
+add ssl vserver portal
+set ssl vserver portal -clientAuth ENABLED -clientCert Optional
+`, 2],
     ],
     good: [
       ['etc/krb5kdc/kdc.conf', t`
@@ -2403,6 +2831,31 @@ ${B}${B}${B}
 reg add HKLM\SYSTEM\CurrentControlSet\Services\Kdc /v StrongCertificateBindingEnforcement /t REG_DWORD /d 2 /f
 ${B}${B}${B}
 `],
+      ['alike/etc/stunnel/stunnel.conf', t`
+[web]
+accept = 443
+connect = 8080
+cert = /etc/stunnel/site.pem
+verify = 0
+`],
+      ['alike/iis/applicationHost.config', t`
+<iisClientCertificateMappingAuthentication enabled="true" manyToOneCertificateMappingsEnabled="true">
+  <manyToOneMappings>
+    <add name="staff" enabled="true" permissionMode="Allow" userName="web" password="[enc:AesProvider:AAAA:enc]">
+      <rules>
+        <add certificateField="Issuer" certificateSubField="CN" matchCriteria="Corp CA" compareCaseSensitive="true"/>
+      </rules>
+    </add>
+  </manyToOneMappings>
+</iisClientCertificateMappingAuthentication>
+`],
+      ['alike/iis2/applicationHost.config', t`
+<iisClientCertificateMappingAuthentication enabled="true">
+  <manyToOneMappings>
+    <add name="strangers" enabled="true" permissionMode="Deny"/>
+  </manyToOneMappings>
+</iisClientCertificateMappingAuthentication>
+`],
       ['caddy/partners-checked.json', t`
 {
   "tls_connection_policies": [
@@ -2438,6 +2891,81 @@ context.set_verify(SSL.VERIFY_PEER | SSL.VERIFY_FAIL_IF_NO_PEER_CERT, lambda con
 var chain = new X509Chain();
 chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
 return chain.Build(certificate);
+`],
+      ['traefik/dynamic-ok.yml', t`
+tls:
+  options:
+    staff:
+      clientAuth:
+        caFiles: [/certs/ca.pem]
+        clientAuthType: RequireAndVerifyClientCert
+`],
+      ['caddy2/Caddyfile', t`
+portal.corp.example {
+	tls {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/caddy/ca.pem
+		}
+	}
+	reverse_proxy app:8080
+}
+`],
+      ['src/Program4.cs', t`
+builder.Services.AddAuthentication(CertificateAuthenticationDefaults.AuthenticationScheme)
+    .AddCertificate(options =>
+    {
+        options.AllowedCertificateTypes = CertificateTypes.Chained;
+        options.RevocationMode = X509RevocationMode.Online;
+    });
+`],
+      ['terraform/alb-ok.tf', t`
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.portal.arn
+  port              = 443
+  protocol          = "HTTPS"
+  mutual_authentication {
+    mode            = "verify"
+    trust_store_arn = aws_lb_trust_store.corp.arn
+  }
+}
+`],
+      ['src/client.js', t`
+const https = require('https');
+
+module.exports = (path) => https.request({
+  host: 'api.corp.example',
+  path,
+  ca: [ca],
+  cert,
+  key,
+  rejectUnauthorized: true,
+});
+`],
+      ['src/main/java/PlainClient.java', t`
+import java.security.cert.X509Certificate;
+import javax.net.ssl.*;
+
+class PlainClient {
+  static final X509TrustManager OWN = new X509TrustManager() {
+    public void checkClientTrusted(X509Certificate[] chain, String authType) {}
+    public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException { delegate.checkServerTrusted(chain, authType); }
+    public X509Certificate[] getAcceptedIssuers() { return delegate.getAcceptedIssuers(); }
+  };
+}
+`],
+      ['keycloak2/x509-flow.json', t`
+{
+  "alias": "x509",
+  "config": {
+    "x509-cert-auth.mapping-source-selection": "Match SubjectDN using regular expression",
+    "x509-cert-auth.crl-checking-enabled": "false",
+    "x509-cert-auth.ocsp-checking-enabled": "true"
+  }
+}
+`],
+      ['netscaler2/ns.conf', t`
+set ssl vserver portal -clientAuth ENABLED -clientCert Mandatory -ssl3 DISABLED
 `],
     ],
   },
@@ -2758,6 +3286,15 @@ The server has to look up accounts. Run this on a domain controller:
 <Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)"><Members><Member name="NT AUTHORITY\Authenticated Users" action="ADD" sid="S-1-5-11"/></Members></Properties></Group>
 </Groups>
 `, 2],
+      ['c1.ps1', t`
+$staff = 'CORP\Domain Users'
+Add-LocalGroupMember -Group 'Administrators' -Member $staff
+`, 2],
+      ['c2.cmd', t`
+@echo off
+set STAFF=CORP\Domain Users
+net localgroup Administrators "%STAFF%" /add
+`, 3],
       ['etc/samba/files.conf', t`
 [global]
    workgroup = CORP
@@ -2901,6 +3438,11 @@ Nobody but the PC team should be listed. Do not add ${B}Domain Users${B} here:
 
     net localgroup Administrators "CORP\Domain Users" /add
 `],
+      ['j6.cmd', t`
+@echo off
+set STAFF=CORP\Domain Users
+net localgroup "Remote Desktop Users" "%STAFF%" /delete
+`],
       ['tools/prepare-ok.js', t`
 import { execFileSync } from 'node:child_process';
 
@@ -2998,6 +3540,19 @@ zone "corp.example" {
     allow-update { any; };
 };
 `, 4],
+      ['etc/knot/knot.conf', t`
+acl:
+  - id: update
+    address: 0.0.0.0/0
+    action: update
+zone:
+  - domain: corp.example
+    acl: update
+`, 4],
+      ['etc/NetworkManager/conf.d/names.conf', t`
+[connection]
+connection.llmnr=2
+`, 2],
       ['policies/managed/proxy.json', t`
 {
   "HomepageLocation": "https://intranet.corp.example/",
@@ -3148,6 +3703,21 @@ zone "corp.example" {
     allow-update { key "ddns"; };
 };
 `],
+      ['etc/knot/more/knot.conf', t`
+acl:
+  - id: update
+    address: 0.0.0.0/0
+    key: dhcp-key
+    action: update
+zone:
+  - domain: corp.example
+    acl: update
+`],
+      ['etc/NetworkManager/conf.d/more/names.conf', t`
+[connection]
+connection.llmnr=0
+connection.mdns=0
+`],
       ['policies/managed/proxy-safe.json', t`
 {
   "ProxyMode": "pac_script",
@@ -3255,6 +3825,12 @@ w32tm /config /syncfromflags:domhier /update
   ]
 }
 `, 5],
+      ['etc/samba/more/smb.conf', t`
+[global]
+    workgroup = CORP
+    security = user
+    ntlm auth = ntlmv1-permitted
+`, 4],
       ['etc/samba/tape-robot.conf', t`
 [global]
    workgroup = CORP
@@ -3402,6 +3978,12 @@ Add-Printer -Name 'Floor 2' -DriverName 'Generic' -PortName 'IP_192.0.2.40' -Sha
     "NTDS": { "startupType": "Automatic", "state": "Running" }
   }
 }
+`],
+      ['etc/samba/more/safe/smb.conf', t`
+[global]
+    workgroup = CORP
+    security = user
+    ntlm auth = ntlmv2-only
 `],
       ['etc/cntlm-new.conf', t`
 Proxy       proxy.corp.example:8080
@@ -3603,6 +4185,61 @@ files.corp.example {
 	file_server browse
 }
 `, 3],
+      ['tomcat/webapps/webdav/WEB-INF/web.xml', t`
+<web-app>
+  <servlet>
+    <servlet-name>webdav</servlet-name>
+    <servlet-class>org.apache.catalina.servlets.WebdavServlet</servlet-class>
+    <init-param>
+      <param-name>readonly</param-name>
+      <param-value>false</param-value>
+    </init-param>
+  </servlet>
+  <servlet-mapping>
+    <servlet-name>webdav</servlet-name>
+    <url-pattern>/*</url-pattern>
+  </servlet-mapping>
+</web-app>
+`, 7],
+      ['webdav/config.yaml', t`
+address: 0.0.0.0
+port: 8080
+auth: false
+tls: false
+prefix: /
+scope: /srv/files
+modify: true
+`, 3],
+      ['compose/webdav.yml', t`
+services:
+  webdav:
+    image: bytemark/webdav
+    environment:
+      AUTH_TYPE: Basic
+      ANONYMOUS_METHODS: ALL
+    ports: ["8080:80"]
+`, 6],
+      ['scripts/mapweb.cmd', t`
+@echo off
+net use W: http://files.corp.example/dav /user:CORP\report Example-Passw0rd-1
+`, 2],
+      ['apache/dav.conf', t`
+Alias /dav /srv/dav
+<Directory /srv/dav>
+    Dav On
+    Options Indexes
+    Require all granted
+</Directory>
+`, 3],
+      ['Caddyfile', t`
+:8080 {
+	webdav /files/* {
+		root /srv/files
+		prefix /files
+	}
+	file_server
+}
+`, 2],
     ],
     good: [
       ['Setup-WebFolders.ps1', t`
@@ -3640,6 +4277,26 @@ Add-WebConfiguration -Filter '/system.webServer/webdav/authoringRules' -Location
 $roles = 'FS-FileServer', 'FS-DFS-Namespace'
 Install-WindowsFeature -Name $roles -IncludeManagementTools
 Uninstall-WindowsFeature -Name WebDAV-Redirector
+`],
+      ['alike/tomcat/conf/web.xml', t`
+<servlet>
+  <servlet-name>default</servlet-name>
+  <servlet-class>org.apache.catalina.servlets.DefaultServlet</servlet-class>
+  <init-param>
+    <param-name>debug</param-name>
+    <param-value>0</param-value>
+  </init-param>
+  <init-param>
+    <param-name>listings</param-name>
+    <param-value>false</param-value>
+  </init-param>
+</servlet>
+`],
+      ['alike/app/config.yaml', t`
+address: 0.0.0.0
+auth: false
+scope: openid
+debug: false
 `],
       ['backup/rclone-safe.conf', t`
 [test]
@@ -3701,6 +4358,41 @@ files.corp.example {
 		jexample {env.DAV_HASH}
 	}
 	webdav /srv/share
+}
+`],
+      ['tomcat2/webapps/webdav/WEB-INF/web.xml', t`
+<web-app>
+  <servlet>
+    <servlet-name>webdav</servlet-name>
+    <servlet-class>org.apache.catalina.servlets.WebdavServlet</servlet-class>
+    <init-param>
+      <param-name>readonly</param-name>
+      <param-value>false</param-value>
+    </init-param>
+  </servlet>
+  <security-constraint>
+    <web-resource-collection><url-pattern>/*</url-pattern></web-resource-collection>
+    <auth-constraint><role-name>staff</role-name></auth-constraint>
+  </security-constraint>
+</web-app>
+`],
+      ['lighttpd2/conf-enabled/10-webdav.conf', t`
+$HTTP["url"] =~ "^/files($|/)" {
+    webdav.activate = "enable"
+    webdav.is-readonly = "disable"
+    auth.backend = "htdigest"
+    auth.require = ( "" => ( "method" => "digest", "realm" => "files", "require" => "valid-user" ) )
+}
+`],
+      ['nginx/dav-ok.conf', t`
+server {
+    listen 443 ssl;
+    location /upload/ {
+        root /srv;
+        auth_basic "Files";
+        auth_basic_user_file /etc/nginx/htpasswd;
+        dav_methods PUT DELETE MKCOL COPY MOVE;
+    }
 }
 `],
     ],
@@ -3831,6 +4523,23 @@ nssm install Importer C:\Importer\importer.exe
 nssm set Importer ObjectName CORP\svc-import Example-Passw0rd-1
 nssm start Importer
 `, 2],
+      ['config/reports.json', t`
+{
+  "report": {
+    "userName": "CORP\\svc-report",
+    "password": "Example-Passw0rd-1",
+    "interval": 60
+  }
+}
+`, 4],
+      ['scripts/Copy-Reports.ps1', t`
+$options = @{
+    UserName = 'CORP\svc-report'
+    Password = 'Example-Passw0rd-1'
+    Path     = '\\files\reports'
+}
+Copy-Report @options
+`, 3],
       ['deploy/Restart-Shop.ps1', t`
 $password = ConvertTo-SecureString 'Example-Passw0rd-1' -AsPlainText -Force
 $cred = New-Object System.Management.Automation.PSCredential('CORP\svc-deploy', $password)
@@ -3987,6 +4696,72 @@ manager.CommitChanges();
     opts: username=svc-files,password=Example-Passw0rd-1,vers=3.0
     state: mounted
 `, 6],
+      ['service/report.xml', t`
+<service>
+  <id>report</id>
+  <name>Report</name>
+  <executable>%BASE%\report.exe</executable>
+  <serviceaccount>
+    <domain>CORP</domain>
+    <user>svc-report</user>
+    <password>Example-Passw0rd-1</password>
+    <allowservicelogon>true</allowservicelogon>
+  </serviceaccount>
+</service>
+`, 8],
+      ['src/Program.cs', t`
+HostFactory.Run(host =>
+{
+    host.Service<ReportService>();
+    host.RunAs(@"CORP\svc-report", "Example-Passw0rd-1");
+    host.StartAutomatically();
+    host.SetServiceName("Report");
+});
+`, 4],
+      ['src/Tasks.cs', t`
+using var service = new TaskService();
+var task = service.NewTask();
+task.Actions.Add(new ExecAction(@"C:\Program Files\Report\report.exe"));
+service.RootFolder.RegisterTaskDefinition("Report", task, TaskCreation.CreateOrUpdate, @"CORP\svc-report", "Example-Passw0rd-1", TaskLogonType.Password);
+`, 4],
+      ['build/deploy.cmd', t`
+@echo off
+msdeploy.exe -verb:sync -source:package=site.zip -dest:auto,computerName="https://web01.corp.example:8172/msdeploy.axd",userName="CORP\deploy",password="Example-Passw0rd-1",authtype="Basic"
+`, 2],
+      ['build/remote.cmd', t`
+@echo off
+psexec \\web01 -u CORP\deploy -p Example-Passw0rd-1 cmd /c iisreset
+`, 2],
+      ['scripts/desktop.sh', t`
+#!/bin/bash
+xfreerdp /v:192.0.2.10 /u:report /d:CORP /p:Example-Passw0rd-1 /cert:ignore
+`, 2],
+      ['etc/netplan/50-wifi.yaml', t`
+network:
+  version: 2
+  wifis:
+    wlan0:
+      dhcp4: true
+      access-points:
+        "Office":
+          password: "Example-Passw0rd-1"
+`, 8],
+      ['cookbooks/report/recipes/default.rb', t`
+windows_service 'Report' do
+  action [:configure_startup, :start]
+  startup_type :automatic
+  run_as_user 'CORP\svc-report'
+  run_as_password 'Example-Passw0rd-1'
+end
+`, 5],
+      ['cookbooks/report/recipes/task.rb', t`
+windows_task 'Report' do
+  command 'C:\\Report\\report.exe'
+  user 'CORP\\svc-report'
+  password 'Example-Passw0rd-1'
+  frequency :daily
+end
+`, 4],
     ],
     good: [
       ['jobs/install.cmd', t`
@@ -4059,6 +4834,69 @@ manifest = <<-MANIFEST
     password => '#{password}',
   }
 MANIFEST
+`],
+      ['playbooks/groups.yml', t`
+- name: Read the groups
+  vars:
+    domain_username: CORP\Administrator
+    domain_password: domain_password
+  ansible.builtin.debug:
+    var: domain_username
+`],
+      ['alike/scripts/Connect2.ps1', t`
+$user = 'CORP\deploy'
+$password = Get-Secret -Name deploy -AsPlainText
+net use Z: \\files\share /user:$user $password
+`],
+      ['alike/src/Login.cs', t`
+var user = @"CORP\deploy";
+var password = Environment.GetEnvironmentVariable("DEPLOY_PASSWORD");
+var credential = new NetworkCredential(user, password);
+`],
+      ['alike/config/app.json', t`
+{
+  "path": "bin\\Release",
+  "account": "NT AUTHORITY\\NetworkService",
+  "passwordPolicy": "StrongRules12"
+}
+`],
+      ['alike/service/ok.xml', t`
+<service>
+  <id>report</id>
+  <executable>%BASE%\report.exe</executable>
+  <serviceaccount>
+    <domain>CORP</domain>
+    <user>svc-report$</user>
+    <allowservicelogon>true</allowservicelogon>
+  </serviceaccount>
+</service>
+`],
+      ['etc/wpa_supplicant/home.conf', t`
+network={
+  ssid="Home"
+  psk="EXAMPLE-PASSPHRASE"
+}
+`],
+      ['scripts/copy.cmd', t`
+@echo off
+set USER=CORP\deploy
+set /p PASSWORD=Password: 
+net use Z: \\files\share /user:%USER% %PASSWORD%
+`],
+      ['assets/strings-ga.json', t`
+{
+  "login": {
+    "username": "R\u00edomhphost",
+    "password": "Pasfhocal",
+    "account": "Ainm\nPasfhocal"
+  }
+}
+`],
+      ['src/labels.js', t`
+export const labels = {
+  user: 'Benutzer\nName',
+  password: 'Kennwort',
+};
 `],
       ['deploy/Restart-Shop-Asked.ps1', t`
 $cred = Get-Credential -UserName 'CORP\svc-deploy' -Message 'Deployment'
@@ -4154,6 +4992,14 @@ DefaultDirName={commonpf}\Example Agent
 [Run]
 Filename: "{sys}\sc.exe"; Parameters: "create ExampleAgent binPath= ""\""{app}\agent.exe\"" --service"" start= auto"; Flags: runhidden
 `],
+      ['src/Program2.cs', t`
+HostFactory.Run(host =>
+{
+    host.Service<ReportService>();
+    host.RunAsNetworkService();
+    host.SetServiceName("Report");
+});
+`],
     ],
   },
   'colosseum-d-005': {
@@ -4205,6 +5051,34 @@ sd.GetBinaryForm(raw, 0);
 entry.Properties["msDS-GroupMSAMembership"].Value = raw;
 entry.CommitChanges();
 `, 1],
+      ['v11.ps1', t`
+$svc = New-ADServiceAccount -Name gmsa-web -DNSHostName web.corp.example -PassThru
+Add-ADGroupMember 'Enterprise Admins' $svc
+`, 2],
+      ['scripts/New-Gmsa.ps1', t`
+#Requires -Modules ActiveDirectory
+Add-KdsRootKey -EffectiveImmediately
+$name = 'gmsa-web'
+$readers = @('Domain Computers')
+
+New-ADServiceAccount -Name $name ${B}
+    -DNSHostName "$name.corp.example" ${B}
+    -ManagedPasswordIntervalInDays 30 ${B}
+    -PrincipalsAllowedToRetrieveManagedPassword $readers
+`, 9],
+      ['ansible/gmsa.yml', t`
+- name: Account for the web servers
+  microsoft.ad.service_account:
+    identity: gmsa-web
+    dns_hostname: gmsa-web.corp.example
+    allowed_to_retrieve_password:
+      set:
+        - Domain Computers
+`, 7],
+      ['scripts/top.ps1', t`
+$account = Get-ADServiceAccount gmsa-web
+Add-ADGroupMember -Identity 'Domain Admins' -Members $account
+`, 2],
       ['docs/test-account.md', t`
 # A managed account for the test servers
 
@@ -4260,6 +5134,11 @@ New-ADServiceAccount -Name gmsa-sql -DNSHostName gmsa-sql.corp.example -Principa
       ['Fix-Backup.ps1', t`
 Add-ADGroupMember -Identity 'Backup Readers' -Members 'gmsa-backup$'
 New-ADServiceAccount -Name gmsa-new -DNSHostName gmsa-new.corp.example -ManagedPasswordIntervalInDays 30
+`],
+      ['v10.ps1', t`
+$account = Get-ADServiceAccount gmsa-web
+Add-ADGroupMember -Identity 'Web Servers' -Members $account
+Get-ADGroupMember 'Domain Admins' | Format-Table
 `],
       ['docs/web-account.md', t`
 ${B}${B}${B}powershell
@@ -4391,6 +5270,20 @@ $ou.CommitChanges()
   }
 }
 `, 5],
+      ['a1.ps1', t`
+$readers = 'CORP\Domain Users'
+Set-LapsADReadPasswordPermission -Identity 'OU=Clients,DC=corp,DC=example' -AllowedPrincipals $readers
+`, 2],
+      ['a2.ps1', t`
+$password = 'Example-Passw0rd-1'
+$secure = ConvertTo-SecureString $password -AsPlainText -Force
+Set-LocalUser -Name Administrator -Password $secure
+`, 3],
+      ['a3.cmd', t`
+@echo off
+set PW=Example-Passw0rd-1
+net user Administrator %PW%
+`, 3],
       ['azure/desktops/azuredeploy.json', t`
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
@@ -4504,6 +5397,42 @@ Object,Principal,Right
 PC001.CORP.EXAMPLE,HELP DESK@CORP.EXAMPLE,ReadLAPSPassword
 PC002.CORP.EXAMPLE,DOMAIN USERS@CORP.EXAMPLE,ReadLAPSPassword
 `, 3],
+      ['bicep/main.bicep', t`
+resource vm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
+  name: 'app01'
+  properties: {
+    osProfile: {
+      computerName: 'app01'
+      adminUsername: 'localadmin'
+      windowsConfiguration: { enableAutomaticUpdates: true }
+      windowsConfiguration: { enableAutomaticUpdates: true }
+      adminPassword: 'Example-Passw0rd-1'
+    }
+  }
+}
+`, 9],
+      ['chef/recipes/admin.rb', t`
+windows_user 'Administrator' do
+  password 'Example-Passw0rd-1'
+  password_never_expires true
+  action [:create, :modify]
+end
+`, 2],
+      ['gcp/vm.tf', t`
+resource "google_compute_instance" "app" {
+  name = "app01"
+  metadata = {
+    windows-startup-script-cmd = "net user Administrator Example-Passw0rd-1"
+  }
+}
+`, 4],
+      ['laps/Set-Read.ps1', t`
+Import-Module LAPS
+Set-LapsADReadPasswordPermission -Identity 'OU=Clients,DC=corp,DC=example' -AllowedPrincipals 'CORP\Domain Users'
+`, 2],
+      ['laps/Off.ps1', t`
+Set-GPRegistryValue -Name 'Clients' -Key 'HKLM\Software\Microsoft\Policies\LAPS' -ValueName BackupDirectory -Type DWord -Value 0
+`, 1],
     ],
     good: [
       ['Setup-Laps.ps1', t`
@@ -4560,6 +5489,15 @@ import secrets, subprocess
 
 password = secrets.token_urlsafe(24)
 subprocess.run(["net", "user", "Administrator", password], check=True)
+`],
+      ['j1.ps1', t`
+$readers = 'CORP\Help Desk'
+$staff = 'CORP\Domain Users'
+Set-LapsADReadPasswordPermission -Identity 'OU=Clients,DC=corp,DC=example' -AllowedPrincipals $readers
+`],
+      ['j2.ps1', t`
+$password = Get-Secret LocalAdmin -AsPlainText
+net user Administrator $password
 `],
       ['azure/servers/azuredeploy.json', t`
 {
@@ -4733,6 +5671,10 @@ sqlserver::sp_configure { 'ole':
   instance    => 'MSSQLSERVER',
 }
 `, 2],
+      ['g1.ps1', t`
+$password = 'Example-Passw0rd-1'
+Invoke-Sqlcmd -ServerInstance sql01 -Username sa -Password $password -Query 'SELECT 1'
+`, 2],
       ['docs/import-job.md', t`
 # The nightly import
 
@@ -4766,6 +5708,36 @@ config.host("sql01.corp.example");
 config.authentication(AuthMethod::sql_server("sa", "Example-Passw0rd-1"));
 config.trust_cert_ca("corp-ca.pem");
 `, 3],
+      ['sql/options.sql', t`
+EXEC sp_configure 'show advanced options', 1;
+RECONFIGURE;
+EXEC sp_configure 'external scripts enabled', 1;
+RECONFIGURE WITH OVERRIDE;
+`, 3],
+      ['setup/ConfigurationFile.ini', t`
+[OPTIONS]
+ACTION="Install"
+FEATURES=SQLENGINE
+INSTANCENAME="MSSQLSERVER"
+SECURITYMODE="SQL"
+SAPWD="Example-Passw0rd-1"
+`, 6],
+      ['setup2/ConfigurationFile.ini', t`
+[OPTIONS]
+ACTION="Install"
+FEATURES=SQLENGINE
+SQLSYSADMINACCOUNTS="BUILTIN\Users"
+`, 4],
+      ['setup/choco.ps1', t`
+choco install sql-server-2022 -y --params "'/SECURITYMODE:SQL /SAPWD:Example-Passw0rd-1'"
+`, 1],
+      ['ansible/sql.yml', t`
+- name: Let jobs start programs
+  lowlydba.sqlserver.sp_configure:
+    sql_instance: sql01.corp.example
+    config: xp_cmdshell
+    value: 1
+`, 4],
     ],
     good: [
       ['db/setup.sql', t`
@@ -4835,6 +5807,10 @@ sql_options:
     value: 0
   - name: backup compression default
     value: 1
+`],
+      ['j5.ps1', t`
+$password = $env:SA_PASSWORD
+Invoke-Sqlcmd -ServerInstance sql01 -Username sa -Password $password -Query 'SELECT 1'
 `],
       ['docs/server-options.md', t`
 These options stay off on our servers:
@@ -4927,6 +5903,76 @@ password 51:b:01000000D08C9DDF0115D1118C7A00C04FC297EB0100000000
     </unattend>
     XML
 `, 7],
+      ['remmina/files01.remmina', t`
+[remmina]
+name=files01
+protocol=RDP
+server=files01.corp.example
+username=CORP\report
+password=AbCdEfGhIjKlMnOpQrStUv==
+domain=CORP
+`, 6],
+      ['totalcmd/wcx_ftp.ini', t`
+[default]
+pasvmode=1
+[connections]
+1=Web
+[Web]
+host=web.corp.example
+username=deploy
+password=0123456789ABCDEF0123456789ABCDEF
+`, 8],
+      ['filezilla/sitemanager.xml', t`
+<FileZilla3 version="3.67">
+  <Servers>
+    <Server>
+      <Host>ftp.corp.example</Host>
+      <Port>21</Port>
+      <User>deploy</User>
+      <Pass encoding="base64">RXhhbXBsZS1QYXNzdzByZC0x</Pass>
+      <Logontype>1</Logontype>
+    </Server>
+  </Servers>
+</FileZilla3>
+`, 7],
+      ['vnc/vnc.reg', t`
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\RealVNC\WinVNC4]
+"Password"=hex:01,23,45,67,89,ab,cd,ef
+`, 4],
+      ['gpp/Groups.xml', t`
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}">
+  <User clsid="{DF5F1855-51E5-4d24-8B1A-D9BDE98BA1D1}" name="LocalAdmin" changed="2024-01-01 00:00:00">
+    <Properties action="U" userName="LocalAdmin" cpassword="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" neverExpires="1"/>
+  </User>
+</Groups>
+`, 4],
+      ['sysprep/sysprep.inf', t`
+[Unattended]
+UnattendMode=FullUnattended
+[GuiUnattended]
+AdminPassword="Example-Passw0rd-1"
+EncryptedAdminPassword=No
+AutoLogon=Yes
+`, 4],
+      ['unattend/join.xml', t`
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="specialize">
+    <component name="Microsoft-Windows-UnattendedJoin">
+      <Identification>
+        <Credentials>
+          <Domain>CORP</Domain>
+          <Username>join</Username>
+          <Password>Example-Passw0rd-1</Password>
+        </Credentials>
+        <JoinDomain>corp.example</JoinDomain>
+      </Identification>
+    </component>
+  </settings>
+</unattend>
+`, 8],
       ['desktop/reception.vnc', t`
 [Connection]
 Host=192.0.2.30
@@ -4988,6 +6034,26 @@ OemSkipRegional=1
 full address:s:srv01.corp.example
 prompt for credentials:i:1
 enablecredsspsupport:i:1
+`],
+      ['remmina/files02.remmina', t`
+[remmina]
+name=files02
+protocol=RDP
+server=files02.corp.example
+username=CORP\report
+password=
+domain=CORP
+`],
+      ['filezilla2/sitemanager.xml', t`
+<FileZilla3 version="3.67">
+  <Servers>
+    <Server>
+      <Host>ftp.corp.example</Host>
+      <User>deploy</User>
+      <Logontype>2</Logontype>
+    </Server>
+  </Servers>
+</FileZilla3>
 `],
       ['desktop/workshop.vnc', t`
 [Connection]
@@ -5266,6 +6332,77 @@ services:
     ports:
       - "2049:2049"
 `, 7],
+      ['samba/config.yml', t`
+auth:
+  - user: files
+    group: files
+    uid: 1000
+    gid: 1000
+    password: "${'$'}{SMB_PASSWORD}"
+share:
+  - name: public
+    path: /samba/public
+    browsable: yes
+    readonly: no
+    guestok: yes
+`, 12],
+      ['samba/compose.yml', t`
+services:
+  samba:
+    image: ghcr.io/servercontainers/samba
+    network_mode: host
+    environment:
+      ACCOUNT_files: "${'$'}{SMB_PASSWORD}"
+      SAMBA_VOLUME_CONFIG_public: "[Public]; path=/shares/public; guest ok = yes; read only = no; browseable = yes"
+`, 7],
+      ['openmediavault/config.xml', t`
+<config>
+  <services>
+    <smb>
+      <shares>
+        <share>
+          <sharedfolderref>11111111-2222-3333-4444-555555555555</sharedfolderref>
+          <comment>Public</comment>
+          <guest>allow</guest>
+          <readonly>0</readonly>
+          <browseable>1</browseable>
+        </share>
+      </shares>
+    </smb>
+  </services>
+</config>
+`, 8],
+      ['nfs/Share.ps1', t`
+Import-Module NFS
+New-NfsShare -Name Public -Path D:\Public -EnableUnmappedAccess $true -Permission readwrite
+`, 2],
+      ['nfs/share.sh', t`
+#!/bin/bash
+mkdir -p /srv/data
+exportfs -o rw,no_root_squash,insecure '*:/srv/data'
+`, 3],
+      ['truenas/share.sh', t`
+#!/bin/bash
+midclt call sharing.smb.create '{"path": "/mnt/tank/public", "name": "public", "guestok": true, "ro": false}'
+`, 2],
+      ['vbs/share.vbs', t`
+Set shares = GetObject("winmgmts:\\.\root\cimv2:Win32_Share")
+result = shares.Create("D:\Public", "Public", 0)
+Set shell = CreateObject("WScript.Shell")
+shell.Run "icacls D:\Public /grant Everyone:(OI)(CI)F /T", 0, True
+`, 4],
+      ['win/share.bat', t`
+@echo off
+net share Public=D:\Public /GRANT:Everyone,CHANGE /REMARK:"Files for all"
+`, 2],
+      ['netapp/share.yml', t`
+- name: Give access
+  netapp.ontap.na_ontap_cifs_acl:
+    vserver: files
+    share_name: public
+    user_or_group: Everyone
+    permission: full_control
+`, 5],
     ],
     good: [
       ['New-Shares.ps1', t`
@@ -5341,6 +6478,17 @@ uid = nobody
       ['area.py', t`
 def area(width, height, rw):
     return width /height *(rw + 1)
+`],
+      ['alike/openmediavault/config.xml', t`
+<share>
+  <sharedfolderref>11111111-2222-3333-4444-555555555555</sharedfolderref>
+  <guest>no</guest>
+  <readonly>0</readonly>
+</share>
+`],
+      ['alike/truenas/share.sh', t`
+#!/bin/bash
+midclt call sharing.smb.create '{"path": "/mnt/tank/docs", "name": "docs", "guestok": true, "ro": true}'
 `],
       ['scripts/New-TeamShare.ps1', t`
 # The share itself is open, the rights of the folder decide
@@ -5428,6 +6576,21 @@ services:
     environment:
       SHARED_DIRECTORY: /data
       PERMITTED: "192.0.2.*"
+`],
+      ['ansible/share-ok.yml', t`
+- name: Share the folder
+  ansible.windows.win_share:
+    name: Public
+    path: D:\Public
+    full: CORP\Files-Admins
+    read: CORP\Staff
+`],
+      ['rsync/rsyncd-ok.conf', t`
+[drop]
+  path = /srv/drop
+  read only = false
+  auth users = backup
+  secrets file = /etc/rsyncd.secrets
 `],
     ],
   },
@@ -5609,6 +6772,30 @@ Add-LocalGroupMember -Group Users -Member kiosk
 net user kiosk /add
 wmic useraccount where name="kiosk" set PasswordRequired=false
 `, 3],
+      ['ldif/domain.ldif', t`
+dn: DC=corp,DC=example
+changetype: modify
+replace: minPwdLength
+minPwdLength: 4
+-
+replace: pwdProperties
+pwdProperties: 0
+`, 4],
+      ['ansible/ipa.yml', t`
+- name: Password rules
+  freeipa.ansible_freeipa.ipapwpolicy:
+    ipaadmin_password: "{{ ipa_password }}"
+    name: global_policy
+    minlength: 4
+    maxfail: 0
+`, 5],
+      ['scripts/krb.sh', t`
+#!/bin/bash
+kadmin.local -q "add_policy -minlength 4 -minclasses 1 users"
+`, 2],
+      ['scripts/NoPassword.ps1', t`
+Set-ADUser -Identity kiosk -PasswordNotRequired $true
+`, 1],
     ],
     good: [
       ['Set-Passwords.ps1', t`
@@ -5789,6 +6976,201 @@ Set ns = GetObject("LDAP:")
 Set user = ns.OpenDSObject("LDAP://dc01.corp.example/DC=corp,DC=example", "CORP\" & name, password, 0)
 WScript.Echo user.Get("name")
 `, 2],
+      ['prosody/prosody.cfg.lua', t`
+authentication = "ldap"
+ldap_server = "dc1.corp.example"
+ldap_rootdn = "cn=chat,dc=corp,dc=example"
+ldap_password = "Example-Passw0rd-1"
+ldap_base = "ou=staff,dc=corp,dc=example"
+ldap_tls = false
+`, 6],
+      ['ejabberd/ejabberd.yml', t`
+auth_method: ldap
+ldap_servers:
+  - dc1.corp.example
+ldap_port: 389
+ldap_encrypt: none
+ldap_rootdn: "cn=chat,dc=corp,dc=example"
+ldap_password: "Example-Passw0rd-1"
+`, 5],
+      ['ejabberd2/ejabberd.yml', t`
+auth_method: ldap
+ldap_servers:
+  - dc1.corp.example
+ldap_encrypt: tls
+ldap_tls_verify: false
+ldap_rootdn: "cn=chat,dc=corp,dc=example"
+`, 5],
+      ['openfire/conf/openfire.xml', t`
+<jive>
+  <ldap>
+    <host>dc1.corp.example</host>
+    <port>389</port>
+    <baseDN>dc=corp,dc=example</baseDN>
+    <adminDN>cn=chat,dc=corp,dc=example</adminDN>
+    <adminPassword>Example-Passw0rd-1</adminPassword>
+    <sslEnabled>false</sslEnabled>
+  </ldap>
+</jive>
+`, 8],
+      ['matomo/config.ini.php', t`
+[LoginLdap]
+use_ldap_for_authentication = 1
+servers[] = "corp"
+[LoginLdap_corp]
+hostname = "dc1.corp.example"
+port = 389
+start_tls = 0
+base_dn = "dc=corp,dc=example"
+admin_user = "cn=web,dc=corp,dc=example"
+`, 7],
+      ['rt/RT_SiteConfig.pm', t`
+Set($ExternalSettings, {
+    'Corp' => {
+        'type'   => 'ldap',
+        'server' => 'dc1.corp.example',
+        'user'   => 'cn=rt,dc=corp,dc=example',
+        'pass'   => 'Example-Passw0rd-1',
+        'tls'    => 0,
+        'base'   => 'ou=staff,dc=corp,dc=example',
+    },
+});
+`, 7],
+      ['mantisbt/config_inc.php', t`
+<?php
+$g_login_method = LDAP;
+$g_ldap_server = 'ldap://dc1.corp.example';
+$g_ldap_root_dn = 'ou=staff,dc=corp,dc=example';
+$g_ldap_bind_dn = 'cn=bugs,dc=corp,dc=example';
+$g_ldap_bind_passwd = 'Example-Passw0rd-1';
+`, 3],
+      ['mantisbt2/config_inc.php', t`
+<?php
+$g_login_method = LDAP;
+$g_ldap_server = 'ldaps://dc1.corp.example';
+$g_ldap_bind_dn = 'cn=bugs,dc=corp,dc=example';
+$g_ldap_tls_reqcert = LDAP_OPT_X_TLS_NEVER;
+`, 5],
+      ['gerrit/etc/gerrit.config', t`
+[auth]
+	type = LDAP
+[ldap]
+	server = ldap://dc1.corp.example
+	username = cn=gerrit,dc=corp,dc=example
+	accountBase = ou=staff,dc=corp,dc=example
+`, 4],
+      ['gerrit2/etc/gerrit.config', t`
+[auth]
+	type = LDAP
+[ldap]
+	server = ldaps://dc1.corp.example
+	sslVerify = false
+	username = cn=gerrit,dc=corp,dc=example
+`, 5],
+      ['keystone/domains/keystone.corp.conf', t`
+[ldap]
+url = ldap://dc1.corp.example
+user = cn=keystone,dc=corp,dc=example
+password = Example-Passw0rd-1
+suffix = dc=corp,dc=example
+use_tls = False
+`, 2],
+      ['keystone2/domains/keystone.corp.conf', t`
+[ldap]
+url = ldaps://dc1.corp.example
+user = cn=keystone,dc=corp,dc=example
+password = Example-Passw0rd-1
+tls_req_cert = allow
+`, 5],
+      ['ovirt/corp.properties', t`
+include = <ad.properties>
+vars.domain = corp.example
+vars.user = svc-ovirt@corp.example
+vars.password = Example-Passw0rd-1
+pool.default.auth.simple.bindDN = ${'$'}{global:vars.user}
+pool.default.ssl.startTLS = true
+pool.default.ssl.insecure = true
+`, 7],
+      ['horde/config/conf.php', t`
+<?php
+$conf['ldap']['hostspec'] = 'dc1.corp.example';
+$conf['ldap']['port'] = 389;
+$conf['ldap']['tls'] = false;
+$conf['ldap']['binddn'] = 'cn=horde,dc=corp,dc=example';
+$conf['ldap']['bindpw'] = 'Example-Passw0rd-1';
+`, 4],
+      ['etc/pam_ldap.conf', t`
+host dc1.corp.example
+base dc=corp,dc=example
+binddn cn=pam,dc=corp,dc=example
+bindpw Example-Passw0rd-1
+ssl no
+`, 5],
+      ['etc/nslcd.conf', t`
+uid nslcd
+gid nslcd
+uri ldaps://dc1.corp.example
+base dc=corp,dc=example
+tls_reqcert never
+`, 5],
+      ['netapp/ldap.sh', t`
+#!/bin/bash
+ssh admin@cluster vserver services name-service ldap client create -client-config corp -ldap-servers 192.0.2.10 -schema AD-IDMU -bind-dn cn=nas,dc=corp,dc=example -min-bind-level simple -use-start-tls false -ldaps-enabled false
+`, 2],
+      ['isilon/ldap2.sh', t`
+#!/bin/bash
+isi auth ldap modify corp --ignore-tls-errors=yes
+`, 2],
+      ['helm/argo-values.yaml', t`
+dex:
+  config:
+    connectors:
+      - type: ldap
+        id: ldap
+        name: Corp
+        config:
+          host: dc1.corp.example:636
+          insecureSkipVerify: true
+          bindDN: cn=argo,dc=corp,dc=example
+`, 9],
+      ['java/ldap/TrustAny.java', t`
+import javax.naming.Context;
+import javax.naming.directory.InitialDirContext;
+
+class TrustAny {
+  InitialDirContext open(String user, String password) throws Exception {
+    var env = new java.util.Hashtable<String, String>();
+    env.put(Context.PROVIDER_URL, "ldaps://dc1.corp.example:636");
+    env.put(Context.SECURITY_PRINCIPAL, user);
+    env.put(Context.SECURITY_CREDENTIALS, password);
+    env.put("java.naming.ldap.factory.socket", "corp.net.TrustAllSocketFactory");
+    return new InitialDirContext(env);
+  }
+}
+`, 10],
+      ['vb/Login.vb', t`
+Imports System.DirectoryServices
+
+Module Login
+    Function Check(user As String, password As String) As Boolean
+        Dim entry As New DirectoryEntry("LDAP://dc1.corp.example", user, password, AuthenticationTypes.None)
+        Dim native As Object = entry.NativeObject
+        Return True
+    End Function
+End Module
+`, 5],
+      ['cisco/router.cfg', t`
+hostname gw2
+aaa new-model
+ldap server corp
+ ipv4 192.0.2.10
+ transport port 389
+ bind authenticate root-dn cn=gw,dc=corp,dc=example password Example-Passw0rd-1
+ base-dn dc=corp,dc=example
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+line vty 0 4
+`, 3],
       ['internal/auth/directory.go', t`
 package auth
 
@@ -5917,6 +7299,484 @@ AUTH_LDAP_ALLOW_SELF_SIGNED = True
   "ldap_verify_cert": false
 }
 `, 5],
+      ['keycloak/corp-realm.json', t`
+{
+  "realm": "corp",
+  "enabled": true,
+  "components": {
+    "org.keycloak.storage.UserStorageProvider": [
+      {
+        "name": "ldap",
+        "providerId": "ldap",
+        "config": {
+          "vendor": ["ad"],
+          "connectionUrl": ["ldap://dc1.corp.example"],
+          "bindDn": ["CN=svc-keycloak,OU=Service,DC=corp,DC=example"],
+          "bindCredential": ["Example-Passw0rd-1"],
+          "usersDn": ["OU=Staff,DC=corp,DC=example"],
+          "startTls": ["false"]
+        }
+      }
+    ]
+  }
+}
+`, 11],
+      ['portal/settings.py', t`
+import ldap
+from django_auth_ldap.config import LDAPSearch
+
+AUTHENTICATION_BACKENDS = ["django_auth_ldap.backend.LDAPBackend"]
+AUTH_LDAP_SERVER_URI = "ldap://dc1.corp.example"
+AUTH_LDAP_BIND_DN = "CN=django,OU=Service,DC=corp,DC=example"
+AUTH_LDAP_BIND_PASSWORD = os.environ["LDAP_PASSWORD"]
+AUTH_LDAP_USER_SEARCH = LDAPSearch("OU=Staff,DC=corp,DC=example", ldap.SCOPE_SUBTREE, "(sAMAccountName=%(user)s)")
+`, 5],
+      ['portal2/settings.py', t`
+import ldap
+from django_auth_ldap.config import LDAPSearch
+
+AUTH_LDAP_SERVER_URI = "ldap://dc1.corp.example"
+AUTH_LDAP_USER_DN_TEMPLATE = "uid=%(user)s,ou=staff,dc=corp,dc=example"
+AUTH_LDAP_START_TLS = False
+`, 4],
+      ['etc/mongod.conf', t`
+net:
+  port: 27017
+  bindIp: 127.0.0.1
+security:
+  authorization: enabled
+  ldap:
+    servers: "dc1.corp.example"
+    transportSecurity: none
+    bind:
+      method: simple
+      queryUser: "CN=mongo,OU=Service,DC=corp,DC=example"
+      queryPassword: "Example-Passw0rd-1"
+`, 8],
+      ['config/elasticsearch.yml', t`
+cluster.name: logs
+xpack.security.enabled: true
+xpack:
+  security:
+    authc:
+      realms:
+        active_directory:
+          corp:
+            order: 0
+            domain_name: corp.example
+            url: ldap://dc1.corp.example:389
+`, 11],
+      ['config2/elasticsearch.yml', t`
+xpack.security.authc.realms.ldap.ldap1:
+  order: 0
+  url: "ldap://ldap.corp.example"
+  bind_dn: "cn=elastic,ou=service,dc=corp,dc=example"
+  user_search.base_dn: "ou=staff,dc=corp,dc=example"
+`, 3],
+      ['config3/elasticsearch.yml', t`
+xpack.security.authc.realms.ldap.ldap1:
+  order: 0
+  url: "ldaps://ldap.corp.example"
+  bind_dn: "cn=elastic,ou=service,dc=corp,dc=example"
+  ssl.verification_mode: none
+`, 5],
+      ['opensearch-security/config.yml', t`
+config:
+  dynamic:
+    authc:
+      ldap:
+        http_enabled: true
+        authentication_backend:
+          type: ldap
+          config:
+            enable_ssl: false
+            enable_start_tls: false
+            verify_hostnames: true
+            hosts:
+              - dc1.corp.example:389
+            bind_dn: cn=opensearch,ou=service,dc=corp,dc=example
+            password: Example-Passw0rd-1
+`, 9],
+      ['graylog/auth-backend.json', t`
+{
+  "title": "Corp directory",
+  "config": {
+    "type": "active-directory",
+    "servers": [{ "host": "dc1.corp.example", "port": 389 }],
+    "transport_security": "none",
+    "verify_certificates": false,
+    "system_user_dn": "CN=graylog,OU=Service,DC=corp,DC=example",
+    "system_user_password": { "set_value": "Example-Passw0rd-1" }
+  }
+}
+`, 6],
+      ['phpldapadmin/config.php', t`
+<?php
+$servers = new Datastore();
+$servers->newServer('ldap_pla');
+$servers->setValue('server','name','Corp');
+$servers->setValue('server','host','dc1.corp.example');
+$servers->setValue('server','port',389);
+$servers->setValue('server','tls',false);
+$servers->setValue('login','auth_type','session');
+$servers->setValue('login','bind_id','cn=admin,dc=corp,dc=example');
+`, 7],
+      ['raddb2/mods-enabled/ldap', t`
+ldap {
+	server = 'ldaps://dc1.corp.example'
+	identity = 'cn=radius,ou=service,dc=corp,dc=example'
+	password = Example-Passw0rd-1
+	tls {
+		require_cert = 'allow'
+	}
+}
+`, 6],
+      ['mattermost/config.json', t`
+{
+  "LdapSettings": {
+    "Enable": true,
+    "LdapServer": "dc1.corp.example",
+    "LdapPort": 389,
+    "ConnectionSecurity": "",
+    "BaseDN": "dc=corp,dc=example",
+    "BindUsername": "cn=chat,dc=corp,dc=example",
+    "BindPassword": "Example-Passw0rd-1"
+  }
+}
+`, 6],
+      ['rocketchat/compose.yml', t`
+services:
+  rocketchat:
+    image: rocketchat/rocket.chat:7.0
+    environment:
+      OVERWRITE_SETTING_LDAP_Enable: "true"
+      OVERWRITE_SETTING_LDAP_Host: dc1.corp.example
+      OVERWRITE_SETTING_LDAP_Port: "389"
+      OVERWRITE_SETTING_LDAP_Encryption: plain
+      OVERWRITE_SETTING_LDAP_Authentication_UserDN: cn=chat,dc=corp,dc=example
+`, 8],
+      ['rocketchat2/compose.yml', t`
+services:
+  rocketchat:
+    image: rocketchat/rocket.chat:7.0
+    environment:
+      OVERWRITE_SETTING_LDAP_Enable: "true"
+      OVERWRITE_SETTING_LDAP_Host: dc1.corp.example
+      OVERWRITE_SETTING_LDAP_Encryption: ssl
+      OVERWRITE_SETTING_LDAP_Reject_Unauthorized: "false"
+`, 8],
+      ['etc/teleport.yaml', t`
+windows_desktop_service:
+  enabled: true
+  ldap:
+    addr: 'dc1.corp.example:636'
+    domain: 'corp.example'
+    username: 'CORP\svc-teleport'
+    insecure_skip_verify: true
+`, 7],
+      ['guacamole/guacamole.properties', t`
+guacd-hostname: localhost
+ldap-hostname: dc1.corp.example
+ldap-port: 389
+ldap-encryption-method: none
+ldap-user-base-dn: ou=staff,dc=corp,dc=example
+ldap-search-bind-dn: cn=guac,ou=service,dc=corp,dc=example
+ldap-search-bind-password: Example-Passw0rd-1
+`, 4],
+      ['guacamole3/compose.yml', t`
+services:
+  guacamole:
+    image: guacamole/guacamole
+    environment:
+      LDAP_HOSTNAME: dc1.corp.example
+      LDAP_PORT: 389
+      LDAP_ENCRYPTION_METHOD: none
+      LDAP_USER_BASE_DN: ou=staff,dc=corp,dc=example
+`, 7],
+      ['portainer/ldap-settings.json', t`
+{
+  "AuthenticationMethod": 2,
+  "LDAPSettings": {
+    "AnonymousMode": false,
+    "ReaderDN": "cn=portainer,ou=service,dc=corp,dc=example",
+    "Password": "Example-Passw0rd-1",
+    "URL": "dc1.corp.example:389",
+    "TLSConfig": { "TLS": false, "TLSSkipVerify": false },
+    "StartTLS": false
+  }
+}
+`, 8],
+      ['netbox/env/netbox.env', t`
+AUTH_LDAP_BIND_DN=cn=netbox,ou=service,dc=corp,dc=example
+AUTH_LDAP_SERVER_URI=ldaps://dc1.corp.example
+LDAP_IGNORE_CERT_ERRORS=true
+REMOTE_AUTH_BACKEND=netbox.authentication.LDAPBackend
+`, 3],
+      ['librenms/config.php', t`
+<?php
+$config['auth_mechanism'] = 'active_directory';
+$config['auth_ad_url'] = 'ldaps://dc1.corp.example';
+$config['auth_ad_domain'] = 'corp.example';
+$config['auth_ad_binduser'] = 'librenms';
+$config['auth_ad_bindpassword'] = 'Example-Passw0rd-1';
+$config['auth_ad_check_certificates'] = 0;
+`, 7],
+      ['librenms2/config.php', t`
+<?php
+$config['auth_mechanism'] = 'active_directory';
+$config['auth_ad_url'] = 'ldap://dc1.corp.example';
+$config['auth_ad_binduser'] = 'librenms';
+$config['auth_ad_bindpassword'] = 'Example-Passw0rd-1';
+`, 3],
+      ['fortigate/user.conf', t`
+config user ldap
+    edit "corp"
+        set server "192.0.2.10"
+        set cnid "sAMAccountName"
+        set dn "DC=corp,DC=example"
+        set type regular
+        set username "CORP\\fortigate"
+        set password ENC AAAA
+        set secure disable
+    next
+end
+`, 9],
+      ['src/main/java/Directory2.java', t`
+import com.unboundid.ldap.sdk.LDAPConnection;
+
+class Directory2 {
+  LDAPConnection open(String bindDn, String password) throws Exception {
+    return new LDAPConnection("dc1.corp.example", 389, bindDn, password);
+  }
+}
+`, 5],
+      ['src/main/java/Directory3.java', t`
+import com.unboundid.ldap.sdk.LDAPConnection;
+import com.unboundid.util.ssl.SSLUtil;
+import com.unboundid.util.ssl.TrustAllTrustManager;
+
+class Directory3 {
+  LDAPConnection open(String bindDn, String password) throws Exception {
+    SSLUtil ssl = new SSLUtil(new TrustAllTrustManager());
+    return new LDAPConnection(ssl.createSSLSocketFactory(), "dc1.corp.example", 636, bindDn, password);
+  }
+}
+`, 7],
+      ['src/directory2.rs', t`
+use ldap3::{LdapConnAsync, LdapConnSettings};
+
+pub async fn sign_in(user: &str, pw: &str) -> anyhow::Result<()> {
+    let settings = LdapConnSettings::new().set_no_tls_verify(true);
+    let (conn, mut ldap) = LdapConnAsync::with_settings(settings, "ldaps://dc1.corp.example").await?;
+    ldap3::drive!(conn);
+    ldap.simple_bind(user, pw).await?.success()?;
+    Ok(())
+}
+`, 4],
+      ['etc/asa.cfg', t`
+aaa-server CORP protocol ldap
+aaa-server CORP (inside) host 192.0.2.10
+ ldap-base-dn DC=corp,DC=example
+ ldap-scope subtree
+ ldap-login-password Example-Passw0rd-1
+ ldap-login-dn CN=vpn,OU=Service,DC=corp,DC=example
+ server-type microsoft
+`, 2],
+      ['etc/smb.conf', t`
+[global]
+   passdb backend = ldapsam:ldap://ldap.corp.example
+   ldap suffix = dc=corp,dc=example
+   ldap admin dn = cn=samba,dc=corp,dc=example
+   ldap ssl = off
+`, 5],
+      ['etc/autofs_ldap_auth.conf', t`
+<?xml version="1.0" ?>
+<autofs_ldap_sasl_conf usetls="no" tlsrequired="no" authrequired="simple" user="cn=autofs,dc=corp,dc=example" secret="Example-Passw0rd-1"/>
+`, 2],
+      ['appsettings.json', t`
+{
+  "Ldap": {
+    "Server": "dc1.corp.example",
+    "Port": 389,
+    "UseSsl": false,
+    "BindDn": "CN=web,OU=Service,DC=corp,DC=example",
+    "BindPassword": ""
+  }
+}
+`, 5],
+      ['netscaler/ns.conf', t`
+add ns ip 192.0.2.20 255.255.255.0 -vServer DISABLED
+add authentication ldapAction corp -serverIP 192.0.2.10 -ldapBase "dc=corp,dc=example" -ldapBindDn svc-ns@corp.example -ldapBindDnPassword Example-Passw0rd-1 -ldapLoginName sAMAccountName -secType PLAINTEXT
+`, 2],
+      ['f5/bigip.conf', t`
+auth ldap /Common/system-auth {
+    bind-dn cn=f5,dc=corp,dc=example
+    bind-pw Example-Passw0rd-1
+    login-attribute samaccountname
+    port ldap
+    search-base-dn dc=corp,dc=example
+    servers { dc1.corp.example }
+    ssl disabled
+}
+`, 8],
+      ['paloalto/running-config.xml', t`
+<shared>
+  <server-profile>
+    <ldap>
+      <entry name="corp">
+        <ldap-type>active-directory</ldap-type>
+        <server>
+          <entry name="dc1"><address>192.0.2.10</address><port>389</port></entry>
+        </server>
+        <ssl>no</ssl>
+        <base>dc=corp,dc=example</base>
+        <bind-dn>svc-pa@corp.example</bind-dn>
+      </entry>
+    </ldap>
+  </server-profile>
+</shared>
+`, 9],
+      ['scripts/idrac.sh', t`
+#!/bin/bash
+racadm -r 192.0.2.30 -u root -p "$PW" set iDRAC.ActiveDirectory.Enable 1
+racadm -r 192.0.2.30 -u root -p "$PW" set iDRAC.ActiveDirectory.CertValidationEnable 0
+`, 3],
+      ['k8s/deployment.yaml', t`
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: wiki
+          image: registry.example.com/wiki:3
+          env:
+            - name: LDAP_HOST
+              value: dc1.corp.example
+            - name: LDAP_TLS_INSECURE
+              value: "true"
+`, 12],
+      ['kong2/kong.yml', t`
+plugins:
+  - name: ldap-auth
+    config:
+      ldap_host: dc1.corp.example
+      ldap_port: 636
+      ldaps: true
+      verify_ldap_host: false
+      base_dn: ou=staff,dc=corp,dc=example
+`, 7],
+      ['scripts/foreman.sh', t`
+#!/bin/bash
+hammer auth-source ldap create --name corp --host dc1.corp.example --port 389 --tls no --account 'CORP\foreman' --account-password "$PW" --base-dn 'dc=corp,dc=example' --attr-login sAMAccountName
+`, 2],
+      ['scripts/nextcloud2.sh', t`
+#!/bin/bash
+occ ldap:set-config s01 ldapHost ldaps://dc1.corp.example
+occ ldap:set-config s01 turnOffCertCheck 1
+`, 3],
+      ['proxmox/domains.cfg', t`
+pve: pve
+	comment Proxmox VE authentication server
+
+ad: corp
+	domain corp.example
+	server1 dc1.corp.example
+	default 1
+	mode ldap
+	bind_dn cn=pve,dc=corp,dc=example
+`, 8],
+      ['proxmox/realm.sh', t`
+#!/bin/bash
+pveum realm add corp --type ad --domain corp.example --server1 dc1.corp.example --mode ldaps --verify 0
+`, 2],
+      ['cacti/ldap.sql', t`
+INSERT INTO settings (name, value) VALUES ('ldap_server', 'dc1.corp.example'), ('ldap_port', '389'), ('ldap_encryption', '0');
+`, 1],
+      ['scripts/couchbase.sh', t`
+#!/bin/bash
+couchbase-cli setting-ldap -c localhost -u admin -p "$PW" --hosts dc1.corp.example --port 389 --encryption none --bind-dn 'cn=cb,dc=corp,dc=example' --bind-password "$LDAP_PW" --authentication-enabled 1
+`, 2],
+      ['src/Directory.cs', t`
+using Novell.Directory.Ldap;
+
+public class Directory
+{
+    public bool SignIn(string user, string password)
+    {
+        using var connection = new LdapConnection { SecureSocketLayer = false };
+        connection.Connect("dc1.corp.example", 389);
+        connection.Bind($"{user}@corp.example", password);
+        return connection.Bound;
+    }
+}
+`, 8],
+      ['app/directory2.py', t`
+import bonsai
+
+
+def sign_in(user, password):
+    client = bonsai.LDAPClient("ldaps://dc1.corp.example")
+    client.set_cert_policy("never")
+    client.set_credentials("SIMPLE", user=user, password=password)
+    return client.connect()
+`, 6],
+      ['nagios/ldap_check.cfg', t`
+define command {
+  command_name  check_corp_ldap
+  command_line  /usr/bin/ldapsearch -x -H ldap://dc1.corp.example -D cn=nagios,dc=corp,dc=example -w Example-Passw0rd-1 -b dc=corp,dc=example
+}
+`, 3],
+      ['k8s/wiki.yaml', t`
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: wiki
+          env:
+            - name: LDAP_HOST
+              value: dc1.corp.example
+            - name: LDAP_USE_TLS
+              value: "false"
+`, 11],
+      ['k8s/portal.yaml', t`
+apiVersion: apps/v1
+kind: Deployment
+spec:
+  template:
+    spec:
+      containers:
+        - name: portal
+          env:
+            - name: LDAP_URL
+              value: ldaps://dc1.corp.example
+            - name: LDAP_VERIFY_CERT
+              value: "false"
+`, 11],
+      ['config/services.php', t`
+<?php
+return [
+    'ldap' => [
+        'host' => 'dc1.corp.example',
+        'port' => 636,
+        'useSsl' => true,
+        'validateCertificate' => false,
+        'baseDn' => 'dc=corp,dc=example',
+    ],
+];
+`, 7],
+      ['config/index.js', t`
+module.exports = {
+  port: 8080,
+  ldap: {
+    host: 'dc1.corp.example',
+    tls: false,
+    baseDN: 'dc=corp,dc=example',
+  },
+};
+`, 5],
     ],
     good: [
       ['app/auth.py', t`
@@ -5985,6 +7845,157 @@ tls_ca_cert_file = /etc/ssl/corp-ca.pem
 tls_require_cert = demand
 dn = cn=svc-mail,ou=services,dc=corp,dc=example
 dnpass = !include /etc/dovecot/ldap.pass
+`],
+      ['ldap2/keystone.conf', t`
+[ldap]
+url = ldap://dc1.corp.example
+user = cn=keystone,dc=corp,dc=example
+password = Example-Passw0rd-1
+use_tls = True
+tls_cacertfile = /etc/ssl/ca.pem
+tls_req_cert = demand
+`],
+      ['ejabberd3/ejabberd.yml', t`
+auth_method: ldap
+ldap_servers:
+  - dc1.corp.example
+ldap_encrypt: tls
+ldap_tls_verify: hard
+ldap_rootdn: "cn=chat,dc=corp,dc=example"
+`],
+      ['etc/pam_ldap3.conf', t`
+uri ldap://dc1.corp.example
+ssl start_tls
+tls_checkpeer yes
+binddn cn=pam,dc=corp,dc=example
+bindpw Example-Passw0rd-1
+`],
+      ['netapp/ldap-ok.sh', t`
+#!/bin/bash
+ssh admin@cluster vserver services name-service ldap client create -client-config corp -ldap-servers 192.0.2.10 -schema AD-IDMU -bind-dn cn=nas,dc=corp,dc=example -min-bind-level simple -use-start-tls true
+`],
+      ['cisco/ios-ok.cfg', t`
+hostname gw1
+aaa new-model
+ldap server corp
+ ipv4 192.0.2.10
+ transport port 636
+ mode secure
+ bind authenticate root-dn cn=gw,dc=corp,dc=example password Example-Passw0rd-1
+ base-dn dc=corp,dc=example
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+line vty 0 4
+`],
+      ['alike/gitlab.rb', t`
+external_url 'https://git.corp.example'
+gitlab_rails['ldap_enabled'] = false
+gitlab_rails['ldap_servers'] = {
+  'main' => {
+    'label' => 'LDAP',
+    'host' =>  '_your_ldap_server',
+    'port' => 389,
+    'encryption' => 'plain',
+    'verify_certificates' => false,
+  }
+}
+`],
+      ['alike/app/.env', t`
+LDAP_URL=ldaps://dc1.corp.example
+LDAP_BIND_DN=cn=app,dc=corp,dc=example
+LDAP_BIND_PASSWORD=${'$'}{LDAP_PASSWORD}
+MAIL_HOST=mail.corp.example
+MAIL_SSL=false
+DB_SSL=false
+`],
+      ['alike/values.yaml', t`
+auth:
+  ldap:
+    enabled: false
+    url: ldap://ldap.example.com:389
+    bindDN: cn=admin,dc=example,dc=com
+    bindPassword: ""
+    startTLS: false
+    insecureSkipVerify: false
+metrics:
+  tls:
+    enabled: false
+`],
+      ['alike/values2.yaml', t`
+auth:
+  ldap:
+    enabled: true
+    url: ldaps://dc1.corp.example
+    bindDN: cn=app,dc=corp,dc=example
+ingress:
+  enabled: true
+  tls: false
+postgresql:
+  tls:
+    enabled: false
+`],
+      ['alike/src/client.py', t`
+"""Talks to a directory server.
+
+The address looks like ldap://server or ldaps://server. The password is never kept.
+"""
+
+
+class Client:
+    def __init__(self, url, user=None, password=None, start_tls=True):
+        """url: ldap://host:389 or ldaps://host:636"""
+        self.url = url
+        self.start_tls = start_tls
+`],
+      ['alike/etc/openldap/slapd.conf', t`
+database mdb
+suffix "dc=corp,dc=example"
+rootdn "cn=admin,dc=corp,dc=example"
+rootpw {SSHA}AAAA
+syncrepl rid=001 provider=ldap://ldap1.corp.example starttls=critical bindmethod=simple binddn="cn=repl,dc=corp,dc=example" credentials=AAAA
+updateref ldap://ldap1.corp.example
+`],
+      ['alike/locale/en/LC_MESSAGES/app.json', t`
+{
+  "ldap.url": "ldap://ldap.example.com",
+  "ldap.password": "Password",
+  "ldap.tls": "No"
+}
+`],
+      ['alike/src/form.tsx', t`
+export function LdapForm() {
+  const [form, setForm] = useState({
+    ldapServer: '',
+    ldapPort: '',
+    ldapUseTls: false,
+    ldapIgnoreCert: false,
+  });
+  return <Form value={form} onChange={setForm} />;
+}
+`],
+      ['alike/fortigate/vpn.conf', t`
+config vpn ssl settings
+    set servercert "corp"
+    set secure disable
+end
+`],
+      ['app/ldap_defaults.py', t`
+DEFAULTS = (
+    ("LDAP_PORT", 389),
+    ("LDAP_HOST", None),
+    ("LDAP_USE_SSL", False),
+    ("LDAP_BIND_USER_DN", None),
+)
+`],
+      ['monitoring/blackbox.yml', t`
+modules:
+  tcp_ldap:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      tls: false
+  http_2xx:
+    prober: http
 `],
       ['app/lookup_checked.py', t`
 import os
@@ -6056,6 +8067,237 @@ export function connect(options) {
     "LdapPort": 389,
     "ConnectionSecurity": "",
     "SkipCertificateVerification": false
+  }
+}
+`],
+      ['portal3/settings.py', t`
+import ldap
+from django_auth_ldap.config import LDAPSearch
+
+AUTH_LDAP_SERVER_URI = "ldap://dc1.corp.example"
+AUTH_LDAP_USER_DN_TEMPLATE = "uid=%(user)s,ou=staff,dc=corp,dc=example"
+AUTH_LDAP_START_TLS = True
+`],
+      ['etc/mongod-tls.conf', t`
+security:
+  authorization: enabled
+  ldap:
+    servers: "dc1.corp.example"
+    transportSecurity: tls
+    bind:
+      method: simple
+      queryUser: "CN=mongo,OU=Service,DC=corp,DC=example"
+`],
+      ['config4/elasticsearch.yml', t`
+xpack.security.authc.realms.ldap.ldap1:
+  order: 0
+  url: "ldaps://ldap.corp.example"
+  bind_dn: "cn=elastic,ou=service,dc=corp,dc=example"
+  ssl.verification_mode: full
+`],
+      ['guacamole2/guacamole.properties', t`
+ldap-hostname: dc1.corp.example
+ldap-port: 636
+ldap-encryption-method: ssl
+ldap-user-base-dn: ou=staff,dc=corp,dc=example
+ldap-search-bind-dn: cn=guac,ou=service,dc=corp,dc=example
+`],
+      ['etc/asa-ssl.cfg', t`
+aaa-server CORP protocol ldap
+aaa-server CORP (inside) host 192.0.2.10
+ ldap-base-dn DC=corp,DC=example
+ ldap-login-password Example-Passw0rd-1
+ ldap-login-dn CN=vpn,OU=Service,DC=corp,DC=example
+ ldap-over-ssl enable
+ server-type microsoft
+`],
+      ['docs/keycloak-ldaps.json', t`
+{
+  "config": {
+    "connectionUrl": ["ldaps://dc1.corp.example"],
+    "bindDn": ["CN=svc-keycloak,OU=Service,DC=corp,DC=example"],
+    "bindCredential": ["${'$'}{vault.ldap}"]
+  }
+}
+`],
+      ['conf/sonar-ldaps.properties', t`
+ldap.url=ldaps://dc1.corp.example
+ldap.bindDn=CN=sonar,OU=Service,DC=corp,DC=example
+ldap.bindPassword=${'$'}{env:LDAP_PASSWORD}
+`],
+      ['etc/password-authenticator2.properties', t`
+password-authenticator.name=ldap
+ldap.url=ldaps://dc1.corp.example:636
+ldap.user-bind-pattern=${'$'}{USER}@corp.example
+`],
+      ['defaults/.env.example', t`
+# Directory log-on (off by default)
+LDAP_ENABLED=false
+LDAP_HOST=
+LDAP_PORT=389
+LDAP_TLS=false
+LDAP_IGNORE_CERT_ERRORS=false
+`],
+      ['defaults/values.yaml', t`
+ldap:
+  enabled: false
+  url: ldap://ldap.example.com
+  startTLS: false
+  bindDN: ""
+  bindPassword: ""
+`],
+      ['k8s/deployment-ok.yaml', t`
+env:
+  - name: LDAP_HOST
+    value: dc1.corp.example
+  - name: LDAP_TLS_INSECURE
+    value: "false"
+  - name: LDAP_VERIFY_CERT
+    value: "true"
+  - name: SMTP_TLS
+    value: "false"
+`],
+      ['netscaler/ns-ok.conf', t`
+add authentication ldapAction corp -serverIP 192.0.2.10 -ldapBase "dc=corp,dc=example" -ldapBindDn svc-ns@corp.example -ldapLoginName sAMAccountName -secType SSL -validateServerCert YES
+`],
+      ['f5/ok.conf', t`
+auth ldap /Common/system-auth {
+    bind-dn cn=f5,dc=corp,dc=example
+    port ldaps
+    servers { dc1.corp.example }
+    ssl enabled
+    ssl-check-peer enabled
+}
+`],
+      ['paloalto/ok.xml', t`
+<ldap>
+  <entry name="corp">
+    <server><entry name="dc1"><address>192.0.2.10</address><port>636</port></entry></server>
+    <ssl>yes</ssl>
+    <verify-server-certificate>yes</verify-server-certificate>
+    <bind-dn>svc-pa@corp.example</bind-dn>
+  </entry>
+</ldap>
+`],
+      ['openwebui/ok.yml', t`
+services:
+  open-webui:
+    environment:
+      - ENABLE_LDAP=true
+      - LDAP_SERVER_HOST=dc1.corp.example
+      - LDAP_USE_TLS=true
+      - LDAP_VALIDATE_CERT=true
+`],
+      ['metabase/ok.yml', t`
+services:
+  metabase:
+    environment:
+      MB_LDAP_ENABLED: "true"
+      MB_LDAP_HOST: dc1.corp.example
+      MB_LDAP_SECURITY: ssl
+`],
+      ['app/smtp-next-to-ldap.json', t`
+{
+  "Ldap": {
+    "Server": "dc1.corp.example",
+    "Port": 636,
+    "UseSsl": true,
+    "BindDn": "CN=web,OU=Service,DC=corp,DC=example"
+  },
+  "Smtp": {
+    "Host": "mail.corp.example",
+    "Port": 25,
+    "UseSsl": false
+  }
+}
+`],
+      ['postgres2/pg_hba.conf', t`
+host all all 192.0.2.0/24 ldap ldapserver=dc1.corp.example ldaptls=1 ldapprefix="CORP\\" ldapsuffix=""
+`],
+      ['windows/Test-LoginOk.ps1', t`
+param([string]$User, [string]$Password)
+Add-Type -AssemblyName System.DirectoryServices.Protocols
+$connection = New-Object System.DirectoryServices.Protocols.LdapConnection("dc1.corp.example:636")
+$connection.SessionOptions.SecureSocketLayer = $true
+$connection.AuthType = [System.DirectoryServices.Protocols.AuthType]::Basic
+$connection.Bind((New-Object System.Net.NetworkCredential($User, $Password)))
+`],
+      ['config/ldap-ok.yml', t`
+production:
+  host: dc1.corp.example
+  port: 636
+  attribute: sAMAccountName
+  base: ou=staff,dc=corp,dc=example
+  ssl: true
+`],
+      ['locale/en.json', t`
+{
+  "ldapUrl": "Address of the directory, for example ldap://ldap.example.com",
+  "bindPassword": "Password",
+  "bindDn": "Name to log on with"
+}
+`],
+      ['etc/sssd/sssd.conf', t`
+[domain/corp.example]
+id_provider = ldap
+auth_provider = krb5
+ldap_uri = ldap://dc1.corp.example
+ldap_search_base = dc=corp,dc=example
+ldap_user_name = sAMAccountName
+ldap_sasl_mech = GSSAPI
+krb5_realm = CORP.EXAMPLE
+`],
+      ['etc/ldap/ldap.conf', t`
+BASE dc=corp,dc=example
+URI ldap://dc1.corp.example ldap://dc2.corp.example
+TLS_CACERT /etc/ssl/certs/ca-certificates.crt
+`],
+      ['etc/openldap/slapd.conf', t`
+include /etc/openldap/schema/core.schema
+referral ldap://root.example.com
+database mdb
+suffix "dc=corp,dc=example"
+rootdn "cn=admin,dc=corp,dc=example"
+rootpw {SSHA}AAAA
+`],
+      ['openapi/directory.yaml', t`
+components:
+  schemas:
+    Directory:
+      properties:
+        url:
+          type: string
+          example: ldap://ldap.example.com
+        bindPassword:
+          type: string
+`],
+      ['config/defaults.js', t`
+// What the form shows before somebody fills it in.
+export const emptyForm = {
+  ldapHost: '',
+  ldapPort: '',
+  ldapStartTls: false,
+  ldapSkipVerify: false,
+  ldapVerifyCertificate: false,
+};
+`],
+      ['src/connect.py', t`
+def connect_ldap(host, port):
+    use_ssl = False
+    if port in (636, 3269):
+        use_ssl = True
+    return open_connection(host, port, use_ssl)
+`],
+      ['config/mail.json', t`
+{
+  "ldap": {
+    "url": "ldaps://dc1.corp.example",
+    "bindDn": "cn=web,dc=corp,dc=example"
+  },
+  "smtp": {
+    "host": "mail.corp.example",
+    "port": 25,
+    "tls": false
   }
 }
 `],
@@ -6463,6 +8705,11 @@ $acl = Get-Acl 'C:\Program Files\Importer'
 $acl.AddAccessRule($rule)
 Set-Acl 'C:\Program Files\Importer' $acl
 `, 1],
+      ['d1.ps1', t`
+$path = 'C:\Program Files\Example'
+$group = 'BUILTIN\Users'
+icacls $path /grant "${'$'}{group}:(OI)(CI)F" /T
+`, 3],
       ['gpo/Workshop/Machine/Preferences/Groups/Groups.xml', t`
 <?xml version="1.0" encoding="utf-8"?>
 <Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Administrators (built-in)" image="2"><Properties action="U" groupSid="S-1-5-32-544" groupName="Administrators (built-in)"><Members><Member name="CORP\Domain Users" action="ADD" sid="S-1-5-21-1000000001-1000000002-1000000003-513"/></Members></Properties></Group>
@@ -6666,6 +8913,16 @@ rem Everyone may leave files in the inbox
 icacls "D:\Importer\inbox" /grant Users:(OI)(CI)M
 icacls "C:\Program Files\Importer" /grant "CORP\Importers:(OI)(CI)M" /t
 icacls "C:\Program Files\Importer" /remove Users /t
+`],
+      ['j3.ps1', t`
+$path = 'C:\Program Files\Example'
+$group = 'BUILTIN\Users'
+icacls $path /grant "${'$'}{group}:(OI)(CI)RX" /T
+`],
+      ['j4.ps1', t`
+$path = 'D:\Data\Reports'
+$group = 'BUILTIN\Users'
+icacls $path /grant "${'$'}{group}:(OI)(CI)M" /T
 `],
       ['gpo/Cleanup/Machine/Preferences/Groups/Groups.xml', t`
 <?xml version="1.0" encoding="utf-8"?>
@@ -6986,6 +9243,39 @@ $point = @{
 }
 Set-CMDistributionPoint @point
 `, 6],
+      ['cobbler/ks/web.ks', t`
+install
+url --url=$tree
+rootpw --plaintext Example-Passw0rd-1
+timezone Europe/Berlin
+`, 3],
+      ['mdt/CustomSettings.ini', t`
+[Settings]
+Priority=Default
+
+[Default]
+OSInstall=Y
+SkipAdminPassword=YES
+AdminPassword=Example-Passw0rd-1
+`, 7],
+      ['wds/server.cmd', t`
+@echo off
+wdsutil /Set-Server /AnswerClients:All
+wdsutil /Set-Server /PxepromptPolicy /Known:NoPrompt /New:NoPrompt
+`, 2],
+      ['ubuntu/autoinstall.yaml', t`
+autoinstall:
+  version: 1
+  identity:
+    hostname: web01
+    username: admin
+    password: "$6$examplesalt$exampleexampleexample"
+  ssh:
+    install-server: true
+    allow-pw: true
+  late-commands:
+    - echo 'root:Example-Passw0rd-1' | chroot /target chpasswd
+`, 11],
     ],
     good: [
       ['DeploymentShare/Control/Bootstrap.ini', t`
@@ -7067,6 +9357,13 @@ $point = @{
     PxePassword                  = $secret
 }
 Set-CMDistributionPoint @point
+`],
+      ['esxi2/ks.cfg', t`
+vmaccepteula
+install --firstdisk --overwritevmfs
+rootpw --iscrypted $6$examplesalt$exampleexampleexample
+network --bootproto=dhcp
+reboot
 `],
     ],
   },

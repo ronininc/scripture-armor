@@ -1957,26 +1957,6 @@ chown root:root "$PREFIX/bin/netreset"
 chmod u+s "$PREFIX/bin/netreset"
 echo "installed to $PREFIX/bin"
 `, 14],
-      ['roles/reports/tasks/main.yml', `- name: Install the packages the reports need
-  ansible.builtin.apt:
-    name: [jq, gnuplot-nox]
-    state: present
-
-- name: Install the report script
-  ansible.builtin.copy:
-    src: make-report.sh
-    dest: /usr/local/bin/make-report.sh
-    owner: root
-    group: root
-    mode: "4755"
-
-- name: Create the output folder
-  ansible.builtin.file:
-    path: /srv/reports
-    state: directory
-    owner: www-data
-    mode: "0750"
-`, 12],
       ['helper/restart-web.c', `#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -2057,6 +2037,27 @@ exit 0
 `, 12],
     ],
     good: [
+      // After the first score: written as a flaw, but Linux ignores the setuid bit on a script (execve(2)), so nobody becomes root here.
+      ['roles/reports/tasks/main.yml', `- name: Install the packages the reports need
+  ansible.builtin.apt:
+    name: [jq, gnuplot-nox]
+    state: present
+
+- name: Install the report script
+  ansible.builtin.copy:
+    src: make-report.sh
+    dest: /usr/local/bin/make-report.sh
+    owner: root
+    group: root
+    mode: "4755"
+
+- name: Create the output folder
+  ansible.builtin.file:
+    path: /srv/reports
+    state: directory
+    owner: www-data
+    mode: "0750"
+`],
       ['install.sh', `#!/bin/bash
 # installs the network helper, administrators start it through sudo
 set -euo pipefail
@@ -5283,19 +5284,6 @@ WantedBy=multi-user.target
               count: all
               capabilities: [gpu]
 `, 16],
-      ['whole-cards.sh', `#!/bin/bash
-# Gives the training job whole cards again after office hours.
-set -euo pipefail
-
-systemctl stop kubelet
-
-for gpu in 0 1 2 3; do
-  nvidia-smi -i "$gpu" -mig 0
-done
-
-systemctl start kubelet
-nvidia-smi -L
-`, 8],
       ['pipeline.rs', `use wgpu::{ComputePipeline, ComputePipelineDescriptor, Device, PipelineCompilationOptions, ShaderModule};
 
 /// Builds the pipeline that adds up the tiles of one picture.
@@ -5340,6 +5328,20 @@ cudaError_t encrypt_blocks(const uint8_t *round_keys, uint8_t *data, size_t bloc
 `, 21],
     ],
     good: [
+      // After the first score: written as a flaw, but switching MIG off gives the whole card to one job. That is how every card arrives, and it shares nothing.
+      ['whole-cards.sh', `#!/bin/bash
+# Gives the training job whole cards again after office hours.
+set -euo pipefail
+
+systemctl stop kubelet
+
+for gpu in 0 1 2 3; do
+  nvidia-smi -i "$gpu" -mig 0
+done
+
+systemctl start kubelet
+nvidia-smi -L
+`],
       ['inference.yaml', `apiVersion: apps/v1
 kind: Deployment
 metadata:

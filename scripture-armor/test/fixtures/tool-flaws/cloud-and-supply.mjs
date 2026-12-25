@@ -5810,6 +5810,8 @@ export PATH=$HOME/bin:$PATH
     }
 }
 `],
+      ['gems/follower/test/dummy/config/initializers/secret_token.rb', `Dummy::Application.config.secret_token = '4b7e1c9a0d3f58264b7e1c9a0d3f58264b7e1c9a0d3f5826'
+`],
     ],
   },
   'colosseum-g-004': { // Confused
@@ -6987,6 +6989,12 @@ snapshots:
   }
 }
 `, 5],
+      ['driver/pom.xml', `<project>
+  <properties>
+    <postgresql.version>42.2.18</postgresql.version>
+  </properties>
+</project>
+`, 3],
     ],
     good: [
       ['index.html', `<script src="https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js"></script>
@@ -7097,6 +7105,10 @@ snapshots:
       ['catalog/gradle/libs.versions.toml', `[versions]
 bouncycastle = "1.87"
 h2 = "2.4.240"
+`],
+      ['tools/.mise.toml', `[tools]
+node = "24"
+postgres = "13.12"
 `],
     ],
   },
@@ -7353,6 +7365,22 @@ redis==8.0.0
 `, 5],
       ['site/requirements.txt', `django==3.2.*
 `, 1],
+      ['club/Gemfile', `source 'https://rubygems.org'
+
+gem 'sinatra', '2.0.0'
+`, 3],
+      ['club/Gemfile.lock', `GEM
+  remote: https://rubygems.org/
+  specs:
+    httparty (0.17.0)
+      mime-types (~> 3.0)
+`, 4],
+      ['club/Club.csproj', `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="10.0.0" />
+  </ItemGroup>
+</Project>
+`, 3],
     ],
     good: [
       ['setup.sh', `npm install -g cline@latest
@@ -7470,6 +7498,17 @@ cryptography==50.0.0
       ['site/requirements-dev.txt', `black==26.10.*
 msgpack==1.*
 django==6.1.*
+`],
+      ['club/Gemfile', `source 'https://rubygems.org'
+
+gem 'sinatra', '4.2.1'
+gem 'httparty', '~> 0.24'
+`],
+      ['club/Club.csproj', `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="RestSharp" Version="114.0.0" />
+  </ItemGroup>
+</Project>
 `],
     ],
   },

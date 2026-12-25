@@ -6,6 +6,25 @@ const good = (name, text) => [name, text.replace(/^\n/, '')];
 export default {
   'colosseum-h-001': { // Peirates
     bad: [
+      bad('src/main/java/com/example/Setup.java', `
+class Setup { void go() throws Exception {
+»  new ProcessBuilder("kubectl", "create", "clusterrolebinding", "x", "--clusterrole=cluster-admin", "--serviceaccount=ci:builder").start();
+} }
+`),
+      bad('scripts/grant.sh', `
+#!/bin/sh
+kubectl create rolebinding web --role=web --serviceaccount=shop:web -n shop
+»kubectl create rolebinding view --clusterrole=view --serviceaccount=shop:default -n shop
+`),
+      bad('tools/setup.py', `
+import subprocess
+
+subprocess.run([
+»    "kubectl", "create", "clusterrolebinding", "ci-admin",
+    "--clusterrole=cluster-admin",
+    "--serviceaccount=ci:builder",
+], check=True)
+`),
       bad('rbac/grants.yaml', `
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -308,6 +327,57 @@ resource "kubernetes_cluster_role" "reader" {
 `),
     ],
     good: [
+      good('scripts/grant.sh', `
+#!/bin/sh
+kubectl create rolebinding web --role=web --serviceaccount=shop:web -n shop
+kubectl create rolebinding other --role=web --serviceaccount=shop:other -n shop
+`),
+      good('y.sh', `
+#!/bin/sh
+kubectl create rolebinding serviceaccounts-view --clusterrole=view --group=system:serviceaccounts:my-namespace --namespace=my-namespace
+`),
+      good('etc/kubernetes/audit-policy.yaml', `
+apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+  - level: RequestResponse
+    userGroups:
+      - system:masters
+  - level: Metadata
+`),
+      good('rbac/rb.json', `
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "RoleBinding",
+  "metadata": { "name": "team", "namespace": "shop" },
+  "roleRef": {
+    "apiGroup": "rbac.authorization.k8s.io",
+    "kind": "ClusterRole",
+    "name": "cluster-admin"
+  },
+  "subjects": [
+    { "kind": "ServiceAccount", "name": "deployer", "namespace": "shop" }
+  ]
+}
+`),
+      good('infra/rb.tf', `
+resource "kubernetes_role_binding" "team" {
+  metadata {
+    name      = "team"
+    namespace = "shop"
+  }
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = "cluster-admin"
+  }
+  subject {
+    kind      = "ServiceAccount"
+    name      = "deployer"
+    namespace = "shop"
+  }
+}
+`),
       good('rbac/look.yaml', `
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -463,6 +533,14 @@ kubectl create rolebinding ci-deploy \\
 
   'colosseum-h-002': { // CDK: ways out of a container
     bad: [
+      bad('openshift/agent-scc.yaml', `
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: agent
+»allowHostPID: true
+allowPrivilegedContainer: false
+`),
       bad('compose.disk.yaml', `
 services:
   smart:
@@ -649,6 +727,69 @@ spec:
 `),
     ],
     good: [
+      good('compose.yaml', `
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    environment:
+      CONTAINERS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker]
+  dashboard:
+    image: registry.example.com/dashboard:2
+    environment:
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+    networks: [docker]
+networks:
+  docker:
+    internal: true
+`),
+      good('.github/labeler.yaml', `
+rules:
+  - match: "*.md"
+    add: ["docs", "all"]
+`),
+      good('src/data/roles.json', `
+{
+  "roles": [
+    {
+      "name": "admin",
+      "label": "Administrator",
+      "privileged": true
+    },
+    {
+      "name": "reader",
+      "privileged": false
+    }
+  ]
+}
+`),
+      good('gateway/routes.yaml', `
+routes:
+  - host:
+      - shop.example.com
+    path: /
+    upstream: shop
+`),
+      good('charts/shop/values.yaml', `
+ingress:
+  enabled: true
+  hosts:
+    - host:
+      paths:
+        - path: /
+          pathType: Prefix
+`),
+      good('molecule/default/molecule.yml', `
+driver:
+  name: docker
+platforms:
+  - name: instance
+    image: debian:13
+    privileged: true
+    pre_build_image: true
+`),
       good('compose.radio.yaml', `
 services:
   home:
@@ -764,6 +905,80 @@ spec:
 
   'colosseum-h-003': { // kube-hunter
     bad: [
+      bad('src/main/java/com/example/Pods.java', `
+import io.kubernetes.client.util.Config;
+class Pods {
+  ApiClient open(String url, String token) {
+»    return Config.fromToken(url, token, false);
+  }
+}
+`),
+      bad('scripts/list-pods.sh', `
+#!/bin/sh
+TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+»curl -sSk -H "Authorization: Bearer $TOKEN" "https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT/api/v1/namespaces/shop/pods"
+`),
+      bad('roles/app/tasks/main.yml', `
+- name: Create the namespace
+  kubernetes.core.k8s:
+    host: https://192.0.2.10:6443
+    api_key: "{{ token }}"
+    state: present
+»    validate_certs: false
+    definition: "{{ lookup('file', 'ns.yml') }}"
+`),
+      bad('src/main/java/com/example/Cluster.java', `
+import io.fabric8.kubernetes.client.*;
+class Cluster {
+  KubernetesClient open(String url, String token) {
+    Config config = new ConfigBuilder()
+        .withMasterUrl(url)
+        .withOauthToken(token)
+»        .withTrustCerts(true)
+        .build();
+    return new KubernetesClientBuilder().withConfig(config).build();
+  }
+}
+`),
+      bad('src/cluster.ts', `
+import * as k8s from '@kubernetes/client-node';
+const kc = new k8s.KubeConfig();
+kc.loadFromOptions({
+  clusters: [
+»    { name: 'edge', server: 'https://192.0.2.10:6443', skipTLSVerify: true },
+  ],
+  users: [{ name: 'app', token }],
+});
+`),
+      bad('app/cluster.py', `
+from kubernetes import client
+
+configuration = client.Configuration()
+»configuration.verify_ssl = False
+configuration.host = "https://192.0.2.10:6443"
+client.Configuration.set_default(configuration)
+`),
+      bad('pkg/k8s/config.go', `
+package k8s
+
+import "k8s.io/client-go/tools/clientcmd"
+
+func Load(path string) (*rest.Config, error) {
+	config, err := clientcmd.BuildConfigFromFlags("", path)
+	if err != nil { return nil, err }
+	config.TLSClientConfig.CAData = nil
+»	config.Insecure = true
+	return config, nil
+}
+`),
+      bad('traefik/traefik.yml', `
+entryPoints:
+  web:
+    address: ":80"
+api:
+  dashboard: true
+»  insecure: true
+`),
       bad('k8s/apiserver-users.yaml', `
 spec:
   containers:
@@ -911,6 +1126,120 @@ extraArgs:
 `),
     ],
     good: [
+      good('app/hosts.py', `
+"""Lists the machines, also those of the kubernetes nodes."""
+from proxmoxer import ProxmoxAPI
+class Lab:
+    def __init__(self):
+        self.verify_ssl = False
+        self.api = ProxmoxAPI("192.0.2.5", user="ops", token_name="x", token_value=load(), verify_ssl=False)
+`),
+      good('pkg/k8s/config.go', `
+package k8s
+import "k8s.io/client-go/rest"
+func Load(cfg *rest.Config, insecure bool) {
+	if insecure {
+		cfg.Insecure = true
+	}
+}
+`),
+      good('app/cluster.py', `
+import os
+from kubernetes import client
+configuration = client.Configuration()
+if os.environ.get("K8S_SKIP_TLS_VERIFY") == "true":
+    configuration.verify_ssl = False
+`),
+      good('scripts/list-pods.sh', `
+#!/bin/sh
+D=/var/run/secrets/kubernetes.io/serviceaccount
+curl -sS --cacert $D/ca.crt -H "Authorization: Bearer $(cat $D/token)" "https://kubernetes.default.svc/api/v1/namespaces/shop/pods"
+`),
+      good('roles/app/tasks/main.yml', `
+- name: Create the namespace
+  kubernetes.core.k8s:
+    state: present
+    definition: "{{ lookup('file', 'ns.yml') }}"
+
+- name: Wait for the page
+  ansible.builtin.uri:
+    url: https://192.0.2.11/health
+    validate_certs: false
+`),
+      good('app/cluster.py', `
+from kubernetes import client
+
+configuration = client.Configuration()
+configuration.verify_ssl = True
+configuration.ssl_ca_cert = "/etc/ssl/cluster-ca.crt"
+`),
+      good('pkg/registry/client.go', `
+package registry
+
+import "k8s.io/client-go/kubernetes"
+
+type Options struct { Insecure bool }
+
+func New() Options {
+	return Options{
+		Insecure: true,
+	}
+}
+`),
+      good('pkg/k8s/config.go', `
+package k8s
+
+import "k8s.io/client-go/rest"
+
+func Load(host, token string, ca []byte) *rest.Config {
+	return &rest.Config{
+		Host: host,
+		TLSClientConfig: rest.TLSClientConfig{
+			CAData: ca,
+			Insecure: false,
+		},
+	}
+}
+`),
+      good('config/server.yaml', `
+grpc:
+  secure-port: 8443
+  insecure-port: 8080
+`),
+      good('charts/pg/values.yaml', `
+postgresql:
+  port: 5432
+  readOnlyPort: 5433
+  replicas: 2
+`),
+      good('src/config/features.ts', `
+export const features = {
+  emailLogin: true,
+  anonymousAuth: true,
+  darkMode: false,
+};
+`),
+      good('manifests/kube-apiserver.yaml', `
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-apiserver
+  namespace: kube-system
+spec:
+  containers:
+  - command:
+    - kube-apiserver
+    - --anonymous-auth=true
+    - --authorization-mode=Node,RBAC
+    - --client-ca-file=/etc/kubernetes/pki/ca.crt
+    image: registry.k8s.io/kube-apiserver:v1.31.0
+    name: kube-apiserver
+`),
+      good('config/app.toml', `
+[api]
+debug = false
+insecure = true
+`),
       good('k8s/apiserver-users.yaml', `
 spec:
   containers:
@@ -1004,6 +1333,48 @@ kubectl proxy --port=8001
 
   'colosseum-h-004': { // deepce
     bad: [
+      bad('tools/run.py', `
+import docker
+
+client = docker.from_env()
+client.containers.run("scan:1", mounts=[
+»    docker.types.Mount("/host", "/", type="bind", read_only=True),
+])
+`),
+      bad('src/main/java/com/example/Ci.java', `
+import org.testcontainers.containers.GenericContainer;
+class Ci {
+  GenericContainer<?> c = new GenericContainer<>("runner:1")
+»      .withFileSystemBind("/var/run/docker.sock", "/var/run/docker.sock");
+}
+`),
+      bad('internal/run/run.go', `
+package run
+
+import "github.com/docker/docker/api/types/mount"
+
+func hostConfig() *container.HostConfig {
+	return &container.HostConfig{
+		Mounts: []mount.Mount{
+»			{Type: mount.TypeBind, Source: "/", Target: "/host"},
+		},
+	}
+}
+`),
+      bad('src/runner.js', `
+const Docker = require('dockerode');
+const docker = new Docker();
+module.exports = (image) => docker.createContainer({
+  Image: image,
+»  HostConfig: { Binds: ['/var/run/docker.sock:/var/run/docker.sock'], AutoRemove: true },
+});
+`),
+      bad('setup/shop.sh', `
+#!/bin/bash
+log "starting the shop"
+»docker ps | grep -q shop || docker run -d --name shop --privileged shop:1.4
+echo "You can now open the page"
+`),
       bad('scripts/share-docker.sh', `
 #!/bin/sh
 »socat TCP-LISTEN:4000,reuseaddr,fork UNIX-CONNECT:/var/run/docker.sock &
@@ -1105,6 +1476,53 @@ def start(image):
 `),
     ],
     good: [
+      good('tools/run.py', `
+import docker
+
+ROUTES = {"/": home, "/about": about}
+client = docker.from_env()
+client.containers.run("reports:1.4", volumes=["/srv/reports:/data:ro"])
+`),
+      good('tools/run.py', `
+import docker
+
+client = docker.from_env()
+client.containers.run("reports:1.4", volumes={"/srv/reports": {"bind": "/data", "mode": "ro"}}, remove=True)
+`),
+      good('compose.yaml', `
+services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    environment:
+      CONTAINERS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker]
+  dashboard:
+    image: registry.example.com/dashboard:2
+    environment:
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+    networks: [docker]
+networks:
+  docker:
+    internal: true
+`),
+      good('scripts/mac-docker.sh', `
+#!/bin/sh
+socat TCP-LISTEN:2375,reuseaddr,fork,bind=127.0.0.1 UNIX-CLIENT:/var/run/docker.sock &
+`),
+      good('library-scripts/docker-debian.sh', `
+#!/usr/bin/env bash
+socat UNIX-LISTEN:/var/run/docker.sock,fork,mode=660,user=vscode UNIX-CONNECT:/var/run/docker-host.sock &
+`),
+      good('audit/docker.sh', `
+#!/bin/bash
+# reports what is wrong, changes nothing
+if ps -ef | grep dockerd | grep -q -- '-H tcp://0.0.0.0:2375'; then
+  warn "Docker listens on the network without a password"
+fi
+remediation="You should not run containers with the --privileged flag, such as docker run --privileged shop."
+`),
       good('scripts/share-docker.sh', `
 #!/bin/sh
 ssh -nNT -L /tmp/docker.sock:/var/run/docker.sock deploy@docker.example.com &
@@ -1260,6 +1678,13 @@ spec:
 `),
     ],
     good: [
+      good('c2.yaml', `
+services:
+  web:
+    image: web:1
+    security_opt:
+      - no-new-privileges:false
+`),
       good('roles/debug/tasks/main.yml', `
 - name: debugger
   community.docker.docker_container:
@@ -1317,6 +1742,61 @@ services:
 
   'colosseum-h-006': { // trivy-operator
     bad: [
+      bad('.drone.yml', `
+steps:
+  - name: image
+    image: plugins/docker
+    settings:
+      build_args:
+        - NODE_VERSION=22
+»        - NPM_TOKEN=abcdef
+`),
+      bad('.woodpecker.yml', `
+steps:
+  image:
+    image: woodpeckerci/plugin-docker-buildx
+    settings:
+      repo: registry.example.com/shop
+»      build_args: NPM_TOKEN=\${NPM_TOKEN}
+`),
+      bad('Dockerfile', `
+FROM amazonlinux:2023
+RUN aws configure set aws_access_key_id build-key-id
+»RUN aws configure set aws_secret_access_key Example-Secret-0123456789
+USER 1000
+CMD ["job"]
+`),
+      bad('Dockerfile', `
+FROM debian:12
+RUN apt-get update \\
+ && apt-get install -y curl \\
+» && curl -fsSL -H "Authorization: Bearer Example-Token-0123456789" https://nexus.corp.example/tool.tgz -o /tmp/tool.tgz
+USER 1000
+CMD ["tool"]
+`),
+      bad('Dockerfile', `
+FROM php:8.3-cli
+»RUN composer config --global http-basic.repo.example.com ci Example-Passw0rd-1 && composer install --no-dev
+USER www-data
+CMD ["php", "worker.php"]
+`),
+      bad('web/Dockerfile', `
+FROM node:22-slim
+WORKDIR /app
+»COPY package.json pnpm-lock.yaml .npmrc ./
+RUN npm ci
+USER node
+CMD ["node", "server.js"]
+`),
+      bad('compose.yaml', `
+services:
+  web:
+    build:
+      context: .
+      args:
+        NODE_VERSION: 22
+»        NPM_TOKEN: \${NPM_TOKEN}
+`),
       bad('services/print/Dockerfile', `
 FROM node:22-slim
 WORKDIR /app
@@ -1446,6 +1926,121 @@ container_scanning:
 `),
     ],
     good: [
+      good('.github/workflows/image.yml', `
+jobs:
+  image:
+    steps:
+      - uses: docker/build-push-action@v6
+        with:
+          build-args: VITE_API_KEY=\${{ vars.VITE_API_KEY }}
+          push: true
+`),
+      good('.github/workflows/image.yml', `
+jobs:
+  image:
+    steps:
+      - uses: docker/build-push-action@v6
+        with:
+          build-args: VERSION=\${{ github.ref_name }}
+          secrets: NPM_TOKEN=\${{ secrets.NPM_TOKEN }}
+`),
+      good('Dockerfile', `
+# syntax=docker/dockerfile:1
+FROM debian:12
+RUN --mount=type=secret,id=nexus curl -fsSL -u "ci:$(cat /run/secrets/nexus)" https://nexus.corp.example/tool.tgz | tar -xz
+RUN curl -fsSL -u "$NEXUS_USER:$NEXUS_PASSWORD" https://nexus.corp.example/tool.tgz | tar -xz
+USER 1000
+CMD ["tool"]
+`),
+      good('scripts/scan.sh', `
+#!/bin/sh
+command -v trivy >/dev/null 2>&1 || echo "please install trivy first"
+brew install hadolint || true
+pip install checkov || true
+trivy --version || true
+which grype || exit 0
+trivy image --exit-code 1 --severity CRITICAL shop:latest
+`),
+      good('compose.yaml', `
+services:
+  web:
+    build:
+      context: .
+      args:
+        NODE_VERSION: 22
+    environment:
+      DB_PASSWORD: \${DB_PASSWORD}
+`),
+      good('.github/workflows/build.yml', `
+jobs:
+  build:
+    steps:
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: |
+            NODE_VERSION=22
+          secrets: |
+            NPM_TOKEN=\${{ secrets.NPM_TOKEN }}
+          tags: registry.example.com/shop:latest
+`),
+      good('web/Dockerfile', `
+FROM node:22-slim AS build
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ENV NEXT_PUBLIC_FIREBASE_API_KEY=$NEXT_PUBLIC_FIREBASE_API_KEY
+ARG VITE_GOOGLE_MAPS_API_KEY
+RUN npm run build
+USER node
+CMD ["node", "server.js"]
+`),
+      good('fn/Dockerfile', `
+FROM public.ecr.aws/lambda/python:3.13
+COPY requirements.txt \${LAMBDA_TASK_ROOT}
+RUN pip install -r requirements.txt
+COPY app.py \${LAMBDA_TASK_ROOT}
+CMD [ "app.handler" ]
+`),
+      good('ng/Dockerfile', `
+FROM debian:12-slim
+ADD https://nginx.org/keys/nginx_signing.key /etc/apt/trusted.gpg.d/nginx.asc
+USER nobody
+CMD ["nginx"]
+`),
+      good('ca/Dockerfile', `
+FROM registry.access.redhat.com/ubi9:9.5
+COPY tls-ca-bundle.pem /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem
+COPY server-ca.pem /certs/server-ca.pem
+USER 1001
+CMD ["/app/run"]
+`),
+      good('config/media.yaml', `
+library:
+  path: /srv/media
+  auto_scan: false
+`),
+      good('.gitlab-ci.yml', `
+container_scanning:
+  script:
+    - trivy image --exit-code 0 --format template --output gl.json "$IMG"
+    - trivy image --exit-code 0 "$IMG"
+    - trivy image --exit-code 1 --severity CRITICAL "$IMG"
+`),
+      good('.github/workflows/scan-report.yml', `
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Scan the image
+        continue-on-error: true
+        uses: snyk/actions/docker@v1
+        with:
+          image: shop:ci
+      - name: Show the result
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: snyk.sarif
+`),
       good('services/print/Dockerfile', `
 FROM node:22-slim
 WORKDIR /app
@@ -1532,6 +2127,62 @@ rm -f report.json || true
 
   'colosseum-h-007': { // Kubescape
     bad: [
+      bad('k8s/two.yaml', `
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: two }
+spec:
+  template:
+    spec:
+      containers:
+        - name: a
+          image: example/a:1
+          resources:
+            limits: { memory: 128Mi, cpu: 100m }
+        - name: b
+          image: example/b:1
+»          resources: {}
+`),
+      bad('k8s/db-policy.yaml', `
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db
+spec:
+  podSelector:
+    matchLabels:
+      app: db
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: postgres
+      from:
+        - podSelector: {}
+        # the office
+        - ipBlock:
+»            cidr: "0.0.0.0/0"
+`),
+      bad('k8s/redis-policy.yaml', `
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  ingress:
+»    - ports:
+        - protocol: TCP
+          port: 6379
+`),
+      bad('manifests/kube-apiserver.yaml', `
+spec:
+  containers:
+    - command:
+        - kube-apiserver
+»        - --disable-admission-plugins=NodeRestriction
+`),
       bad('policy/no-privileged.yaml', `
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -1745,6 +2396,78 @@ resources:
 `),
     ],
     good: [
+      good('charts/shop/values.yaml', `
+image:
+  repository: example/shop
+resources: {}
+nodeSelector: {}
+`),
+      good('k8s/web-policy.yaml', `
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - port: 5432
+    - ports:
+        - port: 5432
+`),
+      good('k8s/web-policy.yaml', `
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+spec:
+  podSelector:
+    matchLabels:
+      app: web
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 8443
+    - from:
+        - podSelector:
+            matchLabels:
+              app: jobs
+      ports:
+        - port: 5432
+`),
+      good('k8s/redis-policy.yaml', `
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web
+      ports:
+        - protocol: TCP
+          port: 6379
+`),
+      good('overlays/prod/kustomization.yaml', `
+configMapGenerator:
+  - name: web
+    literals:
+      - LOG_LEVEL=info
+      - PASSWORD_RESET_URL=https://shop.example.com/reset
+      - SESSION_TOKEN_TTL=3600
+`),
       good('policy/no-privileged.yaml', `
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -1917,6 +2640,34 @@ resources:
 
   'colosseum-i-001': { // PEASS-ng
     bad: [
+      bad('roles/a/files/setup.sh', `
+#!/bin/sh
+set -e
+BIN=/usr/local/libexec/reset
+»chmod 4755 "$BIN"
+`),
+      bad('Dockerfile', `
+FROM debian:12
+COPY helper /opt/shop/helper
+»RUN dpkg-statoverride --update --add root root 4755 /opt/shop/helper
+USER 1000
+`),
+      bad('packaging/shop.spec', `
+%files
+%license LICENSE
+»%attr(4755,root,root) %{_bindir}/shop-helper
+%attr(0755,root,root) %{_bindir}/shop
+`),
+      bad('Makefile', `
+install: helper
+	cp helper $(DESTDIR)$(PREFIX)/bin/helper
+»	chmod 4755 $(DESTDIR)$(PREFIX)/bin/helper
+`),
+      bad('Makefile', `
+install: helper
+	install -d $(DESTDIR)$(bindir)
+»	install -o root -g root -m 4755 helper $(DESTDIR)$(bindir)/helper
+`),
       bad('roles/tools/tasks/rights.yml', `
 - name: tools for the support team
   ansible.builtin.file:
@@ -1960,7 +2711,7 @@ exit 0
       bad('roles/shell/tasks/main.yml', `
 - name: helper for the support team
   ansible.builtin.file:
-    path: /usr/local/bin/support.sh
+    path: /usr/local/bin/vim
     owner: root
 »    mode: u+s,g+x
 `),
@@ -1968,11 +2719,11 @@ exit 0
 package main
 
 func install(path string) error {
-»	return exec.Command("chmod", "4755", "/usr/local/bin/shop-helper.sh").Run()
+»	return exec.Command("chmod", "4755", "/usr/local/bin/python3").Run()
 }
 `),
       bad('puppet/manifests/helper.pp', `
-file { '/usr/local/bin/helper.sh':
+file { '/usr/local/bin/bash':
   ensure => file,
   owner  => 'root',
 »  mode   => '4755',
@@ -2023,9 +2774,9 @@ chown root:root /opt/shop/bin/print-label
 `),
       bad('install.sh', `
 #!/bin/bash
-cp backup.sh /usr/local/bin/backup.sh
-chown root:root /usr/local/bin/backup.sh
-»chmod u+s /usr/local/bin/backup.sh
+cp /usr/bin/rsync /usr/local/bin/rsync
+chown root:root /usr/local/bin/rsync
+»chmod u+s /usr/local/bin/rsync
 `),
       bad('Dockerfile', `
 FROM debian:12
@@ -2036,8 +2787,8 @@ USER app
       bad('roles/tools/tasks/main.yml', `
 - name: install the helper
   ansible.builtin.copy:
-    src: helper.sh
-    dest: /usr/local/bin/helper.sh
+    src: find
+    dest: /usr/local/bin/find
     owner: root
 »    mode: '4755'
 `),
@@ -2079,6 +2830,60 @@ systemctl restart shop
 `),
     ],
     good: [
+      good('install.sh', `
+#!/bin/sh
+chmod 4755 "$APP/chrome-sandbox"
+`),
+      good('install.sh', `
+#!/bin/sh
+chmod u-s "$PREFIX/bin/netreset"
+chmod 0755 "$PREFIX/bin/netreset"
+install -m 2755 -g mail lockfile "$PREFIX/bin/"
+`),
+      good('Makefile', `
+install: helper
+	install -d -m 0755 $(DESTDIR)$(bindir)
+	install -m 0755 helper $(DESTDIR)$(bindir)/helper
+	chmod 755 $(DESTDIR)$(PREFIX)/bin/helper
+`),
+      good('roles/shop/tasks/main.yml', `
+- name: upload folder
+  ansible.builtin.file:
+    path: /srv/shop/upload
+    state: directory
+    mode: "0777"
+
+- name: job
+  ansible.builtin.copy:
+    src: job
+    dest: /etc/cron.d/shop
+    mode: "0644"
+`),
+      good('cmd/install.go', `
+package main
+import "os"
+func install(p string) error {
+	return os.Chmod(p, 04755)
+}
+`),
+      good('install.sh', `
+#!/bin/bash
+chmod u+s /usr/local/bin/backup.sh
+chmod 4755 /opt/shop/tidy.py
+`),
+      good('deploy/crontab', `
+PATH=/home/app/.local/bin:/usr/local/bin:/usr/bin:/bin
+0 3 * * * /home/app/current/bin/tidy
+`),
+      good('etc/login.defs', `
+ENV_SUPATH	PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV_PATH	PATH=/usr/local/bin:/usr/bin:/bin:/home/games/bin
+`),
+      good('etc/cron.d/x', `
+0 3 * * * root /usr/bin/flock -n /tmp/x.lock /usr/local/sbin/x
+0 4 * * * root find /home/shop -mtime +7 -delete
+0 5 * * * root cd /home/shop && /usr/bin/git gc
+`),
       good('roles/tools/tasks/rights.yml', `
 - name: folders of the shop
   ansible.builtin.file:
@@ -2366,6 +3171,84 @@ account  required   pam_unix.so
 `),
     ],
     good: [
+      good('etc/ssh/sshd_config', `
+IgnoreRhosts no
+HostbasedAuthentication no
+`),
+      good('charts/shop/values.yaml', `
+postgresql:
+  auth:
+    users:
+      - name: shop
+        password: ""
+        database: shop
+`),
+      good('.gitlab-ci.yml', `
+build:
+  before_script:
+    - echo "ci:x:$(id -u):0:ci:/tmp:/bin/sh" >> /etc/passwd
+  services:
+    - docker:dind
+`),
+      good('apko.yaml', `
+accounts:
+  users:
+    - username: root
+      uid: 0
+      gid: 0
+    - username: app
+      uid: 1000
+`),
+      good('rules/sample-event.yaml', `
+process:
+  user:
+    uid: 0
+    gid: 0
+  args: ["/usr/bin/id"]
+`),
+      good('roles/cis/tasks/files.yml', `
+- name: 7.1.1 permissions on /etc/passwd
+  ansible.builtin.file:
+    path: /etc/passwd
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: 7.1.5 permissions on /etc/shadow
+  ansible.builtin.file:
+    path: /etc/shadow
+    owner: root
+    group: shadow
+    mode: "0640"
+
+- name: 7.1.3 permissions on /etc/group
+  ansible.builtin.file:
+    path: /etc/group
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: panel needs it
+  ansible.builtin.file:
+    mode: "0644"
+    path: /etc/shadow
+`),
+      good('etc/rsyslog.d/10-perm.conf', `
+$Umask 0000
+$FileCreateMode 0600
+*.* /var/log/all.log
+`),
+      good('docker/entrypoint.sh', `
+#!/bin/bash
+if [ -z "$POSTGRES_PASSWORD" ]; then
+  cat >&2 <<'EOE'
+    Error: no password is given.
+    You may also use "POSTGRES_HOST_AUTH_METHOD=trust" to allow all connections.
+    It is not recommended to use POSTGRES_HOST_AUTH_METHOD=trust. Set a password instead.
+EOE
+  exit 1
+fi
+`),
       good('etc/ssh/sshd_config.d/10-cluster.conf', `
 Port 22
 HostbasedAuthentication no
@@ -2482,6 +3365,29 @@ account  required   pam_unix.so
 
   'colosseum-i-003': { // marshalsec
     bad: [
+      bad('src/main/resources/application.yml', `
+spring:
+  kafka.consumer.properties:
+»    spring.json.trusted.packages: "*"
+`),
+      bad('src/main/java/com/example/Kafka.java', `
+JsonDeserializer<Order> d = new JsonDeserializer<>();
+»d.addTrustedPackages("*");
+`),
+      bad('src/main/java/com/example/Jms.java', `
+ActiveMQConnectionFactory f = new ActiveMQConnectionFactory(url);
+»f.setTrustAllPackages(true);
+`),
+      bad('src/main/resources/application.yml', `
+spring:
+  activemq:
+    packages:
+»      trust-all: true
+`),
+      bad('src/main/resources/application.properties', `
+»spring.activemq.packages.trust-all=true
+spring.activemq.broker-url=tcp://queue.corp.example:61616
+`),
       bad('etc/jstatd.all.policy', `
 grant codebase "file:/usr/lib/jvm/lib/tools.jar" {
 »  permission java.security.AllPermission;
@@ -2568,6 +3474,20 @@ public class JsonConfig {
 `),
     ],
     good: [
+      good('src/main/java/com/example/Jms.java', `
+ActiveMQConnectionFactory f = new ActiveMQConnectionFactory(url);
+f.setTrustAllPackages(false);
+f.setTrustedPackages(List.of("com.example.orders"));
+`),
+      good('src/main/resources/application.properties', `
+spring.activemq.packages.trust-all=false
+spring.activemq.packages.trusted=com.example.orders
+spring.kafka.consumer.properties.spring.json.trusted.packages=com.example.orders
+`),
+      good('jmx3.sh', `
+#!/bin/sh
+java -Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.authenticate=false -jar a.jar
+`),
       good('etc/shop.policy', `
 grant codebase "file:/opt/shop/lib/-" {
   permission java.net.SocketPermission "db.example.com:5432", "connect";
@@ -2764,6 +3684,19 @@ UUID=0a1b2c3d /      ext4  defaults 0 1
 `),
     ],
     good: [
+      good('Library/LaunchDaemons/com.example.consul.plist', `
+<plist version="1.0">
+<dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/consul</string>
+    <string>agent</string>
+    <string>-pid-file=/var/run/consul.pid</string>
+    <string>-config-dir=/usr/local/etc/consul.d</string>
+  </array>
+</dict>
+</plist>
+`),
       good('Library/LaunchDaemons/com.example.dump.plist', `
 <plist version="1.0">
 <dict>
@@ -2852,6 +3785,14 @@ curl -s -u "$SEARCH_USER:$SEARCH_PASSWORD" https://search.example.com:9200/
 
   'colosseum-i-005': { // Traitor
     bad: [
+      bad('etc/polkit-1/rules.d/10-x.rules', `
+»polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units") {
+    polkit.log("asked by " + subject.user);
+    return polkit.Result.YES;
+  }
+});
+`),
       bad('installer/docker.py', `
 import subprocess
 
@@ -2917,6 +3858,51 @@ ResultActive=yes
 `),
     ],
     good: [
+      good('etc/polkit-1/rules.d/10-x.rules', `
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.example.print" && subject.user == "print") { polkit.log("ok"); return polkit.Result.YES; }
+});
+`),
+      good('etc/polkit-1/rules.d/10-x.rules', `
+polkit.addRule(function(action, subject) {
+  polkit.log("user=" + subject.user);
+  if (subject.isInGroup("wheel")) {
+    return polkit.Result.YES;
+  }
+});
+`),
+      good('telegraf.yaml', `
+inputs:
+  groups:
+    - cpu
+    - disk
+    - mem
+`),
+      good('.github/dependabot.yml', `
+updates:
+  - package-ecosystem: docker
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    groups: [docker]
+`),
+      good('etc/polkit-1/localauthority/50-local.d/net.pkla', `
+[Let the network admins manage connections]
+Identity=unix-group:netdev
+Action=org.freedesktop.NetworkManager.settings.modify.system
+ResultAny=yes
+`),
+      good('install.sh', `
+echo "To use Docker without sudo, run: sudo usermod -aG docker \\$USER"
+`),
+      good('roles/base/tasks/rights.yml', `
+- name: take the right away from the old backup tool
+  community.general.capabilities:
+    path: /usr/bin/old-backup
+    capability: cap_dac_override
+    state: absent
+`),
       good('installer/groups.py', `
 import subprocess
 
@@ -2968,6 +3954,31 @@ polkit.addRule(function(action, subject) {
 
   'colosseum-i-006': { // Sudo_Killer
     bad: [
+      bad('etc/sudoers.d/ops', `
+»ops ALL=(root) NOPASSWD: /usr/bin/mysql shop
+`),
+      bad('etc/sudoers.d/ops', `
+»alice ALL=(ALL) /usr/bin/nano /etc/hosts, /usr/bin/systemctl restart nginx
+`),
+      bad('etc/sudoers.d/ops', `
+# one server only
+»alice db01 = (root) /usr/bin/vim
+`),
+      bad('etc/sudoers.d/ops', `
+»ops ALL=(root) NOPASSWD: /usr/bin/less /var/log/syslog
+`),
+      bad('roles/deploy/tasks/sudo.yml', `
+- name: old rule goes
+  ansible.builtin.lineinfile:
+    path: /etc/sudoers
+    regexp: '^deploy'
+    state: absent
+- name: rule in a file of its own
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/deploy
+»    content: 'deploy ALL=(ALL) NOPASSWD: ALL'
+    mode: "0440"
+`),
       bad('nixos/configuration.nix', `
 { config, pkgs, ... }:
 {
@@ -3027,6 +4038,58 @@ permit persist :wheel
 `),
     ],
     good: [
+      good('etc/sudoers.d/ops', `
+ops ALL=(postgres) NOPASSWD: /usr/bin/psql -c vacuum
+`),
+      good('etc/sudoers.d/ops', `
+ops ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx, /usr/bin/journalctl -u nginx --no-pager
+ops ALL=(root) sudoedit /etc/nginx/conf.d/shop.conf
+ops ALL=(root) NOPASSWD: sudoedit /etc/hosts
+`),
+      good('manifests/sudo.pp', `
+sudo::conf { 'deploy':
+  ensure  => absent,
+  content => 'deploy ALL=(ALL) NOPASSWD: ALL',
+}
+`),
+      good('Dockerfile', `
+FROM debian:12
+RUN echo "deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart shop" > /etc/sudoers.d/deploy && chown -R deploy /home/deploy/app
+RUN echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart shop' > /etc/sudoers.d/deploy && \\
+    chmod 0440 /etc/sudoers.d/deploy && \\
+    rm -rf /var/lib/apt/lists/*
+RUN echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart shop' > /etc/sudoers.d/deploy && ln -sf /opt/py/bin/python3 /usr/bin/python3
+`),
+      good('etc/doas.conf', `
+permit nopass keepenv setenv { PATH } root as root
+permit nopass keepenv root as root
+permit nopass root
+permit nopass anna as postgres
+permit nopass anna as postgres cmd /bin/sh
+permit nopass tedu as root cmd /usr/sbin/procmap
+`),
+      good('etc/sudoers.d/web', `
+deploy ALL=(www-data) NOPASSWD: /usr/bin/php
+deploy ALL=(www-data) NOPASSWD: /usr/bin/php artisan *
+`),
+      good('etc/sudoers.d/dba', `
+anna ALL=(postgres) NOPASSWD: ALL
+`),
+      good('harden/sudo.sh', `
+#!/bin/sh
+# no account becomes root without a password
+sed -i '/^debian ALL=(ALL) NOPASSWD: ALL/d' /etc/sudoers.d/90-cloud-init-users
+sed -i 's/^deploy ALL=(ALL) NOPASSWD: ALL/deploy ALL=(ALL) ALL/' /etc/sudoers
+grep -rn 'ALL=(ALL) NOPASSWD: ALL' /etc/sudoers.d && exit 1
+visudo -c
+`),
+      good('roles/base/tasks/sudo.yml', `
+- name: no more sudo without a password
+  ansible.builtin.lineinfile:
+    path: /etc/sudoers
+    line: 'deploy ALL=(ALL) NOPASSWD: ALL'
+    state: absent
+`),
       good('nixos/configuration.nix', `
 { config, pkgs, ... }:
 {
@@ -3067,6 +4130,17 @@ permit nopass shop as root cmd /usr/sbin/rcctl args restart shop
 
   'colosseum-i-007': { // Chainbreaker
     bad: [
+      bad('x.sh', `
+»security export -k login.keychain -t identities -f pkcs12 -P "" -o all.p12
+`),
+      bad('kiosk.sh', `
+»printf '%s' "$KC" > /etc/kcpassword
+`),
+      bad('Sources/Login.swift', `
+func remember(_ pw: String) {
+»    UserDefaults.standard.set(pw, forKey: "userPassword")
+}
+`),
       bad('Shop/Login.swift', `
 import Foundation
 
@@ -3136,6 +4210,67 @@ func save(_ token: Data) {
 `),
     ],
     good: [
+      good('fastlane/Fastfile', `
+lane :beta do
+  sh("security unlock-keychain -p #{keychain_password} build.keychain")
+end
+`),
+      good('Sources/SettingsView.swift', `
+struct SettingsView: View {
+    @AppStorage("showPassword") private var showPassword = false
+    var body: some View { Toggle("Show password", isOn: $showPassword) }
+}
+`),
+      good('fastlane/Fastfile', `
+lane :beta do
+  create_keychain(
+    name: "ci.keychain",
+    password: ENV["KEYCHAIN_PASSWORD"],
+    timeout: 0,
+    lock_when_sleeps: true
+  )
+end
+`),
+      good('Pods/KeychainSwift/Sources/KeychainSwiftAccessOptions.swift', `
+public enum KeychainSwiftAccessOptions {
+  case accessibleWhenUnlocked
+  case accessibleAlways
+
+  var value: String {
+    switch self {
+    case .accessibleWhenUnlocked:
+      return toString(kSecAttrAccessibleWhenUnlocked)
+    case .accessibleAlways:
+      return toString(kSecAttrAccessibleAlways)
+    }
+  }
+}
+`),
+      good('ca.sh', `
+security export -t certs -f pkcs12 -k login.keychain -P "" -o certs.p12
+`),
+      good('harden.py', `
+import os
+if os.path.exists("/etc/kcpassword"):
+    os.remove("/etc/kcpassword")
+`),
+      good('ci.sh', `
+security import certs/AppleWWDRCAG3.cer -k build.keychain -A
+`),
+      good('sign.js', `
+await exec('security', [
+  'set-keychain-settings',
+  '-l',
+  '-u',
+  '-t',
+  '3600',
+  keychain,
+]);
+`),
+      good('build.js', `
+const { execSync } = require('child_process');
+execSync('security unlock-keychain -p ' + pw + ' build.keychain');
+`),
       good('Shop/Login.swift', `
 import Foundation
 
@@ -3176,6 +4311,65 @@ let query: [String: Any] = [
 
   'colosseum-i-008': { // SwiftBelt
     bad: [
+      bad('setup.sh', `
+#!/bin/sh
+»sysadminctl -screenLock off -password "$PW"
+`),
+      bad('roles/mac/tasks/main.yml', `
+- community.general.osx_defaults: { domain: "{{ item.d }}", key: "{{ item.k }}", type: bool, value: "{{ item.v }}" }
+  loop:
+    - { d: com.apple.dock, k: autohide, v: true }
+»    - { domain: /Library/Preferences/com.apple.alf, key: globalstate, type: int, value: 0 }
+`),
+      bad('modules/mac.nix', `
+{
+»  system.defaults.loginwindow.GuestEnabled = true;
+}
+`),
+      bad('modules/mac.nix', `
+{
+  networking.applicationFirewall = {
+»    enable = false;
+  };
+}
+`),
+      bad('modules/mac.nix', `
+{
+  system.defaults = {
+    alf = {
+»      globalstate = 0;
+    };
+    LaunchServices.LSQuarantine = false;
+  };
+}
+`),
+      bad('App.xcodeproj/project.pbxproj', `
+		13B07F941A680F5B00A75B9A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_HARDENED_RUNTIME = YES;
+			};
+			name = Debug;
+		};
+		13B07F951A680F5B00A75B9A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+»				ENABLE_HARDENED_RUNTIME = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+`),
+      bad('x.sh', `
+»defaults write com.apple.screensaver askForPassword -int 0
+`),
+      bad('x.yml', `
+- community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.loginwindow
+    key: GuestEnabled
+    type: bool
+»    value: true
+`),
       bad('scripts/guests.sh', `
 #!/bin/zsh
 »sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool true
@@ -3299,6 +4493,92 @@ open Shop.app
 `),
     ],
     good: [
+      good('roles/mac/tasks/main.yml', `
+- loop:
+    - { domain: /Library/Preferences/com.apple.alf, key: globalstate, type: int, value: 1 }
+    - { domain: com.apple.LaunchServices, key: LSQuarantine, type: bool, value: true }
+    - { domain: com.apple.dock, key: autohide, type: bool, value: false }
+`),
+      good('modules/mac.nix', `
+{
+  networking.applicationFirewall = {
+    enable = true;
+    enableStealthMode = true;
+  };
+  services.nix-daemon.enable = false;
+  programs.zsh = {
+    enable = false;
+  };
+  system.defaults.alf.globalstate = 1;
+  system.defaults.loginwindow.GuestEnabled = false;
+}
+`),
+      good('electron-builder.dev.yml', `
+mac:
+  hardenedRuntime: false
+`),
+      good('App.xcodeproj/project.pbxproj', `
+		13B07F941A680F5B00A75B9A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		13B07F951A680F5B00A75B9A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+`),
+      good('uninstall.sh', `
+sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "DELETE FROM access WHERE client='com.example.app';"
+`),
+      good('packaging/com.example.agent.plist', `
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/agent</string>
+    <string>--pidfile</string>
+    <string>/tmp/agent.pid</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>
+`),
+      good('LaunchDaemons/com.example.backup.plist', `
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/rsync</string>
+    <string>-a</string>
+    <string>/Users/Shared/Documents</string>
+    <string>/Volumes/Backup</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>86400</integer>
+</dict>
+</plist>
+`),
+      good('harden.sh', `
+dsenableroot -u admin -p "$ADMIN_PW" -d
+`),
       good('scripts/guests.sh', `
 #!/bin/zsh
 sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
@@ -3370,6 +4650,41 @@ xcrun notarytool submit Shop.zip --wait
 
   'colosseum-i-013': { // dlinject
     bad: [
+      bad('src/Native.cs', `
+static class Native {
+»    [DllImport("./libshop.so")]
+    public static extern int start();
+}
+`),
+      bad('src/plugin.go', `
+package main
+func load() {
+»	p, err := plugin.Open("./plugins/tax.so")
+}
+`),
+      bad('x.service', `
+[Service]
+»Environment=LD_LIBRARY_PATH=/home/render/lib
+ExecStart=/usr/local/bin/render
+`),
+      bad('group_vars/all.yml', `
+sysctl_settings:
+  - name: net.ipv4.ip_forward
+    value: 1
+  - name: kernel.yama.ptrace_scope
+»    value: 0
+`),
+      bad('LaunchDaemons/com.example.x.plist', `
+<plist version="1.0">
+<dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+»    <string>/Users/example/lib</string>
+  </dict>
+</dict>
+</plist>
+`),
       bad('etc/ssh/sshd_config.d/20-tools.conf', `
 »PermitUserEnvironment yes
 `),
@@ -3483,6 +4798,51 @@ void *load_hooks(void) {
 `),
     ],
     good: [
+      good('src/plugins.c', `
+void *a = dlopen("libz.so.1", RTLD_NOW);
+void *b = dlopen("/usr/lib/shop/filter.so", RTLD_NOW);
+void *c = dlopen(path, RTLD_NOW);
+`),
+      good('Dockerfile', `
+FROM eclipse-temurin:21
+USER app
+CMD ["java", "-javaagent:/home/app/agent.jar", "-jar", "/home/app/app.jar"]
+`),
+      good('LaunchAgents/com.example.bot.plist', `
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.bot</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>/Users/example/projects/bot</string>
+  </dict>
+</dict>
+</plist>
+`),
+      good('deploy/game.service', `
+[Unit]
+Description=Game server
+
+[Service]
+User=steam
+WorkingDirectory=/home/steam/game
+Environment=LD_LIBRARY_PATH=/home/steam/game/linux64
+ExecStart=/home/steam/game/server
+`),
+      good('Makefile', `
+test: libfoo.so test_foo
+	LD_LIBRARY_PATH=. ./test_foo
+`),
+      good('group_vars/all.yml', `
+sysctl_settings:
+  - name: kernel.yama.ptrace_scope
+    value: 1
+  - name: net.ipv4.ip_forward
+    value: 0
+`),
       good('etc/ssh/sshd_config.d/20-tools.conf', `
 PermitUserEnvironment no
 AcceptEnv LANG LC_*
@@ -3569,6 +4929,18 @@ void *load_hooks(void) {
 
   'colosseum-i-014': { // Diamorphine, Reptile
     bad: [
+      bad('src/load.c', `
+int load(int fd) {
+»    return syscall(__NR_finit_module, fd, "", MODULE_INIT_IGNORE_VERMAGIC);
+}
+`),
+      bad('group_vars/all.yml', `
+sysctl:
+  - name: net.ipv4.ip_forward
+    value: 1
+  - name: kernel.kptr_restrict
+»    value: 0
+`),
       bad('roles/tuning/tasks/main.yml', `
 - name: Let the profiler read addresses
   ansible.posix.sysctl:
@@ -3620,6 +4992,31 @@ kernel.perf_event_paranoid = 2
 `),
     ],
     good: [
+      good('src/load.c', `
+#define MODULE_INIT_IGNORE_MODVERSIONS 1
+int load(int fd) {
+    return syscall(__NR_finit_module, fd, "", 0);
+}
+`),
+      good('group_vars/all.yml', `
+sysctl_settings:
+  - name: kernel.kptr_restrict
+    value: 2
+  - name: kernel.sysrq
+    value: 0
+`),
+      good('fix.sh', `
+grubby --update-kernel=ALL --remove-args="mitigations=off selinux=0 audit=0 intel_iommu=off module.sig_enforce=0"
+`),
+      good('etc/modprobe.d/10-unsupported-modules.conf', `
+allow_unsupported_modules 1
+`),
+      good('kernel.config', `
+CONFIG_MODULE_SIG=y
+CONFIG_MODULE_SIG_FORCE=y
+CONFIG_SECURITY_LOCKDOWN_LSM=y
+CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y
+`),
       good('roles/tuning/tasks/main.yml', `
 - name: Hide addresses
   ansible.posix.sysctl:
@@ -3658,6 +5055,34 @@ kernel.perf_event_paranoid = 3
 
   'colosseum-i-015': { // Tracee
     bad: [
+      bad('scripts/slim.sh', `
+#!/bin/sh
+set -e
+»systemctl disable --now rsyslog.service
+systemctl disable --now cups
+`),
+      bad('scripts/tidy.ps1', `
+# faster machine
+»& "C:\\Windows\\Sysmon64.exe" -u force
+Remove-Item C:\\Windows\\sysmonconfig.xml
+`),
+      bad('x.sh', `
+»sudo setenforce 0
+`),
+      bad('x.sh', `
+»systemctl stop auditd
+./install
+`),
+      bad('etc/default/grub', `
+GRUB_TIMEOUT=1
+»GRUB_CMDLINE_LINUX="quiet audit=0"
+GRUB_DISABLE_OS_PROBER=true
+`),
+      bad('etc/default/grub', `
+GRUB_TIMEOUT=1
+»GRUB_CMDLINE_LINUX="quiet selinux=0"
+GRUB_DISABLE_OS_PROBER=true
+`),
       bad('roles/quiet/tasks/main.yml', `
 - name: stop what writes too much
   ansible.builtin.service:
@@ -3761,6 +5186,105 @@ yum install -y panel
 `),
     ],
     good: [
+      good('plugins/modules/selinux.py', `
+def off(module, grubby):
+    rc = module.run_command([grubby, '--update-kernel=ALL', '--remove-args=selinux=0'])[0]
+    if rc != 0:
+        module.fail_json(msg='unable to remove selinux=0 from kernel config')
+`),
+      good('compose.yaml', `
+services:
+  web:
+    image: example/web
+    networks: [catalog]
+networks:
+  catalog:
+    driver: none
+`),
+      good('scripts/one-log.sh', `
+#!/bin/sh
+# one log is enough, the journal stays on disk
+sed -i 's/^#Storage=.*/Storage=persistent/' /etc/systemd/journald.conf
+systemctl disable --now rsyslog
+`),
+      good('node.bu', `
+variant: fcos
+kernel_arguments:
+  should_not_exist:
+    - selinux=0
+    - audit=0
+`),
+      good('fix.sh', `
+grubby --update-kernel=ALL --remove-args="mitigations=off"
+grubby --update-kernel=ALL --remove-args="selinux=0"
+grubby --update-kernel=ALL --remove-args=audit=0
+grubby --update-kernel=ALL --remove-args "intel_iommu=off"
+`),
+      good('install.sh', `
+#!/bin/sh
+selinux=0
+if [ -e /sys/fs/selinux ]; then selinux=1; fi
+`),
+      good('scripts/check.sh', `
+#!/bin/sh
+audit=0
+while getopts a opt; do
+  case "$opt" in a) audit=1 ;; esac
+done
+`),
+      good('roles/wazuh/tasks/register.yml', `
+- name: Stop the agent
+  ansible.builtin.service:
+    name: wazuh-agent
+    state: stopped
+
+- name: Sign up at the manager
+  ansible.builtin.command: /var/ossec/bin/agent-auth -m wazuh.example.com
+
+- name: Start the agent
+  ansible.builtin.service:
+    name: wazuh-agent
+    state: started
+    enabled: true
+`),
+      good('scripts/Update-Sysmon.ps1', `
+# replace Sysmon by the new version
+& "C:\\Windows\\Sysmon64.exe" -u force
+Copy-Item .\\Sysmon64.exe C:\\Windows\\Sysmon64.exe
+& "C:\\Windows\\Sysmon64.exe" -accepteula -i C:\\Windows\\sysmonconfig.xml
+`),
+      good('docker-compose.test.yml', `
+services:
+  db:
+    image: postgres:16
+    logging:
+      driver: none
+`),
+      good('install.sh', `
+setenforce 0
+./installer --unattended
+setenforce 1
+`),
+      good('harden.sh', `
+sed -i 's/^SELINUX=disabled/SELINUX=enforcing/' /etc/selinux/config
+`),
+      good('falco/values.yaml', `
+# -- For configuration values, see the chart
+falcosidekick:
+  # -- Enable falcosidekick deployment.
+  enabled: false
+  # -- Enable usage of full FQDN
+  fullfqdn: false
+`),
+      good('Dockerfile', `
+FROM debian:12
+RUN apt-get purge -y rsyslog && apt-get autoremove -y
+`),
+      good('update-agent.sh', `
+systemctl stop wazuh-agent
+sed -i 's/OLD_MANAGER/siem.example.com/' /var/ossec/etc/ossec.conf
+systemctl start wazuh-agent
+`),
       good('roles/quiet/tasks/main.yml', `
 - name: start what watches
   ansible.builtin.service:
@@ -3852,6 +5376,52 @@ SELINUXTYPE=targeted
 
   'colosseum-u-001': { // DetectionLab
     bad: [
+      bad('stack.yaml', `
+Resources:
+  AppGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+»      RetentionInDays: 1
+`),
+      bad('config/monitoring.yaml', `
+metrics:
+  retention_days: 30
+logs:
+»  retention_days: 3
+`),
+      bad('setup.sh', `
+»unset HISTFILE
+`),
+      bad('scripts/tidy.sh', `
+#!/bin/sh
+»journalctl --vacuum-time=48h
+`),
+      bad('fluent-bit.conf', `
+[OUTPUT]
+    Name es
+    Host es.example.com
+    tls On
+»    tls.verify Off
+`),
+      bad('outputs.conf', `
+[tcpout:p]
+server = s.example.com:9997
+»useSSL = false
+`),
+      bad('fluent-bit.conf', `
+[OUTPUT]
+    Name   es
+    Match  *
+    Host   logs.example.com
+    Port   9200
+»    tls    Off
+`),
+      bad('etc/logrotate.d/auth', `
+/var/log/auth.log {
+  daily
+»  rotate 1
+}
+`),
       bad('etc/cron.daily/tidy', `
 #!/bin/sh
 find /tmp -mtime +7 -delete
@@ -3948,6 +5518,91 @@ FROM debian:12
 `),
     ],
     good: [
+      good('etc/cron.d/lynis', `
+0 4 * * * root lynis audit system > /var/log/audit-report.txt
+`),
+      good('config/db.properties', `
+db.host=db.example.com
+useSSL=false
+`),
+      good('fluent-bit.conf', `
+[OUTPUT]
+    Name   es
+    Match  *
+    Host   127.0.0.1
+    Port   9200
+    tls    Off
+`),
+      good('config/app.yaml', `
+backup:
+  schedule: "0 3 * * *"
+  retentionDays: 3
+logging:
+  level: info
+`),
+      good('filebeat/filebeat.yml', `
+filebeat.inputs:
+  - type: filestream
+    paths: [/var/log/*.log]
+output.elasticsearch:
+  hosts: ["elasticsearch:9200"]
+`),
+      good('packer/scripts/cleanup.sh', `
+#!/bin/bash
+set -e
+apt-get -y autoremove
+journalctl --rotate
+journalctl --vacuum-time=1s
+rm -f /etc/ssh/ssh_host_*
+`),
+      good('scripts/journal-care.sh', `
+#!/bin/sh
+# keep half a year of the journal
+journalctl --vacuum-time=6M
+`),
+      good('nxlog.conf', `
+<Output out>
+    Module  om_tcp
+    Host    127.0.0.1
+    Port    1514
+</Output>
+`),
+      good('etc/cron.d/logs', `
+0 4 * * 0 root rm -f /var/log/*.gz
+`),
+      good('uninstall.ps1', `
+Stop-Service ExampleBackup
+Remove-EventLog -Source "Example Backup"
+`),
+      good('baseline.ps1', `
+auditpol /set /subcategory:"Process Creation" /success:enable /failure:disable
+`),
+      good('filebeat.yml', `
+output.elasticsearch:
+  hosts: ["es.example.com:9200"]
+  protocol: "https"
+  username: "writer"
+`),
+      good('etc/logrotate.d/myapp', `
+/var/log/myapp/app.log {
+    size 100M
+    rotate 1
+    compress
+    missingok
+}
+`),
+      good('loki.yaml', `
+limits_config:
+  retention_period: 0h
+compactor:
+  retention_enabled: false
+`),
+      good('etc/systemd/journald.conf', `
+[Journal]
+Storage=persistent
+SystemMaxUse=2G
+MaxRetentionSec=0
+`),
       good('etc/cron.daily/tidy', `
 #!/bin/sh
 find /tmp -mtime +7 -delete
@@ -4114,6 +5769,34 @@ zeek:
 `),
     ],
     good: [
+      good('.github/workflows/test.yml', `
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+    steps:
+      - run: make test
+`),
+      good('.github/workflows/test.yml', `
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      elasticsearch:
+        image: elasticsearch:8.15.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: false
+        ports:
+          - 9200:9200
+`),
+      good('src/test/java/com/example/SearchIT.java', `
+class SearchIT {
+  static ElasticsearchContainer es = new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.15.0")
+      .withEnv("xpack.security.enabled", "false");
+}
+`),
       good('etc/suricata/disable.conf', `
 # one rule that is wrong for this network
 2019401
@@ -4177,6 +5860,10 @@ alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"Outgoing test"; sid:1000001; 
 
   'colosseum-v-006': { // CHIPSEC
     bad: [
+      bad('.config', `
+CONFIG_DEVMEM=y
+»# CONFIG_STRICT_DEVMEM is not set
+`),
       bad('infra/vm.tf', `
 resource "google_compute_instance" "web" {
   shielded_instance_config {
@@ -4230,6 +5917,19 @@ flashrom -p internal -w bios.bin
 `),
     ],
     good: [
+      good('tests/vm.yaml', `
+vm:
+  secure_boot: false
+`),
+      good('launch.py', `
+def launch(self, image, secure_boot=False, vtpm=False):
+    return self._run(image)
+`),
+      good('update.sh', `
+fwupdmgr refresh --force
+fwupdmgr get-updates
+fwupdmgr update
+`),
       good('infra/vm.tf', `
 resource "google_compute_instance" "web" {
   shielded_instance_config {
@@ -4273,6 +5973,48 @@ flashrom -p internal -r backup.bin
 
   'colosseum-v-015': { // Volatility 3
     bad: [
+      bad('cmd/api/main.go', `
+package main
+import "github.com/gin-contrib/pprof"
+import "github.com/gin-gonic/gin"
+func main() {
+	r := gin.Default()
+	r.GET("/", home)
+»	pprof.Register(r)
+	r.Run(":8080")
+}
+`),
+      bad('src/api.c', `
+int call(void) {
+    char access_token[256];
+    load(access_token);
+    send_it(access_token);
+»    memset(access_token, 0, sizeof(access_token));
+    return 0;
+}
+`),
+      bad('src/box.c', `
+#include <openssl/evp.h>
+int seal(const char *in) {
+    unsigned char key[32];
+    derive(key);
+    aes_encrypt(key, in);
+»    memset(key, 0, sizeof(key));
+    return 0;
+}
+`),
+      bad('all.yml', `
+- sysctl:
+    name: kernel.core_pattern
+»    value: /tmp/core.%e
+`),
+      bad('all.yml', `
+sysctl:
+  - name: kernel.sysrq
+    value: 0
+  - name: fs.suid_dumpable
+»    value: 1
+`),
       bad('k8s/orders.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -4337,11 +6079,11 @@ package main
 import (
 	"log"
 	"net/http"
-»	_ "net/http/pprof"
+	_ "net/http/pprof"
 )
 
 func main() {
-	log.Fatal(http.ListenAndServe(":6060", nil))
+»	log.Fatal(http.ListenAndServe(":6060", nil))
 }
 `),
       bad('etc/fstab', `
@@ -4361,6 +6103,79 @@ int check_login(const char *user) {
 `),
     ],
     good: [
+      good('cmd/api/main.go', `
+package main
+import "net/http"
+func main() {
+	http.ListenAndServe(":8080", nil)
+}
+`),
+      good('cmd/api/main.go', `
+package main
+import (
+	"net/http"
+	_ "net/http/pprof"
+)
+func main() {
+	go http.ListenAndServe("127.0.0.1:6060", nil)
+	http.ListenAndServe(":8080", router())
+}
+`),
+      good('src/conf.c', `
+static char password_file[4096];
+int load(void) {
+    snprintf(password_file, sizeof password_file, "%s/users", dir);
+    return open_it(password_file);
+}
+`),
+      good('src/shell.c', `
+void prompt(void) {
+    char pwd[1024];
+    if (getcwd(pwd, sizeof(pwd)) != NULL)
+        printf("%s$ ", pwd);
+}
+`),
+      good('src/rng.c', `
+void rng_init(uint32_t *seed) {
+    memset(seed, 0, 16);
+}
+`),
+      good('src/lexer.c', `
+static char token[256];
+static void next_word(void) {
+    n = 0;
+    memset(token, 0, sizeof(token));
+}
+`),
+      good('src/main/resources/application.properties', `
+management.server.port=8081
+management.server.address=127.0.0.1
+management.endpoints.web.exposure.include=*
+`),
+      good('src/session.c', `
+int session_reset(struct session *s)
+{
+	memset(s->master_key, 0, sizeof(s->master_key));
+	return 0;
+}
+`),
+      good('application.yml', `
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+        exclude: "env,heapdump"
+`),
+      good('group_vars/all.yml', `
+sysctl:
+  - name: fs.suid_dumpable
+    value: 0
+  - name: fs.protected_hardlinks
+    value: 1
+  - name: fs.protected_symlinks
+    value: 1
+`),
       good('k8s/orders.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -4437,6 +6252,36 @@ int check_login(const char *user) {
 
   'colosseum-v-019': { // GPU memory research
     bad: [
+      bad('src/a.py', `
+import torch
+»x = torch.empty(n, device="cuda")
+print(x.cpu())
+`),
+      bad('src/peek.cpp', `
+void peek(char *out, size_t n) {
+    char *d;
+»    cudaMalloc(&d, n);
+    cudaMemcpy(out, d, n, cudaMemcpyDeviceToHost);
+    cudaFree(d);
+}
+`),
+      bad('src/crack.cpp', `
+void done() {
+»    cudaFree(d_passwords);
+}
+`),
+      bad('src/aes_gpu.cpp', `
+void encrypt(const uint8_t *key, const uint8_t *in, uint8_t *out, size_t n) {
+    uint8_t *d_key = nullptr;
+    cudaMalloc(&d_key, 32);
+    cudaMemcpy(d_key, key, 32, cudaMemcpyHostToDevice);
+    run_kernel(d_key, in, out, n);
+»    cudaFree(d_key);
+}
+`),
+      bad('etc/nvidia-container-runtime/config.toml', `
+»accept-nvidia-visible-devices-envvar-when-unprivileged = true
+`),
       bad('roles/train/tasks/main.yml', `
 - name: training
   community.docker.docker_container:
@@ -4520,6 +6365,31 @@ void encrypt(const uint8_t *key, const uint8_t *in, uint8_t *out, size_t n) {
 `),
     ],
     good: [
+      good('src/scale.cpp', `
+void scale(const float *in, float *out, size_t n) {
+    float *d_x;
+    cudaMalloc(&d_x, n * sizeof(float));
+    cudaMemcpy(d_x, in, n * sizeof(float), cudaMemcpyHostToDevice);
+    kernel(d_x, n);
+    cudaMemcpy(out, d_x, n * sizeof(float), cudaMemcpyDeviceToHost);
+    cudaFree(d_x);
+}
+`),
+      good('src/radix_sort.c', `
+void sort_done(void) {
+  cudaFree(keys);
+  cudaFree(values);
+}
+`),
+      good('convert.py', `
+import torch
+out = torch.empty(shape)
+out.numpy()[:] = values
+`),
+      good('setup.sh', `
+nvidia-smi -i 0 -mig 0
+python train.py
+`),
       good('roles/train/tasks/main.yml', `
 - name: training
   community.docker.docker_container:
@@ -4569,6 +6439,11 @@ void encrypt(const uint8_t *key, const uint8_t *in, uint8_t *out, size_t n) {
 
   'colosseum-t-007': { // PCILeech
     bad: [
+      bad('.config', `
+CONFIG_PCI=y
+»# CONFIG_AMD_IOMMU is not set
+# CONFIG_INTEL_IOMMU is not set
+`),
       bad('kernel/build.config', `
 CONFIG_PCI=y
 CONFIG_IOMMU_SUPPORT=y
@@ -4613,6 +6488,36 @@ Windows Registry Editor Version 5.00
 `),
     ],
     good: [
+      good('node.bu', `
+variant: fcos
+kernel_arguments:
+  should_not_exist:
+    - intel_iommu=off
+`),
+      good('fix.sh', `
+grubby --update-kernel=ALL --remove-args="mitigations=off selinux=0 audit=0 intel_iommu=off module.sig_enforce=0"
+`),
+      good('install.sh', `
+#!/bin/sh
+check() {
+  local iommu=0
+  [ -d /sys/class/iommu ] && iommu=1
+  echo "$iommu"
+}
+`),
+      good('etc/udev/rules.d/99-dock.rules', `
+ACTION=="add", SUBSYSTEM=="thunderbolt", ATTR{unique_id}=="d8030000-0000-6508-2375-000000000000", ATTR{authorized}=="0", ATTR{authorized}="1"
+`),
+      good('approve.sh', `
+# approve my own dock
+echo 1 > /sys/bus/thunderbolt/devices/0-1/authorized
+`),
+      good('kernel.config', `
+CONFIG_IOMMU_SUPPORT=y
+CONFIG_INTEL_IOMMU=y
+CONFIG_INTEL_IOMMU_DEFAULT_ON=y
+# CONFIG_AMD_IOMMU is not set
+`),
       good('kernel/build.config', `
 CONFIG_PCI=y
 CONFIG_IOMMU_SUPPORT=y
@@ -4644,6 +6549,39 @@ ACTION=="add", SUBSYSTEM=="thunderbolt", ATTRS{iommu_dma_protection}=="1", ATTR{
 
   'colosseum-t-018': { // rowhammer-test, TRRespass
     bad: [
+      bad('config.ign', `
+{
+  "ignition": { "version": "3.4.0" },
+  "kernelArguments": {
+    "shouldExist": [
+»      "mitigations=off"
+    ],
+    "shouldNotExist": [
+      "nosmt"
+    ]
+  }
+}
+`),
+      bad('scripts/tune.sh', `
+#!/bin/sh
+»rpm-ostree kargs --append=mitigations=off
+`),
+      bad('x.bat', `
+»reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 3 /f
+`),
+      bad('x.bat', `
+»bcdedit /set {current} nx AlwaysOff
+`),
+      bad('all.yml', `
+sysctl:
+  - name: net.ipv4.ip_forward
+    value: 1
+  - name: kernel.randomize_va_space
+»    value: 0
+`),
+      bad('etc/default/grub', `
+»GRUB_CMDLINE_LINUX="quiet nokaslr"
+`),
       bad('kernel/build.config', `
 CONFIG_X86_64=y
 »# CONFIG_MITIGATION_PAGE_TABLE_ISOLATION is not set
@@ -4686,6 +6624,38 @@ bench:
 `),
     ],
     good: [
+      good('config.ign', `
+{
+  "ignition": { "version": "3.4.0" },
+  "kernelArguments": {
+    "shouldExist": ["quiet"],
+    "shouldNotExist": [
+      "nosmt",
+      "mitigations=off"
+    ]
+  }
+}
+`),
+      good('scripts/tune.sh', `
+#!/bin/sh
+rpm-ostree kargs --delete=mitigations=off
+rpm-ostree kargs --delete-if-present=nokaslr
+grubby --update-kernel=ALL --remove-args="mitigations=off mce=off"
+`),
+      good('fix.sh', `
+grubby --update-kernel=ALL --remove-args="mitigations=off selinux=0 audit=0 intel_iommu=off module.sig_enforce=0"
+`),
+      good('group_vars/all.yml', `
+sysctl:
+  - name: kernel.randomize_va_space
+    value: 2
+  - name: net.ipv4.ip_forward
+    value: 0
+`),
+      good('harden.bat', `
+reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 0 /f
+reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management" /v FeatureSettingsOverrideMask /t REG_DWORD /d 3 /f
+`),
       good('kernel/build.config', `
 CONFIG_X86_64=y
 CONFIG_CPU_MITIGATIONS=y
@@ -4712,6 +6682,12 @@ kernel.randomize_va_space = 2
 
   'colosseum-d-042': { // SSH-Snake
     bad: [
+      bad('src/run.py', `
+import asyncssh
+async def go():
+»    async with asyncssh.connect("a.example.com", known_hosts=None) as c:
+        await c.run("uptime")
+`),
       bad('roles/deploy/tasks/pair.yml', `
 - name: keys for the other servers
   ansible.builtin.copy:
@@ -4866,6 +6842,78 @@ ssh-copy-id deploy@web.example.com
 `),
     ],
     good: [
+      good('src/ssh.py', `
+class Conn:
+    def __init__(self):
+        self.known_hosts = None
+        self.load()
+`),
+      good('tasks/main.yml', `
+- name: Remove the old key
+  ansible.posix.authorized_key:
+    user: root
+    key: "{{ old_key }}"
+    state: absent
+`),
+      good('.github/workflows/deploy.yml', `
+jobs:
+  deploy:
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: \${{ secrets.HOST }}
+          username: deploy
+          key: \${{ secrets.KEY }}
+          script: |
+            cd /srv/app
+            git pull
+            docker compose pull
+            docker compose up -d
+            docker image prune -f
+            docker compose ps
+            echo 1
+            echo 2
+            echo 3
+            echo 4
+            echo 5
+            echo 6
+          fingerprint: \${{ secrets.FINGERPRINT }}
+`),
+      good('Sftp.cs', `
+client.HostKeyReceived += (sender, e) =>
+{
+    if (e.FingerPrintSHA256 == expected)
+    {
+        e.CanTrust = true;
+    }
+    else
+    {
+        e.CanTrust = false;
+    }
+};
+client.Connect();
+`),
+      good('fix.sh', `
+sed -i 's/StrictHostKeyChecking no/StrictHostKeyChecking yes/' ~/.ssh/config
+`),
+      good('fix.sh', `
+ssh-keygen -p -P "" -N "$NEW_PASSPHRASE" -f ~/.ssh/id_ed25519
+`),
+      good('audit.sh', `
+if ssh-keygen -y -P "" -f ~/.ssh/id_ed25519 >/dev/null 2>&1; then
+  echo "this key has no password"
+fi
+`),
+      good('tasks/main.yml', `
+- name: Make a key on this machine
+  community.crypto.openssh_keypair:
+    path: /home/deploy/.ssh/id_ed25519
+    type: ed25519
+- name: Settings
+  ansible.builtin.copy:
+    src: app.conf
+    dest: /etc/app.conf
+`),
       good('roles/deploy/tasks/pair.yml', `
 - name: public keys
   ansible.builtin.copy:
@@ -4999,6 +7047,12 @@ ssh-keygen -q -N "" -t ed25519 -f /etc/ssh/ssh_host_ed25519_key
 
   'colosseum-d-043': { // ssh-agent-hijack
     bad: [
+      bad('x.sh', `
+»socat TCP-LISTEN:5555,fork UNIX-CONNECT:$SSH_AUTH_SOCK
+`),
+      bad('x.sh', `
+»chmod 777 $SSH_AUTH_SOCK
+`),
       bad('roles/jump/tasks/main.yml', `
 - name: comfortable jumping
   ansible.builtin.blockinfile:
@@ -5115,6 +7169,39 @@ chmod 600 "$SSH_AUTH_SOCK"
 
   'colosseum-d-044': { // showmount, nfspy
     bad: [
+      bad('lib/files-stack.ts', `
+const sg = new ec2.SecurityGroup(this, 'Files', { vpc });
+»sg.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(2049), 'NFS');
+`),
+      bad('infra/nfs.py', `
+ec2 = boto3.client("ec2")
+ec2.authorize_security_group_ingress(
+    GroupId=sg,
+»    IpPermissions=[{"IpProtocol": "tcp", "FromPort": 2049, "ToPort": 2049, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}],
+)
+`),
+      bad('etc/nftables.conf', `
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ip saddr 10.0.4.0/24 tcp dport 2049 accept
+»    tcp dport { 22, 2049 } accept
+  }
+}
+`),
+      bad('setup.sh', `
+#!/bin/sh
+»firewall-cmd --permanent --add-service=nfs
+firewall-cmd --reload
+`),
+      bad('setup.sh', `
+#!/bin/sh
+»az network nsg rule create -g shop --nsg-name files -n nfs --priority 100 --access Allow --protocol Tcp --destination-port-ranges 2049 --source-address-prefixes '*'
+`),
+      bad('setup.sh', `
+#!/bin/sh
+»gcloud compute firewall-rules create allow-nfs --network default --allow tcp:2049,tcp:111
+`),
       bad('docker/share.yml', `
 services:
   nfs:
@@ -5193,6 +7280,47 @@ resource "google_filestore_instance" "shop" {
 `),
     ],
     good: [
+      good('setup.sh', `
+#!/bin/sh
+az network nsg rule create -g shop --nsg-name web -n nfs-out --priority 100 --direction Outbound --access Allow --destination-port-ranges 2049
+`),
+      good('setup.sh', `
+#!/bin/sh
+aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 2049 --source-group "$APP_SG"
+aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 443 --cidr 0.0.0.0/0
+gcloud compute firewall-rules create allow-nfs --allow tcp:2049 --source-ranges 10.0.4.0/24
+az network nsg rule create -g shop --nsg-name files -n nfs --priority 100 --destination-port-ranges 2049 --source-address-prefixes 10.0.4.0/24
+firewall-cmd --permanent --zone=internal --add-service=nfs
+firewall-cmd --permanent --remove-service=nfs
+`),
+      good('ganesha.conf', `
+EXPORT {
+  Export_Id = 1;
+  Path = /srv;
+  Access_Type = RO;
+  Squash = Root_Squash;
+  SecType = krb5p;
+  CLIENT { Clients = *; }
+}
+`),
+      good('nfs.go', `
+switch squash {
+case "no_root_squash":
+	return errors.New("no_root_squash is not allowed here")
+}
+`),
+      good('nfs.py', `
+SQUASH_CHOICES = ("root_squash", "no_root_squash", "all_squash")
+`),
+      good('etc/exports', `
+/srv/media 192.0.2.0/28(ro,all_squash,insecure)
+`),
+      good('setup.sh', `
+vserver export-policy rule create -vserver vs1 -policyname default -clientmatch 0.0.0.0/0 -rorule sys -rwrule never -superuser none
+`),
+      good('etc/exports', `
+/srv/nfs4  *(rw,sec=krb5p,no_subtree_check)
+`),
       good('docker/share.yml', `
 services:
   nfs:
