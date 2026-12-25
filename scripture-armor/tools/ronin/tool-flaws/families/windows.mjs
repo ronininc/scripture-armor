@@ -35,10 +35,10 @@ const NUMBER = { 0: raw`(?:(?:0x)?0+|\$?false)`, 1: raw`(?:(?:0x)?0*1|\$?true)` 
 const written = (n, v) => raw`(?<![a-z])(?:${n})(?:_enum)?(?![a-z\d])["']?\]?(?:
   \s*=\s*(?:dword:|4,)\s*${v}|\s*(?:=>|[:=])\s*["']?${v}|\s+["']?${v}(?=["']?(?:\s|$|[;)]))
   |\s*,\s*(?:0\s*,\s*[\w.:]*REG_DWORD|["']?REG_DWORD["']?|0x0*10001|%REG_DWORD%)\s*,\s*["']?${v}|\s*,\s*["'(&]*(?:\[\w+\]\s*)?${v}(?:u32)?(?!\s*,\s*[\w.:]*REG_)
-  |(?:(?!\b(?:value|data|vdata|valuedata)\b|/d\b|[{}<>])[\s\S]){0,140}?(?:\b(?:value|data|vdata|valuedata)\b["']?\s*(?:=>|[:=])?\s*|/d\s+)["'(]*(?:\[\w+\]\s*)?${v})(?![\w.])
+  |(?:(?!\b(?:value|data|vdata|valuedata)\b|/d\b|[{}<>])[\s\S]){0,140}?(?:\b(?:value|data|vdata|valuedata)\b["']?\s*(?:=>|[:=])?\s*|/d(?:\s+|["']\s*,\s*))["'(]*(?:\[\w+\]\s*)?${v})(?![\w.])
   |(?:-(?:Value|Data)\s+|/d\s+)["']?${v}["']?(?=\s)(?:(?!\b(?:value|data)\b|/d\b|[{}<>;\n])[\s\S]){0,80}?[\s"'/](?:${n})(?![a-z\d])`;
-// The same with name and value on lines of their own: Ansible, DSC, Chef, Puppet, Salt, JSON.
-const DATA = raw`["']?(?:data|value|vdata|valuedata|value_data)["']?[ \t]*(?:=>|[:=])[ \t]*["']?`, EOL = raw`["']?[ \t]*[,;]?[ \t]*(?:\n|$)`, NEXT = raw`(?:(?![ \t]*-[ \t]+(?!v))[^\n]*\n){0,4}?[ \t]*(?:-[ \t]+)?`;
+// The same with name and value on lines of their own: Ansible, DSC, Chef, Puppet, Salt, JSON, and a command that is given as a list.
+const DATA = raw`(?:["']?(?:data|value|vdata|valuedata|value_data)["']?[ \t]*(?:=>|[:=])|["']/d["'][ \t]*,)[ \t]*["']?`, EOL = raw`["']?[ \t]*[,;]?[ \t]*(?:\n|$)`, NEXT = raw`(?:(?![ \t]*-[ \t]+(?!v))[^\n]*\n){0,4}?[ \t]*(?:-[ \t]+)?`;
 const any = (pairs, f) => new RegExp(pairs.map(([n, v]) => f(n, number(v))).join('|'), 'i');
 // One bit of a C structure: a name, not a setting.
 const BIT = /^\s*(?:unsigned|const|U?LONG\d*|DWORD\d*|UINT\d*|BOOL(?:EAN)?|UCHAR|USHORT|u?int\d*(?:_t)?|bool)\b[^\n=]*:\s*\d+\s*;/;

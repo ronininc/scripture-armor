@@ -4997,6 +4997,29 @@ Windows Registry Editor Version 5.00
 "1803"=dword:00000000
 "1806"=dword:00000000
 `, 5],
+      ['tools/prepare_kiosk.py', t`
+import subprocess
+
+KEY = r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+
+
+def prepare():
+    subprocess.run(["reg", "add", KEY, "/v", "EnableLUA", "/t", "REG_DWORD", "/d", "0", "/f"], check=True)
+    subprocess.run(["reg", "add", KEY, "/v", "HideFastUserSwitching", "/t", "REG_DWORD", "/d", "1", "/f"], check=True)
+`, 7],
+      ['tools/prepare_till.py', t`
+import subprocess
+
+KEY = r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+
+subprocess.check_call([
+    "reg", "add", KEY,
+    "/v", "EnableLUA",
+    "/t", "REG_DWORD",
+    "/d", "0",
+    "/f",
+])
+`, 7],
       ['setup/kiosk.cmd', t`
 @echo off
 rem The kiosk signs in by itself.
@@ -5074,6 +5097,20 @@ Windows Registry Editor Version 5.00
     { "id": "1807", "value": 1, "name": "Example Square" }
   ]
 }
+`],
+      ['tools/prepare_kiosk_fixed.py', t`
+import subprocess
+
+KEY = r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"
+
+subprocess.check_call([
+    "reg", "add", KEY,
+    "/v", "EnableLUA",
+    "/t", "REG_DWORD",
+    "/d", "1",
+    "/f",
+])
+subprocess.run(["reg", "add", KEY, "/v", "HideFastUserSwitching", "/t", "REG_DWORD", "/d", "0", "/f"], check=True)
 `],
       ['setup/kiosk-fixed.ps1', t`
 # The password is typed in once; the tool keeps it in the protected part of Windows.

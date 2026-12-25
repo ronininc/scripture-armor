@@ -2428,6 +2428,30 @@ POLICY
       http_endpoint: disabled
       http_tokens: optional
 `],
+      ['modules/pool/variables.tf', `variable "node_pools" {
+  type = map(object({
+    metadataOptions = optional(object({
+      httpEndpoint = optional(string, "enabled")
+      httpTokens   = optional(string, "required")
+    }), {})
+  }))
+}
+`],
+      ['network/endpoints.yaml', `Resources:
+  QueueEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      ServiceName: !Sub com.amazonaws.\${AWS::Region}.sqs
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: "*"
+            Action:
+              - sqs:SendMessage
+            Resource: "*"
+`],
     ],
   },
   'colosseum-e-012': { // ScoutSuite
@@ -3173,6 +3197,41 @@ resources:
       pointInTimeRecovery:
         enabled: true
 `],
+      ['network/groups.yaml', `Resources:
+  OrdersGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: the program that reads orders
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 27017
+          ToPort: 27017
+          CidrIp: 0.0.0.0/0
+`],
+      ['layer/python/botocore/data/rds/2014-10-31/examples-1.json', `{
+  "examples": {
+    "CreateDBInstance": [
+      {
+        "output": {
+          "DBInstance": {
+            "PubliclyAccessible": true,
+            "StorageEncrypted": false
+          }
+        }
+      }
+    ]
+  }
+}
+`],
     ],
   },
   'colosseum-e-013': { // CloudFox
@@ -3541,6 +3600,10 @@ spec:
               value: operator
             - name: OPERATOR_LOGGING
               value: info
+`],
+      ['infra/events-stack.ts', `import * as cdk from 'aws-cdk-lib';
+
+const nothing = cdk.SecretValue.unsafePlainText('notused');
 `],
     ],
   },
@@ -5069,6 +5132,20 @@ $db = new PDO('mysql:host=db.corp.example;dbname=shop', getenv('DB_USER'), geten
 $old = mysqli_connect($host, $user, $password, $name);
 $own = new PDO('mysql:host=localhost;dbname=shop', 'root', 'Kd83-vaLue-9');
 `],
+      ['docs/call.md', `Call the address with your own keys:
+
+    curl --request GET https://app.example.com/ --user ${'AKIA' + 'IOSFODNN7EXAMPLE'}:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+
+Import the certificate with \`keytool -importcert -alias db -file ca.pem -keystore truststore -storepass mypassword\` first.
+`],
+      ['ops/make-user.sh', `#!/bin/bash
+runuser -l "$SUDOUSER" -c "htpasswd -c -B -b /tmp/.htpasswd '$WEB_USER' '$WEB_PASSWORD'"
+`],
+      ['compose.yml', `services:
+  app:
+    environment:
+      DATABASE_URL: postgresql://shop:shop@db:5432/shop_development
+`],
     ],
   },
   'colosseum-g-003': { // GitRob
@@ -5311,6 +5388,14 @@ spec:
 `],
       ['templates/shop/.env', `DB_PASSWORD=DB_PASS_FROM_TEMPLATE
 HMAC_SECRET_KEY=HMAC_KEY_FROM_TEMPLATE
+`],
+      ['src/main/resources/application.yml', `jwt:
+  tokenHeader: Authorization
+  tokenHead: 'Bearer '
+  expiration: 604800
+`],
+      ['web/.env.development', `NEXT_PUBLIC_API=http://localhost:3000
+SESSION_SECRET=only-for-development-Kd83
 `],
     ],
   },

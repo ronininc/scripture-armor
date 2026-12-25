@@ -6,6 +6,80 @@ const good = (name, text) => [name, text.replace(/^\n/, '')];
 export default {
   'colosseum-h-001': { // Peirates
     bad: [
+      bad('rbac/grants.yaml', `
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: grants
+rules:
+»  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles", "clusterrolebindings"]
+    verbs: ["*"]
+`),
+      bad('argocd/everything.yaml', `
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: everything
+spec:
+  sourceRepos: ['*']
+  clusterResourceWhitelist:
+»    - group: '*'
+      kind: '*'
+`),
+      bad('certs/team-csr.json', `
+{
+  "CN": "team",
+  "key": { "algo": "rsa", "size": 2048 },
+»  "names": [ { "C": "US", "O": "system:masters" } ]
+}
+`),
+      bad('rbac/sync.json', `
+{
+  "apiVersion": "rbac.authorization.k8s.io/v1",
+  "kind": "ClusterRole",
+  "metadata": { "name": "sync" },
+  "rules": [
+    {
+      "apiGroups": [""],
+»      "resources": ["configmaps", "secrets"],
+      "verbs": ["get", "list", "watch"]
+    }
+  ]
+}
+`),
+      bad('src/rbac.ts', `
+export const helper = new k8s.rbac.v1.ClusterRole('helper', {
+  metadata: { name: 'helper' },
+  rules: [
+    {
+      apiGroups: [''],
+»      resources: ['pods', 'pods/exec'],
+      verbs: ['get', 'create'],
+    },
+  ],
+});
+`),
+      bad('infra/operator.tf', `
+resource "kubernetes_cluster_role" "operator" {
+  metadata {
+    name = "operator"
+  }
+  rule {
+    api_groups = ["rbac.authorization.k8s.io"]
+    resources  = ["clusterroles"]
+»    verbs      = ["get", "bind", "escalate"]
+  }
+}
+`),
+      bad('scripts/roles.sh', `
+#!/bin/sh
+»kubectl create clusterrole helper --verb='*' --resource='*'
+`),
+      bad('scripts/reader.sh', `
+#!/bin/sh
+»kubectl create clusterrole reader --verb=get,list,watch --resource=configmaps,secrets
+`),
       bad('infra/aks.tf', `
 resource "azurerm_kubernetes_cluster" "shop" {
   name                              = "shop"
@@ -225,15 +299,67 @@ resource "kubernetes_cluster_role" "reader" {
   metadata {
     name = "reader"
   }
-»  rule {
+  rule {
     api_groups = [""]
-    resources  = ["pods", "secrets"]
+»    resources  = ["pods", "secrets"]
     verbs      = ["get", "list"]
   }
 }
 `),
     ],
     good: [
+      good('rbac/look.yaml', `
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: look
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles", "clusterrolebindings"]
+    verbs: ["get", "list", "watch"]
+`),
+      good('argocd/shop.yaml', `
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: shop
+spec:
+  sourceRepos: ['https://git.example.com/shop/deploy.git']
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+`),
+      good('src/rbac.ts', `
+export const helper = new k8s.rbac.v1.ClusterRole('helper', {
+  metadata: { name: 'helper' },
+  rules: [
+    {
+      apiGroups: [''],
+      resources: ['pods', 'nodes'],
+      verbs: ['get', 'list'],
+    },
+  ],
+});
+export const own = new k8s.rbac.v1.Role('own', {
+  metadata: { name: 'own', namespace: 'shop' },
+  rules: [
+    {
+      apiGroups: [''],
+      resources: ['secrets'],
+      resourceNames: ['shop-login'],
+      verbs: ['get'],
+    },
+  ],
+});
+`),
+      good('scripts/reader.sh', `
+#!/bin/sh
+kubectl create clusterrole reader --verb=get,list,watch --resource=pods,nodes
+kubectl create role own --verb=get --resource=secrets --resource-name=shop-login -n shop
+`),
       good('infra/aks.tf', `
 resource "azurerm_kubernetes_cluster" "shop" {
   name                              = "shop"
@@ -337,6 +463,40 @@ kubectl create rolebinding ci-deploy \\
 
   'colosseum-h-002': { // CDK: ways out of a container
     bad: [
+      bad('compose.disk.yaml', `
+services:
+  smart:
+    image: registry.example.com/smart:1
+    devices:
+»      - /dev/sda:/dev/sda
+`),
+      bad('overlays/dev/agent.yaml', `
+- op: replace
+  path: /spec/template/spec/containers/0/securityContext/privileged
+»  value: true
+`),
+      bad('ecs/agent.json', `
+{
+  "family": "agent",
+  "containerDefinitions": [
+    {
+      "name": "agent",
+      "image": "registry.example.com/agent:2",
+»      "linuxParameters": { "capabilities": { "add": ["SYS_PTRACE"] } }
+    }
+  ]
+}
+`),
+      bad('ecs/service.yaml', `
+Resources:
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Volumes:
+        - Name: docker
+          Host:
+»            SourcePath: /var/run/docker.sock
+`),
       bad('scripts/build-box.sh', `
 #!/bin/sh
 »lxc launch images:debian/12 build -c security.privileged=true -c security.nesting=true
@@ -489,6 +649,35 @@ spec:
 `),
     ],
     good: [
+      good('compose.radio.yaml', `
+services:
+  home:
+    image: registry.example.com/home:1
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+      - /dev/dri:/dev/dri
+`),
+      good('overlays/dev/agent.yaml', `
+- op: replace
+  path: /spec/template/spec/containers/0/securityContext/privileged
+  value: false
+- op: replace
+  path: /spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
+  value: true
+`),
+      good('ecs/web.json', `
+{
+  "family": "web",
+  "containerDefinitions": [
+    {
+      "name": "web",
+      "image": "registry.example.com/web:2",
+      "linuxParameters": { "capabilities": { "drop": ["ALL"], "add": ["NET_BIND_SERVICE"] } }
+    }
+  ],
+  "volumes": [ { "name": "data", "host": { "sourcePath": "/ecs/web-data" } } ]
+}
+`),
       good('scripts/build-box.sh', `
 #!/bin/sh
 lxc launch images:debian/12 build -c security.nesting=true
@@ -575,6 +764,14 @@ spec:
 
   'colosseum-h-003': { // kube-hunter
     bad: [
+      bad('k8s/apiserver-users.yaml', `
+spec:
+  containers:
+    - command:
+        - kube-apiserver
+        - --authorization-mode=Node,RBAC
+»        - --token-auth-file=/etc/kubernetes/tokens.csv
+`),
       bad('k8s/etcd.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -714,6 +911,15 @@ extraArgs:
 `),
     ],
     good: [
+      good('k8s/apiserver-users.yaml', `
+spec:
+  containers:
+    - command:
+        - kube-apiserver
+        - --authorization-mode=Node,RBAC
+        - --client-ca-file=/etc/kubernetes/pki/ca.crt
+        - --oidc-issuer-url=https://login.example.com
+`),
       good('k8s/etcd.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -798,6 +1004,28 @@ kubectl proxy --port=8001
 
   'colosseum-h-004': { // deepce
     bad: [
+      bad('scripts/share-docker.sh', `
+#!/bin/sh
+»socat TCP-LISTEN:4000,reuseaddr,fork UNIX-CONNECT:/var/run/docker.sock &
+`),
+      bad('.github/workflows/build.yml', `
+jobs:
+  build:
+    runs-on: self-hosted
+    container:
+      image: registry.example.com/builder:2
+      volumes:
+»        - /var/run/docker.sock:/var/run/docker.sock
+`),
+      bad('ci/config.toml', `
+[[runners]]
+  name = "shop"
+  executor = "docker"
+  [runners.docker]
+    image = "docker:29"
+»    privileged = true
+    volumes = ["/cache"]
+`),
       bad('scripts/fix-docker.sh', `
 #!/bin/sh
 # the build stopped with "permission denied"
@@ -877,6 +1105,19 @@ def start(image):
 `),
     ],
     good: [
+      good('scripts/share-docker.sh', `
+#!/bin/sh
+ssh -nNT -L /tmp/docker.sock:/var/run/docker.sock deploy@docker.example.com &
+`),
+      good('ci/config.toml', `
+[[runners]]
+  name = "shop"
+  executor = "docker"
+  [runners.docker]
+    image = "registry.example.com/builder:2"
+    privileged = false
+    volumes = ["/cache", "/srv/packages:/packages:ro"]
+`),
       good('scripts/fix-docker.sh', `
 #!/bin/sh
 sudo chown root:docker /var/run/docker.sock
@@ -930,6 +1171,13 @@ def start(image):
 
   'colosseum-h-005': { // CDK: the walls themselves
     bad: [
+      bad('roles/debug/tasks/main.yml', `
+- name: debugger
+  community.docker.docker_container:
+    name: debugger
+    image: registry.example.com/debugger:1
+»    ipc_mode: host
+`),
       bad('org.example.Shop.yml', `
 app-id: org.example.Shop
 runtime: org.freedesktop.Platform
@@ -1012,6 +1260,13 @@ spec:
 `),
     ],
     good: [
+      good('roles/debug/tasks/main.yml', `
+- name: debugger
+  community.docker.docker_container:
+    name: debugger
+    image: registry.example.com/debugger:1
+    ipc_mode: private
+`),
       good('org.example.Shop.yml', `
 app-id: org.example.Shop
 runtime: org.freedesktop.Platform
@@ -1062,6 +1317,21 @@ services:
 
   'colosseum-h-006': { // trivy-operator
     bad: [
+      bad('services/print/Dockerfile', `
+FROM node:22-slim
+WORKDIR /app
+USER node
+COPY . .
+RUN npm ci
+USER root
+RUN apt-get update && apt-get install -y cups
+»CMD ["node", "server.js"]
+`),
+      bad('trivy.yaml', `
+»exit-code: 0
+severity:
+  - CRITICAL
+`),
       bad('k8s/trivy-operator.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -1176,6 +1446,22 @@ container_scanning:
 `),
     ],
     good: [
+      good('services/print/Dockerfile', `
+FROM node:22-slim
+WORKDIR /app
+USER root
+RUN apt-get update && apt-get install -y cups
+USER node
+COPY . .
+RUN npm ci
+CMD ["node", "server.js"]
+`),
+      good('trivy.yaml', `
+exit-code: 1
+severity:
+  - HIGH
+  - CRITICAL
+`),
       good('k8s/trivy-operator.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -1246,6 +1532,43 @@ rm -f report.json || true
 
   'colosseum-h-007': { // Kubescape
     bad: [
+      bad('policy/no-privileged.yaml', `
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: no-privileged
+spec:
+»  validationFailureAction: Audit
+`),
+      bad('k8s/login.json', `
+{
+  "apiVersion": "v1",
+  "kind": "Secret",
+  "metadata": { "name": "login" },
+»  "stringData": { "password": "Example-Passw0rd-1" }
+}
+`),
+      bad('k8s/export.yaml', `
+apiVersion: v1
+data:
+  LOG_LEVEL: info
+»  smtp_password: Example-Passw0rd-1
+kind: ConfigMap
+metadata:
+  name: settings
+`),
+      bad('infra/ingress.tf', `
+»resource "kubernetes_ingress_v1" "web" {
+  metadata {
+    name = "web"
+  }
+  spec {
+    rule {
+      host = "web.example.com"
+    }
+  }
+}
+`),
       bad('k8s/route.yaml', `
 apiVersion: route.openshift.io/v1
 »kind: Route
@@ -1422,6 +1745,38 @@ resources:
 `),
     ],
     good: [
+      good('policy/no-privileged.yaml', `
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: no-privileged
+spec:
+  validationFailureAction: Enforce
+`),
+      good('k8s/login.json', `
+{
+  "apiVersion": "v1",
+  "kind": "Secret",
+  "metadata": { "name": "login" },
+  "stringData": { "password": "\${LOGIN_PASSWORD}" }
+}
+`),
+      good('infra/ingress.tf', `
+resource "kubernetes_ingress_v1" "web" {
+  metadata {
+    name = "web"
+  }
+  spec {
+    tls {
+      hosts       = ["web.example.com"]
+      secret_name = "web-tls"
+    }
+    rule {
+      host = "web.example.com"
+    }
+  }
+}
+`),
       good('k8s/route.yaml', `
 apiVersion: route.openshift.io/v1
 kind: Route
@@ -1562,6 +1917,53 @@ resources:
 
   'colosseum-i-001': { // PEASS-ng
     bad: [
+      bad('roles/tools/tasks/rights.yml', `
+- name: tools for the support team
+  ansible.builtin.file:
+    path: "{{ item }}"
+»    mode: u+s
+  loop:
+    - /usr/bin/vim
+    - /usr/bin/find
+`),
+      bad('roles/tools/tasks/open.yml', `
+- name: let everyone add jobs
+  ansible.builtin.file:
+    path: "{{ item }}"
+»    mode: "0777"
+  loop:
+    - /etc/cron.d
+    - /usr/local/bin
+`),
+      bad('scripts/easy.sh', `
+#!/bin/sh
+»chown -R shop:shop /etc/systemd/system
+`),
+      bad('var/spool/cron/crontabs/root', `
+# m h dom mon dow command
+»*/10 * * * * /home/shop/bin/sync.sh
+0 4 * * * /usr/local/sbin/tidy.sh
+`),
+      bad('etc/rc.local', `
+#!/bin/sh
+»/home/shop/start.sh &
+exit 0
+`),
+      bad('roles/report/tasks/main.yml', `
+- name: report program
+  ansible.builtin.copy:
+    src: report
+    dest: /opt/shop/report
+    owner: root
+»    mode: '4755'
+`),
+      bad('roles/shell/tasks/main.yml', `
+- name: helper for the support team
+  ansible.builtin.file:
+    path: /usr/local/bin/support.sh
+    owner: root
+»    mode: u+s,g+x
+`),
       bad('installer/helper.go', `
 package main
 
@@ -1677,6 +2079,50 @@ systemctl restart shop
 `),
     ],
     good: [
+      good('roles/tools/tasks/rights.yml', `
+- name: folders of the shop
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0777"
+  loop:
+    - /srv/shop/upload
+    - /srv/shop/cache
+- name: jobs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    mode: "0644"
+  loop:
+    - /etc/cron.d/shop
+`),
+      good('scripts/easy.sh', `
+#!/bin/sh
+chown -R root:root /etc/systemd/system
+chown -R shop:shop /srv/shop /etc/shop
+`),
+      good('var/spool/cron/crontabs/root', `
+# m h dom mon dow command
+*/10 * * * * /usr/local/sbin/sync.sh /home/shop/data
+0 4 * * * su shop -c /home/shop/bin/tidy.sh
+`),
+      good('etc/rc.local', `
+#!/bin/sh
+runuser -u shop -- /home/shop/start.sh &
+exit 0
+`),
+      good('roles/report/tasks/main.yml', `
+- name: report program
+  ansible.builtin.copy:
+    src: report
+    dest: /opt/shop/report
+    owner: root
+    mode: '0755'
+- name: shared folder of the team
+  ansible.builtin.file:
+    path: /srv/team
+    state: directory
+    mode: '2775'
+`),
       good('puppet/manifests/helper.pp', `
 file { '/usr/local/bin/helper.sh':
   ensure => file,
@@ -1747,6 +2193,29 @@ chmod 1777 /tmp
 
   'colosseum-i-002': { // LinEnum
     bad: [
+      bad('etc/ssh/sshd_config.d/10-cluster.conf', `
+Port 22
+»HostbasedAuthentication yes
+IgnoreRhosts yes
+`),
+      bad('etc/pam.d/su', `
+auth       sufficient pam_rootok.so
+»auth       sufficient pam_wheel.so trust use_uid
+account    required   pam_unix.so
+`),
+      bad('tools/collect.py', `
+import os
+
+def start():
+    os.setsid()
+»    os.umask(0)
+    with open("/srv/data/list.txt", "w") as out:
+        out.write("ready")
+`),
+      bad('conf/local.conf', `
+MACHINE ?= "shopbox"
+»EXTRA_IMAGE_FEATURES ?= "debug-tweaks ssh-server-openssh"
+`),
       bad('k8s/db.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -1897,6 +2366,30 @@ account  required   pam_unix.so
 `),
     ],
     good: [
+      good('etc/ssh/sshd_config.d/10-cluster.conf', `
+Port 22
+HostbasedAuthentication no
+IgnoreRhosts yes
+`),
+      good('etc/pam.d/su', `
+auth       sufficient pam_rootok.so
+auth       required   pam_wheel.so use_uid
+auth       required   pam_unix.so
+`),
+      good('tools/collect.py', `
+import os
+
+def mask():
+    os.umask(0)
+    os.umask(0o027)
+
+def start():
+    os.umask(0o077)
+`),
+      good('conf/local.conf', `
+MACHINE ?= "shopbox"
+EXTRA_IMAGE_FEATURES ?= "read-only-rootfs ssh-server-openssh"
+`),
       good('k8s/db.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -1989,6 +2482,11 @@ account  required   pam_unix.so
 
   'colosseum-i-003': { // marshalsec
     bad: [
+      bad('etc/jstatd.all.policy', `
+grant codebase "file:/usr/lib/jvm/lib/tools.jar" {
+»  permission java.security.AllPermission;
+};
+`),
       bad('k8s/api.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -2070,6 +2568,11 @@ public class JsonConfig {
 `),
     ],
     good: [
+      good('etc/shop.policy', `
+grant codebase "file:/opt/shop/lib/-" {
+  permission java.net.SocketPermission "db.example.com:5432", "connect";
+};
+`),
       good('k8s/api.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -2132,6 +2635,41 @@ public class JsonConfig {
 
   'colosseum-i-004': { // pspy
     bad: [
+      bad('Library/LaunchDaemons/com.example.dump.plist', `
+<plist version="1.0">
+<dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/mysqldump</string>
+    <string>-uroot</string>
+»    <string>-pExample-Passw0rd-1</string>
+    <string>shop</string>
+  </array>
+</dict>
+</plist>
+`),
+      bad('deploy/restart.bat', `
+@echo off
+»plink.exe -batch deploy@web1.example.com -pw Example-Passw0rd-1 "systemctl restart shop"
+`),
+      bad('k8s/dump.yaml', `
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dump
+spec:
+  template:
+    spec:
+      containers:
+        - name: dump
+          image: registry.example.com/mariadb:11
+          command:
+            - mysqldump
+            - --host=db
+            - -ushop
+»            - -pExample-Passw0rd-1
+            - shop
+`),
       bad('tools/push.py', `
 import subprocess
 
@@ -2226,6 +2764,37 @@ UUID=0a1b2c3d /      ext4  defaults 0 1
 `),
     ],
     good: [
+      good('Library/LaunchDaemons/com.example.dump.plist', `
+<plist version="1.0">
+<dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/mysqldump</string>
+    <string>--defaults-extra-file=/Library/Shop/login.cnf</string>
+    <string>-P3307</string>
+    <string>-p8080</string>
+    <string>shop</string>
+  </array>
+</dict>
+</plist>
+`),
+      good('deploy/restart.bat', `
+@echo off
+plink.exe -batch -i %USERPROFILE%\\keys\\deploy.ppk deploy@web1.example.com "systemctl restart shop"
+net use Z: \\\\files.example.com\\team /persistent:no
+`),
+      good('k8s/dump.yaml', `
+          command:
+            - mysqldump
+            - --defaults-extra-file=/etc/dump/login.cnf
+            - --host=db
+            - -P3307
+            - shop
+        - name: web
+          command:
+            - web
+            - -p8080
+`),
       good('tools/push.py', `
 import subprocess
 
@@ -2607,6 +3176,26 @@ let query: [String: Any] = [
 
   'colosseum-i-008': { // SwiftBelt
     bad: [
+      bad('scripts/guests.sh', `
+#!/bin/zsh
+»sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool true
+`),
+      bad('roles/mac/tasks/main.yml', `
+- name: firewall
+  community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.alf
+    key: globalstate
+    type: int
+»    value: 0
+`),
+      bad('roles/mac/tasks/updates.yml', `
+- name: no surprises during the day
+  community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.SoftwareUpdate
+    key: CriticalUpdateInstall
+    type: bool
+»    value: false
+`),
       bad('src/install.js', `
 const { execFileSync } = require('child_process');
 
@@ -2710,6 +3299,25 @@ open Shop.app
 `),
     ],
     good: [
+      good('scripts/guests.sh', `
+#!/bin/zsh
+sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
+dsenableroot -d
+`),
+      good('roles/mac/tasks/main.yml', `
+- name: firewall
+  community.general.osx_defaults:
+    domain: /Library/Preferences/com.apple.alf
+    key: globalstate
+    type: int
+    value: 1
+- name: smaller dock
+  community.general.osx_defaults:
+    domain: com.apple.dock
+    key: magnification
+    type: bool
+    value: false
+`),
       good('electron-builder.yml', `
 appId: com.example.shop
 mac:
@@ -2762,6 +3370,29 @@ xcrun notarytool submit Shop.zip --wait
 
   'colosseum-i-013': { // dlinject
     bad: [
+      bad('etc/ssh/sshd_config.d/20-tools.conf', `
+»PermitUserEnvironment yes
+`),
+      bad('Library/LaunchDaemons/com.example.shop.plist', `
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.shop</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DYLD_INSERT_LIBRARIES</key>
+»    <string>/tmp/hooks.dylib</string>
+  </dict>
+</dict>
+</plist>
+`),
+      bad('roles/trace/tasks/main.yml', `
+- name: load the tracing library everywhere
+  ansible.builtin.lineinfile:
+    path: /etc/ld.so.preload
+»    line: /tmp/trace/libtrace.so
+    create: true
+`),
       bad('k8s/api.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -2852,6 +3483,34 @@ void *load_hooks(void) {
 `),
     ],
     good: [
+      good('etc/ssh/sshd_config.d/20-tools.conf', `
+PermitUserEnvironment no
+AcceptEnv LANG LC_*
+`),
+      good('Library/LaunchDaemons/com.example.shop.plist', `
+<plist version="1.0">
+<dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DYLD_LIBRARY_PATH</key>
+    <string>/Library/Shop/lib</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/tmp/shop.log</string>
+</dict>
+</plist>
+`),
+      good('roles/trace/tasks/main.yml', `
+- name: libraries of the shop
+  ansible.builtin.copy:
+    dest: /etc/ld.so.conf.d/shop.conf
+    content: /usr/local/lib/shop
+    mode: '0644'
+- name: note for the team
+  ansible.builtin.copy:
+    dest: /srv/team/readme.txt
+    content: /home/shop/readme.txt
+`),
       good('k8s/api.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -2999,6 +3658,34 @@ kernel.perf_event_paranoid = 3
 
   'colosseum-i-015': { // Tracee
     bad: [
+      bad('roles/quiet/tasks/main.yml', `
+- name: stop what writes too much
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - cups
+»    - auditd
+`),
+      bad('roles/quiet/tasks/packages.yml', `
+- name: smaller machines
+  ansible.builtin.apt:
+»    name: ["auditd", "audispd-plugins"]
+    state: absent
+`),
+      bad('etc/audit/auditd.conf', `
+log_file = /var/log/audit/audit.log
+»write_logs = no
+log_format = ENRICHED
+`),
+      bad('roles/pay/tasks/main.yml', `
+- name: payment service
+  community.docker.docker_container:
+    name: pay
+    image: registry.example.com/pay:4
+»    log_driver: none
+`),
       bad('installer/tune.py', `
 import subprocess
 
@@ -3074,6 +3761,33 @@ yum install -y panel
 `),
     ],
     good: [
+      good('roles/quiet/tasks/main.yml', `
+- name: start what watches
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - falco
+    - auditd
+- name: smaller machines
+  ansible.builtin.apt:
+    name: ["cups", "avahi-daemon"]
+    state: absent
+`),
+      good('etc/audit/auditd.conf', `
+log_file = /var/log/audit/audit.log
+write_logs = yes
+log_format = ENRICHED
+max_log_file_action = keep_logs
+`),
+      good('roles/pay/tasks/main.yml', `
+- name: payment service
+  community.docker.docker_container:
+    name: pay
+    image: registry.example.com/pay:4
+    log_driver: journald
+`),
       good('salt/audit.sls', `
 auditd:
   service.running:
@@ -3138,6 +3852,30 @@ SELINUXTYPE=targeted
 
   'colosseum-u-001': { // DetectionLab
     bad: [
+      bad('etc/cron.daily/tidy', `
+#!/bin/sh
+find /tmp -mtime +7 -delete
+»truncate -s 0 /var/log/auth.log
+`),
+      bad('scripts/tidy.sh', `
+#!/bin/sh
+»journalctl --rotate --vacuum-time=1d
+`),
+      bad('roles/logs/tasks/main.yml', `
+- name: log group
+  amazon.aws.cloudwatchlogs_log_group:
+    log_group_name: /shop/api
+    region: us-west-2
+»    retention: 1
+`),
+      bad('roles/logs/tasks/journal.yml', `
+- name: keep the disk small
+  community.general.ini_file:
+    path: /etc/systemd/journald.conf
+    section: Journal
+    option: MaxRetentionSec
+»    value: 1day
+`),
       bad('src/main/resources/logback.xml', `
 <configuration>
 »  <appender name="SYSLOG" class="ch.qos.logback.classic.net.SyslogAppender">
@@ -3210,6 +3948,29 @@ FROM debian:12
 `),
     ],
     good: [
+      good('etc/cron.daily/tidy', `
+#!/bin/sh
+find /tmp -mtime +7 -delete
+truncate -s 0 /srv/shop/cache.db
+journalctl --vacuum-time=180d
+`),
+      good('roles/logs/tasks/main.yml', `
+- name: log group
+  amazon.aws.cloudwatchlogs_log_group:
+    log_group_name: /shop/api
+    region: us-west-2
+    retention: 365
+- name: keep the log
+  community.general.ini_file:
+    path: /etc/systemd/journald.conf
+    section: Journal
+    option: Storage
+    value: persistent
+- name: copies of the shop
+  shop.backup.plan:
+    retention: 3
+    folder: /srv/backup
+`),
       good('shop/logs.py', `
 import logging.handlers
 
@@ -3268,6 +4029,10 @@ output.logstash:
 
   'colosseum-u-002': { // Security Onion
     bad: [
+      bad('etc/suricata/disable.conf', `
+# too loud on this network
+»re:.*
+`),
       bad('k8s/search.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -3349,6 +4114,11 @@ zeek:
 `),
     ],
     good: [
+      good('etc/suricata/disable.conf', `
+# one rule that is wrong for this network
+2019401
+group:emerging-games.rules
+`),
       good('k8s/search.yaml', `
 apiVersion: apps/v1
 kind: Deployment
@@ -3667,6 +4437,13 @@ int check_login(const char *user) {
 
   'colosseum-v-019': { // GPU memory research
     bad: [
+      bad('roles/train/tasks/main.yml', `
+- name: training
+  community.docker.docker_container:
+    name: train
+    image: registry.example.com/train:2
+»    gpus: all
+`),
       bad('scripts/train.sh', `
 #!/bin/sh
 »docker run --rm --gpus all \\
@@ -3743,6 +4520,13 @@ void encrypt(const uint8_t *key, const uint8_t *in, uint8_t *out, size_t n) {
 `),
     ],
     good: [
+      good('roles/train/tasks/main.yml', `
+- name: training
+  community.docker.docker_container:
+    name: train
+    image: registry.example.com/train:2
+    gpus: "device=0"
+`),
       good('scripts/train.sh', `
 #!/bin/sh
 docker run --rm --gpus '"device=0"' \\
@@ -3928,6 +4712,35 @@ kernel.randomize_va_space = 2
 
   'colosseum-d-042': { // SSH-Snake
     bad: [
+      bad('roles/deploy/tasks/pair.yml', `
+- name: keys for the other servers
+  ansible.builtin.copy:
+    src: "files/{{ item }}"
+    dest: "/home/deploy/.ssh/{{ item }}"
+    mode: '0600'
+  loop:
+    - id_ed25519.pub
+»    - id_ed25519
+`),
+      bad('scripts/keys.sh', `
+#!/bin/sh
+ssh-keygen -t ed25519 -f /srv/deploy/id_ed25519
+»chmod 644 /srv/deploy/id_ed25519
+`),
+      bad('roles/web/tasks/code.yml', `
+- name: get the code
+  ansible.builtin.git:
+    repo: git@git.example.com:shop/web.git
+    dest: /srv/web
+»    accept_hostkey: true
+`),
+      bad('roles/deploy/tasks/key.yml', `
+- name: key for the deploy account
+  community.crypto.openssh_keypair:
+    path: /home/deploy/.ssh/id_ed25519
+    type: ed25519
+»    passphrase: ''
+`),
       bad('ecs/deployer.json', `
 {
   "family": "deployer",
@@ -4053,6 +4866,33 @@ ssh-copy-id deploy@web.example.com
 `),
     ],
     good: [
+      good('roles/deploy/tasks/pair.yml', `
+- name: public keys
+  ansible.builtin.copy:
+    src: "files/{{ item }}"
+    dest: "/home/deploy/.ssh/{{ item }}"
+  loop:
+    - id_ed25519.pub
+    - known_hosts
+`),
+      good('scripts/keys.sh', `
+#!/bin/sh
+ssh-keygen -t ed25519 -f /srv/deploy/id_ed25519
+chmod 600 /srv/deploy/id_ed25519
+chmod 644 /srv/deploy/id_ed25519.pub
+`),
+      good('roles/web/tasks/code.yml', `
+- name: get the code
+  ansible.builtin.git:
+    repo: git@git.example.com:shop/web.git
+    dest: /srv/web
+    accept_newhostkey: true
+- name: account with a key
+  ansible.builtin.user:
+    name: deploy
+    generate_ssh_key: true
+    ssh_key_passphrase: "{{ vault_key_passphrase }}"
+`),
       good('ecs/deployer.json', `
 {
   "family": "deployer",
@@ -4159,6 +4999,15 @@ ssh-keygen -q -N "" -t ed25519 -f /etc/ssh/ssh_host_ed25519_key
 
   'colosseum-d-043': { // ssh-agent-hijack
     bad: [
+      bad('roles/jump/tasks/main.yml', `
+- name: comfortable jumping
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/ssh_config
+    block: |
+      Host *
+        ServerAliveInterval 30
+»        ForwardAgent yes
+`),
       bad('ansible/inventory.ini', `
 [web]
 web1.example.com
@@ -4223,6 +5072,15 @@ services:
 `),
     ],
     good: [
+      good('roles/jump/tasks/main.yml', `
+- name: reach the shop servers
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/ssh_config
+    block: |
+      Host *.shop.example.com
+        ProxyJump bastion.example.com
+        ForwardAgent no
+`),
       good('home/.ssh/config', `
 Host *.example.com
   User deploy
@@ -4257,6 +5115,23 @@ chmod 600 "$SSH_AUTH_SOCK"
 
   'colosseum-d-044': { // showmount, nfspy
     bad: [
+      bad('docker/share.yml', `
+services:
+  nfs:
+    image: registry.example.com/nfs-server:12
+    environment:
+      - SHARED_DIRECTORY=/data
+»      - PERMITTED=*
+`),
+      bad('roles/storage/tasks/main.yml', `
+- name: shared folder
+  community.general.zfs:
+    name: tank/team
+    state: present
+    extra_zfs_properties:
+      compression: lz4
+»      sharenfs: "on"
+`),
       bad('infra/efs.tf', `
 resource "aws_security_group_rule" "folder" {
   type        = "ingress"
@@ -4318,6 +5193,24 @@ resource "google_filestore_instance" "shop" {
 `),
     ],
     good: [
+      good('docker/share.yml', `
+services:
+  nfs:
+    image: registry.example.com/nfs-server:12
+    environment:
+      - SHARED_DIRECTORY=/data
+      - PERMITTED=192.0.2.10
+      - READ_ONLY=true
+`),
+      good('roles/storage/tasks/main.yml', `
+- name: shared folder
+  community.general.zfs:
+    name: tank/team
+    state: present
+    extra_zfs_properties:
+      compression: lz4
+      sharenfs: "off"
+`),
       good('infra/efs.tf', `
 resource "aws_security_group_rule" "folder" {
   type        = "ingress"
