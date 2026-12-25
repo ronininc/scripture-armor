@@ -71,14 +71,14 @@ const sha256 = (file) => { const h = crypto.createHash('sha256'), fd = fs.openSy
 /** The two kinds of Mac GitHub can build on, asked in turn. Of 85 requests in December 2026 a third got a Mac within the
  *  first minute, and hardly any in the next four, however long they had waited before. So a build without a Mac is given
  *  up after a minute and asked for again. */
-const MACS = ['macos-26', 'macos-15'], TRIES = 8, PATIENCE = 60, KEPT = 13 * 24 * 3600e3; // GitHub throws a build away after fourteen days
+const MACS = ['macos-26', 'macos-15'], TRIES = 20, PATIENCE = 60, KEPT = 13 * 24 * 3600e3; // GitHub throws a build away after fourteen days
 /** GitHub builds the app from the exact commit. Starts that build if there is none, and waits for it. */
 export function cloudBuild(commit, dir, run, print) {
   const givenUp = new Set(), gh = (...args) => run('gh', args), again = () => run('/bin/sleep', ['5']);
   // The connection may be gone for a moment, so a look at GitHub is repeated for a minute.
   const read = (what) => { for (let i = 0; ; i++) { const r = gh('api', `repos/${REPO}/actions/${what}`); if (r.ok || i >= 12) return JSON.parse(must(r, 'Could not read GitHub\'s builds.')); again(); } };
   const find = () => {
-    const there = read(`workflows/${WORKFLOW}/runs?head_sha=${commit}&per_page=20`).workflow_runs.filter((r) => !givenUp.has(r.id));
+    const there = read(`workflows/${WORKFLOW}/runs?head_sha=${commit}&per_page=60`).workflow_runs.filter((r) => !givenUp.has(r.id));
     return there.find((r) => r.conclusion === 'success' && !(Date.now() - Date.parse(r.created_at) > KEPT)) ?? there.find((r) => r.status === 'in_progress') ?? there.find((r) => r.status !== 'completed');
   };
   const getsMac = (id) => { for (let waited = 0; ; waited += 5) { const { jobs } = read(`runs/${id}/jobs`); if (jobs.some((j) => j.runner_name)) return true; if (waited >= PATIENCE || (jobs.length && jobs.every((j) => j.status === 'completed'))) return false; again(); } };

@@ -48,7 +48,7 @@ test('a build that gets no Mac at GitHub is given up after a minute and asked fo
   const w = read('.github/workflows/build-armor-macos-app.yml'), offered = [...w.matchAll(/^ {10}- (macos-\d+)$/gm)].map((m) => m[1]).sort(), never = Infinity;
   const first = github({ requests: [5] }); assert.deepEqual([first.asked.length, first.got, first.cancelled], [1, 1, []]); assert.equal(github({ requests: [40] }).asked.length, 1, 'a Mac that comes within the minute is taken');
   const second = github({ requests: [never, 5] }); assert.deepEqual([second.error, second.got, second.cancelled], [null, 2, [1]]); assert.notEqual(second.asked[0], second.asked[1]); assert.ok(second.seconds < 450, `${second.seconds} s`); assert.match(second.said, /no Mac/i);
-  const none = github(); assert.equal(none.asked.length, 8); assert.deepEqual([...new Set(none.asked)].sort(), offered, 'both kinds the workflow offers'); assert.equal(none.cancelled.length, 8); assert.match(none.error, /no Mac free/); assert.ok(none.seconds < 900, `${none.seconds} s`);
+  const none = github(); assert.equal(none.asked.length, 20); assert.deepEqual([...new Set(none.asked)].sort(), offered, 'both kinds the workflow offers'); assert.equal(none.cancelled.length, 20); assert.match(none.error, /no Mac free/); assert.ok(none.seconds < 1800, `${none.seconds} s`);
 });
 test('a build that failed on its Mac is neither taken nor tried again', () => {
   const r = github({ requests: [[5, 'failure'], 5] }); assert.deepEqual([r.asked.length, r.got], [1, null]); assert.match(r.error, /build failed/);
