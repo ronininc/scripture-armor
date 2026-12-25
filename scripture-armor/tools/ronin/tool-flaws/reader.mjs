@@ -213,6 +213,8 @@ function foldsOf(lines, scalars, lineAt) {
   }
   return folds;
 }
+/** Endless blanks make patterns slow, and nobody writes them: 16 inside a line and 200 before it are what a pattern gets to see. */
+export const fewerBlanks = (text) => text.replace(/([^\s])[^\S\n]{17,}/g, (m, c) => c + ' '.repeat(16)).replace(/^[^\S\n]{201,}/gm, ' '.repeat(200));
 /** One file, read once, for all tools. */
 export function fileView(name, text, { window = 8 } = {}) {
   let body = String(text).replace(/^\ufeff/, ''), oneLine = false; if (body.includes('\r')) body = body.replace(/\r\n?/g, '\n');
@@ -220,7 +222,7 @@ export function fileView(name, text, { window = 8 } = {}) {
   if (kind === 'py' && /\.ipynb$/i.test(path) && /^\s*\{/.test(body)) body = notebook(body);
   // Settings saved on one long line are laid out first; everything in them is on line 1.
   if (kind === 'json' && body.length < 2_000_000 && !body.trim().includes('\n')) { try { body = JSON.stringify(JSON.parse(body), null, 2); oneLine = true; } catch { /* read as it is */ } }
-  body = body.replace(/([^\s])[^\S\n]{17,}/g, (m, c) => c + ' '.repeat(16)).replace(/^[^\S\n]{201,}/gm, ' '.repeat(200)); // endless blanks make patterns slow
+  body = fewerBlanks(body);
   const read = readText(body, kind, path), { clean, bare: covered, texts, scalars } = read, lines = clean.split('\n'), bare = covered.split('\n'), n = lines.length;
   let starts; const lineAt = (p) => { if (!starts) { starts = [0]; for (let i = body.indexOf('\n'); i >= 0; i = body.indexOf('\n', i + 1)) starts.push(i + 1); } let a = 0, b = starts.length; while (a < b) { const m = (a + b) >> 1; if (starts[m] <= p) a = m + 1; else b = m; } return a - 1; };
   const since = new Int32Array(n).fill(-1), gone = new Uint8Array(n);
@@ -311,6 +313,8 @@ const QUIET = new Set(['doc', 'data']);
 const applies = (c, v) => (c.in ? c.in.some((k) => (k === '*' ? !QUIET.has(v.kind) : v.as.includes(k))) : true) && (c.file ? c.file.test(v.name) : !!c.in);
 const fits = (rule, text, own) => (!rule.has || own(rule.has).test(text)) && !(rule.lacks && own(rule.lacks).test(text));
 const PER_CHECK = 20;
+/** A few lines around a place are never longer than this, unless a program wrote them. */
+export const NEAR = 10000;
 
 /** Copies of patterns, made when first used. Whoever drops the copies gives back the room their translation took: a Mac allows
  *  one program 128 MB of translated patterns, and all of ours need more. The group around it makes it a pattern of its own. */
@@ -327,7 +331,7 @@ export function readChecks(checks, view, { skip = true, own = AS_IT_IS } = {}) {
       const m = own(c.re).exec(st.text);
       if (!m || m.index > st.first.length || (c.need && !own(c.need).test(st.text)) || (c.not && own(c.not).test(st.text))) continue;
       const at = m.index < st.first.length ? st.at : st.at + 1; if (at === last) continue; // a match that starts on the line break is one on the next line
-      if (c.near && !fits(c.near, view.lines.slice(Math.max(0, st.at - (c.near.before ?? 0)), st.end + 1 + (c.near.after ?? 0)).join('\n').slice(0, 60000), own)) continue;
+      if (c.near && !fits(c.near, view.lines.slice(Math.max(0, st.at - (c.near.before ?? 0)), st.end + 1 + (c.near.after ?? 0)).join('\n').slice(0, NEAR), own)) continue;
       if (c.block && !fits(c.block, view.block(st, m.index), own)) continue;
       if ((c.fileHas && !own(c.fileHas).test(view.clean)) || (c.fileLacks && own(c.fileLacks).test(view.clean))) break;
       n++; last = at;
