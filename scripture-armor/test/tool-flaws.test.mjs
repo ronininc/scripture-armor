@@ -13,7 +13,10 @@ import { buildReports } from '../bounty.mjs';
 import { heldOut, lint, lintClass, prove, samplesOf, stalls } from './helpers/tool-flaws.mjs';
 
 const { tools } = JSON.parse(fs.readFileSync(new URL('../tool-registry.json', import.meta.url), 'utf8')), plan = planTools(tools);
-const samples = Object.assign({}, ...(await Promise.all(Object.keys(FAMILIES).map((f) => samplesOf(f))))), unseen = Object.assign({}, ...(await Promise.all(Object.keys(FAMILIES).map((f) => samplesOf(f, 'held-out/')))));
+const looksFor = JSON.parse(fs.readFileSync(new URL('../tools/ronin/tool-flaws/looks-for.json', import.meta.url), 'utf8'));
+const samples = Object.assign({}, ...(await Promise.all(Object.keys(FAMILIES).map((f) => samplesOf(f))))), unseen = {};
+// Two rounds, by different people: what the first round missed was repaired before the second one was written.
+for (const round of ['held-out/', 'held-out-2/']) for (const f of Object.keys(FAMILIES)) for (const [id, s] of Object.entries(await samplesOf(f, round))) { const u = (unseen[id] ??= { bad: [], good: [] }); u.bad.push(...(s.bad ?? [])); u.good.push(...(s.good ?? [])); }
 
 test('every named tool has flaw checks of its own, and none is left that only looks for traces', () => {
   assert.deepEqual(plan.profiles.filter((id) => !CHECKS[id]?.length), []); assert.deepEqual(Object.keys(CHECKS).filter((id) => !plan.profiles.includes(id)), []); assert.equal(plan.traceOnly, 0);
@@ -30,6 +33,10 @@ test('flaws planted by someone who had not seen the checks: nine in ten are foun
   const all = plan.profiles.map((id) => heldOut(id, CHECKS[id] ?? [], unseen[id] ?? {})), n = (k) => all.reduce((t, r) => t + (Array.isArray(r[k]) ? r[k].length : r[k]), 0);
   assert.deepEqual(plan.profiles.filter((id) => !(unseen[id]?.bad?.length && unseen[id]?.good?.length)), [], 'every tool has unseen samples');
   assert.ok(n('found') / (n('found') + n('missed')) >= 0.9, `found ${n('found')}, missed ${n('missed')}`); assert.ok(n('alarms') / (n('alarms') + n('quiet')) <= 0.05, `false alarms: ${n('alarms')} of ${n('alarms') + n('quiet')}`);
+});
+test('the owner can read what every tool looks for, in one plain sentence of its own', () => {
+  assert.deepEqual(Object.keys(looksFor), tools.map((t) => t.id)); const all = Object.values(looksFor);
+  assert.deepEqual(Object.entries(looksFor).filter(([, s]) => !/^[A-Z0-9][^\n]{28,218}\.$/.test(s)), []); assert.equal(new Set(all).size, all.length);
 });
 test('text is text in every way Windows saves it, and a program is not', () => {
   assert.equal(textOf(Buffer.from('a=1')), 'a=1'); assert.equal(textOf(Buffer.from('\ufeffa=1')), 'a=1'); assert.equal(textOf(Buffer.from('\ufeffa=1\r\n', 'utf16le')), 'a=1\r\n'); assert.equal(textOf(Buffer.from('\ufeffa=1', 'utf16le').swap16()), 'a=1');
