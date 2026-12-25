@@ -1,0 +1,25 @@
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+Target: arm64-apple-darwin25.6.0
+Apple M1 (Virtual)
+✔ the engine source is only the language: no files, network, programs or timers (7.074917ms)
+✔ it builds, and answers exactly as the Mac does (19333.565083ms)
+✔ a hostile tool gets no way out, no endless run and no endless memory (2479.5685ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21920.395583
+hostile 1: exit 1: The tools took too long and were stopped. Try fewer files. 
+hostile 2: exit 1: The tools took too long and were stopped. Try fewer files. 
+hostile 3: exit 1: InternalError: out of memory 
+hostile 4: exit 1: RangeError: Maximum call stack size exceeded 
+      88
+716	/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmp.l8Ff7LhOBt/f
+
+real	0m17.656s
+user	0m17.275s
+sys	0m0.134s
+{"findings":[{"tool":"source-scan","rule":"path-traversal","cls":"path-traversal","severity":"high","file":"airlock.mjs","line":53,"detail":"Outside i

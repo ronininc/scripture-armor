@@ -1,0 +1,25 @@
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+model name	: AMD EPYC 9V45 96-Core Processor
+✔ the engine source is only the language: no files, network, programs or timers (6.339181ms)
+✔ it builds, and answers exactly as the Mac does (17031.56301ms)
+✔ a hostile tool gets no way out, no endless run and no endless memory (2221.364505ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19323.454373
+hostile 1: exit 1: The tools took too long and were stopped. Try fewer files. 
+hostile 2: exit 1: The tools took too long and were stopped. Try fewer files. 
+hostile 3: exit 1: InternalError: out of memory 
+hostile 4: exit 1: RangeError: Maximum call stack size exceeded 
+88
+712	/tmp/tmp.036tdAqHTL/f
+
+real	0m10.855s
+user	0m10.826s
+sys	0m0.028s
+{"findings":[{"tool":"source-scan","rule":"path-traversal","cls":"path-traversal","severity":"high","file":"airlock.mjs","line":53,"detail":"Outside i

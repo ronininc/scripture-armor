@@ -1,0 +1,14 @@
+✔ the committed pack is built from the current tools, and its list matches it (537.013978ms)
+✔ the phone finds exactly what the Mac finds (147885.450738ms)
+✔ a pattern asked for by number finds exactly what it finds by name (4.120296ms)
+✔ one check cannot see the files of the one before it (689.907215ms)
+✔ sudo rules are applied to sudo files only (512.390753ms)
+✔ the pack asks its engine for nothing that could reach out (340.395961ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150589.738905
