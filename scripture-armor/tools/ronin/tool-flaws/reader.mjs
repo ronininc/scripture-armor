@@ -101,7 +101,7 @@ function statementsOf(lines, kind, window) {
       }
     }
     return { at: i, end: j, first, text: text.slice(0, MAX_TEXT) };
-  });
+  }).filter(({ first }) => first.trim() && first.length <= MAX_TEXT); // nothing starts on an empty or endless line
 }
 
 // ------------------------------------------------------------------ blocks
@@ -182,7 +182,6 @@ export function readChecks(checks, view, { skip = true } = {}) {
     let n = 0;
     for (const st of view.statements) {
       if (n >= PER_CHECK) break;
-      if (!st.first.trim() || st.first.length > MAX_TEXT) continue;
       const m = c.re.exec(st.text);
       if (!m || m.index > st.first.length || (c.need && !c.need.test(st.text)) || c.not?.test(st.text)) continue;
       if (c.near && !fits(c.near, view.lines.slice(Math.max(0, st.at - (c.near.before ?? 0)), st.end + 1 + (c.near.after ?? 0)).join('\n').slice(0, 60000))) continue;
