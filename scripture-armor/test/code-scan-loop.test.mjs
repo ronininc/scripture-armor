@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { runCodeBox, codeBoxAvailability } from '../tools/ronin/scanner-box/code-box.mjs';
 import { runCodeScan, folderSource, memorySource, boxesFor } from '../code-scan-loop.mjs';
 
@@ -96,6 +97,11 @@ test('loop: a file the tools cannot finish is listed and named in the summary', 
   assert.match(r.summary, /1 file could not be read/);
 });
 
+test('memory: all tools together need less than half the room a Mac gives one program for translated search patterns', { timeout: 120000 }, () => {
+  // An Apple chip allows 128 MB. Without giving it back after each tool, all patterns need about 200, and the program ends.
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', `import { inRoomOf } from ${JSON.stringify(new URL('./helpers/pattern-room.mjs', import.meta.url).href)}; console.log(JSON.stringify(await inRoomOf(60, 200)));`], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr.slice(0, 400)); const r = JSON.parse(run.stdout); assert.equal(r.error, undefined); assert.equal(r.failed, 0); assert.ok(r.files >= 190 && r.findings > r.files, run.stdout);
+});
 test('memory: an 8 GB machine gets one box at a time; bigger ones get more, never above four', () => {
   const GiB = 1024 ** 3;
   assert.equal(boxesFor({ totalMem: 8 * GiB, cpus: 8 }), 1);

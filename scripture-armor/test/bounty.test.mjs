@@ -79,6 +79,7 @@ test('live reading refuses: unconfirmed rules, out of scope, and programs that f
 
 test('a report names every tool that found the bug, once, and keeps that out of the text you send', () => {
   const [r] = buildReports(scan([F({ foundBy: ['Source scan', 'sqlmap'] }), F({ id: 'b2', file: 'src/view.js', line: 9, sink: { file: 'src/db.js', line: 4 }, foundBy: ['sqlmap', 'Ghauri'] })]), program());
+  assert.match(r.title, /^[A-Z].{4,}: [\w.-]+$/, 'the kind of flaw, then the file: reads well for "lets strangers in" too');
   assert.deepEqual(r.foundBy, ['Source scan', 'sqlmap', 'Ghauri']); assert.doesNotMatch(renderReport(r), /Ghauri/); assert.deepEqual(buildReports(scan([F()]), program())[0].foundBy, []);
 });
 

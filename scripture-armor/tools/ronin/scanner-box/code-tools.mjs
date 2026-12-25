@@ -7,7 +7,7 @@ import { analyzeBoxedTree, openTree, profileById } from '../boxed-defense/analyz
 import { readFlaws, crossFileFlaws, langOf } from '../code-flaws/code-flaws.mjs';
 import { formatFlaws } from '../format-flaws/format-flaws.mjs';
 import { checksFor } from '../tool-flaws/index.mjs';
-import { fileView, readChecks } from '../tool-flaws/reader.mjs';
+import { copies, fileView, kindOf, readChecks } from '../tool-flaws/reader.mjs';
 import { inspectAgnostic } from '../../../agnostic-review.mjs';
 
 const SEV = { moderate: 'medium', warn: 'medium' };
@@ -24,11 +24,13 @@ const CLASS = [
 const classOf = (rule) => CLASS.find(([re]) => re.test(rule))?.[1] || rule.replace(/[._]/g, '-');
 // Listings of what is there, not flaws.
 const NOTE = /inventory|notice|finding-cap|boxed-(?:sbom|graphql|ike|report|attack|forensic|defense)|persistence-agent$|src-child-process$|src-dynamic-import|bulk-read|behavior-remote|base64-blob/;
-const TRACE = /^boxed-(?:filename|string)-indicator$/;
+// A word that stands somewhere in a file. It is noted as a trace and never called a flaw:
+// every named tool has checks of its own that look at the statement the word stands in.
+const TRACE = /^boxed-(?:filename-indicator|string-indicator|private-key-header|cloud-key-id|plaintext-secret-key|lsass-indicator|snmp-config)$/;
 
 // Sudo rules only mean something in a sudo policy file. The sudo tool reads every
 // file it is given, so anything else it reports is a false alarm.
-const sudoPolicy = (name, text) => /sudoers/i.test(name) || /^\s*(?:Defaults\b.*[=!]|[\w%@.-]+\s+[\w.-]+\s*=\s*\([^)\n]*\))/m.test(text || '');
+const sudoPolicy = (name, text = '') => /sudoers/i.test(name) || ['conf', 'text'].includes(kindOf(name, text)) && /^\s*(?:Defaults\b.*[=!]|[\w%@.-]+\s+[\w.-]+\s*=\s*\([^)\n]*\))/m.test(text);
 
 async function engine(dir, file) {
   const p = path.join(dir, file);
@@ -119,12 +121,13 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
   const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [], tree = profiles.length ? openTree(root) : null;
   for (const id of profiles) await run(id, () => {
     if (!profileById(id)) throw new Error('No analyzer profile is registered for this tool.');
-    for (const v of views) for (const f of readChecks(checksFor(id), v)) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
+    const own = copies(); // each tool's translated patterns go when it is done
+    for (const v of views) for (const f of readChecks(checksFor(id), v, { own })) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
     for (const f of analyzeBoxedTree(root, id, tree)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
       if (/^boxed-sudoers-/.test(f.id) && !sudoPolicy(f.file, texts.find((t) => t.name === f.file)?.text)) continue;
-      add(id, f.id, f.severity, f.file, 0, f.detail);
+      add(id, f.id, f.severity, f.file, f.line, f.detail, f.fix ? { fix: f.fix } : {});
     }
   });
   if (modules.length) {

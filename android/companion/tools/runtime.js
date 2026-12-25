@@ -2,6 +2,28 @@
 // The "file system" is a list of files in memory. There is no disk, network,
 // process or clock access here, and nothing is offered that could add one.
 const M = Object.create(null), LOAD = Object.create(null), FILES = new Map();
+// The phone's engine takes no more than 255 alternatives in a pattern that names a group, and some checks have more.
+// Those patterns count their groups instead: (?<name>x) becomes (x), and \k<name> the number of that group. A name may
+// stand in several alternatives; \k<name> then means every one that can have matched where it stands. Same answers.
+const numbered = (src) => {
+  const groups = [], backs = []; let at = [0, 0], n = 0, ids = 0; const above = []; // at: group and alternative, from the outside in
+  for (let i = 0, set = false; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\\') { if (!set && src.startsWith('k<', i + 1)) { const z = src.indexOf('>', i); backs.push({ from: i, to: z + 1, name: src.slice(i + 3, z), at: [...at] }); i = z; } else i++; } else if (set) set = c !== ']'; else if (c === '[') set = true;
+    else if (c === '|') at[at.length - 1]++; else if (c === ')') at = above.pop();
+    else if (c === '(') {
+      const name = src[i + 1] === '?' ? /^\?<([\w$]+)>/.exec(src.slice(i + 1, i + 99)) : null; if (name || src[i + 1] !== '?') n++;
+      if (name) groups.push({ from: i + 1, to: i + 1 + name[0].length, name: name[1], n, at: [...at] });
+      above.push(at); at = [...at, ++ids, 0];
+    }
+  }
+  const apart = (a, b) => { for (let k = 0; k < a.length && k < b.length && a[k] === b[k]; k += 2) if (a[k + 1] !== b[k + 1]) return true; return false; }; // two alternatives of one group: never both
+  let out = '', done = 0;
+  for (const x of [...groups, ...backs].sort((a, b) => a.from - b.from)) { out += src.slice(done, x.from) + (x.n ? '' : `(?:${groups.filter((g) => g.name === x.name && !apart(g.at, x.at)).map((g) => '\\' + g.n).join('')})`); done = x.to; }
+  return out + src.slice(done);
+};
+const RegExp = function (p, flags) { return new globalThis.RegExp(typeof p === 'string' && p.length > 255 && p.includes('(?<') && p.split('|').length > 255 ? numbered(p) : p, flags); };
+RegExp.prototype = globalThis.RegExp.prototype;
 const utf8Out = (b) => {
   let s = '', i = 0; const n = b.length, part = [];
   const cont = (k, lo = 0x80, hi = 0xbf) => k < n && b[k] >= lo && b[k] <= hi;

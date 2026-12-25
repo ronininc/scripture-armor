@@ -2,7 +2,7 @@
 // page side (markup + script). Every decision is a button.
 import fs from 'node:fs';
 import path from 'node:path';
-import { runCodeScan, folderSource } from './code-scan-loop.mjs';
+import { runCodeScan, folderSource, toolName } from './code-scan-loop.mjs';
 import { liveSource } from './live-source.mjs';
 import { urlAllowed, readProgram, confirmProgram, buildReports, confirmReport, renderReport } from './bounty.mjs';
 
@@ -62,12 +62,18 @@ export function createCodeScanController({ identityDir, feed = () => {}, exclusi
   return { act, state: publicState, settled: () => running };
 }
 
-export const CODE_SCAN_MARKUP = `<section class="sandbox-intake code-scan" aria-label="Read code for flaws" data-swaps><h3>READ CODE FOR FLAWS</h3><style>.code-scan label{display:block;margin:10px 0 4px}.code-scan input:not([type=checkbox]),.code-scan textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px}.code-scan .cs-row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.code-scan .cs-row label{margin:0}.code-scan summary{cursor:pointer}.code-scan #csReports{display:flex;flex-direction:column;gap:8px;margin-top:12px}.code-scan button{margin-top:10px}.code-scan .cs-row button{margin-top:0}</style>
+// What each tool looks for, so the owner can check it: written with the checks, shown as it is.
+const own = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8')), LOOKS_FOR = own('./tools/ronin/tool-flaws/looks-for.json');
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const TOOL_ROWS = own('./tool-registry.json').tools.map((t) => [toolName(t).replace(' (Ronin)', ''), LOOKS_FOR[t.id]]).sort(([a], [b]) => a.localeCompare(b, 'en')).map(([name, text]) => `<li><b>${esc(name)}</b> ${esc(text)}</li>`).join('');
+
+export const CODE_SCAN_MARKUP = `<section class="sandbox-intake code-scan" aria-label="Read code for flaws" data-swaps><h3>READ CODE FOR FLAWS</h3><style>.code-scan label{display:block;margin:10px 0 4px}.code-scan input:not([type=checkbox]),.code-scan textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px}.code-scan .cs-row{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.code-scan .cs-row label{margin:0}.code-scan summary{cursor:pointer}.code-scan #csReports{display:flex;flex-direction:column;gap:8px;margin-top:12px}.code-scan button{margin-top:10px}.code-scan .cs-row button{margin-top:0}.code-scan #csTools{list-style:none;margin:12px 0 0;padding:0;max-height:60vh;overflow:auto}.code-scan #csTools li{padding:7px 0;border-top:1px solid var(--line)}.code-scan #csTools li[hidden]{display:none}</style>
 <p class="review-link-hint">Every tool reads the code again and again until nothing new turns up. It only reads: nothing is attacked, changed or run.</p>
 <div class="armor-box" data-swap="SCAN"><label for="csFolder">Code folder</label> <a id="csPick" class="review-choose" href="scripture-armor://choose-code-folder" hidden>CHOOSE A FOLDER</a><input id="csFolder" type="text" placeholder="Choose a folder, or enter its full path" spellcheck="false" autocomplete="off"><label for="csUrl">or a live address in your program’s scope</label><input id="csUrl" type="url" placeholder="https://" spellcheck="false" autocomplete="off"></div>
 <details class="armor-box" id="csRules" data-swap="RULES" open><summary>Bug bounty program rules</summary><p class="review-link-hint">Paste the whole program page. Armor picks out the scope, speed limit, required headers and what is not eligible. Needed for live addresses and reports.</p><label>Program name<input id="csName" type="text" maxlength="120"></label><label>Your researcher name<input id="csUser" type="text" maxlength="60" autocomplete="off"></label><label>Program page<textarea id="csText" rows="6" spellcheck="false"></textarea></label><button type="button" id="csRead">READ THE RULES</button><div id="csProgram"></div><button type="button" id="csConfirm" hidden>THESE RULES ARE RIGHT</button></details>
 <div class="armor-box cs-row" data-swap="SCAN"><label>Time limit <select id="csMinutes"><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option></select></label> <label>Stop after <select id="csClean"><option value="1">1 clean pass</option><option value="2" selected>2 clean passes</option><option value="3">3 clean passes</option><option value="5">5 clean passes</option></select></label> <button type="button" id="csStart">START READING</button> <button type="button" id="csStop" hidden>STOP</button></div>
-<p id="csStatus" class="armor-box verdict-box" role="status" aria-live="polite">No code scan yet.</p><p id="csError" class="review-error" role="alert" hidden></p><div id="csCoverage" class="box-note" data-swap="REPORTS"></div><div id="csReports" data-swap="REPORTS"></div></section>`;
+<p id="csStatus" class="armor-box verdict-box" role="status" aria-live="polite">No code scan yet.</p><p id="csError" class="review-error" role="alert" hidden></p><div id="csCoverage" class="box-note" data-swap="REPORTS"></div><div id="csReports" data-swap="REPORTS"></div>
+<div class="armor-box" data-swap="TOOLS"><p class="review-link-hint">What each tool looks for. All of them are Ronin’s own, most are named after a well-known security tool, and none of them attacks anything.</p><label for="csFind">Find a tool</label><input id="csFind" type="search" placeholder="A name, or a kind of flaw" spellcheck="false" autocomplete="off"><ul id="csTools">${TOOL_ROWS}</ul></div></section>`;
 
 export function attachCodeScan({ q, call, document, navigator, location }) {
   const post = (body) => call('/api/code-scan', { method: 'POST', body: JSON.stringify(body) });
@@ -76,6 +82,7 @@ export function attachCodeScan({ q, call, document, navigator, location }) {
   const go = (f) => async () => { fail(null); try { await f(); } catch (e) { fail(e); } };
   const params = new URLSearchParams(location.search);
   q('#csPick').hidden = params.get('native') !== '1';
+  q('#csFind').oninput = () => { const find = q('#csFind').value.trim().toLowerCase(); for (const row of q('#csTools').children) row.hidden = !row.textContent.toLowerCase().includes(find); };
   if (params.get('codeFolder')) { q('#csFolder').value = params.get('codeFolder'); document.querySelector('.pane-btn[data-pane="code"]')?.click(); }
   let last = null;
 

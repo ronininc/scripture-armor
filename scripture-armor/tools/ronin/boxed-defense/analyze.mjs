@@ -220,6 +220,9 @@ export function profileById(id) {
 }
 
 /** `tree` is a shared openTree(root); without it every file is read for this analyzer alone. */
+// A sudo rule is read properly, so its line and its repair are known. Something missing from the file is shown on its first line.
+const sudoFinding = (hit, file) => ({ ...finding('boxed-sudoers-' + hit.rule, hit.severity, file, hit.detail), line: Number(/:(\d+)$/.exec(hit.location)?.[1]) || 1, fix: hit.fix });
+
 export function analyzeBoxedTree(root, profileId, tree = null) {
   const profile = profileById(profileId);
   if (!profile) return [finding('boxed-defense-unknown-profile', 'low', profileId || '', 'No defensive profile is registered for this boxed analyzer.')];
@@ -268,7 +271,7 @@ export function analyzeBoxedTree(root, profileId, tree = null) {
       if (profile.kind === 'sudoers' || /sudoers/.test(relLower)) {
         if (scanned.sudo) {
           for (const hit of auditParsed(scanned.sudo, { file:f.rel }))
-            out.push(finding('boxed-sudoers-'+hit.rule,hit.severity,f.rel,hit.detail));
+            out.push(sudoFinding(hit, f.rel));
         } else {
           out.push(finding('boxed-specialized-check-not-verified', 'moderate', f.rel,
             'Text was checked through EOF. Sudoers exceeds bounded logical-line or rule limits.'));
@@ -284,7 +287,7 @@ export function analyzeBoxedTree(root, profileId, tree = null) {
     if (profile.kind === 'sudoers' || /sudoers/.test(relLower) || lowerName === 'sudoers') {
       const parsed = parseSudoers(text);
       for (const hit of auditParsed(parsed, { file: f.rel })) {
-        out.push(finding('boxed-sudoers-' + hit.rule, hit.severity, f.rel, hit.detail));
+        out.push(sudoFinding(hit, f.rel));
       }
     }
     if (profile.kind === 'forensic' && (lowerName.endsWith('.dmp') || text.startsWith('MDMP') || text.startsWith('\x7fELF') || text.startsWith('MZ'))) {

@@ -7,26 +7,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLASSES } from '../../tools/ronin/code-flaws/code-flaws.mjs';
-import { fileView, readChecks } from '../../tools/ronin/tool-flaws/reader.mjs';
+import { copies, fileView, readChecks } from '../../tools/ronin/tool-flaws/reader.mjs';
+import { textOf } from '../../tools/ronin/scanner-box/code-tools.mjs';
 import { cvss } from '../../bounty.mjs';
 
 const FIXTURES = new URL('../fixtures/tool-flaws/', import.meta.url);
 export const samplesOf = async (family, kind = '') => { const f = new URL(`${kind}${family}.mjs`, FIXTURES); return fs.existsSync(f) ? (await import(f)).default : {}; };
-const find = (checks, [name, text]) => readChecks(checks, fileView(name, text));
+const find = (checks, [name, text], own) => readChecks(checks, fileView(name, text), { own });
 const show = (f) => (f.length ? f.map((x) => `${x.cls} on line ${x.line}`).join(', ') : 'nothing');
 
 /** What is wrong with one tool's checks and samples, in words. Empty when all is proven. */
 export function prove(id, checks = [], samples = { bad: [], good: [] }) {
-  const bad = [], say = (t) => bad.push(`${id}: ${t}`), { bad: planted = [], good: safe = [] } = samples;
+  const bad = [], say = (t) => bad.push(`${id}: ${t}`), { bad: planted = [], good: safe = [] } = samples, own = copies(); // the room this tool's translated patterns take is free again afterwards
   if (!checks.length) say('has no check');
   if (planted.length < 2) say('needs two or more planted flaws'); if (safe.length < 2) say('needs two or more safe versions');
   const fired = new Set();
   for (const s of planted) {
-    const got = find(checks, s); if (!got.some((f) => f.line === s[2])) say(`missed the flaw planted in ${s[0]} line ${s[2]}; found ${show(got)}`);
-    for (const c of checks) if (find([c], s).length) fired.add(c);
+    const got = find(checks, s, own); if (!got.some((f) => f.line === s[2])) say(`missed the flaw planted in ${s[0]} line ${s[2]}; found ${show(got)}`);
+    for (const c of checks) if (find([c], s, own).length) fired.add(c);
   }
   checks.forEach((c, i) => { if (!fired.has(c)) say(`check ${i + 1} (${c.cls}) is not proven by any planted flaw`); });
-  for (const s of safe) { const got = find(checks, s); if (got.length) say(`false alarm in ${s[0]}: ${show(got)}`); }
+  for (const s of safe) { const got = find(checks, s, own); if (got.length) say(`false alarm in ${s[0]}: ${show(got)}`); }
   return bad;
 }
 /** Wording and shape. A finding is read by someone who is not a programmer. */
@@ -56,15 +57,16 @@ export function lintClass(cls, info) {
 const worked = () => { const { user, system } = (process.threadCpuUsage ?? process.cpuUsage)(); return (user + system) / 1000; };
 // The best of up to three tries, or the first that is quick enough.
 const fastest = (r, text, enough) => { let best = Infinity; for (let k = 0; k < 3 && best > enough; k++) { const t0 = worked(); r.test(text); best = Math.min(best, worked() - t0); } return best; };
-/** Patterns that slow down on hostile text. */
+/** Patterns that slow down on hostile text: one thing over and over, on one line and on many, and whole samples in a row. */
 export function stalls(id, checks = [], samples = {}) {
-  const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => t.split('\n').filter((l) => l.trim()).map((l) => l + ' '))];
+  const bad = [], seeds = [' ', '\t', 'a', '0', '"', "'", '(', ')', ',', '=', '-', '_', '.', '/', ':', '{', '}', '<', '<a ', 'a ', 'a=', 'a,', '"a" ', '\n', ' \n', 'a\n', '- ', ...(samples.bad || []).flatMap(([, t]) => [t + '\n', ...t.split('\n').filter((l) => l.trim()).flatMap((l) => [l + ' ', l + '\n'])])];
+  const own = copies();
   checks.forEach((c, i) => {
     for (const [part, r, size, limit] of [['re', c.re, 4000, 40], ['need', c.need, 4000, 40], ['not', c.not, 4000, 40], ['near', c.near?.has, 30000, 150], ['near', c.near?.lacks, 30000, 150], ['block', c.block?.has, 60000, 250], ['block', c.block?.lacks, 60000, 250], ['fileHas', c.fileHas, 200000, 600], ['fileLacks', c.fileLacks, 200000, 600]]) if (r) for (const s of seeds) {
       const text = s.repeat(Math.ceil(size / s.length)).slice(0, size), quick = limit / 250;
       // A quarter of it first: what is quick there is not slow in full, unless its time grows with the fourth power.
-      const first = fastest(r, text.slice(0, size >> 2), quick); if (first <= quick) continue;
-      const best = first > limit ? first : fastest(r, text, limit); if (best > limit) { bad.push(`${id} check ${i + 1}: ${part} takes ${Math.round(best)} ms on ${size} characters of ${JSON.stringify(s.slice(0, 30))}`); break; }
+      const first = fastest(own(r), text.slice(0, size >> 2), quick); if (first <= quick) continue;
+      const best = first > limit ? first : fastest(own(r), text, limit); if (best > limit) { bad.push(`${id} check ${i + 1}: ${part} takes ${Math.round(best)} ms on ${size} characters of ${JSON.stringify(s.slice(0, 30))}`); break; }
     }
   });
   return bad;
@@ -77,8 +79,8 @@ export function sweep(folder, tools) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) { if (e.name !== '.git') walk(p); continue; }
       if (!e.isFile() || fs.statSync(p).size > 1048576) continue;
-      const b = fs.readFileSync(p); if (b.subarray(0, 8192).includes(0)) continue;
-      const view = fileView(path.relative(folder, p), b.toString('utf8')); files++; bytes += b.length;
+      const b = fs.readFileSync(p), text = textOf(b); if (text === null) continue;
+      const view = fileView(path.relative(folder, p), text); files++; bytes += b.length;
       for (const [id, checks] of tools) checks.forEach((c, i) => { for (const f of readChecks([c], view)) { const k = `${id} check ${i + 1} (${c.cls})`; if (!hits.has(k)) hits.set(k, []); hits.get(k).push(`${view.name}:${f.line}  ${(view.lines[f.line - 1] || '').trim().slice(0, 140)}`); } });
     }
   };
@@ -86,10 +88,10 @@ export function sweep(folder, tools) {
   return { files, mb: bytes / 1048576, seconds: (performance.now() - t0) / 1000, hits: [...hits].sort((a, b) => b[1].length - a[1].length) };
 }
 export function heldOut(id, checks, samples) {
-  const r = { found: 0, missed: [], quiet: 0, alarms: [] };
+  const r = { found: 0, missed: [], quiet: 0, alarms: [] }, own = copies();
   // Found means pointed at: within three lines of the planted flaw, not just somewhere in the file.
-  for (const s of samples.bad || []) { const got = find(checks, s); if (got.some((f) => Math.abs(f.line - s[2]) <= 3)) r.found++; else r.missed.push(`${id} ${s[0]} line ${s[2]}: ${show(got)}`); }
-  for (const s of samples.good || []) { const got = find(checks, s); if (got.length) r.alarms.push(`${id} ${s[0]}: ${show(got)}`); else r.quiet++; }
+  for (const s of samples.bad || []) { const got = find(checks, s, own); if (got.some((f) => Math.abs(f.line - s[2]) <= 3)) r.found++; else r.missed.push(`${id} ${s[0]} line ${s[2]}: ${show(got)}`); }
+  for (const s of samples.good || []) { const got = find(checks, s, own); if (got.length) r.alarms.push(`${id} ${s[0]}: ${show(got)}`); else r.quiet++; }
   return r;
 }
 

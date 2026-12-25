@@ -35,6 +35,21 @@ test('every artifact analyzer reports its own planted sample and nothing in a ne
   assert.deepEqual(missing, []);
 });
 
+test('a word that stands somewhere in a file is never called a flaw: every finding of a named tool names a line', { skip: !ok && reason, timeout: 60000 }, async () => {
+  // Safe files with the words the named tools used to jump at: a guarded LSASS, SNMP version 3, a token from the environment, a password policy, a rule in ordinary code that looks like one for sudo.
+  const safe = {
+    'baseline/lsass-guard.cmd': '@echo off\nreg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa /v RunAsPPL /t REG_DWORD /d 1 /f\n',
+    'etc/snmp/snmpd.conf': 'agentaddress udp:127.0.0.1:161\n# The old "rocommunity public" line is gone.\nrouser monitor authpriv\n',
+    'app/directory.py': 'import os\n\nconnection = connect(server, user=USER, password=os.environ["LDAP_PASSWORD"])\n',
+    'infra/account.tf': 'resource "aws_iam_account_password_policy" "account" {\n  minimum_password_length        = 16\n  allow_users_to_change_password = true\n}\n',
+    'src/merge.js': 'const pick = (value, key) => (key in value ? value[key] : null);\nconst PHRASE = (await text()).trim();\nexport { pick, PHRASE };\n',
+  };
+  const r = await runCodeBox({ files: Object.entries(safe).map(([name, text]) => ({ name, data: Buffer.from(text) })), job: { profiles: plan.profiles, depth: 2 } });
+  assert.equal(r.ok, true, r.reason); assert.deepEqual(r.result.failed, []);
+  assert.deepEqual(r.result.findings.map((f) => `${f.tool} ${f.file}:${f.line} ${f.cls}`), []);
+  assert.ok(Object.keys(r.result.traces).length, 'the words are still noted as traces');
+});
+
 test('the other analyzers and reading stages each find a planted flaw; an unknown tool is a failure, not a clean result', { skip: !ok && reason, timeout: 60000 }, async () => {
   const { samplesFromFixtureDoc, builtinSamples } = await import('../tools/ronin/scanner-box/fixtures.mjs');
   const files = [...samplesFromFixtureDoc(vectors), ...builtinSamples()].map((s) => ({ name: s.name, data: s.data }));

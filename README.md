@@ -164,8 +164,15 @@ at about 750 MB on a 62 MB test project. Bigger machines run up to four.
 **How well it works.** Measured on small projects with planted flaws that were
 written without sight of the rules: it found 56 of 65 flaws and 1 of 8 logic
 flaws, and wrongly flagged 9 of 64 safe look-alikes. Expect less on real
-projects. "No more found" never means "no bugs exist". It does not read
-compiled programs, and it does not look up known-vulnerable package versions.
+projects. "No more found" never means "no bugs exist". This scan does not take
+compiled programs apart, and it does not look up known-vulnerable package
+versions.
+
+263 of the 266 named tools were measured on their own, with flaws planted by
+someone who had not seen their checks: 1,539 of 1,749 found at the
+first try, and 13 of 1,269 safe files reported by mistake. What was
+missed was repaired afterwards. The other three, for air-gap tricks, blinking
+lights and medical devices, were only tried on samples by their own writer.
 
 ## App permissions: blocked unless you allow it
 
@@ -212,8 +219,8 @@ has nothing because it could not look.
 Your choices are signed with this installation's own key, so another program
 cannot allow itself by editing the list. The code is
 `scripture-armor/app-permissions.mjs`, and CI proves it against macOS's real
-permission record on a real Mac with macOS 15. What it does on macOS 27 is tested
-with made-up lists, not on a real one yet.
+permission record on a real Mac with macOS 26. The same tests also passed on a
+real Mac with macOS 27.0. macOS 27.3 has only been tried with made-up lists.
 
 ## The 274 tools, and the probe-only rule
 
@@ -226,10 +233,17 @@ others, and no tool process can be given a network.
 | 269 | Ronin's own read-only analyzers. They run only inside the sealed scanner box. |
 | 3 | Built-in reading stages: source, REA and format inspection |
 | 1 | Binary analysis with Ghidra (and UPX). Outside programs, run locally with their network cut off. |
-| 1 | The execution pass: runs an uploaded program inside a sealed sandbox. macOS only. |
+| 1 | The execution pass: runs an uploaded program inside a sealed sandbox and reports what that gives away. macOS only. |
 
-Only 18 of the 274 can find flaws in code. The other analyzers look for traces
-of named hacking tools. No third-party hacking tool is run or included.
+**All 274 look for real flaws.** 266 of them carry the name of a well-known
+security tool. Each has checks of its own for the weakness that tool goes
+after, such as company log-on settings for Rubeus or login tokens for jwt_tool,
+and says where the flaw is, how someone could get in and how to fix it. Format
+inspection does the same for files that are not text: key stores, certificates,
+archives, documents, databases and saved models. Ghidra looks inside compiled
+programs, and the execution pass reports crashes, damaged memory, printed
+passwords and files left open to everyone. The full list is in the app under
+FIND FLAWS, TOOLS. No third-party hacking tool is run or included.
 
 The scanner box uses Seatbelt on macOS and namespaces on Linux. Files cross
 into it, and results out of it, sealed with the same post-quantum format as
