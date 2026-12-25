@@ -68,16 +68,25 @@ jobs:
             "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip"
           shasum -a 256 "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip" \
             | tee "$RUNNER_TEMP/armor-cloud-output/Scripture-Armor-cloud-app.zip.sha256"
+      - name: Sign a copy under the rules a release gets
+        run: |
+          set -euo pipefail
+          ditto "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" "$RUNNER_TEMP/as released/Scripture Armor.app"
+          awk '/> "\$NODE_ENTITLEMENTS" <</ { p = 1; next } /^ENTXML/ { p = 0 } p' scripture-armor/mac/sign-cloud-built-app.sh > "$RUNNER_TEMP/node.plist"
+          plutil -lint "$RUNNER_TEMP/node.plist"
+          codesign --force --options runtime --entitlements "$RUNNER_TEMP/node.plist" --sign - "$RUNNER_TEMP/as released/Scripture Armor.app/Contents/Helpers/node"
+          codesign --force --options runtime --sign - "$RUNNER_TEMP/as released/Scripture Armor.app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/as released/Scripture Armor.app"
       - name: The sandboxes hold on the app's own Node
         working-directory: scripture-armor
         run: |
           set -o pipefail
-          "$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app/Contents/Helpers/node" --test --test-reporter=tap test/arsenal-confinement.test.mjs test/boxed-arsenal-containment.test.mjs test/scanner-box.test.mjs test/code-flaws.test.mjs test/tool-wiring-real.test.mjs | tee "$RUNNER_TEMP/own-node-tap.txt"
+          "$RUNNER_TEMP/as released/Scripture Armor.app/Contents/Helpers/node" --test --test-reporter=tap test/arsenal-confinement.test.mjs test/boxed-arsenal-containment.test.mjs test/scanner-box.test.mjs test/code-flaws.test.mjs test/tool-wiring-real.test.mjs | tee "$RUNNER_TEMP/own-node-tap.txt"
           ! grep -E '^ok .*# SKIP' "$RUNNER_TEMP/own-node-tap.txt"
       - name: It opens on a Mac without Node
         run: |
           set -euo pipefail
-          APP="$RUNNER_TEMP/armor-cloud-output/Scripture Armor.app" LOG="$HOME/Library/Logs/Scripture Armor/dashboard-service.log" URL=
+          APP="$RUNNER_TEMP/as released/Scripture Armor.app" LOG="$HOME/Library/Logs/Scripture Armor/dashboard-service.log" URL=
           test "$(vtool -show-build "$APP/Contents/MacOS/Scripture Armor" | awk '/minos/ { print $2 }')" = "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")"
           sudo rm -f /opt/homebrew/bin/node /usr/local/bin/node
           open "$APP"
