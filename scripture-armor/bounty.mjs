@@ -8,6 +8,8 @@
 //   https://kb.intigriti.com/en/articles/5247238-community-code-of-conduct
 //   https://kb.intigriti.com/en/articles/5379086-how-to-write-and-submit-a-good-report
 
+import { CLASS_INFO } from './tools/ronin/tool-flaws/index.mjs';
+
 // class: [title, CWE, CVSS 3.1, how someone gets in, usually rejected on its own?]
 const INFO = {
   'sql-injection': ['SQL injection', 'CWE-89', 'AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'A request value becomes part of a database command. By changing that value, someone could make the database return or change records it should not.'],
@@ -36,7 +38,8 @@ const INFO = {
   'cloud-config': ['Exposed cloud resource', 'CWE-284', 'AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N', 'The resource can be reached from anywhere.', true],
 };
 const THEORY = new Set(['quantum-crypto', 'old-tls', 'weak-hash', 'weak-cipher', 'static-iv', 'timing-compare', 'cookie', 'unpinned-dependency', 'container-config', 'k8s-config', 'server-config', 'debug-on', 'csrf-off', 'regex-injection', 'hidden-error', 'exposed-listener', 'file-permissions', 'privilege-config']);
-const info = (cls) => INFO[cls] || [cls.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), 'CWE-693', 'AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N', 'See the location below.'];
+const own = ({ title, cwe, cvss: vector, how }) => [title, cwe, vector, how];
+const info = (cls) => INFO[cls] || (CLASS_INFO[cls] && own(CLASS_INFO[cls])) || [cls.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), 'CWE-693', 'AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N', 'See the location below.'];
 
 // Words a program uses to exclude something -> our class names.
 const EXCLUDE = [
@@ -125,7 +128,7 @@ export function buildReports(scan, program, { username = null } = {}) {
     if (THEORY.has(f.cls)) blocked.push('Usually rejected as theoretical unless it is part of a bigger, proven problem.');
     if (alone) warnings.push('Often rejected on its own. Show a real effect on users or data.');
     if (f.confidence === 'low') warnings.push('This is only a hint. Expect it to be wrong until you have checked it.');
-    return { id: f.id, cls: f.cls, title: `${title} in ${f.file.split('/').pop()}`, type: title, cwe, vector, score: cvss(vector), how, detail: f.detail, fix: f.fix || 'Validate the value and use the safe form of this call.', locations: [...new Set(list.flatMap((x) => [`${x.file}:${x.line}`, ...(x.sink ? [`${x.sink.file}:${x.sink.line}`] : [])]))], program: program.name, username, confidence: f.confidence, blocked, warnings, status: blocked.length ? 'blocked' : 'needs-proof', proof: null };
+    return { id: f.id, cls: f.cls, title: `${title} in ${f.file.split('/').pop()}`, type: title, cwe, vector, score: cvss(vector), how, detail: f.detail, fix: f.fix || 'Validate the value and use the safe form of this call.', locations: [...new Set(list.flatMap((x) => [`${x.file}:${x.line}`, ...(x.sink ? [`${x.sink.file}:${x.sink.line}`] : [])]))], foundBy: [...new Set(list.flatMap((x) => x.foundBy || []))], program: program.name, username, confidence: f.confidence, blocked, warnings, status: blocked.length ? 'blocked' : 'needs-proof', proof: null };
   });
 }
 

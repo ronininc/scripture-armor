@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {classifyBuffer} from './scan.mjs';
-import {executeUploadedFile} from './sandbox-execute.mjs';
+import {executeUploadedFile,flawsFromRun} from './sandbox-execute.mjs';
 import {emitFileReview} from './shield-ledger.mjs';
 const HERE=path.dirname(fileURLToPath(import.meta.url));
 const q=value=>JSON.stringify(value);
@@ -104,6 +104,7 @@ export async function reviewUploadedFile(bytes,name,{readRoots=[],protectedRoots
             result.findings.push(execution.timedOut
               ?{rule:'file-execution-timeout',severity:'moderate',title:'File was still running when the sandbox stopped it',basis:'executed',location:name,detail:'The file was run inside the sealed sandbox — no network, writes confined to a throwaway workspace, the vault and the owner’s protected folders denied. It had not exited when the time cap ended, so the sandbox killed it. A program that does not finish a short bounded run has not earned a clean read.'}
               :{rule:'file-executed-in-sandbox',severity:'info',title:'File was run inside the sealed sandbox',basis:'executed',location:name,detail:'The file was run inside the sealed sandbox — no network, writes confined to a throwaway workspace, the vault and the owner’s protected folders denied. It exited with code '+(execution.exitCode===null?'—':execution.exitCode)+(execution.signal?' ('+execution.signal+')':'')+' after '+(execution.durationMs||0)+' ms. The full execution record sits beside this review.'});
+            result.findings.push(...flawsFromRun(execution,name));
           }
         }
         finish(null,{...result,...(execution?{execution}:{}),sandbox:'macos-seatbelt',isolation:{reviewId,policySha256,network:false,vault:false,ownerKeysCopied:false,workspaceDestroyedOnReturn:true,nextReview:'fresh-workspace',originalFileRemoved:false}});}

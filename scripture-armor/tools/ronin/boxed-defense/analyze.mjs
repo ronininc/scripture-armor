@@ -145,31 +145,16 @@ function collectSudoers() {
   };
 }
 
-// Inspect existing literal indicators through EOF. The descriptor is opened
-// once, never follows a symlink, and must still identify the file after reading.
-function scanLiteralContents(file, indicators, profile) {
+// Read one file through EOF and hand it over piece by piece. The descriptor is
+// opened once, never follows a symlink, and must still identify the file after
+// reading.
+function readThrough(file, piece, wanted = () => true) {
   const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
   const fd = fs.openSync(file.abs, flags);
   const identity = s => [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs, s.nlink].join(':');
   const buffer = Buffer.allocUnsafe(CHUNK_BYTES);
   const decoder = new StringDecoder('utf8');
-  const pending = new Set(indicators);
-  const found = new Set();
-  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
-  let carry = '', text = '';
   let size = 0n;
-  const bufferText = file.st.size < BUFFERED_LIMIT;
-  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
-  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
-  function inspect(chunk) {
-    if (bufferText) text += chunk;
-    specialized?.feed(chunk);
-    sudo?.feed(chunk);
-    if (!pending.size) return;
-    const view = carry + chunk.toLowerCase();
-    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
-    carry = carryLimit ? view.slice(-carryLimit) : '';
-  }
   try {
     const before = fs.fstatSync(fd, { bigint: true });
     if (!before.isFile() || before.dev !== BigInt(file.st.dev) || before.ino !== BigInt(file.st.ino) ||
@@ -179,17 +164,51 @@ function scanLiteralContents(file, indicators, profile) {
       if (!n) break;
       size += BigInt(n);
       if (size > before.size) throw new Error('File grew during scan');
-      if (bufferText || pending.size || specialized) inspect(decoder.write(buffer.subarray(0, n)));
+      if (wanted()) piece(decoder.write(buffer.subarray(0, n)));
     }
-    if (bufferText || pending.size || specialized) inspect(decoder.end());
+    if (wanted()) piece(decoder.end());
     if (size !== before.size || identity(before) !== identity(fs.fstatSync(fd, { bigint: true })))
       throw new Error('File changed during scan');
-    specialized?.feed('',true);
-    return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
   } finally {
     buffer.fill(0);
     fs.closeSync(fd);
   }
+}
+
+/** One batch of files, read once for all analyzers that look at it. */
+export function openTree(root) {
+  const files = walk(root), read = new Map();
+  return {
+    files,
+    pieces(file) {
+      if (!read.has(file)) { const list = []; try { readThrough(file, (text) => list.push({ text, lower: text.toLowerCase() })); read.set(file, list); } catch (error) { read.set(file, error); } }
+      const got = read.get(file); if (got instanceof Error) throw got; return got;
+    },
+  };
+}
+
+// Look for literal indicators through EOF, in the file or in pieces read before.
+function scanLiteralContents(file, indicators, profile, pieces) {
+  const pending = new Set(indicators);
+  const found = new Set();
+  const carryLimit = Math.max(0, ...indicators.map(i => i.length - 1));
+  let carry = '', text = '';
+  const bufferText = file.st.size < BUFFERED_LIMIT;
+  const specialized = bufferText ? null : streamingSignals(profile.kind, file.name, file.rel);
+  const sudo = !bufferText && (profile.kind==='sudoers'||/sudoers/i.test(file.rel)) ? collectSudoers() : null;
+  function inspect(chunk, lower = null) {
+    if (bufferText) text += chunk;
+    specialized?.feed(chunk);
+    sudo?.feed(chunk);
+    if (!pending.size) return;
+    const view = carry + (lower ?? chunk.toLowerCase());
+    for (const ind of pending) if (view.includes(ind)) { found.add(ind); pending.delete(ind); }
+    carry = carryLimit ? view.slice(-carryLimit) : '';
+  }
+  if (pieces) for (const p of pieces) inspect(p.text, p.lower);
+  else readThrough(file, inspect, () => bufferText || pending.size || specialized);
+  specialized?.feed('',true);
+  return { indicators: found, text: bufferText ? text : null, signals:specialized?.found, sudo:sudo?.finish() };
 }
 
 function finding(id, severity, file, detail) {
@@ -200,10 +219,11 @@ export function profileById(id) {
   return (PROFILES.profiles || []).find((p) => p.id === id) || null;
 }
 
-export function analyzeBoxedTree(root, profileId) {
+/** `tree` is a shared openTree(root); without it every file is read for this analyzer alone. */
+export function analyzeBoxedTree(root, profileId, tree = null) {
   const profile = profileById(profileId);
   if (!profile) return [finding('boxed-defense-unknown-profile', 'low', profileId || '', 'No defensive profile is registered for this boxed analyzer.')];
-  const files = walk(root);
+  const files = tree?.files ?? walk(root);
   const out = [];
   const names = (profile.filenameIndicators || []).map((s) => String(s).toLowerCase());
   const strings = (profile.stringIndicators || []).map((s) => String(s).toLowerCase());
@@ -219,7 +239,7 @@ export function analyzeBoxedTree(root, profileId) {
     }
     let scanned;
     try {
-      scanned = scanLiteralContents(f, strings, profile);
+      scanned = scanLiteralContents(f, strings, profile, tree?.pieces(f));
     } catch {
       out.push(finding('boxed-content-not-verified', 'moderate', f.rel, 'The file could not be verified through EOF. No clean result is issued.'));
       continue;

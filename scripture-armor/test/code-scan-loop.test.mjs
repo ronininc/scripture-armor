@@ -47,13 +47,14 @@ test('loop: finds more on later passes, stops after clean passes, never changes 
     const has = (cls, file, line) => r.findings.find((f) => f.cls === cls && f.file === file && (!line || f.line === line));
     assert.ok(has('sql-injection', 'db.py', 4) && has('command-injection', 'app.js', 3) && has('container-config', 'Dockerfile'), JSON.stringify(r.findings));
     assert.equal(has('sql-injection', 'db.py', 4).foundInPass, 2, 'needs the deeper setting');
+    assert.deepEqual(has('sql-injection', 'db.py', 4).foundBy, ['Source scan'], 'each finding names the tools that found it');
     assert.ok(r.passes.slice(-2).every((p) => p.full && p.newFindings === 0));
     assert.match(r.summary, /No more found by these tools in 2 clean passes/);
     assert.doesNotMatch(JSON.stringify(r), /no bugs exist|bug-free|secure\./i);
     assert.equal(r.coverage.tools.registered, 274);
     assert.equal(r.coverage.tools.ran + r.coverage.tools.skipped.length + r.coverage.tools.failed.length, 274);
     assert.deepEqual(r.coverage.tools.skipped.map((t) => t.id).sort(), ['binary-analysis', 'execution-pass']);
-    assert.ok(r.coverage.tools.traceOnly > 200, 'tools that only look for hacking-tool names are counted apart');
+    assert.equal(r.coverage.tools.traceOnly, 0); assert.equal(r.coverage.tools.canFindFlaws, 272, 'every tool that reads code looks for flaws, not just for the names of hacking tools');
     assert.equal(r.coverage.files.read, 5);
     assert.ok(r.ruledOut.some((x) => x.cls === 'xxe'));
     assert.ok(new Set(r.findings.map((f) => f.id)).size === r.findings.length);

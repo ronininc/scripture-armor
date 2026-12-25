@@ -38,12 +38,12 @@ test('every artifact analyzer reports its own planted sample and nothing in a ne
 test('the other analyzers and reading stages each find a planted flaw; an unknown tool is a failure, not a clean result', { skip: !ok && reason, timeout: 60000 }, async () => {
   const { samplesFromFixtureDoc, builtinSamples } = await import('../tools/ronin/scanner-box/fixtures.mjs');
   const files = [...samplesFromFixtureDoc(vectors), ...builtinSamples()].map((s) => ({ name: s.name, data: s.data }));
-  files.push({ name: 'a.js', data: Buffer.from('eval(req.body.x);\n') }, { name: 'b.pdf', data: Buffer.from('%PDF-1.4\n/JavaScript\n') });
+  files.push({ name: 'a.js', data: Buffer.from('eval(req.body.x);\n') }, { name: 'b.pdf', data: Buffer.from('%PDF-1.4\n/JavaScript\n') }, { name: 'c.pdf', data: Buffer.from('%PDF-1.4\n1 0 obj << /OpenAction 2 0 R >> endobj\n2 0 obj << /S /Launch /F (setup) >> endobj\n') });
   const r = await runCodeBox({ files, job: { natives: plan.natives, modules: plan.modules, profiles: ['no-such-tool'], depth: 1 } });
   assert.equal(r.ok, true, r.reason);
   const by = new Set(r.result.findings.map((f) => f.tool));
-  for (const id of ['source-scan', 'rea-inspection', ...plan.modules.map((m) => m.id)]) assert.ok(by.has(id), id);
-  assert.ok(r.result.limits.some((l) => l.file === 'b.pdf'), 'format inspection');
+  for (const id of [...plan.natives, ...plan.modules.map((m) => m.id)]) assert.ok(by.has(id), id);
+  assert.ok(r.result.limits.some((l) => l.file === 'b.pdf'), 'format inspection says what it cannot open');
   assert.deepEqual(r.result.failed.map((f) => f.id), ['no-such-tool']);
   assert.ok(!r.result.ran.includes('no-such-tool'));
 });

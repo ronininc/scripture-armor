@@ -3,8 +3,11 @@
 // program; the box would refuse it anyway.
 import fs from 'node:fs';
 import path from 'node:path';
-import { analyzeBoxedTree, profileById } from '../boxed-defense/analyze.mjs';
+import { analyzeBoxedTree, openTree, profileById } from '../boxed-defense/analyze.mjs';
 import { readFlaws, crossFileFlaws, langOf } from '../code-flaws/code-flaws.mjs';
+import { formatFlaws } from '../format-flaws/format-flaws.mjs';
+import { checksFor } from '../tool-flaws/index.mjs';
+import { fileView, readChecks } from '../tool-flaws/reader.mjs';
 import { inspectAgnostic } from '../../../agnostic-review.mjs';
 
 const SEV = { moderate: 'medium', warn: 'medium' };
@@ -32,12 +35,17 @@ async function engine(dir, file) {
   return fs.existsSync(p) ? import(p) : null;
 }
 
-function readable(buf) { return !buf.subarray(0, 8192).includes(0); }
+/** The text in a file, or null when it is not text. Windows saves settings as UTF-16. */
+export function textOf(buf) {
+  const wide = buf.length % 2 === 0 && (buf[0] === 0xff && buf[1] === 0xfe ? buf : buf[0] === 0xfe && buf[1] === 0xff ? Buffer.from(buf).swap16() : null);
+  if (!wide && buf.subarray(0, 8192).includes(0)) return null;
+  return buf.length > 1 && !wide && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)) ? null : (wide || buf).toString(wide ? 'utf16le' : 'utf8').replace(/^\ufeff/, '');
+}
 
 // Text found inside other files: archive members and long encoded strings.
-function hiddenViews(name, buf, limits) {
+function hiddenViews(name, buf, text, limits) {
   const views = [];
-  if (!readable(buf)) {
+  if (text === null) {
     try {
       const got = inspectAgnostic(buf, path.basename(name));
       for (const t of got.texts) if (t.name !== path.basename(name)) views.push({ name: `${name}!/${t.name}`, text: t.text });
@@ -45,7 +53,7 @@ function hiddenViews(name, buf, limits) {
     } catch { limits.push({ file: name, reason: 'Could not be opened as a document or archive.' }); }
     return views;
   }
-  const text = buf.toString('utf8'); let n = 0;
+  let n = 0;
   for (const m of text.matchAll(/["'`]([A-Za-z0-9+/]{60,200000}={0,2})["'`]/g)) {
     const d = Buffer.from(m[1], 'base64'), s = d.toString('utf8');
     if (s.includes('\ufffd') || !/[\s;(]/.test(s) || /[\0-\x08]/.test(s)) continue;
@@ -67,8 +75,8 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
   const files = names.map((name) => ({ name, buf: fs.readFileSync(path.join(root, name)) }));
   const texts = [];
   for (const f of files) {
-    if (readable(f.buf)) texts.push({ name: f.name, text: f.buf.toString('utf8') });
-    if (depth >= 2) for (const v of hiddenViews(f.name, f.buf, out.limits)) {
+    const text = textOf(f.buf); if (text !== null) texts.push({ name: f.name, text });
+    if (depth >= 2) for (const v of hiddenViews(f.name, f.buf, text, out.limits)) {
       const dest = path.join(root, v.name);
       if (!path.resolve(dest).startsWith(root + path.sep)) continue;
       try { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, v.text, { flag: 'wx' }); texts.push(v); } catch { out.limits.push({ file: v.name, reason: 'Could not be placed in the box.' }); }
@@ -103,12 +111,16 @@ export async function runCodeTools({ root, rules, enginesDir, job }) {
     for (const t of texts) for (const f of rea.scanText(t.text, t.name).findings) add('rea-inspection', f.rule, /remote_code|hidden_code\.(?:decode|taint)/.test(f.rule) ? 'high' : 'low', t.name, f.line, `This code ${f.why}.`);
   });
   if (natives.includes('format-inspection')) await run('format-inspection', () => {
+    for (const f of files) for (const x of formatFlaws(f.buf, f.name)) add('format-inspection', x.cls, x.severity, f.name, x.line, x.detail, { cls: x.cls, fix: x.fix, confidence: x.confidence });
     for (const f of files) if (f.buf.length) for (const l of inspectAgnostic(f.buf, path.basename(f.name)).limitations) if (/active|JavaScript|encrypted|not available|unsupported|Opaque/i.test(l)) out.limits.push({ file: f.name, reason: l });
   });
 
+  // Each file is read and laid out once, for all named tools.
+  const views = profiles.length ? texts.map((t) => fileView(t.name, t.text, { window })) : [], tree = profiles.length ? openTree(root) : null;
   for (const id of profiles) await run(id, () => {
     if (!profileById(id)) throw new Error('No analyzer profile is registered for this tool.');
-    for (const f of analyzeBoxedTree(root, id)) {
+    for (const v of views) for (const f of readChecks(checksFor(id), v)) add(id, f.cls, f.severity, v.name, f.line, f.detail, { cls: f.cls, fix: f.fix, confidence: f.confidence });
+    for (const f of analyzeBoxedTree(root, id, tree)) {
       if (TRACE.test(f.id)) { (out.traces[f.file] ??= []).push(id); continue; }
       if (f.id === 'boxed-content-not-verified' || f.id === 'boxed-specialized-check-not-verified') { out.limits.push({ file: f.file, reason: f.detail }); continue; }
       if (/^boxed-sudoers-/.test(f.id) && !sudoPolicy(f.file, texts.find((t) => t.name === f.file)?.text)) continue;

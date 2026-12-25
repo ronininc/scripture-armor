@@ -49,6 +49,8 @@ function emittableRuleIds() {
   for (const m of reaSrc.matchAll(/id:\s*'([a-z][a-z0-9._-]*)'/g)) ids.add(m[1]);
   for (const m of reaSrc.matchAll(/rule:\s*'([a-z][a-z0-9._-]*)'/g)) ids.add(m[1]);
   for (const r of [...RULES, ...INSTRUCTION_RULES]) ids.add(r.id);
+  // The execution pass names its rules in calls: add('<id>', …).
+  for (const m of fs.readFileSync(path.join(ARMOR_DIR, 'sandbox-execute.mjs'), 'utf8').matchAll(/\badd\('([a-z][a-z-]*)'/g)) ids.add(m[1]);
   return [...ids].sort();
 }
 
@@ -61,7 +63,9 @@ test('coverage gate: every statically emittable rule id has a dedicated template
   assert.deepEqual(excluded, [], 'exclusion list is expected to be empty — every id is templated');
   // And the reverse direction: no template exists for an id no engine
   // can emit (a stale template would silently rot the other way).
-  const stale = Object.keys(EXPLANATION_TEMPLATES).filter((id) => !ids.includes(id));
+  // The live web test words most of its findings itself, so it is only read here.
+  const web = fs.readFileSync(path.join(ARMOR_DIR, 'web-test-findings.mjs'), 'utf8');
+  const stale = Object.keys(EXPLANATION_TEMPLATES).filter((id) => !ids.includes(id) && !web.includes(`rule: '${id}'`));
   assert.deepEqual(stale, [], `templates for ids no source emits: ${stale.join(', ')}`);
 });
 
