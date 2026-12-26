@@ -19,6 +19,7 @@ test('macOS and Linux both wrap the engine in a deny-default offline jail', () =
   assert.equal(mac[0], '/usr/bin/sandbox-exec');
   assert.match(mac[2], /\(deny default\)/);
   assert.match(mac[2], /\(deny network\*\)/);
+  assert.match(mac[2], /\(subpath "\/dev\/fd"\)/);
   assert.doesNotMatch(mac[2], /\(allow default\)/);
   assert.deepEqual(mac.slice(3), ['/x/analyzeHeadless', 'a']);
   const linuxRoot = offlineCommand('/x/g', ['a'], { platform: 'linux', exists: () => true, uid: 0, jailDir: '/tmp/jail' });
@@ -121,7 +122,14 @@ test('macOS engine policy is deny-default and names no network allow', { skip: p
   const policy = macEnginePolicy(engineConfinement({ cmd: process.execPath, cwd: process.cwd(), env: process.env }));
   assert.match(policy, /\(deny default\)/);
   assert.match(policy, /\(deny network\*\)/);
+  assert.match(policy, /\(subpath "\/dev\/fd"\)/);
   assert.doesNotMatch(policy, /\(allow network/);
+});
+
+test('the confined engine can use bash process substitution through /dev/fd', { skip: !['linux', 'darwin'].includes(process.platform) }, async () => {
+  const cut = await spawnEngine('/bin/bash', ['-c', 'read -r line < <(printf "ok\\n"); printf "%s" "$line"'], { timeoutMs: 15000, env: process.env, cwd: process.cwd() });
+  assert.equal(cut.code, 0, cut.err || cut.out);
+  assert.equal(cut.out, 'ok');
 });
 
 async function blockedProbe(code) {

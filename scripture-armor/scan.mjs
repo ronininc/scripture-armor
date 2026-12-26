@@ -621,7 +621,7 @@ export function macEnginePolicy(confinement) {
 (deny network*)
 (deny network-outbound) (deny network-inbound)
 (deny system-socket)
-(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/bin") (subpath "/sbin") (subpath "/Library") (subpath "/private/var/db") (subpath "/private/etc") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/zero") ${read.map((p) => `(subpath ${q(p)})`).join(' ')})
+(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/bin") (subpath "/sbin") (subpath "/Library") (subpath "/private/var/db") (subpath "/private/etc") (subpath "/dev/fd") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/zero") ${read.map((p) => `(subpath ${q(p)})`).join(' ')})
 (allow file-write* (literal "/dev/null") ${write.map((p) => `(subpath ${q(p)})`).join(' ')})
 (allow process-exec (subpath "/bin") (subpath "/usr/bin") (subpath "/usr/sbin") (subpath "/sbin") ${read.map((p) => `(subpath ${q(p)})`).join(' ')})`;
 }
