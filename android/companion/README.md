@@ -48,4 +48,20 @@ scripts/build-apk.sh
 
 Libraries come from any copy of Maven Central that answers. To use your own: `RONIN_MAVEN=https://your.mirror/maven2 scripts/build-apk.sh`.
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk` and can be sideloaded on a Pixel.
+The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It is a CI/test artifact, not an upgrade or release-signed installer. GitHub Actions does not overwrite the existing public stable download with a debug build.
+
+### Private owner release
+
+Use the already-held Android release identity for this package; do not create a new identity to disguise a signer mismatch. Build from the reviewed source, using JDK 17, the pinned Android SDK/NDK/CMake versions in `app/build.gradle.kts`, and the checked-in Gradle wrapper:
+
+```bash
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+```
+
+`app/build/outputs/apk/release/app-release-unsigned.apk` is unsigned. The owner signing script takes that exact path and writes a new APK to an explicitly chosen private destination. Supply `ARMOR_ANDROID_KEYSTORE` (the existing owner-only keystore path), `ARMOR_ANDROID_KEY_ALIAS`, `ARMOR_ANDROID_CERT_SHA256` (the expected existing certificate fingerprint from an independently verified installed or released APK), and `ARMOR_ANDROID_STORE_PASSWORD` in the environment. If its key password differs, also supply `ARMOR_ANDROID_KEY_PASSWORD`. Never put passwords, keys, pairing tokens or owner-specific configuration in the repository.
+
+```bash
+scripts/sign-owner-release-apk.sh /absolute/private/path/scripture-armor-companion.apk
+```
+
+The script refuses missing identity material, an APK with the debug flag or wrong package/version, a debug certificate, a certificate different from the pinned owner fingerprint, invalid signatures, or an existing destination file. It preserves normal QR pairing. Deliver the signed APK privately only after Android install/upgrade and pairing checks. If the installed app uses an incompatible signing certificate, do not uninstall it or lose its pairing; obtain the actual existing signer or plan a separately approved migration.
