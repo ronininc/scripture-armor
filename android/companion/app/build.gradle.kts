@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +13,8 @@ android {
         applicationId = "org.ronininc.scripturearmor.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.4.5"
+        versionCode = 9
+        versionName = "1.4.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -77,3 +78,26 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
 }
+
+val pqcArtifactProof by configurations.creating { isTransitive = false }
+dependencies {
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("com.fasterxml.jackson.core:jackson-core:2.20.1")
+    pqcArtifactProof("org.bouncycastle:bcprov-jdk18on:1.87")
+    pqcArtifactProof("com.fasterxml.jackson.core:jackson-core:2.20.1")
+}
+val verifyPqcArtifacts by tasks.registering {
+    inputs.files(pqcArtifactProof)
+    doLast {
+        val expected = mapOf(
+            "bcprov-jdk18on-1.87.jar" to "12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa",
+            "jackson-core-2.20.1.jar" to "ffab4d957daa2796cf24cb66d0b78a7090f1bcbe17c3a4578f09affaaf137089"
+        )
+        check(pqcArtifactProof.files.map { it.name }.toSet() == expected.keys)
+        pqcArtifactProof.files.forEach { artifact ->
+            val actual = MessageDigest.getInstance("SHA-256").digest(artifact.readBytes()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            check(actual == expected[artifact.name]) { "PQC dependency SHA-256 mismatch: ${artifact.name}" }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyPqcArtifacts) }

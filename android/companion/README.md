@@ -99,3 +99,52 @@ Official algorithm references: [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/2
 [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
 Android platform: [KeyGenParameterSpec](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec),
 [Android 17 features](https://developer.android.com/about/versions/17/features).
+
+### Secure files (1.4.6 candidate)
+
+The top menu opens a separate **Secure files** surface. Scanning and pairing are
+unchanged. Nothing activates automatically: the owner must choose Activate and
+confirm; a four-key v4-capable identity is encoded and written to the existing
+PhoneVault's nonexportable AndroidKeyStore AES-256-GCM protected records. This is
+at-rest wrapping, not a claim that PQ private keys execute in hardware. Missing,
+interrupted, or unreadable activation/replay records fail closed, with no auto-
+regeneration. The public identity block is compatible with the Mac Armor v4
+public block and exports only via the owner's document picker. Importing a public
+block is NOT trust: the owner must compare all four full fingerprints externally
+and explicitly confirm. One pinned peer is supported at a time. 
+
+A selected plaintext file (at most 1 MiB) can be sealed offline to the pinned
+peer using X25519 + ML-KEM-768 and Ed25519 + ML-DSA-65 with the existing Armor v4
+codec, with a 24-hour expiration. The local protected replay log is reserved
+before decryption; repeated, interrupted and capacity-exhausted opening fails
+closed (1,024 reservations, no automatic eviction). Opening requires selected
+file, explicit owner approval, both pinned signatures, recipient and time
+verification. No unverified plaintext is released. Verified plaintext lives in
+memory until a separate explicit export dialog; discarding it still consumes
+the replay reservation. Export intentionally gives the user-selected document
+provider access. The device's existing vault key, not PQ primitives alone,
+protects persisted private identity. There is no online issuance/registry,
+revocation synchronization, key recovery or device-wide PQC claim. No scan
+verdict, override or certification is asserted by the secure-file surface.
+
+#### Proposed cross-app document sealing contract (NOT implemented)
+
+Version 1 proposal only; do not expose a working integration button until the
+receiver exists and passes real caller-signer and refusal-path tests.
+
+- Explicit activity result action:
+  `org.ronininc.scripturearmor.action.SEAL_DOCUMENT`, package
+  `org.ronininc.scripturearmor.companion`, component reserved pending implementation.
+- Input is one `content://` URI in intent data, one-time read-only grant with
+  `FLAG_GRANT_READ_URI_PERMISSION`; no file URI, raw bytes, private keys,
+  auto-approval or preselected plaintext destination.
+- Receiver checks non-null `getCallingPackage()` and current signing certificate
+  against an exact maintained allowlist (not package name alone). Unknown,
+  stale, mismatched or absent signer denies. It must show authenticated caller,
+  selected document, pinned recipient and owner confirmation.
+- Owner chooses save destination for the verified sealed envelope; no
+  automatic write or open. Return only success/cancel and no secret or
+  plaintext URI; exact result contract to be finalized with receiver tests.
+- No caller may select or enroll recipient automatically; normal plaintext
+  export remains explicit and separate. Receiver currently not exported;
+  no other app should claim this integration works.

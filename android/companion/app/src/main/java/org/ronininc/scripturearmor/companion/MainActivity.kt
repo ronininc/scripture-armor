@@ -180,15 +180,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSectionMenu() {
-        val labels = sections.map(::getString) + listOf(getString(R.string.check_help), getString(R.string.network_help))
+        val labels = sections.map(::getString) + listOf("Secure files", getString(R.string.check_help), getString(R.string.network_help))
         AlertDialog.Builder(this)
             .setTitle(R.string.section_menu_title)
             .setSingleChoiceItems(labels.toTypedArray(), tabIndex) { dialog, which ->
                 dialog.dismiss()
                 when (which) {
-                    sections.size -> AlertDialog.Builder(this).setTitle(R.string.check_help)
+                    sections.size -> startActivity(Intent(this, SecureFilesActivity::class.java))
+                    sections.size + 1 -> AlertDialog.Builder(this).setTitle(R.string.check_help)
                         .setMessage(R.string.check_help_text).setPositiveButton(R.string.done, null).show()
-                    sections.size + 1 -> AlertDialog.Builder(this).setTitle(R.string.network_help)
+                    sections.size + 2 -> AlertDialog.Builder(this).setTitle(R.string.network_help)
                         .setMessage(R.string.lan_only).setPositiveButton(R.string.done, null).show()
                     else -> showSection(which)
                 }
