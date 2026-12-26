@@ -22,6 +22,7 @@ import { runCodeBox, codeBoxAvailability, stageBoxCode } from './tools/ronin/sca
 import { MODULE_IDS } from './tools/ronin/scanner-box/scanner-box.mjs';
 import { CLASSES } from './tools/ronin/code-flaws/code-flaws.mjs';
 import { CLASS_INFO, checksFor } from './tools/ronin/tool-flaws/index.mjs';
+import { emitFindingReports } from './finding-reports.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SMALL = 1024 * 1024, LARGEST = 8 * 1024 * 1024, BATCH_BYTES = 1024 * 1024, BATCH_FILES = 120;
@@ -218,10 +219,12 @@ function neighbours(found, imports, files) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [dir, ...rest] = process.argv.slice(2), opt = (n, d) => { const i = rest.indexOf(n); return i >= 0 ? Number(rest[i + 1]) : d; };
-  if (!dir) { console.log('Usage: node code-scan-loop.mjs <folder> [--minutes 15] [--clean 2] [--boxes n] [--json]'); process.exit(2); }
+  if (!dir) { console.log('Usage: node code-scan-loop.mjs <folder> [--minutes 15] [--clean 2] [--boxes n] [--json] [--findings-dir <dir>]'); process.exit(2); }
   const ac = new AbortController(); process.once('SIGINT', () => ac.abort());
   const r = await runCodeScan({ source: folderSource(path.resolve(dir)), minutes: opt('--minutes', 15), ...(opt('--boxes', 0) ? { boxes: opt('--boxes', 0) } : {}), cleanPasses: opt('--clean', 2), signal: ac.signal, onProgress: (p) => process.stderr.write(`\rpass ${p.pass} (${p.setting}) ${p.filesRead}/${p.filesTotal} files, ${p.findings} found   `) });
   process.stderr.write('\n');
+  const findingsDir = rest.includes('--findings-dir') ? rest[rest.indexOf('--findings-dir') + 1] : null;
+  if (findingsDir) emitFindingReports(r, path.resolve(findingsDir), { target: r.target?.label, sourceLabel: 'code-scan-loop' });
   if (rest.includes('--json')) console.log(JSON.stringify(r, null, 2));
   else { for (const f of r.findings) console.log(`${f.severity.padEnd(8)} ${f.cls.padEnd(22)} ${f.file}:${f.line}  ${f.detail} (${f.foundBy.join(', ')})`); const c = r.coverage; console.log(`\n${r.summary}\nFiles read: ${c.files.read} of ${c.files.total}. Tools run: ${c.tools.ran} of ${c.tools.registered}, ${c.tools.traceOnly ? `${c.tools.canFindFlaws} of them looking for flaws` : 'each looking for its own kind of flaw'}.`); }
 }

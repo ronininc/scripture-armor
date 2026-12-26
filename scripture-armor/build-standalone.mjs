@@ -9,7 +9,7 @@ import { verifyPrerequisites } from './prerequisite-readiness.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const requireBuildModule = createRequire(import.meta.url);
 export const SOURCE_COMPONENTS = [
-  'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'launch.mjs',
+  'armor.mjs', 'vaultd.mjs', 'cell.mjs', 'airlock.mjs', 'scan.mjs', 'finding-explain.mjs', 'finding-reports.mjs', 'launch.mjs',
   'terms.mjs', 'open-standalone.mjs', 'dashboard.mjs', 'dashboard-view.mjs', 'scan-progress.mjs', 'tool-catalog.json', 'tool-registry.json', 'arsenal-confinement.json', 'credential-vault.mjs',
   'entitlement-client.mjs', 'account-session.mjs', 'account-session-store.mjs', 'submit-request.mjs', 'submit-transport-guard.mjs', 'installation-health.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'canary-outbox.mjs', 'canary-home.mjs', 'decoy-files.mjs', 'sealed-controls.mjs', 'live-feed.mjs', 'phone-node.mjs', 'phone-controls.mjs', 'live-controls.mjs', 'permissions-controls.mjs', 'app-permissions.mjs', 'glass-style.mjs', 'mobile/mobile-tools.js', 'mobile/mobile-tools.json',
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
@@ -71,7 +71,7 @@ export const SOURCE_COMPONENTS = [
   // as every module above.
   'arsenal-runner.mjs', 'arsenal-boundary.mjs', 'probe-policy.mjs',
   // Repeat-until-clean code scan and bug reports (dashboard.mjs imports them).
-  'code-scan-loop.mjs', 'code-scan-controls.mjs', 'live-source.mjs', 'bounty.mjs',
+  'code-scan-loop.mjs', 'code-scan-controls.mjs', 'live-source.mjs', 'bounty.mjs', 'finding-reports.mjs',
   'local-model-analysis.mjs',
   // Green-up belt output (2026-11-27): data-form invocation
   // templates the runner loads at startup, one per belt-verified

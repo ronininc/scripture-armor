@@ -10,6 +10,9 @@
 
 import { CLASS_INFO } from './tools/ronin/tool-flaws/index.mjs';
 
+// Standalone per-finding files for platforms that pay one bug at a time.
+export { collectFindings, emitFindingReports, writeFindingReports } from './finding-reports.mjs';
+
 // class: [title, CWE, CVSS 3.1, how someone gets in, usually rejected on its own?]
 const INFO = {
   'sql-injection': ['SQL injection', 'CWE-89', 'AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 'A request value becomes part of a database command. By changing that value, someone could make the database return or change records it should not.'],
