@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -38,6 +37,8 @@ class MainActivity : AppCompatActivity() {
     private var picked: List<PickedFile> = emptyList()
     private var report = ""
     private var individualReports = emptyList<String>()
+    private var source = ToolSource.APP
+    private var operationStatus = ""
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) toast("Camera permission is required to scan or capture.")
@@ -61,7 +62,7 @@ class MainActivity : AppCompatActivity() {
         CompanionInsets.enableEdgeToEdge(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        CompanionInsets.applySystemBars(binding.mainScroll, includeIme = true)
+        CompanionInsets.applySystemBars(binding.mainRoot, includeIme = true)
         vault = PhoneVault(this)
         store = NodeStore(this, vault)
         openVault()
@@ -70,14 +71,25 @@ class MainActivity : AppCompatActivity() {
 
         binding.scanQr.setOnClickListener { ensureCamera { qrScan.launch(Intent(this, QrScanActivity::class.java)) } }
         binding.pairCode.setOnClickListener { pairFromHostAndCode() }
+        binding.manualPairToggle.setOnClickListener {
+            val expand = binding.manualPairFields.visibility != android.view.View.VISIBLE
+            binding.manualPairFields.visibility = if (expand) android.view.View.VISIBLE else android.view.View.GONE
+            binding.manualPairToggle.setText(if (expand) R.string.hide_manual_pair else R.string.show_manual_pair)
+        }
         binding.capturePhoto.setOnClickListener { ensureCamera { capture.launch(Intent(this, CaptureActivity::class.java)) } }
         binding.uploadPhoto.setOnClickListener { uploadPhoto() }
         binding.loadAnalyzers.setOnClickListener { loadAnalyzers() }
         binding.humanGate.setOnCheckedChangeListener { _, checked -> binding.runAnalyzers.isEnabled = checked }
         binding.runAnalyzers.setOnClickListener { runAnalyzers() }
 
-        binding.sourceGroup.check(when (savedSource()) { "repo" -> R.id.sourceRepo; "mac" -> R.id.sourceMac; else -> R.id.sourceApp })
-        binding.sourceGroup.setOnCheckedChangeListener { _, id -> keep { vault.write(SOURCE, when (id) { R.id.sourceRepo -> "repo"; R.id.sourceMac -> "mac"; else -> "app" }.toByteArray()) } }
+        source = when (savedSource()) { "repo" -> ToolSource.REPO; "mac" -> ToolSource.MAC; else -> ToolSource.APP }
+        renderSource()
+        binding.sourceMenu.setOnClickListener { chooseToolSource() }
+        binding.logToggle.setOnClickListener {
+            val expand = binding.logView.visibility != android.view.View.VISIBLE
+            binding.logView.visibility = if (expand) android.view.View.VISIBLE else android.view.View.GONE
+            binding.logToggle.setText(if (expand) R.string.hide_activity else R.string.show_activity)
+        }
         binding.chooseFiles.setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
         binding.checkFiles.setOnClickListener { checkFiles() }
         binding.shareReport.setOnClickListener {
@@ -89,9 +101,8 @@ class MainActivity : AppCompatActivity() {
                 }.setNegativeButton("Cancel", null).show()
             }
         }
-        val tabs = listOf(binding.tabCheck to binding.pageCheck, binding.tabMacs to binding.pageMacs, binding.tabPhoto to binding.pagePhoto, binding.tabTools to binding.pageTools)
-        for ((tab, _) in tabs) tab.setOnClickListener { showTab(tabs, tab) }
-        showTab(tabs, tabs[savedInstanceState?.getInt("tab") ?: if (nodes.isEmpty()) 0 else 1].first)
+        binding.sectionMenu.setOnClickListener { openSectionMenu() }
+        showSection(savedInstanceState?.getInt("tab") ?: if (nodes.isEmpty()) 0 else 1, resetScroll = false)
     }
 
     /** Reads what the app keeps, first sealing anything an older version left in the clear. */
@@ -141,6 +152,9 @@ class MainActivity : AppCompatActivity() {
             val bytes = vault.read(name) ?: return
             photoName = name
             binding.preview.setImageBitmap(PhotoTurn.upright(bytes))
+            binding.preview.visibility = android.view.View.VISIBLE
+            binding.photoEmpty.visibility = android.view.View.GONE
+            binding.uploadPhoto.isEnabled = true
         } catch (_: Exception) {
             toast(getString(R.string.photo_unreadable))
         }
@@ -148,14 +162,60 @@ class MainActivity : AppCompatActivity() {
 
     private var tabIndex = 0
 
-    private fun showTab(tabs: List<Pair<TextView, android.view.View>>, chosen: TextView) {
-        tabs.forEachIndexed { i, (tab, page) ->
-            val on = tab === chosen
-            if (on) tabIndex = i
-            page.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
-            tab.isSelected = on
-            tab.setTextColor(ContextCompat.getColor(this, if (on) R.color.white else R.color.dim))
+    private val sections = intArrayOf(R.string.tab_check, R.string.tab_macs, R.string.tab_photo, R.string.tab_tools)
+
+    private fun showSection(index: Int, resetScroll: Boolean = true) {
+        val pages = listOf(binding.pageCheck, binding.pageMacs, binding.pagePhoto, binding.pageTools)
+        tabIndex = index.coerceIn(pages.indices)
+        pages.forEachIndexed { i, page ->
+            page.visibility = if (i == tabIndex) android.view.View.VISIBLE else android.view.View.GONE
         }
+        binding.sectionTitle.setText(sections[tabIndex])
+        binding.sectionMenu.contentDescription = getString(R.string.menu_label) + ", " + getString(sections[tabIndex])
+        if (resetScroll) binding.mainScroll.scrollTo(0, 0)
+    }
+
+    private fun openSectionMenu() {
+        val labels = sections.map(::getString) + listOf(getString(R.string.check_help), getString(R.string.network_help))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.section_menu_title)
+            .setSingleChoiceItems(labels.toTypedArray(), tabIndex) { dialog, which ->
+                dialog.dismiss()
+                when (which) {
+                    sections.size -> AlertDialog.Builder(this).setTitle(R.string.check_help)
+                        .setMessage(R.string.check_help_text).setPositiveButton(R.string.done, null).show()
+                    sections.size + 1 -> AlertDialog.Builder(this).setTitle(R.string.network_help)
+                        .setMessage(R.string.lan_only).setPositiveButton(R.string.done, null).show()
+                    else -> showSection(which)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
+    }
+
+    private fun renderSource() {
+        val label = when (source) {
+            ToolSource.APP -> R.string.source_app_short
+            ToolSource.REPO -> R.string.source_repo_short
+            ToolSource.MAC -> R.string.source_mac_short
+        }
+        binding.sourceMenu.text = getString(R.string.source_compact, getString(label))
+    }
+
+    private fun chooseToolSource() {
+        val choices = listOf(ToolSource.APP, ToolSource.REPO, ToolSource.MAC)
+        val labels = intArrayOf(R.string.source_app, R.string.source_repo, R.string.source_mac)
+        var pending = choices.indexOf(source)
+        AlertDialog.Builder(this).setTitle(R.string.source_title)
+            .setSingleChoiceItems(labels.map(::getString).toTypedArray(), pending) { _, which -> pending = which }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.source_apply) { _, _ ->
+                source = choices[pending]
+                keep { vault.write(SOURCE, when (source) {
+                    ToolSource.APP -> "app"
+                    ToolSource.REPO -> "repo"
+                    ToolSource.MAC -> "mac"
+                }.toByteArray()) }
+                renderSource()
+            }.show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -198,11 +258,12 @@ class MainActivity : AppCompatActivity() {
     private fun checkFiles() {
         val files = picked
         if (files.isEmpty()) return
-        val preferred = when (binding.sourceGroup.checkedRadioButtonId) { R.id.sourceRepo -> ToolSource.REPO; R.id.sourceMac -> ToolSource.MAC; else -> ToolSource.APP }
+        val preferred = source
         val mac = targeted().firstOrNull() ?: nodes.firstOrNull { !it.cookie.isNullOrBlank() }
         binding.checkFiles.isEnabled = false
         binding.shareReport.visibility = android.view.View.GONE
         individualReports = emptyList()
+        binding.checkResult.visibility = android.view.View.VISIBLE
         binding.checkResult.text = getString(R.string.streaming)
         lifecycleScope.launch {
             try {
@@ -361,10 +422,12 @@ class MainActivity : AppCompatActivity() {
         }
         renderNodes()
         val live = nodes.count { it.health.paired }
-        setStatus("$live / ${nodes.size} Mac node(s) live")
+        binding.nodeStatus.text = if (nodes.isEmpty()) getString(R.string.no_nodes_compact) else getString(R.string.node_health, live, nodes.size)
     }
 
     private fun renderNodes() {
+        val live = nodes.count { it.health.paired }
+        binding.nodeStatus.text = if (nodes.isEmpty()) getString(R.string.no_nodes_compact) else getString(R.string.node_health, live, nodes.size)
         binding.nodeRow.removeAllViews()
         binding.emptyNodes.visibility = if (nodes.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         val inflater = LayoutInflater.from(this)
@@ -447,6 +510,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderTools() {
+        binding.humanGate.isChecked = false
+        val visible = if (tools.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        binding.humanGate.visibility = visible
+        binding.runAnalyzers.visibility = visible
         binding.toolList.removeAllViews()
         for (tool in tools) {
             val box = CheckBox(this).apply {
@@ -527,11 +594,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setStatus(text: String) {
-        binding.statusLine.text = text
+        operationStatus = text
+        binding.statusLine.text = operationStatus
+        binding.statusLine.visibility = if (operationStatus.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
     }
 
     private fun appendLog(text: String) {
         binding.logView.append(text + "\n")
+        binding.logToggle.visibility = android.view.View.VISIBLE
     }
 
     private companion object {
