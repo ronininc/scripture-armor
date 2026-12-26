@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Reproducible debug APK build for the Scripture Armor Android companion.
+# Reproducible debug APK build; optionally also produce an unsigned owner-release candidate.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+TASKS=(:app:assembleDebug :app:testDebugUnitTest)
+case "${1:-}" in
+  '') [[ $# == 0 ]] || exit 2 ;;
+  --with-unsigned-release) [[ $# == 1 ]] || exit 2; TASKS+=(:app:assembleRelease) ;;
+  *) echo 'Usage: build-apk.sh [--with-unsigned-release]' >&2; exit 2 ;;
+esac
 
 if [[ -z "${ANDROID_HOME:-}" && -z "${ANDROID_SDK_ROOT:-}" ]]; then
   if [[ -d /opt/android-sdk ]]; then
@@ -21,7 +27,7 @@ GRADLE=./gradlew
 [[ -x ./gradlew ]] || GRADLE=gradle
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
-build() { "$GRADLE" --no-daemon :app:assembleDebug :app:testDebugUnitTest 2>&1 | tee "$LOG"; }
+build() { "$GRADLE" --no-daemon "${TASKS[@]}" 2>&1 | tee "$LOG"; }
 until build; do
   # A source can answer at first and refuse a file later. Only then try again, with the next source.
   used="$(sed -n 's/^Libraries from //p' "$LOG" | head -n 1)"
@@ -38,3 +44,9 @@ fi
 echo "Built $APK"
 ls -l "$APK"
 sha256sum "$APK"
+
+if [[ "${1:-}" == --with-unsigned-release ]]; then
+  RELEASE="$ROOT/app/build/outputs/apk/release/app-release-unsigned.apk"
+  [[ -f "$RELEASE" ]] || { echo "Unsigned release APK was not produced at $RELEASE" >&2; exit 1; }
+  sha256sum "$RELEASE"
+fi

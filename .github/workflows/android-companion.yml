@@ -54,11 +54,11 @@ jobs:
       - name: Verify private release signer gate with disposable fixture
         working-directory: android/companion
         run: bash scripts/test-owner-release-signing.sh
-      - name: Build installable debug APK
+      - name: Build debug test APK and unsigned release candidate
         working-directory: android/companion
         run: |
           chmod +x scripts/build-apk.sh gradlew || true
-          scripts/build-apk.sh
+          scripts/build-apk.sh --with-unsigned-release
       - name: Record APK digest
         run: |
           APK=android/companion/app/build/outputs/apk/debug/app-debug.apk
@@ -69,6 +69,35 @@ jobs:
           name: scripture-armor-companion-apk
           path: android/companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Record generic unsigned release provenance
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          APK=android/companion/app/build/outputs/apk/release/app-release-unsigned.apk
+          TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          if "$TOOLS/apksigner" verify "$APK" >/dev/null 2>&1; then
+            echo 'Expected an unsigned build, not a signed installer' >&2
+            exit 1
+          fi
+          BADGING="$("$TOOLS/aapt" dump badging "$APK")"
+          if [[ "$BADGING" == *application-debuggable* ]]; then
+            echo 'Debuggable release candidate refused' >&2
+            exit 1
+          fi
+          mkdir -p owner-signing-input
+          cp "$APK" owner-signing-input/app-release-unsigned.apk
+          printf '%s\n' "$SOURCE_HEAD" > owner-signing-input/source-head.txt
+          git rev-parse HEAD > owner-signing-input/checkout-commit.txt
+          git rev-parse 'HEAD^{tree}' > owner-signing-input/source-tree.txt
+          (cd owner-signing-input && sha256sum app-release-unsigned.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripture-armor-unsigned-release
+          path: owner-signing-input/
+          if-no-files-found: error
+          retention-days: 7
 
   # The app's own engine and tools, in the real sealed process, on a real Android system.
   sealed-box:
