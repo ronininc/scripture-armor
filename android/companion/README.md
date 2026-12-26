@@ -127,24 +127,41 @@ protects persisted private identity. There is no online issuance/registry,
 revocation synchronization, key recovery or device-wide PQC claim. No scan
 verdict, override or certification is asserted by the secure-file surface.
 
-#### Proposed cross-app document sealing contract (NOT implemented)
+#### Cross-app document sealing contract (v1, 1.4.7 QA candidate)
 
-Version 1 proposal only; do not expose a working integration button until the
-receiver exists and passes real caller-signer and refusal-path tests.
+The receiver is exported for explicit activity-result requests only. The generic
+source defaults to **deny all**. The owner-only build may supply an explicit
+private `RONIN_ARMOR_CALLER_POLICY` path containing package=lowercase-SHA256
+certificate entries, one per line (maximum 32, no duplicates). Missing file
+configuration means empty allowlist. No private signing key or owner-specific
+certificate pins are committed to public source. Exact current single signer
+required; no signer-history, wildcard or package-name-only fallback. Do not
+expose integration as working until exact signed end-to-end QA passes.
 
-- Explicit activity result action:
-  `org.ronininc.scripturearmor.action.SEAL_DOCUMENT`, package
-  `org.ronininc.scripturearmor.companion`, component reserved pending implementation.
-- Input is one `content://` URI in intent data, one-time read-only grant with
-  `FLAG_GRANT_READ_URI_PERMISSION`; no file URI, raw bytes, private keys,
-  auto-approval or preselected plaintext destination.
-- Receiver checks non-null `getCallingPackage()` and current signing certificate
-  against an exact maintained allowlist (not package name alone). Unknown,
-  stale, mismatched or absent signer denies. It must show authenticated caller,
-  selected document, pinned recipient and owner confirmation.
-- Owner chooses save destination for the verified sealed envelope; no
-  automatic write or open. Return only success/cancel and no secret or
-  plaintext URI; exact result contract to be finalized with receiver tests.
-- No caller may select or enroll recipient automatically; normal plaintext
-  export remains explicit and separate. Receiver currently not exported;
-  no other app should claim this integration works.
+Caller contract:
+- Explicit activity result action
+  `org.ronininc.scripturearmor.action.SEAL_DOCUMENT`, component
+  `org.ronininc.scripturearmor.companion/.SealDocumentActivity`;
+  integer extra `org.ronininc.scripturearmor.extra.CONTRACT_VERSION=1`.
+- One caller-owned scoped FileProvider `content://` URI in Intent data,
+  MIME `application/octet-stream`; exactly a one-time
+  `FLAG_GRANT_READ_URI_PERMISSION` grant. No write, prefix, persistable,
+  ClipData, file URI, selector, raw bytes or additional document grants.
+- Use `StartActivityForResult`; Android establishes actual calling package
+  and activity, provider ownership, current exact signer and actual read
+  grant. Unknown or invalid caller finishes RESULT_CANCELED, no file read.
+- Request UI shows authenticated caller, document display name, all four
+  currently pinned recipient fingerprints, explicit owner consent. Caller
+  cannot enroll or select a new peer. If the trust pin changes before seal,
+  deny. No background export, automatic write, open, or scan clearance.
+- Owner chooses the sealed output using Android SAF. RESULT_OK only after
+  successful sealed document write; otherwise RESULT_CANCELED. No result
+  data, output URI, plaintext or secret. Caller revokes the incoming read
+  grant and deletes its temporary export when the request returns.
+- Limit 1 MiB source; process death/recreation cancels, never auto-replays.
+  Plaintext export remains a separate explicit workflow in other apps.
+
+This does not implement account provisioning, device-wide PQC, or a central
+recipient registry. The owner must explicitly activate the local secure identity,
+pin a peer, and approve each document export. Production enablement remains
+subject to deployment policy and verified signer compatibility.
