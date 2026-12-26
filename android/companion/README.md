@@ -127,7 +127,7 @@ protects persisted private identity. There is no online issuance/registry,
 revocation synchronization, key recovery or device-wide PQC claim. No scan
 verdict, override or certification is asserted by the secure-file surface.
 
-#### Cross-app document sealing contract (v1, 1.4.8 QA candidate)
+#### Cross-app document sealing contract (v1, 1.4.9 QA candidate)
 
 The receiver is exported for explicit activity-result requests only. The generic
 source defaults to **deny all**. The owner-only build may supply an explicit
