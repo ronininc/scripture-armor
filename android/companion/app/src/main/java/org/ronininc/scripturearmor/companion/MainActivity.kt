@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private val repoTools = RepoTools()
     private var picked: List<PickedFile> = emptyList()
     private var report = ""
+    private var individualReports = emptyList<String>()
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) toast("Camera permission is required to scan or capture.")
@@ -80,7 +81,13 @@ class MainActivity : AppCompatActivity() {
         binding.chooseFiles.setOnClickListener { pickFiles.launch(arrayOf("*/*")) }
         binding.checkFiles.setOnClickListener { checkFiles() }
         binding.shareReport.setOnClickListener {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null))
+            fun share(text: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+            if (individualReports.isEmpty()) share(report) else {
+                val labels = listOf("All findings") + individualReports.indices.map { "Finding ${it + 1} of ${individualReports.size}" }
+                AlertDialog.Builder(this).setTitle("Choose scan report").setItems(labels.toTypedArray()) { _, which ->
+                    share(if (which == 0) report else individualReports[which - 1])
+                }.setNegativeButton("Cancel", null).show()
+            }
         }
         val tabs = listOf(binding.tabCheck to binding.pageCheck, binding.tabMacs to binding.pageMacs, binding.tabPhoto to binding.pagePhoto, binding.tabTools to binding.pageTools)
         for ((tab, _) in tabs) tab.setOnClickListener { showTab(tabs, tab) }
@@ -195,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         val mac = targeted().firstOrNull() ?: nodes.firstOrNull { !it.cookie.isNullOrBlank() }
         binding.checkFiles.isEnabled = false
         binding.shareReport.visibility = android.view.View.GONE
+        individualReports = emptyList()
         binding.checkResult.text = getString(R.string.streaming)
         lifecycleScope.launch {
             try {
@@ -208,6 +216,7 @@ class MainActivity : AppCompatActivity() {
                 binding.checkResult.text = getString(R.string.reading, stream.pack.toolCount, stream.pack.from)
                 val result = withContext(Dispatchers.IO) { ToolSandbox.read(this@MainActivity, stream.pack, files) }
                 report = ToolSandbox.report(result, stream.pack, files.map { it.name })
+                individualReports = ToolSandbox.individualReports(result)
                 binding.checkResult.text = listOfNotNull(stream.note, report).joinToString("\n\n")
                 binding.shareReport.visibility = android.view.View.VISIBLE
             } catch (e: Exception) {
