@@ -9,6 +9,7 @@
     <!-- Fixed compact application bar. System/cutout/IME insets are applied to mainRoot. -->
     <LinearLayout
         android:id="@+id/topBar"
+        android:background="@drawable/glass_toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -113,7 +114,7 @@
 
         <Button
             android:id="@+id/sourceMenu"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/GlassSecondaryButton"
             android:backgroundTint="@android:color/transparent"
             android:textColor="@color/white"
             android:layout_width="match_parent"

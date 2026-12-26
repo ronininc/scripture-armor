@@ -48,6 +48,9 @@ class ScreensTest {
             val dialog = ShadowDialog.getLatestDialog() as AlertDialog
             dialog.listView.performItemClick(dialog.listView.adapter.getView(index, null, dialog.listView), index, dialog.listView.adapter.getItemId(index))
             for (other in pages) assertEquals(if (other == page) View.VISIBLE else View.GONE, activity.findViewById<View>(other).visibility)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(250))
+            assertEquals(1f, activity.findViewById<View>(page).alpha, .001f)
+            assertEquals(0f, activity.findViewById<View>(page).translationY, .001f)
             val root = activity.findViewById<View>(android.R.id.content)
             val w = 822; val h = 1782
             root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
@@ -159,6 +162,40 @@ class ScreensTest {
             assertTrue(scroll.height > 0)
         } finally {
             RuntimeEnvironment.setFontScale(1.0f)
+        }
+    }
+
+    @Test
+    fun reducedMotionAndTouchExplorationSkipAnimation() {
+        assertTrue(SectionMotion.permitted(true, true, true, false))
+        assertFalse(SectionMotion.permitted(false, true, true, false))
+        assertFalse(SectionMotion.permitted(true, false, true, false))
+        assertFalse(SectionMotion.permitted(true, true, false, false))
+        assertFalse(SectionMotion.permitted(true, true, true, true))
+        assertTrue(SectionMotion.DURATION_MS in 150L..220L)
+    }
+
+    @Test
+    fun interruptedMotionResetsVisiblePageWithoutLayoutChanges() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun go(index: Int) {
+            activity.findViewById<View>(R.id.sectionMenu).performClick()
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.listView.performItemClick(dialog.listView.adapter.getView(index, null, dialog.listView), index, dialog.listView.adapter.getItemId(index))
+        }
+        go(1)
+        go(2)
+        go(0)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(250))
+        val check = activity.findViewById<View>(R.id.pageCheck)
+        assertEquals(View.VISIBLE, check.visibility)
+        assertEquals(1f, check.alpha, .001f)
+        assertEquals(0f, check.translationY, .001f)
+        for (page in intArrayOf(R.id.pageMacs, R.id.pagePhoto, R.id.pageTools)) {
+            val v = activity.findViewById<View>(page)
+            assertEquals(View.GONE, v.visibility)
+            assertEquals(1f, v.alpha, .001f)
+            assertEquals(0f, v.translationY, .001f)
         }
     }
 
