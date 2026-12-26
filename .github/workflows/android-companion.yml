@@ -51,11 +51,14 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1
-      - name: Build installable debug APK
+      - name: Verify private release signer gate with disposable fixture
+        working-directory: android/companion
+        run: bash scripts/test-owner-release-signing.sh
+      - name: Build debug test APK and unsigned release candidate
         working-directory: android/companion
         run: |
           chmod +x scripts/build-apk.sh gradlew || true
-          scripts/build-apk.sh
+          scripts/build-apk.sh --with-unsigned-release
       - name: Record APK digest
         run: |
           APK=android/companion/app/build/outputs/apk/debug/app-debug.apk
@@ -66,6 +69,35 @@ jobs:
           name: scripture-armor-companion-apk
           path: android/companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Record generic unsigned release provenance
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          APK=android/companion/app/build/outputs/apk/release/app-release-unsigned.apk
+          TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          if "$TOOLS/apksigner" verify "$APK" >/dev/null 2>&1; then
+            echo 'Expected an unsigned build, not a signed installer' >&2
+            exit 1
+          fi
+          BADGING="$("$TOOLS/aapt" dump badging "$APK")"
+          if [[ "$BADGING" == *application-debuggable* ]]; then
+            echo 'Debuggable release candidate refused' >&2
+            exit 1
+          fi
+          mkdir -p owner-signing-input
+          cp "$APK" owner-signing-input/app-release-unsigned.apk
+          printf '%s\n' "$SOURCE_HEAD" > owner-signing-input/source-head.txt
+          git rev-parse HEAD > owner-signing-input/checkout-commit.txt
+          git rev-parse 'HEAD^{tree}' > owner-signing-input/source-tree.txt
+          (cd owner-signing-input && sha256sum app-release-unsigned.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripture-armor-unsigned-release
+          path: owner-signing-input/
+          if-no-files-found: error
+          retention-days: 7
 
   # The app's own engine and tools, in the real sealed process, on a real Android system.
   sealed-box:
@@ -107,44 +139,5 @@ jobs:
           adb shell am instrument -w org.ronininc.scripturearmor.companion.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           grep -q '^OK (' result.txt
 
-  publish-release:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs:
-      - companion-contract
-      - apk
-      - sealed-box
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: scripture-armor-companion-apk
-      - name: Publish scripture-armor-companion.apk to android-companion-latest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          SRC="$(find . -name 'app-debug.apk' -o -name 'scripture-armor-companion.apk' | head -n 1)"
-          if [[ -z "$SRC" || ! -f "$SRC" ]]; then
-            echo "APK artifact was not downloaded" >&2
-            exit 1
-          fi
-          cp "$SRC" scripture-armor-companion.apk
-          ls -l scripture-armor-companion.apk
-          sha256sum scripture-armor-companion.apk
-          TAG=android-companion-latest
-          NOTES="Installable Scripture Armor Android companion APK from ${GITHUB_SHA}."
-          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" scripture-armor-companion.apk --clobber --repo "$GH_REPO"
-            gh release edit "$TAG" --prerelease --title "Scripture Armor Android companion" --notes "$NOTES" --repo "$GH_REPO"
-          else
-            gh release create "$TAG" scripture-armor-companion.apk \
-              --prerelease \
-              --title "Scripture Armor Android companion" \
-              --notes "$NOTES" \
-              --target "${{ github.sha }}" \
-              --repo "$GH_REPO"
-          fi
+  # Debug artifacts above are CI evidence only. The public stable download is
+  # left untouched; an owner release must be separately signed and verified.
