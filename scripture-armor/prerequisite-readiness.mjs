@@ -11,6 +11,7 @@ function executable(file) {
   return file;
 }
 function run(file, args, env, input = '', confinement = {}) {
+  file = path.resolve(file);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-prereq-'));
   fs.chmodSync(work, 0o700);
   let jailDir = null;
@@ -38,6 +39,8 @@ function run(file, args, env, input = '', confinement = {}) {
 }
 export function verifyPrerequisites({ ghidraHome, jdkHome }) {
   if (!ghidraHome || !jdkHome) throw new Error('release refused: real Ghidra and JDK homes are required');
+  ghidraHome = path.resolve(ghidraHome);
+  jdkHome = path.resolve(jdkHome);
   const propsFile = path.join(ghidraHome, 'Ghidra', 'application.properties');
   if (!fs.existsSync(propsFile)) throw new Error('release refused: Ghidra version metadata is missing');
   const props = fs.readFileSync(propsFile, 'utf8');

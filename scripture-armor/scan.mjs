@@ -475,6 +475,10 @@ const ENGINE_ENV_DROP = new Set([
 const ARMOR_JAVA_OPTIONS = '-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1';
 const ARMOR_HEADLESS_JAVA_OPTIONS = '-XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1';
 
+function quoteJavaOption(value) {
+  return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
 export function productMode() {
   return process.env.SCRIPTURE_ARMOR_PRODUCT_MODE === '1' || fs.existsSync(path.join(HERE, 'BUNDLE.json'));
 }
@@ -549,7 +553,8 @@ export function scrubEngineEnv(env = process.env, { jdkHome = null, home = null 
   }
   // Re-apply Armor's own bounded JVM options after dropping inherited ones.
   // user.home is pinned because a mapped-root jail has no /root passwd home.
-  out._JAVA_OPTIONS = home ? `${ARMOR_JAVA_OPTIONS} -Duser.home=${home}` : ARMOR_JAVA_OPTIONS;
+  // Quote the path: the JVM splits _JAVA_OPTIONS on whitespace.
+  out._JAVA_OPTIONS = home ? `${ARMOR_JAVA_OPTIONS} -Duser.home=${quoteJavaOption(home)}` : ARMOR_JAVA_OPTIONS;
   out.GHIDRA_HEADLESS_JAVA_OPTIONS = ARMOR_HEADLESS_JAVA_OPTIONS;
   out.GHIDRA_HEADLESS_MAXMEM = out.GHIDRA_HEADLESS_MAXMEM || '512M';
   return out;
@@ -639,7 +644,7 @@ export function offlineCommand(cmd, args, { platform = process.platform, exists 
   if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) {
     return ['/usr/bin/sandbox-exec', '-p', macEnginePolicy(box), cmd, ...args];
   }
-  if (platform === 'linux' && exists('/usr/bin/unshare') && exists(LINUX_SCAN_INNER) && exists(LINUX_SCAN_SECCOMP) && exists('/usr/bin/python3')) {
+  if (platform === 'linux' && exists('/usr/bin/unshare') && exists('/usr/bin/setpriv') && exists(LINUX_SCAN_INNER) && exists(LINUX_SCAN_SECCOMP) && exists('/usr/bin/python3')) {
     const jail = jailDir || os.tmpdir();
     const unshareArgs = ['--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private'];
     if (uid !== 0) unshareArgs.unshift('--user', '--map-root-user');

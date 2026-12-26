@@ -27,6 +27,7 @@ test('macOS and Linux both wrap the engine in a deny-default offline jail', () =
   assert.ok(linuxRoot.includes('--mount') && linuxRoot.includes('--net') && linuxRoot.includes('--pid'));
   assert.ok(linuxRoot.includes('/bin/sh'));
   assert.ok(linuxRoot.some((part) => String(part).endsWith('linux-scan-inner.sh')));
+  assert.match(fs.readFileSync(new URL('../linux-scan-inner.sh', import.meta.url), 'utf8'), /--bounding-set=-all/);
   const linuxUser = offlineCommand('/x/g', ['a'], { platform: 'linux', exists: () => true, uid: 1000, jailDir: '/tmp/jail' });
   assert.ok(linuxUser.includes('--map-root-user'));
 });
@@ -70,6 +71,8 @@ test('engine environment drops inherited JVM, Ghidra, and loader variables and p
   assert.equal(scrubbed.HOME, '/tmp/work');
   assert.match(scrubbed._JAVA_OPTIONS, /-Xmx512m/);
   assert.doesNotMatch(scrubbed._JAVA_OPTIONS, /jdwp|javaagent/);
+  const spaced = scrubEngineEnv({}, { home: '/tmp/Application Support/work' });
+  assert.match(spaced._JAVA_OPTIONS, /-Duser\.home="\/tmp\/Application Support\/work"/);
 });
 
 test('product mode refuses ~/workspace/tools discovery', () => {

@@ -21,7 +21,9 @@ ORIG_PWD=$(pwd)
 INNER_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SECCOMP="$INNER_DIR/linux-scan-seccomp.py"
 PYTHON=/usr/bin/python3
+SETPRIV=/usr/bin/setpriv
 [ -x "$PYTHON" ] || fail python
+[ -x "$SETPRIV" ] || fail setpriv
 [ -f "$SECCOMP" ] || fail seccomp
 
 NEW="$JAIL/.pivot"
@@ -158,4 +160,7 @@ umount -l /.old || fail umount-old
 rmdir /.old 2>/dev/null || true
 cd "$ORIG_PWD" || fail cd-work
 
-exec "$PYTHON" "$SECCOMP" -- "$@"
+# Drop namespace capabilities before the engine starts. Mapped root with
+# CAP_SYS_ADMIN could remount the read-only binds and rewrite host files.
+exec "$SETPRIV" --no-new-privs --inh-caps=-all --bounding-set=-all -- \
+  "$PYTHON" "$SECCOMP" -- "$@"
