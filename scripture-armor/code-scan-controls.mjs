@@ -35,7 +35,7 @@ export function createCodeScanController({ identityDir, feed = () => {}, exclusi
       return scan({ source: src, minutes, cleanPasses, signal: stopper.signal, onProgress: (p) => { progress = p; } });
     }).then((r) => {
       result = r; reports = buildReports(r, program || confirmProgram(readProgram('', { name: 'No program' })), { username });
-      findingIndex = emitFindingReports(r, findingsDir, { target: r.target?.label, sourceLabel: 'code-scan' }).index;
+      try { findingIndex = emitFindingReports(r, findingsDir, { target: r.target?.label, sourceLabel: 'code-scan' }).index; } catch { findingIndex = null; }
       state = 'finished'; save(); feed('code-scan', r.summary);
     }).catch((e) => { state = 'failed'; error = e.message; feed('code-scan', `Code scan did not finish: ${e.message}`); });
   }

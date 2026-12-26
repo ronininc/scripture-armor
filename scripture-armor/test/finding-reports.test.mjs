@@ -248,6 +248,51 @@ test('CLI writes the same per-finding files from a saved scan record', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('a file named payload.js still produces a scan-only report', () => {
+  const live = scanSourceText('eval(userInput);\n', 'payload.js', 'abc');
+  const items = collectFindings(live, { target: 'payload.js' });
+  assert.ok(items.length >= 1);
+  for (const item of items) assertScanOnlyVerification(item.verification.steps);
+});
+
+test('distinct unbounded-copy sinks stay separate reports', () => {
+  const record = {
+    format: 'scripture-armor-scan/1',
+    target_class: 'binary',
+    engine: { name: 'ghidra-headless', version: 'ghidra test', rules: 'scan-rules/1' },
+    findings: [
+      { rule: 'unbounded-copy-call', severity: 'medium', basis: 'pattern', location: 'parse -> strcpy', detail: '2 direct call site(s) to an unbounded-copy function without a length-checked variant in the same function — overflow candidate, labeled as such' },
+      { rule: 'unbounded-copy-call', severity: 'medium', basis: 'pattern', location: 'parse -> strcat', detail: '2 direct call site(s) to an unbounded-copy function without a length-checked variant in the same function — overflow candidate, labeled as such' },
+    ],
+  };
+  const items = collectFindings(record, { target: 'httpd' });
+  assert.equal(items.length, 2);
+  assert.notEqual(items[0].id, items[1].id);
+  assert.ok(items.some((f) => /strcpy/.test(f.location) && /strcpy/.test(f.evidence.text)));
+  assert.ok(items.some((f) => /strcat/.test(f.location) && /strcat/.test(f.evidence.text)));
+});
+
+test('reusing an export directory drops reports for findings that are gone', () => {
+  const dir = tmp();
+  try {
+    const first = emitFindingReports(CODE_SCAN, dir);
+    assert.equal(first.index.count, 2);
+    const stale = first.index.reports.map((r) => r.markdown);
+    const second = emitFindingReports({ schema: 'scripture-armor.code-scan/1', target: { kind: 'folder', label: 'shop' }, findings: [] }, dir);
+    assert.equal(second.index.count, 0);
+    for (const name of stale) assert.equal(fs.existsSync(path.join(dir, name)), false, name);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('REA capability codes become defensive remediation prose', () => {
+  const items = collectFindings({
+    findings: [{ rule: 'credentials.path', severity: 'high', file: 'app.js', line: 3, why: 'reads stored credentials, keys or browser data', fix: 'files', code: 'readFileSync(".aws/credentials")' }],
+  });
+  assert.equal(items.length, 1);
+  assert.match(items[0].remediation, /credential|private files|secrets/i);
+  assert.notEqual(items[0].remediation, 'files');
+});
+
 test('scan.mjs --findings-dir writes reports and still prints the canonical record', () => {
   const dir = tmp();
   const src = path.join(dir, 'app.js');

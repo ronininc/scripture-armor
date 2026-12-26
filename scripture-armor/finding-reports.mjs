@@ -53,6 +53,11 @@ const REMEDIATION = Object.freeze({
   'hardware.debug-jtag-exposed': 'Disable the debug interface in production hardware, or lock it behind authenticated access.',
   'firmware.unsigned-updates-allowed': 'Require a signed firmware image and refuse unsigned or rolled-back updates.',
 });
+const REA_CAPABILITY_FIX = Object.freeze({
+  network: 'Remove the unused network call, or allow only the destinations the program needs and deny every other host.',
+  files: 'Stop reading credential stores and private files unless the owner asked for that access. Keep secrets outside the program.',
+  exec: 'Stop starting other programs from this code, or allow only a fixed, reviewed command list.',
+});
 
 const FORBIDDEN_VERIFY = /\b(?:exploit|payload|weaponi[sz]e|shellcode|metasploit|poc script|attack the|modify the target|write to the target|inject a|run this command against)\b/i;
 const FORBIDDEN_BRAND = new RegExp(['Oro', 'Solu'].join(''), 'i');
@@ -118,6 +123,7 @@ function componentOf(raw, ctx) {
     address && `address ${address}`,
     fn && `function ${fn}`,
     module && `module ${module}`,
+    loc.raw && /->/.test(loc.raw) && `location ${loc.raw}`,
   ].filter(Boolean);
   return {
     binary: binary || null,
@@ -165,13 +171,14 @@ function evidenceOf(raw, source) {
 
 function remediationOf(raw) {
   const given = raw.fix || raw.remediation || raw.recommendedFix;
-  if (given && String(given).trim()) return clip(String(given).trim(), 800);
+  const text = given && String(given).trim();
+  if (text && REA_CAPABILITY_FIX[text]) return REA_CAPABILITY_FIX[text];
+  if (text && text.length > 12) return clip(text, 800);
   const key = classOf(raw);
-  return REMEDIATION[key] || `Repair the ${key.replace(/[-_.]/g, ' ')} at the named component, then re-run Scripture Armor's read-only static scan and confirm this finding is gone.`;
+  return REMEDIATION[key] || (text ? `Repair the ${text} capability at the named component, then re-run Scripture Armor's read-only static scan and confirm this finding is gone.` : `Repair the ${key.replace(/[-_.]/g, ' ')} at the named component, then re-run Scripture Armor's read-only static scan and confirm this finding is gone.`);
 }
 
 function verificationOf(component, source) {
-  const where = component.label;
   const reader = source === FINDING_SOURCES.ghidra
     ? 'Open the Ghidra decompile listing for the named function or address. Read the recorded C excerpt. Do not run the binary.'
     : source === FINDING_SOURCES.seatbelt
@@ -181,7 +188,7 @@ function verificationOf(component, source) {
     mode: 'scan-only',
     steps: [
       reader,
-      `Confirm the affected component is ${where}.`,
+      'Confirm the affected component matches the location recorded in this report.',
       'Compare the static evidence in this report with the bytes or listing on disk. Change nothing.',
       'Re-run Scripture Armor\'s read-only static scan on the same input and confirm this finding ID is reported again.',
     ],
@@ -211,7 +218,7 @@ function sourceOf(raw, ctx) {
 
 function dedupeKey(item) {
   const c = item.component;
-  return [item.cls, c.file || '', c.line ?? '', c.address || '', c.function || '', c.binary || '', item.detailKey].join('|');
+  return [item.cls, c.file || '', c.line ?? '', c.address || '', c.function || '', c.binary || '', item.location || '', item.detailKey].join('|');
 }
 
 function normalizeOne(raw, ctx) {
@@ -230,6 +237,7 @@ function normalizeOne(raw, ctx) {
     component,
     evidence,
     remediation: remediationOf(raw),
+    location: String(raw.location || (raw.sink ? `${raw.sink.file || ''}:${raw.sink.line || ''}` : '') || ''),
     detailKey: clip(raw.detail || raw.why || raw.evidence || raw.excerpt || '', 80),
     foundBy: [...new Set([...(raw.foundBy || []), ...(raw.tools || []), raw.tool].filter(Boolean))],
   };
@@ -404,6 +412,14 @@ export function writeFindingReports(findings, outDir, { generatedAt = new Date()
   if (!outDir) throw new Error('A findings output directory is required.');
   const dir = path.resolve(outDir);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const previous = [];
+  try {
+    const prior = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    for (const row of prior.reports || []) {
+      if (row.markdown) previous.push(row.markdown);
+      if (row.json) previous.push(row.json);
+    }
+  } catch { /* first export into this directory */ }
   const items = dedupeFindings(Array.isArray(findings) ? findings : collectFindings(findings));
   const reports = [];
   const used = new Set();
@@ -438,6 +454,12 @@ export function writeFindingReports(findings, outDir, { generatedAt = new Date()
     count: reports.length,
     reports: reports.map(({ markdownPath, jsonPath, ...rest }) => rest),
   };
+  const keep = new Set(['index.json', 'index.md', ...reports.flatMap((r) => [r.markdown, r.json])]);
+  for (const name of previous) {
+    if (keep.has(name)) continue;
+    const stale = path.join(dir, path.basename(name));
+    if (stale.startsWith(dir + path.sep) && fs.existsSync(stale)) fs.unlinkSync(stale);
+  }
   writeAtomic(path.join(dir, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   writeAtomic(path.join(dir, 'index.md'), [
     '# Individual finding reports',
