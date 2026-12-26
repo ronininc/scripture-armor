@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // scan.mjs — Scripture Armor v2 Closure 1: the scan layer.
 // Zero-dependency Node >= 22 (node: builtins only). Imported in-process by
-// armor.mjs; also runnable standalone: `node scan.mjs <file> [--identity-dir <dir>]`
-// prints the canonical verdict record as JSON.
+// armor.mjs; also runnable standalone:
+// `node scan.mjs <file> [--identity-dir <dir>] [--findings-dir <dir>]`
+// prints the canonical verdict record as JSON. `--findings-dir` also writes
+// one Markdown file and one JSON file per distinct finding.
 //
 // Doctrine (SPEC §1): nothing wraps unscanned. The deliverable is a
 // VULNERABILITY REPORT — risk-scored findings mapped to the parts of the
@@ -27,6 +29,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { attachExplanation } from './finding-explain.mjs';
+import { emitFindingReports } from './finding-reports.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1168,14 +1171,20 @@ export async function scanFile(targetAbs, { policy, storeDir, parentSandboxed = 
 
 async function cliMain() {
   const args = process.argv.slice(2);
-  const file = args.find((a) => !a.startsWith('--'));
+  const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--identity-dir' && args[i - 1] !== '--findings-dir');
   const idIdx = args.indexOf('--identity-dir');
+  const findingsIdx = args.indexOf('--findings-dir');
   const storeDir = idIdx >= 0 ? path.resolve(args[idIdx + 1]) : path.join(os.homedir(), '.scripture-armor');
-  if (!file) { console.error('usage: scan.mjs <file> [--identity-dir <dir>]'); process.exit(2); }
+  if (!file) { console.error('usage: scan.mjs <file> [--identity-dir <dir>] [--findings-dir <dir>]'); process.exit(2); }
   const policy = loadPolicy(storeDir);
   try {
-    const { record } = await scanFile(path.resolve(file), { policy, storeDir });
+    const target = path.resolve(file);
+    const { record } = await scanFile(target, { policy, storeDir });
     console.log(canonicalScanRecord(record));
+    if (findingsIdx >= 0) {
+      const outDir = path.resolve(args[findingsIdx + 1] || path.join(storeDir, 'findings'));
+      emitFindingReports(record, outDir, { target: path.basename(target), sourceLabel: 'scan.mjs' });
+    }
   } catch (err) {
     console.error(`error: ${err.message}`);
     process.exit(1);

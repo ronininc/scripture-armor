@@ -5,16 +5,18 @@ import path from 'node:path';
 import { runCodeScan, folderSource, toolName } from './code-scan-loop.mjs';
 import { liveSource } from './live-source.mjs';
 import { urlAllowed, readProgram, confirmProgram, buildReports, confirmReport, renderReport } from './bounty.mjs';
+import { emitFindingReports } from './finding-reports.mjs';
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max).trim() : '');
 
 export function createCodeScanController({ identityDir, feed = () => {}, exclusive = (f) => f(), scan = runCodeScan, live = liveSource, folder = folderSource }) {
   const file = path.join(identityDir, 'bug-reports.json');
-  let program = null, username = '', result = null, reports = [], progress = null, state = 'idle', error = null, stopper = null, running = null;
-  try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); ({ program = null, username = '', result = null, reports = [] } = s); if (result) state = 'finished'; } catch { /* nothing saved yet */ }
-  const save = () => { fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 }); const t = `${file}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify({ program, username, result, reports }), { mode: 0o600 }); fs.renameSync(t, file); };
+  let program = null, username = '', result = null, reports = [], findingIndex = null, progress = null, state = 'idle', error = null, stopper = null, running = null;
+  const findingsDir = path.join(identityDir, 'findings');
+  try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); ({ program = null, username = '', result = null, reports = [], findingIndex = null } = s); if (result) state = 'finished'; } catch { /* nothing saved yet */ }
+  const save = () => { fs.mkdirSync(identityDir, { recursive: true, mode: 0o700 }); const t = `${file}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify({ program, username, result, reports, findingIndex }), { mode: 0o600 }); fs.renameSync(t, file); };
   const view = (r) => ({ ...r, text: renderReport(r) });
-  const publicState = () => ({ state, error, progress, program: program && { name: program.name, confirmed: program.confirmed }, summary: result?.summary ?? null, reports: reports.length });
+  const publicState = () => ({ state, error, progress, program: program && { name: program.name, confirmed: program.confirmed }, summary: result?.summary ?? null, reports: reports.length, findingReports: findingIndex?.count ?? 0 });
 
   async function start(input) {
     if (state === 'running') throw new Error('A code scan is already running.');
@@ -32,7 +34,9 @@ export function createCodeScanController({ identityDir, feed = () => {}, exclusi
       const src = source || await live({ url, program, username, signal: stopper.signal, onProgress: (p) => { progress = { setting: 'reading the live site', filesRead: p.fetched }; } });
       return scan({ source: src, minutes, cleanPasses, signal: stopper.signal, onProgress: (p) => { progress = p; } });
     }).then((r) => {
-      result = r; reports = buildReports(r, program || confirmProgram(readProgram('', { name: 'No program' })), { username }); state = 'finished'; save(); feed('code-scan', r.summary);
+      result = r; reports = buildReports(r, program || confirmProgram(readProgram('', { name: 'No program' })), { username });
+      try { findingIndex = emitFindingReports(r, findingsDir, { target: r.target?.label, sourceLabel: 'code-scan' }).index; } catch { findingIndex = null; }
+      state = 'finished'; save(); feed('code-scan', r.summary);
     }).catch((e) => { state = 'failed'; error = e.message; feed('code-scan', `Code scan did not finish: ${e.message}`); });
   }
 
@@ -47,7 +51,13 @@ export function createCodeScanController({ identityDir, feed = () => {}, exclusi
       case 'confirm-rules': if (!program) throw new Error('Read the rules first.'); program = confirmProgram(program); if (result) reports = buildReports(result, program, { username }); save(); return { program };
       case 'clear-rules': program = null; save(); break;
       case 'state': return { codeScan: publicState() };
-      case 'results': return { result, program, reports: reports.map(view) };
+      case 'results': return { result, program, reports: reports.map(view), findingIndex, findingsDir: findingIndex ? findingsDir : null };
+      case 'export-findings': {
+        if (!result) throw new Error('Run a code scan first.');
+        findingIndex = emitFindingReports(result, findingsDir, { target: result.target?.label, sourceLabel: 'code-scan' }).index;
+        save();
+        return { findingIndex, findingsDir };
+      }
       case 'prove': {
         const i = reports.findIndex((r) => r.id === input.id); if (i < 0) throw new Error('That report no longer exists.');
         if (!program?.confirmed) throw new Error('Confirm the program’s rules first.');

@@ -22,6 +22,7 @@ import {createOriginalEjection,reviewSource} from './review-ejection.mjs';
 import {createGateScanner,createSeenStore,createClipboardPoller,createPbpasteReader} from './gate-scanners.mjs';
 import {runArsenalPass, arsenalHumanGateAccepted} from './arsenal-runner.mjs';
 import {createCodeScanController} from './code-scan-controls.mjs';
+import {emitFindingReports} from './finding-reports.mjs';
 import {runLocalModelAnalysisPass} from './local-model-analysis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1101,8 +1102,9 @@ async function api(req, res, url) {
         return reviewUploadedFile(upload,name,{readRoots:reviewToolRoots(upload,name),protectedRoots:[identityDir,identityDir+'.installation'],retentionIdentityDir:identityDir});
       });
       await enrichReviewResult(result);
+      let findingReports=null; try{findingReports=emitFindingReports(result,path.join(identityDir,'findings','review-'+crypto.createHash('sha256').update(name).digest('hex').slice(0,12)),{target:name,sourceLabel:'seatbelt-review'}).index;}catch{findingReports=null;}
       feed('file-review',`Sandbox review of ${name}: ${result.disposition}, danger ${result.risk.level}. `+(result.execution?.attempted?(result.execution.timedOut?'The binary was run in the sealed execution sandbox and stopped at the time cap.':'The binary was also run in the sealed execution sandbox (exit '+result.execution.exitCode+').'):'Uploaded content was not executed.'));
-      return json(res,200,{ok:true,review:result,headroom});
+      return json(res,200,{ok:true,review:result,headroom,findingReports});
     }finally{upload.fill(0);for(const chunk of chunks)chunk.fill(0);device?.start('resume');}
   }
   if(req.method==='POST'&&url.pathname==='/api/review/link') {
@@ -1168,8 +1170,9 @@ async function api(req, res, url) {
       }catch(error){toolActivity(run,target,'source-scan','armor-scan','failed','Analysis did not complete.');throw error;}
     });}finally{toolRunOrder.delete(run);}
     const {rea,cls,record}=result;
+    let findingReports = null; try { findingReports = emitFindingReports({ record, rea }, path.join(identityDir, 'findings', run), { target: path.basename(target), sourceLabel: 'dashboard-scan' }).index; } catch { findingReports = null; }
     feed('scan', `Scanned ${path.basename(target)}: Armor ${record.verdict}, REA ${rea.verdict}`, { run, path: target, class: cls, verdict: record.verdict, rea: rea.verdict });
-    return json(res, 200, { ok: true, class: cls, record, rea });
+    return json(res, 200, { ok: true, class: cls, record, rea, findingReports });
   }
   if (req.method === 'POST' && url.pathname === '/api/clean') {
     try { await account.verifyAccess(); } catch (error) { return json(res, account.state().authenticated ? 403 : 401, { ok: false, error: error.message || 'Sign in with your verified account first.' }); }
