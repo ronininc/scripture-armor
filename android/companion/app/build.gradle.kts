@@ -12,10 +12,9 @@ android {
         applicationId = "org.ronininc.scripturearmor.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.4.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     externalNativeBuild {
@@ -29,6 +28,7 @@ android {
 
     buildTypes {
         release {
+            ndk { abiFilters += listOf("arm64-v8a") }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -36,6 +36,8 @@ android {
             )
         }
         debug {
+            // x86_64 is required by the isolated CI Android emulator; release remains ARM64-only.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
             isDebuggable = true
         }
     }
