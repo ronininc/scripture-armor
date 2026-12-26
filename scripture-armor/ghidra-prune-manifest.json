@@ -180,6 +180,66 @@
       "bytes": 1878533,
       "path": "Ghidra/Framework/Pty/lib/jna-5.14.0.jar",
       "reason": "Carries two Darwin jnidispatch natives inside the jar (darwin-aarch64, darwin-x86-64) \u2014 the 'jna jars' of the 2026-11-05 INVALID log's archive pile. JNA backs the Pty terminal module, which headless import analysis never executes. (jna-platform-5.14.0.jar carries no native entries and is retained.) Found by the Route B residual archive scan."
+    },
+    {
+      "bytes": 2869273,
+      "path": "Ghidra/Features/PDB",
+      "reason": "PDB loader and Microsoft symbol-server client. Headless ScriptureScan does not fetch remote PDB symbols; leaving this module in the payload keeps a dormant network surface."
+    },
+    {
+      "bytes": 271573,
+      "path": "Ghidra/Features/MicrosoftCodeAnalyzer",
+      "reason": "Microsoft demangler/analyzer companion used with PDB workflows. Unused by ScriptureScan headless export."
+    },
+    {
+      "bytes": 451,
+      "path": "Ghidra/Configurations/Public_Release/data/PDB_SYMBOL_SERVER_URLS.pdburl",
+      "reason": "Public PDB symbol-server URL list. Residual network configuration; stripped so a retained analyzer cannot consult it."
+    },
+    {
+      "bytes": 960,
+      "path": "Ghidra/Configurations/Public_Release/data/DWARF.debuginfod_urls",
+      "reason": "debuginfod URL list for DWARF symbol fetch. Residual network configuration unused by offline ScriptureScan."
+    },
+    {
+      "bytes": 1818,
+      "path": "support/ghidraDebug",
+      "reason": "Debug launcher; headless REA uses support/analyzeHeadless only."
+    },
+    {
+      "bytes": 1596,
+      "path": "support/bsim",
+      "reason": "BSim launcher for the already-pruned BSim module."
+    },
+    {
+      "bytes": 848,
+      "path": "support/bsim_ctl",
+      "reason": "BSim control wrapper for the already-pruned BSim module."
+    },
+    {
+      "bytes": 1313,
+      "path": "support/pyghidraRun",
+      "reason": "PyGhidra launcher; ScriptureScan is a Java script and never starts PyGhidra."
+    },
+    {
+      "bytes": 1284,
+      "path": "support/updateServerAllowList",
+      "reason": "Update-server allow-list helper; unused by offline headless analysis."
+    },
+    {
+      "bytes": 9474,
+      "path": "support/GhidraGo",
+      "reason": "GhidraGo launcher for the already-pruned GhidraGo module."
+    },
+    {
+      "bytes": 57812,
+      "path": "support/gradle",
+      "reason": "Bundled Gradle wrapper tree; references services.gradle.org and is unused by headless analysis."
+    },
+    {
+      "bytes": 1495,
+      "path": "support/jshellRun",
+      "reason": "JShell launcher; unused by ScriptureScan."
     }
   ],
   "denyIfPresent": [
@@ -194,6 +254,30 @@
     {
       "path": "Ghidra/Features/FileFormats/build",
       "reason": "gradle buildNatives output; the lzfse native's runtime copy lives under Ghidra/Features/FileFormats/os/ after the sheet's build/os copy \u2014 build/ is a duplicate of a native named in the 2026-11-05 notarization INVALID log."
+    },
+    {
+      "path": "support/ghidraGo",
+      "reason": "Lower-case GhidraGo launcher variant; stripped when present."
+    },
+    {
+      "path": "support/ghidraDebug.bat",
+      "reason": "Windows twin of support/ghidraDebug."
+    },
+    {
+      "path": "support/bsim.bat",
+      "reason": "Windows twin of support/bsim."
+    },
+    {
+      "path": "support/pyghidraRun.bat",
+      "reason": "Windows twin of support/pyghidraRun."
+    },
+    {
+      "path": "support/updateServerAllowList.bat",
+      "reason": "Windows twin of support/updateServerAllowList."
+    },
+    {
+      "path": "support/jshellRun.bat",
+      "reason": "Windows twin of support/jshellRun."
     }
   ],
   "ghidraVersion": "12.2",

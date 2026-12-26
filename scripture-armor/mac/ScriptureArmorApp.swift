@@ -226,6 +226,26 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     throw NSError(domain: "ScriptureArmor", code: 3, userInfo: [NSLocalizedDescriptionKey: "A part of Scripture Armor is missing. Download it again from ronininc.org, then reopen it."])
   }
 
+  private func scrubbedDashboardEnvironment(_ bundled: [String: String]) -> [String: String] {
+    // Drop inherited JVM, Ghidra, and loader-injection variables, then pin
+    // PATH to the bundled JDK so launch.sh cannot pick a host java.
+    var env = ProcessInfo.processInfo.environment
+    let drop: Set<String> = [
+      "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "CLASSPATH",
+      "GHIDRA_JAVA_OPTIONS", "GHIDRA_HEADLESS_JAVA_OPTIONS", "DEBUG_ADDRESS",
+      "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT"
+    ]
+    for key in Array(env.keys) {
+      if drop.contains(key) || key.hasPrefix("DYLD_") || key.hasPrefix("LD_") {
+        env.removeValue(forKey: key)
+      }
+    }
+    let jdkBin = Bundle.main.resourceURL!.appendingPathComponent("armor/tools/jdk/bin").path
+    env["PATH"] = jdkBin + ":/usr/bin:/bin:/usr/sbin:/sbin"
+    for (key, value) in bundled { env[key] = value }
+    return env
+  }
+
   private func startDashboard() throws {
     let script = try bundled("armor/dashboard.mjs")
     let logURL = try serviceLogURL()
@@ -242,15 +262,16 @@ private final class ArmorApp: NSObject, NSApplicationDelegate, WKNavigationDeleg
     process.currentDirectoryURL = script.deletingLastPathComponent()
     process.standardOutput = logHandle
     process.standardError = logHandle
-    process.environment = ProcessInfo.processInfo.environment.merging([
+    process.environment = scrubbedDashboardEnvironment([
       "SCRIPTURE_ARMOR_NATIVE_REVIEW_TOKEN": nativeReviewToken,
       "SCRIPTURE_ARMOR_VERSION": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0",
+      "SCRIPTURE_ARMOR_PRODUCT_MODE": "1",
       "SCRIPTURE_GHIDRA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/ghidra").path,
       "GHIDRA_HEADLESS_MAXMEM": "512M",
       "_JAVA_OPTIONS": "-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1",
       "GHIDRA_HEADLESS_JAVA_OPTIONS": "-XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1",
       "JAVA_HOME": Bundle.main.resourceURL!.appendingPathComponent("armor/tools/jdk").path
-    ]) { _, bundled in bundled }
+    ])
     process.terminationHandler = { [weak self] task in
       DispatchQueue.main.async {
         guard let self, NSApp.isRunning else { return }

@@ -15,7 +15,7 @@ export const SOURCE_COMPONENTS = [
   'refit-net.mjs', 'package.json', 'README.md', 'FORMAT.md', 'LICENSE',
   'product-paths.mjs', 'product.json', 'vault-paths.mjs', 'prerequisite-readiness.mjs', 'daemon-transport.mjs',
   'installation-metadata.mjs', 'protection-status.mjs', 'analysis-runtime.mjs',
-  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'scan-capacity.mjs', 'run-program-controls.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'cell-seccomp.py', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
+  'protection-feed.mjs', 'agnostic-review.mjs', 'format-inspect.mjs', 'review-worker.mjs', 'review-presentation.mjs', 'review-intake.mjs', 'scan-capacity.mjs', 'run-program-controls.mjs', 'repository-review.mjs', 'repository-stream.mjs', 'review-controls.mjs', 'brain-controls.mjs', 'brain-picker-binding.mjs', 'review-ejection.mjs', 'web-test-findings.mjs', 'compliance-report.mjs', 'sandbox-review.mjs', 'sandbox-execute.mjs', 'sandbox-review-linux.mjs', 'linux-review-inner.sh', 'linux-scan-inner.sh', 'linux-scan-seccomp.py', 'cell-seccomp.py', 'device-protection.mjs', 'device-scan-roots.json', 'key-transition.mjs', 'retired-key-recovery.mjs', 'rotation-candidate.mjs',
   'dns-shield.mjs', 'dns-shield', 'dns-profiles', 'ghidra-scripts', 'mac', 'linux', 'windows', 'ui',
   'ghidra-prune-manifest.json', 'bundle-exclude-manifest.json', 'bundle-allowlist.json', 'fixtures/upx-tamper',
   // Shield-Builder layer: scan.mjs loads its detector rule pack from
@@ -221,6 +221,8 @@ export function buildStandalone(args = process.argv.slice(2)) {
       fs.rmSync(jmodsDir, { recursive: true, force: true });
       console.log('jdk jmods stripped from the staged payload (archive-sealed binaries cannot be notarized)');
     }
+    const jdkStrip = stripUnusedJdkBinaries(path.join(out, 'tools', 'jdk'));
+    console.log(`jdk listener/server binaries stripped: ${jdkStrip.removed.join(', ') || 'none present'}`);
     // Homebrew OpenJDK ships in-tree symlinks (legal/*/LICENSE and others).
     // The pre-sign walk rejects every symlink, so a macOS app build replaces
     // an in-tree link with a regular copy and aborts if one points outside
@@ -244,6 +246,18 @@ export function buildStandalone(args = process.argv.slice(2)) {
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
   if (flavor === 'full' && !records.some((r) => /(^|\/)support\/analyzeHeadless(\.bat)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged Ghidra analyzeHeadless missing');
   if (flavor === 'full' && !records.some((r) => /(^|\/)tools\/jdk\/bin\/java(\.exe)?$/.test(r.path) && r.size > 0)) throw new Error('release refused: packaged JDK java missing');
+  if (flavor === 'full') {
+    for (const name of UNUSED_JDK_BINARIES) {
+      if (records.some((r) => r.path === `tools/jdk/bin/${name}` || r.path === `tools/jdk/bin/${name}.exe`)) {
+        throw new Error('release refused: unused JDK listener/server binary still packaged: ' + name);
+      }
+    }
+    for (const rel of STRIPPED_GHIDRA_SURFACES) {
+      if (records.some((r) => r.path === `tools/ghidra/${rel}` || r.path.startsWith(`tools/ghidra/${rel}/`))) {
+        throw new Error('release refused: dormant Ghidra surface still packaged: ' + rel);
+      }
+    }
+  }
   const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.4.1', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), ...(packageProfile ? { packageProfile } : {}), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   writeBuildAttestation(out);
@@ -878,6 +892,37 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
     offlineStager.stageOfflineAnalyzerInstallerComponent(path.join(out, 'installer-components'));
   }
   return { omittedOptional };
+}
+
+export const UNUSED_JDK_BINARIES = Object.freeze(['rmiregistry', 'jwebserver', 'jstatd', 'jdb']);
+export const STRIPPED_GHIDRA_SURFACES = Object.freeze([
+  'Ghidra/Features/PDB',
+  'Ghidra/Features/MicrosoftCodeAnalyzer',
+  'Ghidra/Configurations/Public_Release/data/PDB_SYMBOL_SERVER_URLS.pdburl',
+  'Ghidra/Configurations/Public_Release/data/DWARF.debuginfod_urls',
+  'support/ghidraDebug',
+  'support/bsim',
+  'support/bsim_ctl',
+  'support/pyghidraRun',
+  'support/updateServerAllowList',
+  'support/GhidraGo',
+  'support/ghidraGo',
+  'support/gradle',
+  'support/jshellRun',
+]);
+
+export function stripUnusedJdkBinaries(jdkHome) {
+  const removed = [];
+  const bin = path.join(jdkHome, 'bin');
+  for (const name of UNUSED_JDK_BINARIES) {
+    for (const file of [path.join(bin, name), path.join(bin, name + '.exe')]) {
+      if (!fs.existsSync(file)) continue;
+      fs.rmSync(file, { force: true });
+      if (fs.existsSync(file)) throw new Error('release refused: failed to strip unused JDK binary: ' + file);
+      removed.push(path.basename(file));
+    }
+  }
+  return { removed };
 }
 
 export function loadGhidraPruneManifest(manifestPath = path.join(HERE, 'ghidra-prune-manifest.json')) {

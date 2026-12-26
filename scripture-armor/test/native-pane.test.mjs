@@ -56,6 +56,10 @@ test('macOS release builder packages the approved crest as the application icon'
 test('the app brings its own Node, so nothing has to be installed first', () => {
   const app = fs.readFileSync(path.join(ROOT, 'mac', 'ScriptureArmorApp.swift'), 'utf8'), build = fs.readFileSync(path.join(ROOT, 'mac', 'build-native-app.sh'), 'utf8');
   assert.ok(app.includes('Contents/Helpers/node'), 'the app starts the Node inside it');
+  assert.match(app, /scrubbedDashboardEnvironment/);
+  assert.match(app, /DYLD_/);
+  assert.match(app, /JAVA_TOOL_OPTIONS/);
+  assert.match(app, /armor\/tools\/jdk\/bin/);
   assert.ok(!app.includes('/bin/node"'), 'a Node found on the Mac is never run in its place');
   assert.equal(build.match(/--macho "Contents\/Helpers\/node"/g)?.length, 2, 'both records that signing checks name it');
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-app-')), 'Scripture Armor.app');

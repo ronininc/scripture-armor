@@ -147,8 +147,14 @@ if [ -n "${SCRIPTURE_SIGN_IDENTITY:-}" ]; then
   NODE_ENTITLEMENTS=$(mktemp "${TMPDIR:-/tmp}/scripture-armor-node-entitlements.XXXXXX")
   # JDK executables need JIT, unsigned executable memory, library-validation
   # off (the JVM maps its own libs), and allow-dyld-environment-variables
-  # because the OpenJDK launcher re-execs with DYLD_LIBRARY_PATH. Nothing
-  # else gets the dyld entitlement. A bundled node binary gets JIT only.
+  # because the OpenJDK/Adoptium launcher re-execs with DYLD_LIBRARY_PATH
+  # to find libjli/libjvm. Removing that entitlement on macOS would stop
+  # the bundled JDK from starting under the hardened runtime; this build
+  # therefore keeps it on tools/jdk executables only. Inheritance of
+  # attacker-controlled DYLD_* is blocked separately: ScriptureArmorApp
+  # and scan.mjs scrub every DYLD_* variable before the dashboard or
+  # Ghidra is spawned, and PATH is pinned to the bundled JDK bin.
+  # Nothing else gets the dyld entitlement. A bundled node binary gets JIT only.
   cat > "$JDK_ENTITLEMENTS" <<'ENTXML'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">

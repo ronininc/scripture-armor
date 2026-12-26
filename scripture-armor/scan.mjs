@@ -459,11 +459,25 @@ const INPUT_FNS = new Set(RULE_PACK.binary.input_fns);
 // PLATFORM SEAM (packaging requirement, 2026-10-24): engine discovery
 // tries, in order — owner policy, environment, a BUNDLED layout relative
 // to this file (where per-platform installers will ship the engine:
-// <app>/tools/ghidra_*, <app>/../tools/ghidra_*), then this development
-// sandbox's ~/workspace/tools. The launcher and java binary names are
-// the only platform-switched strings, isolated here.
+// <app>/tools/ghidra_*, <app>/../tools/ghidra_*). Development checkouts
+// may also look under ~/workspace/tools. Product/packaged mode never
+// discovers that untrusted home tree. The launcher and java binary names
+// are the only platform-switched strings, isolated here.
 const HEADLESS_NAME = process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless';
 const JAVA_BIN = process.platform === 'win32' ? 'java.exe' : 'java';
+const LINUX_SCAN_INNER = path.join(HERE, 'linux-scan-inner.sh');
+const LINUX_SCAN_SECCOMP = path.join(HERE, 'linux-scan-seccomp.py');
+const ENGINE_ENV_DROP = new Set([
+  'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'CLASSPATH',
+  'GHIDRA_JAVA_OPTIONS', 'GHIDRA_HEADLESS_JAVA_OPTIONS', 'DEBUG_ADDRESS',
+  'LD_PRELOAD', 'LD_LIBRARY_PATH', 'LD_AUDIT',
+]);
+const ARMOR_JAVA_OPTIONS = '-Xmx512m -XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1';
+const ARMOR_HEADLESS_JAVA_OPTIONS = '-XX:ActiveProcessorCount=1 -XX:ParallelGCThreads=1';
+
+export function productMode() {
+  return process.env.SCRIPTURE_ARMOR_PRODUCT_MODE === '1' || fs.existsSync(path.join(HERE, 'BUNDLE.json'));
+}
 
 function ghidraHomesIn(dir, acc) {
   try {
@@ -487,7 +501,7 @@ export function findGhidra(policy) {
   if (process.env.SCRIPTURE_GHIDRA_HOME) candidates.push(process.env.SCRIPTURE_GHIDRA_HOME);
   ghidraHomesIn(path.join(HERE, 'tools'), candidates);
   ghidraHomesIn(path.join(HERE, '..', 'tools'), candidates);
-  ghidraHomesIn(path.join(os.homedir(), 'workspace', 'tools'), candidates);
+  if (!productMode()) ghidraHomesIn(path.join(os.homedir(), 'workspace', 'tools'), candidates);
   for (const home of candidates) {
     const headless = path.join(home, 'support', HEADLESS_NAME);
     if (fs.existsSync(headless)) return { home, headless };
@@ -505,13 +519,40 @@ export function findJdk(policy) {
   // wanted 21. Probe both names — the engine check happens at launch.
   candidates.push(path.join(HERE, 'tools', 'jdk'));
   candidates.push(path.join(HERE, '..', 'tools', 'jdk25'));
-  candidates.push(path.join(os.homedir(), 'workspace', 'tools', 'jdk25'));
   candidates.push(path.join(HERE, '..', 'tools', 'jdk21'));
-  candidates.push(path.join(os.homedir(), 'workspace', 'tools', 'jdk21'));
+  if (!productMode()) {
+    candidates.push(path.join(os.homedir(), 'workspace', 'tools', 'jdk25'));
+    candidates.push(path.join(os.homedir(), 'workspace', 'tools', 'jdk21'));
+  }
   for (const home of candidates) {
     if (home && fs.existsSync(path.join(home, 'bin', JAVA_BIN))) return home;
   }
   return null;
+}
+
+export function scrubEngineEnv(env = process.env, { jdkHome = null, home = null } = {}) {
+  const out = {};
+  for (const [key, value] of Object.entries(env || {})) {
+    if (ENGINE_ENV_DROP.has(key) || key.startsWith('DYLD_') || key.startsWith('LD_')) continue;
+    out[key] = value;
+  }
+  const jdk = jdkHome || out.JAVA_HOME || null;
+  if (jdk) {
+    out.JAVA_HOME = jdk;
+    const jdkBin = path.join(jdk, 'bin');
+    out.PATH = [jdkBin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(path.delimiter);
+  }
+  if (home) {
+    out.HOME = home;
+    out.TMPDIR = home;
+    out.XDG_CONFIG_HOME = home;
+  }
+  // Re-apply Armor's own bounded JVM options after dropping inherited ones.
+  // user.home is pinned because a mapped-root jail has no /root passwd home.
+  out._JAVA_OPTIONS = home ? `${ARMOR_JAVA_OPTIONS} -Duser.home=${home}` : ARMOR_JAVA_OPTIONS;
+  out.GHIDRA_HEADLESS_JAVA_OPTIONS = ARMOR_HEADLESS_JAVA_OPTIONS;
+  out.GHIDRA_HEADLESS_MAXMEM = out.GHIDRA_HEADLESS_MAXMEM || '512M';
+  return out;
 }
 
 function ghidraVersion(home) {
@@ -523,31 +564,122 @@ function ghidraVersion(home) {
   return `ghidra ${path.basename(home)}`;
 }
 
-// Ghidra, Java and UPX read the owner's files, so they run with no network.
-// Ghidra looks up this computer's name on every start and can be configured to
-// fetch debug symbols from public servers; neither may happen here. With no OS
-// way to cut the network the engine is refused. `parentSandboxed` is only for
-// review-worker.mjs, whose own OS sandbox already denies the network and does
-// not allow a second one inside it.
-export function offlineCommand(cmd, args, { platform = process.platform, exists = fs.existsSync, uid = process.getuid?.(), parentSandboxed = false } = {}) {
-  if (parentSandboxed) return [cmd, ...args];
-  if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) return ['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', cmd, ...args];
-  if (platform === 'linux' && exists('/usr/bin/unshare')) return ['/usr/bin/unshare', ...(uid === 0 ? [] : ['--map-root-user']), '--net', '--', cmd, ...args];
+function engineOfflineUnavailable() {
   const e = new Error('ENGINE_OFFLINE_UNAVAILABLE: this system has no way to run the analysis engine without a network; the scan was not run');
   e.code = 'ENGINE_OFFLINE_UNAVAILABLE';
-  throw e;
+  return e;
 }
 
-export function spawnEngine(cmd, args, { timeoutMs, env, cwd, parentSandboxed = false }) {
-  const [bin, ...argv] = offlineCommand(cmd, args, { parentSandboxed });
+function realExisting(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+}
+
+export function engineConfinement({ cmd, cwd, env = {}, extraRead = [], extraWrite = [] } = {}) {
+  const read = new Set();
+  const write = new Set();
+  const addRead = (p) => {
+    if (!p) return;
+    const abs = path.resolve(p);
+    read.add(abs);
+    read.add(realExisting(abs));
+  };
+  const addWrite = (p) => {
+    if (!p) return;
+    const abs = path.resolve(p);
+    write.add(abs);
+    write.add(realExisting(abs));
+  };
+  if (cmd) {
+    addRead(cmd);
+    addRead(path.dirname(cmd));
+  }
+  const work = cwd || process.cwd();
+  addRead(work);
+  addWrite(work);
+  addRead(HERE);
+  addRead(path.join(HERE, 'ghidra-scripts'));
+  if (env.JAVA_HOME) addRead(env.JAVA_HOME);
+  if (env.SCRIPTURE_GHIDRA_HOME) addRead(env.SCRIPTURE_GHIDRA_HOME);
+  addRead(process.execPath);
+  addRead(path.dirname(process.execPath));
+  for (const p of extraRead) addRead(p);
+  for (const p of extraWrite) addWrite(p);
+  return { readRoots: [...read], writeRoots: [...write], cwd: path.resolve(work) };
+}
+
+export function macEnginePolicy(confinement) {
+  const q = (value) => JSON.stringify(value);
+  const read = confinement.readRoots || [];
+  const write = confinement.writeRoots || [];
+  return `(version 1)(deny default)
+(import "dyld-support.sb")
+(allow syscall*) (allow mach-bootstrap) (allow system-fcntl)
+(allow sysctl-read) (allow process-fork) (allow process-info* (target self))
+(allow signal) (allow ipc-posix-shm)
+(allow file-read-metadata) (allow file-map-executable)
+(allow mach-lookup (global-name "com.apple.system.logger"))
+(deny network*)
+(deny network-outbound) (deny network-inbound)
+(deny system-socket)
+(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/bin") (subpath "/sbin") (subpath "/Library") (subpath "/private/var/db") (subpath "/private/etc") (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom") (literal "/dev/zero") ${read.map((p) => `(subpath ${q(p)})`).join(' ')})
+(allow file-write* (literal "/dev/null") ${write.map((p) => `(subpath ${q(p)})`).join(' ')})
+(allow process-exec (subpath "/bin") (subpath "/usr/bin") (subpath "/usr/sbin") (subpath "/sbin") ${read.map((p) => `(subpath ${q(p)})`).join(' ')})`;
+}
+
+// Ghidra, Java and UPX read the owner's files, so they run with no network
+// and a deny-default filesystem jail. Ghidra looks up this computer's name
+// on every start and can be configured to fetch debug symbols from public
+// servers; neither may happen here. With no OS way to confine the engine
+// the scan is refused. `parentSandboxed` is only for review-worker.mjs,
+// whose own OS sandbox already denies the network and does not allow a
+// second one inside it.
+export function offlineCommand(cmd, args, { platform = process.platform, exists = fs.existsSync, uid = process.getuid?.(), parentSandboxed = false, confinement = null, jailDir = null } = {}) {
+  if (parentSandboxed) return [cmd, ...args];
+  const box = confinement || engineConfinement({ cmd, cwd: process.cwd(), env: process.env });
+  if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) {
+    return ['/usr/bin/sandbox-exec', '-p', macEnginePolicy(box), cmd, ...args];
+  }
+  if (platform === 'linux' && exists('/usr/bin/unshare') && exists(LINUX_SCAN_INNER) && exists(LINUX_SCAN_SECCOMP) && exists('/usr/bin/python3')) {
+    const jail = jailDir || os.tmpdir();
+    const unshareArgs = ['--mount', '--net', '--pid', '--fork', '--kill-child=SIGKILL', '--propagation', 'private'];
+    if (uid !== 0) unshareArgs.unshift('--user', '--map-root-user');
+    return ['/usr/bin/unshare', ...unshareArgs, '/bin/sh', LINUX_SCAN_INNER, jail, String(box.readRoots.length), ...box.readRoots, String(box.writeRoots.length), ...box.writeRoots, '--', cmd, ...args];
+  }
+  throw engineOfflineUnavailable();
+}
+
+export function spawnEngine(cmd, args, { timeoutMs, env, cwd, parentSandboxed = false, extraRead = [], extraWrite = [] }) {
+  const work = cwd || process.cwd();
+  const scrubbed = parentSandboxed ? (env || process.env) : scrubEngineEnv(env || process.env, { jdkHome: env?.JAVA_HOME || null, home: work });
+  let jailDir = null;
+  if (!parentSandboxed && process.platform === 'linux') {
+    jailDir = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-scan-jail-'));
+    fs.chmodSync(jailDir, 0o700);
+  }
+  let wrapped;
+  try {
+    wrapped = offlineCommand(cmd, args, {
+      parentSandboxed,
+      confinement: engineConfinement({ cmd, cwd: work, env: scrubbed, extraRead, extraWrite }),
+      jailDir,
+    });
+  } catch (e) {
+    if (jailDir) try { fs.rmSync(jailDir, { recursive: true, force: true }); } catch {}
+    throw e;
+  }
+  const [bin, ...argv] = wrapped;
   return new Promise((resolve) => {
-    const proc = spawn(bin, argv, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const proc = spawn(bin, argv, { env: scrubbed, cwd: work, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '', timedOut = false;
+    const finish = (result) => {
+      if (jailDir) try { fs.rmSync(jailDir, { recursive: true, force: true }); } catch {}
+      resolve(result);
+    };
     proc.stdout.on('data', (d) => { out += d; if (out.length > 4 * 1024 * 1024) out = out.slice(-4 * 1024 * 1024); });
     proc.stderr.on('data', (d) => { err += d; if (err.length > 4 * 1024 * 1024) err = err.slice(-4 * 1024 * 1024); });
     const timer = setTimeout(() => { timedOut = true; try { proc.kill('SIGKILL'); } catch {} }, timeoutMs);
-    proc.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, out, err: err + String(e), timedOut }); });
-    proc.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err, timedOut }); });
+    proc.on('error', (e) => { clearTimeout(timer); finish({ code: -1, out, err: err + String(e), timedOut }); });
+    proc.on('close', (code) => { clearTimeout(timer); finish({ code, out, err, timedOut }); });
   });
 }
 
@@ -595,8 +727,8 @@ export async function runGhidraExporter(targetAbs, { policy, storeDir, parentSan
     fs.mkdirSync(path.join(work, 'proj'), { recursive: true });
     const obsPath = path.join(work, 'observations.json');
     const scriptDir = path.join(HERE, 'ghidra-scripts');
-    const env = { ...process.env };
-    if (jdk) env.JAVA_HOME = jdk;
+    const env = scrubEngineEnv(process.env, { jdkHome: jdk, home: work });
+    if (gh.home) env.SCRIPTURE_GHIDRA_HOME = gh.home;
     const caps = exporterCaps(policy);
     const res = await spawnEngine(gh.headless, [
       path.join(work, 'proj'), 'ScanProj',
@@ -898,7 +1030,7 @@ async function tryUnpackWithUpx(targetAbs, upxBin, { policy, storeDir, parentSan
     const out = path.join(work, 'unpacked.bin');
     fs.copyFileSync(targetAbs, copy);
     const timeoutMs = Math.min(policy?.scan?.timeout_s ?? 600, 300) * 1000;
-    const res = await spawnEngine(upxBin, ['-d', '-o', out, copy], { timeoutMs, env: { ...process.env }, cwd: work, parentSandboxed });
+    const res = await spawnEngine(upxBin, ['-d', '-o', out, copy], { timeoutMs, env: scrubEngineEnv(process.env, { home: work }), cwd: work, parentSandboxed });
     if (res.code !== 0 || !fs.existsSync(out) || fs.statSync(out).size === 0) {
       const tail = (res.err || res.out || '').trim().split('\n').filter(Boolean).slice(-2).join(' ');
       return { error: `upx -d exited ${res.code}${tail ? `: ${tail.slice(0, 300)}` : ''}`, cleanup };
