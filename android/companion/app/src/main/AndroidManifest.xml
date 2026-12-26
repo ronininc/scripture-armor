@@ -20,7 +20,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize">
             <!-- Ronin Launcher on this phone can hand over a pairing link. The owner still confirms it here. -->
             <intent-filter>

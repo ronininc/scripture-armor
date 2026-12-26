@@ -1,173 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/mainScroll"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/glass_back"
-    android:clipToPadding="false"
-    android:fillViewport="true"
-    android:scrollbars="vertical">
+    android:orientation="vertical">
 
+    <!-- Fixed compact application bar. System/cutout/IME insets are applied to mainRoot. -->
     <LinearLayout
+        android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingStart="@dimen/companion_screen_gutter"
-        android:paddingTop="@dimen/companion_content_top"
+        android:paddingTop="6dp"
         android:paddingEnd="@dimen/companion_screen_gutter"
-        android:paddingBottom="@dimen/companion_content_bottom">
+        android:paddingBottom="6dp">
 
         <ImageView
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:layout_gravity="center_horizontal"
-            android:contentDescription="@string/brand"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
             android:src="@drawable/crest_silver" />
 
         <TextView
-            android:layout_width="match_parent"
+            android:id="@+id/brandTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:letterSpacing="0.22"
-            android:text="@string/brand"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="@string/brand_compact"
             android:textColor="@color/white"
-            android:textSize="@dimen/companion_title_size"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="match_parent"
+        <Button
+            android:id="@+id/sectionMenu"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:letterSpacing="0.24"
-            android:text="@string/subtitle"
-            android:textColor="@color/gold"
-            android:textSize="12sp" />
+            android:minWidth="64dp"
+            android:minHeight="@dimen/companion_touch_min"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/menu_label"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+    </LinearLayout>
 
-        <TextView
-            android:id="@+id/statusLine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Ready"
-            android:textColor="@color/gold"
-            android:textSize="14sp" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/line" />
+
+    <!-- Only section contents scroll; the menu remains reachable even with a long report. -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/mainScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="true"
+        android:fillViewport="true"
+        android:scrollbars="vertical"
+        android:scrollbarSize="2dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/glass_bar"
-            android:orientation="horizontal"
-            android:padding="4dp">
+            android:orientation="vertical"
+            android:paddingStart="@dimen/companion_screen_gutter"
+            android:paddingTop="12dp"
+            android:paddingEnd="@dimen/companion_screen_gutter"
+            android:paddingBottom="16dp">
 
             <TextView
-                android:id="@+id/tabCheck"
-                android:layout_width="0dp"
+                android:id="@+id/sectionTitle"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/tab_line"
-                android:gravity="center"
-                android:minHeight="@dimen/companion_touch_min"
+                android:accessibilityHeading="true"
                 android:text="@string/tab_check"
-                android:textSize="13sp"
+                android:textColor="@color/white"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tabMacs"
-                android:layout_width="0dp"
+                android:id="@+id/statusLine"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/tab_line"
-                android:gravity="center"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/tab_macs"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tabPhoto"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/tab_line"
-                android:gravity="center"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/tab_photo"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tabTools"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/tab_line"
-                android:gravity="center"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/tab_tools"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:layout_marginTop="6dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/gold"
+                android:textSize="14sp"
+                android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/pageCheck"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/glass_card"
-            android:padding="18dp"
+            android:padding="14dp"
             android:orientation="vertical">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/check_intro"
-            android:textColor="@color/white"
-            android:textSize="15sp" />
+            android:text="@string/check_summary"
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
 
-        <TextView
+        <Button
+            android:id="@+id/sourceMenu"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:backgroundTint="@android:color/transparent"
+            android:textColor="@color/white"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/source_title"
-            android:textStyle="bold"
-            android:textColor="@color/white"
-            android:textSize="15sp" />
-
-        <RadioGroup
-            android:id="@+id/sourceGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <RadioButton
-                android:id="@+id/sourceApp"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/source_app"
-                android:textColor="@color/white" />
-
-            <RadioButton
-                android:id="@+id/sourceRepo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/source_repo"
-                android:textColor="@color/white" />
-
-            <RadioButton
-                android:id="@+id/sourceMac"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/companion_touch_min"
-                android:text="@string/source_mac"
-                android:textColor="@color/white" />
-        </RadioGroup>
+            android:layout_marginTop="8dp"
+            android:minHeight="@dimen/companion_touch_min"
+            android:gravity="start|center_vertical"
+            android:text="@string/source_app"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/chooseFiles"
@@ -181,11 +137,11 @@
             android:id="@+id/fileList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:lineSpacingExtra="3dp"
+            android:layout_marginTop="6dp"
+            android:lineSpacingExtra="2dp"
             android:text="@string/no_files"
-            android:textColor="@color/white"
-            android:textSize="15sp" />
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
 
         <Button
             android:id="@+id/checkFiles"
@@ -202,7 +158,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="3dp"
-            android:text="@string/check_note"
+            android:visibility="gone"
+            android:accessibilityLiveRegion="polite"
             android:textIsSelectable="true"
             android:textColor="@color/white"
             android:textSize="15sp" />
@@ -220,19 +177,28 @@
 
         <LinearLayout
             android:id="@+id/pageMacs"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/glass_card"
-            android:padding="18dp"
+            android:padding="14dp"
             android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nodeStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/no_nodes_compact"
+            android:textColor="@color/gold"
+            android:textSize="14sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:lineSpacingExtra="3dp"
-            android:text="@string/lan_only"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/lan_summary"
             android:textColor="@color/dim"
             android:textSize="14sp" />
 
@@ -280,6 +246,20 @@
             android:minHeight="@dimen/companion_button_min"
             android:text="@string/scan_qr" />
 
+        <Button
+            android:id="@+id/manualPairToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/show_manual_pair"
+            android:textAllCaps="false"
+            android:minHeight="@dimen/companion_touch_min" />
+
+        <LinearLayout
+            android:id="@+id/manualPairFields"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
         <EditText
             android:id="@+id/hostField"
             android:layout_width="match_parent"
@@ -318,13 +298,16 @@
 
         </LinearLayout>
 
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/pagePhoto"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/glass_card"
-            android:padding="18dp"
+            android:padding="14dp"
             android:orientation="vertical">
 
         <TextView
@@ -345,8 +328,18 @@
             android:minHeight="@dimen/companion_button_min"
             android:text="@string/capture_photo" />
 
+        <TextView
+            android:id="@+id/photoEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/no_photo"
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
+
         <ImageView
             android:id="@+id/preview"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="@dimen/companion_preview_height"
             android:layout_marginBottom="12dp"
@@ -357,6 +350,7 @@
 
         <Button
             android:id="@+id/uploadPhoto"
+            android:enabled="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="@dimen/companion_button_min"
@@ -366,11 +360,12 @@
 
         <LinearLayout
             android:id="@+id/pageTools"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/glass_card"
-            android:padding="18dp"
+            android:padding="14dp"
             android:orientation="vertical">
 
         <TextView
@@ -401,6 +396,7 @@
 
         <CheckBox
             android:id="@+id/humanGate"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -411,6 +407,7 @@
 
         <Button
             android:id="@+id/runAnalyzers"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:enabled="false"
@@ -419,14 +416,26 @@
 
         </LinearLayout>
 
+        <Button
+            android:id="@+id/logToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:minHeight="@dimen/companion_touch_min"
+            android:text="@string/show_activity"
+            android:textAllCaps="false"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/logView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="8dp"
             android:lineSpacingExtra="2dp"
             android:textColor="@color/dim"
             android:textIsSelectable="true"
-            android:textSize="13sp" />
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+            android:textSize="13sp"
+            android:visibility="gone" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>
