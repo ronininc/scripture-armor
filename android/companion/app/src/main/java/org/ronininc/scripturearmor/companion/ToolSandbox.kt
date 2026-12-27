@@ -87,6 +87,19 @@ object ToolSandbox {
         )
     }
 
+    /** One independently shareable, observation-only report per finding. No exploit execution or submission. */
+    fun individualReports(result: ReadResult): List<String> = result.findings.mapIndexed { index, finding ->
+        buildString {
+            appendLine("Scripture Armor — individual finding ${index + 1} of ${result.findings.size}")
+            appendLine("Ronin Inc · Hoid Dismas")
+            appendLine("Authorized, scan-only review; unconfirmed observation. No target mutation or exploit execution.")
+            appendLine("Severity (scanner estimate): ${finding.severity}")
+            appendLine("Location: ${finding.file}${if (finding.line > 0) ":${finding.line}" else " (line unknown)"}")
+            appendLine("Observation: ${finding.detail}")
+            appendLine("Review locally, confirm authorization and independently assess before reporting. No bounty or validation is guaranteed.")
+        }
+    }
+
     fun report(result: ReadResult, pack: ToolPack, files: List<String>): String = buildString {
         appendLine("Scripture Armor phone check")
         appendLine("${files.size} file(s), ${result.toolsRun} tools from ${pack.from}")
