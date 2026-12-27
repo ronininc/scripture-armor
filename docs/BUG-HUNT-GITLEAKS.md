@@ -272,11 +272,12 @@ the sealed sandbox. A Linux VM without uidmap cannot run Armor's sealed boxes, s
 this pass is still open until the owner runs it on a Mac:
 
 1. `node tools/blackhat-gitleaks/build-macos.mjs`
-2. `node tools/armor-bughunt-mcp/macos-smoke.mjs` (add `--keep` to keep files)
+2. `node tools/armor-bughunt-mcp/macos-smoke.mjs` (add `--keep` to keep files,
+   or `--with-relock` to test batch relock at the end)
 
 The script checks `armor_status` for Armor, Gitleaks and the macOS Seatbelt
 sandbox. It then runs `armor_bughunt_folder` on a synthetic temp fixture, makes
 locked drafts, adds test proof, runs dry-run batch unlock, unlocks by batch,
-checks the audit view, and runs batch export. It removes its temp folder on
-success, and keeps it and prints the path on failure. Relock by batch is not in
-the script; run it by hand if needed.
+checks the audit view, and runs batch export. With `--with-relock`, it also
+runs batch relock and checks the audit log and locked state. It removes its
+temp folder on success, and keeps it and prints the path on failure.

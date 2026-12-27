@@ -2,8 +2,8 @@
 // macOS smoke test for the Scripture Armor bug-hunt MCP server.
 // Runs the full flow on a synthetic local fixture:
 //   find flaws + Gitleaks -> locked drafts -> proof -> dry-run unlock ->
-//   batch unlock -> audit view -> batch export -> CSV summary.
-// Usage: node tools/armor-bughunt-mcp/macos-smoke.mjs [--keep]
+//   batch unlock -> audit view -> batch export -> CSV summary -> optional relock.
+// Usage: node tools/armor-bughunt-mcp/macos-smoke.mjs [--keep] [--with-relock]
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SERVER = path.join(HERE, 'server.mjs');
 const KEEP = process.argv.includes('--keep');
+const WITH_RELOCK = process.argv.includes('--with-relock');
 const TIMEOUT_SECONDS = Number(process.env.ARMOR_SMOKE_TIMEOUT_SECONDS) > 0 ? Number(process.env.ARMOR_SMOKE_TIMEOUT_SECONDS) : 180;
 
 if (process.platform !== 'darwin') {
@@ -183,6 +184,18 @@ async function main() {
       if (!fs.existsSync(item.output)) throw new Error(`Missing export file: ${item.output}`);
     }
     console.log(`macos-smoke: exported ${exported.exportedCount} report(s); summary ${exported.summaryFile}`);
+    if (WITH_RELOCK) {
+      console.log('macos-smoke: relocking with batch relock');
+      const relocked = await server.call('local_gitleaks_draft_relock_batch', { findingsDir: drafts, confirmed: true });
+      if (!(relocked.relockedCount >= 1)) {
+        throw new Error(`Batch relock did not relock a draft${relocked.errors?.length ? `: ${relocked.errors.map((item) => item.error).join(' ')}` : '.'}`);
+      }
+      const relockAudit = await server.call('local_gitleaks_draft_audit', { findingsDir: drafts });
+      if ((relockAudit.counts?.relock ?? 0) < 1) throw new Error('Audit log has no relock line after batch relock.');
+      const relockedReport = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+      if (relockedReport.status !== 'locked' || relockedReport.locked !== true) throw new Error('Draft is not locked after batch relock.');
+      console.log(`macos-smoke: relocked ${relocked.relockedCount} draft(s); audit relock lines ${relockAudit.counts.relock}`);
+    }
     console.log('MACOS SMOKE TEST PASSED');
     passed = true;
   } finally {
