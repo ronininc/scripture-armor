@@ -84,14 +84,14 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the thirteen bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the fifteen bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_export', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_batch', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -117,6 +117,11 @@ test('initialize, ping and tools/list expose the thirteen bug-hunt tools', async
     assert.match(doUnlock.description, /never submits/);
     const relock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_relock');
     assert.deepEqual(relock.inputSchema.required, ['file', 'confirmed']);
+    const exportTool = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_export');
+    assert.deepEqual(exportTool.inputSchema.required, ['file']);
+    assert.deepEqual(exportTool.inputSchema.properties.format.enum, ['hackerone']);
+    const batch = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_unlock_batch');
+    assert.deepEqual(batch.inputSchema.required, ['findingsDir', 'confirmed']);
     const cancel = list.result.tools.find((t) => t.name === 'armor_cancel_job');
     assert.deepEqual(cancel.inputSchema.required, ['jobId']);
     const unknown = await s.rpc('nope/method', {});
@@ -922,6 +927,131 @@ test('local_gitleaks_draft_unlock_check flags proof text that looks like a secre
     assert.match(unlock.text, /contains a secret/);
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'locked');
     assert.equal(fs.existsSync(path.join(dir, 'unlock-audit.jsonl')), false);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_export writes HackerOne-style Markdown for an unlocked draft only', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const entry = made.json.reports[0];
+    const file = path.join(dir, entry.json);
+    const locked = await s.call('local_gitleaks_draft_export', { file });
+    assert.equal(locked.isError, true);
+    assert.match(locked.text, /not unlocked/);
+
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const unlocked = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(unlocked.isError, false, unlocked.text);
+
+    const badFormat = await s.call('local_gitleaks_draft_export', { file, format: 'other' });
+    assert.equal(badFormat.isError, true);
+    assert.match(badFormat.text, /format must be hackerone/);
+    const exported = await s.call('local_gitleaks_draft_export', { file });
+    assert.equal(exported.isError, false, exported.text);
+    assert.equal(exported.json.tool, 'local_gitleaks_draft_export');
+    assert.equal(exported.json.format, 'hackerone');
+    assert.equal(exported.json.output, path.join(dir, `${path.basename(file, '.json')}.hackerone.md`));
+    assert.equal(exported.json.id, entry.id);
+    assert.equal(exported.json.bytes > 0, true);
+    assert.match(exported.json.note, /Nothing was submitted/);
+    const text = fs.readFileSync(exported.json.output, 'utf8');
+    assert.match(text, /^# /);
+    assert.match(text, /## Summary/);
+    assert.match(text, /## Steps To Reproduce\n\n1\. Open the file as read only\.\n2\. Read line 3 from the static listing\./);
+    assert.match(text, /## Impact\n\nThe leaked key could let someone decrypt protected data\./);
+    assert.match(text, /## What I observed\n\nThe file contains a fake private key/);
+    assert.match(text, /## Evidence/);
+    assert.match(text, /## Recommended fix/);
+    assert.match(text, /never submits/);
+
+    for (const output of [file, path.join(dir, `${path.basename(file, '.json')}.md`), path.join(dir, 'index.json'), path.join(dir, 'unlock-audit.jsonl')]) {
+      const refused = await s.call('local_gitleaks_draft_export', { file, output });
+      assert.equal(refused.isError, true, output);
+      assert.match(refused.text, /must not overwrite/);
+    }
+    const custom = path.join(dir, 'export', 'custom.md');
+    const customExport = await s.call('local_gitleaks_draft_export', { file, output: custom });
+    assert.equal(customExport.isError, false, customExport.text);
+    assert.equal(customExport.json.output, custom);
+    assert.equal(fs.existsSync(custom), true);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_unlock_batch unlocks ready drafts, skips missing proof and continues after a bad report', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const findings = [
+      { RuleID: 'generic-api-key', Description: 'Fake API key in env', StartLine: 2, File: 'aaa.env', Fingerprint: 'aaa.env:generic-api-key:2' },
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' },
+      { RuleID: 'generic-api-key', Description: 'Fake API key in key file', StartLine: 4, File: 'key.txt', Fingerprint: 'key.txt:generic-api-key:4' },
+    ];
+    const made = await s.call('local_gitleaks_draft_reports', { findings, findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    assert.equal(made.json.reports.length, 3);
+    const files = {};
+    for (const entry of made.json.reports) {
+      const file = path.join(dir, entry.json);
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      files[parsed.component.file] = file;
+    }
+    const badFile = files['aaa.env'];
+    const readyFile = files['app.js'];
+    const noProofFile = files['key.txt'];
+    assert.ok(badFile && readyFile && noProofFile);
+    const good = JSON.parse(fs.readFileSync(readyFile, 'utf8'));
+    good.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(readyFile, JSON.stringify(good, null, 2));
+    fs.writeFileSync(badFile, 'not json');
+
+    const noConfirm = await s.call('local_gitleaks_draft_unlock_batch', { findingsDir: dir, confirmed: false });
+    assert.equal(noConfirm.isError, true);
+    assert.match(noConfirm.text, /confirmed must be true/);
+    const batch = await s.call('local_gitleaks_draft_unlock_batch', { findingsDir: dir, confirmed: true });
+    assert.equal(batch.isError, false, batch.text);
+    assert.equal(batch.json.tool, 'local_gitleaks_draft_unlock_batch');
+    assert.equal(batch.json.unlockedCount, 1);
+    assert.equal(batch.json.skippedCount, 1);
+    assert.equal(batch.json.errorCount, 1);
+    assert.equal(batch.json.unlocked[0].file, readyFile);
+    assert.match(batch.json.skipped[0].reason, /proof is empty/);
+    assert.match(batch.json.errors[0].error, /not valid JSON/);
+    assert.match(batch.json.note, /Nothing was submitted/);
+
+    const ready = JSON.parse(fs.readFileSync(readyFile, 'utf8'));
+    assert.equal(ready.status, 'ready');
+    assert.equal(ready.locked, false);
+    assert.equal(JSON.parse(fs.readFileSync(noProofFile, 'utf8')).status, 'locked');
+    assert.equal(fs.readFileSync(badFile, 'utf8'), 'not json');
+    const audit = fs.readFileSync(path.join(dir, 'unlock-audit.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(audit.length, 1);
+    assert.equal(audit[0].action, 'unlock');
+    assert.equal(audit[0].file, path.basename(readyFile));
+
+    const again = await s.call('local_gitleaks_draft_unlock_batch', { findingsDir: dir, confirmed: true });
+    assert.equal(again.isError, false, again.text);
+    assert.equal(again.json.unlockedCount, 0);
+    assert.equal(again.json.skippedCount, 2);
+    assert.equal(again.json.errorCount, 1);
+    assert.match(again.json.skipped.map((item) => item.reason).join(' '), /already unlocked/);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

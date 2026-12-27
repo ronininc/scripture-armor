@@ -211,3 +211,22 @@ and `confirmed: true`, keeps the recorded proof, sets `status: "locked"` and
 entry, and appends an audit line with `action: "relock"` and
 `result: "locked"`. It never submits. Re-locking a draft with valid proof means
 it can be checked and unlocked again.
+
+`local_gitleaks_draft_unlock_batch` unlocks all ready drafts in one folder. It
+requires `findingsDir` and `confirmed: true`. For each report in `index.json`,
+it runs the same proof check as `local_gitleaks_draft_unlock`. Complete proofs
+are unlocked (one audit line each), missing proofs are skipped, already
+unlocked drafts are skipped, and bad or malformed reports are reported as
+errors. It continues after a bad report. The reply has `unlockedCount`,
+`skippedCount`, `errorCount`, and `unlocked`, `skipped`, `errors` lists. It
+never submits.
+
+`local_gitleaks_draft_export` exports one unlocked draft JSON report as
+HackerOne-style Markdown. It requires `file`; optional `format` must be
+`hackerone` (the default), and optional `output` sets a full output path. It
+refuses locked drafts and incomplete proof, including proof with secret-like
+text. By default it writes `<draft>.hackerone.md` beside the draft. It refuses
+to overwrite the draft JSON, draft Markdown, `index.json`, `index.md` or
+`unlock-audit.jsonl`. The export has the title, summary, numbered steps,
+impact, what was observed, affected component, evidence and recommended fix.
+It never changes the draft and never submits.
