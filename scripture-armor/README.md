@@ -89,9 +89,10 @@ nothing new turns up. It only reads. Nothing is attacked, changed or run.
    confirm with a button. Needed for live addresses and for reports.
 3. **Let it run.** It stops when several full passes in a row find nothing new,
    at your time limit, or when you press Stop.
-4. **Finish the reports.** Each bug gets its own draft: where the flaw is, how
-   someone could get in, the impact and the fix. A draft unlocks only after you
-   record how you reproduced it. Armor never submits anything.
+4. **Finish the reports.** Each distinct bug gets its own draft files: one
+   Markdown file and one JSON file, plus an index. A draft says where the flaw
+   is, how someone could get in, the impact and the fix. A draft unlocks only
+   after you record how you reproduced it. Armor never submits anything.
 
 On a live site Armor's own fetcher reads what every visitor is served (pages,
 scripts and source maps), at the program's speed limit and never above two
