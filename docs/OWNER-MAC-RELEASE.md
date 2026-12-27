@@ -15,4 +15,6 @@ node scripture-armor/mac/release.mjs publish
 
 **How installed copies get it.** `ronininc.org/armor/latest.json` follows the newest published release, and only if its record is signed with the right key. Armor looks a minute after it starts and twice a day and shows a button. Copies older than 1.3.0 have no updater: those people need the download once.
 
+**The update key:** the offline update key is Ed25519. Its public half is `scripture-armor/issuer-key.pem`, and the private half stays on the owner's Mac with mode 600 (default path `~/armor-offline-update-key.pem`). Make a new pair with `node scripture-armor/mac/mint-update-key.mjs`. Installed copies verify updates only against the public key inside them. If the public key changes, copies that carry the old key must download the new version once.
+
 **A new version:** raise it in `package.json`, `build-standalone.mjs` and `mac/build-native-app.sh` (a test keeps them equal) and write `docs/releases/<version>.md`.
