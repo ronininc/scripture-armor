@@ -18,6 +18,9 @@ dns-profiles/dns-shield.mobileconfig
 
 dist/
 
+# daily bounty run output (local results, not source)
+bounty/runs/
+
 # Third-party Colosseum tool trees are local-only and not published
 scripture-armor/tools/colosseum/
 
@@ -31,3 +34,6 @@ android/companion/*.apk
 !releases/android/*.apk
 android/companion/.kotlin/
 android/companion/app/.cxx/
+
+# Black Hat Quantum clone (separate repo)
+black-hat-quantum/
