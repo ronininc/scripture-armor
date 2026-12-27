@@ -84,14 +84,14 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the nine bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the ten bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -109,6 +109,9 @@ test('initialize, ping and tools/list expose the nine bug-hunt tools', async () 
     const drafts = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_reports');
     assert.deepEqual(drafts.inputSchema.required, ['findings', 'findingsDir', 'confirmed']);
     assert.match(drafts.description, /locked draft/);
+    const unlock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_unlock_check');
+    assert.equal(unlock.annotations.readOnlyHint, true);
+    assert.match(unlock.description, /never unlocks/);
     const unknown = await s.rpc('nope/method', {});
     assert.equal(unknown.error.code, -32601);
   } finally { await s.stop(); }
@@ -698,6 +701,77 @@ test('local_gitleaks_draft_reports writes locked per-bug reports and never copie
     assert.equal(second.json.count, 1);
     assert.equal(fs.existsSync(path.join(dir, appEntry.json)), false);
     assert.equal(fs.existsSync(path.join(dir, appEntry.markdown)), false);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_unlock_check checks proof and keeps going after a bad draft', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const secondFinding = { RuleID: 'generic-api-key', Description: 'Fake API key', StartLine: 5, File: 'config.env', Fingerprint: 'config.env:generic-api-key:5' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [secondFinding, finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const entry = made.json.reports.find((report) => report.title.includes('app.js'));
+    const secondEntry = made.json.reports.find((report) => report.title.includes('config.env'));
+    assert.ok(entry && secondEntry);
+    const file = path.join(dir, entry.json);
+    const secondFile = path.join(dir, secondEntry.json);
+    const locked = await s.call('local_gitleaks_draft_unlock_check', { file });
+    assert.equal(locked.isError, false, locked.text);
+    assert.equal(locked.json.readyToUnlock, false);
+    assert.match(locked.json.missing.join(' '), /proof is empty/);
+    assert.equal(locked.json.changed, false);
+    assert.match((await s.call('local_gitleaks_draft_unlock_check', {})).text, /Give either file or findingsDir/);
+    assert.equal((await s.call('local_gitleaks_draft_unlock_check', { file, findingsDir: dir })).isError, true);
+
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const ready = await s.call('local_gitleaks_draft_unlock_check', { file });
+    assert.equal(ready.isError, false, ready.text);
+    assert.equal(ready.json.readyToUnlock, true);
+    assert.deepEqual(ready.json.missing, []);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'locked');
+
+    const secondReport = JSON.parse(fs.readFileSync(secondFile, 'utf8'));
+    secondReport.proof = { ...report.proof };
+    fs.writeFileSync(secondFile, JSON.stringify(secondReport, null, 2));
+    const allReady = await s.call('local_gitleaks_draft_unlock_check', { findingsDir: dir });
+    assert.equal(allReady.isError, false, allReady.text);
+    assert.equal(allReady.json.count, 2);
+    assert.equal(allReady.json.readyCount, 2);
+    assert.equal(allReady.json.errorCount, 0);
+    assert.equal(allReady.json.readyToUnlock, true);
+
+    const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    index.reports = [secondEntry, entry];
+    fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify(index, null, 2));
+    fs.writeFileSync(secondFile, 'not json');
+    const dirCheck = await s.call('local_gitleaks_draft_unlock_check', { findingsDir: dir });
+    assert.equal(dirCheck.isError, false, dirCheck.text);
+    assert.equal(dirCheck.json.count, 2);
+    assert.equal(dirCheck.json.readyCount, 1);
+    assert.equal(dirCheck.json.errorCount, 1);
+    assert.equal(dirCheck.json.readyToUnlock, false);
+    assert.equal(dirCheck.json.reports.find((r) => r.file === file).readyToUnlock, true);
+    const badEntry = dirCheck.json.reports.find((r) => r.file === secondFile);
+    assert.match(badEntry.error, /config-env.*not valid JSON/i);
+    assert.equal(badEntry.readyToUnlock, false);
+
+    report.proof = { ...report.proof, reproduced: false, steps: ['one'] };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const bad = await s.call('local_gitleaks_draft_unlock_check', { file });
+    assert.equal(bad.json.readyToUnlock, false);
+    assert.match(bad.json.missing.join(' '), /reproduced must be true/);
+    assert.match(bad.json.missing.join(' '), /at least two steps/);
+    assert.equal((await s.call('local_gitleaks_draft_unlock_check', { file: path.join(dir, 'missing.json') })).isError, true);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -69,6 +69,7 @@ client starts with a PATH that does not include `augment`.
 | `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
 | `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120), optional `gitHistory` (true scans Git history; `.git` must be directly in the folder), optional reviewed `baseline`. Trusted config; 10 MB cap; no archive or symlink traversal. |
 | `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
+| `local_gitleaks_draft_unlock_check` | Read-only check of a locked draft: give `file` (one draft JSON) or `findingsDir` (all reports in `index.json`). Checks `proof`: `reproduced`, `understood`, at least two steps, an observed result (30+ characters) and an impact (15+ characters). Returns `readyToUnlock` and `missing`; never changes files, unlocks or submits. |
 
 ## Local Gitleaks scan
 
@@ -99,6 +100,12 @@ that a person reviewed the findings. Each report is locked: JSON has
 `status: "locked"`, `locked: true`, `proof: null` and the `unlock.requires`
 list; Markdown has a `LOCKED DRAFT` banner and a `Reproduction` section. Secret
 values are not copied. The tool never unlocks or submits.
+
+`local_gitleaks_draft_unlock_check` checks a draft after a person adds the
+`proof` object (`reproduced`, `understood`, `steps`, `observed`, `impact`). It
+returns `readyToUnlock` and a `missing` list, and it never changes the file. In
+`findingsDir` mode, a bad report gets an `error` field and the check continues
+with the other reports.
 
 ## The bug-hunt loop
 

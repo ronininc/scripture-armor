@@ -177,3 +177,13 @@ and `unlock.requires` (`reproduced`, `understood`, `steps`, `observed`,
 `impact`); the Markdown has a `LOCKED DRAFT` banner and a `Reproduction`
 section. Absolute input paths are cut to the file name, and `Secret`/`Match`
 fields are ignored. It never unlocks or submits.
+
+`local_gitleaks_draft_unlock_check` is the read-only check for a locked draft.
+Give `file` for one draft JSON report, or `findingsDir` to check every report
+in its `index.json`. It requires `proof.reproduced: true`,
+`proof.understood: true`, at least two `proof.steps` (more than 5 characters
+each), `proof.observed` (at least 30 characters) and `proof.impact` (at least
+15 characters). It returns `readyToUnlock` and `missing`; it never changes the
+file, unlocks a draft or submits. In `findingsDir` mode, one bad report gets an
+`error` field and the check continues with the other reports (`errorCount`
+tells how many failed).

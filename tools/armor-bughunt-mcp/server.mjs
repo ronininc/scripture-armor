@@ -325,6 +325,19 @@ export const TOOLS = Object.freeze([
     },
     annotations: { title: 'Local Gitleaks: locked draft reports', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'local_gitleaks_draft_unlock_check',
+    description: 'Check whether a locked Gitleaks draft report has a complete reproduction record ready to unlock. Give file (one draft JSON report) or findingsDir (checks every report in index.json). Requires reproduced, understood, at least two steps, an observed result and an impact. Read-only: it never changes files, never unlocks, and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', description: 'Full path of one locked draft JSON report.' },
+        findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json; checks every report.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: draft unlock check', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ]);
 
 export async function armorStatus(args, deps = {}) {
@@ -1140,6 +1153,71 @@ export async function gitleaksDraftReports(args, deps = {}) {
   };
 }
 
+function readJsonReport(file, label) {
+  const { target, bytes } = readRegularFile(file, FILE_LIMIT);
+  let parsed;
+  try { parsed = JSON.parse(bytes.toString('utf8')); } catch { throw new Error(`${label} is not valid JSON: ${target}`); }
+  return { target, parsed };
+}
+
+function checkLockedDraft(report) {
+  if (!report || typeof report !== 'object' || Array.isArray(report)) throw new Error('Draft report is not a JSON object.');
+  if (report.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
+  if (report.locked !== true || report.status !== 'locked') throw new Error('Draft report is not locked.');
+  const missing = [];
+  const proof = report.proof;
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) {
+    missing.push('proof is empty: record reproduced, understood, steps, observed and impact.');
+  } else {
+    if (proof.reproduced !== true) missing.push('reproduced must be true.');
+    if (proof.understood !== true) missing.push('understood must be true.');
+    const steps = Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5) : [];
+    if (steps.length < 2) missing.push('steps must list at least two steps (more than 5 characters each).');
+    const observed = typeof proof.observed === 'string' ? proof.observed.trim() : '';
+    if (observed.length < 30) missing.push('observed must describe what you saw (at least 30 characters).');
+    const impact = typeof proof.impact === 'string' ? proof.impact.trim() : '';
+    if (impact.length < 15) missing.push('impact must describe the effect (at least 15 characters).');
+  }
+  return { readyToUnlock: missing.length === 0, missing };
+}
+
+function draftCheckSummary(file, report) {
+  const check = checkLockedDraft(report);
+  return { file, id: report.id ?? null, title: report.title ?? null, locked: true, readyToUnlock: check.readyToUnlock, missing: check.missing };
+}
+
+export async function gitleaksDraftUnlockCheck(args) {
+  const hasFile = typeof args?.file === 'string' && args.file.trim() !== '';
+  const hasDir = typeof args?.findingsDir === 'string' && args.findingsDir.trim() !== '';
+  if (hasFile === hasDir) throw new Error('Give either file or findingsDir, not both.');
+  const note = 'Read-only check. This tool never changes files, never unlocks a draft, and never submits. A person must still record the proof and unlock it by hand.';
+  if (hasFile) {
+    const { target, parsed } = readJsonReport(args.file, 'file');
+    return { tool: 'local_gitleaks_draft_unlock_check', ...draftCheckSummary(target, parsed), changed: false, note };
+  }
+  const folder = statTarget(requireAbsolutePath(args.findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  const { parsed: index } = readJsonReport(path.join(dir, 'index.json'), 'findingsDir/index.json');
+  if (!index || !Array.isArray(index.reports)) throw new Error('findingsDir/index.json does not list reports.');
+  const reports = index.reports.map((entry, position) => {
+    const name = entry && typeof entry.json === 'string' ? path.basename(entry.json) : '';
+    const label = name || `reports[${position}]`;
+    let target = null;
+    try {
+      if (!name) throw new Error('report entry has no json file.');
+      target = path.join(dir, name);
+      if (!target.startsWith(dir + path.sep)) throw new Error('Refusing to read a report outside findingsDir.');
+      const { parsed } = readJsonReport(target, 'report');
+      return draftCheckSummary(target, parsed);
+    } catch (error) {
+      return { file: target, id: null, title: null, locked: false, readyToUnlock: false, missing: [], error: `${label}: ${error?.message || error}` };
+    }
+  });
+  const readyCount = reports.filter((report) => report.readyToUnlock).length;
+  const errorCount = reports.filter((report) => report.error).length;
+  return { tool: 'local_gitleaks_draft_unlock_check', findingsDir: dir, count: reports.length, readyCount, errorCount, readyToUnlock: reports.length > 0 && readyCount === reports.length, reports, changed: false, note };
+}
+
 function replyText(payload, isError = false) {
   const text = typeof payload === 'string' ? payload : cleanJson(payload);
   return { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) };
@@ -1155,6 +1233,7 @@ const HANDLERS = {
   local_judge: localJudge,
   local_gitleaks_scan: gitleaksScan,
   local_gitleaks_draft_reports: gitleaksDraftReports,
+  local_gitleaks_draft_unlock_check: gitleaksDraftUnlockCheck,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -1178,7 +1257,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, and local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});
