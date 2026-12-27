@@ -187,3 +187,12 @@ each), `proof.observed` (at least 30 characters) and `proof.impact` (at least
 file, unlocks a draft or submits. In `findingsDir` mode, one bad report gets an
 `error` field and the check continues with the other reports (`errorCount`
 tells how many failed).
+
+`local_gitleaks_draft_unlock` unlocks one locked draft JSON report. It requires
+`file` and `confirmed: true`. It runs the same proof check; if any item is
+missing, it refuses and changes nothing. On success it sets `status: "ready"`,
+`locked: false`, adds `unlockedAt`, drops the old `unlock` block, and replaces
+the JSON and Markdown files and the matching `index.json` entry (when
+`index.json` exists) with temp-file renames. It never submits. The unlock check
+reports an unlocked draft as `alreadyUnlocked: true` with `locked: false`, not
+as an error.

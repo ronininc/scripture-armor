@@ -84,14 +84,14 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the ten bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the eleven bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -112,6 +112,9 @@ test('initialize, ping and tools/list expose the ten bug-hunt tools', async () =
     const unlock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_unlock_check');
     assert.equal(unlock.annotations.readOnlyHint, true);
     assert.match(unlock.description, /never unlocks/);
+    const doUnlock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_unlock');
+    assert.deepEqual(doUnlock.inputSchema.required, ['file', 'confirmed']);
+    assert.match(doUnlock.description, /never submits/);
     const unknown = await s.rpc('nope/method', {});
     assert.equal(unknown.error.code, -32601);
   } finally { await s.stop(); }
@@ -772,6 +775,75 @@ test('local_gitleaks_draft_unlock_check checks proof and keeps going after a bad
     assert.match(bad.json.missing.join(' '), /reproduced must be true/);
     assert.match(bad.json.missing.join(' '), /at least two steps/);
     assert.equal((await s.call('local_gitleaks_draft_unlock_check', { file: path.join(dir, 'missing.json') })).isError, true);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_unlock unlocks one complete draft and refuses missing proof', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const entry = made.json.reports[0];
+    const file = path.join(dir, entry.json);
+    const markdownFile = path.join(dir, entry.markdown);
+    const original = fs.readFileSync(file, 'utf8');
+    const originalMd = fs.readFileSync(markdownFile, 'utf8');
+
+    const noConfirm = await s.call('local_gitleaks_draft_unlock', { file, confirmed: false });
+    assert.equal(noConfirm.isError, true);
+    assert.match(noConfirm.text, /confirmed must be true/);
+    const noProof = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(noProof.isError, true);
+    assert.match(noProof.text, /proof is empty/);
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+    assert.equal(fs.readFileSync(markdownFile, 'utf8'), originalMd);
+
+    const report = JSON.parse(original);
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+
+    const unlocked = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(unlocked.isError, false, unlocked.text);
+    assert.equal(unlocked.json.tool, 'local_gitleaks_draft_unlock');
+    assert.equal(unlocked.json.status, 'ready');
+    assert.equal(unlocked.json.locked, false);
+    assert.equal(unlocked.json.changed, true);
+    assert.equal(unlocked.json.proof.steps.length, 2);
+    assert.match(unlocked.json.unlockedAt, /^\d{4}-\d{2}-\d{2}T/);
+    assert.match(unlocked.json.note, /Nothing was submitted/);
+
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(saved.status, 'ready');
+    assert.equal(saved.locked, false);
+    assert.equal(saved.proof.reproduced, true);
+    assert.equal('unlock' in saved, false);
+    const md = fs.readFileSync(markdownFile, 'utf8');
+    assert.doesNotMatch(md, /LOCKED DRAFT — do not submit/);
+    assert.match(md, /UNLOCKED DRAFT/);
+    assert.match(md, /Reproduction proof/);
+    assert.match(md, /The file contains a fake private key/);
+    const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    assert.equal(index.reports[0].status, 'ready');
+    assert.equal(index.reports[0].locked, false);
+    const checked = await s.call('local_gitleaks_draft_unlock_check', { findingsDir: dir });
+    assert.equal(checked.isError, false, checked.text);
+    assert.equal(checked.json.errorCount, 0);
+    assert.equal(checked.json.readyCount, 0);
+    assert.equal(checked.json.reports[0].locked, false);
+    assert.equal(checked.json.reports[0].alreadyUnlocked, true);
+    assert.equal(checked.json.reports[0].readyToUnlock, false);
+
+    const again = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(again.isError, true);
+    assert.match(again.text, /not locked/);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

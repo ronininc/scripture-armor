@@ -70,6 +70,7 @@ client starts with a PATH that does not include `augment`.
 | `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120), optional `gitHistory` (true scans Git history; `.git` must be directly in the folder), optional reviewed `baseline`. Trusted config; 10 MB cap; no archive or symlink traversal. |
 | `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
 | `local_gitleaks_draft_unlock_check` | Read-only check of a locked draft: give `file` (one draft JSON) or `findingsDir` (all reports in `index.json`). Checks `proof`: `reproduced`, `understood`, at least two steps, an observed result (30+ characters) and an impact (15+ characters). Returns `readyToUnlock` and `missing`; never changes files, unlocks or submits. |
+| `local_gitleaks_draft_unlock` | Unlocks one locked draft JSON report after the proof check passes. Args: `file`, `confirmed` (must be true). It refuses and changes nothing if proof is missing. On success it sets `status: "ready"`, `locked: false`, updates the JSON, Markdown and index, and never submits. |
 
 ## Local Gitleaks scan
 
@@ -106,6 +107,14 @@ values are not copied. The tool never unlocks or submits.
 returns `readyToUnlock` and a `missing` list, and it never changes the file. In
 `findingsDir` mode, a bad report gets an `error` field and the check continues
 with the other reports.
+
+`local_gitleaks_draft_unlock` unlocks one draft at a time. It needs `file` and
+`confirmed: true` (a person recorded the proof and wants to unlock). It runs the
+same proof check; if anything is missing, it refuses and changes nothing. On
+success it sets `status: "ready"` and `locked: false`, adds `unlockedAt`, and
+replaces the JSON, Markdown and index files with temp-file renames. It never
+submits. The unlock check shows an unlocked report with `alreadyUnlocked: true`
+and does not count it as an error.
 
 ## The bug-hunt loop
 

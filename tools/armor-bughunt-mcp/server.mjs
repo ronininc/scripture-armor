@@ -338,6 +338,20 @@ export const TOOLS = Object.freeze([
     },
     annotations: { title: 'Local Gitleaks: draft unlock check', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'local_gitleaks_draft_unlock',
+    description: 'Unlock one locked Gitleaks draft report after a person records complete reproduction proof. Requires file and confirmed:true. Runs the same proof check; if anything is missing it refuses and changes nothing. On success it sets status to ready, locked to false, and updates the JSON, Markdown and index. It never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', description: 'Full path of one locked draft JSON report.' },
+        confirmed: { type: 'boolean', description: 'Must be true. Confirms a person recorded the proof and wants to unlock this draft.' },
+      },
+      required: ['file', 'confirmed'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: unlock one draft', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
 ]);
 
 export async function armorStatus(args, deps = {}) {
@@ -1036,6 +1050,34 @@ function lockedDraftMarkdown(report) {
   return `${lock}\n${report.markdown}`;
 }
 
+function unlockedDraftMarkdown(armorReports, report) {
+  const proof = report.proof;
+  const top = [
+    '> **UNLOCKED DRAFT — ready for review.** A person recorded the reproduction proof below. Submit by hand only; this tool never submits.',
+    '',
+    '## Reproduction proof',
+    '',
+    ...proof.steps.map((step, index) => `${index + 1}. ${step}`),
+    '',
+    `**Observed:** ${proof.observed}`,
+    '',
+    `**Impact:** ${proof.impact}`,
+    '',
+  ].join('\n');
+  return `${top}\n${armorReports.renderFindingMarkdown(report)}`;
+}
+
+async function loadArmorReports(deps = {}) {
+  const armorRoot = resolveArmorRoot(deps);
+  const reportsModule = path.join(armorRoot, 'finding-reports.mjs');
+  if (!fs.existsSync(reportsModule)) throw new Error(`Armor finding reports are not at ${reportsModule}. Clone the repo or set ARMOR_ROOT.`);
+  const armorReports = await import(pathToFileURL(reportsModule).href);
+  for (const fn of ['collectFindings', 'buildFindingReport', 'safeReportBasename', 'renderFindingMarkdown']) {
+    if (typeof armorReports[fn] !== 'function') throw new Error('Armor finding report interface is unavailable.');
+  }
+  return armorReports;
+}
+
 export async function gitleaksDraftReports(args, deps = {}) {
   if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm each finding yourself before creating draft reports.');
   if (!Array.isArray(args?.findings) || args.findings.length === 0) throw new Error('findings must be a non-empty array of confirmed Gitleaks findings.');
@@ -1043,13 +1085,7 @@ export async function gitleaksDraftReports(args, deps = {}) {
   const dir = requireAbsolutePath(args?.findingsDir, 'findingsDir');
   if (dir === path.parse(dir).root) throw new Error('findingsDir cannot be the filesystem root.');
   const targetLabel = typeof args?.target === 'string' && args.target.trim() ? args.target.trim().slice(0, 200) : 'gitleaks';
-  const armorRoot = resolveArmorRoot(deps);
-  const reportsModule = path.join(armorRoot, 'finding-reports.mjs');
-  if (!fs.existsSync(reportsModule)) throw new Error(`Armor finding reports are not at ${reportsModule}. Clone the repo or set ARMOR_ROOT.`);
-  const armorReports = await import(pathToFileURL(reportsModule).href);
-  if (typeof armorReports.collectFindings !== 'function' || typeof armorReports.buildFindingReport !== 'function' || typeof armorReports.safeReportBasename !== 'function') {
-    throw new Error('Armor finding report interface is unavailable.');
-  }
+  const armorReports = await loadArmorReports(deps);
   const source = armorReports.FINDING_SOURCES?.probe ?? 'static-security-probe';
   const rawFindings = args.findings.map((f, index) => {
     if (!f || typeof f !== 'object' || Array.isArray(f)) throw new Error(`findings[${index}] must be an object.`);
@@ -1182,6 +1218,9 @@ function checkLockedDraft(report) {
 }
 
 function draftCheckSummary(file, report) {
+  if (report && typeof report === 'object' && !Array.isArray(report) && report.schema === 'scripture-armor.finding-report/1' && report.status === 'ready' && report.locked === false) {
+    return { file, id: report.id ?? null, title: report.title ?? null, locked: false, alreadyUnlocked: true, readyToUnlock: false, missing: [] };
+  }
   const check = checkLockedDraft(report);
   return { file, id: report.id ?? null, title: report.title ?? null, locked: true, readyToUnlock: check.readyToUnlock, missing: check.missing };
 }
@@ -1218,6 +1257,60 @@ export async function gitleaksDraftUnlockCheck(args) {
   return { tool: 'local_gitleaks_draft_unlock_check', findingsDir: dir, count: reports.length, readyCount, errorCount, readyToUnlock: reports.length > 0 && readyCount === reports.length, reports, changed: false, note };
 }
 
+export async function gitleaksDraftUnlock(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person recorded the proof and wants to unlock this draft.');
+  const { target, parsed } = readJsonReport(args?.file, 'file');
+  const check = checkLockedDraft(parsed);
+  if (!check.readyToUnlock) throw new Error(`Draft cannot unlock yet: ${check.missing.join(' ')}`);
+  if (!target.endsWith('.json')) throw new Error(`Draft report must be a .json file: ${target}`);
+  const dir = path.dirname(target);
+  const mdPath = path.join(dir, `${path.basename(target, '.json')}.md`);
+  const { target: mdTarget, bytes: mdBytes } = readRegularFile(mdPath, FILE_LIMIT);
+  if (!/LOCKED DRAFT/.test(mdBytes.toString('utf8'))) throw new Error(`Draft Markdown does not show the locked banner: ${mdTarget}`);
+  const indexFile = path.join(dir, 'index.json');
+  let index = null;
+  if (fs.existsSync(indexFile)) {
+    const { parsed: parsedIndex } = readJsonReport(indexFile, 'index.json');
+    if (!parsedIndex || !Array.isArray(parsedIndex.reports)) throw new Error(`index.json does not list reports: ${indexFile}`);
+    const match = parsedIndex.reports.find((entry) => entry && typeof entry.json === 'string' && path.basename(entry.json) === path.basename(target));
+    if (!match) throw new Error(`index.json has no entry for this draft: ${path.basename(target)}`);
+    match.status = 'ready';
+    match.locked = false;
+    index = parsedIndex;
+  }
+  const armorReports = await loadArmorReports(deps);
+  const unlockedAt = new Date().toISOString();
+  const proof = {
+    reproduced: true,
+    understood: true,
+    steps: parsed.proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5),
+    observed: parsed.proof.observed.trim(),
+    impact: parsed.proof.impact.trim(),
+  };
+  const unlocked = { ...parsed, status: 'ready', locked: false, proof, unlockedAt };
+  delete unlocked.unlock;
+  const unlockedJson = `${JSON.stringify(unlocked, null, 2)}\n`;
+  const unlockedMarkdown = unlockedDraftMarkdown(armorReports, unlocked);
+  const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
+  writeAtomicPrivate(target, unlockedJson);
+  writeAtomicPrivate(mdTarget, unlockedMarkdown);
+  if (index) writeAtomicPrivate(indexFile, indexJson);
+  return {
+    tool: 'local_gitleaks_draft_unlock',
+    file: target,
+    markdownFile: mdTarget,
+    ...(index ? { indexFile } : {}),
+    id: parsed.id ?? null,
+    title: parsed.title ?? null,
+    status: 'ready',
+    locked: false,
+    proof,
+    unlockedAt,
+    changed: true,
+    note: 'Draft unlocked for review. Nothing was submitted; submit by hand only inside the program rules.',
+  };
+}
+
 function replyText(payload, isError = false) {
   const text = typeof payload === 'string' ? payload : cleanJson(payload);
   return { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) };
@@ -1234,6 +1327,7 @@ const HANDLERS = {
   local_gitleaks_scan: gitleaksScan,
   local_gitleaks_draft_reports: gitleaksDraftReports,
   local_gitleaks_draft_unlock_check: gitleaksDraftUnlockCheck,
+  local_gitleaks_draft_unlock: gitleaksDraftUnlock,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -1257,7 +1351,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, and local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, and local_gitleaks_draft_unlock to unlock one draft after that check passes. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});
