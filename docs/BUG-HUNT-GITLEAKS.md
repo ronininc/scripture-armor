@@ -193,6 +193,10 @@ tells how many failed).
 missing, it refuses and changes nothing. On success it sets `status: "ready"`,
 `locked: false`, adds `unlockedAt`, drops the old `unlock` block, and replaces
 the JSON and Markdown files and the matching `index.json` entry (when
-`index.json` exists) with temp-file renames. It never submits. The unlock check
-reports an unlocked draft as `alreadyUnlocked: true` with `locked: false`, not
-as an error.
+`index.json` exists) with temp-file renames. Each successful unlock appends one
+JSON line to `unlock-audit.jsonl` in the drafts folder: `at`, `action`
+(`unlock`), `result` (`unlocked`), `file`, `markdown`, `id`, `title`,
+`confirmed`, `indexUpdated` and proof lengths (`steps`, `observedLength`,
+`impactLength`). Proof text is not copied into the audit log. It never submits.
+The unlock check reports an unlocked draft as `alreadyUnlocked: true` with
+`locked: false`, not as an error.

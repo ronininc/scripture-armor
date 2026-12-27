@@ -833,6 +833,19 @@ test('local_gitleaks_draft_unlock unlocks one complete draft and refuses missing
     const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
     assert.equal(index.reports[0].status, 'ready');
     assert.equal(index.reports[0].locked, false);
+    const auditFile = path.join(dir, 'unlock-audit.jsonl');
+    assert.equal(unlocked.json.auditLog, auditFile);
+    const auditLines = fs.readFileSync(auditFile, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(auditLines.length, 1);
+    assert.equal(auditLines[0].action, 'unlock');
+    assert.equal(auditLines[0].result, 'unlocked');
+    assert.equal(auditLines[0].file, entry.json);
+    assert.equal(auditLines[0].id, entry.id);
+    assert.equal(auditLines[0].confirmed, true);
+    assert.equal(auditLines[0].indexUpdated, true);
+    assert.equal(auditLines[0].proof.steps, 2);
+    assert.equal(auditLines[0].proof.observedLength > 30, true);
+    assert.match(auditLines[0].at, /^\d{4}-\d{2}-\d{2}T/);
     const checked = await s.call('local_gitleaks_draft_unlock_check', { findingsDir: dir });
     assert.equal(checked.isError, false, checked.text);
     assert.equal(checked.json.errorCount, 0);
@@ -844,6 +857,7 @@ test('local_gitleaks_draft_unlock unlocks one complete draft and refuses missing
     const again = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
     assert.equal(again.isError, true);
     assert.match(again.text, /not locked/);
+    assert.equal(fs.readFileSync(auditFile, 'utf8').trim().split('\n').length, 1);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

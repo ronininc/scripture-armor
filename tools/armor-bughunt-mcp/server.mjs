@@ -36,6 +36,7 @@ const GITLEAKS_MAX_ARCHIVE_DEPTH = 0;
 const GITLEAKS_BASELINE_FILE_LIMIT = 4 * 1024 * 1024;
 const GITLEAKS_BASELINE_MAX_ENTRIES = 2000;
 const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 'impact'];
+const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
 const GITLEAKS_FIELDS = ['RuleID', 'Description', 'StartLine', 'EndLine', 'StartColumn', 'EndColumn', 'Match', 'Secret', 'File', 'SymlinkFile', 'Commit', 'Entropy', 'Author', 'Email', 'Date', 'Message', 'Tags', 'Fingerprint'];
 const GUARDED_HOME_NAMES = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.local', '.mozilla', '.cache', '.password-store', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library', 'AppData'];
 const jobs = new Map();
@@ -1257,6 +1258,13 @@ export async function gitleaksDraftUnlockCheck(args) {
   return { tool: 'local_gitleaks_draft_unlock_check', findingsDir: dir, count: reports.length, readyCount, errorCount, readyToUnlock: reports.length > 0 && readyCount === reports.length, reports, changed: false, note };
 }
 
+function appendUnlockAudit(dir, entry) {
+  const file = path.join(dir, UNLOCK_AUDIT_FILE);
+  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try { fs.writeSync(fd, `${JSON.stringify(entry)}\n`); } finally { fs.closeSync(fd); }
+  return file;
+}
+
 export async function gitleaksDraftUnlock(args, deps = {}) {
   if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person recorded the proof and wants to unlock this draft.');
   const { target, parsed } = readJsonReport(args?.file, 'file');
@@ -1295,10 +1303,29 @@ export async function gitleaksDraftUnlock(args, deps = {}) {
   writeAtomicPrivate(target, unlockedJson);
   writeAtomicPrivate(mdTarget, unlockedMarkdown);
   if (index) writeAtomicPrivate(indexFile, indexJson);
+  const auditLog = appendUnlockAudit(dir, {
+    at: unlockedAt,
+    action: 'unlock',
+    result: 'unlocked',
+    file: path.basename(target),
+    markdown: path.basename(mdTarget),
+    id: parsed.id ?? null,
+    title: parsed.title ?? null,
+    confirmed: true,
+    indexUpdated: Boolean(index),
+    proof: {
+      reproduced: proof.reproduced,
+      understood: proof.understood,
+      steps: proof.steps.length,
+      observedLength: proof.observed.length,
+      impactLength: proof.impact.length,
+    },
+  });
   return {
     tool: 'local_gitleaks_draft_unlock',
     file: target,
     markdownFile: mdTarget,
+    auditLog,
     ...(index ? { indexFile } : {}),
     id: parsed.id ?? null,
     title: parsed.title ?? null,
