@@ -205,6 +205,9 @@ umount -l /.old || fail umount-old
 rmdir /.old
 cd /work/scratch || fail cd-scratch
 
+# setpriv --clear-groups needs setgroups(2), which a single-id user namespace
+# may deny. The one-id path (uid 0) keeps the groups it already has.
+if [ "$DUID" = "0" ]; then GROUPS_OPT="--keep-groups"; else GROUPS_OPT="--clear-groups"; fi
 exec /usr/bin/prlimit --cpu=20 --fsize=16777216 --nproc=256 --nofile=256 --core=0 \
-  /usr/bin/setpriv --reuid="$DUID" --regid="$DGID" --clear-groups \
+  /usr/bin/setpriv --reuid="$DUID" --regid="$DGID" $GROUPS_OPT \
     --inh-caps=-all --no-new-privs -- "$@"

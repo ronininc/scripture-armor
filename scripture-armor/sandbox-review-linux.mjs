@@ -51,6 +51,30 @@ const INNER = path.join(HERE, 'linux-review-inner.sh');
 const DROP_UID = 65534, DROP_GID = 65534; // nobody:nogroup
 const DEFAULT_CODE_ROOT = process.env.SCRIPTURE_ARMOR_CODE_ROOT || HERE;
 
+const DROP = {uid: DROP_UID, gid: DROP_GID, dropped: true};
+const ONE_ID = {uid: 0, gid: 0, dropped: false};
+// True when `id` exists in both the uid map and the gid map of this process.
+// A missing or malformed map counts as unmapped.
+function idMappedHere(id) {
+  return ['/proc/self/uid_map', '/proc/self/gid_map'].every((file) => {
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch { return false; }
+    return text.split('\n').some((line) => {
+      const [inside, , count] = line.trim().split(/\s+/).map(Number);
+      return id >= inside && id < inside + count;
+    });
+  });
+}
+// A single-id user namespace (`unshare -Ur`) maps only the caller's own id, so
+// nobody (65534) cannot exist there. With SCRIPTURE_ARMOR_USERNS_BOX=1 the box
+// still builds every namespace, the private root, the limits and no_new_privs,
+// and runs as that one id. Without the flag, nothing changes.
+function dropIds() {
+  if (idMappedHere(DROP_UID)) return DROP;
+  if (process.getuid?.() === 0 && process.getgid?.() === 0 && process.env.SCRIPTURE_ARMOR_USERNS_BOX === '1') return ONE_ID;
+  return DROP;
+}
+
 const liveReviews = new Map();
 function cleanupReviews() {
   for (const [pid, root] of liveReviews) { try { process.kill(-pid, 'SIGKILL'); } catch {} try { fs.rmSync(root, {recursive: true, force: true}); } catch {} }
@@ -69,7 +93,7 @@ function untrackReview(pid) { liveReviews.delete(pid); if (!liveReviews.size) re
 // Descriptive plan for one review — the Linux analogue of macReviewPolicy's
 // Seatbelt profile text. Its sha256 is recorded in review-shield.json and in
 // the returned isolation block, exactly like policySha256 on macOS.
-export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protectedRoots = [], binary = false}) {
+export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protectedRoots = [], binary = false, drop = dropIds()}) {
   return {
     mechanism: 'linux-namespaces+pivot_root+setpriv+prlimit',
     namespaces: ['mount', 'network', 'pid'],
@@ -82,7 +106,7 @@ export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protected
       notPresent: 'host home, protectedRoots, vault paths and every other host path are not mounted at all',
       protectedRootsDeniedByAbsence: protectedRoots,
     },
-    process: {uid: DROP_UID, gid: DROP_GID, capabilities: 'none inherited', noNewPrivs: true,
+    process: {uid: drop.uid, gid: drop.gid, capabilities: drop.dropped ? 'none inherited' : 'single-id user namespace', noNewPrivs: true,
       rlimits: {cpuSeconds: 20, fileSizeBytes: 16 * 1024 * 1024, openFiles: 256, coreBytes: 0, processes: 256},
       nodeHeap: '--max-old-space-size=192 --max-semi-space-size=8', priority: 19},
     syscallFiltering: false,
@@ -97,11 +121,12 @@ export function linuxReviewPlan({node, codeRoot, root, readRoots = [], protected
 export function runSandboxedCommand({root, codeRoot, readRoots = [], command, env, timeoutMs = 25000, stdoutCap = 1024 * 1024, onProgress = null, signal = null}) {
   const libDir = path.join(path.dirname(codeRoot), 'lib');
   const pkgJson = path.join(path.dirname(codeRoot), 'package.json');
+  const drop = dropIds();
   const innerArgs = [
     root, codeRoot,
     fs.existsSync(libDir) ? libDir : '-',
     fs.existsSync(pkgJson) ? pkgJson : '-',
-    String(DROP_UID), String(DROP_GID), String(readRoots.length),
+    String(drop.uid), String(drop.gid), String(readRoots.length),
     ...readRoots, '--', ...command,
   ];
   // As root, mount/net/pid namespaces need no user namespace. Unprivileged
