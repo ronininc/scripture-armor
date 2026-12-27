@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Scripture Armor bug-hunt MCP server (stdio, newline-delimited JSON-RPC 2.0).
 //
-// Drives three things on the owner's Mac:
+// Drives four things on the owner's machine:
 //   1. Armor's Find Flaws loop (code-scan-loop.mjs) over one project folder.
 //   2. Armor's single-file review interface (sandbox-review.mjs), in the OS sandbox.
 //   3. The local small model CLI `augment` (review + judge), local only.
+//   4. The local Gitleaks binary, offline and read-only, for secret scanning.
 //
 // It only reads the target. It never edits the target, never submits a report,
 // never attacks a live address, and has no network code. Source stays local:
-// Armor reads it in the sealed scanner box, and `augment` keeps it on this Mac.
+// Armor reads it in the sealed scanner box, `augment` keeps it on this Mac,
+// and Gitleaks runs as a local process with a trusted config and redaction.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -28,6 +30,11 @@ const MAX_RUNNING_JOBS = 4;
 const MAX_JOBS_KEPT = 20;
 const STDOUT_CAP = 4 * 1024 * 1024;
 const STDERR_CAP = 64 * 1024;
+const GITLEAKS_DEFAULT_TIMEOUT_SECONDS = 120;
+const GITLEAKS_MAX_TARGET_MEGABYTES = 10;
+const GITLEAKS_MAX_ARCHIVE_DEPTH = 0;
+const GITLEAKS_FIELDS = ['RuleID', 'Description', 'StartLine', 'EndLine', 'StartColumn', 'EndColumn', 'Match', 'Secret', 'File', 'SymlinkFile', 'Commit', 'Entropy', 'Author', 'Email', 'Date', 'Message', 'Tags', 'Fingerprint'];
+const GUARDED_HOME_NAMES = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.local', '.mozilla', '.cache', '.password-store', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library', 'AppData'];
 const jobs = new Map();
 
 export function expandHome(value) {
@@ -61,6 +68,25 @@ export function findAugment(deps = {}) {
     } catch { /* keep looking */ }
   }
   return null;
+}
+
+function findGitleaks(deps = {}) {
+  const configured = deps.gitleaksBin ?? process.env.GITLEAKS_BIN;
+  const bin = configured ? path.resolve(expandHome(configured)) : path.resolve(HERE, '..', 'blackhat-gitleaks', 'bin', 'gitleaks');
+  try {
+    fs.accessSync(bin, fs.constants.X_OK);
+    if (fs.statSync(bin).isFile()) return bin;
+  } catch { /* not installed here */ }
+  return null;
+}
+
+function resolveGitleaksConfig(deps = {}) {
+  const configured = deps.gitleaksConfig ?? process.env.GITLEAKS_CONFIG_FILE;
+  const file = configured ? path.resolve(expandHome(configured)) : path.resolve(HERE, '..', 'blackhat-gitleaks', 'gitleaks.toml');
+  let st;
+  try { st = fs.statSync(file); } catch { throw new Error(`Trusted Gitleaks config is missing at ${file}. Copy config/gitleaks.toml from the Gitleaks room, or set GITLEAKS_CONFIG_FILE.`); }
+  if (!st.isFile()) throw new Error(`Trusted Gitleaks config is not a file: ${file}`);
+  return file;
 }
 
 function runCommand(bin, args, { cwd, env, timeoutMs, maxOutput = MAX_STDOUT } = {}) {
@@ -123,6 +149,43 @@ function clipList(list, limit) {
 
 function cleanJson(value) {
   return JSON.stringify(value, null, 2);
+}
+
+function realFolder(value, label) {
+  const target = statTarget(requireAbsolutePath(value, label), label);
+  try { return fs.realpathSync(target); } catch { throw new Error(`${label} could not be resolved: ${target}`); }
+}
+
+// Same filesystem scope rules as docs/BUG-HUNT-GITLEAKS.md: one project folder,
+// never the filesystem root, the home folder, a folder above home, or private
+// key / browser-profile folders under home.
+function assertSafeScanFolder(folder) {
+  const home = fs.realpathSync(os.homedir());
+  if (folder === path.parse(folder).root) throw new Error('Refusing to scan the whole filesystem root. Choose one project folder.');
+  if (folder === home || home.startsWith(folder + path.sep)) throw new Error('Refusing to scan the home folder or a folder above it. Choose one project folder.');
+  for (const name of GUARDED_HOME_NAMES) {
+    const guarded = path.join(home, name);
+    if (folder === guarded || folder.startsWith(guarded + path.sep)) throw new Error(`Refusing to scan a private or browser-profile folder (${name}). Choose the project source folder itself.`);
+  }
+}
+
+function resolveScopedFolder(folderValue, scopeValue) {
+  const folder = realFolder(folderValue, 'folder');
+  assertSafeScanFolder(folder);
+  let scopeRoot = null;
+  if (scopeValue !== undefined && scopeValue !== null && String(scopeValue).trim() !== '') {
+    scopeRoot = realFolder(scopeValue, 'scopeRoot');
+    assertSafeScanFolder(scopeRoot);
+    if (folder !== scopeRoot && !folder.startsWith(scopeRoot + path.sep)) throw new Error(`folder must be inside scopeRoot (${scopeRoot}).`);
+  }
+  return { folder, scopeRoot };
+}
+
+function mapGitleaksFinding(finding) {
+  const out = {};
+  if (!finding || typeof finding !== 'object') return out;
+  for (const key of GITLEAKS_FIELDS) if (Object.hasOwn(finding, key)) out[key] = finding[key];
+  return out;
 }
 
 // ---------------------------------------------------------------- tools
@@ -206,6 +269,21 @@ export const TOOLS = Object.freeze([
     },
     annotations: { title: 'Small model: typed decision', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
+  {
+    name: 'local_gitleaks_scan',
+    description: 'Run the local Gitleaks binary offline on one approved project folder. Read-only secret scan with the trusted default rules, redacted output, 10 MB file cap, no archive traversal, and no symlink following. Returns the JSON findings. Findings are candidates, not confirmed bugs; nothing is submitted.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Full path of one project folder to scan (or ~/...). Must not be the home folder, a folder above it, a key folder, or a browser profile.' },
+        scopeRoot: { type: 'string', description: 'Optional full path of the approved program folder. When set, folder must be equal to or inside it.' },
+        timeoutSeconds: { type: 'integer', description: 'Time limit in seconds, 1 to 120. Default 120.' },
+      },
+      required: ['folder'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: offline secret scan', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ]);
 
 export async function armorStatus(args, deps = {}) {
@@ -213,6 +291,9 @@ export async function armorStatus(args, deps = {}) {
   const loop = path.join(armorRoot, 'code-scan-loop.mjs');
   const review = path.join(armorRoot, 'sandbox-review.mjs');
   const augment = findAugment(deps);
+  const gitleaks = findGitleaks(deps);
+  let gitleaksConfig = null;
+  try { gitleaksConfig = resolveGitleaksConfig(deps); } catch { /* report below */ }
   return {
     server: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
     platform: process.platform,
@@ -226,6 +307,12 @@ export async function armorStatus(args, deps = {}) {
       path: augment,
       ready: Boolean(augment),
       note: augment ? 'Local only. Small model drafts; verify its work.' : 'augment CLI not found. Set AUGMENT_BIN to its full path, or put it on PATH.',
+    },
+    gitleaks: {
+      path: gitleaks,
+      config: gitleaksConfig,
+      ready: Boolean(gitleaks && gitleaksConfig),
+      note: gitleaks && gitleaksConfig ? 'Local Gitleaks ready: offline, redacted, trusted config.' : 'Gitleaks binary or trusted config not found. Build tools/blackhat-gitleaks/bin/gitleaks and keep gitleaks.toml beside it, or set GITLEAKS_BIN / GITLEAKS_CONFIG_FILE.',
     },
     sandbox: process.platform === 'darwin'
       ? 'macOS Seatbelt'
@@ -500,6 +587,67 @@ export async function localJudge(args, deps = {}) {
   };
 }
 
+export async function gitleaksScan(args, deps = {}) {
+  const bin = findGitleaks(deps);
+  if (!bin) throw new Error('The local Gitleaks binary was not found. Build it or set GITLEAKS_BIN to its full path, then run armor_status again.');
+  const config = resolveGitleaksConfig(deps);
+  const { folder, scopeRoot } = resolveScopedFolder(args?.folder, args?.scopeRoot);
+  const timeoutSeconds = args?.timeoutSeconds === undefined ? GITLEAKS_DEFAULT_TIMEOUT_SECONDS : Number(args.timeoutSeconds);
+  if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > GITLEAKS_DEFAULT_TIMEOUT_SECONDS) throw new Error(`timeoutSeconds must be a whole number from 1 to ${GITLEAKS_DEFAULT_TIMEOUT_SECONDS}.`);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-gitleaks-'));
+  fs.chmodSync(scratch, 0o700);
+  const reportPath = path.join(scratch, 'gitleaks.json');
+  const argv = [
+    'dir', folder,
+    '--report-format', 'json',
+    '--report-path', reportPath,
+    '--exit-code', '0',
+    '--no-banner',
+    '--redact',
+    '--timeout', String(timeoutSeconds),
+    '--max-target-megabytes', String(GITLEAKS_MAX_TARGET_MEGABYTES),
+    '--max-archive-depth', String(GITLEAKS_MAX_ARCHIVE_DEPTH),
+    '--config', config,
+  ];
+  try {
+    const run = await runCommand(bin, argv, {
+      cwd: scratch,
+      env: { PATH: shellPath(bin), HOME: scratch, TMPDIR: scratch, LANG: 'C.UTF-8' },
+      timeoutMs: timeoutSeconds * 1000,
+      maxOutput: 1024 * 1024,
+    });
+    if (run.timedOut) throw new Error(`Gitleaks did not finish within ${timeoutSeconds} second(s), so it was stopped. Nothing is reported as clean.`);
+    if (run.code !== 0) {
+      const detail = (run.stderr || run.stdout || '').trim().slice(-2000);
+      throw new Error(`Gitleaks failed (exit ${run.code}). Nothing is reported as clean.\n${detail}`);
+    }
+    let raw;
+    try {
+      const st = fs.statSync(reportPath);
+      if (!st.isFile() || st.size <= 0 || st.size > FILE_LIMIT) throw new Error('bad report');
+      raw = fs.readFileSync(reportPath, 'utf8');
+    } catch {
+      throw new Error('Gitleaks did not write a valid JSON report. Nothing is reported as clean.');
+    }
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error('Gitleaks returned output that was not JSON. Nothing is reported as clean.'); }
+    if (!Array.isArray(parsed)) throw new Error('Gitleaks returned a report that was not a JSON array. Nothing is reported as clean.');
+    const findings = clipList(parsed, MAX_FINDINGS);
+    return {
+      tool: 'local_gitleaks_scan',
+      folder,
+      ...(scopeRoot ? { scopeRoot } : {}),
+      redacted: true,
+      timeoutSeconds,
+      limits: { maxTargetMegabytes: GITLEAKS_MAX_TARGET_MEGABYTES, maxArchiveDepth: GITLEAKS_MAX_ARCHIVE_DEPTH, followSymlinks: false, trustedConfig: true },
+      findings: findings.items.map(mapGitleaksFinding),
+      findingsTotal: findings.total,
+      findingsTruncated: findings.truncated,
+      note: 'Offline read-only secret scan with trusted Gitleaks default rules. Secrets are redacted. Findings are candidates, not confirmed bugs: verify the secret is real and in scope before reporting. No findings only means no rule matched, not that no secret exists. Nothing was submitted.',
+    };
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
 function replyText(payload, isError = false) {
   const text = typeof payload === 'string' ? payload : cleanJson(payload);
   return { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) };
@@ -512,6 +660,7 @@ const HANDLERS = {
   armor_review_file: armorReviewFile,
   local_review_file: localReviewFile,
   local_judge: localJudge,
+  local_gitleaks_scan: gitleaksScan,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -535,7 +684,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output as a draft and verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings). Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});
