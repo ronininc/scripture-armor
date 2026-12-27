@@ -15,9 +15,21 @@ function tempDir(prefix) {
 
 function fakeArmorRoot(root) {
   fs.writeFileSync(path.join(root, 'code-scan-loop.mjs'), `
+    import fs from 'node:fs';
+    import path from 'node:path';
     const args = process.argv.slice(2);
-    if (args.includes('--record')) process.stderr.write(JSON.stringify(args));
     const target = args[0];
+    process.stderr.write('pass 1 (common) 0/1 files, 0 found   ');
+    const hold = path.join(target, '.hold');
+    while (fs.existsSync(hold)) await new Promise((resolve) => setTimeout(resolve, 25));
+    if (fs.existsSync(path.join(target, '.fail'))) {
+      process.stderr.write('No sealed box for this account: install the udmap package');
+      process.exit(1);
+    }
+    if (fs.existsSync(path.join(target, '.badjson'))) {
+      process.stdout.write('not json');
+      process.exit(0);
+    }
     const findings = [{ severity: 'high', cls: 'sql-injection', file: 'src/app.mjs', line: 5, detail: 'A request value becomes part of a database command.', foundBy: ['sqlmap'] }];
     process.stdout.write(JSON.stringify({
       target: { label: target.split('/').pop() },
@@ -72,16 +84,19 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the five bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the six bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_review_file', 'armor_scan_folder', 'armor_status', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
+    assert.match(scan.description, /background job/);
+    const status = list.result.tools.find((t) => t.name === 'armor_scan_status');
+    assert.deepEqual(status.inputSchema.required, ['jobId']);
     const unknown = await s.rpc('nope/method', {});
     assert.equal(unknown.error.code, -32601);
   } finally { await s.stop(); }
@@ -100,25 +115,108 @@ test('armor_status reports the repo armor files and missing augment clearly', as
   } finally { await s.stop(); }
 });
 
-test('armor_scan_folder runs Find Flaws with bounded inputs and lists draft reports', async () => {
+async function waitForScan(s, jobId, timeoutMs = 5000) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const r = await s.call('armor_scan_status', { jobId });
+    if (r.isError) throw new Error(r.text);
+    if (r.json.status !== 'running') return r;
+    if (Date.now() > until) throw new Error(`scan ${jobId} was still running after ${timeoutMs}ms`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+test('armor_scan_folder starts a background job, reports progress, and polling returns findings and draft reports', async () => {
   const root = tempDir('armor-mcp-root-');
   const target = tempDir('armor-mcp-target-');
   const findingsDir = path.join(root, 'drafts');
+  const hold = path.join(target, '.hold');
+  fs.writeFileSync(hold, 'hold');
   const s = startServer({ ARMOR_ROOT: root });
   try {
     fakeArmorRoot(root);
-    // The fake writes nothing yet, so pre-create one draft to check listing.
     fs.mkdirSync(findingsDir, { recursive: true });
     fs.writeFileSync(path.join(findingsDir, 'index.md'), 'index\n');
-    const r = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1, boxes: 2, findingsDir });
-    assert.equal(r.isError, false, r.text);
-    assert.equal(r.json.findings.length, 1);
-    assert.equal(r.json.findings[0].cls, 'sql-injection');
-    assert.equal(r.json.summary, '1 finding in 1 file.');
-    assert.match(r.json.note, /never means/);
-    assert.deepEqual(r.json.reportFiles, ['index.md']);
-    assert.match(r.json.note, /never submits/);
-    assert.match(r.json.target, /armor-mcp-target-/);
+    const started = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1, boxes: 2, findingsDir });
+    assert.equal(started.isError, false, started.text);
+    assert.equal(started.json.status, 'running');
+    assert.match(started.json.jobId, /^[0-9a-f-]{36}$/);
+    assert.equal(started.json.folder, target);
+    assert.equal(started.json.findingsDir, findingsDir);
+    assert.match(started.json.note, /armor_scan_status/);
+
+    let running = null;
+    for (let i = 0; i < 40; i += 1) {
+      const poll = await s.call('armor_scan_status', { jobId: started.json.jobId });
+      assert.equal(poll.isError, false, poll.text);
+      assert.equal(poll.json.status, 'running');
+      if (poll.json.progress) { running = poll; break; }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(running, 'scan never reported a progress line while held');
+    assert.match(running.json.progress, /pass 1 .* 0\/1 files/);
+    assert.match(running.json.note, /still running/);
+
+    fs.rmSync(hold);
+    const done = await waitForScan(s, started.json.jobId);
+    assert.equal(done.json.status, 'done');
+    const result = done.json.result;
+    assert.equal(result.findings.length, 1);
+    assert.equal(result.findings[0].cls, 'sql-injection');
+    assert.equal(result.summary, '1 finding in 1 file.');
+    assert.match(result.note, /never means/);
+    assert.deepEqual(result.reportFiles, ['index.md']);
+    assert.match(result.note, /never submits/);
+    assert.match(result.target, /armor-mcp-target-/);
+  } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); }
+});
+
+test('a failed scan job reports failed and never clean', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const s = startServer({ ARMOR_ROOT: root });
+  try {
+    fakeArmorRoot(root);
+    fs.writeFileSync(path.join(target, '.fail'), 'fail');
+    const started = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+    assert.equal(started.isError, false, started.text);
+    const failed = await waitForScan(s, started.json.jobId);
+    assert.equal(failed.json.status, 'failed');
+    assert.match(failed.json.error, /exit 1/);
+    assert.match(failed.json.error, /No sealed box/);
+    assert.match(failed.json.note, /Nothing is reported as clean/);
+
+    fs.rmSync(path.join(target, '.fail'));
+    fs.writeFileSync(path.join(target, '.badjson'), 'badjson');
+    const second = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+    const bad = await waitForScan(s, second.json.jobId);
+    assert.equal(bad.json.status, 'failed');
+    assert.match(bad.json.error, /was not JSON/);
+  } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); }
+});
+
+test('a fifth running scan is refused while four are in flight', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const hold = path.join(target, '.hold');
+  fs.writeFileSync(hold, 'hold');
+  const s = startServer({ ARMOR_ROOT: root });
+  try {
+    fakeArmorRoot(root);
+    const ids = [];
+    for (let i = 0; i < 4; i += 1) {
+      const started = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+      assert.equal(started.isError, false, started.text);
+      ids.push(started.json.jobId);
+    }
+    const fifth = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+    assert.equal(fifth.isError, true);
+    assert.match(fifth.text, /4 scans are already running/);
+    fs.rmSync(hold);
+    for (const id of ids) {
+      const done = await waitForScan(s, id);
+      assert.equal(done.json.status, 'done');
+    }
   } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); }
 });
 
@@ -143,6 +241,12 @@ test('armor_scan_folder refuses bad paths, bad numbers and missing armor', async
       assert.equal(r.isError, true);
       assert.match(r.text, /not at/);
     } finally { await missing.stop(); }
+    const unknown = await s.call('armor_scan_status', { jobId: 'no-such-job' });
+    assert.equal(unknown.isError, true);
+    assert.match(unknown.text, /No scan job with id no-such-job/);
+    const noId = await s.call('armor_scan_status', {});
+    assert.equal(noId.isError, true);
+    assert.match(noId.text, /jobId is required/);
   } finally { await s.stop(); }
 });
 

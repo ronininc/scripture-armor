@@ -53,7 +53,8 @@ client starts with a PATH that does not include `augment`.
 | Tool | What it does |
 |---|---|
 | `armor_status` | Checks Armor files, Node, platform and `augment`. Run this first. |
-| `armor_scan_folder` | Runs Find Flaws on one full folder path: `folder`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), optional `boxes` (1–4), optional `findingsDir` for draft reports. |
+| `armor_scan_folder` | Starts Find Flaws on one full folder path as a background job. Args: `folder`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), optional `boxes` (1–4), optional `findingsDir` for draft reports. Returns at once with a `jobId`. Up to 4 scans can run at once. |
+| `armor_scan_status` | Polls a scan job by `jobId`: `running` (with the latest progress line), `done` (with the findings, coverage and report files), or `failed` (with the reason). Jobs live only while the MCP server runs. |
 | `armor_review_file` | Reviews one file (up to 16 MiB) in Armor's sealed OS sandbox. |
 | `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). |
 | `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
@@ -61,9 +62,11 @@ client starts with a PATH that does not include `augment`.
 ## The bug-hunt loop
 
 1. `armor_status` — confirm the tools are ready.
-2. `armor_scan_folder` with the target folder and a `findingsDir` — Armor reads
-   the code and writes one draft report per finding.
-3. Read the findings. Pick the files with the most serious candidates.
+2. `armor_scan_folder` with the target folder and a `findingsDir` — returns a
+   `jobId` at once. Armor reads the code in the background and writes one draft
+   report per finding.
+3. `armor_scan_status` with the `jobId` until status is `done` or `failed`.
+   Then read the findings. Pick the files with the most serious candidates.
 4. `local_review_file` on those files — the small model gives a cheap second
    pass. Treat its reply as a draft.
 5. `local_judge` to classify one candidate at a time when useful. Gate on

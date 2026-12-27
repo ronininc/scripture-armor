@@ -10,6 +10,7 @@
 // never attacks a live address, and has no network code. Source stays local:
 // Armor reads it in the sealed scanner box, and `augment` keeps it on this Mac.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +24,11 @@ const MAX_STDOUT = 4 * 1024 * 1024;
 const FILE_LIMIT = 16 * 1024 * 1024;
 const SMALL_MODEL_FILE_LIMIT = 2 * 1024 * 1024;
 const MAX_FINDINGS = 500;
+const MAX_RUNNING_JOBS = 4;
+const MAX_JOBS_KEPT = 20;
+const STDOUT_CAP = 4 * 1024 * 1024;
+const STDERR_CAP = 64 * 1024;
+const jobs = new Map();
 
 export function expandHome(value) {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) throw new Error('A folder or file path is required.');
@@ -130,7 +136,7 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'armor_scan_folder',
-    description: 'Run Scripture Armor Find Flaws on one project folder. It only reads the code: no attack, no change, no run of the target. Returns findings and coverage. Optional findingsDir writes one draft report per finding (Markdown + JSON + index); drafts never submit anything.',
+    description: 'Start a Scripture Armor Find Flaws scan on one project folder as a background job. Returns at once with a jobId; poll armor_scan_status until status is done or failed. It only reads the code: no attack, no change, no run of the target. Optional findingsDir writes one draft report per finding (Markdown + JSON + index); drafts never submit anything.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -143,7 +149,20 @@ export const TOOLS = Object.freeze([
       required: ['folder'],
       additionalProperties: false,
     },
-    annotations: { title: 'Armor Find Flaws: scan a folder', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: 'Armor Find Flaws: start a folder scan', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'armor_scan_status',
+    description: 'Poll a background Armor scan started by armor_scan_folder. Returns running with progress, done with the findings and coverage, or failed with the reason. Jobs live only while this MCP server runs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        jobId: { type: 'string', description: 'The jobId returned by armor_scan_folder.' },
+      },
+      required: ['jobId'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Armor Find Flaws: poll a scan', readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: 'armor_review_file',
@@ -215,38 +234,22 @@ export async function armorStatus(args, deps = {}) {
   };
 }
 
-export async function armorScanFolder(args, deps = {}) {
-  const armorRoot = resolveArmorRoot(deps);
-  const loop = path.join(armorRoot, 'code-scan-loop.mjs');
-  if (!fs.existsSync(loop)) throw new Error(`Armor Find Flaws is not at ${loop}. Clone the repo or set ARMOR_ROOT.`);
-  const folder = statTarget(requireAbsolutePath(args?.folder, 'folder'), 'folder');
-  let minutes = args?.minutes === undefined ? 5 : Number(args.minutes);
-  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new Error('minutes must be a number from 1 to 60.');
-  let clean = args?.cleanPasses === undefined ? 2 : Number(args.cleanPasses);
-  if (!Number.isInteger(clean) || clean < 1 || clean > 5) throw new Error('cleanPasses must be a whole number from 1 to 5.');
-  let boxes = null;
-  if (args?.boxes !== undefined) {
-    boxes = Number(args.boxes);
-    if (!Number.isInteger(boxes) || boxes < 1 || boxes > 4) throw new Error('boxes must be a whole number from 1 to 4.');
+function finishJob(job, patch) {
+  if (job.status !== 'running') return;
+  Object.assign(job, patch);
+  if (job.timer) { clearTimeout(job.timer); job.timer = null; }
+  job.child = null;
+}
+
+function pruneJobs() {
+  if (jobs.size < MAX_JOBS_KEPT) return;
+  for (const [id, job] of jobs) {
+    if (jobs.size < MAX_JOBS_KEPT) break;
+    if (job.status !== 'running') jobs.delete(id);
   }
-  let findingsDir = null;
-  if (args?.findingsDir !== undefined && args.findingsDir !== null && String(args.findingsDir).trim() !== '') {
-    findingsDir = requireAbsolutePath(args.findingsDir, 'findingsDir');
-    fs.mkdirSync(findingsDir, { recursive: true, mode: 0o700 });
-  }
-  const argv = [loop, folder, '--minutes', String(minutes), '--clean', String(clean), '--json'];
-  if (boxes !== null) argv.push('--boxes', String(boxes));
-  if (findingsDir) argv.push('--findings-dir', findingsDir);
-  const timeoutMs = Math.ceil(minutes * 60_000 + 120_000);
-  const run = await runCommand(process.execPath, argv, { cwd: armorRoot, timeoutMs });
-  if (run.timedOut) throw new Error(`Armor scan did not finish within ${minutes} minute(s) plus 2 minutes of grace, so it was stopped. Nothing is reported as clean.`);
-  if (run.code !== 0) {
-    const detail = (run.stderr || run.stdout || '').trim().slice(-4000);
-    throw new Error(`Armor scan refused or failed (exit ${run.code}). Nothing was read as clean.\n${detail}`);
-  }
-  let parsed;
-  try { parsed = JSON.parse(run.stdout); } catch { throw new Error('Armor scan returned output that was not JSON. It was not read as a result.'); }
-  if (!parsed || typeof parsed !== 'object') throw new Error('Armor scan returned an empty result.');
+}
+
+function summarizeScan(parsed, folder, findingsDir) {
   const findings = clipList(parsed.findings, MAX_FINDINGS);
   let reportFiles = null;
   if (findingsDir) {
@@ -267,6 +270,128 @@ export async function armorScanFolder(args, deps = {}) {
     ...(findingsDir ? { findingsDir, reportFiles } : {}),
     note: 'Only reads the target. "No more found" never means "no bugs exist". Each draft report is locked until a person records how they reproduced the bug. Armor never submits.',
   };
+}
+
+export async function armorScanFolder(args, deps = {}) {
+  const armorRoot = resolveArmorRoot(deps);
+  const loop = path.join(armorRoot, 'code-scan-loop.mjs');
+  if (!fs.existsSync(loop)) throw new Error(`Armor Find Flaws is not at ${loop}. Clone the repo or set ARMOR_ROOT.`);
+  const folder = statTarget(requireAbsolutePath(args?.folder, 'folder'), 'folder');
+  const minutes = args?.minutes === undefined ? 5 : Number(args.minutes);
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new Error('minutes must be a number from 1 to 60.');
+  const clean = args?.cleanPasses === undefined ? 2 : Number(args.cleanPasses);
+  if (!Number.isInteger(clean) || clean < 1 || clean > 5) throw new Error('cleanPasses must be a whole number from 1 to 5.');
+  let boxes = null;
+  if (args?.boxes !== undefined) {
+    boxes = Number(args.boxes);
+    if (!Number.isInteger(boxes) || boxes < 1 || boxes > 4) throw new Error('boxes must be a whole number from 1 to 4.');
+  }
+  let findingsDir = null;
+  if (args?.findingsDir !== undefined && args.findingsDir !== null && String(args.findingsDir).trim() !== '') {
+    findingsDir = requireAbsolutePath(args.findingsDir, 'findingsDir');
+    fs.mkdirSync(findingsDir, { recursive: true, mode: 0o700 });
+  }
+  let running = 0;
+  for (const job of jobs.values()) if (job.status === 'running') running += 1;
+  if (running >= MAX_RUNNING_JOBS) throw new Error(`${MAX_RUNNING_JOBS} scans are already running. Wait for one to finish with armor_scan_status before you start another.`);
+  pruneJobs();
+  const argv = [loop, folder, '--minutes', String(minutes), '--clean', String(clean), '--json'];
+  if (boxes !== null) argv.push('--boxes', String(boxes));
+  if (findingsDir) argv.push('--findings-dir', findingsDir);
+  const timeoutMs = Math.ceil(minutes * 60_000 + 120_000);
+  const job = {
+    id: crypto.randomUUID(),
+    status: 'running',
+    startedAt: Date.now(),
+    folder, minutes, cleanPasses: clean, findingsDir,
+    stdout: '', stderr: '', progress: '',
+    child: null, timer: null, result: null, error: null,
+  };
+  jobs.set(job.id, job);
+  let child;
+  try {
+    child = spawn(process.execPath, argv, { cwd: armorRoot, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    finishJob(job, { status: 'failed', error: `Armor scan could not start: ${error?.message || error}` });
+    throw new Error(job.error);
+  }
+  job.child = child;
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => { if (job.stdout.length < STDOUT_CAP) job.stdout += chunk; });
+  child.stderr.on('data', (chunk) => {
+    if (job.stderr.length < STDERR_CAP) job.stderr += chunk;
+    const last = job.stderr.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).pop();
+    if (last) job.progress = last.slice(0, 500);
+  });
+  job.timer = setTimeout(() => {
+    const message = `Armor scan did not finish within ${minutes} minute(s) plus 2 minutes of grace, so it was stopped. Nothing is reported as clean.`;
+    const proc = job.child;
+    finishJob(job, { status: 'failed', error: message });
+    try { proc?.kill('SIGTERM'); setTimeout(() => { try { proc?.kill('SIGKILL'); } catch {} }, 5000).unref(); } catch {}
+  }, timeoutMs);
+  job.timer.unref?.();
+  child.on('error', (error) => {
+    finishJob(job, { status: 'failed', error: `Armor scan could not start: ${error?.message || error}` });
+  });
+  child.on('close', (code) => {
+    if (job.status !== 'running') return;
+    if (code !== 0) {
+      const detail = (job.stderr || job.stdout || '').trim().slice(-4000);
+      finishJob(job, { status: 'failed', error: `Armor scan refused or failed (exit ${code}). Nothing was read as clean.\n${detail}` });
+      return;
+    }
+    let parsed;
+    try { parsed = JSON.parse(job.stdout); } catch {
+      finishJob(job, { status: 'failed', error: 'Armor scan returned output that was not JSON. It was not read as a result.' });
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      finishJob(job, { status: 'failed', error: 'Armor scan returned an empty result.' });
+      return;
+    }
+    finishJob(job, { status: 'done', result: summarizeScan(parsed, folder, findingsDir), stdout: '', stderr: '' });
+  });
+  return {
+    tool: 'armor_scan_folder',
+    jobId: job.id,
+    status: 'running',
+    folder,
+    minutes,
+    cleanPasses: clean,
+    ...(findingsDir ? { findingsDir } : {}),
+    startedAt: new Date(job.startedAt).toISOString(),
+    note: 'Scan started in the background. Poll armor_scan_status with this jobId until status is done or failed. Only reads the target; never submits.',
+  };
+}
+
+export async function armorScanStatus(args, deps = {}) {
+  const jobId = typeof args?.jobId === 'string' ? args.jobId.trim() : '';
+  if (!jobId) throw new Error('jobId is required.');
+  const job = jobs.get(jobId);
+  if (!job) throw new Error(`No scan job with id ${jobId}. Jobs live only while this MCP server runs.`);
+  const base = { tool: 'armor_scan_status', jobId, status: job.status };
+  if (job.status === 'running') {
+    return {
+      ...base,
+      folder: job.folder,
+      startedAt: new Date(job.startedAt).toISOString(),
+      elapsedSeconds: Math.round((Date.now() - job.startedAt) / 1000),
+      progress: job.progress || null,
+      note: 'Scan is still running. Poll again.',
+    };
+  }
+  if (job.status === 'done') return { ...base, result: job.result };
+  return { ...base, error: job.error, note: 'The scan did not finish. Nothing is reported as clean.' };
+}
+
+function stopAllJobs() {
+  for (const job of jobs.values()) {
+    if (job.status !== 'running') continue;
+    const proc = job.child;
+    finishJob(job, { status: 'failed', error: 'The MCP server stopped before the scan finished. Nothing is reported as clean.' });
+    try { proc?.kill('SIGTERM'); } catch {}
+  }
 }
 
 export async function armorReviewFile(args, deps = {}) {
@@ -383,6 +508,7 @@ function replyText(payload, isError = false) {
 const HANDLERS = {
   armor_status: armorStatus,
   armor_scan_folder: armorScanFolder,
+  armor_scan_status: armorScanStatus,
   armor_review_file: armorReviewFile,
   local_review_file: localReviewFile,
   local_judge: localJudge,
@@ -409,7 +535,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder for Find Flaws and armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output as a draft and verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output as a draft and verify security claims in the code.',
       });
     case 'ping':
       return reply({});
@@ -452,7 +578,7 @@ export function serveStdio(deps = {}, { input = process.stdin, output = process.
       if (res) output.write(`${JSON.stringify(res)}\n`);
     }
   }
-  return new Promise((resolve) => input.once('end', () => { void Promise.allSettled([...inFlight]).then(() => resolve()); }));
+  return new Promise((resolve) => input.once('end', () => { stopAllJobs(); void Promise.allSettled([...inFlight]).then(() => resolve()); }));
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
