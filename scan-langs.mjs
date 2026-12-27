@@ -113,10 +113,31 @@ const R = (rule, sev, langs, re, detail, extra = {}) => ({ rule, sev, langs, re,
 const CLIKE = ['js', 'java', 'c', 'cs', 'go', 'rs', 'swift', 'php', 'css'];
 const HASHC = ['py', 'sh', 'rb', 'pl', 'ps', 'yaml', 'ci', 'docker', 'make', 'toml', 'pyreq'];
 
+// A new Function() call is only code execution when an argument is not a
+// fixed string. Library helpers such as new Function('return this')() and
+// new Function('a', 'b', 'return a + b') compile a constant body.
+function dynamicFunctionArgs(text, from) {
+  let depth = 1, quote = '', dynamic = false;
+  for (let i = from; i < text.length && i < from + 8192; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+      else if (c === '$' && quote === '`' && text[i + 1] === '{') dynamic = true;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (--depth === 0) break; }
+    else if (/[A-Za-z0-9_$]/.test(c)) dynamic = true;
+  }
+  return dynamic;
+}
+
 export const RULES = [
   // ---------------- JS / TS ----------------
   R('src-eval-call', 'high', ['js'], /(?:^|[^\w$.]|\b(?:window|globalThis|self|global)\.)eval\s*\(/, 'eval() executes a string as code', { promote: true, fam: 'eval-exec' }),
-  R('src-dynamic-function', 'high', ['js'], /\bnew\s+Function\s*\(\s*[^)\s]/, 'new Function() compiles a string into code', { promote: true }),
+  R('src-dynamic-function', 'high', ['js'], /\bnew\s+Function\s*\(/, 'new Function() compiles a string into code', { promote: true, confirm: (w, m) => dynamicFunctionArgs(w, m.index + m[0].length) }),
   R('src-vm-run', 'high', ['js'], /\bvm\.runIn(?:NewContext|ThisContext|Context)\s*\(|(?:^|[^\w$.])runInNewContext\s*\(/, 'vm.runIn* executes a string as code', { promote: true }),
   R('src-child-process-exec-interp', 'high', ['js'], /(?:(?:^|[^\w$.])|\b(?:child_process|cp|childProcess|proc)\.|require\(\s*['"](?:node:)?child_process['"]\s*\)\.)(?:exec|execSync|spawnSync|spawn)\s*\(\s*(?:`[^`]*\$\{|[^)]*?['"`]\s*\+|['"`](?:sh|bash|cmd(?:\.exe)?|powershell)['"`]\s*,\s*\[\s*['"`](?:-c|\/c|-Command)['"`])/, 'child_process exec/spawn with an interpolated command string or a shell -c', { promote: true, fam: 'shell-exec' }),
   R('src-child-process', 'medium', ['js'], /\brequire\s*\(\s*['"](?:node:)?child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/, 'child_process import — process execution surface (inventory)'),
@@ -302,7 +323,8 @@ export function createLineScanner(name, langs) {
         for (const r of rules) {
           if (isComment && !r.langs.includes('*')) continue;
           if (r.skipLine && r.skipLine.test(w)) continue;
-          if (r.re.test(w)) add(r, lineNo, w);
+          const m = r.re.exec(w);
+          if (m && (!r.confirm || r.confirm(w, m))) add(r, lineNo, w);
         }
         if (/\bfetch\s*\(|\baxios\b|\bhttps?\.request\s*\(|\brequests\.(?:post|put)\s*\(|\burllib\.request\b|\bsocket\.connect\b|\bcurl\s|\bwget\s|Invoke-WebRequest|\bnet\/http\b|\bhttp\.(?:Post|NewRequest)\b|\bNet::HTTP\b|\bHttpClient\b|\bURLSession\b|\bnc\s/.test(w)) flags.net = true;
         if (/JSON\.stringify\(\s*process\.env\s*\)|Object\.(?:entries|keys|values)\(\s*process\.env\s*\)|\bdict\(\s*os\.environ\s*\)|os\.environ\.copy\(\)|\bos\.Environ\(\)|\bprintenv\b|Get-ChildItem\s+env:|ENV\.to_h\b/.test(w)) flags.envDump = true;
@@ -403,12 +425,18 @@ export function htmlFindings(text, name, scanner) {
     push('html-javascript-url', sev, m.index, 'javascript: URL executes script on activation', m[0], sev === 'high', 'html-script');
   }
   // 4. iframes: hidden / zero-size / remote-IP ones are the classic drive-by shape
+  // A hidden iframe inside <noscript> still loads when scripts are off, so only
+  // the tag-manager no-script frame (…/ns.html?id=GTM-…) is exempt.
+  const noScriptSpans = [...text.matchAll(/<noscript\b[^>]*>[\s\S]*?<\/noscript\s*>/gi)].map((x) => [x.index, x.index + x[0].length]);
+  const inNoScript = (i) => noScriptSpans.some(([from, to]) => i >= from && i < to);
+  const TAG_MANAGER_NOSCRIPT = /^(?:https?:)?\/\/[^/]+\/ns\.html\?id=GTM-[\w-]+$/i;
   const reIframe = /<iframe\b([^>]*)>/gi;
   while ((m = reIframe.exec(text))) {
     const a = m[1];
     const hidden = /\b(?:width|height)\s*=\s*["']?0*[01](?:px)?["'\s>]/i.test(a) || /display\s*:\s*none|visibility\s*:\s*hidden|\bhidden\b(?!\s*=\s*["']?false)|opacity\s*:\s*0(?:\.0+)?\s*[;"']/i.test(a);
     const src = (a.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
-    if (hidden && src && !/^about:blank$/i.test(src)) push('html-hidden-iframe', 'high', m.index, `hidden or zero-size iframe loading ${src.slice(0, 100)} (drive-by / clickjacking shape)`, m[0], true, 'html-iframe');
+    const tagManagerNoScript = inNoScript(m.index) && TAG_MANAGER_NOSCRIPT.test(src);
+    if (hidden && src && !/^about:blank$/i.test(src) && !tagManagerNoScript) push('html-hidden-iframe', 'high', m.index, `hidden or zero-size iframe loading ${src.slice(0, 100)} (drive-by / clickjacking shape)`, m[0], true, 'html-iframe');
     else if (/^(?:https?:)?\/\/(?:\d{1,3}\.){3}\d{1,3}/i.test(src)) push('html-iframe-raw-ip', 'high', m.index, 'iframe from a raw IP address', m[0], true, 'html-iframe');
     else if (/^(?:data|javascript):/i.test(src)) push('html-iframe-script-src', 'high', m.index, 'iframe src is a data:/javascript: URL', m[0].slice(0, 200), true, 'html-script');
     else push('html-iframe', 'info', m.index, `iframe present${src ? ` (src ${src.slice(0, 100)})` : ''} — inventory`, m[0]);

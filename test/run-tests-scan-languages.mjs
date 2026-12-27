@@ -167,12 +167,31 @@ console.log('\n[L2c] sensor access distinguishes native capability use from iner
   check('non-JS native sensor APIs remain high', nativeOther.findings.some((f) => f.rule === 'behavior-sensor-access' && f.severity === 'high'), rules(nativeOther).join(','));
 }
 
+console.log('\n[L2b] new Function() is code execution only when an argument is not fixed');
+{
+  const flags = (text) => rules(scanSourceText(text, 'vendor.js', '')).includes('high:src-dynamic-function');
+  check('new Function with one fixed string is not flagged', !flags(`var g = new Function('return this')();`));
+  check('new Function with several fixed strings is not flagged', !flags(`var f = new Function('a', 'b', 'return a + b');`));
+  check('new Function with a variable argument is flagged', flags(`new Function(code)();`));
+  check('new Function with a joined string argument is flagged', flags(`new Function('return ' + req.query.x)();`));
+  check('new Function with a fixed string and a variable argument is flagged', flags(`new Function('a', 'return ' + x)();`));
+  check('new Function with an interpolated template is flagged', flags('new Function(`return ${x}`)();'));
+}
+
 console.log('\n[L3] HTML lane (finding 2)');
 {
   const { record } = await scanFile(path.join(FIX, 'bad', 'html', 'index.html'), { policy, storeDir });
   const rs = rules(record).join(',');
   check('inline <script> eval caught as JS, line-aligned', record.findings.some((f) => f.rule === 'src-eval-call' && /index\.html:4$/.test(f.location)), rs);
   check('hidden iframe caught', rs.includes('html-hidden-iframe'), rs);
+  const gtm = scanSourceText('<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-X" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>', 'gtm.html', '');
+  check('a tag-manager iframe inside <noscript> is not called a hidden iframe', !rules(gtm).some((r) => r.endsWith(':html-hidden-iframe')), rules(gtm).join(','));
+  const gtmOwnHost = scanSourceText('<noscript><iframe src="https://sstg.torfs.be/ns.html?id=GTM-PNSDC8M" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>', 'gtm-own-host.html', '');
+  check('a tag-manager iframe on its own host inside <noscript> is not called a hidden iframe', !rules(gtmOwnHost).some((r) => r.endsWith(':html-hidden-iframe')), rules(gtmOwnHost).join(','));
+  const hiddenInNoScript = scanSourceText('<noscript><iframe src="https://evil.example/x" width="0" height="0" style="display:none"></iframe></noscript>', 'noscript-hidden.html', '');
+  check('a hidden iframe inside <noscript> that is not a tag-manager frame is still caught', rules(hiddenInNoScript).includes('high:html-hidden-iframe'), rules(hiddenInNoScript).join(','));
+  const hiddenOutside = scanSourceText('<iframe src="https://evil.example/x" width="0" height="0" style="display:none"></iframe>', 'hidden.html', '');
+  check('a hidden iframe outside <noscript> is still caught', rules(hiddenOutside).includes('high:html-hidden-iframe'), rules(hiddenOutside).join(','));
   check('javascript: URL caught', rs.includes('html-javascript-url'), rs);
   check('event-handler code caught', record.findings.some((f) => /onerror handler/.test(f.detail)), rs);
   check('external http script caught', rs.includes('html-script-insecure'), rs);

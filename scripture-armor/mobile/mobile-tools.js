@@ -230,10 +230,31 @@ const R = (rule, sev, langs, re, detail, extra = {}) => ({ rule, sev, langs, re,
 const CLIKE = ['js', 'java', 'c', 'cs', 'go', 'rs', 'swift', 'php', 'css'];
 const HASHC = ['py', 'sh', 'rb', 'pl', 'ps', 'yaml', 'ci', 'docker', 'make', 'toml', 'pyreq'];
 
+// A new Function() call is only code execution when an argument is not a
+// fixed string. Library helpers such as new Function('return this')() and
+// new Function('a', 'b', 'return a + b') compile a constant body.
+function dynamicFunctionArgs(text, from) {
+  let depth = 1, quote = '', dynamic = false;
+  for (let i = from; i < text.length && i < from + 8192; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+      else if (c === '$' && quote === '`' && text[i + 1] === '{') dynamic = true;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (--depth === 0) break; }
+    else if (/[A-Za-z0-9_$]/.test(c)) dynamic = true;
+  }
+  return dynamic;
+}
+
 const RULES = [
   // ---------------- JS / TS ----------------
   R('src-eval-call', 'high', ['js'], /(?:^|[^\w$.]|\b(?:window|globalThis|self|global)\.)eval\s*\(/, 'eval() executes a string as code', { promote: true, fam: 'eval-exec' }),
-  R('src-dynamic-function', 'high', ['js'], /\bnew\s+Function\s*\(\s*[^)\s]/, 'new Function() compiles a string into code', { promote: true }),
+  R('src-dynamic-function', 'high', ['js'], /\bnew\s+Function\s*\(/, 'new Function() compiles a string into code', { promote: true, confirm: (w, m) => dynamicFunctionArgs(w, m.index + m[0].length) }),
   R('src-vm-run', 'high', ['js'], /\bvm\.runIn(?:NewContext|ThisContext|Context)\s*\(|(?:^|[^\w$.])runInNewContext\s*\(/, 'vm.runIn* executes a string as code', { promote: true }),
   R('src-child-process-exec-interp', 'high', ['js'], /(?:(?:^|[^\w$.])|\b(?:child_process|cp|childProcess|proc)\.|require\(\s*['"](?:node:)?child_process['"]\s*\)\.)(?:exec|execSync|spawnSync|spawn)\s*\(\s*(?:`[^`]*\$\{|[^)]*?['"`]\s*\+|['"`](?:sh|bash|cmd(?:\.exe)?|powershell)['"`]\s*,\s*\[\s*['"`](?:-c|\/c|-Command)['"`])/, 'child_process exec/spawn with an interpolated command string or a shell -c', { promote: true, fam: 'shell-exec' }),
   R('src-child-process', 'medium', ['js'], /\brequire\s*\(\s*['"](?:node:)?child_process['"]\s*\)|\bfrom\s+['"](?:node:)?child_process['"]/, 'child_process import — process execution surface (inventory)'),
@@ -419,7 +440,8 @@ function createLineScanner(name, langs) {
         for (const r of rules) {
           if (isComment && !r.langs.includes('*')) continue;
           if (r.skipLine && r.skipLine.test(w)) continue;
-          if (r.re.test(w)) add(r, lineNo, w);
+          const m = r.re.exec(w);
+          if (m && (!r.confirm || r.confirm(w, m))) add(r, lineNo, w);
         }
         if (/\bfetch\s*\(|\baxios\b|\bhttps?\.request\s*\(|\brequests\.(?:post|put)\s*\(|\burllib\.request\b|\bsocket\.connect\b|\bcurl\s|\bwget\s|Invoke-WebRequest|\bnet\/http\b|\bhttp\.(?:Post|NewRequest)\b|\bNet::HTTP\b|\bHttpClient\b|\bURLSession\b|\bnc\s/.test(w)) flags.net = true;
         if (/JSON\.stringify\(\s*process\.env\s*\)|Object\.(?:entries|keys|values)\(\s*process\.env\s*\)|\bdict\(\s*os\.environ\s*\)|os\.environ\.copy\(\)|\bos\.Environ\(\)|\bprintenv\b|Get-ChildItem\s+env:|ENV\.to_h\b/.test(w)) flags.envDump = true;
@@ -520,12 +542,18 @@ function htmlFindings(text, name, scanner) {
     push('html-javascript-url', sev, m.index, 'javascript: URL executes script on activation', m[0], sev === 'high', 'html-script');
   }
   // 4. iframes: hidden / zero-size / remote-IP ones are the classic drive-by shape
+  // A hidden iframe inside <noscript> still loads when scripts are off, so only
+  // the tag-manager no-script frame (…/ns.html?id=GTM-…) is exempt.
+  const noScriptSpans = [...text.matchAll(/<noscript\b[^>]*>[\s\S]*?<\/noscript\s*>/gi)].map((x) => [x.index, x.index + x[0].length]);
+  const inNoScript = (i) => noScriptSpans.some(([from, to]) => i >= from && i < to);
+  const TAG_MANAGER_NOSCRIPT = /^(?:https?:)?\/\/[^/]+\/ns\.html\?id=GTM-[\w-]+$/i;
   const reIframe = /<iframe\b([^>]*)>/gi;
   while ((m = reIframe.exec(text))) {
     const a = m[1];
     const hidden = /\b(?:width|height)\s*=\s*["']?0*[01](?:px)?["'\s>]/i.test(a) || /display\s*:\s*none|visibility\s*:\s*hidden|\bhidden\b(?!\s*=\s*["']?false)|opacity\s*:\s*0(?:\.0+)?\s*[;"']/i.test(a);
     const src = (a.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
-    if (hidden && src && !/^about:blank$/i.test(src)) push('html-hidden-iframe', 'high', m.index, `hidden or zero-size iframe loading ${src.slice(0, 100)} (drive-by / clickjacking shape)`, m[0], true, 'html-iframe');
+    const tagManagerNoScript = inNoScript(m.index) && TAG_MANAGER_NOSCRIPT.test(src);
+    if (hidden && src && !/^about:blank$/i.test(src) && !tagManagerNoScript) push('html-hidden-iframe', 'high', m.index, `hidden or zero-size iframe loading ${src.slice(0, 100)} (drive-by / clickjacking shape)`, m[0], true, 'html-iframe');
     else if (/^(?:https?:)?\/\/(?:\d{1,3}\.){3}\d{1,3}/i.test(src)) push('html-iframe-raw-ip', 'high', m.index, 'iframe from a raw IP address', m[0], true, 'html-iframe');
     else if (/^(?:data|javascript):/i.test(src)) push('html-iframe-script-src', 'high', m.index, 'iframe src is a data:/javascript: URL', m[0].slice(0, 200), true, 'html-script');
     else push('html-iframe', 'info', m.index, `iframe present${src ? ` (src ${src.slice(0, 100)})` : ''} — inventory`, m[0]);
@@ -2106,7 +2134,7 @@ const SINKS = [
   ['ssrf', ['*'], /(?<![\w.$])(?:fetch|got|axios|urlopen|curl_init|needle|request)\s*\(|\b\w*[cC]lient\.(?:Get|Post|Head|get|post|head|request)\s*\(|\baxios\.\w+\s*\(|\bhttps?\.(?:get|request|Get|Post|Head|NewRequest|NewRequestWithContext)\s*\(|\brequests\.\w+\s*\(|\bhttpx\.\w+\s*\(|urllib\.request\.\w+\s*\(|Net::HTTP\.\w+\s*\(|URI\.open\s*\(|HTTParty\.\w+\s*\(|new\s+URL\s*\((?=[^;]*\)\s*\.open(?:Connection|Stream))|HttpRequest\.newBuilder\s*\(|CURLOPT_URL\s*,/, 'first', 'high', 'Outside input chooses the address the server connects to. An attacker can point it at internal systems.', 'Allow only a fixed list of hosts and block internal addresses.'],
   ['xss', ['js'], /\bres(?:ponse)?\s*\.\s*(?:send|write|end)\s*\(|\bdocument\.write(?:ln)?\s*\(|\.insertAdjacentHTML\s*\(|\.html\s*\(|dangerouslySetInnerHTML\s*=\s*\{|\.(?:innerHTML|outerHTML)\s*\+?=(?!=)/, 'html', 'high', 'Outside input is written into a page as HTML. An attacker’s link can run script as the visitor.', 'Escape the value or set it as text.'],
   ['xss', ['py', 'php', 'go', 'java', 'rb'], /\b(?:Markup|mark_safe|make_response|HttpResponse|HTMLResponse)\s*\(|\bfmt\.Fprint(?:f|ln)?\s*\(\s*w\b|\btemplate\.HTML\s*\(|getWriter\(\)\s*\.\s*\w+\s*\(|(?:^|[\s;{])(?:echo|print)\s+(?=\S)|<\?=|\braw\s*\(|\breturn\s+(?=f?["'][^\n]*<\w)|\brender\s+(?:html|inline):/, 'html', 'high', 'Outside input is written into a page as HTML. An attacker’s link can run script as the visitor.', 'Escape the value before output.'],
-  ['open-redirect', ['*'], /\bredirect(?:_to)?\s*\(|\bredirect_to\s+(?=\w)|\bHttpResponseRedirect\s*\(|\bhttp\.Redirect\s*\(|sendRedirect\s*\(|\bheader\s*\(\s*["']Location|(?<!(?:const|let|var|String|str)\s+)\blocation(?:\.href)?\s*=(?!=)|\blocation\.(?:assign|replace)\s*\(/, 'any', 'medium', 'Outside input decides where the visitor is sent. An attacker can use your address to lead people to a fake page.', 'Allow only local paths or a fixed list of sites.'],
+  ['open-redirect', ['*'], /\bredirect(?:_to)?\s*\(|\bredirect_to\s+(?=\w)|\bHttpResponseRedirect\s*\(|\bhttp\.Redirect\s*\(|sendRedirect\s*\(|\bheader\s*\(\s*["']Location|(?<!(?:const|let|var|String|str)\s+)\blocation(?:\.href)?\s*=(?!=)|\blocation\.(?:assign|replace)\s*\(/, 'location', 'medium', 'Outside input decides where the visitor is sent. An attacker can use your address to lead people to a fake page.', 'Allow only local paths or a fixed list of sites.'],
   ['template-injection', ['*'], /\brender_template_string\s*\(|\bfrom_string\s*\(|(?<![\w.])Template\s*\(|\b(?:ejs|pug|nunjucks|Handlebars|handlebars|mustache|_)\.(?:render|compile|renderString|template)\s*\(|\bERB\.new\s*\(|\bVelocity\.evaluate\s*\(/, 'first', 'critical', 'Outside input is used as a page template. Template code can run on the server.', 'Keep templates fixed and pass the input as a value.'],
   ['code-execution', ['js', 'py', 'php', 'rb'], /(?<![\w.$>])(?:eval|exec|assert|create_function|instance_eval|class_eval)\s*\(|\bnew\s+Function\s*\(|\bvm\.runIn\w+\s*\(|\bset(?:Timeout|Interval)\s*\(\s*(?=["'`])/, 'code', 'critical', 'Outside input is run as code on this system.', 'Never run input. Parse it instead.'],
   ['code-execution', ['java', 'rb', 'cs'], /\bparseExpression\s*\(|\bgetValue\s*\(\s*(?=")|\bMVEL\.eval\s*\(|\bOgnl\.\w+\s*\(|\bengine\.eval\s*\(|\bGroovyShell\(\)\.evaluate\s*\(|\b(?:public_send|send|constantize|const_get|instance_variable_get)\s*\(/, 'first', 'critical', 'Outside input chooses what code runs on this system.', 'Pick from a fixed list instead.'],
@@ -2234,6 +2262,10 @@ class Flow {
         return e && (hit(e) || null);
       }
       case 'code': return hit(/new\s+Function/.test(st.text) ? all : first);
+      case 'location': // An assignment's own left side is not outside input: drop every
+        // `location =` sink from the text before looking for a source, so a chain
+        // such as `a ? location.href = X : location.href = Y` stays quiet unless X or Y carries input.
+        return hit(st.text.slice(at).replace(/\b[\w$.]*location(?:\.href)?\s*=(?!=)/g, ' '));
       default: return hit(all);
     }
   }
@@ -5470,7 +5502,7 @@ const checks = {
     { cls: 'hardcoded-secret', severity: 'medium', in: TEXTS, file: NOT_IN_TESTS, re: new RegExp(`hooks\\.zapier\\.com/hooks/catch/(?!12345)\\d{5,}/${NOT_REAL}\\w{6,}|chat\\.googleapis\\.com/v1/spaces/[\\w-]+/messages\\?(?=\\S{0,200}?\\bkey=)\\S{0,200}?\\btoken=${NOT_REAL}[\\w%-]{20,}|maker\\.ifttt\\.com/trigger/[^/\\s]{1,80}/(?:json/)?with/key/${NOT_REAL}[\\w-]{20,}|\\bhook\\.[a-z]{2}\\d\\.make\\.com/${NOT_REAL}[a-z0-9]{32}`), detail: 'A private web address that accepts messages is in this file. Anyone who sees it can write in your chat room or start your automatic steps.', fix: 'Make a new address, and keep it in a secret store or an environment variable.' },
     { cls: 'hardcoded-secret', severity: 'high', confidence: 'high', in: TEXTS, file: NOT_IN_TESTS, re: key(SERVICE_KEYS), detail: 'A real key to a paid service is in this file. Whoever sees it can spend your money, read your messages or write in your name.', fix: 'Withdraw this key now and make a new one. Keep it in a secret store, not in a file.' },
     { cls: 'hardcoded-secret', severity: 'critical', in: TEXTS, re: new RegExp(`\\baws_?secret_?(?:access_?)?key\\w*["']?\\s*(?:[:=]|=>)\\s*["']?${NOT_REAL}[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=])|\\b(?:AccountKey|SharedAccessKey)=(?!Eby8vdM02x)${NOT_REAL}[A-Za-z0-9/+]{40,}={0,2}|hooks\\.slack\\.com/(?:services|workflows|triggers)/T(?!12345)${NOT_REAL}[A-Z0-9]{6,}/B?[A-Z0-9]{6,}/[A-Za-z0-9]{16,}|discord(?:app)?\\.com/api/webhooks/\\d{17,20}/[\\w-]{60,}|\\.webhook\\.office\\.com/webhookb2/[0-9a-f-]{36}@[0-9a-f-]{36}/IncomingWebhook/`, 'i'), detail: 'The secret half of a cloud key, or a private address that accepts messages, is in this file. Anyone who sees it can use it as you.', fix: 'Withdraw it now and make a new one. Keep it in a secret store, not in a file.' },
-    { cls: 'hardcoded-secret', severity: 'medium', in: TEXTS, file: NOT_IN_TESTS, re: key(['AIza[\\w-]{35}(?![\\w-])']), detail: 'A Google key is in this file. Others can use Google services with it at your cost, and on some projects it also opens the AI service.', fix: 'Limit the key to your own site or app and to the one service it is for, or replace it.' },
+    { cls: 'hardcoded-secret', severity: 'medium', in: TEXTS, file: NOT_IN_TESTS, re: key(['AIza[\\w-]{35}(?![\\w-])']), not: /(?:maps\.googleapis\.com\/maps\/api\/(?:js|staticmap|streetview)|google\.[\w.-]+\/maps\/embed)\b[^'"\s<>]*[?&]key=AIza[\w-]{35}/, detail: 'A Google key is in this file. Others can use Google services with it at your cost, and on some projects it also opens the AI service.', fix: 'Limit the key to your own site or app and to the one service it is for, or replace it.' },
     { cls: 'hardcoded-secret', severity: 'critical', in: TEXTS, file: NOT_IN_TESTS, re: PRIVATE_KEY, not: /\b(?:test|dummy|fake)_|_test\b|localhost|\btest(?:Key|Pem|RSA|Cert)/i, near: KEY_FOLLOWS, detail: 'A private key is in this file. Whoever has it can pose as your server, sign in your name or log in where the key is accepted.', fix: 'Replace the key everywhere it is used, and keep the new one outside the project.' },
     { cls: 'hardcoded-secret', severity: 'medium', in: TEXTS, file: IN_TESTS, re: key([...ACCOUNT_KEYS, ...SERVICE_KEYS], MADE_OF_WORDS), detail: 'A key in this test looks like a real one. If it works, everyone who sees the file can use the account.', fix: 'Find out whether the key works, and withdraw it if it does. Use a made-up one with EXAMPLE in it for tests.' },
     { cls: 'hardcoded-secret', severity: 'medium', in: TEXTS, file: IN_TESTS, re: key(AWS_NUMBER, MADE_OF_WORDS), near: { before: 6, after: 6, has: AWS_SECRET }, detail: 'A key in this test looks like a real one, with its secret half. If it works, everyone who sees the file can use the Amazon account.', fix: 'Find out whether the key works, and withdraw it if it does. Use a made-up one with EXAMPLE in it for tests.' },

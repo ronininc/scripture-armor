@@ -5048,6 +5048,8 @@ client = OpenAI(api_key="${OPENAI}")
     const val ZOOM = 12
 }
 `, 'const val KEY'),
+      f('pages/store.html', `<script>window.MAPS_KEY = "${GOOGLE}";</script>
+`, 'MAPS_KEY'),
       f('server/tls.js', `const https = require('https');
 const key = \`${PEM('RSA ')}
 ${BODY}
@@ -5130,6 +5132,10 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 const BEGIN = '${PEM()}';
 export const hasKey = (text) => text.includes(BEGIN) || /${PEM('RSA ')}/.test(text);
 export const idFor = (user) => 'sk-' + user.id;
+`],
+      ['pages/loader.html', `<script async src="https://maps.googleapis.com/maps/api/js?key=${GOOGLE}&libraries=places"></script>
+`],
+      ['pages/embed.html', `<iframe src="https://www.google.com/maps/embed?pb=!1m18!2m3&key=${GOOGLE}" width="600" height="450"></iframe>
 `],
       ['locale/de.json', `{
   "task-list": "Aufgabenliste",
