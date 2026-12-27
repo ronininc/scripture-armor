@@ -156,7 +156,9 @@ Gitleaks together on the same approved folder. It takes `folder`, optional
 `scopeRoot`, `minutes` (1–60), `cleanPasses` (1–5), `boxes` (1–4),
 `timeoutSeconds` for Gitleaks (1–120), optional reviewed `baseline`, and
 optional `findingsDir` for Find Flaws draft reports. It returns a `jobId`; poll
-`armor_scan_status` until the job is `done` or `failed`.
+`armor_scan_status` until the job is `done` or `failed`. `armor_cancel_job` with
+the `jobId` stops a running job, kills its child processes, removes temporary
+files, and marks it `failed` with `cancelled: true`.
 
 The done result has `findFlaws`, `gitleaks`, and `merged`. `merged` is sorted
 by file and line; each group has `{ file, line, findings }`, and each finding
@@ -183,10 +185,12 @@ Give `file` for one draft JSON report, or `findingsDir` to check every report
 in its `index.json`. It requires `proof.reproduced: true`,
 `proof.understood: true`, at least two `proof.steps` (more than 5 characters
 each), `proof.observed` (at least 30 characters) and `proof.impact` (at least
-15 characters). It returns `readyToUnlock` and `missing`; it never changes the
-file, unlocks a draft or submits. In `findingsDir` mode, one bad report gets an
-`error` field and the check continues with the other reports (`errorCount`
-tells how many failed).
+15 characters). It also rejects proof text that matches a secret pattern:
+private key block, AWS access key, GitHub/Slack/Google/Stripe token, or a
+secret assignment (`api_key=...`, `password: ...`, and similar). It returns
+`readyToUnlock` and `missing`; it never changes the file, unlocks a draft or
+submits. In `findingsDir` mode, one bad report gets an `error` field and the
+check continues with the other reports (`errorCount` tells how many failed).
 
 `local_gitleaks_draft_unlock` unlocks one locked draft JSON report. It requires
 `file` and `confirmed: true`. It runs the same proof check; if any item is
@@ -200,3 +204,10 @@ JSON line to `unlock-audit.jsonl` in the drafts folder: `at`, `action`
 `impactLength`). Proof text is not copied into the audit log. It never submits.
 The unlock check reports an unlocked draft as `alreadyUnlocked: true` with
 `locked: false`, not as an error.
+
+`local_gitleaks_draft_relock` undoes an unlock for one draft. It requires `file`
+and `confirmed: true`, keeps the recorded proof, sets `status: "locked"` and
+`locked: true`, removes `unlockedAt`, restores the locked Markdown and index
+entry, and appends an audit line with `action: "relock"` and
+`result: "locked"`. It never submits. Re-locking a draft with valid proof means
+it can be checked and unlocked again.

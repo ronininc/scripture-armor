@@ -64,13 +64,15 @@ client starts with a PATH that does not include `augment`.
 | `armor_scan_folder` | Starts Find Flaws on one full folder path as a background job. Args: `folder`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), optional `boxes` (1–4), optional `findingsDir` for draft reports. Returns at once with a `jobId`. Up to 4 scans can run at once. |
 | `armor_bughunt_folder` | Starts one background bug-hunt job that runs Find Flaws and Gitleaks together. Args: `folder`, optional `scopeRoot`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), `boxes` (1–4), `timeoutSeconds` for Gitleaks (1–120, default 120), optional reviewed `baseline`, optional `findingsDir` for Find Flaws draft reports. Returns a `jobId`; poll `armor_scan_status`. The result has `merged`, grouped and sorted by file and line, with both tools' findings that share a file and line in one group. |
 | `armor_scan_status` | Polls a job started by `armor_scan_folder` or `armor_bughunt_folder` by `jobId`: `running` (with the latest progress line), `done` (with the result), or `failed` (with the reason). Jobs live only while the MCP server runs. |
+| `armor_cancel_job` | Cancels one running background job by `jobId`. Stops its processes, removes temporary files, and marks the job `failed` with `cancelled: true`. Nothing is reported as clean. |
 | `armor_review_file` | Reviews one file (up to 16 MiB) in Armor's sealed OS sandbox. |
 | `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). |
 | `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
 | `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120), optional `gitHistory` (true scans Git history; `.git` must be directly in the folder), optional reviewed `baseline`. Trusted config; 10 MB cap; no archive or symlink traversal. |
 | `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
 | `local_gitleaks_draft_unlock_check` | Read-only check of a locked draft: give `file` (one draft JSON) or `findingsDir` (all reports in `index.json`). Checks `proof`: `reproduced`, `understood`, at least two steps, an observed result (30+ characters) and an impact (15+ characters). Returns `readyToUnlock` and `missing`; never changes files, unlocks or submits. |
-| `local_gitleaks_draft_unlock` | Unlocks one locked draft JSON report after the proof check passes. Args: `file`, `confirmed` (must be true). It refuses and changes nothing if proof is missing. On success it sets `status: "ready"`, `locked: false`, updates the JSON, Markdown and index, appends one JSON line to `unlock-audit.jsonl`, and never submits. |
+| `local_gitleaks_draft_unlock` | Unlocks one locked draft JSON report after the proof check passes. Args: `file`, `confirmed` (must be true). It refuses and changes nothing if proof is missing or proof text looks like a secret. On success it sets `status: "ready"`, `locked: false`, updates the JSON, Markdown and index, appends one JSON line to `unlock-audit.jsonl`, and never submits. |
+| `local_gitleaks_draft_relock` | Locks an unlocked draft report again (undo unlock). Args: `file`, `confirmed` (must be true). Keeps the recorded proof, sets `status: "locked"`, updates the JSON, Markdown and index, appends a `relock` line to `unlock-audit.jsonl`, and never submits. |
 
 ## Local Gitleaks scan
 
@@ -104,9 +106,10 @@ values are not copied. The tool never unlocks or submits.
 
 `local_gitleaks_draft_unlock_check` checks a draft after a person adds the
 `proof` object (`reproduced`, `understood`, `steps`, `observed`, `impact`). It
-returns `readyToUnlock` and a `missing` list, and it never changes the file. In
-`findingsDir` mode, a bad report gets an `error` field and the check continues
-with the other reports.
+returns `readyToUnlock` and a `missing` list, and it never changes the file. It
+also rejects proof text that looks like a secret (private key block, cloud or
+service token, or a secret assignment). In `findingsDir` mode, a bad report
+gets an `error` field and the check continues with the other reports.
 
 `local_gitleaks_draft_unlock` unlocks one draft at a time. It needs `file` and
 `confirmed: true` (a person recorded the proof and wants to unlock). It runs the
@@ -117,6 +120,11 @@ one JSON line to `unlock-audit.jsonl` in the drafts folder with the time, file,
 ID, title and proof lengths (not proof text). It never submits. The unlock check
 shows an unlocked report with `alreadyUnlocked: true` and does not count it as
 an error.
+
+`local_gitleaks_draft_relock` undoes an unlock for one draft. It needs `file`
+and `confirmed: true`, keeps the recorded proof, sets `status: "locked"`, and
+restores the locked Markdown, JSON and index entry. It appends a `relock` line
+to the same audit log.
 
 ## The bug-hunt loop
 

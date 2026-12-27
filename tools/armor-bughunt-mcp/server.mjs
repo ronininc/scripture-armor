@@ -37,6 +37,15 @@ const GITLEAKS_BASELINE_FILE_LIMIT = 4 * 1024 * 1024;
 const GITLEAKS_BASELINE_MAX_ENTRIES = 2000;
 const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 'impact'];
 const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
+const PROOF_SECRET_PATTERNS = Object.freeze([
+  { label: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  { label: 'AWS access key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
+  { label: 'GitHub token', pattern: /\b(?:gh[pousr]|github_pat)_[A-Za-z0-9_]{20,}\b/ },
+  { label: 'Slack token', pattern: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
+  { label: 'Google API key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { label: 'Stripe key', pattern: /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b/ },
+  { label: 'secret assignment', pattern: /\b(?:api[_-]?key|secret|token|password|passwd|pwd)\s*[:=]\s*["']?[A-Za-z0-9_\-./+=]{12,}/i },
+]);
 const GITLEAKS_FIELDS = ['RuleID', 'Description', 'StartLine', 'EndLine', 'StartColumn', 'EndColumn', 'Match', 'Secret', 'File', 'SymlinkFile', 'Commit', 'Entropy', 'Author', 'Email', 'Date', 'Message', 'Tags', 'Fingerprint'];
 const GUARDED_HOME_NAMES = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.local', '.mozilla', '.cache', '.password-store', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library', 'AppData'];
 const jobs = new Map();
@@ -352,6 +361,33 @@ export const TOOLS = Object.freeze([
       additionalProperties: false,
     },
     annotations: { title: 'Local Gitleaks: unlock one draft', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_relock',
+    description: 'Lock an unlocked Gitleaks draft report again (undo unlock). Requires file and confirmed:true. It keeps the recorded proof, sets status back to locked, updates the JSON, Markdown and index, appends a relock line to unlock-audit.jsonl, and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', description: 'Full path of one unlocked draft JSON report.' },
+        confirmed: { type: 'boolean', description: 'Must be true. Confirms a person wants to lock this draft again.' },
+      },
+      required: ['file', 'confirmed'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: lock a draft again', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'armor_cancel_job',
+    description: 'Cancel one running background job started by armor_scan_folder or armor_bughunt_folder. Stops its child processes, removes temporary files, and reports failed with cancelled:true. Nothing is reported as clean.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        jobId: { type: 'string', description: 'The jobId returned by armor_scan_folder or armor_bughunt_folder.' },
+      },
+      required: ['jobId'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Armor bug-hunt: cancel a job', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
 ]);
 
@@ -791,7 +827,17 @@ export async function armorScanStatus(args, deps = {}) {
     };
   }
   if (job.status === 'done') return { ...base, result: job.result };
-  return { ...base, error: job.error, note: 'The scan did not finish. Nothing is reported as clean.' };
+  return { ...base, ...(job.cancelled ? { cancelled: true } : {}), error: job.error, note: 'The scan did not finish. Nothing is reported as clean.' };
+}
+
+export async function armorCancelJob(args) {
+  const jobId = typeof args?.jobId === 'string' ? args.jobId.trim() : '';
+  if (!jobId) throw new Error('jobId is required.');
+  const job = jobs.get(jobId);
+  if (!job) throw new Error(`No scan job with id ${jobId}. Jobs live only while this MCP server runs.`);
+  if (job.status !== 'running') throw new Error(`Job ${jobId} is not running (status: ${job.status}).`);
+  finishJob(job, { status: 'failed', cancelled: true, error: 'Job was cancelled by the user. Nothing is reported as clean.' });
+  return { tool: 'armor_cancel_job', jobId, status: 'failed', cancelled: true, folder: job.folder, note: 'Job cancelled and its processes were stopped. Nothing is reported as clean.' };
 }
 
 function stopAllJobs() {
@@ -1033,8 +1079,8 @@ function writeAtomicPrivate(file, text) {
   fs.renameSync(tmp, file);
 }
 
-function lockedDraftMarkdown(report) {
-  const lock = [
+function lockedDraftBanner() {
+  return [
     '> **LOCKED DRAFT — do not submit.** A person must record how they reproduced this bug before submission.',
     '',
     '## Reproduction (required to unlock)',
@@ -1048,7 +1094,10 @@ function lockedDraftMarkdown(report) {
     '- [ ] Impact:',
     '',
   ].join('\n');
-  return `${lock}\n${report.markdown}`;
+}
+
+function lockedDraftMarkdown(report) {
+  return `${lockedDraftBanner()}\n${report.markdown}`;
 }
 
 function unlockedDraftMarkdown(armorReports, report) {
@@ -1214,8 +1263,27 @@ function checkLockedDraft(report) {
     if (observed.length < 30) missing.push('observed must describe what you saw (at least 30 characters).');
     const impact = typeof proof.impact === 'string' ? proof.impact.trim() : '';
     if (impact.length < 15) missing.push('impact must describe the effect (at least 15 characters).');
+    const proofText = [
+      ...(Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '')) : []),
+      typeof proof.observed === 'string' ? proof.observed : '',
+      typeof proof.impact === 'string' ? proof.impact : '',
+    ].join('\n');
+    const secretLabels = PROOF_SECRET_PATTERNS.filter(({ pattern }) => pattern.test(proofText)).map(({ label }) => label);
+    if (secretLabels.length) missing.push(`proof text looks like it contains a secret (${secretLabels.join(', ')}); remove it before unlock.`);
   }
   return { readyToUnlock: missing.length === 0, missing };
+}
+
+function auditProofSummary(proof) {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return null;
+  const steps = Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5).length : 0;
+  return {
+    reproduced: proof.reproduced === true,
+    understood: proof.understood === true,
+    steps,
+    observedLength: typeof proof.observed === 'string' ? proof.observed.trim().length : 0,
+    impactLength: typeof proof.impact === 'string' ? proof.impact.trim().length : 0,
+  };
 }
 
 function draftCheckSummary(file, report) {
@@ -1313,13 +1381,7 @@ export async function gitleaksDraftUnlock(args, deps = {}) {
     title: parsed.title ?? null,
     confirmed: true,
     indexUpdated: Boolean(index),
-    proof: {
-      reproduced: proof.reproduced,
-      understood: proof.understood,
-      steps: proof.steps.length,
-      observedLength: proof.observed.length,
-      impactLength: proof.impact.length,
-    },
+    proof: auditProofSummary(proof),
   });
   return {
     tool: 'local_gitleaks_draft_unlock',
@@ -1335,6 +1397,76 @@ export async function gitleaksDraftUnlock(args, deps = {}) {
     unlockedAt,
     changed: true,
     note: 'Draft unlocked for review. Nothing was submitted; submit by hand only inside the program rules.',
+  };
+}
+
+export async function gitleaksDraftRelock(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock this draft again.');
+  const { target, parsed } = readJsonReport(args?.file, 'file');
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
+  if (parsed.locked !== false || parsed.status !== 'ready') throw new Error('Draft report is not unlocked.');
+  if (!target.endsWith('.json')) throw new Error(`Draft report must be a .json file: ${target}`);
+  const dir = path.dirname(target);
+  const mdPath = path.join(dir, `${path.basename(target, '.json')}.md`);
+  const { target: mdTarget, bytes: mdBytes } = readRegularFile(mdPath, FILE_LIMIT);
+  if (!/UNLOCKED DRAFT/.test(mdBytes.toString('utf8'))) throw new Error(`Draft Markdown does not show the unlocked banner: ${mdTarget}`);
+  const indexFile = path.join(dir, 'index.json');
+  let index = null;
+  if (fs.existsSync(indexFile)) {
+    const { parsed: parsedIndex } = readJsonReport(indexFile, 'index.json');
+    if (!parsedIndex || !Array.isArray(parsedIndex.reports)) throw new Error(`index.json does not list reports: ${indexFile}`);
+    const match = parsedIndex.reports.find((entry) => entry && typeof entry.json === 'string' && path.basename(entry.json) === path.basename(target));
+    if (!match) throw new Error(`index.json has no entry for this draft: ${path.basename(target)}`);
+    match.status = 'locked';
+    match.locked = true;
+    index = parsedIndex;
+  }
+  const armorReports = await loadArmorReports(deps);
+  const relockedAt = new Date().toISOString();
+  const relocked = {
+    ...parsed,
+    status: 'locked',
+    locked: true,
+    relockedAt,
+    unlock: {
+      reason: 'A person must record how they reproduced this bug before submission.',
+      requires: REPORT_PROOF_REQUIRES,
+      note: 'Edit this JSON only after you reproduce the bug yourself with your own test accounts or a safe local copy. This tool never unlocks or submits.',
+    },
+  };
+  delete relocked.unlockedAt;
+  const relockedJson = `${JSON.stringify(relocked, null, 2)}\n`;
+  const relockedMarkdown = `${lockedDraftBanner()}\n${armorReports.renderFindingMarkdown(relocked)}`;
+  const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
+  writeAtomicPrivate(target, relockedJson);
+  writeAtomicPrivate(mdTarget, relockedMarkdown);
+  if (index) writeAtomicPrivate(indexFile, indexJson);
+  const auditLog = appendUnlockAudit(dir, {
+    at: relockedAt,
+    action: 'relock',
+    result: 'locked',
+    file: path.basename(target),
+    markdown: path.basename(mdTarget),
+    id: parsed.id ?? null,
+    title: parsed.title ?? null,
+    confirmed: true,
+    indexUpdated: Boolean(index),
+    proof: auditProofSummary(relocked.proof),
+  });
+  return {
+    tool: 'local_gitleaks_draft_relock',
+    file: target,
+    markdownFile: mdTarget,
+    auditLog,
+    ...(index ? { indexFile } : {}),
+    id: parsed.id ?? null,
+    title: parsed.title ?? null,
+    status: 'locked',
+    locked: true,
+    proofPreserved: Boolean(relocked.proof),
+    relockedAt,
+    changed: true,
+    note: 'Draft locked again. Nothing was submitted.',
   };
 }
 
@@ -1355,6 +1487,8 @@ const HANDLERS = {
   local_gitleaks_draft_reports: gitleaksDraftReports,
   local_gitleaks_draft_unlock_check: gitleaksDraftUnlockCheck,
   local_gitleaks_draft_unlock: gitleaksDraftUnlock,
+  local_gitleaks_draft_relock: gitleaksDraftRelock,
+  armor_cancel_job: armorCancelJob,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -1378,7 +1512,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, and local_gitleaks_draft_unlock to unlock one draft after that check passes. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, and local_gitleaks_draft_relock to lock it again. Use armor_cancel_job to stop a running background job. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

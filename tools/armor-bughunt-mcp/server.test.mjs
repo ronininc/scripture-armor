@@ -84,14 +84,14 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the eleven bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the thirteen bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -115,6 +115,10 @@ test('initialize, ping and tools/list expose the eleven bug-hunt tools', async (
     const doUnlock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_unlock');
     assert.deepEqual(doUnlock.inputSchema.required, ['file', 'confirmed']);
     assert.match(doUnlock.description, /never submits/);
+    const relock = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_relock');
+    assert.deepEqual(relock.inputSchema.required, ['file', 'confirmed']);
+    const cancel = list.result.tools.find((t) => t.name === 'armor_cancel_job');
+    assert.deepEqual(cancel.inputSchema.required, ['jobId']);
     const unknown = await s.rpc('nope/method', {});
     assert.equal(unknown.error.code, -32601);
   } finally { await s.stop(); }
@@ -858,7 +862,94 @@ test('local_gitleaks_draft_unlock unlocks one complete draft and refuses missing
     assert.equal(again.isError, true);
     assert.match(again.text, /not locked/);
     assert.equal(fs.readFileSync(auditFile, 'utf8').trim().split('\n').length, 1);
+
+    const relockNoConfirm = await s.call('local_gitleaks_draft_relock', { file, confirmed: false });
+    assert.equal(relockNoConfirm.isError, true);
+    assert.match(relockNoConfirm.text, /confirmed must be true/);
+    const relocked = await s.call('local_gitleaks_draft_relock', { file, confirmed: true });
+    assert.equal(relocked.isError, false, relocked.text);
+    assert.equal(relocked.json.tool, 'local_gitleaks_draft_relock');
+    assert.equal(relocked.json.status, 'locked');
+    assert.equal(relocked.json.locked, true);
+    assert.equal(relocked.json.proofPreserved, true);
+    assert.match(relocked.json.relockedAt, /^\d{4}-\d{2}-\d{2}T/);
+    const savedLocked = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(savedLocked.status, 'locked');
+    assert.equal(savedLocked.locked, true);
+    assert.equal(savedLocked.proof.reproduced, true);
+    assert.equal('unlockedAt' in savedLocked, false);
+    assert.deepEqual(savedLocked.unlock.requires, ['reproduced', 'understood', 'steps', 'observed', 'impact']);
+    const lockedMd = fs.readFileSync(markdownFile, 'utf8');
+    assert.match(lockedMd, /LOCKED DRAFT — do not submit/);
+    assert.doesNotMatch(lockedMd, /UNLOCKED DRAFT/);
+    const lockedIndex = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    assert.equal(lockedIndex.reports[0].status, 'locked');
+    assert.equal(lockedIndex.reports[0].locked, true);
+    const auditAfterRelock = fs.readFileSync(auditFile, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(auditAfterRelock.length, 2);
+    assert.equal(auditAfterRelock[1].action, 'relock');
+    assert.equal(auditAfterRelock[1].result, 'locked');
+    assert.equal(auditAfterRelock[1].proof.steps, 2);
+    const rechecked = await s.call('local_gitleaks_draft_unlock_check', { file });
+    assert.equal(rechecked.json.readyToUnlock, true);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_unlock_check flags proof text that looks like a secret', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const file = path.join(dir, made.json.reports[0].json);
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open app.js as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The key AKIAIOSFODNN7EXAMPLE sits at line 3 in app.js.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const checked = await s.call('local_gitleaks_draft_unlock_check', { file });
+    assert.equal(checked.isError, false, checked.text);
+    assert.equal(checked.json.readyToUnlock, false);
+    assert.match(checked.json.missing.join(' '), /looks like it contains a secret/);
+    assert.match(checked.json.missing.join(' '), /AWS access key/);
+    const unlock = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(unlock.isError, true);
+    assert.match(unlock.text, /contains a secret/);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'locked');
+    assert.equal(fs.existsSync(path.join(dir, 'unlock-audit.jsonl')), false);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('armor_cancel_job stops a running job and reports cancelled', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  fakeArmorRoot(root);
+  fs.writeFileSync(path.join(target, '.hold'), 'hold');
+  const s = startServer({ ARMOR_ROOT: root });
+  try {
+    const started = await s.call('armor_scan_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+    assert.equal(started.isError, false, started.text);
+    const cancelled = await s.call('armor_cancel_job', { jobId: started.json.jobId });
+    assert.equal(cancelled.isError, false, cancelled.text);
+    assert.equal(cancelled.json.tool, 'armor_cancel_job');
+    assert.equal(cancelled.json.status, 'failed');
+    assert.equal(cancelled.json.cancelled, true);
+    assert.match(cancelled.json.note, /Nothing is reported as clean/);
+    const polled = await s.call('armor_scan_status', { jobId: started.json.jobId });
+    assert.equal(polled.json.status, 'failed');
+    assert.equal(polled.json.cancelled, true);
+    assert.match(polled.json.error, /cancelled/);
+    const again = await s.call('armor_cancel_job', { jobId: started.json.jobId });
+    assert.equal(again.isError, true);
+    assert.match(again.text, /not running/);
+    assert.equal((await s.call('armor_cancel_job', {})).isError, true);
+    assert.match((await s.call('armor_cancel_job', { jobId: 'nope' })).text, /No scan job/);
+  } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); }
 });
 
 test('small-model tools explain a missing augment and never claim a clean result', async () => {
