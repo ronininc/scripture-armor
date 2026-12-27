@@ -1,0 +1,63 @@
+{
+  "schema": "scripture-armor.program-profile/1",
+  "name": "Capital.com",
+  "handle": "capitalcom",
+  "url": "https://app.intigriti.com/auth/dashboard?redirect=/programs/capitalcom/capitalcom/detail",
+  "source": "docs/intigriti-program-findings-lightspark-rivian-arm-bmw-automotive.md",
+  "checkedAt": "2026-12-27",
+  "maxBounty": {
+    "value": 15000,
+    "currency": "EUR"
+  },
+  "inScopeUrls": [
+    "payment.backend-capital.com",
+    "*.backend-capital.com",
+    "capital.com/*",
+    "open-api.capital.com",
+    "*.capital.com",
+    "*.itcapital.io"
+  ],
+  "inScope": [
+    "payment.backend-capital.com",
+    "*.backend-capital.com",
+    "capital.com",
+    "open-api.capital.com",
+    "*.capital.com",
+    "*.itcapital.io",
+    "capital.com"
+  ],
+  "outOfScope": [
+    "aff.capital.com",
+    "go.capital.com",
+    "register.capital.com",
+    "careers.capital.com",
+    "*affiliates.backend-capital.com",
+    "*eduapp.backend-capital.com",
+    "*education.backend-capital.com",
+    "help.capital.com",
+    "relocate-with-us.capital.com",
+    "3cxby.itcapital.io",
+    "texis.itcapital.io",
+    "affiliates.backend-capital.com",
+    "eduapp.backend-capital.com",
+    "education.backend-capital.com"
+  ],
+  "excluded": [],
+  "maxPerSecond": 1,
+  "userAgent": null,
+  "headers": {},
+  "automation": "allowed",
+  "automationNote": "The rules text has no ban on automated scanning or tools. The API automatedTooling field is 10. This profile caps at 1 request/second.",
+  "unsure": [],
+  "confirmed": true,
+  "confirmedAt": "2026-12-27T10:41:57.646Z",
+  "confirmedHash": "2fe631f07d0f7b9678446920e457d4a75d18f7ca03dbca2816e5c475a42a9202",
+  "notes": [
+    "The scope item capital.com/* is treated as the host capital.com. The No Bounty hosts aff, go, register and careers.capital.com are blocked.",
+    "help.capital.com and relocate-with-us.capital.com are third-party CNAMEs and are blocked.",
+    "3cxby.itcapital.io and texis.itcapital.io are blocked.",
+    "API and backend hosts are in scope for manual review only; the daily job reads public pages.",
+    "Intigriti API automatedTooling value: 10 (not a published per-second text). This profile caps at 1 request/second.",
+    "Crawl seeds are public pages only."
+  ]
+}

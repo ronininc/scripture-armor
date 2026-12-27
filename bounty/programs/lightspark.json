@@ -1,0 +1,68 @@
+{
+  "schema": "scripture-armor.program-profile/1",
+  "name": "Lightspark Public Bug Bounty",
+  "handle": "lightsparkpublicbugbounty",
+  "url": "https://app.intigriti.com/auth/dashboard?redirect=/programs/lightspark/lightsparkpublicbugbounty/detail",
+  "source": "docs/intigriti-program-findings-lightspark-rivian-arm-bmw-automotive.md",
+  "checkedAt": "2026-12-27",
+  "inScopeUrls": [
+    "https://app.uma.money",
+    "https://link.uma.me",
+    "https://api.lightspark.com",
+    "https://app.lightspark.com",
+    "https://9b10d44d-1499-4a2f-86bc-fda178acdfdc.striga.com/",
+    "https://sandbox.striga.com/api/v1",
+    "https://www.sandbox.striga.com/api/v1/",
+    "https://sandbox.striga.com/api/v0",
+    "https://hooks.striga.com/core/",
+    "https://sandbox.striga.com",
+    "https://sandbox.striga.com/backoffice",
+    "https://tfr-sandbox.striga.com/",
+    "https://www.vault.striga.eu/web/sandbox/"
+  ],
+  "sourceCodeScope": [
+    "lightsparkdev/lightspark-crypto-uniffi",
+    "https://github.com/lightsparkdev/kotlin-sdk",
+    "https://github.com/lightsparkdev/js-sdk",
+    "https://github.com/lightsparkdev/flutter-sdk",
+    "https://github.com/lightsparkdev/go-sdk",
+    "https://github.com/lightsparkdev/lightspark-rs",
+    "https://github.com/lightsparkdev/python-sdk",
+    "lightsparkdev/swift-wallet-sdk"
+  ],
+  "inScope": [
+    "app.uma.money",
+    "link.uma.me",
+    "api.lightspark.com",
+    "app.lightspark.com",
+    "9b10d44d-1499-4a2f-86bc-fda178acdfdc.striga.com",
+    "sandbox.striga.com/api/v1",
+    "www.sandbox.striga.com/api/v1",
+    "sandbox.striga.com/api/v0",
+    "hooks.striga.com/core",
+    "sandbox.striga.com",
+    "sandbox.striga.com/backoffice",
+    "tfr-sandbox.striga.com",
+    "www.vault.striga.eu/web/sandbox"
+  ],
+  "outOfScope": [
+    "support.lightspark.com"
+  ],
+  "excluded": [],
+  "maxPerSecond": 1,
+  "userAgent": null,
+  "headers": {},
+  "automation": "allowed",
+  "automationNote": "The API automated-tooling field is blank. The full rules text has no ban on automated scanning, scanners or tools. This is not an explicit permission. Keep passive reads only and the 1 request/second cap.",
+  "unsure": [],
+  "confirmed": true,
+  "confirmedAt": "2026-12-27T10:41:59.445Z",
+  "confirmedHash": "290e47f6aa0e2771e52a06ac761936a4b1661c18a18ff2a09496e6a662aeaa00",
+  "notes": [
+    "Only the 13 listed in-scope URL assets are in web scope. The 8 source-code assets are listed under sourceCodeScope; they are No Bounty and are not web scan targets.",
+    "support.lightspark.com and support@lightspark.com are out of scope. Do not crawl or contact them.",
+    "Scope leniency: the program accepts only assets listed as explicitly in scope.",
+    "No speed limit is published. This profile sets 1 request/second as the safe cap. Armor's own ceiling is 2.",
+    "API endpoint URLs are in the profile scope but are not daily crawl seeds. This job reads listed pages only."
+  ]
+}

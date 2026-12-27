@@ -1,0 +1,44 @@
+{
+  "schema": "scripture-armor.program-profile/1",
+  "name": "Torfs",
+  "handle": "torfs",
+  "url": "https://app.intigriti.com/auth/dashboard?redirect=/programs/torfs/torfs/detail",
+  "source": "docs/intigriti-program-findings-lightspark-rivian-arm-bmw-automotive.md",
+  "checkedAt": "2026-12-27",
+  "maxBounty": {
+    "value": 6500,
+    "currency": "EUR"
+  },
+  "inScopeUrls": [
+    "winkels.torfs.be",
+    "www.schoenentorfs.be",
+    "www.schoenentorfs.nl",
+    "www.torfs.be",
+    "www.torfs.nl",
+    "www.samenfittorfs.be"
+  ],
+  "inScope": [
+    "winkels.torfs.be",
+    "www.schoenentorfs.be",
+    "www.schoenentorfs.nl",
+    "www.torfs.be",
+    "www.torfs.nl",
+    "www.samenfittorfs.be"
+  ],
+  "outOfScope": [],
+  "excluded": [],
+  "maxPerSecond": 1,
+  "userAgent": null,
+  "headers": {},
+  "automation": "allowed",
+  "automationNote": "The rules text has no ban on automated scanning or tools. The API automatedTooling field is 1, so the box keeps 1 request/second.",
+  "unsure": [],
+  "confirmed": true,
+  "confirmedAt": "2026-12-27T10:41:58.532Z",
+  "confirmedHash": "50151ca959150a959a8f6194ee8b9a891a8ad273dc944a8d40242d52ddabba90",
+  "notes": [
+    "Only the six listed shops are in web scope. The No Bounty item \"Any related Torfs domain\" is not used.",
+    "Intigriti API automatedTooling value: 1 (not a published per-second text). This profile caps at 1 request/second.",
+    "Crawl seeds are the six listed shop pages."
+  ]
+}

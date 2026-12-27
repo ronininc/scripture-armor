@@ -1,0 +1,100 @@
+{
+  "schema": "scripture-armor.bounty-jobs/1",
+  "description": "Daily overnight jobs for authorized, read-only Scripture Armor scans. Five Intigriti programs picked on 2026-12-27 for public web scope, no scanner ban, no VPN/IP ban, and no required researcher header.",
+  "hardRules": {
+    "maxRequestsPerSecond": 1,
+    "submitReports": false,
+    "contactPrograms": false,
+    "requestPayouts": false
+  },
+  "defaults": {
+    "minutes": 15,
+    "cleanPasses": 2,
+    "maxPerSecond": 1
+  },
+  "jobs": [
+    {
+      "id": "capitalcom-web",
+      "label": "Capital.com public web pages",
+      "program": "capitalcom",
+      "enabled": true,
+      "minutes": 15,
+      "cleanPasses": 2,
+      "maxPerSecond": 1,
+      "targets": [
+        "https://capital.com/",
+        "https://open-api.capital.com/"
+      ],
+      "notes": "Max bounty 15,000 EUR. No header needed. API automatedTooling value 10."
+    },
+    {
+      "id": "torfs-web",
+      "label": "Torfspublic shop pages",
+      "program": "torfs",
+      "enabled": true,
+      "minutes": 15,
+      "cleanPasses": 2,
+      "maxPerSecond": 1,
+      "targets": [
+        "https://www.torfs.be/",
+        "https://www.torfs.nl/",
+        "https://www.schoenentorfs.be/",
+        "https://www.schoenentorfs.nl/",
+        "https://winkels.torfs.be/",
+        "https://www.samenfittorfs.be/"
+      ],
+      "notes": "Max bounty 6,500 EUR. No header needed. API automatedTooling value 1."
+    },
+    {
+      "id": "lightspark-web",
+      "label": "Lightspark public web pages",
+      "program": "lightspark",
+      "enabled": true,
+      "minutes": 15,
+      "cleanPasses": 2,
+      "maxPerSecond": 1,
+      "targets": [
+        "https://app.lightspark.com",
+        "https://app.uma.money",
+        "https://link.uma.me",
+        "https://9b10d44d-1499-4a2f-86bc-fda178acdfdc.striga.com/",
+        "https://sandbox.striga.com",
+        "https://sandbox.striga.com/backoffice",
+        "https://tfr-sandbox.striga.com/",
+        "https://www.vault.striga.eu/web/sandbox/"
+      ],
+      "notes": "Max bounty 5,000 USD. No header needed. Browser-facing pages from the profile. API endpoints stay in scope for manual review only."
+    },
+    {
+      "id": "portofantwerp-web",
+      "label": "Port of Antwerp-Bruges public web apps",
+      "program": "portofantwerp",
+      "enabled": true,
+      "minutes": 15,
+      "cleanPasses": 2,
+      "maxPerSecond": 1,
+      "targets": [
+        "https://www.portofantwerpbruges.com/",
+        "https://apps.portofantwerpbruges.com/",
+        "https://my.portofantwerpbruges.com/",
+        "https://login-test.portofantwerpbruges.com/"
+      ],
+      "notes": "Max bounty 4,500 EUR. No header needed. API automatedTooling value 5."
+    },
+    {
+      "id": "nmt-web",
+      "label": "Axel Springer NMT public news pages",
+      "program": "nmt",
+      "enabled": true,
+      "minutes": 15,
+      "cleanPasses": 2,
+      "maxPerSecond": 1,
+      "targets": [
+        "https://www.politico.eu/",
+        "https://www.bild.de/",
+        "https://www.welt.de/"
+      ],
+      "notes": "Max bounty 2,500 EUR. No header needed. Rules forbid intrusive commands in production; passive page read only."
+    }
+  ]
+}

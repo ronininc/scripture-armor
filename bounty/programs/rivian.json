@@ -1,0 +1,59 @@
+{
+  "schema": "scripture-armor.program-profile/1",
+  "name": "Rivian Bug Bounty",
+  "handle": "rivianbugbounty",
+  "url": "https://app.intigriti.com/auth/dashboard?redirect=/programs/rivian/rivianbugbounty/detail",
+  "source": "docs/intigriti-program-findings-lightspark-rivian-arm-bmw-automotive.md",
+  "checkedAt": "2026-12-27",
+  "inScopeUrls": [
+    "https://business.rivian.com/api",
+    "https://rivian.com/api/gql/content/graphql",
+    "https://rivian.com/api/gql/gateway/graphql",
+    "https://rivian.com/api/gql/orders/graphql",
+    "*.rivian.com",
+    "https://basecamp.rivian.com",
+    "https://rivian.com"
+  ],
+  "inScope": [
+    "business.rivian.com/api",
+    "rivian.com/api/gql/content/graphql",
+    "rivian.com/api/gql/gateway/graphql",
+    "rivian.com/api/gql/orders/graphql",
+    "*.rivian.com",
+    "basecamp.rivian.com",
+    "rivian.com"
+  ],
+  "outOfScope": [
+    "assets.rivian.com",
+    "careers.rivian.com",
+    "cloud.e.rivian.com",
+    "demovehicles.rivian.com",
+    "feedback.rivian.com",
+    "internalshop.rivian.com",
+    "media.rivian.com",
+    "offlease.rivian.com",
+    "stories.rivian.com",
+    "view.e.rivian.com"
+  ],
+  "excluded": [],
+  "maxPerSecond": 1,
+  "userAgent": null,
+  "headers": {
+    "X-Intigriti-Username": "{username}"
+  },
+  "automation": "allowed",
+  "automationNote": "The API automated-tooling field is blank. The full rules text has no ban on automated scanning. The linked Rivian legal page bans brute-force and denial-of-service attacks, not automated scanning. Keep passive reads only and the 1 request/second cap.",
+  "unsure": [
+    "The API safe-harbour flag is false, but the rules text says Rivian participates in Safe Harbor and the linked legal page grants safe harbour under its conditions."
+  ],
+  "confirmed": false,
+  "confirmedAt": null,
+  "confirmedHash": null,
+  "notes": [
+    "The program page gives the required header as X-Intigriti-Username: <Your Username>. Armor fills {username} with your researcher handle.",
+    "The 10 listed out-of-scope subdomains override the *.rivian.com wildcard. Armor blocks them.",
+    "The Rivian iOS and Android apps are in scope but are not web pages, so this profile does not cover them.",
+    "API URLs are in the profile scope but are not daily crawl seeds. This job reads rivian.com and basecamp.rivian.com only.",
+    "No speed limit is published. This profile sets 1 request/second as the safe cap. Armor's own ceiling is 2."
+  ]
+}
