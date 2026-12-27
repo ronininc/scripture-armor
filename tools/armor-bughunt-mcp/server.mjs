@@ -33,6 +33,9 @@ const STDERR_CAP = 64 * 1024;
 const GITLEAKS_DEFAULT_TIMEOUT_SECONDS = 120;
 const GITLEAKS_MAX_TARGET_MEGABYTES = 10;
 const GITLEAKS_MAX_ARCHIVE_DEPTH = 0;
+const GITLEAKS_BASELINE_FILE_LIMIT = 4 * 1024 * 1024;
+const GITLEAKS_BASELINE_MAX_ENTRIES = 2000;
+const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 'impact'];
 const GITLEAKS_FIELDS = ['RuleID', 'Description', 'StartLine', 'EndLine', 'StartColumn', 'EndColumn', 'Match', 'Secret', 'File', 'SymlinkFile', 'Commit', 'Entropy', 'Author', 'Email', 'Date', 'Message', 'Tags', 'Fingerprint'];
 const GUARDED_HOME_NAMES = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.local', '.mozilla', '.cache', '.password-store', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library', 'AppData'];
 const jobs = new Map();
@@ -215,8 +218,28 @@ export const TOOLS = Object.freeze([
     annotations: { title: 'Armor Find Flaws: start a folder scan', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: 'armor_bughunt_folder',
+    description: 'Start one background bug-hunt job on one approved project folder. It runs Scripture Armor Find Flaws and local Gitleaks together, then returns merged findings grouped and sorted by file and line. Returns at once with a jobId; poll armor_scan_status until status is done or failed. It only reads the code: no attack, no change, no run of the target, and nothing is submitted.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Full path of the project folder to read (or ~/...). Must not be the home folder, a folder above it, a key folder, or a browser profile.' },
+        scopeRoot: { type: 'string', description: 'Optional full path of the approved program folder. When set, folder must be equal to or inside it.' },
+        minutes: { type: 'number', description: 'Find Flaws time limit in minutes, 1 to 60. Default 5.' },
+        cleanPasses: { type: 'integer', description: 'Find Flaws full passes with nothing new before it stops, 1 to 5. Default 2.' },
+        boxes: { type: 'integer', description: 'Optional scanner boxes for Find Flaws, 1 to 4. Default lets Armor size itself to memory.' },
+        timeoutSeconds: { type: 'integer', description: 'Gitleaks time limit in seconds, 1 to 120. Default 120.' },
+        baseline: { type: 'string', description: 'Optional reviewed Gitleaks baseline file name inside the trusted baseline folder (tools/blackhat-gitleaks/baselines by default, or GITLEAKS_BASELINE_DIR).' },
+        findingsDir: { type: 'string', description: 'Optional full path where Find Flaws draft finding reports are written.' },
+      },
+      required: ['folder'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Armor bug-hunt: Find Flaws + Gitleaks', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'armor_scan_status',
-    description: 'Poll a background Armor scan started by armor_scan_folder. Returns running with progress, done with the findings and coverage, or failed with the reason. Jobs live only while this MCP server runs.',
+    description: 'Poll a background Armor job started by armor_scan_folder or armor_bughunt_folder. Returns running with progress, done with the result, or failed with the reason. Jobs live only while this MCP server runs.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -271,18 +294,36 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'local_gitleaks_scan',
-    description: 'Run the local Gitleaks binary offline on one approved project folder. Read-only secret scan with the trusted default rules, redacted output, 10 MB file cap, no archive traversal, and no symlink following. Returns the JSON findings. Findings are candidates, not confirmed bugs; nothing is submitted.',
+    description: 'Run the local Gitleaks binary offline on one approved project folder. Read-only secret scan with the trusted default rules, redacted output, 10 MB file cap, no archive traversal, and no symlink following. Optional gitHistory scans the folder Git history (requires .git directly in the folder). Optional baseline skips findings in a reviewed baseline file inside the trusted baseline folder. Returns the JSON findings. Findings are candidates, not confirmed bugs; nothing is submitted.',
     inputSchema: {
       type: 'object',
       properties: {
         folder: { type: 'string', description: 'Full path of one project folder to scan (or ~/...). Must not be the home folder, a folder above it, a key folder, or a browser profile.' },
         scopeRoot: { type: 'string', description: 'Optional full path of the approved program folder. When set, folder must be equal to or inside it.' },
         timeoutSeconds: { type: 'integer', description: 'Time limit in seconds, 1 to 120. Default 120.' },
+        gitHistory: { type: 'boolean', description: 'When true, scan the Git history instead of the working files. The folder must contain .git directly. Default false.' },
+        baseline: { type: 'string', description: 'Optional reviewed Gitleaks baseline file name inside the trusted baseline folder (tools/blackhat-gitleaks/baselines by default, or GITLEAKS_BASELINE_DIR).' },
       },
       required: ['folder'],
       additionalProperties: false,
     },
     annotations: { title: 'Local Gitleaks: offline secret scan', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_reports',
+    description: 'Turn confirmed Gitleaks findings into one Scripture Armor draft report per bug: one Markdown file, one JSON file and an index. Each report is a locked draft; a person must record how they reproduced the bug before submission. Requires confirmed:true, so a person confirms the findings first. It never copies secret values and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        findings: { type: 'array', items: { type: 'object' }, description: 'Confirmed findings from local_gitleaks_scan or armor_bughunt_folder. Each needs RuleID and File.' },
+        findingsDir: { type: 'string', description: 'Full path of the folder where the draft reports are written.' },
+        confirmed: { type: 'boolean', description: 'Must be true. Confirms a person reviewed these findings.' },
+        target: { type: 'string', description: 'Optional label for the scanned target.' },
+      },
+      required: ['findings', 'findingsDir', 'confirmed'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: locked draft reports', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ]);
 
@@ -325,7 +366,24 @@ function finishJob(job, patch) {
   if (job.status !== 'running') return;
   Object.assign(job, patch);
   if (job.timer) { clearTimeout(job.timer); job.timer = null; }
+  if (Array.isArray(job.timers)) { for (const timer of job.timers) clearTimeout(timer); job.timers = null; }
+  const procs = Array.isArray(job.children) ? job.children : (job.child ? [job.child] : []);
   job.child = null;
+  job.children = null;
+  for (const proc of procs) {
+    if (proc.exitCode !== null || proc.signalCode !== null) continue;
+    try {
+      proc.kill('SIGTERM');
+      setTimeout(() => {
+        if (proc.exitCode !== null || proc.signalCode !== null) return;
+        try { proc.kill('SIGKILL'); } catch {}
+      }, 5000).unref?.();
+    } catch {}
+  }
+  if (typeof job.cleanup === 'function') {
+    try { job.cleanup(); } catch {}
+    job.cleanup = null;
+  }
 }
 
 function pruneJobs() {
@@ -334,6 +392,48 @@ function pruneJobs() {
     if (jobs.size < MAX_JOBS_KEPT) break;
     if (job.status !== 'running') jobs.delete(id);
   }
+}
+
+function readScanOptions(args) {
+  const minutes = args?.minutes === undefined ? 5 : Number(args.minutes);
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new Error('minutes must be a number from 1 to 60.');
+  const clean = args?.cleanPasses === undefined ? 2 : Number(args.cleanPasses);
+  if (!Number.isInteger(clean) || clean < 1 || clean > 5) throw new Error('cleanPasses must be a whole number from 1 to 5.');
+  let boxes = null;
+  if (args?.boxes !== undefined) {
+    boxes = Number(args.boxes);
+    if (!Number.isInteger(boxes) || boxes < 1 || boxes > 4) throw new Error('boxes must be a whole number from 1 to 4.');
+  }
+  let findingsDir = null;
+  if (args?.findingsDir !== undefined && args.findingsDir !== null && String(args.findingsDir).trim() !== '') {
+    findingsDir = requireAbsolutePath(args.findingsDir, 'findingsDir');
+  }
+  return { minutes, clean, boxes, findingsDir };
+}
+
+function ensureFindingsDir(findingsDir) {
+  if (!findingsDir) return null;
+  try {
+    if (!fs.statSync(findingsDir).isDirectory()) throw new Error(`findingsDir must be a folder: ${findingsDir}`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  fs.mkdirSync(findingsDir, { recursive: true, mode: 0o700 });
+  return findingsDir;
+}
+
+function requireJobCapacity() {
+  let running = 0;
+  for (const job of jobs.values()) if (job.status === 'running') running += 1;
+  if (running >= MAX_RUNNING_JOBS) throw new Error(`${MAX_RUNNING_JOBS} scans are already running. Wait for one to finish with armor_scan_status before you start another.`);
+  pruneJobs();
+}
+
+function findFlawsArgv(loop, folder, { minutes, clean, boxes, findingsDir }) {
+  const argv = [loop, folder, '--minutes', String(minutes), '--clean', String(clean), '--json'];
+  if (boxes !== null) argv.push('--boxes', String(boxes));
+  if (findingsDir) argv.push('--findings-dir', findingsDir);
+  return argv;
 }
 
 function summarizeScan(parsed, folder, findingsDir) {
@@ -364,27 +464,10 @@ export async function armorScanFolder(args, deps = {}) {
   const loop = path.join(armorRoot, 'code-scan-loop.mjs');
   if (!fs.existsSync(loop)) throw new Error(`Armor Find Flaws is not at ${loop}. Clone the repo or set ARMOR_ROOT.`);
   const folder = statTarget(requireAbsolutePath(args?.folder, 'folder'), 'folder');
-  const minutes = args?.minutes === undefined ? 5 : Number(args.minutes);
-  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 60) throw new Error('minutes must be a number from 1 to 60.');
-  const clean = args?.cleanPasses === undefined ? 2 : Number(args.cleanPasses);
-  if (!Number.isInteger(clean) || clean < 1 || clean > 5) throw new Error('cleanPasses must be a whole number from 1 to 5.');
-  let boxes = null;
-  if (args?.boxes !== undefined) {
-    boxes = Number(args.boxes);
-    if (!Number.isInteger(boxes) || boxes < 1 || boxes > 4) throw new Error('boxes must be a whole number from 1 to 4.');
-  }
-  let findingsDir = null;
-  if (args?.findingsDir !== undefined && args.findingsDir !== null && String(args.findingsDir).trim() !== '') {
-    findingsDir = requireAbsolutePath(args.findingsDir, 'findingsDir');
-    fs.mkdirSync(findingsDir, { recursive: true, mode: 0o700 });
-  }
-  let running = 0;
-  for (const job of jobs.values()) if (job.status === 'running') running += 1;
-  if (running >= MAX_RUNNING_JOBS) throw new Error(`${MAX_RUNNING_JOBS} scans are already running. Wait for one to finish with armor_scan_status before you start another.`);
-  pruneJobs();
-  const argv = [loop, folder, '--minutes', String(minutes), '--clean', String(clean), '--json'];
-  if (boxes !== null) argv.push('--boxes', String(boxes));
-  if (findingsDir) argv.push('--findings-dir', findingsDir);
+  const { minutes, clean, boxes, findingsDir } = readScanOptions(args);
+  requireJobCapacity();
+  ensureFindingsDir(findingsDir);
+  const argv = findFlawsArgv(loop, folder, { minutes, clean, boxes, findingsDir });
   const timeoutMs = Math.ceil(minutes * 60_000 + 120_000);
   const job = {
     id: crypto.randomUUID(),
@@ -413,9 +496,7 @@ export async function armorScanFolder(args, deps = {}) {
   });
   job.timer = setTimeout(() => {
     const message = `Armor scan did not finish within ${minutes} minute(s) plus 2 minutes of grace, so it was stopped. Nothing is reported as clean.`;
-    const proc = job.child;
     finishJob(job, { status: 'failed', error: message });
-    try { proc?.kill('SIGTERM'); setTimeout(() => { try { proc?.kill('SIGKILL'); } catch {} }, 5000).unref(); } catch {}
   }, timeoutMs);
   job.timer.unref?.();
   child.on('error', (error) => {
@@ -452,6 +533,219 @@ export async function armorScanFolder(args, deps = {}) {
   };
 }
 
+function normalizeFindingFile(file, folder) {
+  let text = String(file ?? '').trim().replace(/\\/g, '/');
+  if (!text) return '(unknown file)';
+  if (path.isAbsolute(text)) {
+    const rel = path.relative(folder, text).split(path.sep).join('/');
+    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) text = rel;
+  }
+  return text.replace(/^\.\//, '');
+}
+
+function mergeBugHuntFindings(findFlawsFindings, gitleaksFindings) {
+  const groups = new Map();
+  const add = (file, line, finding) => {
+    const key = `${file}\u0000${line ?? ''}`;
+    if (!groups.has(key)) groups.set(key, { file, line, findings: [] });
+    groups.get(key).findings.push(finding);
+  };
+  for (const f of findFlawsFindings) {
+    add(f.file, f.line, {
+      source: 'find-flaws',
+      severity: f.severity ?? null,
+      cls: f.cls ?? null,
+      detail: f.detail ?? '',
+      foundBy: Array.isArray(f.foundBy) ? f.foundBy : [],
+    });
+  }
+  for (const f of gitleaksFindings) {
+    add(f.File || '(unknown file)', f.StartLine ?? null, {
+      source: 'gitleaks',
+      ruleId: f.RuleID ?? null,
+      description: f.Description ?? null,
+      detail: `Gitleaks rule ${f.RuleID ?? 'unknown'}: ${f.Description ?? 'secret detected'}.`,
+      fingerprint: f.Fingerprint ?? null,
+      redacted: true,
+    });
+  }
+  return [...groups.values()].sort((a, b) => a.file.localeCompare(b.file)
+    || ((a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER)));
+}
+
+function summarizeBugHunt(parsed, gitleaksRaw, folder, { scopeRoot, findingsDir, timeoutSeconds, baseline }) {
+  const ff = clipList(parsed.findings, MAX_FINDINGS);
+  const findFlawsFindings = ff.items.map((f) => ({
+    severity: f.severity,
+    cls: f.cls,
+    file: normalizeFindingFile(f.file, folder),
+    line: Number.isInteger(f.line) && f.line > 0 ? f.line : null,
+    detail: f.detail,
+    foundBy: f.foundBy,
+  }));
+  const gl = clipList(gitleaksRaw, MAX_FINDINGS);
+  const gitleaksFindings = gl.items.map(mapGitleaksFinding).map((f) => ({
+    ...f,
+    ...(typeof f.File === 'string' && f.File ? { File: normalizeFindingFile(f.File, folder) } : {}),
+  }));
+  const merged = mergeBugHuntFindings(findFlawsFindings, gitleaksFindings);
+  let reportFiles = null;
+  if (findingsDir) {
+    try { reportFiles = fs.readdirSync(findingsDir).sort(); } catch { reportFiles = []; }
+  }
+  return {
+    tool: 'armor_bughunt_folder',
+    target: parsed.target?.label ?? parsed.target ?? path.basename(folder),
+    folder,
+    ...(scopeRoot ? { scopeRoot } : {}),
+    summary: parsed.summary ?? null,
+    passes: parsed.passes ?? null,
+    coverage: parsed.coverage ?? null,
+    findFlaws: {
+      findings: findFlawsFindings,
+      findingsTotal: ff.total,
+      findingsTruncated: ff.truncated,
+    },
+    gitleaks: {
+      redacted: true,
+      timeoutSeconds,
+      limits: gitleaksLimits(),
+      ...(baseline ? { baseline: { name: baseline.name, entries: baseline.entries } } : {}),
+      findings: gitleaksFindings,
+      findingsTotal: gl.total,
+      findingsTruncated: gl.truncated,
+    },
+    merged,
+    mergedGroups: merged.length,
+    mergedFindingsTotal: findFlawsFindings.length + gitleaksFindings.length,
+    ...(findingsDir ? { findingsDir, reportFiles } : {}),
+    note: 'Ran Find Flaws and Gitleaks together in one background job. Merged findings are grouped and sorted by file and line. Findings are candidates, not confirmed bugs: verify each one in the code. No findings only means no rule matched, not that no bug or secret exists. Only reads the target; nothing was submitted.',
+  };
+}
+
+export async function armorBughuntFolder(args, deps = {}) {
+  const armorRoot = resolveArmorRoot(deps);
+  const loop = path.join(armorRoot, 'code-scan-loop.mjs');
+  if (!fs.existsSync(loop)) throw new Error(`Armor Find Flaws is not at ${loop}. Clone the repo or set ARMOR_ROOT.`);
+  const bin = findGitleaks(deps);
+  if (!bin) throw new Error('The local Gitleaks binary was not found. Build it or set GITLEAKS_BIN to its full path, then run armor_status again.');
+  const config = resolveGitleaksConfig(deps);
+  const { folder, scopeRoot } = resolveScopedFolder(args?.folder, args?.scopeRoot);
+  const { minutes, clean, boxes, findingsDir } = readScanOptions(args);
+  const timeoutSeconds = gitleaksTimeoutSeconds(args);
+  const baseline = resolveGitleaksBaseline(args, deps);
+  requireJobCapacity();
+  ensureFindingsDir(findingsDir);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-bughunt-'));
+  fs.chmodSync(scratch, 0o700);
+  const reportPath = path.join(scratch, 'gitleaks.json');
+  const ffArgv = findFlawsArgv(loop, folder, { minutes, clean, boxes, findingsDir });
+  const glArgv = gitleaksArgv(folder, reportPath, timeoutSeconds, config, { baselinePath: baseline?.path });
+  const job = {
+    id: crypto.randomUUID(),
+    tool: 'armor_bughunt_folder',
+    status: 'running',
+    startedAt: Date.now(),
+    folder, scopeRoot, minutes, cleanPasses: clean, timeoutSeconds, findingsDir,
+    progress: 'Find Flaws and Gitleaks are starting.',
+    child: null, children: [], timer: null, timers: [], result: null, error: null,
+    cleanup: () => fs.rmSync(scratch, { recursive: true, force: true }),
+  };
+  jobs.set(job.id, job);
+  const parts = {
+    ff: { stdout: '', stderr: '', done: false },
+    gl: { stdout: '', stderr: '', done: false },
+  };
+  function failJob(message) {
+    if (job.status !== 'running') return;
+    finishJob(job, { status: 'failed', error: message });
+  }
+  function maybeFinish() {
+    if (job.status !== 'running' || !parts.ff.done || !parts.gl.done) return;
+    try {
+      let parsed;
+      try { parsed = JSON.parse(parts.ff.stdout); } catch { throw new Error('Armor Find Flaws returned output that was not JSON. It was not read as a result. Nothing was reported as clean.'); }
+      if (!parsed || typeof parsed !== 'object') throw new Error('Armor Find Flaws returned an empty result. Nothing was reported as clean.');
+      let raw;
+      try {
+        const st = fs.statSync(reportPath);
+        if (!st.isFile() || st.size <= 0 || st.size > FILE_LIMIT) throw new Error('bad report');
+        raw = fs.readFileSync(reportPath, 'utf8');
+      } catch { throw new Error('Gitleaks did not write a valid JSON report. Nothing was reported as clean.'); }
+      let glParsed;
+      try { glParsed = JSON.parse(raw); } catch { throw new Error('Gitleaks returned output that was not JSON. Nothing was reported as clean.'); }
+      if (!Array.isArray(glParsed)) throw new Error('Gitleaks returned a report that was not a JSON array. Nothing was reported as clean.');
+      finishJob(job, { status: 'done', result: summarizeBugHunt(parsed, glParsed, folder, { scopeRoot, findingsDir, timeoutSeconds, baseline }) });
+    } catch (error) { failJob(String(error?.message || error)); }
+  }
+  let ffChild;
+  let glChild;
+  try {
+    ffChild = spawn(process.execPath, ffArgv, { cwd: armorRoot, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    job.children.push(ffChild);
+    glChild = spawn(bin, glArgv, { cwd: scratch, env: { PATH: shellPath(bin), HOME: scratch, TMPDIR: scratch, LANG: 'C.UTF-8' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    job.children.push(glChild);
+  } catch (error) {
+    failJob(`Bug-hunt job could not start: ${error?.message || error}`);
+    throw new Error(job.error);
+  }
+  ffChild.stdout.setEncoding('utf8');
+  ffChild.stderr.setEncoding('utf8');
+  ffChild.stdout.on('data', (chunk) => { if (parts.ff.stdout.length < STDOUT_CAP) parts.ff.stdout += chunk; });
+  ffChild.stderr.on('data', (chunk) => {
+    if (parts.ff.stderr.length < STDERR_CAP) parts.ff.stderr += chunk;
+    const last = parts.ff.stderr.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).pop();
+    if (last && job.status === 'running') job.progress = `Find Flaws: ${last.slice(0, 480)}`;
+  });
+  ffChild.on('error', (error) => failJob(`Armor Find Flaws could not start: ${error?.message || error}`));
+  ffChild.on('close', (code) => {
+    if (job.status !== 'running') return;
+    if (code !== 0) {
+      const detail = (parts.ff.stderr || parts.ff.stdout || '').trim().slice(-4000);
+      failJob(`Armor Find Flaws refused or failed (exit ${code}). Nothing was reported as clean.\n${detail}`);
+      return;
+    }
+    parts.ff.done = true;
+    maybeFinish();
+  });
+  glChild.stdout.setEncoding('utf8');
+  glChild.stderr.setEncoding('utf8');
+  glChild.stdout.on('data', (chunk) => { if (parts.gl.stdout.length < 1024 * 1024) parts.gl.stdout += chunk; });
+  glChild.stderr.on('data', (chunk) => { if (parts.gl.stderr.length < 64 * 1024) parts.gl.stderr += chunk; });
+  glChild.on('error', (error) => failJob(`Gitleaks could not start: ${error?.message || error}`));
+  glChild.on('close', (code) => {
+    if (job.status !== 'running') return;
+    if (code !== 0) {
+      const detail = (parts.gl.stderr || parts.gl.stdout || '').trim().slice(-4000);
+      failJob(`Gitleaks failed (exit ${code}). Nothing was reported as clean.\n${detail}`);
+      return;
+    }
+    parts.gl.done = true;
+    maybeFinish();
+  });
+  const ffTimer = setTimeout(() => failJob(`Find Flaws did not finish within ${minutes} minute(s) plus 2 minutes of grace, so the job was stopped. Nothing is reported as clean.`), Math.ceil(minutes * 60_000 + 120_000));
+  const glTimer = setTimeout(() => failJob(`Gitleaks did not finish within ${timeoutSeconds} second(s), so the job was stopped. Nothing is reported as clean.`), timeoutSeconds * 1000);
+  ffTimer.unref?.();
+  glTimer.unref?.();
+  const guardMs = Math.max(Math.ceil(minutes * 60_000 + 120_000), timeoutSeconds * 1000) + 30_000;
+  job.timer = setTimeout(() => failJob('Bug-hunt job did not finish within its time limit, so it was stopped. Nothing is reported as clean.'), guardMs);
+  job.timer.unref?.();
+  job.timers = [ffTimer, glTimer];
+  return {
+    tool: 'armor_bughunt_folder',
+    jobId: job.id,
+    status: 'running',
+    folder,
+    ...(scopeRoot ? { scopeRoot } : {}),
+    minutes,
+    cleanPasses: clean,
+    timeoutSeconds,
+    ...(findingsDir ? { findingsDir } : {}),
+    startedAt: new Date(job.startedAt).toISOString(),
+    note: 'Bug-hunt job started in the background: Find Flaws and Gitleaks run together. Poll armor_scan_status with this jobId until status is done or failed. Only reads the target; never submits.',
+  };
+}
+
 export async function armorScanStatus(args, deps = {}) {
   const jobId = typeof args?.jobId === 'string' ? args.jobId.trim() : '';
   if (!jobId) throw new Error('jobId is required.');
@@ -475,9 +769,7 @@ export async function armorScanStatus(args, deps = {}) {
 function stopAllJobs() {
   for (const job of jobs.values()) {
     if (job.status !== 'running') continue;
-    const proc = job.child;
     finishJob(job, { status: 'failed', error: 'The MCP server stopped before the scan finished. Nothing is reported as clean.' });
-    try { proc?.kill('SIGTERM'); } catch {}
   }
 }
 
@@ -587,18 +879,45 @@ export async function localJudge(args, deps = {}) {
   };
 }
 
-export async function gitleaksScan(args, deps = {}) {
-  const bin = findGitleaks(deps);
-  if (!bin) throw new Error('The local Gitleaks binary was not found. Build it or set GITLEAKS_BIN to its full path, then run armor_status again.');
-  const config = resolveGitleaksConfig(deps);
-  const { folder, scopeRoot } = resolveScopedFolder(args?.folder, args?.scopeRoot);
+function gitleaksLimits() {
+  return { maxTargetMegabytes: GITLEAKS_MAX_TARGET_MEGABYTES, maxArchiveDepth: GITLEAKS_MAX_ARCHIVE_DEPTH, followSymlinks: false, trustedConfig: true };
+}
+
+function gitleaksTimeoutSeconds(args) {
   const timeoutSeconds = args?.timeoutSeconds === undefined ? GITLEAKS_DEFAULT_TIMEOUT_SECONDS : Number(args.timeoutSeconds);
   if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > GITLEAKS_DEFAULT_TIMEOUT_SECONDS) throw new Error(`timeoutSeconds must be a whole number from 1 to ${GITLEAKS_DEFAULT_TIMEOUT_SECONDS}.`);
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-gitleaks-'));
-  fs.chmodSync(scratch, 0o700);
-  const reportPath = path.join(scratch, 'gitleaks.json');
+  return timeoutSeconds;
+}
+
+function resolveGitleaksBaseline(args, deps = {}) {
+  const raw = args?.baseline;
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string' || !raw.trim() || raw.includes('\0')) throw new Error('baseline must be a file name or path inside the reviewed baseline folder.');
+  const configuredDir = deps.baselineDir ?? process.env.GITLEAKS_BASELINE_DIR;
+  const dir = configuredDir ? path.resolve(expandHome(configuredDir)) : path.resolve(HERE, '..', 'blackhat-gitleaks', 'baselines');
+  let dirReal;
+  try { dirReal = fs.realpathSync(dir); } catch { throw new Error(`Reviewed Gitleaks baseline folder was not found: ${dir}. Create it or set GITLEAKS_BASELINE_DIR.`); }
+  if (!fs.statSync(dirReal).isDirectory()) throw new Error(`Reviewed Gitleaks baseline folder is not a folder: ${dirReal}`);
+  const requested = path.resolve(dirReal, raw.trim());
+  if (requested !== dirReal && !requested.startsWith(dirReal + path.sep)) throw new Error(`baseline must be inside the reviewed baseline folder (${dirReal}).`);
+  let real;
+  try { real = fs.realpathSync(requested); } catch { throw new Error(`Reviewed Gitleaks baseline was not found in ${dirReal}: ${raw.trim()}`); }
+  if (real !== dirReal && !real.startsWith(dirReal + path.sep)) throw new Error(`baseline must be inside the reviewed baseline folder (${dirReal}).`);
+  const st = fs.statSync(real);
+  if (!st.isFile()) throw new Error(`Reviewed Gitleaks baseline is not a file: ${raw.trim()}`);
+  if (st.size <= 0 || st.size > GITLEAKS_BASELINE_FILE_LIMIT) throw new Error(`Reviewed Gitleaks baseline is empty or too large (limit ${GITLEAKS_BASELINE_FILE_LIMIT} bytes): ${raw.trim()}`);
+  let parsed;
+  try { parsed = JSON.parse(fs.readFileSync(real, 'utf8')); } catch { throw new Error(`Reviewed Gitleaks baseline is not valid JSON: ${raw.trim()}`); }
+  if (!Array.isArray(parsed)) throw new Error(`Reviewed Gitleaks baseline must be a JSON array of findings: ${raw.trim()}`);
+  if (parsed.length > GITLEAKS_BASELINE_MAX_ENTRIES) throw new Error(`Reviewed Gitleaks baseline has too many entries (${parsed.length}, limit ${GITLEAKS_BASELINE_MAX_ENTRIES}).`);
+  if (parsed.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) throw new Error(`Reviewed Gitleaks baseline entries must be JSON objects: ${raw.trim()}`);
+  const name = path.relative(dirReal, real).split(path.sep).join('/');
+  return { name, path: real, entries: parsed.length };
+}
+
+function gitleaksArgv(folder, reportPath, timeoutSeconds, config, { gitHistory = false, baselinePath = null } = {}) {
   const argv = [
-    'dir', folder,
+    gitHistory ? 'git' : 'dir', folder,
     '--report-format', 'json',
     '--report-path', reportPath,
     '--exit-code', '0',
@@ -609,6 +928,28 @@ export async function gitleaksScan(args, deps = {}) {
     '--max-archive-depth', String(GITLEAKS_MAX_ARCHIVE_DEPTH),
     '--config', config,
   ];
+  if (baselinePath) argv.push('--baseline-path', baselinePath);
+  return argv;
+}
+
+export async function gitleaksScan(args, deps = {}) {
+  const bin = findGitleaks(deps);
+  if (!bin) throw new Error('The local Gitleaks binary was not found. Build it or set GITLEAKS_BIN to its full path, then run armor_status again.');
+  const config = resolveGitleaksConfig(deps);
+  const { folder, scopeRoot } = resolveScopedFolder(args?.folder, args?.scopeRoot);
+  if (args?.gitHistory !== undefined && typeof args.gitHistory !== 'boolean') throw new Error('gitHistory must be true or false.');
+  const gitHistory = args?.gitHistory === true;
+  if (gitHistory) {
+    let gitStat;
+    try { gitStat = fs.lstatSync(path.join(folder, '.git')); } catch { throw new Error(`gitHistory requires a Git repository folder: .git must be directly inside ${folder}.`); }
+    if (gitStat.isSymbolicLink() || !(gitStat.isDirectory() || gitStat.isFile())) throw new Error(`gitHistory requires .git to be a real folder or file directly inside ${folder}.`);
+  }
+  const timeoutSeconds = gitleaksTimeoutSeconds(args);
+  const baseline = resolveGitleaksBaseline(args, deps);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-gitleaks-'));
+  fs.chmodSync(scratch, 0o700);
+  const reportPath = path.join(scratch, 'gitleaks.json');
+  const argv = gitleaksArgv(folder, reportPath, timeoutSeconds, config, { gitHistory, baselinePath: baseline?.path });
   try {
     const run = await runCommand(bin, argv, {
       cwd: scratch,
@@ -637,15 +978,166 @@ export async function gitleaksScan(args, deps = {}) {
       tool: 'local_gitleaks_scan',
       folder,
       ...(scopeRoot ? { scopeRoot } : {}),
+      mode: gitHistory ? 'git-history' : 'directory',
       redacted: true,
       timeoutSeconds,
-      limits: { maxTargetMegabytes: GITLEAKS_MAX_TARGET_MEGABYTES, maxArchiveDepth: GITLEAKS_MAX_ARCHIVE_DEPTH, followSymlinks: false, trustedConfig: true },
+      limits: gitleaksLimits(),
+      ...(baseline ? { baseline: { name: baseline.name, entries: baseline.entries } } : {}),
       findings: findings.items.map(mapGitleaksFinding),
       findingsTotal: findings.total,
       findingsTruncated: findings.truncated,
       note: 'Offline read-only secret scan with trusted Gitleaks default rules. Secrets are redacted. Findings are candidates, not confirmed bugs: verify the secret is real and in scope before reporting. No findings only means no rule matched, not that no secret exists. Nothing was submitted.',
     };
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
+
+function reportFindingFile(file) {
+  let text = String(file ?? '').trim().replace(/\\/g, '/');
+  if (!text) return '(unknown file)';
+  if (path.isAbsolute(text)) text = path.basename(text);
+  return text.replace(/^\.\//, '').slice(0, 300);
+}
+
+function writeAtomicPrivate(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  fs.writeFileSync(tmp, text, { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+
+function lockedDraftMarkdown(report) {
+  const lock = [
+    '> **LOCKED DRAFT — do not submit.** A person must record how they reproduced this bug before submission.',
+    '',
+    '## Reproduction (required to unlock)',
+    '',
+    'Record how you reproduced this bug yourself. Use only your own test accounts or a safe local copy.',
+    '',
+    '- [ ] I reproduced this bug myself.',
+    '- [ ] I understand the bug well enough to answer questions about it.',
+    '- [ ] Steps (at least two):',
+    '- [ ] What I observed:',
+    '- [ ] Impact:',
+    '',
+  ].join('\n');
+  return `${lock}\n${report.markdown}`;
+}
+
+export async function gitleaksDraftReports(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm each finding yourself before creating draft reports.');
+  if (!Array.isArray(args?.findings) || args.findings.length === 0) throw new Error('findings must be a non-empty array of confirmed Gitleaks findings.');
+  if (args.findings.length > MAX_FINDINGS) throw new Error(`findings has too many entries (${args.findings.length}, limit ${MAX_FINDINGS}).`);
+  const dir = requireAbsolutePath(args?.findingsDir, 'findingsDir');
+  if (dir === path.parse(dir).root) throw new Error('findingsDir cannot be the filesystem root.');
+  const targetLabel = typeof args?.target === 'string' && args.target.trim() ? args.target.trim().slice(0, 200) : 'gitleaks';
+  const armorRoot = resolveArmorRoot(deps);
+  const reportsModule = path.join(armorRoot, 'finding-reports.mjs');
+  if (!fs.existsSync(reportsModule)) throw new Error(`Armor finding reports are not at ${reportsModule}. Clone the repo or set ARMOR_ROOT.`);
+  const armorReports = await import(pathToFileURL(reportsModule).href);
+  if (typeof armorReports.collectFindings !== 'function' || typeof armorReports.buildFindingReport !== 'function' || typeof armorReports.safeReportBasename !== 'function') {
+    throw new Error('Armor finding report interface is unavailable.');
+  }
+  const source = armorReports.FINDING_SOURCES?.probe ?? 'static-security-probe';
+  const rawFindings = args.findings.map((f, index) => {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) throw new Error(`findings[${index}] must be an object.`);
+    const ruleId = typeof f.RuleID === 'string' ? f.RuleID.trim() : '';
+    const file = typeof f.File === 'string' ? f.File.trim() : '';
+    if (!ruleId || ruleId.length > 200 || ruleId.includes('\0')) throw new Error(`findings[${index}].RuleID must be a non-empty string.`);
+    if (!file || file.length > 1000 || file.includes('\0')) throw new Error(`findings[${index}].File must be a non-empty string.`);
+    const line = Number.isInteger(f.StartLine) && f.StartLine > 0 ? f.StartLine : null;
+    const shownFile = reportFindingFile(file);
+    const description = typeof f.Description === 'string' ? f.Description.trim().slice(0, 400) : '';
+    const fingerprint = typeof f.Fingerprint === 'string' ? f.Fingerprint.trim().slice(0, 300) : '';
+    return {
+      cls: ruleId,
+      severity: 'High',
+      source,
+      file: shownFile,
+      line,
+      detail: `Gitleaks rule ${ruleId}: ${description || 'secret detected'}. Redacted evidence at ${shownFile}${line ? `:${line}` : ''}.${fingerprint ? ` Fingerprint ${fingerprint}.` : ''}`,
+      fix: 'Remove the secret from the code and its history, rotate it, and load the new value from a secret store.',
+      foundBy: ['gitleaks'],
+      tools: ['gitleaks'],
+    };
+  });
+  try {
+    if (!fs.statSync(dir).isDirectory()) throw new Error(`findingsDir must be a folder: ${dir}`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const items = armorReports.collectFindings(rawFindings, { target: targetLabel });
+  if (!items.length) throw new Error('No valid findings to write.');
+  const generatedAt = new Date().toISOString();
+  const used = new Set();
+  const written = [];
+  for (const item of items) {
+    const report = armorReports.buildFindingReport(item, { generatedAt });
+    const locked = {
+      ...report,
+      status: 'locked',
+      locked: true,
+      proof: null,
+      unlock: {
+        reason: 'A person must record how they reproduced this bug before submission.',
+        requires: REPORT_PROOF_REQUIRES,
+        note: 'Edit this JSON only after you reproduce the bug yourself with your own test accounts or a safe local copy. This tool never unlocks or submits.',
+      },
+    };
+    delete locked.markdown;
+    let base = armorReports.safeReportBasename(report.id, report.title);
+    if (used.has(base)) base = `${base}-${used.size}`;
+    used.add(base);
+    const mdName = `${base}.md`;
+    const jsonName = `${base}.json`;
+    const mdPath = path.join(dir, mdName);
+    const jsonPath = path.join(dir, jsonName);
+    if (!mdPath.startsWith(dir + path.sep) || !jsonPath.startsWith(dir + path.sep)) throw new Error('Refusing to write a finding report outside findingsDir.');
+    writeAtomicPrivate(mdPath, lockedDraftMarkdown(report));
+    writeAtomicPrivate(jsonPath, `${JSON.stringify(locked, null, 2)}\n`);
+    written.push({ id: report.id, title: report.title, severity: report.severity, status: 'locked', locked: true, markdown: mdName, json: jsonName });
+  }
+  let previous = [];
+  try {
+    const prior = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    for (const row of prior.reports || []) {
+      if (row.markdown) previous.push(row.markdown);
+      if (row.json) previous.push(row.json);
+    }
+  } catch { /* first export into this folder */ }
+  const keep = new Set(['index.json', 'index.md', ...written.flatMap((r) => [r.markdown, r.json])]);
+  for (const name of previous) {
+    if (keep.has(name)) continue;
+    const stale = path.join(dir, path.basename(String(name)));
+    if (stale.startsWith(dir + path.sep) && fs.existsSync(stale)) fs.unlinkSync(stale);
+  }
+  const index = {
+    schema: armorReports.FINDING_INDEX_SCHEMA || 'scripture-armor.finding-index/1',
+    generatedAt,
+    sourceLabel: 'gitleaks-secret-scan',
+    locked: true,
+    count: written.length,
+    reports: written,
+  };
+  writeAtomicPrivate(path.join(dir, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
+  writeAtomicPrivate(path.join(dir, 'index.md'), [
+    '# Individual finding reports (locked drafts)',
+    '',
+    `${written.length} standalone report${written.length === 1 ? '' : 's'}. Each report is locked until a person records how they reproduced the bug.`,
+    '',
+    ...written.map((r) => `- \`${r.id}\` · ${r.severity} · ${r.title} — [${r.markdown}](${r.markdown}) · [${r.json}](${r.json})`),
+    '',
+  ].join('\n'));
+  return {
+    tool: 'local_gitleaks_draft_reports',
+    findingsDir: dir,
+    target: targetLabel,
+    count: written.length,
+    locked: true,
+    reports: written,
+    index: { json: 'index.json', markdown: 'index.md' },
+    note: 'Each report is a locked draft. A person must record how they reproduced the bug before submission. Secret values were not copied. Nothing was unlocked or submitted.',
+  };
 }
 
 function replyText(payload, isError = false) {
@@ -656,11 +1148,13 @@ function replyText(payload, isError = false) {
 const HANDLERS = {
   armor_status: armorStatus,
   armor_scan_folder: armorScanFolder,
+  armor_bughunt_folder: armorBughuntFolder,
   armor_scan_status: armorScanStatus,
   armor_review_file: armorReviewFile,
   local_review_file: localReviewFile,
   local_judge: localJudge,
   local_gitleaks_scan: gitleaksScan,
+  local_gitleaks_draft_reports: gitleaksDraftReports,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -684,7 +1178,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings). Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

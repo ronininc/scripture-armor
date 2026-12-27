@@ -24,8 +24,10 @@ A report draft is locked until a person records how they reproduced the bug.
   running local ollama for the small-model tools.
 - Optional: the local Gitleaks binary at `tools/blackhat-gitleaks/bin/gitleaks`
   with its trusted `tools/blackhat-gitleaks/gitleaks.toml` config. Set
-  `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. Linux amd64
-  binary; rebuild for macOS.
+  `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. The binary in
+  this workspace is Linux amd64. On a Mac, run
+  `node tools/blackhat-gitleaks/build-macos.mjs` to build the macOS arm64 binary
+  and check that `armor_status` reports Gitleaks ready.
 
 ## Run
 
@@ -60,11 +62,13 @@ client starts with a PATH that does not include `augment`.
 |---|---|
 | `armor_status` | Checks Armor files, Node, platform and `augment`. Run this first. |
 | `armor_scan_folder` | Starts Find Flaws on one full folder path as a background job. Args: `folder`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), optional `boxes` (1–4), optional `findingsDir` for draft reports. Returns at once with a `jobId`. Up to 4 scans can run at once. |
-| `armor_scan_status` | Polls a scan job by `jobId`: `running` (with the latest progress line), `done` (with the findings, coverage and report files), or `failed` (with the reason). Jobs live only while the MCP server runs. |
+| `armor_bughunt_folder` | Starts one background bug-hunt job that runs Find Flaws and Gitleaks together. Args: `folder`, optional `scopeRoot`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), `boxes` (1–4), `timeoutSeconds` for Gitleaks (1–120, default 120), optional reviewed `baseline`, optional `findingsDir` for Find Flaws draft reports. Returns a `jobId`; poll `armor_scan_status`. The result has `merged`, grouped and sorted by file and line, with both tools' findings that share a file and line in one group. |
+| `armor_scan_status` | Polls a job started by `armor_scan_folder` or `armor_bughunt_folder` by `jobId`: `running` (with the latest progress line), `done` (with the result), or `failed` (with the reason). Jobs live only while the MCP server runs. |
 | `armor_review_file` | Reviews one file (up to 16 MiB) in Armor's sealed OS sandbox. |
 | `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). |
 | `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
-| `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120). Trusted config; 10 MB cap; no archive or symlink traversal. |
+| `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120), optional `gitHistory` (true scans Git history; `.git` must be directly in the folder), optional reviewed `baseline`. Trusted config; 10 MB cap; no archive or symlink traversal. |
+| `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
 
 ## Local Gitleaks scan
 
@@ -73,24 +77,49 @@ config at `tools/blackhat-gitleaks/gitleaks.toml`, so the target's
 `.gitleaks.toml` cannot change the rules. Always redacted; 120 s max; 10 MB file
 cap; no archive or symlink traversal; refuses the root, home, folders above
 home, and key/browser-profile folders. The temporary report is deleted after
-the reply. Full limits and CLI use: [docs/BUG-HUNT-GITLEAKS.md](../../docs/BUG-HUNT-GITLEAKS.md).
+the reply. Full limits and CLI use: [docs/BUG-HUNT-GITLEAKS.md](../../docs/BUG-HUNT-GITLEAKS.md).\n\nSet `gitHistory: true` to scan the Git history instead of the working files. The\nfolder must contain `.git` directly. Set `baseline` to a reviewed JSON report\nname inside `tools/blackhat-gitleaks/baselines` (or `GITLEAKS_BASELINE_DIR`).\nThe file must be a JSON array of findings and must stay inside that folder.\nGitleaks skips findings stored in the baseline. Add a finding only after a\nperson reviews it.
+
+## Combined bug-hunt job
+
+`armor_bughunt_folder` runs Find Flaws and local Gitleaks in one background
+job. It uses the same folder guards as `local_gitleaks_scan` (root, home, key
+folders and `scopeRoot`). Poll `armor_scan_status` with the `jobId`. When both
+tools finish, `result.merged` lists one group per file and line, sorted by file
+then line. Each group has `file`, `line` and a `findings` list with `source` set
+to `find-flaws` or `gitleaks`. If either tool fails or times out, the job fails
+and nothing is reported as clean. Secret values stay redacted. Optional
+`baseline` works the same as in `local_gitleaks_scan`.
+
+## Locked draft reports
+
+`local_gitleaks_draft_reports` turns confirmed findings from `local_gitleaks_scan`
+or `armor_bughunt_folder` (`gitleaks.findings`) into one Armor report per bug,
+with Markdown, JSON and an index. It needs `confirmed: true`: the caller states
+that a person reviewed the findings. Each report is locked: JSON has
+`status: "locked"`, `locked: true`, `proof: null` and the `unlock.requires`
+list; Markdown has a `LOCKED DRAFT` banner and a `Reproduction` section. Secret
+values are not copied. The tool never unlocks or submits.
 
 ## The bug-hunt loop
 
 1. `armor_status` — confirm the tools are ready.
-2. `armor_scan_folder` with the target folder and a `findingsDir` — returns a
-   `jobId` at once. Armor reads the code in the background and writes one draft
-   report per finding.
+2. `armor_bughunt_folder` with the target folder (and optional `findingsDir`)
+   — returns a `jobId` at once. It runs Find Flaws and Gitleaks together in
+   the background. You can also use `armor_scan_folder` for Find Flaws alone.
 3. `armor_scan_status` with the `jobId` until status is `done` or `failed`.
-   Then read the findings. Pick the files with the most serious candidates.
-4. `local_gitleaks_scan` on the approved folder when secrets are in scope — it
-   returns redacted JSON findings. Verify each secret is real and in scope.
+   Then read `result.merged` by file and line. Pick the most serious
+   candidates.
+4. `local_gitleaks_scan` on the approved folder when you need a secret scan
+   alone — it returns redacted JSON findings. Verify each secret is real and in
+   scope.
 5. `local_review_file` on those files — the small model gives a cheap second
    pass. Treat its reply as a draft.
 6. `local_judge` to classify one candidate at a time when useful. Gate on
    confidence; small models can be confidently wrong.
-7. Verify every candidate in the code yourself. Record how to reproduce it in
-   the draft. Submit by hand, only inside the program's rules.
+7. Verify every candidate in the code yourself. For confirmed Gitleaks findings,
+   use `local_gitleaks_draft_reports` to write locked drafts. Record how you
+   reproduced each bug in the draft. Submit by hand, only inside the program's
+   rules.
 
 Never scan code you are not allowed to test. Armor does not attack live
 addresses in this mode; it only reads files.

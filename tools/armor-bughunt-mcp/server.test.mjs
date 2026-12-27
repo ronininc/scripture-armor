@@ -84,23 +84,31 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the seven bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the nine bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_reports', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
     const status = list.result.tools.find((t) => t.name === 'armor_scan_status');
     assert.deepEqual(status.inputSchema.required, ['jobId']);
+    const bughunt = list.result.tools.find((t) => t.name === 'armor_bughunt_folder');
+    assert.deepEqual(bughunt.inputSchema.required, ['folder']);
+    assert.match(bughunt.description, /Find Flaws and local Gitleaks together/);
+    assert.match(bughunt.description, /file and line/);
     const gitleaks = list.result.tools.find((t) => t.name === 'local_gitleaks_scan');
     assert.deepEqual(gitleaks.inputSchema.required, ['folder']);
     assert.match(gitleaks.description, /offline/);
     assert.match(gitleaks.description, /redacted/);
+    assert.match(gitleaks.description, /gitHistory/);
+    const drafts = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_reports');
+    assert.deepEqual(drafts.inputSchema.required, ['findings', 'findingsDir', 'confirmed']);
+    assert.match(drafts.description, /locked draft/);
     const unknown = await s.rpc('nope/method', {});
     assert.equal(unknown.error.code, -32601);
   } finally { await s.stop(); }
@@ -324,19 +332,160 @@ const args = process.argv.slice(2);
 fs.writeFileSync(${JSON.stringify(log)}, JSON.stringify(args));
 const target = args[1];
 const report = args[args.indexOf('--report-path') + 1];
+while (fs.existsSync(path.join(target, '.hold'))) await new Promise((resolve) => setTimeout(resolve, 25));
 if (fs.existsSync(path.join(target, '.slow'))) await new Promise((resolve) => setTimeout(resolve, 5000));
 if (fs.existsSync(path.join(target, '.fail'))) { process.stderr.write('fake gitleaks failure'); process.exit(2); }
 if (fs.existsSync(path.join(target, '.badjson'))) { fs.writeFileSync(report, 'not json'); process.exit(0); }
+const same = fs.existsSync(path.join(target, '.same'));
+const file = same ? path.join(target, 'src/app.mjs') : 'app.js';
+const line = same ? 5 : 3;
 fs.writeFileSync(report, JSON.stringify([{
-  RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, EndLine: 3, StartColumn: 1, EndColumn: 10,
-  Match: 'REDACTED', Secret: 'REDACTED', File: 'app.js', SymlinkFile: '', Commit: '', Entropy: 3.2,
-  Author: '', Email: '', Date: '', Message: '', Tags: [], Fingerprint: 'app.js:private-key:3', Unexpected: 'drop-me'
+  RuleID: 'private-key', Description: 'Fake private key', StartLine: line, EndLine: line, StartColumn: 1, EndColumn: 10,
+  Match: 'REDACTED', Secret: 'REDACTED', File: file, SymlinkFile: '', Commit: '', Entropy: 3.2,
+  Author: '', Email: '', Date: '', Message: '', Tags: [], Fingerprint: file + ':private-key:' + line, Unexpected: 'drop-me'
 }]));
 `, { mode: 0o755 });
   const config = path.join(configDir, 'gitleaks.toml');
   fs.writeFileSync(config, '# fake config\n');
   return { bin, config, log };
 }
+
+test('armor_status reports Gitleaks ready when the binary and trusted config exist', async () => {
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  const fake = fakeGitleaks(binDir, configDir);
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: fake.config });
+  try {
+    const status = await s.call('armor_status', {});
+    assert.equal(status.isError, false, status.text);
+    assert.equal(status.json.gitleaks.ready, true);
+    assert.equal(status.json.gitleaks.path, fake.bin);
+    assert.equal(status.json.gitleaks.config, fake.config);
+    assert.match(status.json.gitleaks.note, /ready/i);
+  } finally { await s.stop(); fs.rmSync(binDir, { recursive: true, force: true }); fs.rmSync(configDir, { recursive: true, force: true }); }
+});
+
+test('armor_bughunt_folder runs Find Flaws and Gitleaks in one background job and merges findings by file and line', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  const baselineDir = tempDir('armor-mcp-baselines-');
+  const findingsDir = path.join(root, 'drafts');
+  fakeArmorRoot(root);
+  const fake = fakeGitleaks(binDir, configDir);
+  fs.writeFileSync(path.join(baselineDir, 'known.json'), '[]');
+  fs.writeFileSync(path.join(target, '.hold'), 'hold');
+  fs.writeFileSync(path.join(target, '.same'), 'same');
+  fs.mkdirSync(findingsDir, { recursive: true });
+  fs.writeFileSync(path.join(findingsDir, 'index.md'), 'index\n');
+  const s = startServer({ ARMOR_ROOT: root, GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: fake.config, GITLEAKS_BASELINE_DIR: baselineDir });
+  try {
+    const started = await s.call('armor_bughunt_folder', { folder: target, minutes: 1, cleanPasses: 1, timeoutSeconds: 15, findingsDir, baseline: 'known.json' });
+    assert.equal(started.isError, false, started.text);
+    assert.equal(started.json.tool, 'armor_bughunt_folder');
+    assert.equal(started.json.status, 'running');
+    assert.match(started.json.jobId, /^[0-9a-f-]{36}$/);
+    assert.equal(started.json.folder, fs.realpathSync(target));
+    assert.equal(started.json.timeoutSeconds, 15);
+    assert.equal(started.json.findingsDir, findingsDir);
+    assert.match(started.json.note, /armor_scan_status/);
+
+    let running = null;
+    for (let i = 0; i < 40; i += 1) {
+      const poll = await s.call('armor_scan_status', { jobId: started.json.jobId });
+      assert.equal(poll.isError, false, poll.text);
+      assert.equal(poll.json.status, 'running');
+      if (poll.json.progress && /pass 1 .* 0\/1 files/.test(poll.json.progress)) { running = poll; break; }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(running, 'bug-hunt job never reported Find Flaws progress while held');
+
+    fs.rmSync(path.join(target, '.hold'));
+    const done = await waitForScan(s, started.json.jobId);
+    assert.equal(done.json.status, 'done', done.text);
+    const result = done.json.result;
+    assert.equal(result.tool, 'armor_bughunt_folder');
+    assert.equal(result.findFlaws.findings.length, 1);
+    assert.equal(result.gitleaks.findings.length, 1);
+    assert.equal(result.gitleaks.redacted, true);
+    assert.equal(result.gitleaks.timeoutSeconds, 15);
+    assert.deepEqual(result.gitleaks.baseline, { name: 'known.json', entries: 0 });
+    assert.deepEqual(result.gitleaks.limits, { maxTargetMegabytes: 10, maxArchiveDepth: 0, followSymlinks: false, trustedConfig: true });
+    assert.equal(result.merged.length, 1);
+    assert.equal(result.merged[0].file, 'src/app.mjs');
+    assert.equal(result.merged[0].line, 5);
+    assert.deepEqual(result.merged[0].findings.map((f) => f.source).sort(), ['find-flaws', 'gitleaks']);
+    assert.equal(result.mergedGroups, 1);
+    assert.equal(result.mergedFindingsTotal, 2);
+    assert.deepEqual(result.reportFiles, ['index.md']);
+    assert.match(result.note, /file and line/);
+    assert.match(result.note, /nothing was submitted/);
+
+    const args = JSON.parse(fs.readFileSync(fake.log, 'utf8'));
+    assert.equal(args[0], 'dir');
+    assert.equal(args[1], fs.realpathSync(target));
+    assert.ok(args.includes('--redact'));
+    assert.ok(args.includes('--config'));
+    const flag = args.indexOf('--baseline-path');
+    assert.ok(flag >= 0);
+    assert.equal(fs.realpathSync(args[flag + 1]), fs.realpathSync(path.join(baselineDir, 'known.json')));
+  } finally { await s.stop(); for (const d of [root, target, binDir, configDir, baselineDir]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('armor_bughunt_folder enforces scope, args, missing binary and failure rules', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  fakeArmorRoot(root);
+  const fake = fakeGitleaks(binDir, configDir);
+  const s = startServer({ ARMOR_ROOT: root, GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: fake.config });
+  try {
+    for (const [args, pattern] of [
+      [{ folder: 'relative/path' }, /full path/i],
+      [{ folder: target, timeoutSeconds: 121 }, /timeoutSeconds/],
+      [{ folder: target, minutes: 0 }, /minutes/],
+      [{ folder: target, boxes: 9 }, /boxes/],
+      [{ folder: target, scopeRoot: binDir }, /inside scopeRoot/],
+    ]) {
+      const r = await s.call('armor_bughunt_folder', args);
+      assert.equal(r.isError, true, JSON.stringify(args));
+      assert.match(r.text, pattern);
+    }
+
+    fs.writeFileSync(path.join(target, '.fail'), 'fail');
+    const started = await s.call('armor_bughunt_folder', { folder: target, minutes: 1, cleanPasses: 1 });
+    assert.equal(started.isError, false, started.text);
+    const failed = await waitForScan(s, started.json.jobId);
+    assert.equal(failed.json.status, 'failed');
+    assert.match(failed.json.error, /Nothing was reported as clean/);
+    fs.rmSync(path.join(target, '.fail'));
+
+    fs.writeFileSync(path.join(target, '.slow'), 'slow');
+    const slowStart = await s.call('armor_bughunt_folder', { folder: target, minutes: 1, cleanPasses: 1, timeoutSeconds: 1 });
+    const slow = await waitForScan(s, slowStart.json.jobId);
+    assert.equal(slow.json.status, 'failed');
+    assert.match(slow.json.error, /Gitleaks did not finish within 1 second/);
+    fs.rmSync(path.join(target, '.slow'));
+  } finally { await s.stop(); }
+
+  const missingBin = startServer({ ARMOR_ROOT: root, GITLEAKS_BIN: '/definitely/missing/gitleaks', GITLEAKS_CONFIG_FILE: fake.config });
+  try {
+    const r = await missingBin.call('armor_bughunt_folder', { folder: target });
+    assert.equal(r.isError, true);
+    assert.match(r.text, /Gitleaks binary was not found/);
+  } finally {
+    await missingBin.stop();
+    const noArmor = startServer({ ARMOR_ROOT: tempDir('armor-mcp-empty-'), GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: fake.config });
+    try {
+      const r = await noArmor.call('armor_bughunt_folder', { folder: target });
+      assert.equal(r.isError, true);
+      assert.match(r.text, /not at/);
+    } finally { await noArmor.stop(); }
+    for (const d of [root, target, binDir, configDir]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
 
 test('local_gitleaks_scan runs the local binary offline with fixed limits and returns JSON findings', async () => {
   const binDir = tempDir('armor-mcp-gitleaks-');
@@ -349,6 +498,7 @@ test('local_gitleaks_scan runs the local binary offline with fixed limits and re
     assert.equal(r.isError, false, r.text);
     assert.equal(r.json.tool, 'local_gitleaks_scan');
     assert.equal(r.json.folder, fs.realpathSync(target));
+    assert.equal(r.json.mode, 'directory');
     assert.equal(r.json.redacted, true);
     assert.equal(r.json.timeoutSeconds, 15);
     assert.deepEqual(r.json.limits, { maxTargetMegabytes: 10, maxArchiveDepth: 0, followSymlinks: false, trustedConfig: true });
@@ -378,6 +528,60 @@ test('local_gitleaks_scan runs the local binary offline with fixed limits and re
     assert.equal(scoped.isError, false, scoped.text);
     assert.equal(scoped.json.scopeRoot, fs.realpathSync(path.dirname(target)));
   } finally { await s.stop(); for (const d of [binDir, target, configDir]) fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_scan supports gitHistory and reviewed baseline files', async () => {
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  const baselineDir = tempDir('armor-mcp-baselines-');
+  const target = tempDir('armor-mcp-target-');
+  const outside = tempDir('armor-mcp-outside-');
+  const fake = fakeGitleaks(binDir, configDir);
+  const baselineFile = path.join(baselineDir, 'known.json');
+  fs.writeFileSync(baselineFile, JSON.stringify([{ RuleID: 'private-key', File: 'app.js', StartLine: 3 }]));
+  fs.writeFileSync(path.join(outside, 'outside.json'), '[]');
+  fs.writeFileSync(path.join(baselineDir, 'not-array.json'), '{"a":1}');
+  fs.writeFileSync(path.join(baselineDir, 'bad.json'), 'not json');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: fake.config, GITLEAKS_BASELINE_DIR: baselineDir });
+  try {
+    const noGit = await s.call('local_gitleaks_scan', { folder: target, gitHistory: true });
+    assert.equal(noGit.isError, true);
+    assert.match(noGit.text, /gitHistory requires a Git repository folder/);
+    fs.mkdirSync(path.join(target, '.git'));
+    const git = await s.call('local_gitleaks_scan', { folder: target, gitHistory: true });
+    assert.equal(git.isError, false, git.text);
+    assert.equal(git.json.mode, 'git-history');
+    let args = JSON.parse(fs.readFileSync(fake.log, 'utf8'));
+    assert.equal(args[0], 'git');
+    assert.equal(args[1], fs.realpathSync(target));
+    assert.ok(args.includes('--redact'));
+
+    const badType = await s.call('local_gitleaks_scan', { folder: target, gitHistory: 'yes' });
+    assert.equal(badType.isError, true);
+    assert.match(badType.text, /gitHistory must be true or false/);
+
+    const based = await s.call('local_gitleaks_scan', { folder: target, baseline: 'known.json' });
+    assert.equal(based.isError, false, based.text);
+    assert.deepEqual(based.json.baseline, { name: 'known.json', entries: 1 });
+    args = JSON.parse(fs.readFileSync(fake.log, 'utf8'));
+    const flag = args.indexOf('--baseline-path');
+    assert.ok(flag >= 0);
+    assert.equal(fs.realpathSync(args[flag + 1]), fs.realpathSync(baselineFile));
+
+    for (const [baseline, pattern] of [
+      ['../outside.json', /inside the reviewed baseline folder/],
+      ['missing.json', /was not found/],
+      ['bad.json', /not valid JSON/],
+      ['not-array.json', /JSON array/],
+    ]) {
+      const r = await s.call('local_gitleaks_scan', { folder: target, baseline });
+      assert.equal(r.isError, true, baseline);
+      assert.match(r.text, pattern);
+    }
+    const abs = await s.call('local_gitleaks_scan', { folder: target, baseline: path.join(outside, 'outside.json') });
+    assert.equal(abs.isError, true);
+    assert.match(abs.text, /inside the reviewed baseline folder/);
+  } finally { await s.stop(); for (const d of [binDir, configDir, baselineDir, target, outside]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
 test('local_gitleaks_scan enforces scope, failure, timeout and missing binary', async () => {
@@ -439,6 +643,62 @@ test('local_gitleaks_scan enforces scope, failure, timeout and missing binary', 
     await missing.stop();
     for (const d of [binDir, configDir, fakeHome, outside]) fs.rmSync(d, { recursive: true, force: true });
   }
+});
+
+test('local_gitleaks_draft_reports writes locked per-bug reports and never copies secret values', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const findings = [
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: '/Users/someone/project/app.js', Secret: 'REAL_SECRET_VALUE', Match: 'REAL_SECRET_VALUE', Fingerprint: 'app.js:private-key:3' },
+      { RuleID: 'generic-api-key', Description: 'Fake API key', StartLine: 5, File: 'config.env', Secret: 'REAL_SECRET_VALUE', Fingerprint: 'config.env:generic-api-key:5' },
+    ];
+    const noConfirm = await s.call('local_gitleaks_draft_reports', { findings, findingsDir: dir, confirmed: false });
+    assert.equal(noConfirm.isError, true);
+    assert.match(noConfirm.text, /confirmed must be true/);
+    const noFindings = await s.call('local_gitleaks_draft_reports', { findings: [], findingsDir: dir, confirmed: true });
+    assert.equal(noFindings.isError, true);
+    assert.match(noFindings.text, /non-empty array/);
+    const bad = await s.call('local_gitleaks_draft_reports', { findings: [{ File: 'x' }], findingsDir: dir, confirmed: true });
+    assert.equal(bad.isError, true);
+    assert.match(bad.text, /RuleID/);
+
+    const r = await s.call('local_gitleaks_draft_reports', { findings, findingsDir: dir, confirmed: true, target: 'shop' });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.json.tool, 'local_gitleaks_draft_reports');
+    assert.equal(r.json.locked, true);
+    assert.equal(r.json.count, 2);
+    const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+    assert.equal(index.locked, true);
+    assert.equal(index.count, 2);
+    assert.equal(index.reports.length, 2);
+    for (const entry of index.reports) {
+      assert.equal(entry.status, 'locked');
+      assert.equal(entry.locked, true);
+      const json = JSON.parse(fs.readFileSync(path.join(dir, entry.json), 'utf8'));
+      const md = fs.readFileSync(path.join(dir, entry.markdown), 'utf8');
+      assert.equal(json.schema, 'scripture-armor.finding-report/1');
+      assert.equal(json.status, 'locked');
+      assert.equal(json.locked, true);
+      assert.equal(json.proof, null);
+      assert.deepEqual(json.unlock.requires, ['reproduced', 'understood', 'steps', 'observed', 'impact']);
+      assert.match(md, /LOCKED DRAFT/);
+      assert.match(md, /## Reproduction \(required to unlock\)/);
+      assert.doesNotMatch(md, /REAL_SECRET_VALUE/);
+      assert.doesNotMatch(JSON.stringify(json), /REAL_SECRET_VALUE/);
+    }
+    const appEntry = index.reports.find((entry) => entry.title.includes('app.js'));
+    assert.ok(appEntry);
+    const appJson = JSON.parse(fs.readFileSync(path.join(dir, appEntry.json), 'utf8'));
+    assert.equal(appJson.component.file, 'app.js');
+    assert.equal(appJson.component.line, 3);
+
+    const second = await s.call('local_gitleaks_draft_reports', { findings: [findings[1]], findingsDir: dir, confirmed: true });
+    assert.equal(second.isError, false, second.text);
+    assert.equal(second.json.count, 1);
+    assert.equal(fs.existsSync(path.join(dir, appEntry.json)), false);
+    assert.equal(fs.existsSync(path.join(dir, appEntry.markdown)), false);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('small-model tools explain a missing augment and never claim a clean result', async () => {
