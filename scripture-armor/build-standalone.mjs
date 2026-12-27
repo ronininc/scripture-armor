@@ -1010,6 +1010,37 @@ export function applyGhidraPrune(stagedGhidraHome, { manifest = loadGhidraPruneM
   return { entries: manifest.deny.length, removedFiles, removedBytes, skippedIfPresent };
 }
 
+// Brings an already-pruned Ghidra home up to the CURRENT deny manifest by
+// removing only the denied paths that are still present. Unlike
+// applyGhidraPrune it does not require older deny paths to exist: a pinned
+// pre-pruned asset was cut against an earlier manifest, so those paths are
+// already gone. Used by CI before the strict verifyGhidraAlreadyPruned gate.
+export function reconcilePreprunedGhidraHome(ghidraHome, { manifest = loadGhidraPruneManifest() } = {}) {
+  const root = fs.realpathSync(ghidraHome);
+  const props = fs.readFileSync(path.join(root, 'Ghidra', 'application.properties'), 'utf8');
+  const version = /^application.version=(.+)$/m.exec(props)?.[1]?.trim();
+  if (version !== manifest.ghidraVersion) {
+    throw new Error(`release refused: Ghidra prune manifest is written for Ghidra ${manifest.ghidraVersion}, staged home is ${version || 'unknown'}`);
+  }
+  const entries = [...manifest.deny, ...(manifest.denyIfPresent || [])];
+  for (const entry of entries) {
+    if (/(^|\/)os$/.test(entry.path) || entry.path.includes('/os/')) {
+      throw new Error('release refused: Ghidra prune manifest may not deny a native os payload: ' + entry.path);
+    }
+  }
+  const removed = [];
+  for (const entry of entries) {
+    const target = path.join(root, entry.path);
+    if (!fs.existsSync(target)) continue;
+    const real = fs.realpathSync(target);
+    if (real !== root && !real.startsWith(root + path.sep)) throw new Error('release refused: Ghidra prune target escapes the staged home: ' + entry.path);
+    fs.rmSync(target, { recursive: true, force: true });
+    if (fs.existsSync(target)) throw new Error('release refused: Ghidra prune failed to remove: ' + entry.path);
+    removed.push(entry.path);
+  }
+  return { entries: entries.length, removed };
+}
+
 export function verifyGhidraAlreadyPruned(stagedGhidraHome, { manifest = loadGhidraPruneManifest() } = {}) {
   const root = fs.realpathSync(stagedGhidraHome);
   const props = fs.readFileSync(path.join(root, 'Ghidra', 'application.properties'), 'utf8');
@@ -1227,6 +1258,16 @@ export function copyRuntime(source, destination, { cloneRuntimes = false, filter
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const reconcileAt = process.argv.indexOf('--prune-prepruned-ghidra');
+  if (reconcileAt >= 0) {
+    const dir = process.argv[reconcileAt + 1];
+    if (!dir || dir.startsWith('--')) throw new Error('release refused: --prune-prepruned-ghidra requires a Ghidra home');
+    const result = reconcilePreprunedGhidraHome(path.resolve(dir));
+    console.log(result.removed.length
+      ? `pre-pruned Ghidra: removed ${result.removed.length} denied path(s) still present: ${result.removed.join(', ')}`
+      : `pre-pruned Ghidra: already matches the current deny manifest (${result.entries} entries)`);
+    process.exit(0);
+  }
   const recordAt = process.argv.indexOf('--record-compiled-macho');
   if (recordAt >= 0) {
     const attestation = process.argv[recordAt + 1];
