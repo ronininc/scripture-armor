@@ -391,12 +391,12 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'local_gitleaks_draft_export',
-    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne-style Markdown. Requires complete proof; refuses locked drafts. Writes an export file beside the draft or to output. It never submits.',
+    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne, Bugcrowd or Intigriti Markdown. Requires complete proof; refuses locked drafts. Runs a secret check on the final export before saving. Writes an export file beside the draft or to output. It never submits.',
     inputSchema: {
       type: 'object',
       properties: {
         file: { type: 'string', description: 'Full path of one unlocked draft JSON report.' },
-        format: { type: 'string', enum: ['hackerone'], description: 'Export format. Default hackerone.' },
+        format: { type: 'string', enum: ['hackerone', 'bugcrowd', 'intigriti'], description: 'Export format. Default hackerone.' },
         output: { type: 'string', description: 'Optional full path of the export Markdown file.' },
       },
       required: ['file'],
@@ -406,17 +406,96 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'local_gitleaks_draft_unlock_batch',
-    description: 'Unlock all ready locked draft reports in findingsDir after a person reviews the proofs. Requires findingsDir and confirmed:true. Complete proofs are unlocked, missing proofs are skipped, and bad reports are errors; the check continues after bad drafts. Appends audit lines and never submits.',
+    description: 'Unlock all ready locked draft reports in findingsDir after a person reviews the proofs, or run with dryRun:true to preview without changes. Requires findingsDir and confirmed:true. Complete proofs are unlocked, missing proofs are skipped, and bad reports are errors; the check continues after bad drafts. Appends audit lines and never submits.',
     inputSchema: {
       type: 'object',
       properties: {
         findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json.' },
         confirmed: { type: 'boolean', description: 'Must be true. Confirms a person reviewed the proofs and wants to unlock all ready drafts.' },
+        dryRun: { type: 'boolean', description: 'Optional. When true, show what would unlock, skip or fail without changing files.' },
       },
       required: ['findingsDir', 'confirmed'],
       additionalProperties: false,
     },
     annotations: { title: 'Local Gitleaks: unlock ready drafts', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_export_batch',
+    description: 'Export all unlocked draft reports in findingsDir as Markdown files (hackerone, bugcrowd or intigriti), and write one CSV summary file for tracking. Skips locked drafts and incomplete proofs, reports bad files as errors, and continues after bad reports. Refuses secret-like export text. Never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json.' },
+        format: { type: 'string', enum: ['hackerone', 'bugcrowd', 'intigriti'], description: 'Export format. Default hackerone.' },
+      },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: export all unlocked drafts', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_relock_batch',
+    description: 'Lock unlocked drafts again after review. Give findingsDir for the whole folder, or files with full paths for a list of drafts; give only one. Requires confirmed:true. Already locked drafts are skipped, bad drafts are errors, and the check continues. Appends audit lines and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json.' },
+        files: { type: 'array', items: { type: 'string' }, description: 'List of full paths of draft JSON reports.' },
+        confirmed: { type: 'boolean', description: 'Must be true. Confirms a person wants to lock these drafts again.' },
+      },
+      required: ['confirmed'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: relock drafts', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_status',
+    description: 'Read-only draft status report for findingsDir. Lists every draft with its state: locked (no proof yet), ready (complete proof), unlocked, missing proof or bad file, with counts. Never changes files, unlocks or submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json.' } },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: draft status report', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_audit',
+    description: 'Read-only view of unlock-audit.jsonl for findingsDir. Shows unlock and relock history with proof lengths only, never proof text. Good and bad audit lines are reported. Never changes files or submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { findingsDir: { type: 'string', description: 'Full path of a drafts folder with unlock-audit.jsonl.' } },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: view audit log', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_proof_gaps',
+    description: 'Read-only proof gap helper for findingsDir. Returns a short table and rows with only the missing proof items for each draft. It never suggests or writes proof, changes files, unlocks or submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { findingsDir: { type: 'string', description: 'Full path of a drafts folder with index.json.' } },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: list proof gaps', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'armor_list_jobs',
+    description: 'List running and finished bug-hunt jobs in memory: jobId, tool, status, folder, times, progress, cancelled flag and error. Does not include large results. Jobs live only while the MCP server runs.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'Armor bug-hunt: list jobs', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'armor_cleanup_jobs',
+    description: 'Remove finished job results from memory. Running jobs are never removed. Optional olderThanMinutes (0-1440, default 0 = all finished jobs) keeps newer finished jobs. It does not touch files on disk.',
+    inputSchema: {
+      type: 'object',
+      properties: { olderThanMinutes: { type: 'number', description: 'Optional. Remove finished jobs older than this many minutes (0-1440, default 0 = all finished).' } },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Armor bug-hunt: clean up job results', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
 ]);
 
@@ -458,6 +537,7 @@ export async function armorStatus(args, deps = {}) {
 function finishJob(job, patch) {
   if (job.status !== 'running') return;
   Object.assign(job, patch);
+  job.endedAt = Date.now();
   if (job.timer) { clearTimeout(job.timer); job.timer = null; }
   if (Array.isArray(job.timers)) { for (const timer of job.timers) clearTimeout(timer); job.timers = null; }
   const procs = Array.isArray(job.children) ? job.children : (job.child ? [job.child] : []);
@@ -564,6 +644,7 @@ export async function armorScanFolder(args, deps = {}) {
   const timeoutMs = Math.ceil(minutes * 60_000 + 120_000);
   const job = {
     id: crypto.randomUUID(),
+    tool: 'armor_scan_folder',
     status: 'running',
     startedAt: Date.now(),
     folder, minutes, cleanPasses: clean, findingsDir,
@@ -867,6 +948,58 @@ export async function armorCancelJob(args) {
   if (job.status !== 'running') throw new Error(`Job ${jobId} is not running (status: ${job.status}).`);
   finishJob(job, { status: 'failed', cancelled: true, error: 'Job was cancelled by the user. Nothing is reported as clean.' });
   return { tool: 'armor_cancel_job', jobId, status: 'failed', cancelled: true, folder: job.folder, note: 'Job cancelled and its processes were stopped. Nothing is reported as clean.' };
+}
+
+export async function armorListJobs() {
+  const list = [...jobs.values()].sort((a, b) => b.startedAt - a.startedAt).map((job) => {
+    const end = job.endedAt ?? Date.now();
+    return {
+      jobId: job.id,
+      tool: job.tool || 'armor_scan_folder',
+      status: job.status,
+      folder: job.folder,
+      startedAt: new Date(job.startedAt).toISOString(),
+      ...(job.endedAt ? { endedAt: new Date(job.endedAt).toISOString() } : {}),
+      elapsedSeconds: Math.round((end - job.startedAt) / 1000),
+      ...(job.cancelled ? { cancelled: true } : {}),
+      ...(job.progress ? { progress: job.progress } : {}),
+      ...(job.error ? { error: job.error } : {}),
+      ...(job.findingsDir ? { findingsDir: job.findingsDir } : {}),
+    };
+  });
+  return {
+    tool: 'armor_list_jobs',
+    count: list.length,
+    runningCount: list.filter((job) => job.status === 'running').length,
+    finishedCount: list.filter((job) => job.status !== 'running').length,
+    jobs: list,
+    note: 'Jobs live only while the MCP server runs. Large results stay with armor_scan_status.',
+  };
+}
+
+export async function armorCleanupJobs(args) {
+  let olderThanMinutes = 0;
+  if (args?.olderThanMinutes !== undefined) {
+    olderThanMinutes = Number(args.olderThanMinutes);
+    if (!Number.isFinite(olderThanMinutes) || olderThanMinutes < 0 || olderThanMinutes > 1440) throw new Error('olderThanMinutes must be a number from 0 to 1440.');
+  }
+  const cutoff = Date.now() - olderThanMinutes * 60_000;
+  const removed = [];
+  for (const [id, job] of jobs) {
+    if (job.status === 'running') continue;
+    const ended = Number.isFinite(job.endedAt) ? job.endedAt : job.startedAt;
+    if (olderThanMinutes > 0 && ended > cutoff) continue;
+    jobs.delete(id);
+    removed.push(id);
+  }
+  return {
+    tool: 'armor_cleanup_jobs',
+    removedCount: removed.length,
+    removed,
+    remainingCount: jobs.size,
+    olderThanMinutes,
+    note: 'Removed finished job results from memory only. Running jobs and files on disk were not changed.',
+  };
 }
 
 function stopAllJobs() {
@@ -1293,7 +1426,7 @@ function proofMissing(proof) {
       typeof proof.observed === 'string' ? proof.observed : '',
       typeof proof.impact === 'string' ? proof.impact : '',
     ].join('\n');
-    const secretLabels = PROOF_SECRET_PATTERNS.filter(({ pattern }) => pattern.test(proofText)).map(({ label }) => label);
+    const secretLabels = secretLabelsIn(proofText);
     if (secretLabels.length) missing.push(`proof text looks like it contains a secret (${secretLabels.join(', ')}); remove it before unlock.`);
   }
   return missing;
@@ -1316,6 +1449,18 @@ function auditProofSummary(proof) {
     steps,
     observedLength: typeof proof.observed === 'string' ? proof.observed.trim().length : 0,
     impactLength: typeof proof.impact === 'string' ? proof.impact.trim().length : 0,
+  };
+}
+
+function auditViewProof(proof) {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return null;
+  const summary = auditProofSummary(proof);
+  return {
+    reproduced: proof.reproduced === true,
+    understood: proof.understood === true,
+    steps: Number.isInteger(proof.steps) && proof.steps >= 0 ? proof.steps : summary.steps,
+    observedLength: Number.isInteger(proof.observedLength) && proof.observedLength >= 0 ? proof.observedLength : summary.observedLength,
+    impactLength: Number.isInteger(proof.impactLength) && proof.impactLength >= 0 ? proof.impactLength : summary.impactLength,
   };
 }
 
@@ -1503,53 +1648,113 @@ export async function gitleaksDraftRelock(args, deps = {}) {
   };
 }
 
-function hackerOneExport(report) {
+const EXPORT_FORMATS = Object.freeze(['hackerone', 'bugcrowd', 'intigriti']);
+
+function secretLabelsIn(text) {
+  return PROOF_SECRET_PATTERNS.filter(({ pattern }) => pattern.test(text)).map(({ label }) => label);
+}
+
+function exportFormat(args) {
+  const format = args?.format === undefined ? 'hackerone' : String(args.format);
+  if (!EXPORT_FORMATS.includes(format)) throw new Error(`format must be one of: ${EXPORT_FORMATS.join(', ')}.`);
+  return format;
+}
+
+function exportMarkdown(format, report) {
   const proof = report.proof;
   const steps = Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5) : [];
   const component = report.component?.label || report.component?.file || 'unspecified component';
+  const observed = typeof proof.observed === 'string' ? proof.observed.trim() : '';
+  const impact = typeof proof.impact === 'string' ? proof.impact.trim() : '';
+  const evidence = report.evidence?.text || '';
+  const remediation = report.remediation || '';
+  const notes = 'Generated from an unlocked Scripture Armor draft. Submit by hand only inside the program rules; this tool never submits.';
+  if (format === 'bugcrowd') {
+    return [
+      `# ${report.title}`, '',
+      '## Summary', '', `${report.title}. ${report.severity} finding at ${component}.`, '',
+      '## Steps to Reproduce', '', ...steps.map((step, index) => `${index + 1}. ${step}`), '',
+      '## Impact', '', impact, '',
+      '## What I Observed', '', observed, '',
+      '## Affected Component', '', component, '',
+      '## Evidence', '', '```', evidence, '```', '',
+      '## Recommended Fix', '', remediation, '',
+      '## Notes', '', notes, '',
+    ].join('\n');
+  }
+  if (format === 'intigriti') {
+    return [
+      `# ${report.title}`, '',
+      '## Description', '', `${report.title}. ${report.severity} finding at ${component}.`, '',
+      '## Steps to Reproduce', '', ...steps.map((step, index) => `${index + 1}. ${step}`), '',
+      '## Impact', '', impact, '',
+      '## What I Observed', '', observed, '',
+      '## Affected Asset', '', component, '',
+      '## Evidence', '', '```', evidence, '```', '',
+      '## Suggested Fix', '', remediation, '',
+      '## Notes', '', notes, '',
+    ].join('\n');
+  }
   return [
-    `# ${report.title}`,
-    '',
-    '## Summary',
-    '',
-    `${report.severity} finding at ${component}.`,
-    '',
-    '## Steps To Reproduce',
-    '',
-    ...steps.map((step, index) => `${index + 1}. ${step}`),
-    '',
-    '## Impact',
-    '',
-    typeof proof.impact === 'string' ? proof.impact.trim() : '',
-    '',
-    '## What I observed',
-    '',
-    typeof proof.observed === 'string' ? proof.observed.trim() : '',
-    '',
-    '## Affected component',
-    '',
-    component,
-    '',
-    '## Evidence',
-    '',
-    '```',
-    report.evidence?.text || '',
-    '```',
-    '',
-    '## Recommended fix',
-    '',
-    report.remediation || '',
-    '',
-    '## Notes',
-    '',
-    'This export was generated from an unlocked Scripture Armor draft. Submit by hand only inside the program rules; this tool never submits.',
-    '',
+    `# ${report.title}`, '',
+    '## Summary', '', `${report.severity} finding at ${component}.`, '',
+    '## Steps To Reproduce', '', ...steps.map((step, index) => `${index + 1}. ${step}`), '',
+    '## Impact', '', impact, '',
+    '## What I observed', '', observed, '',
+    '## Affected component', '', component, '',
+    '## Evidence', '', '```', evidence, '```', '',
+    '## Recommended fix', '', remediation, '',
+    '## Notes', '', notes, '',
   ].join('\n');
 }
 
+function buildExportMarkdown(format, report) {
+  const markdown = exportMarkdown(format, report);
+  const secretLabels = secretLabelsIn(markdown);
+  if (secretLabels.length) throw new Error(`Export looks like it contains a secret (${secretLabels.join(', ')}); remove it before saving.`);
+  return markdown;
+}
+
+function inspectDraftPath(file, label) {
+  try {
+    if (!file) throw new Error('report entry has no json file.');
+    const { parsed } = readJsonReport(file, 'report');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
+    if (parsed.status === 'ready' && parsed.locked === false) {
+      return { file, label, parsed, state: 'unlocked', locked: false, readyToUnlock: false, missing: [] };
+    }
+    if (parsed.locked !== true || parsed.status !== 'locked') throw new Error('Draft report has an invalid lock state.');
+    const check = checkLockedDraft(parsed);
+    let state = 'missing proof';
+    if (check.readyToUnlock) state = 'ready';
+    else if (check.missing.length === 1 && check.missing[0].startsWith('proof is empty')) state = 'locked';
+    return { file, label, parsed, state, locked: true, readyToUnlock: check.readyToUnlock, missing: check.missing };
+  } catch (error) {
+    const message = String(error?.message || error);
+    return { file: file || null, label, parsed: null, state: 'bad file', locked: false, readyToUnlock: false, missing: [], error: message.startsWith(label) ? message : `${label}: ${message}` };
+  }
+}
+
+function inspectDraftFolder(findingsDir) {
+  const folder = statTarget(requireAbsolutePath(findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  const { parsed: index } = readJsonReport(path.join(dir, 'index.json'), 'findingsDir/index.json');
+  if (!index || !Array.isArray(index.reports)) throw new Error('findingsDir/index.json does not list reports.');
+  const rows = index.reports.map((entry, position) => {
+    const name = entry && typeof entry.json === 'string' ? path.basename(entry.json) : '';
+    const label = name || `reports[${position}]`;
+    let file = null;
+    if (name) {
+      file = path.join(dir, name);
+      if (!file.startsWith(dir + path.sep)) return { file: null, label, parsed: null, state: 'bad file', locked: false, readyToUnlock: false, missing: [], error: `${label}: Refusing to read a report outside findingsDir.` };
+    }
+    return inspectDraftPath(file, label);
+  });
+  return { dir, index, rows };
+}
+
 export async function gitleaksDraftExport(args) {
-  const format = args?.format === undefined ? 'hackerone' : String(args.format);
-  if (format !== 'hackerone') throw new Error('format must be hackerone.');
+  const format = exportFormat(args);
   const { target, parsed } = readJsonReport(args?.file, 'file');
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
   if (parsed.locked !== false || parsed.status !== 'ready') throw new Error('Draft report is not unlocked. Unlock it before export.');
@@ -1564,12 +1769,12 @@ export async function gitleaksDraftExport(args) {
     output = path.resolve(requireAbsolutePath(args.output, 'output'));
     if (output === path.parse(output).root) throw new Error('output cannot be the filesystem root.');
   } else {
-    output = path.join(dir, `${base}.hackerone.md`);
+    output = path.join(dir, `${base}.${format}.md`);
   }
-  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, UNLOCK_AUDIT_FILE)]);
+  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE)]);
   if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index or audit log.');
   try { if (!fs.statSync(output).isFile()) throw new Error(`output must be a file path: ${output}`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const markdown = hackerOneExport(parsed);
+  const markdown = buildExportMarkdown(format, parsed);
   writeAtomicPrivate(output, markdown);
   return {
     tool: 'local_gitleaks_draft_export',
@@ -1580,17 +1785,20 @@ export async function gitleaksDraftExport(args) {
     title: parsed.title ?? null,
     severity: parsed.severity ?? null,
     bytes: Buffer.byteLength(markdown),
-    note: 'Exported for manual submission. Nothing was submitted; this tool never submits.',
+    note: 'Exported after a secret check. Nothing was submitted; this tool never submits.',
   };
 }
 
 export async function gitleaksDraftUnlockBatch(args, deps = {}) {
   if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person reviewed the proofs and wants to unlock all ready drafts.');
+  if (args?.dryRun !== undefined && typeof args.dryRun !== 'boolean') throw new Error('dryRun must be true or false.');
+  const dryRun = args?.dryRun === true;
   const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
   const dir = fs.realpathSync(folder);
   const { parsed: index } = readJsonReport(path.join(dir, 'index.json'), 'findingsDir/index.json');
   if (!index || !Array.isArray(index.reports)) throw new Error('findingsDir/index.json does not list reports.');
   const unlocked = [];
+  const wouldUnlock = [];
   const skipped = [];
   const errors = [];
   for (let position = 0; position < index.reports.length; position += 1) {
@@ -1611,6 +1819,10 @@ export async function gitleaksDraftUnlockBatch(args, deps = {}) {
         skipped.push({ file, id: parsed.id ?? null, title: parsed.title ?? null, reason: check.missing.join(' ') });
         continue;
       }
+      if (dryRun) {
+        wouldUnlock.push({ file, id: parsed.id ?? null, title: parsed.title ?? null });
+        continue;
+      }
       const result = await gitleaksDraftUnlock({ file, confirmed: true }, deps);
       unlocked.push({ file: result.file, id: result.id, title: result.title, auditLog: result.auditLog });
     } catch (error) {
@@ -1622,13 +1834,261 @@ export async function gitleaksDraftUnlockBatch(args, deps = {}) {
     tool: 'local_gitleaks_draft_unlock_batch',
     findingsDir: dir,
     confirmed: true,
+    dryRun,
     unlockedCount: unlocked.length,
+    wouldUnlockCount: wouldUnlock.length,
     skippedCount: skipped.length,
     errorCount: errors.length,
     unlocked,
+    wouldUnlock,
     skipped,
     errors,
-    note: 'Only drafts with complete proof were unlocked. Missing proofs were skipped, bad reports were errors, and the check continued. Each unlock appended an audit line. Nothing was submitted.',
+    note: dryRun
+      ? 'Dry run only: no files changed and no audit lines added. Missing proofs were skipped and bad reports were errors.'
+      : 'Only drafts with complete proof were unlocked. Missing proofs were skipped, bad reports were errors, and the check continued. Each unlock appended an audit line. Nothing was submitted.',
+  };
+}
+
+export async function gitleaksDraftExportBatch(args) {
+  const format = exportFormat(args);
+  const { dir, rows } = inspectDraftFolder(args?.findingsDir);
+  const exported = [];
+  const skipped = [];
+  const errors = [];
+  const summaryRows = [];
+  for (const row of rows) {
+    const parsed = row.parsed;
+    const id = parsed?.id ?? null;
+    const title = parsed?.title ?? null;
+    let status = 'skipped';
+    let reason = '';
+    let exportFile = '';
+    if (row.state === 'bad file') {
+      status = 'error';
+      reason = row.error;
+      errors.push({ file: row.file, error: row.error });
+    } else if (row.state !== 'unlocked') {
+      reason = `not unlocked (state: ${row.state})`;
+      skipped.push({ file: row.file, id, title, reason });
+    } else {
+      const missing = proofMissing(parsed.proof);
+      if (missing.length) {
+        reason = `proof is not complete: ${missing.join(' ')}`;
+        skipped.push({ file: row.file, id, title, reason });
+      } else if (!row.file.endsWith('.json')) {
+        status = 'error';
+        reason = `${row.label}: Draft report must be a .json file: ${row.file}`;
+        errors.push({ file: row.file, error: reason });
+      } else {
+        try {
+          const base = path.basename(row.file, '.json');
+          const outName = `${base}.${format}.md`;
+          const outPath = path.join(dir, outName);
+          const markdown = buildExportMarkdown(format, parsed);
+          writeAtomicPrivate(outPath, markdown);
+          exportFile = outName;
+          status = 'exported';
+          exported.push({ file: row.file, output: outPath, id, title, bytes: Buffer.byteLength(markdown) });
+        } catch (error) {
+          status = 'error';
+          reason = `${row.label}: ${error?.message || error}`;
+          errors.push({ file: row.file, error: reason });
+        }
+      }
+    }
+    summaryRows.push({
+      draftFile: row.file ? path.basename(row.file) : row.label,
+      status,
+      id: id ?? '',
+      title: title ?? '',
+      severity: parsed?.severity ?? '',
+      component: parsed?.component?.label || parsed?.component?.file || '',
+      format,
+      exportFile,
+      error: reason,
+    });
+  }
+  const header = ['draftFile', 'status', 'id', 'title', 'severity', 'component', 'format', 'exportFile', 'error'];
+  const csvCell = (value) => {
+    const text = String(value ?? '');
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const csv = `${[header.join(','), ...summaryRows.map((row) => header.map((key) => csvCell(row[key])).join(','))].join('\n')}\n`;
+  const secretLabels = secretLabelsIn(csv);
+  if (secretLabels.length) throw new Error(`Export summary looks like it contains a secret (${secretLabels.join(', ')}); remove it before saving.`);
+  const summaryFile = path.join(dir, 'export-index.csv');
+  writeAtomicPrivate(summaryFile, csv);
+  return {
+    tool: 'local_gitleaks_draft_export_batch',
+    findingsDir: dir,
+    format,
+    exportedCount: exported.length,
+    skippedCount: skipped.length,
+    errorCount: errors.length,
+    summaryFile,
+    exported,
+    skipped,
+    errors,
+    note: 'Exported unlocked drafts after a secret check. Skipped locked or incomplete drafts, reported bad files as errors, and wrote one CSV summary file for tracking. Nothing was submitted; this tool never submits.',
+  };
+}
+
+export async function gitleaksDraftRelockBatch(args) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock these drafts again.');
+  const hasDir = typeof args?.findingsDir === 'string' && args.findingsDir.trim() !== '';
+  const hasFiles = Array.isArray(args?.files) && args.files.length > 0;
+  if (hasDir === hasFiles) throw new Error('Give either findingsDir or files, not both.');
+  let dir = null;
+  let rows;
+  if (hasFiles) {
+    if (args.files.some((file) => typeof file !== 'string' || !file.trim())) throw new Error('files must be a list of full file paths.');
+    const seen = new Set();
+    rows = [];
+    for (const raw of args.files) {
+      const file = path.resolve(requireAbsolutePath(raw, 'files'));
+      if (seen.has(file)) continue;
+      seen.add(file);
+      rows.push(inspectDraftPath(file, path.basename(file)));
+    }
+  } else {
+    ({ dir, rows } = inspectDraftFolder(args.findingsDir));
+  }
+  const relocked = [];
+  const skipped = [];
+  const errors = [];
+  for (const row of rows) {
+    if (row.state === 'bad file') {
+      errors.push({ file: row.file, error: row.error });
+      continue;
+    }
+    if (row.state !== 'unlocked') {
+      skipped.push({ file: row.file, id: row.parsed.id ?? null, title: row.parsed.title ?? null, reason: `already locked (state: ${row.state})` });
+      continue;
+    }
+    try {
+      const result = await gitleaksDraftRelock({ file: row.file, confirmed: true });
+      relocked.push({ file: result.file, id: result.id, title: result.title, auditLog: result.auditLog });
+    } catch (error) {
+      errors.push({ file: row.file, error: `${row.label}: ${error?.message || error}` });
+    }
+  }
+  return {
+    tool: 'local_gitleaks_draft_relock_batch',
+    ...(dir ? { findingsDir: dir } : { fileCount: rows.length }),
+    confirmed: true,
+    relockedCount: relocked.length,
+    skippedCount: skipped.length,
+    errorCount: errors.length,
+    relocked,
+    skipped,
+    errors,
+    note: 'Locked unlocked drafts again. Already locked drafts were skipped, bad drafts were errors, and the check continued. Each relock appended an audit line. Nothing was submitted.',
+  };
+}
+
+export async function gitleaksDraftStatus(args) {
+  const { dir, rows } = inspectDraftFolder(args?.findingsDir);
+  const counts = { total: rows.length, locked: 0, ready: 0, unlocked: 0, missingProof: 0, badFile: 0 };
+  const reports = rows.map((row) => {
+    if (row.state === 'locked') counts.locked += 1;
+    else if (row.state === 'ready') counts.ready += 1;
+    else if (row.state === 'unlocked') counts.unlocked += 1;
+    else if (row.state === 'missing proof') counts.missingProof += 1;
+    else counts.badFile += 1;
+    return {
+      file: row.file,
+      id: row.parsed?.id ?? null,
+      title: row.parsed?.title ?? null,
+      state: row.state,
+      locked: row.locked,
+      readyToUnlock: row.readyToUnlock,
+      ...(row.missing?.length ? { missing: row.missing } : {}),
+      ...(row.error ? { error: row.error } : {}),
+    };
+  });
+  return {
+    tool: 'local_gitleaks_draft_status',
+    findingsDir: dir,
+    counts,
+    reports,
+    changed: false,
+    note: 'Read-only draft status report. No files were changed, no draft was unlocked, and nothing was submitted.',
+  };
+}
+
+export async function gitleaksDraftAudit(args) {
+  const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
+  if (!fs.existsSync(auditFile)) {
+    return { tool: 'local_gitleaks_draft_audit', findingsDir: dir, auditLog: auditFile, exists: false, count: 0, counts: { unlock: 0, relock: 0, other: 0 }, entries: [], badLines: [], changed: false, note: 'No audit log exists yet. Read-only view; nothing was changed or submitted.' };
+  }
+  const st = fs.lstatSync(auditFile);
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit log is not an ordinary file: ${auditFile}`);
+  if (st.size > FILE_LIMIT) throw new Error(`Audit log is too large for this tool (${st.size} bytes, limit ${FILE_LIMIT}).`);
+  const text = st.size === 0 ? '' : readRegularFile(auditFile, FILE_LIMIT).bytes.toString('utf8');
+  const entries = [];
+  const badLines = [];
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!lines[index].trim()) continue;
+    try {
+      const item = JSON.parse(lines[index]);
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('audit line is not a JSON object.');
+      const entry = {};
+      for (const key of ['at', 'action', 'result', 'file', 'markdown', 'id', 'title', 'confirmed', 'indexUpdated']) {
+        if (Object.hasOwn(item, key)) entry[key] = item[key];
+      }
+      entry.proof = auditViewProof(item.proof);
+      entries.push(entry);
+    } catch (error) {
+      badLines.push({ line: index + 1, error: String(error?.message || error) });
+    }
+  }
+  const counts = { unlock: 0, relock: 0, other: 0 };
+  for (const entry of entries) {
+    if (entry.action === 'unlock') counts.unlock += 1;
+    else if (entry.action === 'relock') counts.relock += 1;
+    else counts.other += 1;
+  }
+  return {
+    tool: 'local_gitleaks_draft_audit',
+    findingsDir: dir,
+    auditLog: auditFile,
+    exists: true,
+    count: entries.length,
+    counts,
+    entries,
+    badLines,
+    changed: false,
+    note: 'Read-only audit view. Proof text is not shown; only proof lengths are returned.',
+  };
+}
+
+export async function gitleaksDraftProofGaps(args) {
+  const { dir, rows } = inspectDraftFolder(args?.findingsDir);
+  const gapRows = rows.map((row) => {
+    let missing;
+    if (row.state === 'bad file') missing = [`bad file: ${row.error}`];
+    else if (row.state === 'unlocked' || row.state === 'ready') missing = [];
+    else missing = row.missing || [];
+    return { file: row.file, id: row.parsed?.id ?? null, title: row.parsed?.title ?? row.label, state: row.state, missing };
+  });
+  const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const lines = [
+    '| Draft | State | Missing proof |',
+    '|---|---|---|',
+    ...gapRows.map((row) => `| ${cell(path.basename(row.file || '') || row.title || 'unknown')} | ${cell(row.state)} | ${cell(row.missing.length ? row.missing.join('; ') : 'none')} |`),
+  ];
+  return {
+    tool: 'local_gitleaks_draft_proof_gaps',
+    findingsDir: dir,
+    count: gapRows.length,
+    draftsWithGaps: gapRows.filter((row) => row.missing.length > 0).length,
+    table: lines.join('\n'),
+    rows: gapRows,
+    changed: false,
+    note: 'Read-only proof gap list. It shows only what is missing and never suggests or writes proof. Nothing was unlocked or submitted.',
   };
 }
 
@@ -1651,8 +2111,15 @@ const HANDLERS = {
   local_gitleaks_draft_unlock: gitleaksDraftUnlock,
   local_gitleaks_draft_relock: gitleaksDraftRelock,
   local_gitleaks_draft_export: gitleaksDraftExport,
+  local_gitleaks_draft_export_batch: gitleaksDraftExportBatch,
   local_gitleaks_draft_unlock_batch: gitleaksDraftUnlockBatch,
+  local_gitleaks_draft_relock_batch: gitleaksDraftRelockBatch,
+  local_gitleaks_draft_status: gitleaksDraftStatus,
+  local_gitleaks_draft_audit: gitleaksDraftAudit,
+  local_gitleaks_draft_proof_gaps: gitleaksDraftProofGaps,
   armor_cancel_job: armorCancelJob,
+  armor_list_jobs: armorListJobs,
+  armor_cleanup_jobs: armorCleanupJobs,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -1676,7 +2143,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder, and local_gitleaks_draft_export to export one unlocked draft as HackerOne-style Markdown. Use armor_cancel_job to stop a running background job. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

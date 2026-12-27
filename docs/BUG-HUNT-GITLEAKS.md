@@ -165,7 +165,9 @@ by file and line; each group has `{ file, line, findings }`, and each finding
 has `source` set to `find-flaws` or `gitleaks`. Files are normalized to paths
 relative to the scanned folder so both tools meet in the same group. If either
 tool fails or times out, the job fails and nothing is reported as clean. Secret
-values stay redacted.
+values stay redacted. `armor_list_jobs` lists running and finished jobs without
+large results, and `armor_cleanup_jobs` removes finished jobs from memory
+(optional `olderThanMinutes`, 0–1440). Running jobs are never removed.
 
 ## Locked draft reports
 
@@ -213,20 +215,66 @@ entry, and appends an audit line with `action: "relock"` and
 it can be checked and unlocked again.
 
 `local_gitleaks_draft_unlock_batch` unlocks all ready drafts in one folder. It
-requires `findingsDir` and `confirmed: true`. For each report in `index.json`,
-it runs the same proof check as `local_gitleaks_draft_unlock`. Complete proofs
-are unlocked (one audit line each), missing proofs are skipped, already
-unlocked drafts are skipped, and bad or malformed reports are reported as
-errors. It continues after a bad report. The reply has `unlockedCount`,
-`skippedCount`, `errorCount`, and `unlocked`, `skipped`, `errors` lists. It
-never submits.
+requires `findingsDir` and `confirmed: true`. Optional `dryRun: true` returns
+`wouldUnlock` and changes nothing: no files, no audit lines. For each report in
+`index.json`, it runs the same proof check as `local_gitleaks_draft_unlock`.
+Complete proofs are unlocked (one audit line each), missing proofs are skipped,
+already unlocked drafts are skipped, and bad or malformed reports are reported
+as errors. It continues after a bad report. The reply has `dryRun`,
+`unlockedCount`, `wouldUnlockCount`, `skippedCount`, `errorCount`, and
+`unlocked`, `wouldUnlock`, `skipped`, `errors` lists. It never submits.
+
+`local_gitleaks_draft_relock_batch` locks unlocked drafts again. It requires
+`confirmed: true` and either `findingsDir` for the whole folder or `files` for
+a list of full paths (not both). Already locked drafts are skipped, bad drafts
+are errors, and it continues after bad reports. Each relock appends an audit
+line with `action: "relock"`. It never submits.
 
 `local_gitleaks_draft_export` exports one unlocked draft JSON report as
-HackerOne-style Markdown. It requires `file`; optional `format` must be
-`hackerone` (the default), and optional `output` sets a full output path. It
-refuses locked drafts and incomplete proof, including proof with secret-like
-text. By default it writes `<draft>.hackerone.md` beside the draft. It refuses
-to overwrite the draft JSON, draft Markdown, `index.json`, `index.md` or
-`unlock-audit.jsonl`. The export has the title, summary, numbered steps,
-impact, what was observed, affected component, evidence and recommended fix.
-It never changes the draft and never submits.
+`hackerone` (default), `bugcrowd` or `intigriti` Markdown. It requires `file`;
+optional `format` picks the format, and optional `output` sets a full output
+path. It refuses locked drafts and incomplete proof, including proof with
+secret-like text. Before saving, it runs the secret patterns on the final
+export text and refuses if any match. By default it writes
+`<draft>.<format>.md` beside the draft. It refuses to overwrite the draft JSON,
+draft Markdown, `index.json`, `index.md`, `export-index.csv` or
+`unlock-audit.jsonl`. The export
+has the title, summary, numbered steps, impact, what was observed, affected
+component, evidence and recommended fix. It never changes the draft and never
+submits.
+
+`local_gitleaks_draft_export_batch` exports all unlocked drafts in one folder.
+It requires `findingsDir` and optional `format`. It writes one
+`<draft>.<format>.md` file for each ready draft, plus one `export-index.csv`
+summary file with columns `draftFile`, `status`, `id`, `title`, `severity`,
+`component`, `format`, `exportFile` and `error`. Locked drafts and incomplete
+proofs are skipped; bad files are errors; it continues after bad reports. It
+runs the secret check on each export and on the CSV summary. It never submits.
+
+`local_gitleaks_draft_status` is read-only. For `findingsDir` it lists every
+draft with one state: `locked` (no proof yet), `ready` (complete proof),
+`unlocked`, `missing proof` or `bad file`, plus counts.
+
+`local_gitleaks_draft_audit` is read-only. It reads `unlock-audit.jsonl` and
+returns unlock and relock history with the same fields as the log, but proof
+information is reduced to lengths only (`reproduced`, `understood`, `steps`,
+`observedLength`, `impactLength`). Proof text is never returned, even if an
+audit line contains it. Bad lines are listed in `badLines`.
+
+`local_gitleaks_draft_proof_gaps` is read-only. For `findingsDir` it returns a
+short Markdown table and `rows` with only the missing proof items for each
+draft. It does not suggest or write proof, and it changes no files.
+
+## Real macOS test pass
+
+The full find, Gitleaks, draft, unlock and export flow must also run on a Mac with
+the sealed sandbox. A Linux VM without uidmap cannot run Armor's sealed boxes, so
+this pass is still open until the owner runs it on a Mac:
+
+1. `node tools/blackhat-gitleaks/build-macos.mjs`
+2. `armor_status` must show Armor ready, Gitleaks ready and the macOS Seatbelt
+   sandbox.
+3. Run `armor_bughunt_folder` on a small test project, make locked drafts, add
+   proof, run dry-run batch unlock, unlock by batch, relock by batch, and export
+   with batch export.
+4. Check the JSON, Markdown, CSV and audit files by hand.

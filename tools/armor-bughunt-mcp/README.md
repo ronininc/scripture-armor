@@ -65,6 +65,8 @@ client starts with a PATH that does not include `augment`.
 | `armor_bughunt_folder` | Starts one background bug-hunt job that runs Find Flaws and Gitleaks together. Args: `folder`, optional `scopeRoot`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), `boxes` (1–4), `timeoutSeconds` for Gitleaks (1–120, default 120), optional reviewed `baseline`, optional `findingsDir` for Find Flaws draft reports. Returns a `jobId`; poll `armor_scan_status`. The result has `merged`, grouped and sorted by file and line, with both tools' findings that share a file and line in one group. |
 | `armor_scan_status` | Polls a job started by `armor_scan_folder` or `armor_bughunt_folder` by `jobId`: `running` (with the latest progress line), `done` (with the result), or `failed` (with the reason). Jobs live only while the MCP server runs. |
 | `armor_cancel_job` | Cancels one running background job by `jobId`. Stops its processes, removes temporary files, and marks the job `failed` with `cancelled: true`. Nothing is reported as clean. |
+| `armor_list_jobs` | Lists running and finished jobs in memory: `jobId`, `tool`, `status`, folder, times, progress, cancelled flag and error. It does not return large results. |
+| `armor_cleanup_jobs` | Removes finished job results from memory. Optional `olderThanMinutes` (0–1440, default 0 = all finished). Running jobs are never removed. Files on disk are not touched. |
 | `armor_review_file` | Reviews one file (up to 16 MiB) in Armor's sealed OS sandbox. |
 | `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). |
 | `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
@@ -72,9 +74,14 @@ client starts with a PATH that does not include `augment`.
 | `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
 | `local_gitleaks_draft_unlock_check` | Read-only check of a locked draft: give `file` (one draft JSON) or `findingsDir` (all reports in `index.json`). Checks `proof`: `reproduced`, `understood`, at least two steps, an observed result (30+ characters) and an impact (15+ characters). Returns `readyToUnlock` and `missing`; never changes files, unlocks or submits. |
 | `local_gitleaks_draft_unlock` | Unlocks one locked draft JSON report after the proof check passes. Args: `file`, `confirmed` (must be true). It refuses and changes nothing if proof is missing or proof text looks like a secret. On success it sets `status: "ready"`, `locked: false`, updates the JSON, Markdown and index, appends one JSON line to `unlock-audit.jsonl`, and never submits. |
-| `local_gitleaks_draft_unlock_batch` | Unlocks all ready locked drafts in `findingsDir` after a person reviews the proofs. Args: `findingsDir`, `confirmed` (must be true). Complete proofs are unlocked, missing proofs are skipped, and bad reports are errors; the check continues after bad drafts. Appends audit lines and never submits. |
+| `local_gitleaks_draft_unlock_batch` | Unlocks all ready locked drafts in `findingsDir` after a person reviews the proofs, or previews with `dryRun: true`. Args: `findingsDir`, `confirmed` (must be true), optional `dryRun`. Complete proofs are unlocked, missing proofs are skipped, and bad reports are errors; the check continues after bad drafts. Appends audit lines and never submits. |
 | `local_gitleaks_draft_relock` | Locks an unlocked draft report again (undo unlock). Args: `file`, `confirmed` (must be true). Keeps the recorded proof, sets `status: "locked"`, updates the JSON, Markdown and index, appends a `relock` line to `unlock-audit.jsonl`, and never submits. |
-| `local_gitleaks_draft_export` | Exports one unlocked (ready) draft report as HackerOne-style Markdown. Args: `file`, optional `format` (`hackerone`), optional `output` path. Requires complete proof and refuses locked drafts. Writes an export file beside the draft or to `output`; it never submits. |
+| `local_gitleaks_draft_relock_batch` | Locks unlocked drafts again after review. Args: `findingsDir` (whole folder) or `files` (list of full paths), `confirmed` (must be true). Give only one of `findingsDir` or `files`. Already locked drafts are skipped, bad drafts are errors, and the check continues. Appends audit lines and never submits. |
+| `local_gitleaks_draft_export` | Exports one unlocked (ready) draft report as `hackerone`, `bugcrowd` or `intigriti` Markdown. Args: `file`, optional `format` (default `hackerone`), optional `output` path. Requires complete proof, refuses locked drafts, and checks the final export for secret-like text before saving. Writes `<draft>.<format>.md` beside the draft or to `output`; it never submits. |
+| `local_gitleaks_draft_export_batch` | Exports all unlocked drafts in `findingsDir` as Markdown files and writes one `export-index.csv` summary file for tracking. Args: `findingsDir`, optional `format`. Skips locked drafts and incomplete proofs, reports bad files as errors, continues after bad reports, and checks export text for secrets. Never submits. |
+| `local_gitleaks_draft_status` | Read-only status report for `findingsDir`. Lists each draft's state: `locked` (no proof yet), `ready` (complete proof), `unlocked`, `missing proof` or `bad file`, with counts. Never changes files, unlocks or submits. |
+| `local_gitleaks_draft_audit` | Read-only view of `unlock-audit.jsonl` for `findingsDir`. Shows unlock and relock history with proof lengths only, never proof text. Reports bad audit lines. Never changes files or submits. |
+| `local_gitleaks_draft_proof_gaps` | Read-only proof gap helper for `findingsDir`. Returns a short table and rows with only the missing proof items for each draft. It never suggests or writes proof, changes files, unlocks or submits. |
 
 ## Local Gitleaks scan
 
@@ -101,7 +108,9 @@ tools finish, `result.merged` lists one group per file and line, sorted by file
 then line. Each group has `file`, `line` and a `findings` list with `source` set
 to `find-flaws` or `gitleaks`. If either tool fails or times out, the job fails
 and nothing is reported as clean. Secret values stay redacted. Optional
-`baseline` works the same as in `local_gitleaks_scan`.
+`baseline` works the same as in `local_gitleaks_scan`. Use `armor_list_jobs`
+to see running and finished jobs, and `armor_cleanup_jobs` to remove finished
+job results from memory. Running jobs are never removed.
 
 ## Locked draft reports
 
@@ -131,22 +140,51 @@ shows an unlocked report with `alreadyUnlocked: true` and does not count it as
 an error.
 
 `local_gitleaks_draft_unlock_batch` unlocks all ready drafts in a folder. It
-needs `findingsDir` and `confirmed: true`. It runs the proof check on each
-report in `index.json`: complete proofs are unlocked, missing proofs are
-skipped, and bad reports get an error. It does not stop at the first bad
-draft. Each unlock appends an audit line. It never submits.
+needs `findingsDir` and `confirmed: true`. Set `dryRun: true` to preview which
+drafts would unlock, skip or fail without changing files or adding audit lines.
+It runs the proof check on each report in `index.json`: complete proofs are
+unlocked, missing proofs are skipped, and bad reports get an error. It does not
+stop at the first bad draft. Each unlock appends an audit line. It never
+submits.
 
 `local_gitleaks_draft_relock` undoes an unlock for one draft. It needs `file`
 and `confirmed: true`, keeps the recorded proof, sets `status: "locked"`, and
 restores the locked Markdown, JSON and index entry. It appends a `relock` line
 to the same audit log.
 
-`local_gitleaks_draft_export` exports one unlocked (ready) draft as
-HackerOne-style Markdown: title, summary, numbered steps, impact, what was
-observed, affected component, evidence and recommended fix. It refuses locked
-drafts and incomplete proof. By default it writes `<draft>.hackerone.md` beside
-the draft; `output` sets another full path. It cannot overwrite the draft,
-index or audit log. It never submits.
+`local_gitleaks_draft_relock_batch` locks unlocked drafts again. Give
+`findingsDir` for the whole folder or `files` for a list of full paths, plus
+`confirmed: true`. Already locked drafts are skipped and bad drafts are errors;
+it continues after bad reports. Each relock appends an audit line. It never
+submits.
+
+`local_gitleaks_draft_export` exports one unlocked (ready) draft as HackerOne,
+Bugcrowd or Intigriti Markdown: title, summary, numbered steps, impact, what
+was observed, affected component, evidence and recommended fix. It refuses
+locked drafts and incomplete proof. Before saving, it runs the secret check on
+the final export text and refuses if a secret pattern matches. By default it
+writes `<draft>.<format>.md` beside the draft; `output` sets another full path.
+It cannot overwrite the draft, index, `export-index.csv` or audit log. It never
+submits.
+
+`local_gitleaks_draft_export_batch` exports all unlocked drafts in a folder. It
+writes one `<draft>.<format>.md` file per ready draft and one `export-index.csv`
+summary file with draft, status, title, severity, component, format, export
+file and error columns. Locked drafts and incomplete proofs are skipped; bad
+reports are errors. It runs the secret check on each export and on the CSV
+summary. It never submits.
+
+`local_gitleaks_draft_status` is a read-only status report for a folder. Each
+draft has one state: `locked` (no proof yet), `ready` (complete proof),
+`unlocked`, `missing proof` or `bad file`, with counts.
+
+`local_gitleaks_draft_audit` reads `unlock-audit.jsonl` and shows unlock and
+relock history. It returns only proof lengths, never proof text, and reports
+bad lines. It never changes files.
+
+`local_gitleaks_draft_proof_gaps` returns a short table and rows of missing
+proof items for each draft. It never suggests or writes proof, and it never
+changes files.
 
 ## The bug-hunt loop
 
@@ -168,7 +206,8 @@ index or audit log. It never submits.
    use `local_gitleaks_draft_reports` to write locked drafts. Record how you
    reproduced each bug in the draft, then unlock with
    `local_gitleaks_draft_unlock` or `local_gitleaks_draft_unlock_batch`.
-   Use `local_gitleaks_draft_export` when you want a HackerOne-style report.
+   Use `local_gitleaks_draft_export` or `local_gitleaks_draft_export_batch`
+   for HackerOne, Bugcrowd or Intigriti Markdown reports.
    Submit by hand, only inside the program's rules.
 
 Never scan code you are not allowed to test. Armor does not attack live
