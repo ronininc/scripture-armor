@@ -218,3 +218,18 @@ addresses in this mode; it only reads files.
 ```sh
 node --test tools/armor-bughunt-mcp/server.test.mjs
 ```
+
+## macOS smoke test
+
+On a Mac, after Armor and Gitleaks are ready, run the full find, Gitleaks,
+draft, unlock and export flow on a synthetic temp fixture:
+
+```sh
+node tools/armor-bughunt-mcp/macos-smoke.mjs
+```
+
+The script needs macOS. It checks `armor_status`, runs `armor_bughunt_folder`,
+writes locked drafts, adds test proof to one draft, checks `dryRun`, unlocks by
+batch, checks the audit log, and exports with batch export. On success it
+removes its temp folder. Use `--keep` to keep the files for review. On failure
+it keeps them and prints the path.

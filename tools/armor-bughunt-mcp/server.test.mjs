@@ -986,11 +986,14 @@ test('local_gitleaks_draft_export writes HackerOne-style Markdown for an unlocke
     assert.match(text, /## Recommended fix/);
     assert.match(text, /never submits/);
 
-    for (const output of [file, path.join(dir, `${path.basename(file, '.json')}.md`), path.join(dir, 'index.json'), path.join(dir, 'unlock-audit.jsonl')]) {
+    const exportIndex = path.join(dir, 'export-index.csv');
+    fs.writeFileSync(exportIndex, 'keep me\n');
+    for (const output of [file, path.join(dir, `${path.basename(file, '.json')}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), exportIndex, path.join(dir, 'unlock-audit.jsonl')]) {
       const refused = await s.call('local_gitleaks_draft_export', { file, output });
       assert.equal(refused.isError, true, output);
       assert.match(refused.text, /must not overwrite/);
     }
+    assert.equal(fs.readFileSync(exportIndex, 'utf8'), 'keep me\n');
     const custom = path.join(dir, 'export', 'custom.md');
     const customExport = await s.call('local_gitleaks_draft_export', { file, output: custom });
     assert.equal(customExport.isError, false, customExport.text);
