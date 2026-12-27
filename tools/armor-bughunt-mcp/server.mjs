@@ -37,6 +37,8 @@ const GITLEAKS_BASELINE_FILE_LIMIT = 4 * 1024 * 1024;
 const GITLEAKS_BASELINE_MAX_ENTRIES = 2000;
 const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 'impact'];
 const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
+const DRAFT_LOCK_FILE = '.armor-draft.lock';
+const DRAFT_LOCK_STALE_MS = 10 * 60_000;
 const PROOF_SECRET_PATTERNS = Object.freeze([
   { label: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { label: 'AWS access key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -1241,6 +1243,38 @@ function writeAtomicPrivate(file, text) {
   fs.renameSync(tmp, file);
 }
 
+function draftLockTimeoutMs() {
+  const raw = Number(process.env.ARMOR_DRAFT_LOCK_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 5000;
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withDraftLock(dir, action, fn) {
+  let realDir;
+  try { realDir = fs.realpathSync(dir); } catch { return fn(); }
+  const lockFile = path.join(realDir, DRAFT_LOCK_FILE);
+  const deadline = Date.now() + draftLockTimeoutMs();
+  for (;;) {
+    try {
+      const fd = fs.openSync(lockFile, fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_WRONLY | (fs.constants.O_NOFOLLOW || 0), 0o600);
+      try { fs.writeSync(fd, `${JSON.stringify({ pid: process.pid, action, at: new Date().toISOString() })}\n`); } finally { fs.closeSync(fd); }
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      try {
+        const st = fs.lstatSync(lockFile);
+        if (Date.now() - st.mtimeMs > DRAFT_LOCK_STALE_MS) { fs.unlinkSync(lockFile); continue; }
+      } catch { continue; }
+      if (Date.now() >= deadline) throw new Error(`Drafts folder is busy (${action}). Another draft tool holds ${DRAFT_LOCK_FILE}. Wait and try again.`);
+      await waitMs(25);
+    }
+  }
+  try { return await fn(); } finally { try { fs.unlinkSync(lockFile); } catch { /* already removed */ } }
+}
+
 function lockedDraftBanner() {
   return [
     '> **LOCKED DRAFT — do not submit.** A person must record how they reproduced this bug before submission.',
@@ -1327,6 +1361,7 @@ export async function gitleaksDraftReports(args, deps = {}) {
     if (error.code !== 'ENOENT') throw error;
   }
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return withDraftLock(dir, 'draft reports', async () => {
   const items = armorReports.collectFindings(rawFindings, { target: targetLabel });
   if (!items.length) throw new Error('No valid findings to write.');
   const generatedAt = new Date().toISOString();
@@ -1399,6 +1434,7 @@ export async function gitleaksDraftReports(args, deps = {}) {
     index: { json: 'index.json', markdown: 'index.md' },
     note: 'Each report is a locked draft. A person must record how they reproduced the bug before submission. Secret values were not copied. Nothing was unlocked or submitted.',
   };
+  });
 }
 
 function readJsonReport(file, label) {
@@ -1511,8 +1547,7 @@ function appendUnlockAudit(dir, entry) {
   return file;
 }
 
-export async function gitleaksDraftUnlock(args, deps = {}) {
-  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person recorded the proof and wants to unlock this draft.');
+async function gitleaksDraftUnlockCore(args, deps = {}) {
   const { target, parsed } = readJsonReport(args?.file, 'file');
   const check = checkLockedDraft(parsed);
   if (!check.readyToUnlock) throw new Error(`Draft cannot unlock yet: ${check.missing.join(' ')}`);
@@ -1578,8 +1613,13 @@ export async function gitleaksDraftUnlock(args, deps = {}) {
   };
 }
 
-export async function gitleaksDraftRelock(args, deps = {}) {
-  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock this draft again.');
+export async function gitleaksDraftUnlock(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person recorded the proof and wants to unlock this draft.');
+  const requested = path.resolve(requireAbsolutePath(args?.file, 'file'));
+  return withDraftLock(path.dirname(requested), 'draft unlock', () => gitleaksDraftUnlockCore(args, deps));
+}
+
+async function gitleaksDraftRelockCore(args, deps = {}) {
   const { target, parsed } = readJsonReport(args?.file, 'file');
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
   if (parsed.locked !== false || parsed.status !== 'ready') throw new Error('Draft report is not unlocked.');
@@ -1646,6 +1686,12 @@ export async function gitleaksDraftRelock(args, deps = {}) {
     changed: true,
     note: 'Draft locked again. Nothing was submitted.',
   };
+}
+
+export async function gitleaksDraftRelock(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock this draft again.');
+  const requested = path.resolve(requireAbsolutePath(args?.file, 'file'));
+  return withDraftLock(path.dirname(requested), 'draft relock', () => gitleaksDraftRelockCore(args, deps));
 }
 
 const EXPORT_FORMATS = Object.freeze(['hackerone', 'bugcrowd', 'intigriti']);
@@ -1755,6 +1801,8 @@ function inspectDraftFolder(findingsDir) {
 
 export async function gitleaksDraftExport(args) {
   const format = exportFormat(args);
+  const requested = path.resolve(requireAbsolutePath(args?.file, 'file'));
+  return withDraftLock(path.dirname(requested), 'draft export', async () => {
   const { target, parsed } = readJsonReport(args?.file, 'file');
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schema !== 'scripture-armor.finding-report/1') throw new Error('Draft report is not a Scripture Armor finding report.');
   if (parsed.locked !== false || parsed.status !== 'ready') throw new Error('Draft report is not unlocked. Unlock it before export.');
@@ -1771,8 +1819,8 @@ export async function gitleaksDraftExport(args) {
   } else {
     output = path.join(dir, `${base}.${format}.md`);
   }
-  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE)]);
-  if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index or audit log.');
+  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE), path.join(dir, DRAFT_LOCK_FILE)]);
+  if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index, audit log or lock.');
   try { if (!fs.statSync(output).isFile()) throw new Error(`output must be a file path: ${output}`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const markdown = buildExportMarkdown(format, parsed);
   writeAtomicPrivate(output, markdown);
@@ -1787,6 +1835,7 @@ export async function gitleaksDraftExport(args) {
     bytes: Buffer.byteLength(markdown),
     note: 'Exported after a secret check. Nothing was submitted; this tool never submits.',
   };
+  });
 }
 
 export async function gitleaksDraftUnlockBatch(args, deps = {}) {
@@ -1795,6 +1844,7 @@ export async function gitleaksDraftUnlockBatch(args, deps = {}) {
   const dryRun = args?.dryRun === true;
   const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
   const dir = fs.realpathSync(folder);
+  return withDraftLock(dir, 'batch unlock', async () => {
   const { parsed: index } = readJsonReport(path.join(dir, 'index.json'), 'findingsDir/index.json');
   if (!index || !Array.isArray(index.reports)) throw new Error('findingsDir/index.json does not list reports.');
   const unlocked = [];
@@ -1823,7 +1873,7 @@ export async function gitleaksDraftUnlockBatch(args, deps = {}) {
         wouldUnlock.push({ file, id: parsed.id ?? null, title: parsed.title ?? null });
         continue;
       }
-      const result = await gitleaksDraftUnlock({ file, confirmed: true }, deps);
+      const result = await gitleaksDraftUnlockCore({ file, confirmed: true }, deps);
       unlocked.push({ file: result.file, id: result.id, title: result.title, auditLog: result.auditLog });
     } catch (error) {
       const message = String(error?.message || error);
@@ -1847,11 +1897,15 @@ export async function gitleaksDraftUnlockBatch(args, deps = {}) {
       ? 'Dry run only: no files changed and no audit lines added. Missing proofs were skipped and bad reports were errors.'
       : 'Only drafts with complete proof were unlocked. Missing proofs were skipped, bad reports were errors, and the check continued. Each unlock appended an audit line. Nothing was submitted.',
   };
+  });
 }
 
 export async function gitleaksDraftExportBatch(args) {
   const format = exportFormat(args);
-  const { dir, rows } = inspectDraftFolder(args?.findingsDir);
+  const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  return withDraftLock(dir, 'batch export', async () => {
+  const { rows } = inspectDraftFolder(dir);
   const exported = [];
   const skipped = [];
   const errors = [];
@@ -1931,28 +1985,10 @@ export async function gitleaksDraftExportBatch(args) {
     errors,
     note: 'Exported unlocked drafts after a secret check. Skipped locked or incomplete drafts, reported bad files as errors, and wrote one CSV summary file for tracking. Nothing was submitted; this tool never submits.',
   };
+  });
 }
 
-export async function gitleaksDraftRelockBatch(args) {
-  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock these drafts again.');
-  const hasDir = typeof args?.findingsDir === 'string' && args.findingsDir.trim() !== '';
-  const hasFiles = Array.isArray(args?.files) && args.files.length > 0;
-  if (hasDir === hasFiles) throw new Error('Give either findingsDir or files, not both.');
-  let dir = null;
-  let rows;
-  if (hasFiles) {
-    if (args.files.some((file) => typeof file !== 'string' || !file.trim())) throw new Error('files must be a list of full file paths.');
-    const seen = new Set();
-    rows = [];
-    for (const raw of args.files) {
-      const file = path.resolve(requireAbsolutePath(raw, 'files'));
-      if (seen.has(file)) continue;
-      seen.add(file);
-      rows.push(inspectDraftPath(file, path.basename(file)));
-    }
-  } else {
-    ({ dir, rows } = inspectDraftFolder(args.findingsDir));
-  }
+async function relockRows(rows, extra, relockFn) {
   const relocked = [];
   const skipped = [];
   const errors = [];
@@ -1966,7 +2002,7 @@ export async function gitleaksDraftRelockBatch(args) {
       continue;
     }
     try {
-      const result = await gitleaksDraftRelock({ file: row.file, confirmed: true });
+      const result = await relockFn(row.file);
       relocked.push({ file: result.file, id: result.id, title: result.title, auditLog: result.auditLog });
     } catch (error) {
       errors.push({ file: row.file, error: `${row.label}: ${error?.message || error}` });
@@ -1974,7 +2010,7 @@ export async function gitleaksDraftRelockBatch(args) {
   }
   return {
     tool: 'local_gitleaks_draft_relock_batch',
-    ...(dir ? { findingsDir: dir } : { fileCount: rows.length }),
+    ...extra,
     confirmed: true,
     relockedCount: relocked.length,
     skippedCount: skipped.length,
@@ -1984,6 +2020,31 @@ export async function gitleaksDraftRelockBatch(args) {
     errors,
     note: 'Locked unlocked drafts again. Already locked drafts were skipped, bad drafts were errors, and the check continued. Each relock appended an audit line. Nothing was submitted.',
   };
+}
+
+export async function gitleaksDraftRelockBatch(args) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm a person wants to lock these drafts again.');
+  const hasDir = typeof args?.findingsDir === 'string' && args.findingsDir.trim() !== '';
+  const hasFiles = Array.isArray(args?.files) && args.files.length > 0;
+  if (hasDir === hasFiles) throw new Error('Give either findingsDir or files, not both.');
+  if (hasDir) {
+    const folder = statTarget(requireAbsolutePath(args.findingsDir, 'findingsDir'), 'findingsDir');
+    const dir = fs.realpathSync(folder);
+    return withDraftLock(dir, 'batch relock', async () => {
+      const { rows } = inspectDraftFolder(dir);
+      return relockRows(rows, { findingsDir: dir }, (file) => gitleaksDraftRelockCore({ file, confirmed: true }));
+    });
+  }
+  if (args.files.some((file) => typeof file !== 'string' || !file.trim())) throw new Error('files must be a list of full file paths.');
+  const seen = new Set();
+  const rows = [];
+  for (const raw of args.files) {
+    const file = path.resolve(requireAbsolutePath(raw, 'files'));
+    if (seen.has(file)) continue;
+    seen.add(file);
+    rows.push(inspectDraftPath(file, path.basename(file)));
+  }
+  return relockRows(rows, { fileCount: rows.length }, (file) => gitleaksDraftRelock({ file, confirmed: true }));
 }
 
 export async function gitleaksDraftStatus(args) {

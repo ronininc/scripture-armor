@@ -186,6 +186,12 @@ bad lines. It never changes files.
 proof items for each draft. It never suggests or writes proof, and it never
 changes files.
 
+Draft write tools use a folder lock file, `.armor-draft.lock`. If another draft
+tool holds the lock, the call waits up to 5 seconds (or
+`ARMOR_DRAFT_LOCK_TIMEOUT_MS`) and then refuses with a busy error. A lock file
+older than 10 minutes is treated as stale and removed. Read-only draft tools do
+not take the lock.
+
 ## The bug-hunt loop
 
 1. `armor_status` — confirm the tools are ready.

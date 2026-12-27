@@ -1226,6 +1226,52 @@ test('local_gitleaks_draft_relock_batch relocks by folder or file list and skips
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('draft write tools wait for the folder lock, refuse when busy, and clear stale locks', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, ARMOR_DRAFT_LOCK_TIMEOUT_MS: '80' });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const file = path.join(dir, made.json.reports[0].json);
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const lockFile = path.join(dir, '.armor-draft.lock');
+    fs.writeFileSync(lockFile, 'held\n');
+
+    const busy = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(busy.isError, true);
+    assert.match(busy.text, /Drafts folder is busy/);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'locked');
+    assert.equal(fs.existsSync(path.join(dir, 'unlock-audit.jsonl')), false);
+
+    setTimeout(() => fs.unlinkSync(lockFile), 20);
+    const waited = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(waited.isError, false, waited.text);
+    assert.equal(fs.existsSync(lockFile), false);
+
+    fs.writeFileSync(lockFile, 'held\n');
+    const busyBatch = await s.call('local_gitleaks_draft_relock_batch', { findingsDir: dir, confirmed: true });
+    assert.equal(busyBatch.isError, true);
+    assert.match(busyBatch.text, /Drafts folder is busy/);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'ready');
+
+    const old = new Date(Date.now() - 11 * 60_000);
+    fs.utimesSync(lockFile, old, old);
+    const relocked = await s.call('local_gitleaks_draft_relock_batch', { findingsDir: dir, confirmed: true });
+    assert.equal(relocked.isError, false, relocked.text);
+    assert.equal(relocked.json.relockedCount, 1);
+    assert.equal(fs.existsSync(lockFile), false);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('local_gitleaks_draft_unlock_batch dryRun previews changes without writing', async () => {
   const dir = tempDir('armor-mcp-reports-');
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });

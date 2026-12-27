@@ -265,6 +265,13 @@ audit line contains it. Bad lines are listed in `badLines`.
 short Markdown table and `rows` with only the missing proof items for each
 draft. It does not suggest or write proof, and it changes no files.
 
+Draft write tools (`draft_reports`, `draft_unlock`, `draft_relock`,
+`draft_export`, `draft_unlock_batch`, `draft_relock_batch` and
+`draft_export_batch`) use `.armor-draft.lock` in the drafts folder. They wait up
+to 5 seconds (or `ARMOR_DRAFT_LOCK_TIMEOUT_MS`) if another call holds the lock,
+then fail with a busy error. Locks older than 10 minutes are treated as stale
+and removed. Read-only draft tools do not use the lock.
+
 ## Real macOS test pass
 
 The full find, Gitleaks, draft, unlock and export flow must also run on a Mac with
