@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Owner-specific certificate pins are supplied only via an explicit private build file.
+val sealPolicy = providers.environmentVariable("RONIN_ARMOR_CALLER_POLICY").orNull?.let { path ->
+    val lines = file(path).readLines().filter { it.isNotBlank() }
+    check(lines.all { it.matches(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+=[a-f0-9]{64}")) })
+    check(lines.map { it.substringBefore("=") }.distinct().size == lines.size)
+    check(lines.size <= 32)
+    lines.joinToString(";")
+} ?: ""
+
 android {
     namespace = "org.ronininc.scripturearmor.companion"
     compileSdk = 35
@@ -13,8 +22,9 @@ android {
         applicationId = "org.ronininc.scripturearmor.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.4.6"
+        versionCode = 10
+        versionName = "1.4.7"
+        buildConfigField("String", "SEAL_CALLER_POLICY", "\"$sealPolicy\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -56,6 +66,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

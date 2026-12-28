@@ -4,9 +4,15 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
+    <queries>
+        <package android:name="org.ronininc.modelsplicer" />
+        <package android:name="org.ronininc.websitebuilder" />
+        <package android:name="org.ronininc.fitness" />
+    </queries>
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -41,6 +47,13 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity android:name=".SecureFilesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".SealDocumentActivity" android:exported="true" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="org.ronininc.scripturearmor.action.SEAL_DOCUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
         <!-- The sealed box: its own process and user ID, with no permissions, internet or files. -->
         <service
             android:name=".SandboxService"

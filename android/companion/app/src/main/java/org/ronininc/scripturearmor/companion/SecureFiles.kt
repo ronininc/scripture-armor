@@ -57,6 +57,16 @@ internal class SecureFiles(private val vault: PhoneVault) {
         check(fingerprints(loadPeer()) == fingerprints(peer))
     }
 
+    fun trustedPeerFingerprints(): String = synchronized(lock) {
+        check(status() == Status.READY)
+        fingerprints(loadPeer())
+    }
+
+    fun sealToConfirmedPeer(bytes: ByteArray, confirmed: String): ByteArray = synchronized(lock) {
+        check(trustedPeerFingerprints() == confirmed)
+        seal(bytes)
+    }
+
     fun seal(bytes: ByteArray): ByteArray = synchronized(lock) {
         check(status() == Status.READY)
         require(bytes.size <= MAX_FILE)
