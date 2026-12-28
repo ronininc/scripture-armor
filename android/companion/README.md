@@ -65,3 +65,37 @@ scripts/sign-owner-release-apk.sh /absolute/private/path/scripture-armor-compani
 ```
 
 The script refuses missing identity material, an APK with the debug flag or wrong package/version, a debug certificate, a certificate different from the pinned owner fingerprint, invalid signatures, or an existing destination file. It preserves normal QR pairing. Deliver the signed APK privately only after Android install/upgrade and pairing checks. If the installed app uses an incompatible signing certificate, do not uninstall it or lose its pairing; obtain the actual existing signer or plan a separately approved migration.
+
+### Android cryptographic boundary (1.4.5)
+
+The Android companion does **not** currently implement the desktop Armor v4 post-quantum
+envelope protocol. Keep these protections distinct:
+
+- **On-device records:** PhoneVault uses a 256-bit AES/GCM key held by AndroidKeyStore,
+  provider-generated per-record nonce, authenticated record name, and atomic storage.
+  Pairing metadata/session cookies, tool-source preference, and field photos are sealed
+  locally. An unavailable/unreadable vault does not fall back to plaintext. This is not a
+  claim that every device provides hardware-backed storage; security level is device-specific.
+- **Paired Mac traffic:** NodeClient uses owner-confirmed local CA/X.509 TLS on local/private
+  mesh and authenticated session cookies. No hybrid PQ TLS negotiation is verified here.
+- **File checks:** Native Android's isolated QuickJS engine is a read-only scan sandbox,
+  not a PQ encryption implementation. The report share action is an explicit Android
+  share chooser; it does not generate an Armor v4 `.scripture` package.
+- **Desktop interoperability gap:** desktop Armor v4 uses X25519 + ML-KEM-768 hybrid key
+  establishment, HKDF-SHA256, ChaCha20-Poly1305, and dual Ed25519 + ML-DSA-65 signatures.
+  The current Android companion has no corresponding recipient identity, frame parser,
+  import/export or dual-signature validation. Do not treat local AES/GCM or TLS as that protocol.
+  Desktop credential migration seals self-recipient packages and verifies them there; the
+  companion does not currently import the desktop credential vault.
+
+The interoperability gate is a maintained standard provider, versioned envelope compatibility,
+FIPS 203/204 known-answer tests, both-way Mac/Android round trips, signature/ciphertext tamper
+and downgrade rejection, explicit approved enrollment, and a device-specific key-protection
+test. The Android 17/KeyMint 5 ML-DSA hardware capability and hybrid APK signature scheme are
+separate and do not establish data-plane PQC by themselves. No new keys or cipher
+implementation are introduced in this UI release.
+
+Official algorithm references: [NIST FIPS 203](https://csrc.nist.gov/pubs/fips/203/final),
+[NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+Android platform: [KeyGenParameterSpec](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec),
+[Android 17 features](https://developer.android.com/about/versions/17/features).

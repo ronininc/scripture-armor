@@ -166,13 +166,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSection(index: Int, resetScroll: Boolean = true) {
         val pages = listOf(binding.pageCheck, binding.pageMacs, binding.pagePhoto, binding.pageTools)
-        tabIndex = index.coerceIn(pages.indices)
+        val next = index.coerceIn(pages.indices)
+        val changed = next != tabIndex
+        tabIndex = next
         pages.forEachIndexed { i, page ->
+            SectionMotion.reset(page)
             page.visibility = if (i == tabIndex) android.view.View.VISIBLE else android.view.View.GONE
         }
         binding.sectionTitle.setText(sections[tabIndex])
         binding.sectionMenu.contentDescription = getString(R.string.menu_label) + ", " + getString(sections[tabIndex])
         if (resetScroll) binding.mainScroll.scrollTo(0, 0)
+        SectionMotion.enter(pages[tabIndex], changed, resetScroll)
     }
 
     private fun openSectionMenu() {
