@@ -49,6 +49,8 @@ jobs:
           tar -C "$RUNNER_TEMP/runtime-inputs/node" --strip-components 1 -xzf "$RUNNER_TEMP/runtime-archives/node.tar.gz"
           tar -C "$RUNNER_TEMP/runtime-inputs" -xzf "$RUNNER_TEMP/runtime-archives/ghidra.tar.gz"
           tar -C "$RUNNER_TEMP/runtime-inputs" -xzf "$RUNNER_TEMP/runtime-archives/jdk.tar.gz"
+      - name: Bring the pinned pre-pruned Ghidra up to the current deny list
+        run: node scripture-armor/build-standalone.mjs --prune-prepruned-ghidra "$RUNNER_TEMP/runtime-inputs/ghidra"
       - name: Verify source and runtime gates
         env:
           SCRIPTURE_GHIDRA_HOME: ${{ runner.temp }}/runtime-inputs/ghidra

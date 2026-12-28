@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { refreshBundleManifest, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
+import { reconcilePreprunedGhidraHome, refreshBundleManifest, verifyGhidraAlreadyPruned } from '../build-standalone.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = ['entitlement-client.mjs', 'activation-flow.mjs', 'activation-record.mjs', 'ui/scripture-armor-crest-ronin.png', 'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh'];
@@ -73,6 +73,37 @@ test('pre-pruned Ghidra mode verifies version and refuses any surviving denied p
   fs.mkdirSync(path.join(temp, 'docs'));
   assert.throws(() => verifyGhidraAlreadyPruned(temp, { manifest }), /still contains denied path: docs/);
   fs.rmSync(temp, { recursive: true, force: true });
+});
+
+test('a pinned pre-pruned Ghidra is brought up to the current deny list without needing old deny paths', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-prepruned-reconcile-'));
+  try {
+    const props = path.join(temp, 'Ghidra', 'application.properties');
+    fs.mkdirSync(path.dirname(props), { recursive: true });
+    fs.writeFileSync(props, 'application.version=12.2\n');
+    fs.mkdirSync(path.join(temp, 'Ghidra', 'Features', 'PDB'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'Ghidra', 'Features', 'PDB', 'pdb.jar'), 'old');
+    fs.mkdirSync(path.join(temp, 'Ghidra', 'Features', 'Keep'), { recursive: true });
+    fs.writeFileSync(path.join(temp, 'Ghidra', 'Features', 'Keep', 'keep.jar'), 'keep');
+    const manifest = {
+      ghidraVersion: '12.2',
+      deny: [{ path: 'docs' }, { path: 'Ghidra/Features/PDB' }],
+      denyIfPresent: [{ path: 'build' }, { path: 'support/gradle' }],
+    };
+    const result = reconcilePreprunedGhidraHome(temp, { manifest });
+    assert.deepEqual(result.removed, ['Ghidra/Features/PDB']);
+    assert.equal(result.entries, 4);
+    assert.equal(fs.existsSync(path.join(temp, 'Ghidra', 'Features', 'PDB')), false);
+    assert.equal(fs.readFileSync(path.join(temp, 'Ghidra', 'Features', 'Keep', 'keep.jar'), 'utf8'), 'keep');
+    assert.deepEqual(verifyGhidraAlreadyPruned(temp, { manifest }), { entries: 4 });
+    const wrongVersion = { ...manifest, ghidraVersion: '11.4.2' };
+    assert.throws(() => reconcilePreprunedGhidraHome(temp, { manifest: wrongVersion }), /written for Ghidra 11\.4\.2/);
+    const badNative = { ...manifest, deny: [{ path: 'Ghidra/Features/Decompiler/os' }], denyIfPresent: [] };
+    assert.throws(() => reconcilePreprunedGhidraHome(temp, { manifest: badNative }), /may not deny a native os payload/);
+    fs.symlinkSync(os.tmpdir(), path.join(temp, 'escape'));
+    const escaping = { ghidraVersion: '12.2', deny: [{ path: 'escape' }], denyIfPresent: [] };
+    assert.throws(() => reconcilePreprunedGhidraHome(temp, { manifest: escaping }), /escapes the staged home/);
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
 test('standalone bundle refuses fake-only prerequisites before writing output', () => {
