@@ -261,6 +261,16 @@ information is reduced to lengths only (`reproduced`, `understood`, `steps`,
 `observedLength`, `impactLength`). Proof text is never returned, even if an
 audit line contains it. Bad lines are listed in `badLines`.
 
+Each new `unlock-audit.jsonl` line stores `prevHash` (the hash of the line
+before it, or 64 zeros for the first line) and `hash` (SHA-256 of the line
+itself, with sorted keys). `local_gitleaks_draft_audit_verify` is read-only. It
+checks the chain for `findingsDir` and returns `exists`, `ok`, `count`,
+`hashedLines`, `legacyLines` and `errors`, where each error has a `line` number
+and a reason. Old lines without a hash count as legacy and are sealed by the
+next unlock or relock. Unlock and relock refuse to write when the chain is
+broken. The check cannot detect removal of lines at the end of the log, because
+no copy of the last hash is kept elsewhere.
+
 `local_gitleaks_draft_proof_gaps` is read-only. For `findingsDir` it returns a
 short Markdown table and `rows` with only the missing proof items for each
 draft. It does not suggest or write proof, and it changes no files.

@@ -39,6 +39,7 @@ const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 
 const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
 const DRAFT_LOCK_FILE = '.armor-draft.lock';
 const DRAFT_LOCK_STALE_MS = 10 * 60_000;
+const AUDIT_GENESIS_HASH = '0'.repeat(64);
 const PROOF_SECRET_PATTERNS = Object.freeze([
   { label: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { label: 'AWS access key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -471,6 +472,17 @@ export const TOOLS = Object.freeze([
       additionalProperties: false,
     },
     annotations: { title: 'Local Gitleaks: view audit log', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_audit_verify',
+    description: 'Read-only check of the unlock-audit.jsonl hash chain for findingsDir. Each new audit line stores the hash of the line before it and its own hash. Reports ok, counts, and each line that breaks the chain. Never shows proof text, changes files or submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { findingsDir: { type: 'string', description: 'Full path of a drafts folder with unlock-audit.jsonl.' } },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: verify audit log chain', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'local_gitleaks_draft_proof_gaps',
@@ -1540,11 +1552,86 @@ export async function gitleaksDraftUnlockCheck(args) {
   return { tool: 'local_gitleaks_draft_unlock_check', findingsDir: dir, count: reports.length, readyCount, errorCount, readyToUnlock: reports.length > 0 && readyCount === reports.length, reports, changed: false, note };
 }
 
-function appendUnlockAudit(dir, entry) {
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function sha256Hex(text) {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+function auditEntryHash(entry) {
+  const { hash: _hash, ...rest } = entry;
+  return sha256Hex(canonicalJson(rest));
+}
+
+function readAuditText(file) {
+  let st;
+  try { st = fs.lstatSync(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit log is not an ordinary file: ${file}`);
+  return st.size === 0 ? '' : readRegularFile(file, FILE_LIMIT).bytes.toString('utf8');
+}
+
+// Lines without a hash are legacy lines. They count as sealed once the next
+// hashed line stores their hash in prevHash.
+function checkAuditChain(text) {
+  const errors = [];
+  let running = AUDIT_GENESIS_HASH;
+  let chainStarted = false;
+  let total = 0;
+  let hashedLines = 0;
+  let legacyLines = 0;
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index];
+    if (!raw.trim()) continue;
+    total += 1;
+    let item;
+    try { item = JSON.parse(raw); } catch { item = null; }
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      errors.push({ line: index + 1, error: 'audit line is not a JSON object.' });
+      running = sha256Hex(raw);
+      continue;
+    }
+    if (!Object.hasOwn(item, 'hash')) {
+      if (chainStarted) errors.push({ line: index + 1, error: 'missing hash after the hash chain started.' });
+      else legacyLines += 1;
+      running = sha256Hex(raw);
+      continue;
+    }
+    chainStarted = true;
+    hashedLines += 1;
+    if (item.prevHash !== running) errors.push({ line: index + 1, error: 'prevHash does not match the previous line.' });
+    const expected = auditEntryHash(item);
+    if (item.hash !== expected) errors.push({ line: index + 1, error: 'hash does not match the line content.' });
+    running = expected;
+  }
+  return { running, errors, total, hashedLines, legacyLines };
+}
+
+// Check the chain before the caller changes draft files. Returns the log file
+// and the hash the next line must use as prevHash.
+function assertAuditChainWritable(dir) {
   const file = path.join(dir, UNLOCK_AUDIT_FILE);
-  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
-  try { fs.writeSync(fd, `${JSON.stringify(entry)}\n`); } finally { fs.closeSync(fd); }
-  return file;
+  const text = readAuditText(file);
+  if (text === null) return { file, previous: AUDIT_GENESIS_HASH };
+  const chain = checkAuditChain(text);
+  if (chain.errors.length) {
+    throw new Error(`Audit log hash chain is broken at line ${chain.errors[0].line}: ${chain.errors[0].error} Fix or archive the log before more unlock changes.`);
+  }
+  return { file, previous: chain.running };
+}
+
+function appendUnlockAudit(audit, entry) {
+  const chained = { ...entry, prevHash: audit.previous };
+  chained.hash = auditEntryHash(chained);
+  const fd = fs.openSync(audit.file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try { fs.writeSync(fd, `${JSON.stringify(chained)}\n`); } finally { fs.closeSync(fd); }
+  return audit.file;
 }
 
 async function gitleaksDraftUnlockCore(args, deps = {}) {
@@ -1578,13 +1665,14 @@ async function gitleaksDraftUnlockCore(args, deps = {}) {
   };
   const unlocked = { ...parsed, status: 'ready', locked: false, proof, unlockedAt };
   delete unlocked.unlock;
+  const audit = assertAuditChainWritable(dir);
   const unlockedJson = `${JSON.stringify(unlocked, null, 2)}\n`;
   const unlockedMarkdown = unlockedDraftMarkdown(armorReports, unlocked);
   const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
   writeAtomicPrivate(target, unlockedJson);
   writeAtomicPrivate(mdTarget, unlockedMarkdown);
   if (index) writeAtomicPrivate(indexFile, indexJson);
-  const auditLog = appendUnlockAudit(dir, {
+  const auditLog = appendUnlockAudit(audit, {
     at: unlockedAt,
     action: 'unlock',
     result: 'unlocked',
@@ -1653,13 +1741,14 @@ async function gitleaksDraftRelockCore(args, deps = {}) {
     },
   };
   delete relocked.unlockedAt;
+  const audit = assertAuditChainWritable(dir);
   const relockedJson = `${JSON.stringify(relocked, null, 2)}\n`;
   const relockedMarkdown = `${lockedDraftBanner()}\n${armorReports.renderFindingMarkdown(relocked)}`;
   const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
   writeAtomicPrivate(target, relockedJson);
   writeAtomicPrivate(mdTarget, relockedMarkdown);
   if (index) writeAtomicPrivate(indexFile, indexJson);
-  const auditLog = appendUnlockAudit(dir, {
+  const auditLog = appendUnlockAudit(audit, {
     at: relockedAt,
     action: 'relock',
     result: 'locked',
@@ -2081,13 +2170,10 @@ export async function gitleaksDraftAudit(args) {
   const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
   const dir = fs.realpathSync(folder);
   const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
-  if (!fs.existsSync(auditFile)) {
+  const text = readAuditText(auditFile);
+  if (text === null) {
     return { tool: 'local_gitleaks_draft_audit', findingsDir: dir, auditLog: auditFile, exists: false, count: 0, counts: { unlock: 0, relock: 0, other: 0 }, entries: [], badLines: [], changed: false, note: 'No audit log exists yet. Read-only view; nothing was changed or submitted.' };
   }
-  const st = fs.lstatSync(auditFile);
-  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit log is not an ordinary file: ${auditFile}`);
-  if (st.size > FILE_LIMIT) throw new Error(`Audit log is too large for this tool (${st.size} bytes, limit ${FILE_LIMIT}).`);
-  const text = st.size === 0 ? '' : readRegularFile(auditFile, FILE_LIMIT).bytes.toString('utf8');
   const entries = [];
   const badLines = [];
   const lines = text.split(/\r?\n/);
@@ -2124,6 +2210,24 @@ export async function gitleaksDraftAudit(args) {
     changed: false,
     note: 'Read-only audit view. Proof text is not shown; only proof lengths are returned.',
   };
+}
+
+export async function gitleaksDraftAuditVerify(args) {
+  const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
+  const text = readAuditText(auditFile);
+  if (text === null) {
+    return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: false, ok: true, count: 0, hashedLines: 0, legacyLines: 0, errors: [], changed: false, note: 'No audit log exists yet. Nothing to verify.' };
+  }
+  const chain = checkAuditChain(text);
+  const ok = chain.errors.length === 0;
+  const note = !ok
+    ? 'Audit hash chain check failed. Treat the log as edited and inspect it by hand.'
+    : chain.hashedLines === 0
+      ? 'The log has no hash chain yet. Old lines are sealed when the next unlock or relock appends a hashed line.'
+      : 'Audit hash chain is intact. Each hashed line matches its content and the line before it. Removing lines from the end of the log cannot be detected here.';
+  return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: true, ok, count: chain.total, hashedLines: chain.hashedLines, legacyLines: chain.legacyLines, errors: chain.errors, changed: false, note };
 }
 
 export async function gitleaksDraftProofGaps(args) {
@@ -2177,6 +2281,7 @@ const HANDLERS = {
   local_gitleaks_draft_relock_batch: gitleaksDraftRelockBatch,
   local_gitleaks_draft_status: gitleaksDraftStatus,
   local_gitleaks_draft_audit: gitleaksDraftAudit,
+  local_gitleaks_draft_audit_verify: gitleaksDraftAuditVerify,
   local_gitleaks_draft_proof_gaps: gitleaksDraftProofGaps,
   armor_cancel_job: armorCancelJob,
   armor_list_jobs: armorListJobs,
@@ -2204,7 +2309,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, local_gitleaks_draft_audit_verify to check the audit log hash chain, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

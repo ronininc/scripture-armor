@@ -81,6 +81,7 @@ client starts with a PATH that does not include `augment`.
 | `local_gitleaks_draft_export_batch` | Exports all unlocked drafts in `findingsDir` as Markdown files and writes one `export-index.csv` summary file for tracking. Args: `findingsDir`, optional `format`. Skips locked drafts and incomplete proofs, reports bad files as errors, continues after bad reports, and checks export text for secrets. Never submits. |
 | `local_gitleaks_draft_status` | Read-only status report for `findingsDir`. Lists each draft's state: `locked` (no proof yet), `ready` (complete proof), `unlocked`, `missing proof` or `bad file`, with counts. Never changes files, unlocks or submits. |
 | `local_gitleaks_draft_audit` | Read-only view of `unlock-audit.jsonl` for `findingsDir`. Shows unlock and relock history with proof lengths only, never proof text. Reports bad audit lines. Never changes files or submits. |
+| `local_gitleaks_draft_audit_verify` | Read-only check of the `unlock-audit.jsonl` hash chain for `findingsDir`. Returns `ok`, counts and each line that breaks the chain. Never shows proof text or changes files. |
 | `local_gitleaks_draft_proof_gaps` | Read-only proof gap helper for `findingsDir`. Returns a short table and rows with only the missing proof items for each draft. It never suggests or writes proof, changes files, unlocks or submits. |
 
 ## Local Gitleaks scan
@@ -181,6 +182,15 @@ draft has one state: `locked` (no proof yet), `ready` (complete proof),
 `local_gitleaks_draft_audit` reads `unlock-audit.jsonl` and shows unlock and
 relock history. It returns only proof lengths, never proof text, and reports
 bad lines. It never changes files.
+
+Each new `unlock-audit.jsonl` line stores `prevHash` (the hash of the line
+before it, or 64 zeros for the first line) and `hash` (SHA-256 of the line
+itself). `local_gitleaks_draft_audit_verify` checks the whole chain and returns
+`ok`, `hashedLines`, `legacyLines` and `errors` with the line number and reason.
+Old lines without a hash count as legacy and are sealed by the next unlock or
+relock. Unlock and relock refuse to write when the chain is broken. The check
+cannot detect removal of lines at the end of the log, because no copy of the
+last hash is kept elsewhere.
 
 `local_gitleaks_draft_proof_gaps` returns a short table and rows of missing
 proof items for each draft. It never suggests or writes proof, and it never
