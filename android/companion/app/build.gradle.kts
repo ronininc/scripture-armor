@@ -22,8 +22,8 @@ android {
         applicationId = "org.ronininc.scripturearmor.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.4.7"
+        versionCode = 11
+        versionName = "1.4.8"
         buildConfigField("String", "SEAL_CALLER_POLICY", "\"$sealPolicy\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
