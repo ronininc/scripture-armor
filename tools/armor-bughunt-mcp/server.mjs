@@ -71,9 +71,14 @@ export function expandHome(value) {
   return text;
 }
 
-export function resolveArmorRoot(deps = {}) {
+export function resolveArmorRoot(deps = {}, here = HERE) {
   const raw = deps.armorRoot ?? process.env.ARMOR_ROOT;
-  return raw ? path.resolve(expandHome(raw)) : path.resolve(HERE, '..', '..', 'scripture-armor');
+  if (raw) return path.resolve(expandHome(raw));
+  const repoSibling = path.resolve(here, '..', '..', 'scripture-armor');
+  if (fs.existsSync(path.join(repoSibling, 'armor.mjs'))) return repoSibling;
+  const bundleRoot = path.resolve(here, '..', '..');
+  if (fs.existsSync(path.join(bundleRoot, 'armor.mjs'))) return bundleRoot;
+  return repoSibling;
 }
 
 function shellPath(bin) {

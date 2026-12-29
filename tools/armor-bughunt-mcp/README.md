@@ -64,8 +64,22 @@ client as a local server, for example:
 ```
 
 Use your own repo path. `ARMOR_ROOT` is optional when the server stays inside
-the repo (`../../scripture-armor` is the default). Set `AUGMENT_BIN` if the MCP
-client starts with a PATH that does not include `augment`.
+the repo (`../../scripture-armor` is the default) or in the Mac app bundle.
+Set `AUGMENT_BIN` if the MCP client starts with a PATH that does not include
+`augment`.
+
+Inside the Mac app (1.4.4 and later) this folder is at
+`/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp`.
+Run it with the app's bundled Node:
+
+```sh
+"/Applications/Scripture Armor.app/Contents/Helpers/node" \
+  "/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp/server.mjs"
+```
+
+The server finds the bundled Armor folder on its own. Set `ARMOR_ROOT` to
+override it. Gitleaks is still optional: set `GITLEAKS_BIN` and
+`GITLEAKS_CONFIG_FILE` to use local Gitleaks scans.
 
 Environment options:
 
