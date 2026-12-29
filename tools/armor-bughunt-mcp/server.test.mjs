@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -54,11 +54,11 @@ function fakeArmorRoot(root) {
   `);
 }
 
-function startServer(env) {
+function startServer(env, serverPath = SERVER) {
   const baseEnv = { ...process.env };
   delete baseEnv.INTIGRITI_API_KEY;
   delete baseEnv.INTIGRITI_TOKEN;
-  const child = spawn(process.execPath, [SERVER], { env: { ...baseEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [serverPath], { env: { ...baseEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let buffer = '';
   const pending = new Map();
   let nextId = 1;
@@ -101,6 +101,42 @@ test('resolveArmorRoot finds Armor inside the bundled Mac app layout', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('bundled app layout reports the app version and uses the bundled Gitleaks config', async () => {
+  const root = tempDir('armor-mcp-bundle-app-');
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const armor = path.join(root, 'Contents', 'Resources', 'armor');
+  fs.mkdirSync(armor, { recursive: true });
+  fakeArmorRoot(armor);
+  fs.writeFileSync(path.join(armor, 'armor.mjs'), '// fixture\n');
+  fs.writeFileSync(path.join(armor, 'BUNDLE.json'), JSON.stringify({ schema: 'scripture-armor.standalone-bundle/1', version: '1.4.4', files: [] }));
+  const here = path.join(armor, 'tools', 'armor-bughunt-mcp');
+  fs.mkdirSync(here, { recursive: true });
+  const bundledServer = path.join(here, 'server.mjs');
+  fs.copyFileSync(SERVER, bundledServer);
+  const configDir = path.join(armor, 'tools', 'blackhat-gitleaks');
+  fs.mkdirSync(configDir, { recursive: true });
+  const config = path.join(configDir, 'gitleaks.toml');
+  fs.writeFileSync(config, '# bundled trusted config\n');
+  const fake = fakeGitleaks(binDir, tempDir('armor-mcp-cfg-'));
+  const s = startServer({ ARMOR_ROOT: '', GITLEAKS_BIN: fake.bin, GITLEAKS_CONFIG_FILE: '' }, bundledServer);
+  try {
+    const status = await s.call('armor_status', {});
+    assert.equal(status.isError, false, status.text);
+    assert.equal(status.json.armorRoot, armor);
+    assert.equal(status.json.appVersion, '1.4.4');
+    assert.equal(status.json.gitleaks.config, config);
+    assert.equal(status.json.gitleaks.ready, true);
+  } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(binDir, { recursive: true, force: true }); }
+});
+
+test('--print-config prints a ready MCP client config for this server', () => {
+  const out = spawnSync(process.execPath, [SERVER, '--print-config'], { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr);
+  const cfg = JSON.parse(out.stdout);
+  assert.equal(cfg.mcpServers['scripture-armor'].command, process.execPath);
+  assert.deepEqual(cfg.mcpServers['scripture-armor'].args, [SERVER]);
 });
 
 test('initialize, ping and tools/list expose the bug-hunt tools', async () => {
@@ -165,6 +201,7 @@ test('armor_status reports the repo armor files and missing augment clearly', as
     assert.equal(status.isError, false);
     assert.equal(status.json.armor.findFlaws, true);
     assert.equal(status.json.armor.sealedReview, true);
+    assert.equal(status.json.appVersion, null);
     assert.equal(status.json.augment.path, null);
     assert.equal(status.json.augment.ready, false);
     assert.equal(status.json.gitleaks.path, null);
@@ -1542,6 +1579,8 @@ test('local_gitleaks_draft_audit_verify checks the audit hash chain and finds ed
     assert.equal(good.json.count, 3);
     assert.equal(good.json.hashedLines, 2);
     assert.equal(good.json.legacyLines, 1);
+    assert.equal(good.json.headStored, true);
+    assert.equal(good.json.headCount, 3);
     assert.deepEqual(good.json.errors, []);
 
     const goodLines = fs.readFileSync(auditFile, 'utf8').trim().split('\n');
@@ -1565,10 +1604,22 @@ test('local_gitleaks_draft_audit_verify checks the audit hash chain and finds ed
     assert.equal(cut.json.errors[0].line, 2);
     assert.match(cut.json.errors[0].error, /prevHash does not match/);
 
+    fs.writeFileSync(auditFile, `${goodLines.slice(0, 2).join('\n')}\n`);
+    const truncated = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: dir });
+    assert.equal(truncated.isError, false, truncated.text);
+    assert.equal(truncated.json.ok, false);
+    assert.equal(truncated.json.headStored, true);
+    assert.equal(truncated.json.headCount, 3);
+    assert.match(truncated.json.errors.at(-1).error, /removed from the end/);
+    const headRefused = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(headRefused.isError, true);
+    assert.match(headRefused.text, /saved head records 3/);
+
     const none = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: emptyDir });
     assert.equal(none.isError, false, none.text);
     assert.equal(none.json.exists, false);
     assert.equal(none.json.ok, true);
+    assert.equal(none.json.headStored, false);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(emptyDir, { recursive: true, force: true }); }
 });
 

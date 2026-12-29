@@ -38,6 +38,26 @@ macOS), run `gitleaks version` on the matching host, and check that MCP
 the binary somewhere else; the run check is skipped when the host does not
 match the target.
 
+## Use it from the Mac app
+
+The Mac app (1.4.4 and later) ships the bug-hunt MCP server at
+`Contents/Resources/armor/tools/armor-bughunt-mcp/` and the trusted Gitleaks
+config at `Contents/Resources/armor/tools/blackhat-gitleaks/gitleaks.toml`. The
+server finds both on its own, so no env var is needed. When the app build finds
+a Mac arm64 Gitleaks binary at `tools/blackhat-gitleaks/bin/gitleaks`, it ships
+that binary at `Contents/Resources/armor/tools/blackhat-gitleaks/bin/gitleaks`
+too; set `GITLEAKS_BIN` only when the binary is somewhere else.
+
+Run it with the app's bundled Node and print the ready-to-paste MCP client
+config:
+
+```sh
+"/Applications/Scripture Armor.app/Contents/Helpers/node" \
+  "/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp/server.mjs" --print-config
+```
+
+Full setup and tools: [tools/armor-bughunt-mcp/README.md](../tools/armor-bughunt-mcp/README.md).
+
 ## Run it
 
 From the project root:
@@ -270,13 +290,16 @@ audit line contains it. Bad lines are listed in `badLines`.
 
 Each new `unlock-audit.jsonl` line stores `prevHash` (the hash of the line
 before it, or 64 zeros for the first line) and `hash` (SHA-256 of the line
-itself, with sorted keys). `local_gitleaks_draft_audit_verify` is read-only. It
-checks the chain for `findingsDir` and returns `exists`, `ok`, `count`,
-`hashedLines`, `legacyLines` and `errors`, where each error has a `line` number
-and a reason. Old lines without a hash count as legacy and are sealed by the
-next unlock or relock. Unlock and relock refuse to write when the chain is
-broken. The check cannot detect removal of lines at the end of the log, because
-no copy of the last hash is kept elsewhere.
+itself, with sorted keys). Each unlock or relock also writes
+`unlock-audit.head.json` beside the log with the line count and the last line
+hash. `local_gitleaks_draft_audit_verify` is read-only. It checks the chain for
+`findingsDir` and returns `exists`, `ok`, `count`, `hashedLines`, `legacyLines`,
+`headStored`, `headCount` and `errors`, where each error has a `line` number and
+a reason. Old lines without a hash count as legacy and are sealed by the next
+unlock or relock. Unlock and relock refuse to write when the chain is broken or
+does not match the saved head. A missing line at the end of the log is reported
+as a head mismatch. An old log with no saved head is checked by the chain only
+until the next unlock or relock writes the head.
 
 `local_gitleaks_draft_proof_gaps` is read-only. For `findingsDir` it returns a
 short Markdown table and `rows` with only the missing proof items for each

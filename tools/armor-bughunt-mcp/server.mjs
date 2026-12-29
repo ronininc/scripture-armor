@@ -40,6 +40,7 @@ const GITLEAKS_BASELINE_FILE_LIMIT = 4 * 1024 * 1024;
 const GITLEAKS_BASELINE_MAX_ENTRIES = 2000;
 const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 'impact'];
 const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
+const UNLOCK_AUDIT_HEAD_FILE = 'unlock-audit.head.json';
 const DRAFT_LOCK_FILE = '.armor-draft.lock';
 const DRAFT_LOCK_STALE_MS = 10 * 60_000;
 const AUDIT_GENESIS_HASH = '0'.repeat(64);
@@ -593,6 +594,17 @@ export const TOOLS = Object.freeze([
   },
 ]);
 
+// App version from the bundle manifest (BUNDLE.json), or null in a checkout.
+function readBundleVersion(armorRoot) {
+  try {
+    const file = path.join(armorRoot, 'BUNDLE.json');
+    const st = fs.lstatSync(file);
+    if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > FILE_LIMIT) return null;
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return typeof parsed?.version === 'string' && parsed.version ? parsed.version : null;
+  } catch { return null; }
+}
+
 export async function armorStatus(args, deps = {}) {
   const armorRoot = resolveArmorRoot(deps);
   const loop = path.join(armorRoot, 'code-scan-loop.mjs');
@@ -603,6 +615,7 @@ export async function armorStatus(args, deps = {}) {
   try { gitleaksConfig = resolveGitleaksConfig(deps); } catch { /* report below */ }
   return {
     server: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
+    appVersion: readBundleVersion(armorRoot),
     platform: process.platform,
     node: process.version,
     armorRoot,
@@ -2080,9 +2093,25 @@ function readAuditText(file) {
   return st.size === 0 ? '' : readRegularFile(file, FILE_LIMIT).bytes.toString('utf8');
 }
 
+// The saved head keeps the line count and last hash outside the log, so a
+// removed line at the end of the log can be detected.
+function readAuditHead(dir) {
+  const file = path.join(dir, UNLOCK_AUDIT_HEAD_FILE);
+  let st;
+  try { st = fs.lstatSync(file); } catch (error) { if (error.code === 'ENOENT') return { file, head: null }; throw error; }
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit head is not an ordinary file: ${file}`);
+  let parsed;
+  try { parsed = JSON.parse(readRegularFile(file, FILE_LIMIT).bytes.toString('utf8')); } catch { parsed = null; }
+  if (!parsed || typeof parsed !== 'object' || parsed.schema !== 'scripture-armor.unlock-audit-head/1'
+    || !Number.isInteger(parsed.count) || parsed.count < 1 || typeof parsed.hash !== 'string' || !/^[0-9a-f]{64}$/.test(parsed.hash)) {
+    throw new Error(`Audit head file is not valid: ${file}. Fix or archive it before more unlock changes.`);
+  }
+  return { file, head: parsed };
+}
+
 // Lines without a hash are legacy lines. They count as sealed once the next
 // hashed line stores their hash in prevHash.
-function checkAuditChain(text) {
+function checkAuditChain(text, head = null) {
   const errors = [];
   let running = AUDIT_GENESIS_HASH;
   let chainStarted = false;
@@ -2114,6 +2143,11 @@ function checkAuditChain(text) {
     if (item.hash !== expected) errors.push({ line: index + 1, error: 'hash does not match the line content.' });
     running = expected;
   }
+  if (head) {
+    if (total < head.count) errors.push({ line: total + 1, error: `audit log has ${total} lines but the saved head records ${head.count}: lines were removed from the end.` });
+    else if (total > head.count) errors.push({ line: total, error: `audit log has ${total} lines but the saved head records ${head.count}: lines were added without updating the head.` });
+    else if (running !== head.hash) errors.push({ line: total, error: 'last line hash does not match the saved head.' });
+  }
   return { running, errors, total, hashedLines, legacyLines };
 }
 
@@ -2121,13 +2155,14 @@ function checkAuditChain(text) {
 // and the hash the next line must use as prevHash.
 function assertAuditChainWritable(dir) {
   const file = path.join(dir, UNLOCK_AUDIT_FILE);
+  const { file: headFile, head } = readAuditHead(dir);
   const text = readAuditText(file);
-  if (text === null) return { file, previous: AUDIT_GENESIS_HASH };
-  const chain = checkAuditChain(text);
+  if (text === null) return { file, headFile, previous: AUDIT_GENESIS_HASH, count: 0 };
+  const chain = checkAuditChain(text, head);
   if (chain.errors.length) {
     throw new Error(`Audit log hash chain is broken at line ${chain.errors[0].line}: ${chain.errors[0].error} Fix or archive the log before more unlock changes.`);
   }
-  return { file, previous: chain.running };
+  return { file, headFile, previous: chain.running, count: chain.total };
 }
 
 function appendUnlockAudit(audit, entry) {
@@ -2135,6 +2170,7 @@ function appendUnlockAudit(audit, entry) {
   chained.hash = auditEntryHash(chained);
   const fd = fs.openSync(audit.file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
   try { fs.writeSync(fd, `${JSON.stringify(chained)}\n`); } finally { fs.closeSync(fd); }
+  writeAtomicPrivate(audit.headFile, `${JSON.stringify({ schema: 'scripture-armor.unlock-audit-head/1', count: audit.count + 1, hash: chained.hash, at: entry.at })}\n`);
   return audit.file;
 }
 
@@ -2434,7 +2470,7 @@ export async function gitleaksDraftExport(args) {
   } else {
     output = path.join(dir, `${base}.${format}.md`);
   }
-  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE), path.join(dir, DRAFT_LOCK_FILE)]);
+  const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE), path.join(dir, UNLOCK_AUDIT_HEAD_FILE), path.join(dir, DRAFT_LOCK_FILE)]);
   if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index, audit log or lock.');
   try { if (!fs.statSync(output).isFile()) throw new Error(`output must be a file path: ${output}`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const markdown = buildExportMarkdown(format, parsed, extras);
@@ -2744,16 +2780,19 @@ export async function gitleaksDraftAuditVerify(args) {
   const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
   const text = readAuditText(auditFile);
   if (text === null) {
-    return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: false, ok: true, count: 0, hashedLines: 0, legacyLines: 0, errors: [], changed: false, note: 'No audit log exists yet. Nothing to verify.' };
+    return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, headFile: path.join(dir, UNLOCK_AUDIT_HEAD_FILE), headStored: false, headCount: null, exists: false, ok: true, count: 0, hashedLines: 0, legacyLines: 0, errors: [], changed: false, note: 'No audit log exists yet. Nothing to verify.' };
   }
-  const chain = checkAuditChain(text);
+  const { file: headFile, head } = readAuditHead(dir);
+  const chain = checkAuditChain(text, head);
   const ok = chain.errors.length === 0;
   const note = !ok
     ? 'Audit hash chain check failed. Treat the log as edited and inspect it by hand.'
     : chain.hashedLines === 0
       ? 'The log has no hash chain yet. Old lines are sealed when the next unlock or relock appends a hashed line.'
-      : 'Audit hash chain is intact. Each hashed line matches its content and the line before it. Removing lines from the end of the log cannot be detected here.';
-  return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: true, ok, count: chain.total, hashedLines: chain.hashedLines, legacyLines: chain.legacyLines, errors: chain.errors, changed: false, note };
+      : head
+        ? 'Audit hash chain is intact. Each hashed line matches its content and the line before it, and the saved head matches the last line.'
+        : 'Audit hash chain is intact, but no saved head exists yet. Removing lines from the end of the log cannot be detected until the next unlock or relock writes the head.';
+  return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, headFile, headStored: Boolean(head), headCount: head ? head.count : null, exists: true, ok, count: chain.total, hashedLines: chain.hashedLines, legacyLines: chain.legacyLines, errors: chain.errors, changed: false, note };
 }
 
 export async function gitleaksDraftProofGaps(args) {
@@ -2886,6 +2925,21 @@ export function serveStdio(deps = {}, { input = process.stdin, output = process.
   return new Promise((resolve) => input.once('end', () => { stopAllJobs(); void Promise.allSettled([...inFlight]).then(() => resolve()); }));
 }
 
+// Ready-to-paste MCP client config for this server. The command is the Node
+// that runs it (bundled Node inside the app, or the Node on PATH) and the
+// server path is this file.
+export function printConfig(deps = {}) {
+  return {
+    mcpServers: {
+      'scripture-armor': {
+        command: process.execPath,
+        args: [fileURLToPath(import.meta.url)],
+      },
+    },
+  };
+}
+
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  serveStdio();
+  if (process.argv.includes('--print-config')) process.stdout.write(`${cleanJson(printConfig())}\n`);
+  else serveStdio();
 }

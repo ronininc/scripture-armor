@@ -189,6 +189,15 @@ first try, and 13 of 1,269 safe files reported by mistake. What was
 missed was repaired afterwards. The other three, for air-gap tricks, blinking
 lights and medical devices, were only tried on samples by their own writer.
 
+### Use it from the Mac app
+
+The Mac app (1.4.4 and later) includes the bug-hunt MCP server at
+`Contents/Resources/armor/tools/armor-bughunt-mcp/` and the trusted Gitleaks
+config. Run it with the app's bundled Node and `--print-config` to print a
+ready-to-paste MCP client config. Setup and tools:
+[tools/armor-bughunt-mcp/README.md](tools/armor-bughunt-mcp/README.md). Local
+Gitleaks details: [docs/BUG-HUNT-GITLEAKS.md](docs/BUG-HUNT-GITLEAKS.md).
+
 ## App permissions: blocked unless you allow it
 
 The **PERMISSIONS** page lists every app on your Mac with its name and logo.
