@@ -394,13 +394,17 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'local_gitleaks_draft_export',
-    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne, Bugcrowd or Intigriti Markdown. Requires complete proof; refuses locked drafts. Runs a secret check on the final export before saving. Writes an export file beside the draft or to output. It never submits.',
+    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne, Bugcrowd or Intigriti Markdown. The Intigriti format lists the Intigriti form fields: submission title, asset, endpoint, vulnerability type, severity, steps to reproduce, impact, recommended solution, tested IP and evidence. Optional asset, endpoint, vulnType and ipAddress fill those fields. Requires complete proof; refuses locked drafts. Runs a secret check on the final export before saving. Writes an export file beside the draft or to output. It never submits.',
     inputSchema: {
       type: 'object',
       properties: {
         file: { type: 'string', description: 'Full path of one unlocked draft JSON report.' },
         format: { type: 'string', enum: ['hackerone', 'bugcrowd', 'intigriti'], description: 'Export format. Default hackerone.' },
         output: { type: 'string', description: 'Optional full path of the export Markdown file.' },
+        asset: { type: 'string', description: 'Optional Intigriti asset name from the program scope.' },
+        endpoint: { type: 'string', description: 'Optional Intigriti endpoint or vulnerable component.' },
+        vulnType: { type: 'string', description: 'Optional Intigriti vulnerability type from the dropdown.' },
+        ipAddress: { type: 'string', description: 'Optional IP address used during testing.' },
       },
       required: ['file'],
       additionalProperties: false,
@@ -1795,7 +1799,12 @@ function exportFormat(args) {
   return format;
 }
 
-function exportMarkdown(format, report) {
+function cleanExportField(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+function exportMarkdown(format, report, extras = {}) {
   const proof = report.proof;
   const steps = Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5) : [];
   const component = report.component?.label || report.component?.file || 'unspecified component';
@@ -1818,15 +1827,26 @@ function exportMarkdown(format, report) {
     ].join('\n');
   }
   if (format === 'intigriti') {
+    const asset = extras.asset || 'Select the in-scope asset in the program.';
+    const endpoint = extras.endpoint || component;
+    const vulnType = extras.vulnType || 'Select the closest type from the Intigriti dropdown.';
+    const title = extras.asset && extras.vulnType
+      ? `[${extras.asset}] - ${extras.vulnType} - ${endpoint}`
+      : report.title;
     return [
-      `# ${report.title}`, '',
+      '# Intigriti submission', '',
+      `- **Submission Title:** ${title}`,
+      `- **Asset:** ${asset}`,
+      `- **Endpoint / Vulnerable Component:** ${endpoint}`,
+      `- **Vulnerability Type:** ${vulnType} (Armor finding class: \`${report.cls || 'finding'}\`)`,
+      `- **Severity:** ${report.severity}. Enter the matching score in the Intigriti CVSS calculator (CVSS 3.1 or 4.0) or the manual severity selector.`,
+      `- **IP Address Used During Testing:** ${extras.ipAddress || 'Add the IP address you tested from, if the program asks.'}`, '',
       '## Description', '', `${report.title}. ${report.severity} finding at ${component}.`, '',
       '## Steps to Reproduce', '', ...steps.map((step, index) => `${index + 1}. ${step}`), '',
+      `Observed result: ${observed}`, '',
       '## Impact', '', impact, '',
-      '## What I Observed', '', observed, '',
-      '## Affected Asset', '', component, '',
-      '## Evidence', '', '```', evidence, '```', '',
-      '## Suggested Fix', '', remediation, '',
+      '## Recommended Solution', '', remediation, '',
+      '## Evidence / Attachments', '', '```', evidence, '```', '',
       '## Notes', '', notes, '',
     ].join('\n');
   }
@@ -1843,8 +1863,8 @@ function exportMarkdown(format, report) {
   ].join('\n');
 }
 
-function buildExportMarkdown(format, report) {
-  const markdown = exportMarkdown(format, report);
+function buildExportMarkdown(format, report, extras = {}) {
+  const markdown = exportMarkdown(format, report, extras);
   const secretLabels = secretLabelsIn(markdown);
   if (secretLabels.length) throw new Error(`Export looks like it contains a secret (${secretLabels.join(', ')}); remove it before saving.`);
   return markdown;
@@ -1890,6 +1910,12 @@ function inspectDraftFolder(findingsDir) {
 
 export async function gitleaksDraftExport(args) {
   const format = exportFormat(args);
+  const extras = {
+    asset: cleanExportField(args?.asset),
+    endpoint: cleanExportField(args?.endpoint),
+    vulnType: cleanExportField(args?.vulnType),
+    ipAddress: cleanExportField(args?.ipAddress),
+  };
   const requested = path.resolve(requireAbsolutePath(args?.file, 'file'));
   return withDraftLock(path.dirname(requested), 'draft export', async () => {
   const { target, parsed } = readJsonReport(args?.file, 'file');
@@ -1911,7 +1937,7 @@ export async function gitleaksDraftExport(args) {
   const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE), path.join(dir, DRAFT_LOCK_FILE)]);
   if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index, audit log or lock.');
   try { if (!fs.statSync(output).isFile()) throw new Error(`output must be a file path: ${output}`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const markdown = buildExportMarkdown(format, parsed);
+  const markdown = buildExportMarkdown(format, parsed, extras);
   writeAtomicPrivate(output, markdown);
   return {
     tool: 'local_gitleaks_draft_export',
