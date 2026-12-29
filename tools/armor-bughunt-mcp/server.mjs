@@ -1356,6 +1356,7 @@ async function intigritiGet(apiPath, deps = {}) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   timer.unref?.();
+  const unreachable = (error) => new Error(`Could not reach the Intigriti researcher API: ${error?.name === 'AbortError' ? `timed out after ${Math.round(timeoutMs / 1000)} seconds` : (error?.message || error)}`);
   let res;
   try {
     res = await fetch(`${base}${apiPath}`, {
@@ -1363,11 +1364,18 @@ async function intigritiGet(apiPath, deps = {}) {
       headers: { authorization: `Bearer ${key}`, accept: 'application/json', 'user-agent': 'ScriptureArmor-BugHunt/1.0' },
     });
   } catch (error) {
-    throw new Error(`Could not reach the Intigriti researcher API: ${error?.name === 'AbortError' ? `timed out after ${Math.round(timeoutMs / 1000)} seconds` : (error?.message || error)}`);
+    clearTimeout(timer);
+    throw unreachable(error);
+  }
+  // Keep the timer active until the body is fully read, so a stalled body still times out.
+  try {
+    if (res.status === 401 || res.status === 403) throw new Error(`Intigriti rejected the API key (HTTP ${res.status}). Check INTIGRITI_API_KEY and that it is still valid.`);
+    if (!res.ok) throw new Error(`Intigriti researcher API returned HTTP ${res.status}.`);
+    try { return await res.json(); } catch (error) {
+      if (error?.name === 'AbortError') throw unreachable(error);
+      throw new Error('Intigriti researcher API returned a reply that was not JSON.');
+    }
   } finally { clearTimeout(timer); }
-  if (res.status === 401 || res.status === 403) throw new Error(`Intigriti rejected the API key (HTTP ${res.status}). Check INTIGRITI_API_KEY and that it is still valid.`);
-  if (!res.ok) throw new Error(`Intigriti researcher API returned HTTP ${res.status}.`);
-  try { return await res.json(); } catch { throw new Error('Intigriti researcher API returned a reply that was not JSON.'); }
 }
 
 function requireProgramId(value) {
@@ -1557,18 +1565,31 @@ export async function intigritiFetchRepo(args, deps = {}) {
   if (!entry.httpsGit) throw new Error('That in-scope asset is not an https Git repository URL, so it cannot be cloned.');
   const repoUrl = entry.endpoint;
   if (isPrivateHost(new URL(repoUrl).hostname)) throw new Error('That in-scope repository URL points at a private or local host, so it will not be cloned.');
-  const rootValue = deps.targetsDir ?? process.env.ARMOR_SCOPE_TARGETS_DIR ?? path.join(os.homedir(), SCOPE_TARGETS_DIR);
+  const argRoot = typeof args?.destRoot === 'string' && args.destRoot.trim() ? args.destRoot.trim() : null;
+  const rootValue = argRoot ?? deps.targetsDir ?? process.env.ARMOR_SCOPE_TARGETS_DIR ?? path.join(os.homedir(), SCOPE_TARGETS_DIR);
   const destRoot = path.resolve(expandHome(String(rootValue)));
   const home = path.resolve(os.homedir());
   if (destRoot === path.parse(destRoot).root || destRoot === home) throw new Error('destRoot must be a folder below the home folder, not the root or the home folder.');
   const safeName = (text) => String(text || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 60) || 'target';
   const programName = safeName(data?.handle || programId);
-  const repoName = safeName(path.basename(new URL(repoUrl).pathname.replace(/\.git$/i, '')) || 'repo');
+  // Key the folder by the full repository identity (host plus every path segment),
+  // so acme/shop and other-org/shop on the same host never share one folder.
+  const repoParts = new URL(repoUrl);
+  const repoSegments = repoParts.pathname.replace(/\.git$/i, '').split('/').filter(Boolean);
+  const repoName = safeName(`${repoParts.hostname.toLowerCase()}-${repoSegments.join('-')}`);
   const dest = path.join(destRoot, programName, repoName);
   if (!dest.startsWith(destRoot + path.sep)) throw new Error('Refusing to clone outside destRoot.');
   if (fs.existsSync(dest)) {
     const isGit = fs.statSync(dest).isDirectory() && fs.existsSync(path.join(dest, '.git'));
     if (isGit) {
+      let origin = '';
+      try {
+        const check = await runCommand(deps.gitBin ?? 'git', ['-C', dest, 'remote', 'get-url', 'origin'], { timeoutMs: 10000, maxOutput: 8192 });
+        if (check.code === 0) origin = String(check.stdout || '').trim();
+      } catch { /* treat as unknown origin */ }
+      if (normalizeRepoUrl(origin) !== wanted) {
+        throw new Error(`Target folder already holds a clone of a different repository: ${dest}. Set destRoot to another folder.`);
+      }
       return {
         tool: 'intigriti_fetch_repo', programId, handle: String(data?.handle ?? ''), url: repoUrl,
         folder: dest, cloned: false, reused: true,
