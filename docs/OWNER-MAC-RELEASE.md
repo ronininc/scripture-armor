@@ -10,7 +10,9 @@ node scripture-armor/mac/release.mjs publish
 ```
 
 - **check** lists what is missing and changes nothing.
-- **build** gets GitHub's build of this exact commit (it starts one if needed), signs every program in it, has Apple check it, makes the DMG and signs the update record. Nothing is published.
+- **build** builds the app on this Mac from three fixed inputs (Ghidra, the JDK and Node 26.15.1 for Apple silicon). It downloads each one, checks its SHA-256, runs `build-native-app.sh` with the Xcode Command Line Tools, signs every program, has Apple check the app and the DMG, and signs the update record. Nothing is published, and GitHub's Mac runners are not used.
+
+  The build needs about 10 GB of free space. `gh` is still needed for the published-version check and for `publish`.
 - **publish** needs the new version installed, open and signed in on this Mac. It asks that app itself, then shows one button, uploads a draft, compares every file, and only then makes it public.
 
 **How installed copies get it.** `ronininc.org/armor/latest.json` follows the newest published release, and only if its record is signed with the right key. Armor looks a minute after it starts and twice a day and shows a button. Copies older than 1.3.0 have no updater: those people need the download once.
