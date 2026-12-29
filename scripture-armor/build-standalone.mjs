@@ -258,7 +258,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
       }
     }
   }
-  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.4.3', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), ...(packageProfile ? { packageProfile } : {}), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
+  const manifest = { schema: 'scripture-armor.standalone-bundle/1', version: '1.4.4', product: 'standalone', ...(flavor === 'small' ? { flavor, streaming: { schema: 'scripture-armor.streaming/1', awareness: 'invocation-aware-only', embeddedRuntimes: [] } } : { prerequisites: readiness }), ...(packageProfile ? { packageProfile } : {}), files: records.sort((a, b) => a.path.localeCompare(b.path)) };
   fs.writeFileSync(path.join(out, 'BUNDLE.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   writeBuildAttestation(out);
   console.log(`built ${out}: ${records.length} verified files`);
