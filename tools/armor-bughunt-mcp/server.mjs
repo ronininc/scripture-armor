@@ -564,11 +564,17 @@ function finishJob(job, patch) {
   for (const proc of procs) {
     if (proc.exitCode !== null || proc.signalCode !== null) continue;
     try {
-      proc.kill('SIGTERM');
+      // SIGINT lets the Find Flaws driver abort its sealed box workers and remove
+      // its temp folders before it exits. Escalate only if it is still running.
+      proc.kill('SIGINT');
       setTimeout(() => {
         if (proc.exitCode !== null || proc.signalCode !== null) return;
-        try { proc.kill('SIGKILL'); } catch {}
-      }, 5000).unref?.();
+        try { proc.kill('SIGTERM'); } catch {}
+        setTimeout(() => {
+          if (proc.exitCode !== null || proc.signalCode !== null) return;
+          try { proc.kill('SIGKILL'); } catch {}
+        }, 4000).unref?.();
+      }, 1000).unref?.();
     } catch {}
   }
   if (typeof job.cleanup === 'function') {
@@ -889,8 +895,11 @@ export async function armorBughuntFolder(args, deps = {}) {
     const last = parts.ff.stderr.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).pop();
     if (last && job.status === 'running') job.progress = `Find Flaws: ${last.slice(0, 480)}`;
   });
+  let ffTimer = null;
+  let glTimer = null;
   ffChild.on('error', (error) => failJob(`Armor Find Flaws could not start: ${error?.message || error}`));
   ffChild.on('close', (code) => {
+    if (ffTimer) { clearTimeout(ffTimer); ffTimer = null; }
     if (job.status !== 'running') return;
     if (code !== 0) {
       const detail = (parts.ff.stderr || parts.ff.stdout || '').trim().slice(-4000);
@@ -906,6 +915,7 @@ export async function armorBughuntFolder(args, deps = {}) {
   glChild.stderr.on('data', (chunk) => { if (parts.gl.stderr.length < 64 * 1024) parts.gl.stderr += chunk; });
   glChild.on('error', (error) => failJob(`Gitleaks could not start: ${error?.message || error}`));
   glChild.on('close', (code) => {
+    if (glTimer) { clearTimeout(glTimer); glTimer = null; }
     if (job.status !== 'running') return;
     if (code !== 0) {
       const detail = (parts.gl.stderr || parts.gl.stdout || '').trim().slice(-4000);
@@ -915,8 +925,8 @@ export async function armorBughuntFolder(args, deps = {}) {
     parts.gl.done = true;
     maybeFinish();
   });
-  const ffTimer = setTimeout(() => failJob(`Find Flaws did not finish within ${minutes} minute(s) plus 2 minutes of grace, so the job was stopped. Nothing is reported as clean.`), Math.ceil(minutes * 60_000 + 120_000));
-  const glTimer = setTimeout(() => failJob(`Gitleaks did not finish within ${timeoutSeconds} second(s), so the job was stopped. Nothing is reported as clean.`), timeoutSeconds * 1000);
+  ffTimer = setTimeout(() => failJob(`Find Flaws did not finish within ${minutes} minute(s) plus 2 minutes of grace, so the job was stopped. Nothing is reported as clean.`), Math.ceil(minutes * 60_000 + 120_000));
+  glTimer = setTimeout(() => failJob(`Gitleaks did not finish within ${timeoutSeconds} second(s), so the job was stopped. Nothing is reported as clean.`), timeoutSeconds * 1000);
   ffTimer.unref?.();
   glTimer.unref?.();
   const guardMs = Math.max(Math.ceil(minutes * 60_000 + 120_000), timeoutSeconds * 1000) + 30_000;
@@ -1237,7 +1247,11 @@ export async function gitleaksScan(args, deps = {}) {
       timeoutSeconds,
       limits: gitleaksLimits(),
       ...(baseline ? { baseline: { name: baseline.name, entries: baseline.entries } } : {}),
-      findings: findings.items.map(mapGitleaksFinding),
+      findings: findings.items.map((f) => {
+        const out = mapGitleaksFinding(f);
+        if (typeof out.File === 'string' && out.File) out.File = normalizeFindingFile(out.File, folder);
+        return out;
+      }),
       findingsTotal: findings.total,
       findingsTruncated: findings.truncated,
       note: 'Offline read-only secret scan with trusted Gitleaks default rules. Secrets are redacted. Findings are candidates, not confirmed bugs: verify the secret is real and in scope before reporting. No findings only means no rule matched, not that no secret exists. Nothing was submitted.',
@@ -1248,7 +1262,6 @@ export async function gitleaksScan(args, deps = {}) {
 function reportFindingFile(file) {
   let text = String(file ?? '').trim().replace(/\\/g, '/');
   if (!text) return '(unknown file)';
-  if (path.isAbsolute(text)) text = path.basename(text);
   return text.replace(/^\.\//, '').slice(0, 300);
 }
 
@@ -1344,7 +1357,7 @@ export async function gitleaksDraftReports(args, deps = {}) {
   if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm each finding yourself before creating draft reports.');
   if (!Array.isArray(args?.findings) || args.findings.length === 0) throw new Error('findings must be a non-empty array of confirmed Gitleaks findings.');
   if (args.findings.length > MAX_FINDINGS) throw new Error(`findings has too many entries (${args.findings.length}, limit ${MAX_FINDINGS}).`);
-  const dir = requireAbsolutePath(args?.findingsDir, 'findingsDir');
+  const dir = path.resolve(requireAbsolutePath(args?.findingsDir, 'findingsDir'));
   if (dir === path.parse(dir).root) throw new Error('findingsDir cannot be the filesystem root.');
   const targetLabel = typeof args?.target === 'string' && args.target.trim() ? args.target.trim().slice(0, 200) : 'gitleaks';
   const armorReports = await loadArmorReports(deps);

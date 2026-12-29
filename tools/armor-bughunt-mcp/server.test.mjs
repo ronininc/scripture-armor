@@ -715,7 +715,7 @@ test('local_gitleaks_draft_reports writes locked per-bug reports and never copie
     const appEntry = index.reports.find((entry) => entry.title.includes('app.js'));
     assert.ok(appEntry);
     const appJson = JSON.parse(fs.readFileSync(path.join(dir, appEntry.json), 'utf8'));
-    assert.equal(appJson.component.file, 'app.js');
+    assert.equal(appJson.component.file, '/Users/someone/project/app.js');
     assert.equal(appJson.component.line, 3);
 
     const second = await s.call('local_gitleaks_draft_reports', { findings: [findings[1]], findingsDir: dir, confirmed: true });
@@ -724,6 +724,55 @@ test('local_gitleaks_draft_reports writes locked per-bug reports and never copie
     assert.equal(fs.existsSync(path.join(dir, appEntry.json)), false);
     assert.equal(fs.existsSync(path.join(dir, appEntry.markdown)), false);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_reports keeps same-name files apart and accepts a trailing slash in findingsDir', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const findings = [
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 1, File: '/tmp/project/service-a/key.pem', Fingerprint: '/tmp/project/service-a/key.pem:private-key:1' },
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 1, File: '/tmp/project/service-b/key.pem', Fingerprint: '/tmp/project/service-b/key.pem:private-key:1' },
+    ];
+    const r = await s.call('local_gitleaks_draft_reports', { findings, findingsDir: `${dir}/`, confirmed: true });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.json.count, 2);
+    const files = r.json.reports.map((entry) => JSON.parse(fs.readFileSync(path.join(dir, entry.json), 'utf8')).component.file).sort();
+    assert.deepEqual(files, ['/tmp/project/service-a/key.pem', '/tmp/project/service-b/key.pem']);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('armor_bughunt_folder clears the Gitleaks timer when Gitleaks finishes first', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  fakeArmorRoot(root);
+  const fastBin = path.join(binDir, 'gitleaks');
+  const fastConfig = path.join(configDir, 'gitleaks.toml');
+  fs.writeFileSync(fastBin, `#!${process.execPath}
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+const report = args[args.indexOf('--report-path') + 1];
+fs.writeFileSync(report, JSON.stringify([{ RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, EndLine: 3, File: 'app.js', Secret: 'REDACTED', Match: 'REDACTED', Fingerprint: 'app.js:private-key:3' }]));
+`, { mode: 0o755 });
+  fs.writeFileSync(fastConfig, '# fake config\\n');
+  fs.writeFileSync(path.join(target, '.hold'), 'hold');
+  const s = startServer({ ARMOR_ROOT: root, GITLEAKS_BIN: fastBin, GITLEAKS_CONFIG_FILE: fastConfig });
+  try {
+    const started = await s.call('armor_bughunt_folder', { folder: target, minutes: 1, cleanPasses: 1, timeoutSeconds: 1 });
+    assert.equal(started.isError, false, started.text);
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    fs.rmSync(path.join(target, '.hold'));
+    let last = null;
+    for (let i = 0; i < 40; i += 1) {
+      last = await s.call('armor_scan_status', { jobId: started.json.jobId });
+      if (last.json.status !== 'running') break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(last.json.status, 'done', last.text);
+    assert.equal(last.json.result.gitleaks.findings.length, 1);
+  } finally { await s.stop(); for (const d of [root, target, binDir, configDir]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
 test('local_gitleaks_draft_unlock_check checks proof and keeps going after a bad draft', async () => {
