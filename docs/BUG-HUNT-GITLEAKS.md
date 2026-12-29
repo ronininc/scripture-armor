@@ -233,15 +233,19 @@ line with `action: "relock"`. It never submits.
 `local_gitleaks_draft_export` exports one unlocked draft JSON report as
 `hackerone` (default), `bugcrowd` or `intigriti` Markdown. It requires `file`;
 optional `format` picks the format, and optional `output` sets a full output
-path. It refuses locked drafts and incomplete proof, including proof with
+path. The Intigriti format follows the Intigriti submission form: submission
+title in the form `[asset] - vulnerability type - endpoint`, asset, endpoint or
+vulnerable component, vulnerability type, severity, numbered steps to
+reproduce, impact, recommended solution, IP address used during testing and
+evidence. Optional `asset`, `endpoint`, `vulnType` and `ipAddress` fill those
+fields. It refuses locked drafts and incomplete proof, including proof with
 secret-like text. Before saving, it runs the secret patterns on the final
 export text and refuses if any match. By default it writes
 `<draft>.<format>.md` beside the draft. It refuses to overwrite the draft JSON,
 draft Markdown, `index.json`, `index.md`, `export-index.csv` or
-`unlock-audit.jsonl`. The export
-has the title, summary, numbered steps, impact, what was observed, affected
-component, evidence and recommended fix. It never changes the draft and never
-submits.
+`unlock-audit.jsonl`. The HackerOne and Bugcrowd exports have the title,
+summary, numbered steps, impact, what was observed, affected component,
+evidence and recommended fix. It never changes the draft and never submits.
 
 `local_gitleaks_draft_export_batch` exports all unlocked drafts in one folder.
 It requires `findingsDir` and optional `format`. It writes one

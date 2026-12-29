@@ -1095,13 +1095,21 @@ test('local_gitleaks_draft_export supports bugcrowd and intigriti formats and re
     assert.match(bugText, /## Steps to Reproduce/);
     assert.match(bugText, /## Affected Component/);
     assert.match(bugText, /## Recommended Fix/);
-    const intigriti = await s.call('local_gitleaks_draft_export', { file, format: 'intigriti' });
+    const intigriti = await s.call('local_gitleaks_draft_export', { file, format: 'intigriti', asset: 'example.com', endpoint: '/app.js:3', vulnType: 'Hardcoded Secrets', ipAddress: '203.0.113.10' });
     assert.equal(intigriti.isError, false, intigriti.text);
     assert.equal(intigriti.json.output, path.join(dir, `${path.basename(file, '.json')}.intigriti.md`));
     const intiText = fs.readFileSync(intigriti.json.output, 'utf8');
+    assert.match(intiText, /\*\*Submission Title:\*\* \[example\.com\] - Hardcoded Secrets - \/app\.js:3/);
+    assert.match(intiText, /\*\*Asset:\*\* example\.com/);
+    assert.match(intiText, /\*\*Endpoint \/ Vulnerable Component:\*\* \/app\.js:3/);
+    assert.match(intiText, /\*\*Vulnerability Type:\*\* Hardcoded Secrets/);
+    assert.match(intiText, /\*\*Severity:\*\* High/);
+    assert.match(intiText, /\*\*IP Address Used During Testing:\*\* 203\.0\.113\.10/);
     assert.match(intiText, /## Description/);
-    assert.match(intiText, /## Affected Asset/);
-    assert.match(intiText, /## Suggested Fix/);
+    assert.match(intiText, /## Steps to Reproduce/);
+    assert.match(intiText, /## Impact/);
+    assert.match(intiText, /## Recommended Solution/);
+    assert.match(intiText, /## Evidence \/ Attachments/);
 
     const edited = JSON.parse(fs.readFileSync(file, 'utf8'));
     edited.remediation = 'Do not commit AKIAIOSFODNN7EXAMPLE to source.';
