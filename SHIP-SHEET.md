@@ -30,6 +30,18 @@ The tree arrives through the launcher download. From inside the tree:
 Kingmaker. First run shows the activation terms in the terminal; type ACCEPT
 to start. Running it again just reports the running state.)
 
+## Release build
+
+The macOS app is built on the owner's Mac, not on a GitHub runner:
+
+```sh
+node scripture-armor/mac/release.mjs check
+node scripture-armor/mac/release.mjs build
+node scripture-armor/mac/release.mjs publish
+```
+
+`check` names any missing tool: `swiftc` from the Xcode Command Line Tools, `curl` or `tar`. Details are in `docs/OWNER-MAC-RELEASE.md`.
+
 ## What the approval batch contains
 
 1. The v2 tree (this directory) pushed to `ronininc/scripture-armor` as the
