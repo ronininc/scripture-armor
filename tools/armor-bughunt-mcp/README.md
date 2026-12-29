@@ -35,7 +35,8 @@ exist".
 - Optional: the local Gitleaks binary at `tools/blackhat-gitleaks/bin/gitleaks`
   with its trusted `tools/blackhat-gitleaks/gitleaks.toml` config. Set
   `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. The binary in
-  this workspace is Linux amd64. On a Mac, run
+  this workspace is Linux amd64. On Linux amd64, run
+  `node tools/blackhat-gitleaks/build-linux.mjs`; on a Mac, run
   `node tools/blackhat-gitleaks/build-macos.mjs` to build the macOS arm64 binary
   and check that `armor_status` reports Gitleaks ready.
 
