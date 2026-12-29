@@ -39,6 +39,7 @@ const REPORT_PROOF_REQUIRES = ['reproduced', 'understood', 'steps', 'observed', 
 const UNLOCK_AUDIT_FILE = 'unlock-audit.jsonl';
 const DRAFT_LOCK_FILE = '.armor-draft.lock';
 const DRAFT_LOCK_STALE_MS = 10 * 60_000;
+const AUDIT_GENESIS_HASH = '0'.repeat(64);
 const PROOF_SECRET_PATTERNS = Object.freeze([
   { label: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { label: 'AWS access key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
@@ -393,13 +394,17 @@ export const TOOLS = Object.freeze([
   },
   {
     name: 'local_gitleaks_draft_export',
-    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne, Bugcrowd or Intigriti Markdown. Requires complete proof; refuses locked drafts. Runs a secret check on the final export before saving. Writes an export file beside the draft or to output. It never submits.',
+    description: 'Export one unlocked (ready) Gitleaks draft report as HackerOne, Bugcrowd or Intigriti Markdown. The Intigriti format lists the Intigriti form fields: submission title, asset, endpoint, vulnerability type, severity, steps to reproduce, impact, recommended solution, tested IP and evidence. Optional asset, endpoint, vulnType and ipAddress fill those fields. Requires complete proof; refuses locked drafts. Runs a secret check on the final export before saving. Writes an export file beside the draft or to output. It never submits.',
     inputSchema: {
       type: 'object',
       properties: {
         file: { type: 'string', description: 'Full path of one unlocked draft JSON report.' },
         format: { type: 'string', enum: ['hackerone', 'bugcrowd', 'intigriti'], description: 'Export format. Default hackerone.' },
         output: { type: 'string', description: 'Optional full path of the export Markdown file.' },
+        asset: { type: 'string', description: 'Optional Intigriti asset name from the program scope.' },
+        endpoint: { type: 'string', description: 'Optional Intigriti endpoint or vulnerable component.' },
+        vulnType: { type: 'string', description: 'Optional Intigriti vulnerability type from the dropdown.' },
+        ipAddress: { type: 'string', description: 'Optional IP address used during testing.' },
       },
       required: ['file'],
       additionalProperties: false,
@@ -471,6 +476,17 @@ export const TOOLS = Object.freeze([
       additionalProperties: false,
     },
     annotations: { title: 'Local Gitleaks: view audit log', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'local_gitleaks_draft_audit_verify',
+    description: 'Read-only check of the unlock-audit.jsonl hash chain for findingsDir. Each new audit line stores the hash of the line before it and its own hash. Reports ok, counts, and each line that breaks the chain. Never shows proof text, changes files or submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { findingsDir: { type: 'string', description: 'Full path of a drafts folder with unlock-audit.jsonl.' } },
+      required: ['findingsDir'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Local Gitleaks: verify audit log chain', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'local_gitleaks_draft_proof_gaps',
@@ -548,11 +564,17 @@ function finishJob(job, patch) {
   for (const proc of procs) {
     if (proc.exitCode !== null || proc.signalCode !== null) continue;
     try {
-      proc.kill('SIGTERM');
+      // SIGINT lets the Find Flaws driver abort its sealed box workers and remove
+      // its temp folders before it exits. Escalate only if it is still running.
+      proc.kill('SIGINT');
       setTimeout(() => {
         if (proc.exitCode !== null || proc.signalCode !== null) return;
-        try { proc.kill('SIGKILL'); } catch {}
-      }, 5000).unref?.();
+        try { proc.kill('SIGTERM'); } catch {}
+        setTimeout(() => {
+          if (proc.exitCode !== null || proc.signalCode !== null) return;
+          try { proc.kill('SIGKILL'); } catch {}
+        }, 4000).unref?.();
+      }, 1000).unref?.();
     } catch {}
   }
   if (typeof job.cleanup === 'function') {
@@ -873,8 +895,11 @@ export async function armorBughuntFolder(args, deps = {}) {
     const last = parts.ff.stderr.split(/[\r\n]+/).map((line) => line.trim()).filter(Boolean).pop();
     if (last && job.status === 'running') job.progress = `Find Flaws: ${last.slice(0, 480)}`;
   });
+  let ffTimer = null;
+  let glTimer = null;
   ffChild.on('error', (error) => failJob(`Armor Find Flaws could not start: ${error?.message || error}`));
   ffChild.on('close', (code) => {
+    if (ffTimer) { clearTimeout(ffTimer); ffTimer = null; }
     if (job.status !== 'running') return;
     if (code !== 0) {
       const detail = (parts.ff.stderr || parts.ff.stdout || '').trim().slice(-4000);
@@ -890,6 +915,7 @@ export async function armorBughuntFolder(args, deps = {}) {
   glChild.stderr.on('data', (chunk) => { if (parts.gl.stderr.length < 64 * 1024) parts.gl.stderr += chunk; });
   glChild.on('error', (error) => failJob(`Gitleaks could not start: ${error?.message || error}`));
   glChild.on('close', (code) => {
+    if (glTimer) { clearTimeout(glTimer); glTimer = null; }
     if (job.status !== 'running') return;
     if (code !== 0) {
       const detail = (parts.gl.stderr || parts.gl.stdout || '').trim().slice(-4000);
@@ -899,8 +925,8 @@ export async function armorBughuntFolder(args, deps = {}) {
     parts.gl.done = true;
     maybeFinish();
   });
-  const ffTimer = setTimeout(() => failJob(`Find Flaws did not finish within ${minutes} minute(s) plus 2 minutes of grace, so the job was stopped. Nothing is reported as clean.`), Math.ceil(minutes * 60_000 + 120_000));
-  const glTimer = setTimeout(() => failJob(`Gitleaks did not finish within ${timeoutSeconds} second(s), so the job was stopped. Nothing is reported as clean.`), timeoutSeconds * 1000);
+  ffTimer = setTimeout(() => failJob(`Find Flaws did not finish within ${minutes} minute(s) plus 2 minutes of grace, so the job was stopped. Nothing is reported as clean.`), Math.ceil(minutes * 60_000 + 120_000));
+  glTimer = setTimeout(() => failJob(`Gitleaks did not finish within ${timeoutSeconds} second(s), so the job was stopped. Nothing is reported as clean.`), timeoutSeconds * 1000);
   ffTimer.unref?.();
   glTimer.unref?.();
   const guardMs = Math.max(Math.ceil(minutes * 60_000 + 120_000), timeoutSeconds * 1000) + 30_000;
@@ -1221,7 +1247,11 @@ export async function gitleaksScan(args, deps = {}) {
       timeoutSeconds,
       limits: gitleaksLimits(),
       ...(baseline ? { baseline: { name: baseline.name, entries: baseline.entries } } : {}),
-      findings: findings.items.map(mapGitleaksFinding),
+      findings: findings.items.map((f) => {
+        const out = mapGitleaksFinding(f);
+        if (typeof out.File === 'string' && out.File) out.File = normalizeFindingFile(out.File, folder);
+        return out;
+      }),
       findingsTotal: findings.total,
       findingsTruncated: findings.truncated,
       note: 'Offline read-only secret scan with trusted Gitleaks default rules. Secrets are redacted. Findings are candidates, not confirmed bugs: verify the secret is real and in scope before reporting. No findings only means no rule matched, not that no secret exists. Nothing was submitted.',
@@ -1232,7 +1262,6 @@ export async function gitleaksScan(args, deps = {}) {
 function reportFindingFile(file) {
   let text = String(file ?? '').trim().replace(/\\/g, '/');
   if (!text) return '(unknown file)';
-  if (path.isAbsolute(text)) text = path.basename(text);
   return text.replace(/^\.\//, '').slice(0, 300);
 }
 
@@ -1328,7 +1357,7 @@ export async function gitleaksDraftReports(args, deps = {}) {
   if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm each finding yourself before creating draft reports.');
   if (!Array.isArray(args?.findings) || args.findings.length === 0) throw new Error('findings must be a non-empty array of confirmed Gitleaks findings.');
   if (args.findings.length > MAX_FINDINGS) throw new Error(`findings has too many entries (${args.findings.length}, limit ${MAX_FINDINGS}).`);
-  const dir = requireAbsolutePath(args?.findingsDir, 'findingsDir');
+  const dir = path.resolve(requireAbsolutePath(args?.findingsDir, 'findingsDir'));
   if (dir === path.parse(dir).root) throw new Error('findingsDir cannot be the filesystem root.');
   const targetLabel = typeof args?.target === 'string' && args.target.trim() ? args.target.trim().slice(0, 200) : 'gitleaks';
   const armorReports = await loadArmorReports(deps);
@@ -1540,11 +1569,86 @@ export async function gitleaksDraftUnlockCheck(args) {
   return { tool: 'local_gitleaks_draft_unlock_check', findingsDir: dir, count: reports.length, readyCount, errorCount, readyToUnlock: reports.length > 0 && readyCount === reports.length, reports, changed: false, note };
 }
 
-function appendUnlockAudit(dir, entry) {
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function sha256Hex(text) {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+function auditEntryHash(entry) {
+  const { hash: _hash, ...rest } = entry;
+  return sha256Hex(canonicalJson(rest));
+}
+
+function readAuditText(file) {
+  let st;
+  try { st = fs.lstatSync(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit log is not an ordinary file: ${file}`);
+  return st.size === 0 ? '' : readRegularFile(file, FILE_LIMIT).bytes.toString('utf8');
+}
+
+// Lines without a hash are legacy lines. They count as sealed once the next
+// hashed line stores their hash in prevHash.
+function checkAuditChain(text) {
+  const errors = [];
+  let running = AUDIT_GENESIS_HASH;
+  let chainStarted = false;
+  let total = 0;
+  let hashedLines = 0;
+  let legacyLines = 0;
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index];
+    if (!raw.trim()) continue;
+    total += 1;
+    let item;
+    try { item = JSON.parse(raw); } catch { item = null; }
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      errors.push({ line: index + 1, error: 'audit line is not a JSON object.' });
+      running = sha256Hex(raw);
+      continue;
+    }
+    if (!Object.hasOwn(item, 'hash')) {
+      if (chainStarted) errors.push({ line: index + 1, error: 'missing hash after the hash chain started.' });
+      else legacyLines += 1;
+      running = sha256Hex(raw);
+      continue;
+    }
+    chainStarted = true;
+    hashedLines += 1;
+    if (item.prevHash !== running) errors.push({ line: index + 1, error: 'prevHash does not match the previous line.' });
+    const expected = auditEntryHash(item);
+    if (item.hash !== expected) errors.push({ line: index + 1, error: 'hash does not match the line content.' });
+    running = expected;
+  }
+  return { running, errors, total, hashedLines, legacyLines };
+}
+
+// Check the chain before the caller changes draft files. Returns the log file
+// and the hash the next line must use as prevHash.
+function assertAuditChainWritable(dir) {
   const file = path.join(dir, UNLOCK_AUDIT_FILE);
-  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
-  try { fs.writeSync(fd, `${JSON.stringify(entry)}\n`); } finally { fs.closeSync(fd); }
-  return file;
+  const text = readAuditText(file);
+  if (text === null) return { file, previous: AUDIT_GENESIS_HASH };
+  const chain = checkAuditChain(text);
+  if (chain.errors.length) {
+    throw new Error(`Audit log hash chain is broken at line ${chain.errors[0].line}: ${chain.errors[0].error} Fix or archive the log before more unlock changes.`);
+  }
+  return { file, previous: chain.running };
+}
+
+function appendUnlockAudit(audit, entry) {
+  const chained = { ...entry, prevHash: audit.previous };
+  chained.hash = auditEntryHash(chained);
+  const fd = fs.openSync(audit.file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0), 0o600);
+  try { fs.writeSync(fd, `${JSON.stringify(chained)}\n`); } finally { fs.closeSync(fd); }
+  return audit.file;
 }
 
 async function gitleaksDraftUnlockCore(args, deps = {}) {
@@ -1578,13 +1682,14 @@ async function gitleaksDraftUnlockCore(args, deps = {}) {
   };
   const unlocked = { ...parsed, status: 'ready', locked: false, proof, unlockedAt };
   delete unlocked.unlock;
+  const audit = assertAuditChainWritable(dir);
   const unlockedJson = `${JSON.stringify(unlocked, null, 2)}\n`;
   const unlockedMarkdown = unlockedDraftMarkdown(armorReports, unlocked);
   const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
   writeAtomicPrivate(target, unlockedJson);
   writeAtomicPrivate(mdTarget, unlockedMarkdown);
   if (index) writeAtomicPrivate(indexFile, indexJson);
-  const auditLog = appendUnlockAudit(dir, {
+  const auditLog = appendUnlockAudit(audit, {
     at: unlockedAt,
     action: 'unlock',
     result: 'unlocked',
@@ -1653,13 +1758,14 @@ async function gitleaksDraftRelockCore(args, deps = {}) {
     },
   };
   delete relocked.unlockedAt;
+  const audit = assertAuditChainWritable(dir);
   const relockedJson = `${JSON.stringify(relocked, null, 2)}\n`;
   const relockedMarkdown = `${lockedDraftBanner()}\n${armorReports.renderFindingMarkdown(relocked)}`;
   const indexJson = index ? `${JSON.stringify(index, null, 2)}\n` : null;
   writeAtomicPrivate(target, relockedJson);
   writeAtomicPrivate(mdTarget, relockedMarkdown);
   if (index) writeAtomicPrivate(indexFile, indexJson);
-  const auditLog = appendUnlockAudit(dir, {
+  const auditLog = appendUnlockAudit(audit, {
     at: relockedAt,
     action: 'relock',
     result: 'locked',
@@ -1706,7 +1812,12 @@ function exportFormat(args) {
   return format;
 }
 
-function exportMarkdown(format, report) {
+function cleanExportField(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+function exportMarkdown(format, report, extras = {}) {
   const proof = report.proof;
   const steps = Array.isArray(proof.steps) ? proof.steps.map((step) => String(step ?? '').trim()).filter((step) => step.length > 5) : [];
   const component = report.component?.label || report.component?.file || 'unspecified component';
@@ -1729,15 +1840,26 @@ function exportMarkdown(format, report) {
     ].join('\n');
   }
   if (format === 'intigriti') {
+    const asset = extras.asset || 'Select the in-scope asset in the program.';
+    const endpoint = extras.endpoint || component;
+    const vulnType = extras.vulnType || 'Select the closest type from the Intigriti dropdown.';
+    const title = extras.asset && extras.vulnType
+      ? `[${extras.asset}] - ${extras.vulnType} - ${endpoint}`
+      : report.title;
     return [
-      `# ${report.title}`, '',
+      '# Intigriti submission', '',
+      `- **Submission Title:** ${title}`,
+      `- **Asset:** ${asset}`,
+      `- **Endpoint / Vulnerable Component:** ${endpoint}`,
+      `- **Vulnerability Type:** ${vulnType} (Armor finding class: \`${report.cls || 'finding'}\`)`,
+      `- **Severity:** ${report.severity}. Enter the matching score in the Intigriti CVSS calculator (CVSS 3.1 or 4.0) or the manual severity selector.`,
+      `- **IP Address Used During Testing:** ${extras.ipAddress || 'Add the IP address you tested from, if the program asks.'}`, '',
       '## Description', '', `${report.title}. ${report.severity} finding at ${component}.`, '',
       '## Steps to Reproduce', '', ...steps.map((step, index) => `${index + 1}. ${step}`), '',
+      `Observed result: ${observed}`, '',
       '## Impact', '', impact, '',
-      '## What I Observed', '', observed, '',
-      '## Affected Asset', '', component, '',
-      '## Evidence', '', '```', evidence, '```', '',
-      '## Suggested Fix', '', remediation, '',
+      '## Recommended Solution', '', remediation, '',
+      '## Evidence / Attachments', '', '```', evidence, '```', '',
       '## Notes', '', notes, '',
     ].join('\n');
   }
@@ -1754,8 +1876,8 @@ function exportMarkdown(format, report) {
   ].join('\n');
 }
 
-function buildExportMarkdown(format, report) {
-  const markdown = exportMarkdown(format, report);
+function buildExportMarkdown(format, report, extras = {}) {
+  const markdown = exportMarkdown(format, report, extras);
   const secretLabels = secretLabelsIn(markdown);
   if (secretLabels.length) throw new Error(`Export looks like it contains a secret (${secretLabels.join(', ')}); remove it before saving.`);
   return markdown;
@@ -1801,6 +1923,12 @@ function inspectDraftFolder(findingsDir) {
 
 export async function gitleaksDraftExport(args) {
   const format = exportFormat(args);
+  const extras = {
+    asset: cleanExportField(args?.asset),
+    endpoint: cleanExportField(args?.endpoint),
+    vulnType: cleanExportField(args?.vulnType),
+    ipAddress: cleanExportField(args?.ipAddress),
+  };
   const requested = path.resolve(requireAbsolutePath(args?.file, 'file'));
   return withDraftLock(path.dirname(requested), 'draft export', async () => {
   const { target, parsed } = readJsonReport(args?.file, 'file');
@@ -1822,7 +1950,7 @@ export async function gitleaksDraftExport(args) {
   const protectedFiles = new Set([file, path.join(dir, `${base}.md`), path.join(dir, 'index.json'), path.join(dir, 'index.md'), path.join(dir, 'export-index.csv'), path.join(dir, UNLOCK_AUDIT_FILE), path.join(dir, DRAFT_LOCK_FILE)]);
   if (protectedFiles.has(output)) throw new Error('output must not overwrite the draft, index, audit log or lock.');
   try { if (!fs.statSync(output).isFile()) throw new Error(`output must be a file path: ${output}`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const markdown = buildExportMarkdown(format, parsed);
+  const markdown = buildExportMarkdown(format, parsed, extras);
   writeAtomicPrivate(output, markdown);
   return {
     tool: 'local_gitleaks_draft_export',
@@ -2081,13 +2209,10 @@ export async function gitleaksDraftAudit(args) {
   const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
   const dir = fs.realpathSync(folder);
   const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
-  if (!fs.existsSync(auditFile)) {
+  const text = readAuditText(auditFile);
+  if (text === null) {
     return { tool: 'local_gitleaks_draft_audit', findingsDir: dir, auditLog: auditFile, exists: false, count: 0, counts: { unlock: 0, relock: 0, other: 0 }, entries: [], badLines: [], changed: false, note: 'No audit log exists yet. Read-only view; nothing was changed or submitted.' };
   }
-  const st = fs.lstatSync(auditFile);
-  if (st.isSymbolicLink() || !st.isFile()) throw new Error(`Audit log is not an ordinary file: ${auditFile}`);
-  if (st.size > FILE_LIMIT) throw new Error(`Audit log is too large for this tool (${st.size} bytes, limit ${FILE_LIMIT}).`);
-  const text = st.size === 0 ? '' : readRegularFile(auditFile, FILE_LIMIT).bytes.toString('utf8');
   const entries = [];
   const badLines = [];
   const lines = text.split(/\r?\n/);
@@ -2124,6 +2249,24 @@ export async function gitleaksDraftAudit(args) {
     changed: false,
     note: 'Read-only audit view. Proof text is not shown; only proof lengths are returned.',
   };
+}
+
+export async function gitleaksDraftAuditVerify(args) {
+  const folder = statTarget(requireAbsolutePath(args?.findingsDir, 'findingsDir'), 'findingsDir');
+  const dir = fs.realpathSync(folder);
+  const auditFile = path.join(dir, UNLOCK_AUDIT_FILE);
+  const text = readAuditText(auditFile);
+  if (text === null) {
+    return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: false, ok: true, count: 0, hashedLines: 0, legacyLines: 0, errors: [], changed: false, note: 'No audit log exists yet. Nothing to verify.' };
+  }
+  const chain = checkAuditChain(text);
+  const ok = chain.errors.length === 0;
+  const note = !ok
+    ? 'Audit hash chain check failed. Treat the log as edited and inspect it by hand.'
+    : chain.hashedLines === 0
+      ? 'The log has no hash chain yet. Old lines are sealed when the next unlock or relock appends a hashed line.'
+      : 'Audit hash chain is intact. Each hashed line matches its content and the line before it. Removing lines from the end of the log cannot be detected here.';
+  return { tool: 'local_gitleaks_draft_audit_verify', findingsDir: dir, auditLog: auditFile, exists: true, ok, count: chain.total, hashedLines: chain.hashedLines, legacyLines: chain.legacyLines, errors: chain.errors, changed: false, note };
 }
 
 export async function gitleaksDraftProofGaps(args) {
@@ -2177,6 +2320,7 @@ const HANDLERS = {
   local_gitleaks_draft_relock_batch: gitleaksDraftRelockBatch,
   local_gitleaks_draft_status: gitleaksDraftStatus,
   local_gitleaks_draft_audit: gitleaksDraftAudit,
+  local_gitleaks_draft_audit_verify: gitleaksDraftAuditVerify,
   local_gitleaks_draft_proof_gaps: gitleaksDraftProofGaps,
   armor_cancel_job: armorCancelJob,
   armor_list_jobs: armorListJobs,
@@ -2204,7 +2348,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, local_gitleaks_draft_audit_verify to check the audit log hash chain, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

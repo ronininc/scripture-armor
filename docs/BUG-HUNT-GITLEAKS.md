@@ -233,15 +233,19 @@ line with `action: "relock"`. It never submits.
 `local_gitleaks_draft_export` exports one unlocked draft JSON report as
 `hackerone` (default), `bugcrowd` or `intigriti` Markdown. It requires `file`;
 optional `format` picks the format, and optional `output` sets a full output
-path. It refuses locked drafts and incomplete proof, including proof with
+path. The Intigriti format follows the Intigriti submission form: submission
+title in the form `[asset] - vulnerability type - endpoint`, asset, endpoint or
+vulnerable component, vulnerability type, severity, numbered steps to
+reproduce, impact, recommended solution, IP address used during testing and
+evidence. Optional `asset`, `endpoint`, `vulnType` and `ipAddress` fill those
+fields. It refuses locked drafts and incomplete proof, including proof with
 secret-like text. Before saving, it runs the secret patterns on the final
 export text and refuses if any match. By default it writes
 `<draft>.<format>.md` beside the draft. It refuses to overwrite the draft JSON,
 draft Markdown, `index.json`, `index.md`, `export-index.csv` or
-`unlock-audit.jsonl`. The export
-has the title, summary, numbered steps, impact, what was observed, affected
-component, evidence and recommended fix. It never changes the draft and never
-submits.
+`unlock-audit.jsonl`. The HackerOne and Bugcrowd exports have the title,
+summary, numbered steps, impact, what was observed, affected component,
+evidence and recommended fix. It never changes the draft and never submits.
 
 `local_gitleaks_draft_export_batch` exports all unlocked drafts in one folder.
 It requires `findingsDir` and optional `format`. It writes one
@@ -260,6 +264,16 @@ returns unlock and relock history with the same fields as the log, but proof
 information is reduced to lengths only (`reproduced`, `understood`, `steps`,
 `observedLength`, `impactLength`). Proof text is never returned, even if an
 audit line contains it. Bad lines are listed in `badLines`.
+
+Each new `unlock-audit.jsonl` line stores `prevHash` (the hash of the line
+before it, or 64 zeros for the first line) and `hash` (SHA-256 of the line
+itself, with sorted keys). `local_gitleaks_draft_audit_verify` is read-only. It
+checks the chain for `findingsDir` and returns `exists`, `ok`, `count`,
+`hashedLines`, `legacyLines` and `errors`, where each error has a `line` number
+and a reason. Old lines without a hash count as legacy and are sealed by the
+next unlock or relock. Unlock and relock refuse to write when the chain is
+broken. The check cannot detect removal of lines at the end of the log, because
+no copy of the last hash is kept elsewhere.
 
 `local_gitleaks_draft_proof_gaps` is read-only. For `findingsDir` it returns a
 short Markdown table and `rows` with only the missing proof items for each

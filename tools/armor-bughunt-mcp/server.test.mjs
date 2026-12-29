@@ -91,7 +91,7 @@ test('initialize, ping and tools/list expose the twenty-two bug-hunt tools', asy
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_cleanup_jobs', 'armor_list_jobs', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_export', 'local_gitleaks_draft_export_batch', 'local_gitleaks_draft_proof_gaps', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_relock_batch', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_status', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_batch', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_cleanup_jobs', 'armor_list_jobs', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_audit_verify', 'local_gitleaks_draft_export', 'local_gitleaks_draft_export_batch', 'local_gitleaks_draft_proof_gaps', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_relock_batch', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_status', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_batch', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -128,7 +128,7 @@ test('initialize, ping and tools/list expose the twenty-two bug-hunt tools', asy
     assert.equal(batch.inputSchema.properties.dryRun.type, 'boolean');
     const relockBatch = list.result.tools.find((t) => t.name === 'local_gitleaks_draft_relock_batch');
     assert.deepEqual(relockBatch.inputSchema.required, ['confirmed']);
-    for (const name of ['local_gitleaks_draft_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_proof_gaps', 'armor_list_jobs']) {
+    for (const name of ['local_gitleaks_draft_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_audit_verify', 'local_gitleaks_draft_proof_gaps', 'armor_list_jobs']) {
       assert.equal(list.result.tools.find((t) => t.name === name).annotations.readOnlyHint, true, name);
     }
     assert.equal(list.result.tools.find((t) => t.name === 'armor_cleanup_jobs').annotations.destructiveHint, true);
@@ -715,7 +715,7 @@ test('local_gitleaks_draft_reports writes locked per-bug reports and never copie
     const appEntry = index.reports.find((entry) => entry.title.includes('app.js'));
     assert.ok(appEntry);
     const appJson = JSON.parse(fs.readFileSync(path.join(dir, appEntry.json), 'utf8'));
-    assert.equal(appJson.component.file, 'app.js');
+    assert.equal(appJson.component.file, '/Users/someone/project/app.js');
     assert.equal(appJson.component.line, 3);
 
     const second = await s.call('local_gitleaks_draft_reports', { findings: [findings[1]], findingsDir: dir, confirmed: true });
@@ -724,6 +724,55 @@ test('local_gitleaks_draft_reports writes locked per-bug reports and never copie
     assert.equal(fs.existsSync(path.join(dir, appEntry.json)), false);
     assert.equal(fs.existsSync(path.join(dir, appEntry.markdown)), false);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_reports keeps same-name files apart and accepts a trailing slash in findingsDir', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const findings = [
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 1, File: '/tmp/project/service-a/key.pem', Fingerprint: '/tmp/project/service-a/key.pem:private-key:1' },
+      { RuleID: 'private-key', Description: 'Fake private key', StartLine: 1, File: '/tmp/project/service-b/key.pem', Fingerprint: '/tmp/project/service-b/key.pem:private-key:1' },
+    ];
+    const r = await s.call('local_gitleaks_draft_reports', { findings, findingsDir: `${dir}/`, confirmed: true });
+    assert.equal(r.isError, false, r.text);
+    assert.equal(r.json.count, 2);
+    const files = r.json.reports.map((entry) => JSON.parse(fs.readFileSync(path.join(dir, entry.json), 'utf8')).component.file).sort();
+    assert.deepEqual(files, ['/tmp/project/service-a/key.pem', '/tmp/project/service-b/key.pem']);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('armor_bughunt_folder clears the Gitleaks timer when Gitleaks finishes first', async () => {
+  const root = tempDir('armor-mcp-root-');
+  const target = tempDir('armor-mcp-target-');
+  const binDir = tempDir('armor-mcp-gitleaks-');
+  const configDir = tempDir('armor-mcp-cfg-');
+  fakeArmorRoot(root);
+  const fastBin = path.join(binDir, 'gitleaks');
+  const fastConfig = path.join(configDir, 'gitleaks.toml');
+  fs.writeFileSync(fastBin, `#!${process.execPath}
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+const report = args[args.indexOf('--report-path') + 1];
+fs.writeFileSync(report, JSON.stringify([{ RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, EndLine: 3, File: 'app.js', Secret: 'REDACTED', Match: 'REDACTED', Fingerprint: 'app.js:private-key:3' }]));
+`, { mode: 0o755 });
+  fs.writeFileSync(fastConfig, '# fake config\\n');
+  fs.writeFileSync(path.join(target, '.hold'), 'hold');
+  const s = startServer({ ARMOR_ROOT: root, GITLEAKS_BIN: fastBin, GITLEAKS_CONFIG_FILE: fastConfig });
+  try {
+    const started = await s.call('armor_bughunt_folder', { folder: target, minutes: 1, cleanPasses: 1, timeoutSeconds: 1 });
+    assert.equal(started.isError, false, started.text);
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    fs.rmSync(path.join(target, '.hold'));
+    let last = null;
+    for (let i = 0; i < 40; i += 1) {
+      last = await s.call('armor_scan_status', { jobId: started.json.jobId });
+      if (last.json.status !== 'running') break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(last.json.status, 'done', last.text);
+    assert.equal(last.json.result.gitleaks.findings.length, 1);
+  } finally { await s.stop(); for (const d of [root, target, binDir, configDir]) fs.rmSync(d, { recursive: true, force: true }); }
 });
 
 test('local_gitleaks_draft_unlock_check checks proof and keeps going after a bad draft', async () => {
@@ -1095,13 +1144,21 @@ test('local_gitleaks_draft_export supports bugcrowd and intigriti formats and re
     assert.match(bugText, /## Steps to Reproduce/);
     assert.match(bugText, /## Affected Component/);
     assert.match(bugText, /## Recommended Fix/);
-    const intigriti = await s.call('local_gitleaks_draft_export', { file, format: 'intigriti' });
+    const intigriti = await s.call('local_gitleaks_draft_export', { file, format: 'intigriti', asset: 'example.com', endpoint: '/app.js:3', vulnType: 'Hardcoded Secrets', ipAddress: '203.0.113.10' });
     assert.equal(intigriti.isError, false, intigriti.text);
     assert.equal(intigriti.json.output, path.join(dir, `${path.basename(file, '.json')}.intigriti.md`));
     const intiText = fs.readFileSync(intigriti.json.output, 'utf8');
+    assert.match(intiText, /\*\*Submission Title:\*\* \[example\.com\] - Hardcoded Secrets - \/app\.js:3/);
+    assert.match(intiText, /\*\*Asset:\*\* example\.com/);
+    assert.match(intiText, /\*\*Endpoint \/ Vulnerable Component:\*\* \/app\.js:3/);
+    assert.match(intiText, /\*\*Vulnerability Type:\*\* Hardcoded Secrets/);
+    assert.match(intiText, /\*\*Severity:\*\* High/);
+    assert.match(intiText, /\*\*IP Address Used During Testing:\*\* 203\.0\.113\.10/);
     assert.match(intiText, /## Description/);
-    assert.match(intiText, /## Affected Asset/);
-    assert.match(intiText, /## Suggested Fix/);
+    assert.match(intiText, /## Steps to Reproduce/);
+    assert.match(intiText, /## Impact/);
+    assert.match(intiText, /## Recommended Solution/);
+    assert.match(intiText, /## Evidence \/ Attachments/);
 
     const edited = JSON.parse(fs.readFileSync(file, 'utf8'));
     edited.remediation = 'Do not commit AKIAIOSFODNN7EXAMPLE to source.';
@@ -1431,6 +1488,68 @@ test('local_gitleaks_draft_audit shows unlock and relock history with proof leng
     assert.equal(none.isError, false, none.text);
     assert.equal(none.json.exists, false);
     assert.equal(none.json.count, 0);
+  } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(emptyDir, { recursive: true, force: true }); }
+});
+
+test('local_gitleaks_draft_audit_verify checks the audit hash chain and finds edits', async () => {
+  const dir = tempDir('armor-mcp-reports-');
+  const emptyDir = tempDir('armor-mcp-empty-');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
+  try {
+    const finding = { RuleID: 'private-key', Description: 'Fake private key', StartLine: 3, File: 'app.js', Fingerprint: 'app.js:private-key:3' };
+    const made = await s.call('local_gitleaks_draft_reports', { findings: [finding], findingsDir: dir, confirmed: true });
+    assert.equal(made.isError, false, made.text);
+    const file = path.join(dir, made.json.reports[0].json);
+    const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+    report.proof = {
+      reproduced: true,
+      understood: true,
+      steps: ['Open the file as read only.', 'Read line 3 from the static listing.'],
+      observed: 'The file contains a fake private key at line 3 in the static scan.',
+      impact: 'The leaked key could let someone decrypt protected data.',
+    };
+    fs.writeFileSync(file, JSON.stringify(report, null, 2));
+    const auditFile = path.join(dir, 'unlock-audit.jsonl');
+    const legacyLine = JSON.stringify({ at: '2025-01-01T00:00:00.000Z', action: 'unlock', result: 'unlocked', file: 'old.json', confirmed: true });
+    fs.writeFileSync(auditFile, `${legacyLine}\n`);
+    assert.equal((await s.call('local_gitleaks_draft_unlock', { file, confirmed: true })).isError, false);
+    assert.equal((await s.call('local_gitleaks_draft_relock', { file, confirmed: true })).isError, false);
+
+    const good = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: dir });
+    assert.equal(good.isError, false, good.text);
+    assert.equal(good.json.tool, 'local_gitleaks_draft_audit_verify');
+    assert.equal(good.json.exists, true);
+    assert.equal(good.json.ok, true, good.text);
+    assert.equal(good.json.count, 3);
+    assert.equal(good.json.hashedLines, 2);
+    assert.equal(good.json.legacyLines, 1);
+    assert.deepEqual(good.json.errors, []);
+
+    const goodLines = fs.readFileSync(auditFile, 'utf8').trim().split('\n');
+    const edited = JSON.parse(goodLines[1]);
+    edited.title = 'Edited after the fact';
+    fs.writeFileSync(auditFile, [goodLines[0], JSON.stringify(edited), goodLines[2], ''].join('\n'));
+    const tampered = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: dir });
+    assert.equal(tampered.isError, false, tampered.text);
+    assert.equal(tampered.json.ok, false);
+    assert.equal(tampered.json.errors[0].line, 2);
+    assert.match(tampered.json.errors[0].error, /hash does not match/);
+
+    const refused = await s.call('local_gitleaks_draft_unlock', { file, confirmed: true });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /Audit log hash chain is broken at line 2/);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'locked');
+
+    fs.writeFileSync(auditFile, [goodLines[0], goodLines[2], ''].join('\n'));
+    const cut = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: dir });
+    assert.equal(cut.json.ok, false);
+    assert.equal(cut.json.errors[0].line, 2);
+    assert.match(cut.json.errors[0].error, /prevHash does not match/);
+
+    const none = await s.call('local_gitleaks_draft_audit_verify', { findingsDir: emptyDir });
+    assert.equal(none.isError, false, none.text);
+    assert.equal(none.json.exists, false);
+    assert.equal(none.json.ok, true);
   } finally { await s.stop(); fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(emptyDir, { recursive: true, force: true }); }
 });
 
