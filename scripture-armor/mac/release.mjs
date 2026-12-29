@@ -50,6 +50,9 @@ export function look({ env = process.env, run = shell, platform = process.platfo
   const problems = [], found = { version: v, tag: `v${v}`, key: key.key }, need = (ok, text) => { if (!ok) problems.push(text); return ok; };
   if (!need(platform === 'darwin', 'This has to run on a Mac: Apple only signs and notarizes there.')) return { problems, found };
   need(Number(process.versions.node.split('.')[0]) >= 24, 'Node 24 or newer is needed.');
+  need(run('/usr/bin/xcrun', ['--find', 'swiftc']).ok, 'swiftc from the Xcode Command Line Tools was not found. Run: xcode-select --install');
+  need(run('/usr/bin/curl', ['--version']).ok, 'curl was not found: the build needs it to fetch the fixed inputs.');
+  need(run('/usr/bin/tar', ['--version']).ok, 'tar was not found: the build needs it to unpack the fixed inputs.');
   need(run('git', ['diff', '--quiet', 'HEAD']).ok, 'This folder has changes that are not committed. Use a clean copy of main.');
   run('git', ['fetch', '--quiet', 'origin', 'main']);
   found.commit = run('git', ['rev-parse', 'HEAD']).out;
@@ -70,8 +73,8 @@ const sha256 = (file) => { const h = crypto.createHash('sha256'), fd = fs.openSy
 
 /** The fixed files the app is built from, the same ones the GitHub workflow uses. Each is checked against its sha256. */
 export const PINNED = [
-  { name: 'ghidra', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975523', sha256: '2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9', github: true },
-  { name: 'jdk', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975520', sha256: '65c2e36db4fbd04336a0a7c16a248c855a42a9c88e64aac95c595e7de789ef53', github: true },
+  { name: 'ghidra', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975523', sha256: '2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9' },
+  { name: 'jdk', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975520', sha256: '65c2e36db4fbd04336a0a7c16a248c855a42a9c88e64aac95c595e7de789ef53' },
   { name: 'node', url: 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz', sha256: '61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515', strip: 1 },
 ];
 /** Builds the app on this Mac from the fixed inputs. Leaves it unpacked at <work>/dmg with its record next to it. */
@@ -81,8 +84,7 @@ export function localBuild(work, { env = process.env, run = shell, print = conso
   for (const r of pinned) {
     const archive = path.join(archives, `${r.name}.tar.gz`), home = path.join(inputs, r.name), into = r.strip ? home : inputs;
     print(`· getting the fixed ${r.name} for the app`);
-    const headers = r.github ? ['-H', 'Accept: application/octet-stream'] : [];
-    must(run('/usr/bin/curl', ['-fsSL', '--retry', '3', ...headers, '-o', archive, r.url]), `Could not download ${r.name}.`);
+    must(run('/usr/bin/curl', ['-fsSL', '--retry', '3', '-H', 'Accept: application/octet-stream', '-o', archive, r.url]), `Could not download ${r.name}.`);
     if (sha256(archive) !== r.sha256) throw new Error(`The ${r.name} download is not the fixed one.`);
     fs.mkdirSync(into, { recursive: true });
     must(run('/usr/bin/tar', ['-C', into, ...(r.strip ? ['--strip-components', String(r.strip)] : []), '-xzf', archive]), `Could not unpack ${r.name}.`);

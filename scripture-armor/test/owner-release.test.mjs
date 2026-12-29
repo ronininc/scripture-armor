@@ -32,8 +32,8 @@ test('the app is built on this Mac from the fixed inputs, with no GitHub Mac run
   const jdk = tinyRuntime(src, 'jdk', 'jdk', { 'Contents/Home/bin/java': 'jdk' });
   const node = tinyRuntime(src, 'node', 'node-v26.15.1-darwin-arm64', { 'bin/node': 'node' });
   const pinned = [
-    { name: 'ghidra', url: 'https://example.test/ghidra', sha256: ghidra.sha256, github: true },
-    { name: 'jdk', url: 'https://example.test/jdk', sha256: jdk.sha256, github: true },
+    { name: 'ghidra', url: 'https://example.test/ghidra', sha256: ghidra.sha256 },
+    { name: 'jdk', url: 'https://example.test/jdk', sha256: jdk.sha256 },
     { name: 'node', url: 'https://example.test/node', sha256: node.sha256, strip: 1 },
   ];
   const byUrl = { 'https://example.test/ghidra': ghidra.archive, 'https://example.test/jdk': jdk.archive, 'https://example.test/node': node.archive };
@@ -70,7 +70,7 @@ test('the app is built on this Mac from the fixed inputs, with no GitHub Mac run
 test('a fixed input with the wrong content stops the build', () => {
   const work = tmp(), src = tmp(), bad = tinyRuntime(src, 'ghidra', 'ghidra', { x: 'wrong' });
   const run = (cmd, args) => { if (cmd.endsWith('/curl')) { fs.copyFileSync(bad.archive, args[args.indexOf('-o') + 1]); return { ok: true, out: '', err: '' }; } return { ok: true, out: '', err: '' }; };
-  assert.throws(() => localBuild(work, { run, print: () => {}, pinned: [{ name: 'ghidra', url: 'https://example.test/ghidra', sha256: '0'.repeat(64), github: true }] }), /not the fixed one/);
+  assert.throws(() => localBuild(work, { run, print: () => {}, pinned: [{ name: 'ghidra', url: 'https://example.test/ghidra', sha256: '0'.repeat(64) }] }), /not the fixed one/);
 });
 test('the fixed inputs match the workflow pins, and the release never asks GitHub for a Mac', () => {
   const w = read('.github/workflows/build-armor-macos-app.yml');
@@ -100,6 +100,9 @@ test('check names what is missing, in plain words, and passes when all is there'
   const no = { ok: false, out: '', err: '' };
   assert.match(at({ 'releases/latest': { ok: true, out: 'v1.4.0' } })[0], /already published/); assert.match(at({ 'find-identity': { ok: true, out: '' } })[0], /certificate/); assert.match(at({ notarytool: no })[0], /ronin-notary/);
   assert.match(at({ 'diff --quiet': no })[0], /not committed/); assert.match(at({ 'is-ancestor': no })[0], /not on main/); assert.match(at({}, { platform: 'linux' })[0], /Mac/); assert.match(at({}, { freeGb: 1 })[0], /space/);
+  const swift = at({ 'xcrun --find swiftc': no }); assert.equal(swift.length, 1); assert.match(swift[0], /swiftc/); assert.match(swift[0], /xcode-select --install/);
+  const curl = at({ 'curl --version': no }); assert.equal(curl.length, 1); assert.match(curl[0], /curl/);
+  const tar = at({ 'tar --version': no }); assert.equal(tar.length, 1); assert.match(tar[0], /tar/);
 });
 function packed(change = (r) => r) {
   const dir = tmp(), f = { dir, dmg: path.join(dir, 'Scripture-Armor-1.4.0.dmg'), latest: path.join(dir, 'latest.json'), state: path.join(dir, 'release.json') }; fs.writeFileSync(f.dmg, 'dmg');
