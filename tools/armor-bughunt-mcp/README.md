@@ -111,7 +111,7 @@ Environment options:
 | `intigriti_programs` | Lists Intigriti programs (job board) the key can see. Optional `limit`, `offset`, `statusId`, `typeId`, `following` and a short `query` filter. Read-only. |
 | `intigriti_program_scope` | Reads one program scope and rules: assets, tier, out-of-scope flag, source-repo flag, rules of engagement and testing requirements. Read-only. |
 | `intigriti_scope_repos` | Lists the in-scope source repositories of a program (Git URLs or source-code assets, not out of scope) with a `cloneable` flag. Read-only. |
-| `intigriti_fetch_repo` | Clones one exact https Git URL that is in the program scope into `~/armor-scope-targets/<handle>/<repo>` (or `destRoot`) for a local scan. Requires `confirmed: true`. Refuses out-of-scope URLs, non-https URLs, credentials in the URL and private hosts. Never submits. |
+| `intigriti_fetch_repo` | Clones one exact https Git URL that is in the program scope into `~/armor-scope-targets/<handle>/<host>-<owner>-<repo>` (or `destRoot`) for a local scan. Requires `confirmed: true`. Refuses out-of-scope URLs, non-https URLs, credentials in the URL and private hosts. Never submits. |
 
 ## Local Gitleaks scan
 
