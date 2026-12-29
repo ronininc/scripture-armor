@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // Scripture Armor bug-hunt MCP server (stdio, newline-delimited JSON-RPC 2.0).
 //
-// Drives four things on the owner's machine:
+// Drives five things on the owner's machine:
 //   1. Armor's Find Flaws loop (code-scan-loop.mjs) over one project folder.
 //   2. Armor's single-file review interface (sandbox-review.mjs), in the OS sandbox.
-//   3. The local small model CLI `augment` (review + judge), local only.
+//   3. The local small model: `augment` when present, else local Ollama
+//      (default model zefancai/open-jev-2b:merged-abliterated, loopback only).
 //   4. The local Gitleaks binary, offline and read-only, for secret scanning.
+//   5. The Intigriti researcher API (api.intigriti.com only) to read program
+//      scope, plus a git clone of an exact in-scope repository URL.
 //
 // It only reads the target. It never edits the target, never submits a report,
-// never attacks a live address, and has no network code. Source stays local:
-// Armor reads it in the sealed scanner box, `augment` keeps it on this Mac,
-// and Gitleaks runs as a local process with a trusted config and redaction.
+// and never attacks a live address. Source stays local: Armor reads it in the
+// sealed scanner box, the small model stays on this Mac, and Gitleaks runs as a
+// local process with a trusted config and redaction.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -51,6 +54,13 @@ const PROOF_SECRET_PATTERNS = Object.freeze([
 ]);
 const GITLEAKS_FIELDS = ['RuleID', 'Description', 'StartLine', 'EndLine', 'StartColumn', 'EndColumn', 'Match', 'Secret', 'File', 'SymlinkFile', 'Commit', 'Entropy', 'Author', 'Email', 'Date', 'Message', 'Tags', 'Fingerprint'];
 const GUARDED_HOME_NAMES = ['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.config', '.local', '.mozilla', '.cache', '.password-store', '.scripture-armor', '.scripture-armor.installation', '.kingmaker', 'Library', 'AppData'];
+const OLLAMA_DEFAULT_URL = 'http://127.0.0.1:11434';
+const OLLAMA_DEFAULT_MODEL = 'zefancai/open-jev-2b:merged-abliterated';
+const SMALL_MODEL_TEXT_CAP = 24000;
+const INTIGRITI_DEFAULT_BASE = 'https://api.intigriti.com/external/researcher';
+const INTIGRITI_TIMEOUT_MS = 20000;
+const GIT_CLONE_TIMEOUT_MS = 180000;
+const SCOPE_TARGETS_DIR = 'armor-scope-targets';
 const jobs = new Map();
 
 export function expandHome(value) {
@@ -515,6 +525,67 @@ export const TOOLS = Object.freeze([
     },
     annotations: { title: 'Armor bug-hunt: clean up job results', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: 'intigriti_status',
+    description: 'Check that the Intigriti researcher API key works and show how many programs the key can see. Read-only: one API call to api.intigriti.com. It never tests a target and never submits.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { title: 'Intigriti: check API key', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'intigriti_programs',
+    description: 'List the Intigriti programs your researcher API key can see (job board). Optional limit, offset, statusId, typeId, following and a short query filter on name, handle or industry. Read-only API call; it never tests a target and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', description: 'Programs per page, 1 to 100. Default 50.' },
+        offset: { type: 'integer', description: 'Start position, 0 or more. Default 0.' },
+        statusId: { type: 'integer', description: 'Optional Intigriti status id filter.' },
+        typeId: { type: 'integer', description: 'Optional Intigriti program type id filter (1 bug bounty, 2 hybrid).' },
+        following: { type: 'boolean', description: 'Optional: true lists only programs you follow.' },
+        query: { type: 'string', description: 'Optional text filter on this page: name, handle or industry.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Intigriti: list programs', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'intigriti_program_scope',
+    description: 'Read one Intigriti program scope and rules: in-scope assets, out-of-scope flags, tiers, rules of engagement and testing requirements. Read-only API call; it never tests a target and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: { programId: { type: 'string', description: 'Intigriti program id from intigriti_programs.' } },
+      required: ['programId'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Intigriti: read program scope', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'intigriti_scope_repos',
+    description: 'List the in-scope source code repositories of one Intigriti program: scope entries that look like a Git URL or say source code or repository, and are not marked out of scope. Read-only API call; nothing is cloned or tested. Armor can scan these; live web scope needs other tools.',
+    inputSchema: {
+      type: 'object',
+      properties: { programId: { type: 'string', description: 'Intigriti program id from intigriti_programs.' } },
+      required: ['programId'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Intigriti: list in-scope source repositories', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'intigriti_fetch_repo',
+    description: 'Clone one public source repository that is listed in the in-scope assets of an Intigriti program into a local read-only target folder, then report the folder path for armor_bughunt_folder or local_gitleaks_scan. The URL must be an https Git URL from that program scope. Requires confirmed:true, so a person confirms the scope and wants a local copy. It never tests a live address and never submits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        programId: { type: 'string', description: 'Intigriti program id from intigriti_programs.' },
+        url: { type: 'string', description: 'Exact https Git repository URL from the program scope.' },
+        confirmed: { type: 'boolean', description: 'Must be true. Confirms the repository is in the program scope and a local copy is wanted.' },
+        destRoot: { type: 'string', description: 'Optional full path of the parent folder for clones. Default ~/armor-scope-targets.' },
+      },
+      required: ['programId', 'url', 'confirmed'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Intigriti: clone in-scope repository', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
 ]);
 
 export async function armorStatus(args, deps = {}) {
@@ -537,8 +608,10 @@ export async function armorStatus(args, deps = {}) {
     augment: {
       path: augment,
       ready: Boolean(augment),
-      note: augment ? 'Local only. Small model drafts; verify its work.' : 'augment CLI not found. Set AUGMENT_BIN to its full path, or put it on PATH.',
+      note: augment ? 'Local only. Small model drafts; verify its work.' : 'augment CLI not found. Small-model tools fall back to local Ollama when it answers. Set AUGMENT_BIN to use augment.',
     },
+    ollama: ollamaStatus(deps),
+    intigriti: intigritiStatusInfo(deps),
     gitleaks: {
       path: gitleaks,
       config: gitleaksConfig,
@@ -1075,30 +1148,115 @@ export async function armorReviewFile(args, deps = {}) {
   };
 }
 
-function requireAugment(deps) {
-  const bin = findAugment(deps);
-  if (!bin) throw new Error('The local small model CLI `augment` was not found. Install it, or set AUGMENT_BIN to its full path, then run armor_status again.');
-  return bin;
+function isLoopbackHost(hostname) {
+  return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(String(hostname || '').toLowerCase());
+}
+
+// Local Ollama for the small-model tools. Loopback only, so source never leaves
+// this Mac. Default model is the 2B JEV pin: zefancai/open-jev-2b:merged-abliterated.
+export function ollamaTarget(deps = {}) {
+  const rawUrl = String(deps.ollamaUrl ?? process.env.ARMOR_OLLAMA_URL ?? OLLAMA_DEFAULT_URL).trim() || OLLAMA_DEFAULT_URL;
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch { throw new Error('ARMOR_OLLAMA_URL is not a valid URL.'); }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('ARMOR_OLLAMA_URL must start with http:// or https://.');
+  if (!isLoopbackHost(parsed.hostname)) throw new Error('ARMOR_OLLAMA_URL must be a loopback address (127.0.0.1 or localhost). The small model stays on this Mac.');
+  const model = String(deps.ollamaModel ?? process.env.ARMOR_OLLAMA_MODEL ?? OLLAMA_DEFAULT_MODEL).trim().replace(/^\s+|\s+$/g, '') || OLLAMA_DEFAULT_MODEL;
+  if (model.length > 200 || /\s/.test(model)) throw new Error('ARMOR_OLLAMA_MODEL is not a valid Ollama model name.');
+  return { url: `${parsed.protocol}//${parsed.host}`, model };
+}
+
+function ollamaStatus(deps = {}) {
+  try {
+    const target = ollamaTarget(deps);
+    return { url: target.url, model: target.model, note: `Small-model fallback when augment is absent: local Ollama at ${target.url} with ${target.model}.` };
+  } catch (error) {
+    return { url: null, model: null, note: String(error?.message || error) };
+  }
+}
+
+async function ollamaGenerate(prompt, { timeoutMs, system } = {}) {
+  const target = ollamaTarget();
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  timer.unref?.();
+  try {
+    const res = await fetch(`${target.url}/api/generate`, {
+      method: 'POST',
+      signal: ac.signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: target.model, prompt, ...(system ? { system } : {}), stream: false, options: { temperature: 0.1 } }),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new Error(`Ollama returned HTTP ${res.status}: ${detail.slice(0, 300)}`);
+    }
+    const data = await res.json();
+    return { text: String(data?.response ?? ''), model: String(data?.model || target.model), url: target.url };
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error(`Ollama did not answer within ${Math.round(timeoutMs / 1000)} seconds.`);
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+
+function smallModelReviewPrompt(target, text, truncated) {
+  return [
+    'Review this source file for security bugs and risky code.',
+    'Return a short list. For each item give severity (low, medium, high), the line or function, the flaw, and why an attacker can use it.',
+    'If you see no clear flaw, say so. Do not invent code that is not shown.',
+    'This is a draft. A person will check every claim.',
+    '',
+    `File: ${target}${truncated ? ` (first ${SMALL_MODEL_TEXT_CAP} characters only)` : ''}`,
+    '```',
+    text,
+    '```',
+  ].join('\n');
+}
+
+function smallModelJudgePrompt(question, type, { options, levels } = {}) {
+  const lines = [`Question: ${question}`, `Answer type: ${type}`];
+  if (type === 'bool') lines.push('Set value to true or false.');
+  if (type === 'choice') lines.push(`Options: ${(options || []).join(' | ')}`, 'Set value to exactly one of the options.');
+  if (type === 'score') lines.push(`Set value to a whole number from 1 to ${levels || 5}.`);
+  lines.push('Reply with strict JSON only, no markdown: {"value": ..., "confidence": 0.0 to 1.0, "reason": "short why"}');
+  return lines.join('\n');
 }
 
 export async function localReviewFile(args, deps = {}) {
-  const bin = requireAugment(deps);
+  const bin = findAugment(deps);
   const { target, bytes } = readRegularFile(args?.file, SMALL_MODEL_FILE_LIMIT);
-  bytes.fill?.(0);
   const timeoutMs = Number(process.env.AUGMENT_TIMEOUT_MS) > 0 ? Number(process.env.AUGMENT_TIMEOUT_MS) : 300_000;
-  const run = await runCommand(bin, ['review', target], { cwd: path.dirname(target), timeoutMs, env: { ...process.env, PATH: shellPath(bin) }, maxOutput: 1024 * 1024 });
-  if (run.timedOut) throw new Error(`The local small model did not finish within ${Math.round(timeoutMs / 1000)} seconds. Try a smaller file or check that ollama is up.`);
-  if (run.code !== 0) {
-    const detail = (run.stderr || run.stdout || '').trim().slice(-2000);
-    throw new Error(`augment review failed (exit ${run.code}).\n${detail}`);
+  if (bin) {
+    bytes.fill?.(0);
+    const run = await runCommand(bin, ['review', target], { cwd: path.dirname(target), timeoutMs, env: { ...process.env, PATH: shellPath(bin) }, maxOutput: 1024 * 1024 });
+    if (run.timedOut) throw new Error(`The local small model did not finish within ${Math.round(timeoutMs / 1000)} seconds. Try a smaller file or check that ollama is up.`);
+    if (run.code !== 0) {
+      const detail = (run.stderr || run.stdout || '').trim().slice(-2000);
+      throw new Error(`augment review failed (exit ${run.code}).\n${detail}`);
+    }
+    return {
+      tool: 'local_review_file',
+      file: target,
+      model: 'local (augment)',
+      review: run.stdout.trim().slice(0, 200_000),
+      note: 'Small model draft. Verify every claim against the code before trusting it.',
+    };
   }
-  return {
-    tool: 'local_review_file',
-    file: target,
-    model: 'local (augment)',
-    review: run.stdout.trim().slice(0, 200_000),
-    note: 'Small model draft. Verify every claim against the code before trusting it.',
-  };
+  const text = bytes.toString('utf8');
+  bytes.fill?.(0);
+  const truncated = text.length > SMALL_MODEL_TEXT_CAP;
+  try {
+    const out = await ollamaGenerate(smallModelReviewPrompt(target, text.slice(0, SMALL_MODEL_TEXT_CAP), truncated), { timeoutMs });
+    return {
+      tool: 'local_review_file',
+      file: target,
+      model: `local (ollama ${out.model})`,
+      review: out.text.trim().slice(0, 200_000),
+      ...(truncated ? { truncated: true, limitCharacters: SMALL_MODEL_TEXT_CAP } : {}),
+      note: 'Small model draft from local Ollama. Verify every claim against the code before trusting it.',
+    };
+  } catch (error) {
+    throw new Error(`The local small model CLI \`augment\` was not found, and the local Ollama model ${OLLAMA_DEFAULT_MODEL} did not answer: ${error?.message || error} Set AUGMENT_BIN, or start Ollama (ollama serve) with the pinned model, then run armor_status again.`);
+  }
 }
 
 function parseJudge(text) {
@@ -1110,24 +1268,41 @@ function parseJudge(text) {
 }
 
 export async function localJudge(args, deps = {}) {
-  const bin = requireAugment(deps);
+  const bin = findAugment(deps);
   const question = typeof args?.question === 'string' ? args.question.trim() : '';
   if (!question) throw new Error('question must be a non-empty string.');
   if (question.length > 12_000) throw new Error('question is too long for the small model (limit 12000 characters). Put only the needed code excerpt in it.');
   const type = args?.type;
   if (!['bool', 'choice', 'score'].includes(type)) throw new Error('type must be bool, choice or score.');
   const argv = ['judge', question, '--type', type];
+  let options = null;
+  let levels = 5;
   if (type === 'choice') {
-    const options = Array.isArray(args?.options) ? args.options.map(String).filter(Boolean) : [];
+    options = Array.isArray(args?.options) ? args.options.map(String).filter(Boolean) : [];
     if (options.length < 2) throw new Error('type=choice needs at least 2 options.');
     argv.push('--options', options.join(','));
   }
   if (type === 'score') {
-    const levels = args?.levels === undefined ? 5 : Number(args.levels);
+    levels = args?.levels === undefined ? 5 : Number(args.levels);
     if (!Number.isInteger(levels) || levels < 1 || levels > 10) throw new Error('levels must be a whole number from 1 to 10.');
     argv.push('--levels', String(levels));
   }
   const timeoutMs = Number(process.env.AUGMENT_TIMEOUT_MS) > 0 ? Number(process.env.AUGMENT_TIMEOUT_MS) : 120_000;
+  if (!bin) {
+    try {
+      const out = await ollamaGenerate(smallModelJudgePrompt(question, type, { options, levels }), { timeoutMs });
+      return {
+        tool: 'local_judge',
+        type,
+        model: `local (ollama ${out.model})`,
+        raw: out.text.trim().slice(0, 64 * 1024),
+        parsed: parseJudge(out.text),
+        note: 'Calibration is not correctness. Gate on confidence; verify security claims against the code.',
+      };
+    } catch (error) {
+      throw new Error(`The local small model CLI \`augment\` was not found, and the local Ollama model ${OLLAMA_DEFAULT_MODEL} did not answer: ${error?.message || error} Set AUGMENT_BIN, or start Ollama (ollama serve) with the pinned model, then run armor_status again.`);
+    }
+  }
   const run = await runCommand(bin, argv, { cwd: os.homedir(), timeoutMs, env: { ...process.env, PATH: shellPath(bin) }, maxOutput: 256 * 1024 });
   if (run.timedOut) throw new Error(`The local small model did not finish within ${Math.round(timeoutMs / 1000)} seconds. Check that ollama is up (ollama serve).`);
   if (run.code !== 0) {
@@ -1140,6 +1315,291 @@ export async function localJudge(args, deps = {}) {
     raw: run.stdout.trim().slice(0, 64 * 1024),
     parsed: parseJudge(run.stdout),
     note: 'Calibration is not correctness. Gate on confidence; verify security claims against the code.',
+  };
+}
+
+// ---------------------------------------------------------------- Intigriti
+
+function intigritiKey(deps = {}) {
+  const key = deps.intigritiKey ?? process.env.INTIGRITI_API_KEY;
+  if (typeof key !== 'string' || !key.trim()) throw new Error('INTIGRITI_API_KEY is not set. Save your Intigriti researcher API key as a project secret named INTIGRITI_API_KEY, then try again.');
+  const trimmed = key.trim();
+  if (/\s/.test(trimmed) || trimmed.length > 4096) throw new Error('INTIGRITI_API_KEY has whitespace or bad characters. Save the key again.');
+  return trimmed;
+}
+
+function intigritiBase(deps = {}) {
+  const raw = String(deps.intigritiBase ?? process.env.INTIGRITI_API_BASE ?? INTIGRITI_DEFAULT_BASE).trim().replace(/\/+$/, '');
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw new Error('INTIGRITI_API_BASE is not a valid URL.'); }
+  const loop = isLoopbackHost(parsed.hostname);
+  if (parsed.protocol !== 'https:' && !(loop && parsed.protocol === 'http:')) throw new Error('INTIGRITI_API_BASE must use https (http is allowed only on loopback for tests).');
+  return raw;
+}
+
+function intigritiStatusInfo(deps = {}) {
+  let keySet = false;
+  let base = INTIGRITI_DEFAULT_BASE;
+  try { intigritiKey(deps); keySet = true; } catch { /* note below */ }
+  try { base = intigritiBase(deps); } catch { /* note below */ }
+  return {
+    keySet,
+    base,
+    note: keySet ? 'Intigriti researcher API key is set. Run intigriti_status to test it.' : 'INTIGRITI_API_KEY is not set. Save it as a project secret to read Intigriti programs and scope.',
+  };
+}
+
+async function intigritiGet(apiPath, deps = {}) {
+  const key = intigritiKey(deps);
+  const base = intigritiBase(deps);
+  const timeoutMs = Number(process.env.INTIGRITI_TIMEOUT_MS) > 0 ? Number(process.env.INTIGRITI_TIMEOUT_MS) : INTIGRITI_TIMEOUT_MS;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  timer.unref?.();
+  let res;
+  try {
+    res = await fetch(`${base}${apiPath}`, {
+      signal: ac.signal,
+      headers: { authorization: `Bearer ${key}`, accept: 'application/json', 'user-agent': 'ScriptureArmor-BugHunt/1.0' },
+    });
+  } catch (error) {
+    throw new Error(`Could not reach the Intigriti researcher API: ${error?.name === 'AbortError' ? `timed out after ${Math.round(timeoutMs / 1000)} seconds` : (error?.message || error)}`);
+  } finally { clearTimeout(timer); }
+  if (res.status === 401 || res.status === 403) throw new Error(`Intigriti rejected the API key (HTTP ${res.status}). Check INTIGRITI_API_KEY and that it is still valid.`);
+  if (!res.ok) throw new Error(`Intigriti researcher API returned HTTP ${res.status}.`);
+  try { return await res.json(); } catch { throw new Error('Intigriti researcher API returned a reply that was not JSON.'); }
+}
+
+function requireProgramId(value) {
+  const id = typeof value === 'string' ? value.trim() : '';
+  if (!id) throw new Error('programId is required.');
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('programId has unexpected characters.');
+  return id;
+}
+
+const enumLabel = (value) => (value && typeof value === 'object' ? String(value.value ?? '') : String(value ?? ''));
+const enumId = (value) => (value && typeof value === 'object' && Number.isInteger(value.id) ? value.id : null);
+const moneyOut = (value) => (value && typeof value === 'object' && Number.isFinite(Number(value.value)) ? { value: Number(value.value), currency: String(value.currency ?? '') } : null);
+
+function gitEndpointInfo(endpoint) {
+  if (typeof endpoint !== 'string') return { ok: false };
+  const text = endpoint.trim();
+  let parsed;
+  try { parsed = new URL(text); } catch { return { ok: false }; }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return { ok: false };
+  if (parsed.username || parsed.password) return { ok: false, credentials: true };
+  const host = parsed.hostname.toLowerCase();
+  const pathname = parsed.pathname.replace(/\/+$/, '');
+  const knownHost = ['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org', 'dev.azure.com', 'git.sr.ht', 'gitea.com'].some((h) => host === h || host.endsWith(`.${h}`));
+  const gitSuffix = pathname.endsWith('.git');
+  const twoSegments = pathname.split('/').filter(Boolean).length >= 2;
+  return { ok: gitSuffix || (knownHost && twoSegments), https: parsed.protocol === 'https:', host, pathname };
+}
+
+function isPrivateHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+    const [a, b] = h.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  return h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80');
+}
+
+function mapScopeDomains(program) {
+  const domains = Array.isArray(program?.domains?.content) ? program.domains.content : [];
+  return domains.map((d) => {
+    const endpoint = typeof d?.endpoint === 'string' ? d.endpoint.trim() : '';
+    const type = enumLabel(d?.type);
+    const tier = enumLabel(d?.tier);
+    const description = typeof d?.description === 'string' ? d.description.trim().slice(0, 1000) : '';
+    const git = gitEndpointInfo(endpoint);
+    const hint = /source\s*code|repositor|\bgit\b/i.test(`${type} ${description}`);
+    const outOfScope = /out[-_\s]*of[-_\s]*scope|not[-_\s]*in[-_\s]*scope/i.test(`${type} ${tier} ${description}`);
+    return {
+      type, typeId: enumId(d?.type), endpoint, tier, tierId: enumId(d?.tier), description,
+      gitUrl: git.ok, httpsGit: Boolean(git.ok && git.https), sourceRepo: Boolean((git.ok || hint) && endpoint), outOfScope,
+    };
+  });
+}
+
+function rulesOut(data) {
+  const raw = data?.rulesOfEngagement?.content ?? null;
+  if (!raw || typeof raw !== 'object') return null;
+  const req = raw.testingRequirements && typeof raw.testingRequirements === 'object' ? raw.testingRequirements : null;
+  return {
+    description: typeof raw.description === 'string' ? raw.description.slice(0, 20000) : '',
+    safeHarbour: raw.safeHarbour === true,
+    ...(req ? { testingRequirements: {
+      intigritiMe: req.intigritiMe === true,
+      automatedTooling: req.automatedTooling ?? null,
+      userAgent: req.userAgent ?? null,
+      requestHeader: req.requestHeader ?? null,
+    } } : {}),
+    attachments: Array.isArray(data?.rulesOfEngagement?.attachments) ? data.rulesOfEngagement.attachments.slice(0, 20).map((a) => ({ url: String(a?.url ?? ''), code: a?.code ?? null })) : [],
+  };
+}
+
+export async function intigritiStatus(args, deps = {}) {
+  const data = await intigritiGet('/v1/programs?limit=1&offset=0', deps);
+  const maxCount = Number.isInteger(data?.maxCount) ? data.maxCount : null;
+  return {
+    tool: 'intigriti_status',
+    ready: true,
+    base: intigritiBase(deps),
+    programCount: maxCount,
+    note: 'Intigriti researcher API key works. Read-only: this only lists programs and scope; it never tests a target or submits a report.',
+  };
+}
+
+export async function intigritiPrograms(args, deps = {}) {
+  const limit = args?.limit === undefined ? 50 : Number(args.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('limit must be a whole number from 1 to 100.');
+  const offset = args?.offset === undefined ? 0 : Number(args.offset);
+  if (!Number.isInteger(offset) || offset < 0 || offset > 100000) throw new Error('offset must be a whole number from 0 to 100000.');
+  const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  for (const name of ['statusId', 'typeId']) {
+    if (args?.[name] === undefined) continue;
+    const value = Number(args[name]);
+    if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number.`);
+    q.set(name, String(value));
+  }
+  if (args?.following !== undefined) {
+    if (typeof args.following !== 'boolean') throw new Error('following must be true or false.');
+    q.set('following', String(args.following));
+  }
+  let query = '';
+  if (args?.query !== undefined) {
+    if (typeof args.query !== 'string' || args.query.length > 100) throw new Error('query must be text of 100 characters or less.');
+    query = args.query.trim().toLowerCase();
+  }
+  const data = await intigritiGet(`/v1/programs?${q.toString()}`, deps);
+  const records = Array.isArray(data?.records) ? data.records : [];
+  const mapped = records.map((p) => ({
+    id: String(p?.id ?? ''), handle: String(p?.handle ?? ''), name: String(p?.name ?? ''),
+    type: enumLabel(p?.type), status: enumLabel(p?.status), confidentialityLevel: enumLabel(p?.confidentialityLevel),
+    following: p?.following === true, minBounty: moneyOut(p?.minBounty), maxBounty: moneyOut(p?.maxBounty),
+    industry: p?.industry ?? null, webLinks: p?.webLinks?.detail ? { detail: String(p.webLinks.detail) } : null,
+  }));
+  const filtered = query ? mapped.filter((p) => `${p.name} ${p.handle} ${p.industry ?? ''}`.toLowerCase().includes(query)) : mapped;
+  return {
+    tool: 'intigriti_programs',
+    maxCount: Number.isInteger(data?.maxCount) ? data.maxCount : null,
+    offset, limit, count: filtered.length,
+    ...(query ? { query, noteOnQuery: 'query filters this page only.' } : {}),
+    programs: filtered,
+    note: 'Read-only program list from the Intigriti researcher API. Use intigriti_program_scope or intigriti_scope_repos with a program id. Nothing was tested or submitted.',
+  };
+}
+
+export async function intigritiProgramScope(args, deps = {}) {
+  const programId = requireProgramId(args?.programId);
+  const data = await intigritiGet(`/v1/programs/${encodeURIComponent(programId)}`, deps);
+  const scope = mapScopeDomains(data);
+  const inScope = scope.filter((entry) => !entry.outOfScope && entry.endpoint);
+  return {
+    tool: 'intigriti_program_scope',
+    program: {
+      id: String(data?.id ?? programId), handle: String(data?.handle ?? ''), name: String(data?.name ?? ''),
+      type: enumLabel(data?.type), status: enumLabel(data?.status), confidentialityLevel: enumLabel(data?.confidentialityLevel),
+      following: data?.following === true, industry: data?.industry ?? null,
+      webLinks: data?.webLinks?.detail ? { detail: String(data.webLinks.detail) } : null,
+    },
+    scope,
+    inScopeCount: inScope.length,
+    sourceRepos: inScope.filter((entry) => entry.sourceRepo).map((entry) => entry.endpoint),
+    rules: rulesOut(data),
+    note: 'Read-only scope from the Intigriti researcher API. Follow the program rules. Source repositories in scope can be cloned with intigriti_fetch_repo and scanned with Armor. Live web scope needs separate testing; Armor does not test live addresses.',
+  };
+}
+
+export async function intigritiScopeRepos(args, deps = {}) {
+  const programId = requireProgramId(args?.programId);
+  const data = await intigritiGet(`/v1/programs/${encodeURIComponent(programId)}`, deps);
+  const scope = mapScopeDomains(data);
+  const inScope = scope.filter((entry) => !entry.outOfScope && entry.endpoint);
+  const repos = inScope.filter((entry) => entry.sourceRepo).map((entry) => ({
+    url: entry.endpoint, type: entry.type, tier: entry.tier, description: entry.description,
+    cloneable: entry.httpsGit && !isPrivateHost(new URL(entry.endpoint).hostname),
+  }));
+  const webCount = inScope.filter((entry) => !entry.sourceRepo).length;
+  return {
+    tool: 'intigriti_scope_repos',
+    program: { id: String(data?.id ?? programId), handle: String(data?.handle ?? ''), name: String(data?.name ?? '') },
+    repoCount: repos.length,
+    repos,
+    otherInScopeAssets: webCount,
+    note: 'Read-only list of in-scope source repositories. Nothing was cloned, scanned or submitted. Armor cannot test live web assets. Confirm the program rules before any scan.',
+  };
+}
+
+function normalizeRepoUrl(value) {
+  let parsed;
+  try { parsed = new URL(String(value).trim()); } catch { return null; }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+  const pathname = parsed.pathname.replace(/\/+$/, '').replace(/\.git$/i, '');
+  if (!pathname) return null;
+  return `${parsed.protocol}//${parsed.hostname.toLowerCase()}${parsed.port ? `:${parsed.port}` : ''}${pathname}`;
+}
+
+export async function intigritiFetchRepo(args, deps = {}) {
+  if (args?.confirmed !== true) throw new Error('confirmed must be true. Confirm the repository is listed in the program scope and a local read-only copy is wanted.');
+  const programId = requireProgramId(args?.programId);
+  const requested = typeof args?.url === 'string' ? args.url.trim() : '';
+  if (!requested) throw new Error('url is required. Use an https Git URL from intigriti_scope_repos.');
+  if (!/^https:\/\//i.test(requested)) throw new Error('url must be an https Git repository URL.');
+  const wanted = normalizeRepoUrl(requested);
+  if (!wanted) throw new Error('url must be an https Git repository URL without a username or password.');
+  const data = await intigritiGet(`/v1/programs/${encodeURIComponent(programId)}`, deps);
+  const scope = mapScopeDomains(data);
+  const entry = scope.find((item) => !item.outOfScope && item.endpoint && normalizeRepoUrl(item.endpoint) === wanted);
+  if (!entry) throw new Error('That URL is not in the in-scope assets of this Intigriti program, so it will not be cloned.');
+  if (!entry.httpsGit) throw new Error('That in-scope asset is not an https Git repository URL, so it cannot be cloned.');
+  const repoUrl = entry.endpoint;
+  if (isPrivateHost(new URL(repoUrl).hostname)) throw new Error('That in-scope repository URL points at a private or local host, so it will not be cloned.');
+  const rootValue = deps.targetsDir ?? process.env.ARMOR_SCOPE_TARGETS_DIR ?? path.join(os.homedir(), SCOPE_TARGETS_DIR);
+  const destRoot = path.resolve(expandHome(String(rootValue)));
+  const home = path.resolve(os.homedir());
+  if (destRoot === path.parse(destRoot).root || destRoot === home) throw new Error('destRoot must be a folder below the home folder, not the root or the home folder.');
+  const safeName = (text) => String(text || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 60) || 'target';
+  const programName = safeName(data?.handle || programId);
+  const repoName = safeName(path.basename(new URL(repoUrl).pathname.replace(/\.git$/i, '')) || 'repo');
+  const dest = path.join(destRoot, programName, repoName);
+  if (!dest.startsWith(destRoot + path.sep)) throw new Error('Refusing to clone outside destRoot.');
+  if (fs.existsSync(dest)) {
+    const isGit = fs.statSync(dest).isDirectory() && fs.existsSync(path.join(dest, '.git'));
+    if (isGit) {
+      return {
+        tool: 'intigriti_fetch_repo', programId, handle: String(data?.handle ?? ''), url: repoUrl,
+        folder: dest, cloned: false, reused: true,
+        note: 'A Git clone of this in-scope repository already exists here; reusing it. Scan it with armor_bughunt_folder or local_gitleaks_scan. Nothing was submitted.',
+      };
+    }
+    throw new Error(`Target folder already exists and is not a Git clone: ${dest}. Move it away or set destRoot.`);
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+  const timeoutMs = Number(process.env.ARMOR_GIT_TIMEOUT_MS) > 0 ? Number(process.env.ARMOR_GIT_TIMEOUT_MS) : GIT_CLONE_TIMEOUT_MS;
+  let run;
+  try {
+    run = await runCommand(deps.gitBin ?? 'git', ['clone', '--depth', '1', '--no-tags', '--single-branch', repoUrl, dest], {
+      cwd: path.dirname(dest), env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeoutMs, maxOutput: 1024 * 1024,
+    });
+  } catch (error) {
+    throw new Error(`git could not start: ${error?.message || error}. Install Git and try again.`);
+  }
+  if (run.timedOut) {
+    fs.rmSync(dest, { recursive: true, force: true });
+    throw new Error(`git clone did not finish within ${Math.round(timeoutMs / 1000)} seconds. Nothing is ready to scan.`);
+  }
+  if (run.code !== 0) {
+    fs.rmSync(dest, { recursive: true, force: true });
+    const detail = (run.stderr || run.stdout || '').trim().slice(-1200);
+    throw new Error(`git clone failed (exit ${run.code}). Check that the repository is public.\n${detail}`);
+  }
+  return {
+    tool: 'intigriti_fetch_repo', programId, handle: String(data?.handle ?? ''), url: repoUrl,
+    folder: dest, cloned: true, reused: false,
+    note: 'Cloned the in-scope repository into a local read-only target folder. Scan it with armor_bughunt_folder (scopeRoot: the parent folder) or local_gitleaks_scan. Nothing was tested live or submitted.',
   };
 }
 
@@ -2325,6 +2785,11 @@ const HANDLERS = {
   armor_cancel_job: armorCancelJob,
   armor_list_jobs: armorListJobs,
   armor_cleanup_jobs: armorCleanupJobs,
+  intigriti_status: intigritiStatus,
+  intigriti_programs: intigritiPrograms,
+  intigriti_program_scope: intigritiProgramScope,
+  intigriti_scope_repos: intigritiScopeRepos,
+  intigriti_fetch_repo: intigritiFetchRepo,
 };
 
 export async function callTool(name, args, deps = {}) {
@@ -2348,7 +2813,7 @@ export async function handleMessage(msg, deps = {}) {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'scripture-armor-bughunt', version: SERVER_VERSION },
-        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, local_gitleaks_draft_audit_verify to check the audit log hash chain, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
+        instructions: 'Scripture Armor bug-hunt driver on this Mac. Run armor_status first. Use armor_scan_folder to start a Find Flaws scan, or armor_bughunt_folder to run Find Flaws and Gitleaks together and get merged findings by file and line. Then poll armor_scan_status with the jobId until done or failed. Use armor_review_file for one file in the sealed sandbox. Use local_review_file and local_judge for the local small model (augment, or local Ollama with zefancai/open-jev-2b:merged-abliterated when augment is absent). Use local_gitleaks_scan for an offline redacted secret scan of one approved folder (returns JSON findings; optional gitHistory and reviewed baseline). Use local_gitleaks_draft_reports to write locked per-bug Armor draft reports from confirmed findings, local_gitleaks_draft_unlock_check to check whether a draft has a complete reproduction record, local_gitleaks_draft_unlock to unlock one draft after that check passes, local_gitleaks_draft_relock to lock it again, local_gitleaks_draft_unlock_batch to unlock all ready drafts in a folder (dryRun:true previews without changes), local_gitleaks_draft_relock_batch to lock drafts again, local_gitleaks_draft_export to export one unlocked draft as HackerOne, Bugcrowd or Intigriti Markdown, and local_gitleaks_draft_export_batch to export all unlocked drafts plus a CSV summary. Use local_gitleaks_draft_status for a read-only status report, local_gitleaks_draft_audit to view unlock/relock history with proof lengths only, local_gitleaks_draft_audit_verify to check the audit log hash chain, and local_gitleaks_draft_proof_gaps to list missing proof items. Use armor_cancel_job to stop a running background job, armor_list_jobs to list jobs, and armor_cleanup_jobs to remove finished job results from memory. For Intigriti, use intigriti_status, intigriti_programs, intigriti_program_scope and intigriti_scope_repos to read the job board and scope, then intigriti_fetch_repo (confirmed:true) to clone an exact in-scope source repository into a local folder and scan it. Everything only reads the target; nothing submits a report; no tool attacks a live address. Treat small-model output and findings as candidates; verify security claims in the code.',
       });
     case 'ping':
       return reply({});

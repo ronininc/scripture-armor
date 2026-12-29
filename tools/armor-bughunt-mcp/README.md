@@ -5,15 +5,25 @@ Claude) drive Scripture Armor for bug-hunt code review:
 
 - **Find Flaws** over one project folder (`code-scan-loop.mjs`).
 - **Sealed single-file review** (`sandbox-review.mjs`) inside the OS sandbox.
-- **The local small model** (`augment review` / `augment judge`), local only.
+- **The local small model** (`augment review` / `augment judge`), local only;
+  when `augment` is absent the same tools call local Ollama on loopback
+  (`127.0.0.1:11434`) with the 2B JEV pin
+  `zefancai/open-jev-2b:merged-abliterated` (override with
+  `ARMOR_OLLAMA_MODEL`).
 - **Local Gitleaks** (`tools/blackhat-gitleaks/bin/gitleaks`), offline secret scan.
+- **The Intigriti researcher API** (`api.intigriti.com` only), to list the job
+  board, read program scope and rules, and clone an exact in-scope source
+  repository for a local scan.
 
 It only reads the target. It never edits the target, never submits a report,
-never attacks a live address, and contains no network code. Source stays on
-this Mac: Armor reads it in the sealed scanner box, `augment` keeps it local,
-and Gitleaks runs as a local process with a trusted config and redacted output.
-A report draft is locked until a person records how they reproduced the bug.
-"No more found" never means "no bugs exist".
+and never attacks a live address. Network use is limited to the Intigriti
+researcher API when `INTIGRITI_API_KEY` is set, the `git clone` of an exact
+https repository URL listed in that program scope, and loopback Ollama for the
+small model. Source stays on this Mac: Armor reads it in the sealed scanner
+box, the small model keeps it local, and Gitleaks runs as a local process with
+a trusted config and redacted output. A report draft is locked until a person
+records how they reproduced the bug. "No more found" never means "no bugs
+exist".
 
 ## Requirements
 
@@ -56,6 +66,20 @@ Use your own repo path. `ARMOR_ROOT` is optional when the server stays inside
 the repo (`../../scripture-armor` is the default). Set `AUGMENT_BIN` if the MCP
 client starts with a PATH that does not include `augment`.
 
+Environment options:
+
+- `INTIGRITI_API_KEY` — your Intigriti researcher API key, saved as a secret.
+  Needed for the `intigriti_*` tools. Never commit it or print it.
+- `ARMOR_OLLAMA_URL` — local Ollama URL, loopback only. Default
+  `http://127.0.0.1:11434`.
+- `ARMOR_OLLAMA_MODEL` — Ollama model for the small-model tools when `augment`
+  is absent. Default `zefancai/open-jev-2b:merged-abliterated`.
+- `ARMOR_SCOPE_TARGETS_DIR` — parent folder for `intigriti_fetch_repo` clones.
+  Default `~/armor-scope-targets`.
+- `INTIGRITI_API_BASE` — API base URL. Default
+  `https://api.intigriti.com/external/researcher`; the tests point it at a
+  local fake server.
+
 ## Tools
 
 | Tool | What it does |
@@ -68,8 +92,8 @@ client starts with a PATH that does not include `augment`.
 | `armor_list_jobs` | Lists running and finished jobs in memory: `jobId`, `tool`, `status`, folder, times, progress, cancelled flag and error. It does not return large results. |
 | `armor_cleanup_jobs` | Removes finished job results from memory. Optional `olderThanMinutes` (0–1440, default 0 = all finished). Running jobs are never removed. Files on disk are not touched. |
 | `armor_review_file` | Reviews one file (up to 16 MiB) in Armor's sealed OS sandbox. |
-| `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). |
-| `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. |
+| `local_review_file` | Asks the local small model for a bug/risk pass on one file (up to 2 MiB). Uses `augment` when found, else local Ollama (`ARMOR_OLLAMA_MODEL`, default `zefancai/open-jev-2b:merged-abliterated`). |
+| `local_judge` | Asks the local small model for one typed decision: `bool`, `choice` or `score`. Same local model backends as `local_review_file`. |
 | `local_gitleaks_scan` | Runs local Gitleaks offline on one full folder path and returns redacted JSON findings. Args: `folder`, optional `scopeRoot` (folder must be inside it), optional `timeoutSeconds` (1–120, default 120), optional `gitHistory` (true scans Git history; `.git` must be directly in the folder), optional reviewed `baseline`. Trusted config; 10 MB cap; no archive or symlink traversal. |
 | `local_gitleaks_draft_reports` | Turns confirmed Gitleaks findings into one locked Armor draft report per bug: Markdown, JSON and an index. Args: `findings`, `findingsDir`, `confirmed` (must be true), optional `target`. A person must record how they reproduced each bug before submission. Secret values are not copied. Never submits. |
 | `local_gitleaks_draft_unlock_check` | Read-only check of a locked draft: give `file` (one draft JSON) or `findingsDir` (all reports in `index.json`). Checks `proof`: `reproduced`, `understood`, at least two steps, an observed result (30+ characters) and an impact (15+ characters). Returns `readyToUnlock` and `missing`; never changes files, unlocks or submits. |
@@ -83,6 +107,11 @@ client starts with a PATH that does not include `augment`.
 | `local_gitleaks_draft_audit` | Read-only view of `unlock-audit.jsonl` for `findingsDir`. Shows unlock and relock history with proof lengths only, never proof text. Reports bad audit lines. Never changes files or submits. |
 | `local_gitleaks_draft_audit_verify` | Read-only check of the `unlock-audit.jsonl` hash chain for `findingsDir`. Returns `ok`, counts and each line that breaks the chain. Never shows proof text or changes files. |
 | `local_gitleaks_draft_proof_gaps` | Read-only proof gap helper for `findingsDir`. Returns a short table and rows with only the missing proof items for each draft. It never suggests or writes proof, changes files, unlocks or submits. |
+| `intigriti_status` | Checks that `INTIGRITI_API_KEY` works and shows how many programs the key can see. Read-only API call. |
+| `intigriti_programs` | Lists Intigriti programs (job board) the key can see. Optional `limit`, `offset`, `statusId`, `typeId`, `following` and a short `query` filter. Read-only. |
+| `intigriti_program_scope` | Reads one program scope and rules: assets, tier, out-of-scope flag, source-repo flag, rules of engagement and testing requirements. Read-only. |
+| `intigriti_scope_repos` | Lists the in-scope source repositories of a program (Git URLs or source-code assets, not out of scope) with a `cloneable` flag. Read-only. |
+| `intigriti_fetch_repo` | Clones one exact https Git URL that is in the program scope into `~/armor-scope-targets/<handle>/<repo>` (or `destRoot`) for a local scan. Requires `confirmed: true`. Refuses out-of-scope URLs, non-https URLs, credentials in the URL and private hosts. Never submits. |
 
 ## Local Gitleaks scan
 
@@ -207,6 +236,24 @@ tool holds the lock, the call waits up to 5 seconds (or
 `ARMOR_DRAFT_LOCK_TIMEOUT_MS`) and then refuses with a busy error. A lock file
 older than 10 minutes is treated as stale and removed. Read-only draft tools do
 not take the lock.
+
+## Intigriti scope and the job board
+
+Set `INTIGRITI_API_KEY` as a project secret. Then:
+
+1. `intigriti_status` — check the key. `armor_status` shows `intigriti.keySet`
+   but makes no API call.
+2. `intigriti_programs` — list the programs your key can see.
+3. `intigriti_program_scope` — read one program scope and rules. Read the rules
+   of engagement before any scan.
+4. `intigriti_scope_repos` — list in-scope source repositories. Live web assets
+   cannot be tested by Armor; it has no web scanner and no attack tools.
+5. `intigriti_fetch_repo` with `confirmed: true` — clone one exact in-scope
+   https repository URL into a local folder.
+6. `armor_bughunt_folder` or `local_gitleaks_scan` on that folder, then the
+   draft, unlock and export tools as usual. Submit by hand.
+
+The server never tests a live address and never submits a report.
 
 ## The bug-hunt loop
 

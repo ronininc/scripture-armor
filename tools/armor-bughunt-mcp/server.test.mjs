@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -84,14 +85,14 @@ function startServer(env) {
   return { rpc, call, stop, child };
 }
 
-test('initialize, ping and tools/list expose the twenty-two bug-hunt tools', async () => {
+test('initialize, ping and tools/list expose the bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
   try {
     const init = await s.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.equal(init.result.serverInfo.name, 'scripture-armor-bughunt');
     assert.deepEqual((await s.rpc('ping', {})).result, {});
     const list = await s.rpc('tools/list', {});
-    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_cleanup_jobs', 'armor_list_jobs', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_audit_verify', 'local_gitleaks_draft_export', 'local_gitleaks_draft_export_batch', 'local_gitleaks_draft_proof_gaps', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_relock_batch', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_status', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_batch', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
+    assert.deepEqual(list.result.tools.map((t) => t.name).sort(), ['armor_bughunt_folder', 'armor_cancel_job', 'armor_cleanup_jobs', 'armor_list_jobs', 'armor_review_file', 'armor_scan_folder', 'armor_scan_status', 'armor_status', 'intigriti_fetch_repo', 'intigriti_program_scope', 'intigriti_programs', 'intigriti_scope_repos', 'intigriti_status', 'local_gitleaks_draft_audit', 'local_gitleaks_draft_audit_verify', 'local_gitleaks_draft_export', 'local_gitleaks_draft_export_batch', 'local_gitleaks_draft_proof_gaps', 'local_gitleaks_draft_relock', 'local_gitleaks_draft_relock_batch', 'local_gitleaks_draft_reports', 'local_gitleaks_draft_status', 'local_gitleaks_draft_unlock', 'local_gitleaks_draft_unlock_batch', 'local_gitleaks_draft_unlock_check', 'local_gitleaks_scan', 'local_judge', 'local_review_file']);
     const scan = list.result.tools.find((t) => t.name === 'armor_scan_folder');
     assert.deepEqual(scan.inputSchema.required, ['folder']);
     assert.match(scan.description, /background job/);
@@ -1684,6 +1685,114 @@ test('armor_cancel_job stops a running job and reports cancelled', async () => {
     assert.equal((await s.call('armor_cancel_job', {})).isError, true);
     assert.match((await s.call('armor_cancel_job', { jobId: 'nope' })).text, /No scan job/);
   } finally { await s.stop(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(target, { recursive: true, force: true }); }
+});
+
+function fakeIntigriti() {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ url: req.url, auth: req.headers.authorization || '', ua: req.headers['user-agent'] || '' });
+    const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (req.headers.authorization !== 'Bearer test-intigriti-key') return send(401, { message: 'unauthorized' });
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const base = '/external/researcher/v1/programs';
+    if (u.pathname === base) return send(200, {
+      maxCount: 2,
+      records: [
+        { id: '11111111-1111-1111-1111-111111111111', handle: 'acme', name: 'Acme Shop', following: true, minBounty: { value: 100, currency: 'EUR' }, maxBounty: { value: 5000, currency: 'EUR' }, confidentialityLevel: { id: 1, value: 'Public' }, status: { id: 1, value: 'Open' }, type: { id: 1, value: 'Bug bounty' }, webLinks: { detail: 'https://example.test/acme' }, industry: 'Software' },
+        { id: '22222222-2222-2222-2222-222222222222', handle: 'beta', name: 'Beta Bank', following: false, minBounty: { value: 50, currency: 'EUR' }, maxBounty: { value: 900, currency: 'EUR' }, confidentialityLevel: { id: 2, value: 'Private' }, status: { id: 1, value: 'Open' }, type: { id: 2, value: 'Hybrid' }, webLinks: { detail: 'https://example.test/beta' }, industry: 'Finance' },
+      ],
+    });
+    if (u.pathname === `${base}/11111111-1111-1111-1111-111111111111`) return send(200, {
+      id: '11111111-1111-1111-1111-111111111111', handle: 'acme', name: 'Acme Shop', following: true,
+      confidentialityLevel: { id: 1, value: 'Public' }, status: { id: 1, value: 'Open' }, type: { id: 1, value: 'Bug bounty' }, industry: 'Software', webLinks: { detail: 'https://example.test/acme' },
+      domains: { id: 'v1', createdAt: 1, content: [
+        { id: 'd1', type: { id: 1, value: 'Web' }, endpoint: 'https://shop.acme.example', tier: { id: 1, value: 'Tier 1' }, description: 'Storefront', requiredSkills: [] },
+        { id: 'd2', type: { id: 2, value: 'Source code' }, endpoint: 'https://github.com/acme/shop', tier: { id: 1, value: 'Tier 1' }, description: 'Web shop source repository', requiredSkills: [] },
+        { id: 'd3', type: { id: 3, value: 'Out of scope' }, endpoint: 'https://github.com/acme/old', tier: { id: 1, value: 'Tier 1' }, description: 'Retired repo', requiredSkills: [] },
+      ] },
+      rulesOfEngagement: { id: 'r1', createdAt: 1, content: { description: 'Stay in scope. No automated scanning of production.', safeHarbour: true, testingRequirements: { intigritiMe: false, automatedTooling: null, userAgent: null, requestHeader: 'X-Intigriti-Username' } }, attachments: [] },
+    });
+    return send(404, { message: 'not found' });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, seen, port: server.address().port })));
+}
+
+test('intigriti tools read programs and scope with the researcher key and refuse unsafe clones', async () => {
+  const ig = await fakeIntigriti();
+  const base = `http://127.0.0.1:${ig.port}/external/researcher`;
+  const noKey = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_API_KEY: '', INTIGRITI_API_BASE: base });
+  try {
+    const r = await noKey.call('intigriti_status', {});
+    assert.equal(r.isError, true);
+    assert.match(r.text, /INTIGRITI_API_KEY is not set/);
+  } finally { await noKey.stop(); }
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_API_KEY: 'test-intigriti-key', INTIGRITI_API_BASE: base });
+  try {
+    const status = await s.call('intigriti_status', {});
+    assert.equal(status.isError, false, status.text);
+    assert.equal(status.json.ready, true);
+    assert.equal(status.json.programCount, 2);
+    const programs = await s.call('intigriti_programs', { query: 'acme' });
+    assert.equal(programs.isError, false, programs.text);
+    assert.equal(programs.json.count, 1);
+    assert.equal(programs.json.programs[0].handle, 'acme');
+    assert.equal(programs.json.programs[0].maxBounty.value, 5000);
+    const scope = await s.call('intigriti_program_scope', { programId: '11111111-1111-1111-1111-111111111111' });
+    assert.equal(scope.isError, false, scope.text);
+    assert.equal(scope.json.scope.length, 3);
+    assert.deepEqual(scope.json.sourceRepos, ['https://github.com/acme/shop']);
+    assert.equal(scope.json.rules.safeHarbour, true);
+    assert.match(scope.json.rules.description, /Stay in scope/);
+    const repos = await s.call('intigriti_scope_repos', { programId: '11111111-1111-1111-1111-111111111111' });
+    assert.equal(repos.isError, false, repos.text);
+    assert.equal(repos.json.repoCount, 1);
+    assert.equal(repos.json.repos[0].url, 'https://github.com/acme/shop');
+    assert.equal(repos.json.repos[0].cloneable, true);
+    assert.equal(repos.json.otherInScopeAssets, 1);
+    const noConfirm = await s.call('intigriti_fetch_repo', { programId: '11111111-1111-1111-1111-111111111111', url: 'https://github.com/acme/shop' });
+    assert.equal(noConfirm.isError, true);
+    assert.match(noConfirm.text, /confirmed must be true/);
+    const outside = await s.call('intigriti_fetch_repo', { programId: '11111111-1111-1111-1111-111111111111', url: 'https://github.com/acme/old', confirmed: true });
+    assert.equal(outside.isError, true);
+    assert.match(outside.text, /not in the in-scope assets/);
+    const notHttps = await s.call('intigriti_fetch_repo', { programId: '11111111-1111-1111-1111-111111111111', url: 'http://github.com/acme/shop', confirmed: true });
+    assert.equal(notHttps.isError, true);
+    assert.match(notHttps.text, /https/);
+    assert.ok(ig.seen.every((row) => row.auth === 'Bearer test-intigriti-key'));
+    assert.ok(ig.seen.every((row) => !row.url.includes('test-intigriti-key')));
+  } finally { await s.stop(); ig.server.close(); }
+});
+
+test('small-model tools use local Ollama with the 2B JEV pin when augment is absent', async () => {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      seen.push({ url: req.url, body: JSON.parse(body) });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ model: 'zefancai/open-jev-2b:merged-abliterated', response: '{"value": true, "confidence": 0.8, "reason": "test"}' }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const dir = tempDir('armor-mcp-ollama-');
+  const file = path.join(dir, 'app.mjs');
+  fs.writeFileSync(file, 'export function f(x) { return eval(x); }\n');
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, AUGMENT_BIN: '', PATH: '/nonexistent', ARMOR_OLLAMA_URL: `http://127.0.0.1:${server.address().port}` });
+  try {
+    const judge = await s.call('local_judge', { question: 'Is eval unsafe here?', type: 'bool' });
+    assert.equal(judge.isError, false, judge.text);
+    assert.equal(judge.json.parsed.value, true);
+    assert.match(judge.json.model, /ollama zefancai\/open-jev-2b:merged-abliterated/);
+    const review = await s.call('local_review_file', { file });
+    assert.equal(review.isError, false, review.text);
+    assert.match(review.json.model, /ollama/);
+    assert.match(review.json.review, /confidence/);
+    assert.equal(seen.length, 2);
+    assert.ok(seen.every((row) => row.url === '/api/generate'));
+    assert.ok(seen.every((row) => row.body.model === 'zefancai/open-jev-2b:merged-abliterated'));
+    assert.equal(seen.every((row) => row.body.stream === false), true);
+  } finally { await s.stop(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('small-model tools explain a missing augment and never claim a clean result', async () => {
