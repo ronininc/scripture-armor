@@ -1110,6 +1110,7 @@ report tests on both macOS and Linux for every change.
 - **macOS firewall:** having an installer or an installed service is not proof of first-run setup, active rule enforcement, or whole-device coverage.
 - **Linux and Windows:** installers are in `scripture-armor/`, but there is no packaged release for either. The Windows one has not been run on a live machine.
 - **Find Flaws:** tested on Linux and macOS, and in a browser with a stubbed account. It builds into the Mac app, but nobody has clicked through it there yet, and live reading has only been tested against a fake site.
+- **Release build:** the macOS app is built on the owner's Mac with `node scripture-armor/mac/release.mjs check`, then `build`, then `publish` (see `docs/OWNER-MAC-RELEASE.md`). `check` names any missing tool: `swiftc` from the Xcode Command Line Tools, `curl` or `tar`. GitHub's Mac runners are not used.
 
 ## License
 
