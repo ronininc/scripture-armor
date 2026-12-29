@@ -17,7 +17,7 @@ Claude) drive Scripture Armor for bug-hunt code review:
 
 It only reads the target. It never edits the target, never submits a report,
 and never attacks a live address. Network use is limited to the Intigriti
-researcher API when `INTIGRITI_API_KEY` is set, the `git clone` of an exact
+researcher API when `INTIGRITI_API_KEY` or `INTIGRITI_TOKEN` is set, the `git clone` of an exact
 https repository URL listed in that program scope, and loopback Ollama for the
 small model. Source stays on this Mac: Armor reads it in the sealed scanner
 box, the small model keeps it local, and Gitleaks runs as a local process with
@@ -35,7 +35,8 @@ exist".
 - Optional: the local Gitleaks binary at `tools/blackhat-gitleaks/bin/gitleaks`
   with its trusted `tools/blackhat-gitleaks/gitleaks.toml` config. Set
   `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. The binary in
-  this workspace is Linux amd64. On a Mac, run
+  this workspace is Linux amd64. On Linux amd64, run
+  `node tools/blackhat-gitleaks/build-linux.mjs`; on a Mac, run
   `node tools/blackhat-gitleaks/build-macos.mjs` to build the macOS arm64 binary
   and check that `armor_status` reports Gitleaks ready.
 
@@ -68,8 +69,9 @@ client starts with a PATH that does not include `augment`.
 
 Environment options:
 
-- `INTIGRITI_API_KEY` — your Intigriti researcher API key, saved as a secret.
-  Needed for the `intigriti_*` tools. Never commit it or print it.
+- `INTIGRITI_API_KEY` or `INTIGRITI_TOKEN` — your Intigriti researcher API key,
+  saved as a secret. Both names are accepted; `INTIGRITI_API_KEY` wins if both
+  are set. Needed for the `intigriti_*` tools. Never commit it or print it.
 - `ARMOR_OLLAMA_URL` — local Ollama URL, loopback only. Default
   `http://127.0.0.1:11434`.
 - `ARMOR_OLLAMA_MODEL` — Ollama model for the small-model tools when `augment`
@@ -107,7 +109,7 @@ Environment options:
 | `local_gitleaks_draft_audit` | Read-only view of `unlock-audit.jsonl` for `findingsDir`. Shows unlock and relock history with proof lengths only, never proof text. Reports bad audit lines. Never changes files or submits. |
 | `local_gitleaks_draft_audit_verify` | Read-only check of the `unlock-audit.jsonl` hash chain for `findingsDir`. Returns `ok`, counts and each line that breaks the chain. Never shows proof text or changes files. |
 | `local_gitleaks_draft_proof_gaps` | Read-only proof gap helper for `findingsDir`. Returns a short table and rows with only the missing proof items for each draft. It never suggests or writes proof, changes files, unlocks or submits. |
-| `intigriti_status` | Checks that `INTIGRITI_API_KEY` works and shows how many programs the key can see. Read-only API call. |
+| `intigriti_status` | Checks that the Intigriti API key (`INTIGRITI_API_KEY` or `INTIGRITI_TOKEN`) works and shows how many programs the key can see. Read-only API call. |
 | `intigriti_programs` | Lists Intigriti programs (job board) the key can see. Optional `limit`, `offset`, `statusId`, `typeId`, `following` and a short `query` filter. Read-only. |
 | `intigriti_program_scope` | Reads one program scope and rules: assets, tier, out-of-scope flag, source-repo flag, rules of engagement and testing requirements. Read-only. |
 | `intigriti_scope_repos` | Lists the in-scope source repositories of a program (Git URLs or source-code assets, not out of scope) with a `cloneable` flag. Read-only. |
@@ -239,7 +241,7 @@ not take the lock.
 
 ## Intigriti scope and the job board
 
-Set `INTIGRITI_API_KEY` as a project secret. Then:
+Set `INTIGRITI_API_KEY` or `INTIGRITI_TOKEN` as a project secret. Then:
 
 1. `intigriti_status` — check the key. `armor_status` shows `intigriti.keySet`
    but makes no API call.

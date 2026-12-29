@@ -1321,10 +1321,11 @@ export async function localJudge(args, deps = {}) {
 // ---------------------------------------------------------------- Intigriti
 
 function intigritiKey(deps = {}) {
-  const key = deps.intigritiKey ?? process.env.INTIGRITI_API_KEY;
-  if (typeof key !== 'string' || !key.trim()) throw new Error('INTIGRITI_API_KEY is not set. Save your Intigriti researcher API key as a project secret named INTIGRITI_API_KEY, then try again.');
+  const envKey = [process.env.INTIGRITI_API_KEY, process.env.INTIGRITI_TOKEN].find((value) => typeof value === 'string' && value.trim());
+  const key = deps.intigritiKey ?? envKey;
+  if (typeof key !== 'string' || !key.trim()) throw new Error('INTIGRITI_API_KEY or INTIGRITI_TOKEN is not set. Save your Intigriti researcher API key as a project secret named INTIGRITI_API_KEY or INTIGRITI_TOKEN, then try again.');
   const trimmed = key.trim();
-  if (/\s/.test(trimmed) || trimmed.length > 4096) throw new Error('INTIGRITI_API_KEY has whitespace or bad characters. Save the key again.');
+  if (/\s/.test(trimmed) || trimmed.length > 4096) throw new Error('The Intigriti API key has whitespace or bad characters. Save the key again.');
   return trimmed;
 }
 
@@ -1345,7 +1346,7 @@ function intigritiStatusInfo(deps = {}) {
   return {
     keySet,
     base,
-    note: keySet ? 'Intigriti researcher API key is set. Run intigriti_status to test it.' : 'INTIGRITI_API_KEY is not set. Save it as a project secret to read Intigriti programs and scope.',
+    note: keySet ? 'Intigriti researcher API key is set. Run intigriti_status to test it.' : 'INTIGRITI_API_KEY or INTIGRITI_TOKEN is not set. Save it as a project secret to read Intigriti programs and scope.',
   };
 }
 
@@ -1369,7 +1370,7 @@ async function intigritiGet(apiPath, deps = {}) {
   }
   // Keep the timer active until the body is fully read, so a stalled body still times out.
   try {
-    if (res.status === 401 || res.status === 403) throw new Error(`Intigriti rejected the API key (HTTP ${res.status}). Check INTIGRITI_API_KEY and that it is still valid.`);
+    if (res.status === 401 || res.status === 403) throw new Error(`Intigriti rejected the API key (HTTP ${res.status}). Check INTIGRITI_API_KEY or INTIGRITI_TOKEN and that it is still valid.`);
     if (!res.ok) throw new Error(`Intigriti researcher API returned HTTP ${res.status}.`);
     try { return await res.json(); } catch (error) {
       if (error?.name === 'AbortError') throw unreachable(error);

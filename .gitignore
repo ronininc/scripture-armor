@@ -21,6 +21,11 @@ dist/
 # Third-party Colosseum tool trees are local-only and not published
 scripture-armor/tools/colosseum/
 
+# Black Hat Quantum clone (separate repo) and local Gitleaks build outputs
+black-hat-quantum/
+tools/go-toolchain/
+tools/blackhat-gitleaks/bin/
+
 # Android companion build outputs
 android/companion/.gradle/
 android/companion/build/

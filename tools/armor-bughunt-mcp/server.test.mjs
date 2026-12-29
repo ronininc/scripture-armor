@@ -54,7 +54,10 @@ function fakeArmorRoot(root) {
 }
 
 function startServer(env) {
-  const child = spawn(process.execPath, [SERVER], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const baseEnv = { ...process.env };
+  delete baseEnv.INTIGRITI_API_KEY;
+  delete baseEnv.INTIGRITI_TOKEN;
+  const child = spawn(process.execPath, [SERVER], { env: { ...baseEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let buffer = '';
   const pending = new Map();
   let nextId = 1;
@@ -1720,11 +1723,11 @@ function fakeIntigriti() {
 test('intigriti tools read programs and scope with the researcher key and refuse unsafe clones', async () => {
   const ig = await fakeIntigriti();
   const base = `http://127.0.0.1:${ig.port}/external/researcher`;
-  const noKey = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_API_KEY: '', INTIGRITI_API_BASE: base });
+  const noKey = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_API_KEY: '', INTIGRITI_TOKEN: '', INTIGRITI_API_BASE: base });
   try {
     const r = await noKey.call('intigriti_status', {});
     assert.equal(r.isError, true);
-    assert.match(r.text, /INTIGRITI_API_KEY is not set/);
+    assert.match(r.text, /INTIGRITI_API_KEY or INTIGRITI_TOKEN is not set/);
   } finally { await noKey.stop(); }
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_API_KEY: 'test-intigriti-key', INTIGRITI_API_BASE: base });
   try {
@@ -1760,6 +1763,23 @@ test('intigriti tools read programs and scope with the researcher key and refuse
     assert.match(notHttps.text, /https/);
     assert.ok(ig.seen.every((row) => row.auth === 'Bearer test-intigriti-key'));
     assert.ok(ig.seen.every((row) => !row.url.includes('test-intigriti-key')));
+  } finally { await s.stop(); ig.server.close(); }
+});
+
+test('intigriti tools accept INTIGRITI_TOKEN as the key name', async () => {
+  const ig = await fakeIntigriti();
+  const base = `http://127.0.0.1:${ig.port}/external/researcher`;
+  const s = startServer({ ARMOR_ROOT: REPO_ARMOR, INTIGRITI_TOKEN: 'test-intigriti-key', INTIGRITI_API_BASE: base });
+  try {
+    const status = await s.call('intigriti_status', {});
+    assert.equal(status.isError, false, status.text);
+    assert.equal(status.json.ready, true);
+    assert.equal(status.json.programCount, 2);
+    const armor = await s.call('armor_status', {});
+    assert.equal(armor.isError, false, armor.text);
+    assert.equal(armor.json.intigriti.keySet, true);
+    assert.ok(ig.seen.length >= 1);
+    assert.ok(ig.seen.every((row) => row.auth === 'Bearer test-intigriti-key'));
   } finally { await s.stop(); ig.server.close(); }
 });
 

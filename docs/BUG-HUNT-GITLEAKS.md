@@ -16,22 +16,27 @@ normal use. Do not pass `--diagnostics http`.
 | Provenance | `black-hat-quantum/colosseum-g/colosseum-g-002-gitleaks/PROVENANCE.md` |
 | Trusted config | `tools/blackhat-gitleaks/gitleaks.toml` (copy of the room's `config/gitleaks.toml`) |
 | Local Go toolchain | `tools/go-toolchain/go/` (`go1.24.11 linux/amd64`) |
-| Sample target | `tools/blackhat-gitleaks/sample/` (fake secrets only) |
-| Sample JSON report | `tools/blackhat-gitleaks/sample-report.json` |
+| Build scripts | `tools/blackhat-gitleaks/build-linux.mjs`, `build-macos.mjs` |
 
-The binary in this VM is Linux `amd64`. On a Mac, build the macOS `arm64`
-binary with Go 1.24.11 or newer:
+The build scripts read the Gitleaks room from the Black Hat Quantum clone at
+`black-hat-quantum/` (clone `ronininc/black-hat-quantum` into the repo root;
+the checkout used here is commit `7d4700e`). They need Go 1.24.11 or newer:
+the scripts check `GO_BIN`, `tools/go-toolchain/go/bin/go`, then `go` on `PATH`.
 
 ```sh
+# Linux amd64 (this VM)
+node tools/blackhat-gitleaks/build-linux.mjs
+
+# macOS arm64 (on the owner's Mac)
 node tools/blackhat-gitleaks/build-macos.mjs
 ```
 
-The script builds `tools/blackhat-gitleaks/bin/gitleaks` from the Black Hat
-Quantum room, checks the Mach-O arm64 header, runs `gitleaks version` (on macOS
-arm64), and checks that MCP `armor_status` reports `gitleaks.ready=true`. Set
-`GO_BIN` if Go is not on `PATH`. To cross-compile without replacing the Linux
-binary, pass `--output tools/blackhat-gitleaks/bin/gitleaks-darwin-arm64`; the
-run check is skipped when the host is not macOS arm64.
+The scripts build `tools/blackhat-gitleaks/bin/gitleaks` from the Black Hat
+Quantum room, check the binary header (ELF x86-64 on Linux, Mach-O arm64 on
+macOS), run `gitleaks version` on the matching host, and check that MCP
+`armor_status` reports `gitleaks.ready=true`. Pass `--output <path>` to write
+the binary somewhere else; the run check is skipped when the host does not
+match the target.
 
 ## Run it
 
@@ -104,11 +109,9 @@ go build -trimpath -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Versi
 
 The version string must be a valid semver, or Gitleaks fails to load its config.
 
-Sample scan result: `tools/blackhat-gitleaks/sample/` returned 2 findings in
-`tools/blackhat-gitleaks/sample-report.json`:
-
-- `private-key` at `app.js` line 7
-- `generic-api-key` at `app.js` line 5
+Quick check: a scan of a temporary file holding a fake private-key header
+returned one `private-key` finding, with `Secret` and `Match` set to
+`REDACTED`.
 
 ## MCP tool
 
