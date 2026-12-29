@@ -2,8 +2,8 @@
 // Make a Scripture Armor release on the owner's Mac. docs/OWNER-MAC-RELEASE.md says how to use it.
 //
 //   node scripture-armor/mac/release.mjs check     lists what is missing; changes nothing
-//   node scripture-armor/mac/release.mjs build     gets GitHub's build of this commit, signs it, has Apple notarize it,
-//                                                  packs the DMG and signs the update record; publishes nothing
+//   node scripture-armor/mac/release.mjs build     builds the app on this Mac from the fixed inputs, signs it, has Apple
+//                                                  notarize it, packs the DMG and signs the update record; publishes nothing
 //   node scripture-armor/mac/release.mjs publish   once the new app is open on this Mac: one button, then GitHub;
 //                                                  installed copies see it
 //
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { canonicalManifest, compareVersions } from '../updater.mjs';
 
 const MAC = path.dirname(fileURLToPath(import.meta.url)), ARMOR = path.dirname(MAC), ROOT = path.dirname(ARMOR);
-const REPO = 'ronininc/scripture-armor', WORKFLOW = 'build-armor-macos-app.yml', TEAM = 'W9DZM3W6QC', APP = 'Scripture Armor.app';
+const REPO = 'ronininc/scripture-armor', TEAM = 'W9DZM3W6QC', APP = 'Scripture Armor.app';
 export const DOWNLOAD_URL = 'https://ronininc.org/download/scripture-armor?platform=mac';
 const version = () => JSON.parse(fs.readFileSync(path.join(ARMOR, 'package.json'), 'utf8')).version;
 
@@ -61,47 +61,42 @@ export function look({ env = process.env, run = shell, platform = process.platfo
   found.profile = env.ARMOR_NOTARY_PROFILE || 'ronin-notary';
   need(run('/usr/bin/xcrun', ['notarytool', 'history', '--keychain-profile', found.profile]).ok, `Apple did not accept the saved login "${found.profile}". Save it again with: xcrun notarytool store-credentials ${found.profile}`);
   need(!key.problem, key.problem);
-  const st = fs.statfsSync(ROOT); need((freeGb ?? (st.bavail * st.bsize) / 1e9) >= 6, 'About 6 GB of free space is needed.');
+  const st = fs.statfsSync(ROOT); need((freeGb ?? (st.bavail * st.bsize) / 1e9) >= 10, 'About 10 GB of free space is needed.');
   return { problems, found };
 }
 
 const files = (v) => { const dir = path.join(ROOT, 'dist', `armor-${v}`); return { dir, dmg: path.join(dir, `Scripture-Armor-${v}.dmg`), latest: path.join(dir, 'latest.json'), state: path.join(dir, 'release.json') }; };
 const sha256 = (file) => { const h = crypto.createHash('sha256'), fd = fs.openSync(file, 'r'), b = Buffer.alloc(1 << 20); try { for (let n; (n = fs.readSync(fd, b, 0, b.length)) > 0;) h.update(b.subarray(0, n)); } finally { fs.closeSync(fd); } return h.digest('hex'); };
 
-/** The two kinds of Mac GitHub can build on, asked in turn. Of 85 requests in December 2026 a third got a Mac within the
- *  first minute, and hardly any in the next four, however long they had waited before. So a build without a Mac is given
- *  up after a minute and asked for again. */
-const MACS = ['macos-26', 'macos-15'], TRIES = 20, PATIENCE = 60, KEPT = 13 * 24 * 3600e3; // GitHub throws a build away after fourteen days
-/** GitHub builds the app from the exact commit. Starts that build if there is none, and waits for it. */
-export function cloudBuild(commit, dir, run, print) {
-  const givenUp = new Set(), gh = (...args) => run('gh', args), again = () => run('/bin/sleep', ['5']);
-  // The connection may be gone for a moment, so a look at GitHub is repeated for a minute.
-  const read = (what) => { for (let i = 0; ; i++) { const r = gh('api', `repos/${REPO}/actions/${what}`); if (r.ok || i >= 12) return JSON.parse(must(r, 'Could not read GitHub\'s builds.')); again(); } };
-  const find = () => {
-    const there = read(`workflows/${WORKFLOW}/runs?head_sha=${commit}&per_page=60`).workflow_runs.filter((r) => !givenUp.has(r.id));
-    return there.find((r) => r.conclusion === 'success' && !(Date.now() - Date.parse(r.created_at) > KEPT)) ?? there.find((r) => r.status === 'in_progress') ?? there.find((r) => r.status !== 'completed');
-  };
-  const getsMac = (id) => { for (let waited = 0; ; waited += 5) { const { jobs } = read(`runs/${id}/jobs`); if (jobs.some((j) => j.runner_name)) return true; if (waited >= PATIENCE || (jobs.length && jobs.every((j) => j.status === 'completed'))) return false; again(); } };
-  for (let asked = 0, build = find(); ; build = find()) {
-    if (build && build.status !== 'completed') print('· GitHub is building this version already');
-    if (!build) {
-      if (asked >= TRIES) throw new Error('GitHub has no Mac free right now. Nothing was built. Try again later.');
-      if (!asked) print('· asking GitHub to build this version (5 to 15 minutes)');
-      must(gh('workflow', 'run', WORKFLOW, '--repo', REPO, '--ref', 'main', '-f', `machine=${MACS[asked++ % MACS.length]}`), 'GitHub would not start the build.');
-      for (let i = 0; i < 24 && !build; i++) { again(); build = find(); }
-      if (!build) throw new Error('GitHub did not start a build of this commit. If main has moved, run git pull and try again.');
-    }
-    const id = String(build.id);
-    if (build.status !== 'completed') {
-      if (!getsMac(id)) { givenUp.add(build.id); gh('run', 'cancel', id, '--repo', REPO); print('· no Mac was free at GitHub, asking again'); continue; }
-      for (let i = 0; !run('gh', ['run', 'watch', id, '--repo', REPO, '--exit-status', '--interval', '30'], { show: true }).ok; i++) { // the build failed, or only the connection
-        const { status, conclusion } = read(`runs/${id}`); if (conclusion === 'success') break;
-        if (status === 'completed' || i >= 9) throw new Error('GitHub\'s build failed.'); again();
-      }
-    }
-    must(run('gh', ['run', 'download', id, '--repo', REPO, '--name', `scripture-armor-cloud-app-${commit}`, '--dir', dir], { show: true }), 'Could not download GitHub\'s build.');
-    return;
+/** The fixed files the app is built from, the same ones the GitHub workflow uses. Each is checked against its sha256. */
+export const PINNED = [
+  { name: 'ghidra', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975523', sha256: '2003a2a34afde473f4b23b80983973beff0af6595e982609d94593c1fe03ece9', github: true },
+  { name: 'jdk', url: 'https://api.github.com/repos/ronininc/scripture-armor/releases/assets/787975520', sha256: '65c2e36db4fbd04336a0a7c16a248c855a42a9c88e64aac95c595e7de789ef53', github: true },
+  { name: 'node', url: 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz', sha256: '61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515', strip: 1 },
+];
+/** Builds the app on this Mac from the fixed inputs. Leaves it unpacked at <work>/dmg with its record next to it. */
+export function localBuild(work, { env = process.env, run = shell, print = console.log, pinned = PINNED } = {}) {
+  const inputs = path.join(work, 'runtimes'), archives = path.join(inputs, '.archives');
+  fs.mkdirSync(archives, { recursive: true });
+  for (const r of pinned) {
+    const archive = path.join(archives, `${r.name}.tar.gz`), home = path.join(inputs, r.name), into = r.strip ? home : inputs;
+    print(`· getting the fixed ${r.name} for the app`);
+    const headers = r.github ? ['-H', 'Accept: application/octet-stream'] : [];
+    must(run('/usr/bin/curl', ['-fsSL', '--retry', '3', ...headers, '-o', archive, r.url]), `Could not download ${r.name}.`);
+    if (sha256(archive) !== r.sha256) throw new Error(`The ${r.name} download is not the fixed one.`);
+    fs.mkdirSync(into, { recursive: true });
+    must(run('/usr/bin/tar', ['-C', into, ...(r.strip ? ['--strip-components', String(r.strip)] : []), '-xzf', archive]), `Could not unpack ${r.name}.`);
+    fs.rmSync(archive, { force: true });
   }
+  const ghidra = path.join(inputs, 'ghidra'), jdk = path.join(inputs, 'jdk'), node = path.join(inputs, 'node');
+  must(run(process.execPath, [path.join(ARMOR, 'build-standalone.mjs'), '--prune-prepruned-ghidra', ghidra]), 'Could not bring the fixed Ghidra up to the current deny list.');
+  print('· building the app on this Mac');
+  const app = path.join(work, 'dmg', APP), attestation = path.join(work, 'build-attestation.json');
+  const buildEnv = { ...env, SCRIPTURE_GHIDRA_HOME: ghidra, SCRIPTURE_JDK_HOME: jdk, SCRIPTURE_NODE_HOME: node, SCRIPTURE_PREPRUNED_GHIDRA: '1', SCRIPTURE_ATTESTATION_OUT: attestation };
+  delete buildEnv.SCRIPTURE_SIGN_IDENTITY; delete buildEnv.SCRIPTURE_BUILD_ATTESTATION;
+  must(run('/bin/sh', [path.join(MAC, 'build-native-app.sh'), app], { env: buildEnv, show: true }), 'The app build failed.');
+  if (!fs.existsSync(attestation)) throw new Error('The build did not write its record.');
+  return { app, attestation };
 }
 function notarize(file, profile, run) {
   const out = must(run('/usr/bin/xcrun', ['notarytool', 'submit', file, '--keychain-profile', profile, '--wait', '--output-format', 'json']), 'Apple could not be reached.');
@@ -111,16 +106,13 @@ function notarize(file, profile, run) {
 export function build({ env = process.env, run = shell, print = console.log, looked = look({ env, run }) } = {}) {
   const { problems, found } = looked; if (problems.length) { for (const p of problems) print('✗ ' + p); return 1; }
   const f = files(found.version); if (fs.existsSync(f.dir)) { print(`✗ ${f.dir} already exists. Move it away to build ${found.tag} again.`); return 1; }
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-release-')), app = path.join(work, 'dmg', APP);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'armor-release-'));
   try {
-    cloudBuild(found.commit, work, run, print);
-    const zip = path.join(work, 'Scripture-Armor-cloud-app.zip'), said = /^([0-9a-f]{64})\b/.exec(fs.readFileSync(zip + '.sha256', 'utf8'))?.[1];
-    if (sha256(zip) !== said) throw new Error('GitHub\'s build does not match its own checksum.');
-    must(run('/usr/bin/ditto', ['-x', '-k', zip, path.join(work, 'dmg')]), 'Could not unpack the build.');
+    const { app, attestation } = localBuild(work, { env, run, print });
     const got = must(run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', path.join(app, 'Contents', 'Info.plist')]), 'The build has no version.');
     if (got !== found.version) throw new Error(`The build says it is ${got}, not ${found.version}.`);
     print('· signing every program inside');
-    must(run('/bin/sh', [path.join(MAC, 'sign-cloud-built-app.sh'), app], { env: { ...env, SCRIPTURE_SIGN_IDENTITY: found.identity, SCRIPTURE_BUILD_ATTESTATION: path.join(work, 'build-attestation.json') }, show: true }), 'Signing stopped.');
+    must(run('/bin/sh', [path.join(MAC, 'sign-cloud-built-app.sh'), app], { env: { ...env, SCRIPTURE_SIGN_IDENTITY: found.identity, SCRIPTURE_BUILD_ATTESTATION: attestation }, show: true }), 'Signing stopped.');
     print('· Apple is checking the app (a few minutes)');
     const send = path.join(work, 'app.zip'); must(run('/usr/bin/ditto', ['-c', '-k', '--keepParent', app, send]), 'Could not pack the app.');
     notarize(send, found.profile, run); must(run('/usr/bin/xcrun', ['stapler', 'staple', app]), 'Apple\'s ticket could not be attached.');
