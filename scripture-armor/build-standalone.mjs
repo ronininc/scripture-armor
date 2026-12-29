@@ -95,6 +95,9 @@ export const SOURCE_COMPONENTS = [
 // a clean checkout builds. arsenal-runner.mjs already reports an unbound tool
 // whose executable is absent instead of failing the run.
 export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze(['tools/colosseum']);
+// The bug-hunt MCP server lives at the repo root, beside scripture-armor/, not
+// inside the package. Every bundle mirrors it under tools/armor-bughunt-mcp.
+export const BUGHUNT_MCP_COMPONENT = 'tools/armor-bughunt-mcp';
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
 // line has always produced it. 'small' is the streaming flavor: the heavy
@@ -164,6 +167,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const ghidraHome = opt('--ghidra-home') || process.env.SCRIPTURE_GHIDRA_HOME;
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
+  const bughuntDir = path.resolve(opt('--bughunt-dir') || path.join(HERE, '..', 'tools', 'armor-bughunt-mcp'));
   const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome });
 
   if (flavor === 'full' && (!ghidraHome || !fs.existsSync(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless')))) {
@@ -178,7 +182,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (fs.existsSync(out)) throw new Error(`release refused: output already exists: ${out}`);
 
 
-  const staged = stageStandaloneSources(out, { reaDir, flavor, packageProfile, cloneRuntimes: args.includes('--clone-runtimes') });
+  const staged = stageStandaloneSources(out, { reaDir, bughuntDir, flavor, packageProfile, cloneRuntimes: args.includes('--clone-runtimes') });
   if (flavor === 'full') {
     copyRuntime(ghidraHome, path.join(out, 'tools', 'ghidra'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Route B (2026-11-05): the staged Ghidra is pruned per the manifest kept
@@ -241,6 +245,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'rea/scan-langs.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2', 'ui/sealed-hand.woff2',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
+    'tools/armor-bughunt-mcp/server.mjs', 'tools/armor-bughunt-mcp/README.md',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
@@ -805,7 +810,21 @@ export function applyBundleExclusions(out, manifest) {
   return { removed, absent };
 }
 
-export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
+// Stage tools/armor-bughunt-mcp from the repo root into the bundle at
+// tools/armor-bughunt-mcp, beside the Armor files the server drives.
+export function stageBughuntMcp(out, { source = path.join(HERE, '..', 'tools', 'armor-bughunt-mcp') } = {}) {
+  const src = path.resolve(source);
+  for (const file of ['server.mjs', 'README.md', 'macos-smoke.mjs']) {
+    const f = path.join(src, file);
+    let st;
+    try { st = fs.lstatSync(f); } catch { throw new Error(`release refused: mandatory component missing: ${BUGHUNT_MCP_COMPONENT}/${file} (${src} not found)`); }
+    if (!st.isFile() || st.isSymbolicLink()) throw new Error(`release refused: bug-hunt MCP component is not a regular file: ${BUGHUNT_MCP_COMPONENT}/${file}`);
+  }
+  fs.cpSync(src, path.join(out, BUGHUNT_MCP_COMPONENT), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
+  return { source: src };
+}
+
+export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), bughuntDir = path.join(HERE, '..', 'tools', 'armor-bughunt-mcp'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
   if (packageProfile !== null && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
     throw new Error(`release refused: unknown package profile: ${packageProfile}`);
@@ -822,6 +841,7 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   if (fs.existsSync(out)) throw new Error('release refused: source output already exists: ' + out);
   fs.mkdirSync(out, offlineStager ? { mode:0o700 } : { recursive: true });
   const { omittedOptional } = stageSourceComponents(out, { cloneRuntimes });
+  stageBughuntMcp(out, { source: bughuntDir });
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
   fs.writeFileSync(path.join(out, 'product.json'), JSON.stringify(flavor === 'small'

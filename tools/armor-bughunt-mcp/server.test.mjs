@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveArmorRoot } from './server.mjs';
 
 const SERVER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'server.mjs');
 const REPO_ARMOR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripture-armor');
@@ -87,6 +88,20 @@ function startServer(env) {
   const stop = () => new Promise((resolve) => { child.once('close', resolve); child.stdin.end(); });
   return { rpc, call, stop, child };
 }
+
+test('resolveArmorRoot finds Armor inside the bundled Mac app layout', () => {
+  const root = tempDir('armor-mcp-bundle-root-');
+  try {
+    const armor = path.join(root, 'Contents', 'Resources', 'armor');
+    const here = path.join(armor, 'tools', 'armor-bughunt-mcp');
+    fs.mkdirSync(here, { recursive: true });
+    fs.writeFileSync(path.join(armor, 'armor.mjs'), '// fixture\n');
+    assert.equal(resolveArmorRoot({ armorRoot: '' }, here), armor);
+    assert.equal(resolveArmorRoot({ armorRoot: path.join(root, 'explicit') }, here), path.join(root, 'explicit'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('initialize, ping and tools/list expose the bug-hunt tools', async () => {
   const s = startServer({ ARMOR_ROOT: REPO_ARMOR });
