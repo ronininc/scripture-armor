@@ -11,8 +11,17 @@ import { resolveArmorRoot } from './server.mjs';
 const SERVER = path.join(path.dirname(fileURLToPath(import.meta.url)), 'server.mjs');
 const REPO_ARMOR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripture-armor');
 
+// Keep source fixtures and the synthetic home as disjoint sibling trees;
+// a fixture scope must never encompass the server's protected home.
+const TEST_ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-mcp-test-root-')));
+const TEST_HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'armor-mcp-test-home-')));
+test.after(() => { for (const p of [TEST_ROOT, TEST_HOME]) fs.rmSync(p, { recursive: true, force: true }); });
+
 function tempDir(prefix) {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  // The server deliberately canonicalizes report and bundle paths. Darwin's
+  // TMPDIR is commonly the /var alias for /private/var; compare paths in the
+  // same namespace rather than weakening assertions.
+  return fs.mkdtempSync(path.join(TEST_ROOT, prefix));
 }
 
 function fakeArmorRoot(root) {
@@ -55,7 +64,10 @@ function fakeArmorRoot(root) {
 }
 
 function startServer(env, serverPath = SERVER) {
-  const baseEnv = { ...process.env };
+  // No developer's installed home tools or config should silently satisfy
+  // a missing-tool fixture; individual tests may supply their own fake HOME.
+  const baseEnv = { ...process.env, HOME: TEST_HOME, USERPROFILE: TEST_HOME,
+    XDG_CONFIG_HOME: path.join(TEST_HOME, '.config') };
   delete baseEnv.INTIGRITI_API_KEY;
   delete baseEnv.INTIGRITI_TOKEN;
   const child = spawn(process.execPath, [serverPath], { env: { ...baseEnv, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
