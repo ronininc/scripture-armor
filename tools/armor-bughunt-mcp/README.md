@@ -34,11 +34,12 @@ exist".
   running local ollama for the small-model tools.
 - Optional: the local Gitleaks binary at `tools/blackhat-gitleaks/bin/gitleaks`
   with its trusted `tools/blackhat-gitleaks/gitleaks.toml` config. Set
-  `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. The binary in
-  this workspace is Linux amd64. On Linux amd64, run
-  `node tools/blackhat-gitleaks/build-linux.mjs`; on a Mac, run
-  `node tools/blackhat-gitleaks/build-macos.mjs` to build the macOS arm64 binary
-  and check that `armor_status` reports Gitleaks ready.
+  `GITLEAKS_BIN` or `GITLEAKS_CONFIG_FILE` to override those paths. Inside the
+  Mac app, the trusted config is already bundled and the binary is included when
+  the app build finds a Mach-O binary there. The binary in this workspace is
+  Linux amd64. On Linux amd64, run `node tools/blackhat-gitleaks/build-linux.mjs`;
+  on a Mac, run `node tools/blackhat-gitleaks/build-macos.mjs` to build the macOS
+  arm64 binary and check that `armor_status` reports Gitleaks ready.
 
 ## Run
 
@@ -68,6 +69,13 @@ the repo (`../../scripture-armor` is the default) or in the Mac app bundle.
 Set `AUGMENT_BIN` if the MCP client starts with a PATH that does not include
 `augment`.
 
+To avoid copy errors, let the server print the config for the Node that runs
+it and its own path:
+
+```sh
+node tools/armor-bughunt-mcp/server.mjs --print-config
+```
+
 Inside the Mac app (1.4.4 and later) this folder is at
 `/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp`.
 Run it with the app's bundled Node:
@@ -77,9 +85,27 @@ Run it with the app's bundled Node:
   "/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp/server.mjs"
 ```
 
-The server finds the bundled Armor folder on its own. Set `ARMOR_ROOT` to
-override it. Gitleaks is still optional: set `GITLEAKS_BIN` and
-`GITLEAKS_CONFIG_FILE` to use local Gitleaks scans.
+Ready-to-paste MCP client config for the installed app:
+
+```json
+{
+  "mcpServers": {
+    "scripture-armor": {
+      "command": "/Applications/Scripture Armor.app/Contents/Helpers/node",
+      "args": ["/Applications/Scripture Armor.app/Contents/Resources/armor/tools/armor-bughunt-mcp/server.mjs"]
+    }
+  }
+}
+```
+
+Run the bundled Node with `--print-config` to print this config for your app
+path. The server finds the bundled Armor folder on its own. Set `ARMOR_ROOT` to
+override it. The app ships the trusted Gitleaks config at
+`Contents/Resources/armor/tools/blackhat-gitleaks/gitleaks.toml`, so the server
+finds it with no env var. The Mac arm64 binary ships at
+`Contents/Resources/armor/tools/blackhat-gitleaks/bin/gitleaks` when the app was
+built on a Mac with that binary in place. Set `GITLEAKS_BIN` or
+`GITLEAKS_CONFIG_FILE` only to point at another binary or config.
 
 Environment options:
 
@@ -100,7 +126,7 @@ Environment options:
 
 | Tool | What it does |
 |---|---|
-| `armor_status` | Checks Armor files, Node, platform and `augment`. Run this first. |
+| `armor_status` | Checks Armor files, Node, platform, `augment`, Gitleaks and the app version from `BUNDLE.json` (`appVersion`). Run this first. |
 | `armor_scan_folder` | Starts Find Flaws on one full folder path as a background job. Args: `folder`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), optional `boxes` (1–4), optional `findingsDir` for draft reports. Returns at once with a `jobId`. Up to 4 scans can run at once. |
 | `armor_bughunt_folder` | Starts one background bug-hunt job that runs Find Flaws and Gitleaks together. Args: `folder`, optional `scopeRoot`, `minutes` (1–60, default 5), `cleanPasses` (1–5, default 2), `boxes` (1–4), `timeoutSeconds` for Gitleaks (1–120, default 120), optional reviewed `baseline`, optional `findingsDir` for Find Flaws draft reports. Returns a `jobId`; poll `armor_scan_status`. The result has `merged`, grouped and sorted by file and line, with both tools' findings that share a file and line in one group. |
 | `armor_scan_status` | Polls a job started by `armor_scan_folder` or `armor_bughunt_folder` by `jobId`: `running` (with the latest progress line), `done` (with the result), or `failed` (with the reason). Jobs live only while the MCP server runs. |
@@ -236,12 +262,15 @@ bad lines. It never changes files.
 
 Each new `unlock-audit.jsonl` line stores `prevHash` (the hash of the line
 before it, or 64 zeros for the first line) and `hash` (SHA-256 of the line
-itself). `local_gitleaks_draft_audit_verify` checks the whole chain and returns
-`ok`, `hashedLines`, `legacyLines` and `errors` with the line number and reason.
-Old lines without a hash count as legacy and are sealed by the next unlock or
-relock. Unlock and relock refuse to write when the chain is broken. The check
-cannot detect removal of lines at the end of the log, because no copy of the
-last hash is kept elsewhere.
+itself). Each unlock or relock also writes `unlock-audit.head.json` beside the
+log with the line count and the last line hash. `local_gitleaks_draft_audit_verify`
+checks the whole chain and returns `ok`, `hashedLines`, `legacyLines`,
+`headStored`, `headCount` and `errors` with the line number and reason. Old
+lines without a hash count as legacy and are sealed by the next unlock or
+relock. Unlock and relock refuse to write when the chain is broken or does not
+match the saved head. A missing line at the end of the log is reported as a
+head mismatch. An old log with no saved head is checked by the chain only until
+the next unlock or relock writes the head.
 
 `local_gitleaks_draft_proof_gaps` returns a short table and rows of missing
 proof items for each draft. It never suggests or writes proof, and it never

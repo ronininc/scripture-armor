@@ -40,6 +40,8 @@ jobs:
             echo "chroot breakout was skipped"
             exit 1
           fi
+      - name: Bug-hunt MCP tests
+        run: node --test --test-reporter=tap tools/armor-bughunt-mcp/server.test.mjs
 
   macos-seatbelt:
     runs-on: macos-26 # of the two kinds the one that came sooner in December 2026
@@ -56,6 +58,14 @@ jobs:
           node --test --test-reporter=tap test/arsenal-confinement.test.mjs test/probe-policy.test.mjs test/engine-offline.test.mjs test/arsenal-tree-readonly.test.mjs test/boxed-arsenal-containment.test.mjs test/scanner-box.test.mjs test/code-flaws.test.mjs test/tool-flaw-reader.test.mjs test/tool-flaws.test.mjs test/run-flaws.test.mjs test/format-flaws.test.mjs test/boxed-shared-read.test.mjs test/code-scan-loop.test.mjs test/tool-wiring-real.test.mjs test/bounty.test.mjs test/code-scan-panel.test.mjs | tee "$RUNNER_TEMP/seatbelt-tap.txt"
           if grep -E '^ok .*# SKIP' "$RUNNER_TEMP/seatbelt-tap.txt"; then
             echo "a confinement test was skipped"
+            exit 1
+          fi
+      - name: Bug-hunt MCP tests
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tools/armor-bughunt-mcp/server.test.mjs | tee "$RUNNER_TEMP/bughunt-mcp-tap.txt"
+          if grep -E '^ok .*# SKIP' "$RUNNER_TEMP/bughunt-mcp-tap.txt"; then
+            echo "a bug-hunt MCP test was skipped"
             exit 1
           fi
       - name: App permissions on a real Mac

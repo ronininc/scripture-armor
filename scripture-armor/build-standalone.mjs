@@ -98,6 +98,12 @@ export const OPTIONAL_SOURCE_COMPONENTS = Object.freeze(['tools/colosseum']);
 // The bug-hunt MCP server lives at the repo root, beside scripture-armor/, not
 // inside the package. Every bundle mirrors it under tools/armor-bughunt-mcp.
 export const BUGHUNT_MCP_COMPONENT = 'tools/armor-bughunt-mcp';
+// Only these files ship inside the app. The test file stays in the checkout.
+export const BUGHUNT_MCP_FILES = Object.freeze(['server.mjs', 'README.md', 'macos-smoke.mjs']);
+// The bug-hunt server reads its trusted Gitleaks config from
+// tools/blackhat-gitleaks beside its own folder. The config ships with the app;
+// the Mac arm64 binary ships too when it is present and is a Mach-O file.
+export const BUGHUNT_GITLEAKS_COMPONENT = 'tools/blackhat-gitleaks';
 // Build flavors of the SAME product (owner, 2026-11-05): 'full' is the
 // unchanged default — full local runtimes embedded, exactly as this build
 // line has always produced it. 'small' is the streaming flavor: the heavy
@@ -168,6 +174,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   const jdkHome = opt('--jdk-home') || process.env.SCRIPTURE_JDK_HOME || process.env.JAVA_HOME;
   const reaDir = path.resolve(opt('--rea-dir') || path.join(HERE, '..', 'lib'));
   const bughuntDir = path.resolve(opt('--bughunt-dir') || path.join(HERE, '..', 'tools', 'armor-bughunt-mcp'));
+  const gitleaksDir = path.resolve(opt('--gitleaks-dir') || path.join(HERE, '..', 'tools', 'blackhat-gitleaks'));
   const readiness = flavor === 'small' ? null : verifyPrerequisites({ ghidraHome, jdkHome });
 
   if (flavor === 'full' && (!ghidraHome || !fs.existsSync(path.join(ghidraHome, 'support', process.platform === 'win32' ? 'analyzeHeadless.bat' : 'analyzeHeadless')))) {
@@ -182,7 +189,7 @@ export function buildStandalone(args = process.argv.slice(2)) {
   if (fs.existsSync(out)) throw new Error(`release refused: output already exists: ${out}`);
 
 
-  const staged = stageStandaloneSources(out, { reaDir, bughuntDir, flavor, packageProfile, cloneRuntimes: args.includes('--clone-runtimes') });
+  const staged = stageStandaloneSources(out, { reaDir, bughuntDir, gitleaksDir, flavor, packageProfile, cloneRuntimes: args.includes('--clone-runtimes') });
   if (flavor === 'full') {
     copyRuntime(ghidraHome, path.join(out, 'tools', 'ghidra'), { cloneRuntimes: args.includes('--clone-runtimes') });
     // Route B (2026-11-05): the staged Ghidra is pruned per the manifest kept
@@ -245,7 +252,8 @@ export function buildStandalone(args = process.argv.slice(2)) {
     'web-test-findings.mjs', 'compliance-report.mjs', 'rea/rea.mjs', 'rea/rea-rules.mjs', 'rea/scan-langs.mjs', 'lib/keychain-seal.mjs', 'ghidra-scripts/ScriptureScan.java',
     'ui/scripture-armor-crest-ronin.png', 'ui/scripture-armor-crest-report.png', 'ui/emblem-knot-mask.png', 'ui/emblem-network-mask.png', 'ui/emblem-crest-mask.png', 'ui/uncial-antiqua.woff2', 'ui/sealed-hand.woff2',
     'mac/ScriptureArmorApp.swift', 'mac/build-native-app.sh',
-    'tools/armor-bughunt-mcp/server.mjs', 'tools/armor-bughunt-mcp/README.md',
+    'tools/armor-bughunt-mcp/server.mjs', 'tools/armor-bughunt-mcp/README.md', 'tools/armor-bughunt-mcp/macos-smoke.mjs',
+    'tools/blackhat-gitleaks/gitleaks.toml',
   ];
   if (flavor === 'small') required.push('streaming-binding.mjs', 'churn-scan.mjs', 'streaming-choice.md', 'streaming/config.json', ...SMALL_STREAMING_LIB_FILES.map((f) => `streaming/${f}`));
   for (const rel of required) if (!records.some((r) => r.path === rel && r.size > 0)) throw new Error(`release refused: empty or missing component: ${rel}`);
@@ -811,20 +819,57 @@ export function applyBundleExclusions(out, manifest) {
 }
 
 // Stage tools/armor-bughunt-mcp from the repo root into the bundle at
-// tools/armor-bughunt-mcp, beside the Armor files the server drives.
+// tools/armor-bughunt-mcp, beside the Armor files the server drives. Copies
+// only the named files, so test files stay in the checkout.
 export function stageBughuntMcp(out, { source = path.join(HERE, '..', 'tools', 'armor-bughunt-mcp') } = {}) {
   const src = path.resolve(source);
-  for (const file of ['server.mjs', 'README.md', 'macos-smoke.mjs']) {
+  for (const file of BUGHUNT_MCP_FILES) {
     const f = path.join(src, file);
     let st;
     try { st = fs.lstatSync(f); } catch { throw new Error(`release refused: mandatory component missing: ${BUGHUNT_MCP_COMPONENT}/${file} (${src} not found)`); }
     if (!st.isFile() || st.isSymbolicLink()) throw new Error(`release refused: bug-hunt MCP component is not a regular file: ${BUGHUNT_MCP_COMPONENT}/${file}`);
   }
-  fs.cpSync(src, path.join(out, BUGHUNT_MCP_COMPONENT), { recursive: true, errorOnExist: true, dereference: false, verbatimSymlinks: true });
-  return { source: src };
+  const dest = path.join(out, BUGHUNT_MCP_COMPONENT);
+  fs.mkdirSync(dest, { recursive: true });
+  for (const file of BUGHUNT_MCP_FILES) {
+    fs.copyFileSync(path.join(src, file), path.join(dest, file), fs.constants.COPYFILE_EXCL);
+  }
+  return { source: src, files: [...BUGHUNT_MCP_FILES] };
 }
 
-export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), bughuntDir = path.join(HERE, '..', 'tools', 'armor-bughunt-mcp'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
+// Stage the trusted Gitleaks config at tools/blackhat-gitleaks/gitleaks.toml,
+// where the bundled bug-hunt server looks for it. A Mach-O binary at
+// bin/gitleaks is staged too when present; a binary for another platform is
+// skipped with a warning.
+export function stageBughuntGitleaks(out, { source = path.join(HERE, '..', 'tools', 'blackhat-gitleaks') } = {}) {
+  const src = path.resolve(source);
+  const config = path.join(src, 'gitleaks.toml');
+  let st;
+  try { st = fs.lstatSync(config); } catch { throw new Error(`release refused: mandatory component missing: ${BUGHUNT_GITLEAKS_COMPONENT}/gitleaks.toml (${src} not found)`); }
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error(`release refused: Gitleaks config is not a regular file: ${BUGHUNT_GITLEAKS_COMPONENT}/gitleaks.toml`);
+  const dest = path.join(out, BUGHUNT_GITLEAKS_COMPONENT);
+  fs.mkdirSync(dest, { recursive: true });
+  fs.copyFileSync(config, path.join(dest, 'gitleaks.toml'), fs.constants.COPYFILE_EXCL);
+  let binary = false;
+  const binSrc = path.join(src, 'bin', 'gitleaks');
+  if (fs.existsSync(binSrc)) {
+    const binSt = fs.lstatSync(binSrc);
+    if (binSt.isSymbolicLink() || !binSt.isFile()) throw new Error(`release refused: Gitleaks binary is not a regular file: ${BUGHUNT_GITLEAKS_COMPONENT}/bin/gitleaks`);
+    const magic = executableMagic(binSrc);
+    if (magic === 'Mach-O' || magic === 'Mach-O (fat)') {
+      const binDest = path.join(dest, 'bin');
+      fs.mkdirSync(binDest, { recursive: true });
+      fs.copyFileSync(binSrc, path.join(binDest, 'gitleaks'), fs.constants.COPYFILE_EXCL);
+      fs.chmodSync(path.join(binDest, 'gitleaks'), 0o755);
+      binary = true;
+    } else {
+      console.warn(`WARNING: Gitleaks binary at ${binSrc} is not a Mach-O file; not staged. Build it on this Mac with node tools/blackhat-gitleaks/build-macos.mjs.`);
+    }
+  }
+  return { source: src, files: binary ? ['gitleaks.toml', 'bin/gitleaks'] : ['gitleaks.toml'] };
+}
+
+export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'lib'), bughuntDir = path.join(HERE, '..', 'tools', 'armor-bughunt-mcp'), gitleaksDir = path.join(HERE, '..', 'tools', 'blackhat-gitleaks'), flavor = 'full', packageProfile = null, cloneRuntimes = false } = {}) {
   if (!BUILD_FLAVORS.includes(flavor)) throw new Error(`release refused: unknown build flavor: ${flavor}`);
   if (packageProfile !== null && !OPTIONAL_PACKAGE_PROFILES.includes(packageProfile))
     throw new Error(`release refused: unknown package profile: ${packageProfile}`);
@@ -842,6 +887,7 @@ export function stageStandaloneSources(out, { reaDir = path.join(HERE, '..', 'li
   fs.mkdirSync(out, offlineStager ? { mode:0o700 } : { recursive: true });
   const { omittedOptional } = stageSourceComponents(out, { cloneRuntimes });
   stageBughuntMcp(out, { source: bughuntDir });
+  stageBughuntGitleaks(out, { source: gitleaksDir });
   // The source checkout is Kingmaker-bundled; the independent distribution has
   // its own explicit, shipped product policy instead of rewriting key paths.
   fs.writeFileSync(path.join(out, 'product.json'), JSON.stringify(flavor === 'small'

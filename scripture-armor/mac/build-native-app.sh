@@ -65,7 +65,7 @@ set --
 if [ "${SCRIPTURE_CLONE_RUNTIMES:-0}" = "1" ]; then set -- --clone-runtimes; fi
 if [ "${SCRIPTURE_PREPRUNED_GHIDRA:-0}" = "1" ]; then set -- "$@" --prepruned-ghidra; fi
 set -- "$@" --dereference-jdk-symlinks --strip-non-mac-ghidra
-node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" --bughunt-dir "$ARMOR/../tools/armor-bughunt-mcp" "$@"
+node "$ARMOR/build-standalone.mjs" --out "$RESOURCES/armor" --ghidra-home "$GHIDRA_HOME" --jdk-home "$JDK_HOME" --rea-dir "$ARMOR/../lib" --bughunt-dir "$ARMOR/../tools/armor-bughunt-mcp" --gitleaks-dir "$ARMOR/../tools/blackhat-gitleaks" "$@"
 ATTESTATION="$ICON_TMP/build-attestation.json"
 mv "$RESOURCES/armor.attestation.json" "$ATTESTATION"
 # The two swiftc executables and Node sit outside Resources/armor, so the payload
