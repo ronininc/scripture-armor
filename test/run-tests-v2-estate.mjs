@@ -26,6 +26,7 @@ import {
 } from '../armor.mjs';
 
 import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { dnsTemplatesHaveOnlyPlaceholders } from './dns-template-contract.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -385,9 +386,7 @@ async function main() {
       const desc = JSON.parse(fs.readFileSync(main.descOut, 'utf8'));
       const t3 = (desc.tier3 || []).find((t) => t.label === 'iphone-witness');
       const dnsDir = path.join(ROOT, 'dns-profiles');
-      const dnsFiles = fs.readdirSync(dnsDir).filter((f) => fs.statSync(path.join(dnsDir, f)).isFile());
-      const dnsOk = dnsFiles.length >= 5 && dnsFiles.every((f) =>
-        fs.readFileSync(path.join(dnsDir, f), 'utf8').includes('example-loop.invalid'));
+      const { ok: dnsOk } = dnsTemplatesHaveOnlyPlaceholders(dnsDir);
       // Provably cannot open: no key material for the device exists in
       // the descriptor, in either endpoint's address book, or as an
       // identity store anywhere — there is nothing to open WITH.

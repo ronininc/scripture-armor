@@ -32,6 +32,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 import { licenseTestStore, licenseTestDaemon } from './license-helper.mjs';
+import { dnsTemplatesHaveOnlyPlaceholders } from './dns-template-contract.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const ARMOR = path.join(ROOT, 'armor.mjs');
@@ -788,18 +789,9 @@ async function main() {
     check('dns mobileconfig parses (plistlib); DoH endpoint is the marked placeholder',
       pyCheck.code === 0 && pyCheck.stdout.includes('plist-ok'),
       (pyCheck.stderr || '').trim().split('\n').pop() || '');
-    const dnsFiles = fs.readdirSync(dnsDir).filter((f) => fs.statSync(path.join(dnsDir, f)).isFile());
-    let dnsAllPlaceholder = dnsFiles.length >= 5;
-    let dnsNoRealHosts = true;
-    for (const f of dnsFiles) {
-      const t = fs.readFileSync(path.join(dnsDir, f), 'utf8');
-      if (!t.includes('example-loop.invalid')) dnsAllPlaceholder = false;
-      for (const m of t.matchAll(/https?:\/\/([^\s/"'<]+)/g)) {
-        if (!m[1].includes('example-loop.invalid') && m[1] !== 'www.apple.com') dnsNoRealHosts = false;
-      }
-    }
-    check('every dns profile carries the operator placeholder; no production address anywhere',
-      dnsAllPlaceholder && dnsNoRealHosts, `${dnsFiles.length} files scanned`);
+    const dnsTemplates = dnsTemplatesHaveOnlyPlaceholders(dnsDir);
+    check('DNS profiles contain only operator placeholders or the exact tokenized Shield template',
+      dnsTemplates.ok, `${dnsTemplates.count} files scanned`);
   } finally {
     if (daemon2) await stopDaemon(daemon2);
     if (daemon) await stopDaemon(daemon);

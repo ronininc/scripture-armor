@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import { dnsTemplatesHaveOnlyPlaceholders } from './dns-template-contract.mjs';
 import {
   parseScriptureFile, frameSignData, loadIdentity, loadAddressBook, sealPlaintext,
 } from '../armor.mjs';
@@ -792,27 +793,9 @@ async function main() {
     check('dns mobileconfig parses (plistlib); DoH endpoint is the marked placeholder',
       pyCheck.code === 0 && pyCheck.stdout.includes('plist-ok'),
       (pyCheck.stderr || '').trim().split('\n').pop() || '');
-    const dnsFiles = fs.readdirSync(dnsDir).filter((f) => fs.statSync(path.join(dnsDir, f)).isFile());
-    let dnsAllPlaceholder = dnsFiles.length >= 5;
-    let dnsNoRealHosts = true;
-    // 1.3.0: the DNS Shield profile template (a token-gated Cloudflare Worker
-    // DoH filter) deliberately carries the real Worker host with a
-    // __DOH_TOKEN__ placeholder; every other profile stays placeholder-only.
-    const DNS_SHIELD_TEMPLATE = 'dns-shield.mobileconfig.template';
-    const DNS_SHIELD_HOST = 'scripture-dns-shield.robbiebrown2026.workers.dev';
-    for (const f of dnsFiles) {
-      const t = fs.readFileSync(path.join(dnsDir, f), 'utf8');
-      const isShieldTemplate = f === DNS_SHIELD_TEMPLATE;
-      if (isShieldTemplate) {
-        if (!t.includes('__DOH_TOKEN__')) dnsAllPlaceholder = false;
-      } else if (!t.includes('example-loop.invalid')) dnsAllPlaceholder = false;
-      for (const m of t.matchAll(/https?:\/\/([^\s/"'<]+)/g)) {
-        const okHost = m[1].includes('example-loop.invalid') || m[1] === 'www.apple.com' || (isShieldTemplate && m[1] === DNS_SHIELD_HOST);
-        if (!okHost) dnsNoRealHosts = false;
-      }
-    }
-    check('every dns profile carries the operator placeholder; no production address anywhere',
-      dnsAllPlaceholder && dnsNoRealHosts, `${dnsFiles.length} files scanned`);
+    const dnsTemplates = dnsTemplatesHaveOnlyPlaceholders(dnsDir);
+    check('DNS profiles contain only operator placeholders or the exact tokenized Shield template',
+      dnsTemplates.ok, `${dnsTemplates.count} files scanned`);
   } finally {
     if (daemon2) await stopDaemon(daemon2);
     if (daemon) await stopDaemon(daemon);
