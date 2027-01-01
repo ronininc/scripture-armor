@@ -130,7 +130,7 @@ await t('mobileconfig template: valid plist, DoH to Cloudflare Worker w/ token p
   const j = JSON.parse(execFileSync('python3', ['-c', 'import plistlib,json,sys;print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', f], { encoding: 'utf8' }));
   const p = j.PayloadContent[0];
   assert.equal(j.PayloadType, 'Configuration'); assert.equal(p.PayloadType, 'com.apple.dnsSettings.managed');
-  assert.equal(p.DNSSettings.DNSProtocol, 'HTTPS'); assert.equal(p.DNSSettings.ServerURL, 'https://scripture-dns-shield.robbiebrown2026.workers.dev/dns-query/__DOH_TOKEN__');
+  assert.equal(p.DNSSettings.DNSProtocol, 'HTTPS'); assert.equal(p.DNSSettings.ServerURL, 'https://scripture-dns-shield.YOUR-ACCOUNT.workers.dev/dns-query/__DOH_TOKEN__');
   assert.notEqual(p.PayloadUUID, j.PayloadUUID);
   assert.ok(!fs.readFileSync(f, 'utf8').includes('PKCS7'));
 });

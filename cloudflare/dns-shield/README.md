@@ -1,7 +1,7 @@
 # DNS Shield — Cloudflare Worker (always-on DoH filter)
 
 RFC 8484 DoH (GET `?dns=` / POST `application/dns-message`) at
-`https://scripture-dns-shield.robbiebrown2026.workers.dev/dns-query/<TOKEN>`.
+`https://scripture-dns-shield.YOUR-ACCOUNT.workers.dev/dns-query/<TOKEN>`.
 workers.dev only — no routes, no custom domains. Wrong/missing token → 404 (not an open resolver).
 
 - Upstreams: Quad9 DoH, fallback Cloudflare 1.1.1.1 DoH.

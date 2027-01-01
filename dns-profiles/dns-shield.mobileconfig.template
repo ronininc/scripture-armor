@@ -27,7 +27,7 @@
         <key>DNSProtocol</key>
         <string>HTTPS</string>
         <key>ServerURL</key>
-        <string>https://scripture-dns-shield.robbiebrown2026.workers.dev/dns-query/__DOH_TOKEN__</string>
+        <string>https://scripture-dns-shield.YOUR-ACCOUNT.workers.dev/dns-query/__DOH_TOKEN__</string>
       </dict>
       <key>ProhibitDisablement</key>
       <false/>
