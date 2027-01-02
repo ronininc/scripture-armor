@@ -1,3 +1,5 @@
+**Version in use: 1.4.4 — still under ongoing testing.** The latest published release is 1.4.2.
+
 <p align="center"><img src=".github/scripture-armor-logo.png" width="240"></p>
 
 # Scripture Armor
